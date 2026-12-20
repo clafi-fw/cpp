@@ -259,7 +259,7 @@ namespace ClaFi
         // while the copy assignment needs a qualification conversion on top, so it would win and
         // rebuild the text through the stream - and a Text handed over as an rvalue would be
         // copied where it could have been taken. Derived rather than same, because a
-        // PlaceHolderText assigned to a Text asks the same question.
+        // PlaceholderText assigned to a Text asks the same question.
         //
         // An assignment operator template is never the copy or the move assignment operator, so
         // this stands beside the two declared above.
@@ -463,7 +463,7 @@ namespace ClaFi
         using Text::operator<<;\
     };
 
-    export class PlaceHolderText : DERIVED_TEXT_CLASS
+    export class PlaceholderText : DERIVED_TEXT_CLASS
     // The text a control offers as its tooltip.
     export class TooltipText : DERIVED_TEXT_CLASS
     export class HeaderText : DERIVED_TEXT_CLASS

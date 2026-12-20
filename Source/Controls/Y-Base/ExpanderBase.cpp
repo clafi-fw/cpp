@@ -51,7 +51,7 @@ namespace ClaFi::Controls
         const ExpanderViewMode layout = indent ? ExpanderViewMode::TreeNode : m_viewMode;
         const bool leadingButton = layout == ExpanderViewMode::TreeNode || layout == ExpanderViewMode::Ellipsis;
         if (leadingButton != (leftBar() == &m_button))
-            swapSideBars();
+            swapLeftAndRightBars();
         setTextPlacement(textPlacementFor(layout));
         if (m_viewMode == ExpanderViewMode::Divider)
             body()->setVisible(!indent);

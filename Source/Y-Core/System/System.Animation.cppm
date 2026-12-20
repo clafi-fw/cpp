@@ -242,7 +242,7 @@ namespace ClaFi
         // A request naming the end value a running animation is already heading to is that
         // animation, so it is left alone. Stamping it afresh would restart the whole duration
         // from wherever the value has reached, and a control re-invalidated once per tick - a
-        // scroll bar's buttons, which controlFeedBack re-invalidates on every frame of a glide -
+        // scroll bar's buttons during an animated scroll, for example -
         // would hold its factor at the start for as long as the thing re-invalidating it runs.
         if (animation && sameFactors(animation->endValue, endValue))
             return;

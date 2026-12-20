@@ -395,7 +395,7 @@ namespace ClaFi::Documents
             // that height out among its lanes. Aligned Top the list keeps the height it measured.
             VerticalAlign::Top,
             Padding{ 12.0f, 4.0f },
-            PlaceHolderText{ ColoredText{
+            PlaceholderText{ ColoredText{
                 InkGrade::Subtle,
                 L"No ",
                 // What the folder calls its documents, for the text an empty list shows.
@@ -411,7 +411,7 @@ namespace ClaFi::Documents
     {
         if (showsStorages())
         {
-            setPlaceHolderText(Text{ ColoredText{ InkGrade::Subtle, L"No storages" } });
+            setPlaceholderText(Text{ ColoredText{ InkGrade::Subtle, L"No storages" } });
         }
         initializeTiles();
     }

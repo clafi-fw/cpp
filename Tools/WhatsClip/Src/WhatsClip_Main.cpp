@@ -387,7 +387,7 @@ namespace ClaFi::Tools::WhatsClip
             m_colorFormatSetting.get<ColorTextFormat>()) },
         m_colorTab{ addReaderTab(m_colorEditor, L"Color preview") }
     {
-        m_box.pageControl().setPlaceHolderText(Text{ L"The clipboard is empty." });
+        m_box.pageControl().setPlaceholderText(Text{ L"The clipboard is empty." });
         PicturePage& picture = m_box.pageControl().add<PicturePage>(
             [this](const ColorTextFormat colorFormat) {
                 m_colorFormatSetting.set(colorFormat);

@@ -27,7 +27,7 @@ namespace ClaFi::Controls
     public:
         DECLARE_REF_PROPERTY(Text, text, Text{}) // what the item says
         // Shown while the item's text is empty, for the item that stands for no value. See Controls
-        DECLARE_REF_PROPERTY(PlaceHolderText, placeHolderText, PlaceHolderText{})
+        DECLARE_REF_PROPERTY(PlaceholderText, placeholderText, PlaceholderText{})
         DECLARE_REF_PROPERTY(TooltipText, tooltipText, TooltipText{}) // the item's tooltip
         DECLARE_PROPERTY(Tag, tag, Tag{}) // whatever the caller hangs on the item
     };
@@ -90,7 +90,7 @@ namespace ClaFi::Controls
     TextItem::TextItem(Args && ... args)
         :
         INIT_PROPERTY(text),
-        INIT_PROPERTY(placeHolderText),
+        INIT_PROPERTY(placeholderText),
         INIT_PROPERTY(tooltipText),
         INIT_PROPERTY(tag)
     {
@@ -142,7 +142,7 @@ namespace ClaFi::Controls
     {
         std::wstring name = typedForm(item.text());
         if (name.empty())
-            name = typedForm(item.placeHolderText());
+            name = typedForm(item.placeholderText());
         return name;
     }
 

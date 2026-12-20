@@ -1167,6 +1167,18 @@ and save changes to the current tab.</p>
 <code>PanelBase</code> calls them from its own code, and <code>OnBarResize</code> is public on
 every panel.</p>
 
+<p>A <code>PanelBase</code> subclass can exchange the left and right bars with
+<code>swapLeftAndRightBars()</code>. To exchange both horizontal bars with the vertical
+bars, call <code>swapTopWithLeftAndBottomWithRight()</code> or
+<code>swapTopWithRightAndBottomWithLeft()</code>. Each call exchanges the two named
+pairs and requests layout.</p>
+
+<p><code>SliderBase</code> uses these paired swaps when the axis changes. A vertical
+scroll bar puts its begin button at the top. A vertical slider puts it at the bottom.
+When the range or position changes, <code>refreshThumbAndButtons()</code> aligns the
+thumb and invalidates the child controls' states. While the thumb is pressed, the drag
+handler controls its position.</p>
+
 <p>The splitter responds to the mouse only - navigation passes over it and no key moves it. It
 is drawn in the <code>Divider</code> element's colors, and the pointer over it shows the resize
 arrow for its direction.</p>

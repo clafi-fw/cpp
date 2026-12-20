@@ -127,7 +127,7 @@ namespace ClaFi::Controls::Grids
         // The column header row, or null before addHeader.
         [[nodiscard]] const GridHeader* header() const { return headerControl(); }
         // The row kept after the last one, whose cell asks for an item.
-        RowNewItem& addNewItemRow(PlaceHolderText);
+        RowNewItem& addNewItemRow(PlaceholderText);
         // Raises NewItemEvent, then selects the leading cell of the row a handler added.
         void requestNewItem();
         // Puts the selection on one cell from code, as a pick does. See Grids#selection-from-code

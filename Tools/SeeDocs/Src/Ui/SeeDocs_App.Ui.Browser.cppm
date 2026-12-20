@@ -434,13 +434,13 @@ namespace SeeDocs_App::Ui
         };
         using TabTrees = std::vector<TabTree>;
         // A line of the search box's list: a name and the project it stands in, or a search.
-        struct ListedLine
+        struct SearchSuggestion
         {
             const ShownProject* project{ nullptr };   // null for a search
             const NamedEntry* entry{ nullptr };
             std::wstring searchPath{};   // the page a search's line opens
         };
-        using ListedLines = std::vector<ListedLine>;
+        using SearchSuggestions = std::vector<SearchSuggestion>;
         // A place the search box's list offers to search: a folder, a project, or the root's.
         struct SearchPlace
         {
@@ -598,31 +598,26 @@ namespace SeeDocs_App::Ui
         // The box's requests, Ctrl+F putting the focus in it, and F3 and Shift+F3 stepping.
         void connectSearch();
         void searchRequested(const SearchEvent&);
-        // The box's words are the search's: the pages band them, and the list drops under the box
-        // while it is typed in.
-        void takeWords();
-        // The selected tab's page; null where it shows a page of a project itself, or none.
+        // Update the page highlights and show suggestions while the search box has focus.
+        void applySearchQuery();
+        // Returns null for a project page or an empty tab.
         [[nodiscard]] SurfacePage* surfacePage();
-        // Steps through the shown page's matches, the focus going with them from the page.
-        void stepFound(FindTarget);
-        void writeFound();   // the box's count, of the shown page
-        // The focus onto the shown page's current match, else back where it came into the box
-        // from while that is shown, else onto the page.
-        void handBackFocus();
-        // Drops the searches and the names holding what the box holds under it. See README
-        void listMatches();
-        // The places the list offers to search, the narrowest first. See README
+        void moveToMatch(FindTarget);
+        void updateMatchCount();
+        // Prefer the current match, then the previous control, then the page.
+        void restoreFocusAfterSearch();
+        // Offer searches followed by matching names. See README
+        void showSearchSuggestions();
+        // List the scopes from narrowest to widest. See README
         [[nodiscard]] SearchPlaces searchPlaces();
-        [[nodiscard]] DropListLine lineOf(const ListedLine&, const NameHit&,
+        [[nodiscard]] DropListLine nameSuggestionLine(const SearchSuggestion&, const NameHit&,
             bool namesProject) const;
-        // A search's line, naming where it searches.
         [[nodiscard]] static DropListLine searchLine(std::wstring_view typed,
             std::wstring_view place);
-        // Opens what a line of the list stands for, in a new tab where Alt was held.
-        void openListed(std::size_t line, KeyModifiers);
-        // Opens a search's page, in a new tab where Alt was held.
+        // Alt opens the suggestion in a new tab.
+        void openSearchSuggestion(std::size_t line, KeyModifiers);
         void openSearch(const Url&, KeyModifiers);
-        void dropListed();   // the list down and its lines forgotten, a surface being read again
+        void clearSearchSuggestions();
         void connectRescan();   // claims Rescan, with its button after Up
         void rescanShown();   // the shown tab's project scanned again, or every one from the root
         void writeRescanTooltip();   // names what Rescan reaches from the page shown
@@ -632,7 +627,7 @@ namespace SeeDocs_App::Ui
         static constexpr float k_leastPageWidth = 240.0f;   // what a page keeps against the bar
         static constexpr IconSize k_pageIconSize{ 16.0f };
         static constexpr float k_searchWidth = 300.0f;
-        static constexpr std::size_t k_listedNames = 10;   // what the search box's list holds
+        static constexpr std::size_t k_maxNameSuggestions = 10;   // what the search box's list holds
 
         Projects m_projects{};
         ProjectId m_nextId{ 0 };
@@ -641,14 +636,14 @@ namespace SeeDocs_App::Ui
         std::optional<Reference> m_rebuildFootnote{};   // to show once the page stands again
         RecentProjects m_recent{};   // the projects opened before, which the root lists
         ProjectPageBuilder m_projectPageBuilder{};
-        ListedLines m_listed{};   // what each line of the search box's list stands for
+        SearchSuggestions m_searchSuggestions{};
         Control* m_focusOrigin{ nullptr };   // what held the focus before the search box took it
         Searcher m_searcher{};   // the box's words, which every page shown bands
         std::optional<Url> m_searchOpens{};   // what the search opened, which goes on with it
         std::optional<PendingPick> m_pendingPick{};
         UiTimer m_pickTimer{};
         UiTimer m_rescanTimer{};
-        EditorRuns m_editors{ appContext() };
+        ExternalEditorLauncher m_editorLauncher{ appContext() };
 
         TabTrees m_tabTrees{};
         // The tabs' trees, the selected tab's shown.
@@ -656,7 +651,7 @@ namespace SeeDocs_App::Ui
             PreferredSize{ k_treeWidth, 0.0f },
             MinSize{ k_leastTreeWidth, 0.0f }
         ) };
-        SearchBox& m_search{ createCrumbBarEnd<SearchBox>(
+        SearchBox& m_searchBox{ createCrumbBarEnd<SearchBox>(
             FixedWidth{ k_searchWidth },
             // The box stands at the window's right end, so its list drops from the right edge.
             FormPlacement::BottomRight,

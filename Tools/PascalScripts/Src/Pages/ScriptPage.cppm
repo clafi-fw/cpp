@@ -47,8 +47,8 @@ namespace PascalScripts_App
     public:
         void restoreViewState() override;
         void setQuery(std::wstring_view);
-        void selectHit(std::size_t offset);
-        [[nodiscard]] SearchResult& found() { return m_found; }
+        void selectMatchAtOffset(std::size_t offset);
+        [[nodiscard]] SearchResult& scriptMatches() { return m_scriptMatches; }
         [[nodiscard]] ScriptEditor& editor() { return m_box; }
     private:
         // Every edit ends here: the tab node takes the text as it stands on screen.
@@ -62,7 +62,7 @@ namespace PascalScripts_App
         ScrollBox& m_scrollBox{ createBody<ScrollBox>(
             ScrollBars::Both
         ) };
-        SearchResult m_found{ m_searcher, m_scrollBox };   // what the search finds in the script
+        SearchResult m_scriptMatches{ m_searcher, m_scrollBox };
         // The script, read as Pascal.
         ScriptEditor& m_box{ m_scrollBox.createBody<ScriptEditor>(
             Syntax::Languages::Pascal,

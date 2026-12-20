@@ -26,7 +26,7 @@ namespace ClaFi::Controls::Grids
     export class RowNewItem : public Row
     {
     public:
-        RowNewItem(const CreateParams&, GridDescriptor&, PlaceHolderText);
+        RowNewItem(const CreateParams&, GridDescriptor&, PlaceholderText);
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"RowNewItem"; }
     protected:
@@ -34,6 +34,6 @@ namespace ClaFi::Controls::Grids
         void getCellText(const Column&, Text&) override;
         void click(ClickEvent&) override;
     private:
-        PlaceHolderText m_placeHolderText;
+        PlaceholderText m_placeholderText;
     };
 }

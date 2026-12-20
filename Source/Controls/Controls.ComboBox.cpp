@@ -117,8 +117,8 @@ namespace ClaFi::Controls
     void ComboBox::itemFaceText(const TextItem& item, Text& text, const EventPhase phase) const
     {
         adjustItemText(item, text, phase);
-        if (text.empty() && !item.placeHolderText().empty())
-            text << ColoredText{ InkGrade::Muted, item.placeHolderText() };
+        if (text.empty() && !item.placeholderText().empty())
+            text << ColoredText{ InkGrade::Muted, item.placeholderText() };
     }
 
     void ComboBox::pickItem(const std::size_t itemIndex)
@@ -209,7 +209,8 @@ namespace ClaFi::Controls
             ButtonBase& option = multiple
                 ? static_cast<ButtonBase&>(menu.addControl<CheckBox>())
                 : static_cast<ButtonBase&>(menu.addControl<RadioButton>());
-            option.text() = item.text().empty() ? static_cast<const Text&>(item.placeHolderText()) : item.text();
+            option.text() = item.text().empty()
+                ? static_cast<const Text&>(item.placeholderText()) : item.text();
             option.tooltipText() = item.tooltipText();
             const std::wstring name = typedForm(item.text());
             option.bindChoice([&menu, &contains, name]() {
@@ -261,7 +262,7 @@ namespace ClaFi::Controls
         }
         if (menu.empty())
         {
-            menu.setPlaceHolderText(Text{ L"Not set" });
+            menu.setPlaceholderText(Text{ L"Not set" });
         }
         menu.executeUnder(*this);
     }

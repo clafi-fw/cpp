@@ -29,34 +29,34 @@ namespace SeeDocs_App::Ui
     export constexpr std::wstring_view k_openInEditorCaption = L"Open in editor";
     export [[nodiscard]] std::wstring editorSettingsLink(SourceLanguage);
 
-    // The command lines Settings keeps, run one per language, and what each answered. See README
-    export class EditorRuns
+    // Opens source files using the editor configured for each language. See README
+    export class ExternalEditorLauncher
     {
     public:
-        explicit EditorRuns(ClaFi::AppContext&);
-        EditorRuns(const EditorRuns&) = delete;
-        EditorRuns& operator=(const EditorRuns&) = delete;
-        ~EditorRuns();
+        explicit ExternalEditorLauncher(ClaFi::AppContext&);
+        ExternalEditorLauncher(const ExternalEditorLauncher&) = delete;
+        ExternalEditorLauncher& operator=(const ExternalEditorLauncher&) = delete;
+        ~ExternalEditorLauncher();
     public:
         // Runs the language's command line, {file} and {line} filled in; nothing where none is set.
         void open(SourceLanguage, const std::filesystem::path& file, std::size_t line);
     private:
-        // A language's last run, and the notice its answer put up.
-        struct Run
+        // The latest command and any launch error for one language.
+        struct Launch
         {
             std::unique_ptr<ClaFi::CommandRun> command{};
             std::wstring program{};   // what the line starts with, as a notice names it
             std::filesystem::path file{};
             ClaFi::NoticeHandle notice{};
-            ClaFi::ScopedEventConnection edited{};   // a command line edited takes the notice down
+            ClaFi::ScopedEventConnection commandChanged{};
         };
     private:
-        [[nodiscard]] Run& runOf(SourceLanguage);
-        // Puts up a notice where the shell says the line did not run.
-        void answered(SourceLanguage, const ClaFi::CommandRun&);
+        [[nodiscard]] Launch& launchFor(SourceLanguage);
+        // Reports errors that prevented the editor from starting.
+        void handleCommandCompletion(SourceLanguage, const ClaFi::CommandRun&);
     private:
         ClaFi::AppContext& m_context;
-        Run m_cpp{};
-        Run m_delphi{};
+        Launch m_cppLaunch{};
+        Launch m_delphiLaunch{};
     };
 }

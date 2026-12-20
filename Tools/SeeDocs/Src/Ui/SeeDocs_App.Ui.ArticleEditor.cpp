@@ -73,7 +73,7 @@ namespace SeeDocs_App::Ui
         ArticleStylePicker::ArticleStylePicker(const CreateParams& params, TextItems& choices,
             ArticleEditor& editor)
             :
-            ComboBox{ params, choices, MouseFocus::Keep, PlaceHolderText{ L"Style" },
+            ComboBox{ params, choices, MouseFocus::Keep, PlaceholderText{ L"Style" },
                 TooltipText{ L"Choose a text style" } },
             m_choices{ choices },
             m_editor{ editor }
@@ -123,7 +123,7 @@ namespace SeeDocs_App::Ui
             if (name.empty() != hasPlaceholder)
             {
                 if (name.empty())
-                    m_choices.emplace(m_choices.begin(), PlaceHolderText{ L"Mixed styles" });
+                    m_choices.emplace(m_choices.begin(), PlaceholderText{ L"Mixed styles" });
                 else
                     m_choices.erase(m_choices.begin());
                 invalidateFormAlign();
@@ -303,7 +303,7 @@ namespace SeeDocs_App::Ui
     ArticleEditor::ArticleEditor(const CreateParams& params, const Text& article)
         :
         TextBox{ params, WordWrap::Yes, MinSize{ 0.0f, 240.0f }, Padding{ 4.0f },
-            PlaceHolderText{ L"Write your article" } }
+            PlaceholderText{ L"Write your article" } }
     {
         text() = article;
     }

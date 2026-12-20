@@ -92,8 +92,8 @@ namespace ClaFi::Controls
             SearchResult* active, Control* returnFocus = nullptr) const;
         // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
         void setSearchText(std::wstring_view);
-        // Counts by place - "15 on page" - in a box searching wider than it counts.
-        void setCountPlace(std::wstring_view value) { m_countPlace = value; }
+        // Appends a suffix to the count when no match is selected. See Controls#searchbox-setresult
+        void setMatchCountSuffix(std::wstring_view suffix) { m_matchCountSuffix = suffix; }
         // Shows which found range is selected, and how many were found.
         void setResult(std::optional<std::size_t> selected, std::size_t count);
         void setResult(const SearchResult* result);
@@ -118,7 +118,7 @@ namespace ClaFi::Controls
     private:
         SearchField& m_field{ createBody<SearchField>(
             *this,
-            PlaceHolderText{ L"Search..." },
+            PlaceholderText{ L"Search..." },
             Padding{ 6.0f, 4.0f },
             VerticalTextAnchor::Center
         ) };
@@ -129,7 +129,7 @@ namespace ClaFi::Controls
             Spacing{ 0.0f },
             Padding{ 2.0f, 0.0f }
         ) };
-        LabelWithTextLayout& m_count{ m_tools.add<LabelWithTextLayout>(
+        LabelWithTextLayout& m_countLabel{ m_tools.add<LabelWithTextLayout>(
             WordWrap::No,
             Padding{ 6.0f, 0.0f },
             VerticalAlign::Center,
@@ -168,8 +168,8 @@ namespace ClaFi::Controls
             DropListOptions{ .keptBy = m_listKeptBy, .upFromFirst = UpFromFirst::Leaves,
                 .dismissal = m_listDismissal }
         };
-        std::wstring m_countPlace{};   // what the count is taken over; empty for all of it
-        std::size_t m_foundCount{ 0 };   // the count setResult was last given
+        std::wstring m_matchCountSuffix{};
+        std::size_t m_matchCount{ 0 };
         std::vector<ScopedEventConnection> m_findActions{};
     };
 

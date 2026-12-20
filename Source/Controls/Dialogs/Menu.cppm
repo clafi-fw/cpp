@@ -181,7 +181,7 @@ namespace ClaFi::Controls
         /// Whether the strip already shows this command.
         [[nodiscard]] bool onCommandBar(const Action&) const;
         [[nodiscard]] bool empty() const { return !m_itemCount && m_commandBarActions.empty(); }
-        void setPlaceHolderText(const Text&);
+        void setPlaceholderText(const Text&);
         int execute();
         /// Drops the menu under a control the way a dropdown list falls, and runs it. This is for
         /// a menu that belongs to a control's outline rather than to the point that was clicked.
@@ -363,9 +363,9 @@ namespace ClaFi::Controls
         return std::ranges::find(m_commandBarActions, &action) != m_commandBarActions.end();
     }
 
-    void Menu::setPlaceHolderText(const Text& value)
+    void Menu::setPlaceholderText(const Text& value)
     {
-        body().setPlaceHolderText(value);
+        body().setPlaceholderText(value);
     }
 
     int Menu::execute()

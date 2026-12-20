@@ -72,12 +72,12 @@ namespace PascalScripts_App
 
     void ScriptPage::setQuery(const std::wstring_view query)
     {
-        applyPhraseSearch(m_searcher, query, m_box, &m_found);
+        applyPhraseSearch(m_searcher, query, m_box, &m_scriptMatches);
     }
 
-    void ScriptPage::selectHit(const std::size_t offset)
+    void ScriptPage::selectMatchAtOffset(const std::size_t offset)
     {
         m_box.setCaretPos(offset);
-        m_found.stepFrom(m_box);
+        m_scriptMatches.stepFrom(m_box);
     }
 }

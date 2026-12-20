@@ -69,9 +69,9 @@ namespace ClaFi::Controls
         invalidateEditActions();
     }
 
-    void TextBox::setPlaceHolderText(PlaceHolderText value)
+    void TextBox::setPlaceholderText(PlaceholderText value)
     {
-        m_placeHolderText = std::move(value);
+        m_placeholderText = std::move(value);
         invalidateFormAlign();
     }
 
@@ -196,9 +196,9 @@ namespace ClaFi::Controls
     DrawTextResult TextBox::drawText(PaintEvent& event, const FloatRect& textBounds,
         const Text& text)
     {
-        if (text.empty() && !m_placeHolderText.empty())
+        if (text.empty() && !m_placeholderText.empty())
         {
-            const Text shown{ ColoredText{ InkGrade::Muted, m_placeHolderText } };
+            const Text shown{ ColoredText{ InkGrade::Muted, m_placeholderText } };
             textEngine().drawText(event.controlContext(), textBounds, shown, textAnchor(), nullptr,
                 wordWrap(), textFormat());
         }
@@ -216,12 +216,12 @@ namespace ClaFi::Controls
             ? textEngine().measureText(event.formContext(), text, maxDimensions, true, wordWrap(),
                 textFormat())
             : TextBoxBase::measureText(event, maxDimensions, text);
-        if (!text.empty() || m_placeHolderText.empty())
+        if (!text.empty() || m_placeholderText.empty())
             return measured;
 
-        const ScaledSize placeHolder = textEngine().measureText(event.formContext(),
-            m_placeHolderText, maxDimensions, false, wordWrap(), textFormat());
-        return measured.componentMax(placeHolder);
+        const ScaledSize placeholderSize = textEngine().measureText(event.formContext(),
+            m_placeholderText, maxDimensions, false, wordWrap(), textFormat());
+        return measured.componentMax(placeholderSize);
     }
 
     void TextBox::nestedContextPopup(ContextPopupEvent& event)

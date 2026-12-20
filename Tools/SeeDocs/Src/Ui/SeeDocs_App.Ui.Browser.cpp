@@ -781,7 +781,7 @@ namespace SeeDocs_App::Ui
         }
         for (const TabTree& entry : m_tabTrees)
             entry.tree->removeProject(removed->id);
-        dropListed();
+        clearSearchSuggestions();
         m_projects.erase(found);
         refreshPageTree();
         rebuildPages(nullptr, nullptr);
@@ -951,7 +951,7 @@ namespace SeeDocs_App::Ui
             shown->noteGone(*path, error);
             return;
         }
-        m_editors.open(source.language, *path, source.place.line);
+        m_editorLauncher.open(source.language, *path, source.place.line);
     }
 
     // Said for every page as it is built, which is before anything asks for its list: a page
@@ -1100,9 +1100,9 @@ namespace SeeDocs_App::Ui
             emitEvent<ProjectShownEvent>(shown);
             writeRescanTooltip();
         }
-        if (target.searching && trimmed(m_search.searchText()) != target.search)
-            m_search.setSearchText(target.search);
-        writeFound();
+        if (target.searching && trimmed(m_searchBox.searchText()) != target.search)
+            m_searchBox.setSearchText(target.search);
+        updateMatchCount();
     }
 
     // A search's or a list's page stands for the folder it is of, and for the item or the home
@@ -1907,7 +1907,7 @@ namespace SeeDocs_App::Ui
         {
             opened.push_back(entry.tree->openRows(shown->id));
         }
-        dropListed();
+        clearSearchSuggestions();
         (shown->*read)();
         for (std::size_t i = 0; i != m_tabTrees.size(); ++i)
         {
@@ -2000,7 +2000,7 @@ namespace SeeDocs_App::Ui
             m_rebuildFootnote = std::move(show);
             m_rebuildTimer.post();
         }
-        writeFound();
+        updateMatchCount();
     }
 
     // A footnote waiting to be shown is reached the way a click on its mark reaches it, once the
@@ -2403,15 +2403,15 @@ namespace SeeDocs_App::Ui
     // upwards.
     void SurfaceBrowser::connectSearch()
     {
-        m_search.setCountPlace(L"on page");
-        m_search.connectEvent(this, &SurfaceBrowser::searchRequested);
-        m_search.bindFindActions(*this,
-            [this]() { m_search.startSearch(); },
+        m_searchBox.setMatchCountSuffix(L"on page");
+        m_searchBox.connectEvent(this, &SurfaceBrowser::searchRequested);
+        m_searchBox.bindFindActions(*this,
+            [this]() { m_searchBox.startSearch(); },
             [this]() {
                 const SurfacePage* page = surfacePage();
                 return page && page->view().found().count() != 0;
             },
-            [this](FindTarget target) { stepFound(target); });
+            [this](FindTarget target) { moveToMatch(target); });
     }
 
     // Enter, the list taken down, steps through the page's matches; the search's own page is
@@ -2421,41 +2421,38 @@ namespace SeeDocs_App::Ui
         switch (event.request)
         {
             case SearchRequest::Search:
-                takeWords();
+                applySearchQuery();
                 return;
             case SearchRequest::Next:
-                stepFound(FindTarget::Next);
+                moveToMatch(FindTarget::Next);
                 return;
             case SearchRequest::Previous:
-                stepFound(FindTarget::Previous);
+                moveToMatch(FindTarget::Previous);
                 return;
             case SearchRequest::Pick:
-                openListed(event.line, event.modifiers);
+                openSearchSuggestion(event.line, event.modifiers);
                 return;
             case SearchRequest::End:
-                handBackFocus();
+                restoreFocusAfterSearch();
                 return;
         }
     }
 
-    // **One box for both searches**: the names of the projects drop under it while it is typed
-    // in, and the pages band its words however they came there - typed, or put back by a search
-    // page shown.
-    void SurfaceBrowser::takeWords()
+    // Opening a search page can also change the query. Refresh the highlights in
+    // either case, but only open the list when the search box has focus.
+    void SurfaceBrowser::applySearchQuery()
     {
-        // The searcher knows nothing of the pages, so the bands are repainted from here. A page
-        // not shown is painted afresh when it is.
-        const std::wstring words = searchedWords(m_search.searchText());
-        if (m_searcher.setText(words, SearchSplit::Words))
+        const std::wstring query = searchedWords(m_searchBox.searchText());
+        if (m_searcher.setText(query, SearchSplit::Words))
         {
             if (BrowserPage* page = currentPage())
                 page->invalidate();
         }
-        if (m_search.containsNested(Input::focusHolder()))
-            listMatches();
+        if (m_searchBox.containsNested(Input::focusHolder()))
+            showSearchSuggestions();
         else
-            dropListed();
-        writeFound();
+            clearSearchSuggestions();
+        updateMatchCount();
     }
 
     SurfacePage* SurfaceBrowser::surfacePage()
@@ -2466,9 +2463,8 @@ namespace SeeDocs_App::Ui
         return static_cast<SurfacePage*>(page);
     }
 
-    // **The focus goes with the match from the page**, so the keys that follow act where the
-    // match stands; in the box it stays, for the next step.
-    void SurfaceBrowser::stepFound(const FindTarget target)
+    // Keep focus in the search box when the user steps through matches from there.
+    void SurfaceBrowser::moveToMatch(const FindTarget target)
     {
         SurfacePage* page = surfacePage();
         if (!page)
@@ -2477,14 +2473,14 @@ namespace SeeDocs_App::Ui
         page->view().found().step(target);
         if (fromPage)
             page->view().focusFound();
-        writeFound();
+        updateMatchCount();
     }
 
-    // A page of a project itself counts as a page holding none.
-    void SurfaceBrowser::writeFound()
+    // Project pages have no searchable content.
+    void SurfaceBrowser::updateMatchCount()
     {
         const SurfacePage* page = surfacePage();
-        m_search.setResult(page ? &page->view().found() : nullptr);
+        m_searchBox.setResult(page ? &page->view().found() : nullptr);
     }
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)
@@ -2502,13 +2498,13 @@ namespace SeeDocs_App::Ui
         const std::optional<Url> opened = std::exchange(m_searchOpens, std::nullopt);
         if (opened == page.tab().url())
             page.view().found().stepFrom(opening);
-        writeFound();
+        updateMatchCount();
     }
 
     // **What was searched for takes the focus first**: the page's current match. A tab not
     // selected keeps its tree and its page, hidden, so a control there is passed over, and a page
     // with nothing to take the focus leaves it in the box.
-    void SurfaceBrowser::handBackFocus()
+    void SurfaceBrowser::restoreFocusAfterSearch()
     {
         SurfacePage* page = surfacePage();
         if (page && page->view().focusFound())
@@ -2524,9 +2520,9 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::nestedControlFocusing(FocusEvent& event)
     {
         Control* from = Input::focusHolder();
-        if (m_search.containsNested(event.control)
+        if (m_searchBox.containsNested(event.control)
             && containsNested(from)
-            && !m_search.containsNested(from))
+            && !m_searchBox.containsNested(from))
         {
             m_focusOrigin = from;
         }
@@ -2546,13 +2542,13 @@ namespace SeeDocs_App::Ui
     // until the keys go down the list, so Enter steps through the page's matches. The best names of
     // each project searched are merged by how they hold the words, and a line names its project
     // where several are searched.
-    void SurfaceBrowser::listMatches()
+    void SurfaceBrowser::showSearchSuggestions()
     {
-        m_listed.clear();
-        const std::wstring_view typed = trimmed(m_search.searchText());
+        m_searchSuggestions.clear();
+        const std::wstring_view typed = trimmed(m_searchBox.searchText());
         if (typed.empty())
         {
-            m_search.hideList();
+            m_searchBox.hideList();
             return;
         }
 
@@ -2567,20 +2563,20 @@ namespace SeeDocs_App::Ui
         std::vector<Found> found;
         for (const ShownProject* project : projects)
         {
-            for (const NameHit& hit : project->index.find(typed, k_listedNames))
+            for (const NameHit& hit : project->index.find(typed, k_maxNameSuggestions))
                 found.push_back({ .hit = hit, .project = project });
         }
         std::ranges::stable_sort(found, [](const Found& left, const Found& right) {
             return left.hit.rank < right.hit.rank;
         });
-        if (found.size() > k_listedNames)
-            found.resize(k_listedNames);
+        if (found.size() > k_maxNameSuggestions)
+            found.resize(k_maxNameSuggestions);
 
         const bool namesProject = projects.size() > 1;
         DropListLines lines;
         for (const SearchPlace& place : searchPlaces())
         {
-            m_listed.push_back({
+            m_searchSuggestions.push_back({
                 .project = nullptr,
                 .entry = nullptr,
                 .searchPath = searchPath(place.project, place.folder, typed)
@@ -2590,14 +2586,14 @@ namespace SeeDocs_App::Ui
         lines.back().dividerBelow = true;
         for (const Found& each : found)
         {
-            m_listed.push_back({
+            m_searchSuggestions.push_back({
                 .project = each.project,
                 .entry = each.hit.entry,
                 .searchPath = {}
             });
-            lines.push_back(lineOf(m_listed.back(), each.hit, namesProject));
+            lines.push_back(nameSuggestionLine(m_searchSuggestions.back(), each.hit, namesProject));
         }
-        m_search.showList(std::move(lines), std::nullopt);
+        m_searchBox.showList(std::move(lines), std::nullopt);
     }
 
     // **The narrowest place first**: the folder the shown page stands in, its project, then all
@@ -2632,10 +2628,10 @@ namespace SeeDocs_App::Ui
     // The mark of what the name is - a member's line keeps the room blank - a member's type muted
     // before it, the typed words in the spot and the kind at the line's end, a namesake's folder
     // after it; the tooltip is the declaration's words and where it stands.
-    DropListLine SurfaceBrowser::lineOf(const ListedLine& listed, const NameHit& hit,
-        const bool namesProject) const
+    DropListLine SurfaceBrowser::nameSuggestionLine(const SearchSuggestion& suggestion,
+        const NameHit& hit, const bool namesProject) const
     {
-        const NamedEntry& entry = *listed.entry;
+        const NamedEntry& entry = *suggestion.entry;
         DropListLine line;
         Text& text = line.text;
         if (entry.kind == NameKind::Type)
@@ -2653,7 +2649,7 @@ namespace SeeDocs_App::Ui
         Text kind{};
         kind << entry.kindLabel;
         // A namesake's folder is written from the project's name, which names the project too.
-        const std::wstring_view projectName = listed.project->open.project.name;
+        const std::wstring_view projectName = suggestion.project->open.project.name;
         if (entry.hasDuplicateName)
         {
             const std::wstring_view folder = entry.kind == NameKind::Folder
@@ -2670,11 +2666,11 @@ namespace SeeDocs_App::Ui
 
         if (entry.comment && !entry.comment->text.empty())
         {
-            writeRuns(line.tooltip, hintRunsOf(listed.project->open.surface, *entry.comment,
+            writeRuns(line.tooltip, hintRunsOf(suggestion.project->open.surface, *entry.comment,
                 entry.scope));
             line.tooltip << k_endLine;
         }
-        std::wstring place = treePath(listed.project->open.project.name, entry.folder);
+        std::wstring place = treePath(suggestion.project->open.project.name, entry.folder);
         if (entry.module && entry.kind != NameKind::Module)
         {
             place += k_sourceJoin;
@@ -2692,17 +2688,17 @@ namespace SeeDocs_App::Ui
         return line;
     }
 
-    void SurfaceBrowser::openListed(const std::size_t line, const KeyModifiers modifiers)
+    void SurfaceBrowser::openSearchSuggestion(const std::size_t line, const KeyModifiers modifiers)
     {
-        if (line >= m_listed.size())
+        if (line >= m_searchSuggestions.size())
             return;
-        const ListedLine& listed = m_listed[line];
-        if (!listed.entry)
+        const SearchSuggestion& suggestion = m_searchSuggestions[line];
+        if (!suggestion.entry)
         {
-            openSearch(Url{ listed.searchPath }, modifiers);
+            openSearch(Url{ suggestion.searchPath }, modifiers);
             return;
         }
-        const std::optional<Url> url = urlIn(*listed.project, listed.entry->link);
+        const std::optional<Url> url = urlIn(*suggestion.project, suggestion.entry->link);
         if (!url.has_value())
             return;
         if (!modifiers.alt)
@@ -2715,10 +2711,10 @@ namespace SeeDocs_App::Ui
         openUrl(url, modifiers.alt ? OpenTarget::Background : OpenTarget::Current);
     }
 
-    void SurfaceBrowser::dropListed()
+    void SurfaceBrowser::clearSearchSuggestions()
     {
-        m_search.hideList();
-        m_listed.clear();
+        m_searchBox.hideList();
+        m_searchSuggestions.clear();
     }
 
     // **F5 is Rescan's from anywhere in the window**, as Ctrl+F is the search's. A scan builds the

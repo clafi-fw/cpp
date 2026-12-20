@@ -124,36 +124,38 @@ namespace ClaFi::Controls
     // the search may find more elsewhere.
     void SearchBox::setResult(const std::optional<std::size_t> selected, const std::size_t count)
     {
-        const bool foundBefore = m_foundCount > 0;
-        m_foundCount = count;
-        if (foundBefore != (count > 0))
+        const bool hadMatches = m_matchCount > 0;
+        m_matchCount = count;
+        if (hadMatches != (count > 0))
         {
             Control::invalidateStates({ &m_previous, &m_next });
         }
 
-        Text reading{};
+        Text countLabel{};
         if (!searchText().empty())
         {
-            if (count == 0 && m_countPlace.empty())
+            if (count == 0 && m_matchCountSuffix.empty())
             {
-                reading << StyledText{ TextStyles::SubBody, ColoredText{ InkWell::redInk(), L"No results" } };
+                countLabel << StyledText{ TextStyles::SubBody,
+                    ColoredText{ InkWell::redInk(), L"No results" } };
             }
             else
             {
-                std::wstring counted{};
+                std::wstring countText{};
                 if (selected.has_value())
-                    counted = std::format(L"{} of {}", *selected + 1, count);
-                else if (!m_countPlace.empty())
-                    counted = std::format(L"{} {}", count, m_countPlace);
+                    countText = std::format(L"{} of {}", *selected + 1, count);
+                else if (!m_matchCountSuffix.empty())
+                    countText = std::format(L"{} {}", count, m_matchCountSuffix);
                 else
-                    counted = std::format(L"? of {}", count);
-                reading << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, counted } };
+                    countText = std::format(L"? of {}", count);
+                countLabel << StyledText{ TextStyles::SubBody,
+                    ColoredText{ InkGrade::Muted, countText } };
             }
         }
-        if (reading != m_count.text())
+        if (countLabel != m_countLabel.text())
         {
-            m_count.setDisplayText(std::move(reading), TextRefresh::Layout);
-            m_count.setVisible(!m_count.text().empty());
+            m_countLabel.setDisplayText(std::move(countLabel), TextRefresh::Layout);
+            m_countLabel.setVisible(!m_countLabel.text().empty());
         }
         if (!m_findActions.empty())
         {
@@ -205,7 +207,7 @@ namespace ClaFi::Controls
     void SearchBox::connectParts()
     {
         m_tools.hide();
-        m_count.hide();
+        m_countLabel.hide();
         m_field.onTextEdit(this, &SearchBox::textEdited);
         m_previous.onClick([this](ClickEvent& event){
             step(SearchRequest::Previous, event.modifiers);
@@ -215,7 +217,7 @@ namespace ClaFi::Controls
         });
         m_clear.onClick(this, &SearchBox::clear);
         const auto foundAny = [this]() {
-            return m_foundCount > 0;
+            return m_matchCount > 0;
         };
         m_previous.bindEnabled(foundAny);
         m_next.bindEnabled(foundAny);

@@ -249,7 +249,7 @@ namespace ClaFi::Controls
         inline static constexpr DropdownMaxSize s_defaultDropdownMaxSize{ k_maxFloat, k_maxFloat };
         inline static constexpr ButtonViewMode s_defaultViewMode = ButtonViewMode::TextLabel;
         ItemIndexValue m_previewedItemIndex;
-        PlaceHolderText m_placeHolderText{};
+        PlaceholderText m_placeholderText{};
         IconSize m_itemsIconSize{ s_defaultIconSize };
         ItemsLaneSize m_itemsLaneSize;
         DropdownMaxSize m_dropdownMaxSize;
@@ -397,7 +397,7 @@ namespace ClaFi::Controls
         :
         StackView{ params,
             Orientation::VerticalWrap,
-            PlaceHolderText{ L"No items" },
+            PlaceholderText{ L"No items" },
             LaneSize{ comboBox.m_itemsLaneSize.value, comboBox.m_itemsLaneSize.sizing },
             // **A scrolled body keeps the size it measured.** The box states its viewport as a
             // wrapping body's maximum width, and a list measured against a viewport the bar
@@ -514,7 +514,7 @@ namespace ClaFi::Controls
         if (const TextItem* item = selectedItem())
             itemFaceText(*item, event.text, event.phase());
         else
-            event.text << m_placeHolderText;
+            event.text << m_placeholderText;
     }
 
     ScaledSize ComboBox::measureText(AlignEvent& event, ScaledSize maxDimensions,
@@ -563,7 +563,7 @@ namespace ClaFi::Controls
         INIT_PROPERTY(editorMode),
         INIT_PROPERTY(itemsViewMode),
         // The face shows the prompt while the list has no selection.
-        m_placeHolderText{ READ_PROPERTY(PlaceHolderText, PlaceHolderText{}) },
+        m_placeholderText{ READ_PROPERTY(PlaceholderText, PlaceholderText{}) },
         // The size the items of the popup list draw their icons at.
         m_itemsIconSize{ READ_PROPERTY(ItemsIconSize, s_defaultIconSize) },
         // How many items one lane of the popup list takes, and how that count is read.

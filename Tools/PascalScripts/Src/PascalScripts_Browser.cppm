@@ -45,18 +45,18 @@ namespace PascalScripts_App
         [[nodiscard]] ScriptSearchPage* resultsPage();
         [[nodiscard]] const Documents::StorageTile* currentStorage();
         void connectSearch();
-        void takeWords();
-        void writeCount();
-        void step(bool forward);
-        void listChoices();
-        void openChoice(std::size_t line, KeyModifiers);
-        void selectAnchor(ScriptPage&, const Url&);
+        void applySearchQuery();
+        void updateMatchCount();
+        void moveToMatch(bool forward);
+        void showSearchSuggestions();
+        void openSearchSuggestion(std::size_t line, KeyModifiers);
+        void selectMatchFromUrl(ScriptPage&, const Url&);
     private:
-        SearchBox& m_search{ createCrumbBarEnd<SearchBox>(
+        SearchBox& m_searchBox{ createCrumbBarEnd<SearchBox>(
             MinSize{ 180.0f, 0.0f }, MaxSize{ 300.0f, k_maxFloat },
             FormPlacement::BottomRight, KeyModifiers{ .alt = true }
         ) };
-        std::vector<Url> m_choices{};
+        std::vector<Url> m_suggestionUrls{};
         ScopedEventConnection m_caretMoved{};
         ScopedEventConnection m_arrived{};
     };

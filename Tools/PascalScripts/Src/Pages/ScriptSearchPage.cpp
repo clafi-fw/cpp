@@ -205,14 +205,14 @@ namespace PascalScripts_App
         m_searchTimer.post();
     }
 
-    void ScriptSearchPage::step(const bool forward)
+    void ScriptSearchPage::moveToMatch(const bool forward)
     {
-        if (count() == 0)
+        if (completedMatchCount() == 0)
         {
             return;
         }
-        showHits(forward ? (m_currentHit + 1) % count()
-            : (m_currentHit == 0 ? count() - 1 : m_currentHit - 1));
+        showHits(forward ? (m_currentHit + 1) % completedMatchCount()
+            : (m_currentHit == 0 ? completedMatchCount() - 1 : m_currentHit - 1));
     }
 
     void ScriptSearchPage::focusHit()
@@ -226,9 +226,9 @@ namespace PascalScripts_App
         }
     }
 
-    std::optional<std::size_t> ScriptSearchPage::current() const
+    std::optional<std::size_t> ScriptSearchPage::currentMatchIndex() const
     {
-        return count() ? std::optional{ m_currentHit } : std::nullopt;
+        return completedMatchCount() ? std::optional{ m_currentHit } : std::nullopt;
     }
 
     void ScriptSearchPage::searchBatch()

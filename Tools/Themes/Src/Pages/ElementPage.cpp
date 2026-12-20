@@ -806,7 +806,7 @@ namespace Themes_App
             const ScopedPushPop<bool> showingFacts{ m_showingFacts, true };
             m_standsOnItems.clear();
             m_standsOnTokens.clear();
-            m_standsOnItems.push_back(TextItem{ PlaceHolderText{ L"none" } });
+            m_standsOnItems.push_back(TextItem{ PlaceholderText{ L"none" } });
             m_standsOnTokens.emplace_back();
             for (const SetName& name : m_names)
             {
@@ -821,7 +821,7 @@ namespace Themes_App
             }
             if (m_seedItems.empty())
             {
-                m_seedItems.push_back(TextItem{ PlaceHolderText{ L"none" } });
+                m_seedItems.push_back(TextItem{ PlaceholderText{ L"none" } });
                 for (const std::wstring_view pigment : k_pigmentKeys)
                     m_seedItems.push_back(TextItem{ Text{ pigment } });
             }

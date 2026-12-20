@@ -283,9 +283,9 @@ namespace SeeDocs_App::Ui
 
         // A hint the comment does not state is the box's placeholder, so typing starts on an
         // empty box.
-        [[nodiscard]] PlaceHolderText noHintText(const StyleSheet& styles)
+        [[nodiscard]] PlaceholderText noHintText(const StyleSheet& styles)
         {
-            PlaceHolderText text{ styles };
+            PlaceholderText text{ styles };
             writeRuns(text, noHintRuns());
             return text;
         }

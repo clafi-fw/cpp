@@ -30,13 +30,14 @@ namespace PascalScripts_App
     {
         constexpr TagValue k_resultsTag = 3;
         constexpr std::wstring_view k_searchPrefix = L".search=";
-        constexpr std::size_t k_quickNames = 10;
+        constexpr std::size_t k_maxFileSuggestions = 10;
 
-        [[nodiscard]] Url searchUrl(const Documents::StorageTile* storage, const std::wstring_view words)
+        [[nodiscard]] Url searchUrl(const Documents::StorageTile* storage,
+            const std::wstring_view query)
         {
             std::wstring path = storage ? Documents::pagePathOfDocument(storage->id) : std::wstring{};
             path.append(L"/").append(k_searchPrefix);
-            path.append(Url::encodeSegment(words, SegmentEncoding::Utf8EscapeDots));
+            path.append(Url::encodeSegment(query, SegmentEncoding::Utf8EscapeDots));
             return Url{ path };
         }
 
@@ -52,16 +53,17 @@ namespace PascalScripts_App
                 SegmentEncoding::Utf8EscapeDots).value_or(std::wstring{});
         }
 
-        [[nodiscard]] std::wstring titleOf(const std::wstring_view words, const std::wstring_view scope)
+        [[nodiscard]] std::wstring titleOf(const std::wstring_view query,
+            const std::wstring_view scope)
         {
-            return std::format(L"Search \"{}\" in {}", words, scope);
+            return std::format(L"Search \"{}\" in {}", query, scope);
         }
     }
 
     void ScriptsBrowser::alignContent(AlignEvent& event, const ScaledPosition position, ScaledSize& size)
     {
         const float width = std::clamp(size.x - event.scale(600.0f), event.scale(180.0f), event.scale(300.0f));
-        setControlScaledWidth(m_search, width);
+        setControlScaledWidth(m_searchBox, width);
         Base::alignContent(event, position, size);
     }
 
@@ -83,8 +85,8 @@ namespace PascalScripts_App
     {
         m_caretMoved = {};
         m_arrived = {};
-        m_search.hideList();
-        m_choices.clear();
+        m_searchBox.hideList();
+        m_suggestionUrls.clear();
         const auto& data = *tab.pageData();
         const std::wstring query = queryOf(data);
         if (!query.empty() && data.parent)
@@ -95,7 +97,7 @@ namespace PascalScripts_App
                 auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_resultsTag }, &folder());
                 const auto& storages = *storageTilesFor(homePageData());
                 const auto selectionChanged = [this]() {
-                    writeCount();
+                    updateMatchCount();
                 };
                 if (isHomePage(*data.parent))
                 {
@@ -107,17 +109,18 @@ namespace PascalScripts_App
                         selectionChanged);
                 }
             }
-            m_search.setSearchText(query);
+            m_searchBox.setSearchText(query);
         }
         else
         {
             Base::showPage(tab);
             if (ScriptPage* script = currentDocumentPage())
             {
-                script->setQuery(m_search.searchText());
-                m_caretMoved = script->editor().onCaretMove(this, &ScriptsBrowser::writeCount);
+                script->setQuery(m_searchBox.searchText());
+                m_caretMoved = script->editor().onCaretMove(this,
+                    &ScriptsBrowser::updateMatchCount);
                 m_arrived = script->onShowAnchor([this, script](Browser::ShowAnchorEvent& event) {
-                    selectAnchor(*script, event.url);
+                    selectMatchFromUrl(*script, event.url);
                 });
             }
             else if (auto* page = currentHomePage())
@@ -126,12 +129,12 @@ namespace PascalScripts_App
                 m_arrived = page->onShowAnchor([this](Browser::ShowAnchorEvent& event) {
                     if (!event.url.fragment().empty())
                     {
-                        m_search.setSearchText(event.url.fragment());
+                        m_searchBox.setSearchText(event.url.fragment());
                     }
                 });
             }
         }
-        writeCount();
+        updateMatchCount();
     }
 
     ScriptSearchPage* ScriptsBrowser::resultsPage()
@@ -154,29 +157,30 @@ namespace PascalScripts_App
 
     void ScriptsBrowser::connectSearch()
     {
-        m_search.setCountPlace(L"on page");
-        m_search.onSearch([this](SearchEvent& event) {
+        m_searchBox.setMatchCountSuffix(L"on page");
+        m_searchBox.onSearch([this](SearchEvent& event) {
             switch (event.request)
             {
                 case SearchRequest::Search:
-                    takeWords();
+                    applySearchQuery();
                     break;
                 case SearchRequest::Next:
                 case SearchRequest::Previous:
                 {
                     const ScriptSearchPage* page = resultsPage();
-                    if (currentDocumentPage() || (page && page->query() == m_search.searchText()))
+                    if (currentDocumentPage()
+                        || (page && page->query() == m_searchBox.searchText()))
                     {
-                        step(event.request == SearchRequest::Next);
+                        moveToMatch(event.request == SearchRequest::Next);
                     }
-                    else if (!m_choices.empty())
+                    else if (!m_suggestionUrls.empty())
                     {
-                        openChoice(0, event.modifiers);
+                        openSearchSuggestion(0, event.modifiers);
                     }
                     break;
                 }
                 case SearchRequest::Pick:
-                    openChoice(event.line, event.modifiers);
+                    openSearchSuggestion(event.line, event.modifiers);
                     break;
                 case SearchRequest::End:
                     if (ScriptPage* script = currentDocumentPage())
@@ -194,77 +198,80 @@ namespace PascalScripts_App
                     break;
             }
         });
-        m_search.bindFindActions(*this,
+        m_searchBox.bindFindActions(*this,
             [this]() {
                 ScriptPage* page = currentDocumentPage();
-                m_search.startSearchFrom(page ? &page->editor() : nullptr);
-                listChoices();
+                m_searchBox.startSearchFrom(page ? &page->editor() : nullptr);
+                showSearchSuggestions();
             },
             [this]() {
                 ScriptPage* script = currentDocumentPage();
                 const ScriptSearchPage* page = resultsPage();
-                return script ? script->found().count() != 0
-                    : page && page->query() == m_search.searchText() && page->count() != 0;
+                return script ? script->scriptMatches().count() != 0
+                    : page && page->query() == m_searchBox.searchText()
+                        && page->completedMatchCount() != 0;
             },
-            [this](FindTarget target) { step(target == FindTarget::Next); });
+            [this](FindTarget target) { moveToMatch(target == FindTarget::Next); });
     }
 
-    void ScriptsBrowser::takeWords()
+    void ScriptsBrowser::applySearchQuery()
     {
         if (auto* page = currentDocumentPage())
         {
-            page->setQuery(m_search.searchText());
+            page->setQuery(m_searchBox.searchText());
         }
-        if (m_search.isFocused())
+        if (m_searchBox.isFocused())
         {
-            listChoices();
+            showSearchSuggestions();
         }
-        writeCount();
+        updateMatchCount();
     }
 
-    void ScriptsBrowser::writeCount()
+    void ScriptsBrowser::updateMatchCount()
     {
         if (auto* script = currentDocumentPage())
         {
-            m_search.setResult(&script->found());
+            m_searchBox.setResult(&script->scriptMatches());
         }
-        else if (auto* page = resultsPage(); page && page->query() == m_search.searchText())
+        else if (auto* page = resultsPage(); page && page->query() == m_searchBox.searchText())
         {
-            m_search.setResult(page->current(), page->count());
+            m_searchBox.setResult(page->currentMatchIndex(), page->completedMatchCount());
         }
         else
         {
-            m_search.setResult(nullptr);
+            m_searchBox.setResult(nullptr);
         }
     }
 
-    void ScriptsBrowser::step(const bool forward)
+    void ScriptsBrowser::moveToMatch(const bool forward)
     {
         if (auto* script = currentDocumentPage())
         {
-            script->found().step(forward ? FindTarget::Next : FindTarget::Previous);
+            script->scriptMatches().step(forward ? FindTarget::Next : FindTarget::Previous);
         }
-        else if (auto* page = resultsPage(); page && page->query() == m_search.searchText())
+        else if (auto* page = resultsPage(); page && page->query() == m_searchBox.searchText())
         {
-            page->step(forward);
+            page->moveToMatch(forward);
         }
-        writeCount();
+        updateMatchCount();
     }
 
-    void ScriptsBrowser::listChoices()
+    void ScriptsBrowser::showSearchSuggestions()
     {
-        m_choices.clear();
+        m_suggestionUrls.clear();
         DropListLines lines{};
-        const std::wstring_view words = m_search.searchText();
-        if (!words.empty())
+        const std::wstring_view query = m_searchBox.searchText();
+        if (!query.empty())
         {
             const auto& storages = *storageTilesFor(homePageData());
-            const Documents::StorageTile* local = storages.size() == 1 ? &storages.front() : currentStorage();
+            const Documents::StorageTile* activeStorage = storages.size() == 1
+                ? &storages.front() : currentStorage();
             auto addScope = [&](const Documents::StorageTile* storage) {
-                lines.push_back({ Text{ titleOf(words, storage ? storage->folder->name() : L"all storages") } });
-                m_choices.push_back(searchUrl(storage, words));
+                lines.push_back({ Text{ titleOf(query,
+                    storage ? storage->folder->name() : L"all storages") } });
+                m_suggestionUrls.push_back(searchUrl(storage, query));
             };
-            Documents::StorageTile current{};
+            Documents::StorageTile currentFolder{};
             if (Browser::BrowserPage* page = currentPage())
             {
                 const Browser::PageData* scope = &page->pageData();
@@ -274,20 +281,20 @@ namespace PascalScripts_App
                 }
                 if (scope && scope->parent && scope->parent->parent && isFolderPage(*scope))
                 {
-                    current = { &storageFolder(*scope), scope->path().substr(1) };
-                    addScope(&current);
+                    currentFolder = { &storageFolder(*scope), scope->path().substr(1) };
+                    addScope(&currentFolder);
                 }
             }
-            if (local)
+            if (activeStorage)
             {
-                addScope(local);
+                addScope(activeStorage);
             }
-            if (!local || storages.size() > 1)
+            if (!activeStorage || storages.size() > 1)
             {
                 addScope(nullptr);
             }
 
-            struct NameHit
+            struct FileNameMatch
             {
                 const Documents::StorageTile* storage;
                 std::wstring name;
@@ -295,10 +302,10 @@ namespace PascalScripts_App
                 MatchRank rank;
             };
             Searcher searcher{};
-            searcher.setText(words, SearchSplit::Phrase);
-            std::vector<NameHit> hits{};
+            searcher.setText(query, SearchSplit::Phrase);
+            std::vector<FileNameMatch> hits{};
             std::vector<TextRange> ranges{};
-            const auto collectNames = [&](const Documents::StorageTile& storage) {
+            const auto collectFileMatches = [&](const Documents::StorageTile& storage) {
                 for (const auto& file : storage.folder->files())
                 {
                     std::wstring name = file.filename().wstring();
@@ -308,53 +315,53 @@ namespace PascalScripts_App
                     }
                 }
             };
-            if (current.folder)
+            if (currentFolder.folder)
             {
-                collectNames(current);
+                collectFileMatches(currentFolder);
             }
-            else if (local)
+            else if (activeStorage)
             {
-                collectNames(*local);
+                collectFileMatches(*activeStorage);
             }
             else
             {
                 for (const auto& storage : storages)
                 {
-                    collectNames(storage);
+                    collectFileMatches(storage);
                 }
             }
-            std::ranges::stable_sort(hits, {}, &NameHit::rank);
+            std::ranges::stable_sort(hits, {}, &FileNameMatch::rank);
             if (!hits.empty())
             {
                 lines.back().dividerBelow = true;
             }
-            for (const auto& hit : std::views::take(hits, k_quickNames))
+            for (const auto& hit : std::views::take(hits, k_maxFileSuggestions))
             {
                 const std::wstring_view name = hit.name;
                 Text caption{};
                 caption.appendMarked(name, hit.range);
-                if (!local && storages.size() > 1)
+                if (!activeStorage && storages.size() > 1)
                 {
                     caption << FlexSpace{ 12.0f } << ColoredText{ InkGrade::Muted, hit.storage->folder->name() };
                 }
                 lines.push_back({ caption });
-                m_choices.emplace_back(documentPath(*hit.storage->folder, name));
+                m_suggestionUrls.emplace_back(documentPath(*hit.storage->folder, name));
             }
         }
-        m_search.showList(std::move(lines), std::nullopt);
+        m_searchBox.showList(std::move(lines), std::nullopt);
     }
 
-    void ScriptsBrowser::openChoice(const std::size_t line, const KeyModifiers modifiers)
+    void ScriptsBrowser::openSearchSuggestion(const std::size_t line, const KeyModifiers modifiers)
     {
-        if (line >= m_choices.size())
+        if (line >= m_suggestionUrls.size())
         {
             return;
         }
-        openUrl(m_choices[line], modifiers.alt
+        openUrl(m_suggestionUrls[line], modifiers.alt
             ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentLater);
     }
 
-    void ScriptsBrowser::selectAnchor(ScriptPage& page, const Url& url)
+    void ScriptsBrowser::selectMatchFromUrl(ScriptPage& page, const Url& url)
     {
         const std::wstring_view anchor = url.fragment();
         const auto separator = anchor.find(L':');
@@ -365,8 +372,8 @@ namespace PascalScripts_App
         const auto position = parseNumber<std::size_t>(anchor.substr(0, separator));
         if (!position)
             return;
-        m_search.setSearchText(anchor.substr(separator + 1));
-        page.selectHit(*position);
-        writeCount();
+        m_searchBox.setSearchText(anchor.substr(separator + 1));
+        page.selectMatchAtOffset(*position);
+        updateMatchCount();
     }
 }

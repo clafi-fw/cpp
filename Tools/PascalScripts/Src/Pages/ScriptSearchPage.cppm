@@ -31,11 +31,12 @@ namespace PascalScripts_App
     public:
         void search(std::wstring_view query, const Documents::StorageTiles&,
             std::function<void()> selectionChanged);
-        void step(bool forward);
+        void moveToMatch(bool forward);
         void focusHit();
         [[nodiscard]] std::wstring_view query() const { return m_query; }
-        [[nodiscard]] std::size_t count() const { return m_finished ? m_matches.size() : 0; }
-        [[nodiscard]] std::optional<std::size_t> current() const;
+        [[nodiscard]] std::size_t completedMatchCount() const
+            { return m_finished ? m_matches.size() : 0; }
+        [[nodiscard]] std::optional<std::size_t> currentMatchIndex() const;
         [[nodiscard]] float viewPosition() const override { return static_cast<float>(m_currentHit); }
     protected:
         [[nodiscard]] bool contentReady() const override { return m_finished; }

@@ -35,10 +35,10 @@ namespace ClaFi::Controls::Grids
     // RowNewItem
 
     RowNewItem::RowNewItem(const CreateParams& params, GridDescriptor& descriptor,
-        PlaceHolderText placeHolderText)
+        PlaceholderText placeholderText)
         :
         Row{ params, descriptor },
-        m_placeHolderText{ std::move(placeHolderText) }
+        m_placeholderText{ std::move(placeholderText) }
     {
     }
 
@@ -53,7 +53,7 @@ namespace ClaFi::Controls::Grids
             InkGrade::Muted,
             InTextIcon{ 12.0f, 12.0f, drawMutedPlus },
             L" ",
-            m_placeHolderText
+            m_placeholderText
         };
     }
 

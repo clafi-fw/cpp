@@ -52,9 +52,9 @@ namespace SeeDocs_App::Ui
         }
         constexpr std::wstring_view k_cppEditorAnchor{ L"external-editor-cpp" };
         constexpr std::wstring_view k_delphiEditorAnchor{ L"external-editor-delphi" };
-        constexpr std::wstring_view k_commandPlaceHolder = L"A command line with {file} and {line}";
-        constexpr std::wstring_view k_filePlaceHolder = L"{file}";
-        constexpr std::wstring_view k_linePlaceHolder = L"{line}";
+        constexpr std::wstring_view k_commandHint = L"A command line with {file} and {line}";
+        constexpr std::wstring_view k_filePlaceholder = L"{file}";
+        constexpr std::wstring_view k_linePlaceholder = L"{line}";
         // The captions' shared width, so the fields line up as the Settings page's rows do.
         constexpr float k_captionWidth = 64.0f;
         constexpr float k_captionSpacing = 3.0f;
@@ -175,7 +175,7 @@ namespace SeeDocs_App::Ui
         private:
             std::wstring m_key;                    // under the editors' section
             Suggestions m_suggestions;
-            std::vector<std::size_t> m_listed{};   // the suggestions listed, a line each
+            std::vector<std::size_t> m_suggestionIndices{};   // one per visible row
         };
 
         // The mark at a field's end that drops its box's suggestions, and takes them down again.
@@ -218,14 +218,14 @@ namespace SeeDocs_App::Ui
             }
         }
 
-        [[nodiscard]] constexpr Suggestions onThisDesktop(const Suggestions windows,
-            const Suggestions others)
+        [[nodiscard]] constexpr Suggestions platformSuggestions(
+            const Suggestions windowsSuggestions, const Suggestions linuxSuggestions)
         {
-            return k_onWindows ? windows : others;
+            return k_onWindows ? windowsSuggestions : linuxSuggestions;
         }
 
         // What is typed starts the command or a word of the name, case aside.
-        [[nodiscard]] bool startsSuggestion(const Suggestion& suggestion,
+        [[nodiscard]] bool matchesSuggestionPrefix(const Suggestion& suggestion,
             const std::wstring_view typed)
         {
             if (startsWithFolded(suggestion.command, typed))
@@ -242,21 +242,21 @@ namespace SeeDocs_App::Ui
         }
 
         // The name, the command muted in a column of its own, and a mark where no line is reached.
-        [[nodiscard]] DropListLine lineOf(const Suggestion& suggestion)
+        [[nodiscard]] DropListLine suggestionLine(const Suggestion& suggestion)
         {
             DropListLine line;
             line.text << suggestion.name << TabTo{ k_commandColumn };
             line.text << ColoredText{ InkGrade::Muted, suggestion.command };
-            const bool reachesLine =
-                suggestion.command.find(k_linePlaceHolder) != std::wstring_view::npos;
-            if (!reachesLine)
+            const bool hasLinePlaceholder =
+                suggestion.command.find(k_linePlaceholder) != std::wstring_view::npos;
+            if (!hasLinePlaceholder)
             {
                 line.text << FlexSpace{ k_noLineGap };
                 line.text << ColoredText{ InkGrade::Muted, L"no line" };
             }
             if (!suggestion.note.empty())
                 line.tooltip = Text{ suggestion.note };
-            else if (!reachesLine)
+            else if (!hasLinePlaceholder)
                 line.tooltip = Text{ k_noLineTooltip };
             return line;
         }
@@ -297,10 +297,10 @@ namespace SeeDocs_App::Ui
     {
         StackPanel& group = page.addGroup(L"External editors");
         CommandBox& cpp = addEditorRow(group, L"C++:", EditorKey::Cpp,
-            onThisDesktop(WindowsSuggestions::Cpp, LinuxSuggestions::Cpp),
+            platformSuggestions(WindowsSuggestions::Cpp, LinuxSuggestions::Cpp),
             TooltipText{ L"Open a C++ source at a line - {file} and {line} are filled in" });
         CommandBox& delphi = addEditorRow(group, L"Delphi:", EditorKey::Delphi,
-            onThisDesktop(WindowsSuggestions::Delphi, LinuxSuggestions::Delphi),
+            platformSuggestions(WindowsSuggestions::Delphi, LinuxSuggestions::Delphi),
             TooltipText{ L"Open a Delphi source at a line - {file} and {line} are filled in" });
         page.anchorOption(k_cppEditorAnchor, cpp);
         page.anchorOption(k_delphiEditorAnchor, delphi);
@@ -332,46 +332,47 @@ namespace SeeDocs_App::Ui
         return link;
     }
 
-    // EditorRuns
+    // ExternalEditorLauncher
 
-    EditorRuns::EditorRuns(AppContext& context)
+    ExternalEditorLauncher::ExternalEditorLauncher(AppContext& context)
         :
         m_context{ context }
     {
         for (const SourceLanguage language : { SourceLanguage::Cpp, SourceLanguage::Pascal })
         {
-            runOf(language).edited = onEditorCommandChange(m_context, language, [this, language]() {
-                runOf(language).notice.withdraw();
-            });
+            launchFor(language).commandChanged = onEditorCommandChange(m_context, language,
+                [this, language]() {
+                    launchFor(language).notice.withdraw();
+                });
         }
     }
 
-    EditorRuns::~EditorRuns() = default;
+    ExternalEditorLauncher::~ExternalEditorLauncher() = default;
 
     // **The command line is the user's own** and runs as a terminal would run it, so a path is
     // quoted where the line quotes {file}, and nowhere else. The run before goes with what it
     // answered - a run is the newest attempt, and its notice speaks for it alone.
-    void EditorRuns::open(const SourceLanguage language, const std::filesystem::path& file,
-        const std::size_t line)
+    void ExternalEditorLauncher::open(const SourceLanguage language,
+        const std::filesystem::path& file, const std::size_t line)
     {
         std::wstring command = editorCommand(m_context, language);
         if (command.empty())
             return;
-        replaceEvery(command, k_filePlaceHolder, file.wstring());
-        replaceEvery(command, k_linePlaceHolder, std::to_wstring(line));
-        Run& run = runOf(language);
-        run.notice.withdraw();
-        run.program = splitCommandLine(command).program;
-        run.file = file;
-        run.command = std::make_unique<CommandRun>(command);
-        run.command->onDone([this, language](CommandRunEvent& event) {
-            answered(language, event.sender());
+        replaceEvery(command, k_filePlaceholder, file.wstring());
+        replaceEvery(command, k_linePlaceholder, std::to_wstring(line));
+        Launch& launch = launchFor(language);
+        launch.notice.withdraw();
+        launch.program = splitCommandLine(command).program;
+        launch.file = file;
+        launch.command = std::make_unique<CommandRun>(command);
+        launch.command->onDone([this, language](CommandRunEvent& event) {
+            handleCommandCompletion(language, event.sender());
         });
     }
 
-    EditorRuns::Run& EditorRuns::runOf(const SourceLanguage language)
+    ExternalEditorLauncher::Launch& ExternalEditorLauncher::launchFor(const SourceLanguage language)
     {
-        return language == SourceLanguage::Pascal ? m_delphi : m_cpp;
+        return language == SourceLanguage::Pascal ? m_delphiLaunch : m_cppLaunch;
     }
 
     // **Headed with the button and the file**, since the answer may come long after the click. The
@@ -379,13 +380,15 @@ namespace SeeDocs_App::Ui
     // of these is put right. **A program that ran is left alone, whatever it exits with.** An exit
     // code says nothing about the file: devenv hands it to a Visual Studio already up, which opens
     // it at the line, and exits with -1.
-    void EditorRuns::answered(const SourceLanguage language, const CommandRun& command)
+    void ExternalEditorLauncher::handleCommandCompletion(const SourceLanguage language,
+        const CommandRun& command)
     {
-        Run& run = runOf(language);
+        Launch& launch = launchFor(language);
         const std::wstring_view languageName = editorLanguageName(language);
-        Text message{ L"Could not open ", m_context.fileLink(run.file), L" in the editor. " };
-        const std::filesystem::path program{ run.program };
-        const Text label = program.has_parent_path() ? m_context.fileLink(program) : Text{ run.program };
+        Text message{ L"Could not open ", m_context.fileLink(launch.file), L" in the editor. " };
+        const std::filesystem::path program{ launch.program };
+        const Text label = program.has_parent_path()
+            ? m_context.fileLink(program) : Text{ launch.program };
         switch (command.outcome())
         {
             case CommandOutcome::NotFound:
@@ -410,7 +413,7 @@ namespace SeeDocs_App::Ui
             message << k_endLine << errorDescription(command.error());
         else if (command.exitCode())
             message << k_endLine << L"Shell exit code " << std::to_wstring(command.exitCode()) << L".";
-        run.notice = notices().post(Notice{
+        launch.notice = notices().post(Notice{
             .icon = MessageIcon::Error,
             .title = std::wstring{ k_openInEditorCaption },
             .message = std::move(message),
@@ -439,7 +442,7 @@ namespace SeeDocs_App::Ui
                 params,
                 Padding{ 0.0f },
                 VerticalTextAnchor::Center,
-                PlaceHolderText{ k_commandPlaceHolder },
+                PlaceholderText{ k_commandHint },
                 std::move(tooltip)
             },
             m_key{ key },
@@ -458,27 +461,28 @@ namespace SeeDocs_App::Ui
             const SuggestionRequest request)
         {
             PromptMatches matches;
-            m_listed.clear();
+            m_suggestionIndices.clear();
             for (std::size_t i = 0; i < m_suggestions.size(); ++i)
             {
                 const Suggestion& suggestion = m_suggestions[i];
-                const bool whole = suggestion.command == typed;
+                const bool isExactCommand = suggestion.command == typed;
                 if (request == SuggestionRequest::Typed
-                    && (typed.empty() || whole || !startsSuggestion(suggestion, typed)))
+                    && (typed.empty() || isExactCommand
+                        || !matchesSuggestionPrefix(suggestion, typed)))
                     continue;
-                if (whole)
-                    matches.current = m_listed.size();
-                m_listed.push_back(i);
-                matches.lines.push_back(lineOf(suggestion));
+                if (isExactCommand)
+                    matches.current = m_suggestionIndices.size();
+                m_suggestionIndices.push_back(i);
+                matches.lines.push_back(suggestionLine(suggestion));
             }
             return matches;
         }
 
         std::optional<std::wstring> CommandBox::suggestionValue(const std::size_t line)
         {
-            if (line >= m_listed.size())
+            if (line >= m_suggestionIndices.size())
                 return std::nullopt;
-            return std::wstring{ m_suggestions[m_listed[line]].command };
+            return std::wstring{ m_suggestions[m_suggestionIndices[line]].command };
         }
     }
 

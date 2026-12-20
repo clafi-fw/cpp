@@ -495,7 +495,7 @@ hold other rows:</p>
 <tr><td><code>Header{}</code></td><td>The header row. Draws a cell in every column whose <code>ShowInHeader</code> is <code>Yes</code>, using that column's <code>Text</code>.</td></tr>
 <tr><td><code>Row{ ... }</code></td><td>An ordinary row. Can hold text cells and live controls.</td></tr>
 <tr><td><code>Divider{}</code></td><td>A thin band between rows, closed by a grid line.</td></tr>
-<tr><td><code>NewItem{ PlaceHolderText{...} }</code></td><td>A muted line kept below the last row. Pressing it raises a request for a new item; see <a href="#r-newitem">Adding items from the grid</a>.</td></tr>
+<tr><td><code>NewItem{ PlaceholderText{...} }</code></td><td>A muted line kept below the last row. Pressing it raises a request for a new item; see <a href="#r-newitem">Adding items from the grid</a>.</td></tr>
 <tr><td><code>Expander{ Header{...}, rows... }</code></td><td>A collapsible header with rows beneath it.</td></tr>
 <tr><td><code>Group{ Span{...}, rows... }</code></td><td>A span row laid <em>over</em> its rows, so its cells span them vertically.</td></tr>
 <tr><td><code>Rows{ ... }</code></td><td>Grouping only: adds nesting in the source, not in the grid.</td></tr>
@@ -854,7 +854,7 @@ additional setup.</p>
 <tr><td><code>Header{ ... }</code></td><td>the header of the container it sits in &mdash; see below</td></tr>
 <tr><td><code>Span{ ... }</code></td><td>the span row of the group it sits in &mdash; see below</td></tr>
 <tr><td><code>Divider{}</code></td><td>&mdash;</td></tr>
-<tr><td><code>NewItem{ PlaceHolderText{...} }</code></td><td>&mdash;</td></tr>
+<tr><td><code>NewItem{ PlaceholderText{...} }</code></td><td>&mdash;</td></tr>
 <tr><td><code>Rows{ rows... }</code></td><td>spliced into the enclosing grid</td></tr>
 </table>
 
@@ -941,7 +941,7 @@ reports the new state.</p>
 
 <h4>NewItem</h4>
 
-<p><code>NewItem{ PlaceHolderText{ ... } }</code> is the grid's new-item row. It accepts only the
+<p><code>NewItem{ PlaceholderText{ ... } }</code> is the grid's new-item row. It accepts only the
 text that its single cell shows. Put it in the grid's own argument list: wherever it is
 written among the rows, it is placed last and remains last as rows are added. See
 <a href="#r-newitem">Adding items from the grid</a> for the press behavior.</p>
@@ -1209,7 +1209,7 @@ item is left to the application:</p>
 <pre><code><span class="tp">Grid</span>&amp; m_grid{ <span class="fn">add</span>&lt;<span class="tp">Grid</span>&gt;(
     <span class="tp">Columns</span>{ <span class="cm">/* ... */</span> },
     <span class="tp">Header</span>{},
-    <span class="tp">NewItem</span>{ <span class="tp">PlaceHolderText</span>{ <span class="st">L"Add rule"</span> } }
+    <span class="tp">NewItem</span>{ <span class="tp">PlaceholderText</span>{ <span class="st">L"Add rule"</span> } }
 ) };</code></pre>
 
 <p>The handler is connected in the constructor after the grid is built:</p>
@@ -1414,7 +1414,7 @@ blueprint, which is useful when one row requires something the blueprint does no
 <tr><td><code>grid.addDivider(props...)</code></td><td><code>Grids::RowDivider&amp;</code></td></tr>
 <tr><td><code>grid.addExpander(props...)</code></td><td><code>Rt::RowExpander&amp;</code>, body via <code>.body()</code></td></tr>
 <tr><td><code>grid.addGroup(props...)</code></td><td><code>Rt::RowGroup&amp;</code>, span via <code>.span()</code>, body via <code>.body()</code></td></tr>
-<tr><td><code>grid.addNewItemRow(PlaceHolderText)</code></td><td><code>Grids::RowNewItem&amp;</code>, kept after the last row</td></tr>
+<tr><td><code>grid.addNewItemRow(PlaceholderText)</code></td><td><code>Grids::RowNewItem&amp;</code>, kept after the last row</td></tr>
 <tr><td><code>grid.requestNewItem()</code></td><td>nothing - raises <code>NewItemEvent</code> the way pressing the new-item row does</td></tr>
 <tr><td><code>row.addControl&lt;T&gt;(column, args...)</code></td><td><code>T&amp;</code></td></tr>
 <tr><td><code>row.controlAtColumn(column)</code></td><td><code>Control*</code>, null if none</td></tr>

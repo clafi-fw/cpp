@@ -348,7 +348,7 @@ namespace ClaFi::Browser
         Menu menu{ initiator };
         // A page with nothing under it right now is still a list - the strip said so - and the
         // list says what it holds rather than declining to open.
-        menu.setPlaceHolderText(Text{ L"No items" });
+        menu.setPlaceholderText(Text{ L"No items" });
         const auto addPage = [&bar, &menu](PageData* target) -> MenuItem& {
             return menu.add(
                 target->displayTitle(),

@@ -199,7 +199,7 @@ namespace SeeDocs_App::Ui
             TextFormat{ TextStyles::Heading },
             WordWrap::No,
             VerticalTextAnchor::Center,
-            PlaceHolderText{ project.project.folderName() },
+            PlaceholderText{ project.project.folderName() },
             TooltipText{ L"Name the project. An empty name uses the folder name" }
         );
         styleInputField(name);

@@ -97,7 +97,7 @@ namespace ClaFi::Controls
         // Whether the text may be changed through the box.
         DECLARE_WRITABLE_PROPERTY(ReadOnly, readOnly, setReadOnly, ReadOnly::No)
         // What the box shows, muted, while its text is empty.
-        DECLARE_REF_PROPERTY(PlaceHolderText, placeHolderText, PlaceHolderText{})
+        DECLARE_REF_PROPERTY(PlaceholderText, placeholderText, PlaceholderText{})
     public:
         // The caret has come to rest somewhere new. See Controls
         DECLARE_EVENT(CaretMoveEvent, OnCaretMove, onCaretMove)
@@ -127,7 +127,7 @@ namespace ClaFi::Controls
         [[nodiscard]] std::wstring_view selectedPlainText() const;
 
         void setReadOnly(ReadOnly);
-        void setPlaceHolderText(PlaceHolderText);
+        void setPlaceholderText(PlaceholderText);
 
         // **What a box takes from the clipboard**, best first. Rich before plain: both are
         // reachable whenever either is, because the conversion between them runs in both
@@ -377,7 +377,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(readOnly),
-        INIT_PROPERTY(placeHolderText)
+        INIT_PROPERTY(placeholderText)
     {
         m_caretTimer.onTick(this, &TextBox::blinkCaret);
         // Phase and editable never change for a box: it is drawn in the paint phase, and it keeps

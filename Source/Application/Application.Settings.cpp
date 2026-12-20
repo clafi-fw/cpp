@@ -368,7 +368,8 @@ namespace ClaFi
 
     void FrameRateField::showDisplayRate()
     {
-        setPlaceHolderText(PlaceHolderText{ DisplayRate{ appContext().playbackDisplayRate() }.label(true) });
+        setPlaceholderText(PlaceholderText{
+            DisplayRate{ appContext().playbackDisplayRate() }.label(true) });
     }
 
     void FrameRateField::focusChanged()

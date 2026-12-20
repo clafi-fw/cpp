@@ -81,7 +81,7 @@ namespace ClaFiApps
     void BaseCrumb::showDropdown(Control& initiator)
     {
         Menu menu{ initiator };
-        menu.setPlaceHolderText(Text{ k_noDerived });
+        menu.setPlaceholderText(Text{ k_noDerived });
         for (const DerivedType& type : m_node.derived)
         {
             MenuItem& line = menu.add(

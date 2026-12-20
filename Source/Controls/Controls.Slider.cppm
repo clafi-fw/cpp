@@ -228,7 +228,7 @@ namespace ClaFi::Controls
     void Slider::setMaxPosition(float value)
     {
         m_scrollInfo.max = value;
-        controlFeedBack();
+        refreshThumbAndButtons();
     }
 
     void Slider::nestedMouseWheel(MouseWheelEvent&)
@@ -493,10 +493,10 @@ namespace ClaFi::Controls
         }
         case ScrollAxis::Vertical:
         {
-            float dblPos = filled;
+            float fillBoundaryFraction = filled;
             if (verticalDirection() == ScrollDirection::ToBegin)
-                dblPos = 1.0f - dblPos;
-            slot.bounds.bottom = slotRect.relativeY(dblPos);
+                fillBoundaryFraction = 1.0f - fillBoundaryFraction;
+            slot.bounds.bottom = slotRect.relativeY(fillBoundaryFraction);
             radius = slotRect.width() / 2.0f;
 
             // Paint top part of slot

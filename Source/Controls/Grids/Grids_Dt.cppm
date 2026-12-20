@@ -372,9 +372,9 @@ namespace ClaFi::Controls::Grids::Dt
     // The described grid's new-item row, kept after its last row wherever it is written. See Grids
     export struct NewItem : public RowNode
     {
-        explicit NewItem(PlaceHolderText);
+        explicit NewItem(PlaceholderText);
 
-        PlaceHolderText text; // what the row says
+        PlaceholderText text; // what the row says
 
         void apply(RowBuildContext&) const override;
     };
@@ -882,9 +882,9 @@ namespace ClaFi::Controls::Grids::Dt
 
     // --- NewItem ---
 
-    NewItem::NewItem(PlaceHolderText placeHolderText)
+    NewItem::NewItem(PlaceholderText placeholderText)
         :
-        text{ std::move(placeHolderText) }
+        text{ std::move(placeholderText) }
     {
     }
 

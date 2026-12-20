@@ -281,7 +281,7 @@ namespace PascalScripts_App
                 }
                 else
                 {
-                    options.items.emplace_back(PlaceHolderText{ L"Not set" },
+                    options.items.emplace_back(PlaceholderText{ L"Not set" },
                         TooltipText{ L"Remove this property from the title block" });
                 }
                 for (const Syntax::CompletionEntry& choice : key.values)

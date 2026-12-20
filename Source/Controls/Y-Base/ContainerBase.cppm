@@ -30,8 +30,8 @@ namespace ClaFi::Controls
         explicit ContainerBase(const CreateParams&, Args&&...);
         ~ContainerBase() override;
     public:
-        const Text& placeholderText() const { return m_placeHolderText; }
-        void setPlaceHolderText(const Text& value);
+        const Text& placeholderText() const { return m_placeholderText; }
+        void setPlaceholderText(const Text& value);
         // addOverlayControl only affects painting order and clipping:
         // Overlay controls are painted in a second pass on top of other controls
         // and are not clipped by their own bounds
@@ -114,7 +114,7 @@ namespace ClaFi::Controls
     private:
         ControlCollection m_controls{};
         std::vector<OverlayEntry> m_overlayControls{};
-        PlaceHolderText m_placeHolderText{};
+        PlaceholderText m_placeholderText{};
         SearchResult* m_searchResult{ nullptr };   // the application's, never owned
     };
 
@@ -124,7 +124,7 @@ namespace ClaFi::Controls
         FormControlBase{ params, std::forward<Args>(args)... }
     {
         // Text centered in the container while it is empty.
-        BIND_PROPERTY_ACTION(PlaceHolderText, setPlaceHolderText(p));
+        BIND_PROPERTY_ACTION(PlaceholderText, setPlaceholderText(p));
     }
 
 
@@ -178,11 +178,9 @@ namespace ClaFi::Controls
         releaseChildren();
     }
 
-    void ContainerBase::setPlaceHolderText(const Text& value)
+    void ContainerBase::setPlaceholderText(const Text& value)
     {
-        //if (m_placeHolderText == value)
-        //  return;
-        m_placeHolderText = value;
+        m_placeholderText = value;
         invalidate();
     }
 
@@ -243,8 +241,8 @@ namespace ClaFi::Controls
     void ContainerBase::adjustText(AdjustTextEvent& event) const
     {
         FormControlBase::adjustText(event);
-        if (!m_placeHolderText.empty() && isEmpty())
-            event.text << TextAlign::Center << ColoredText{ InkGrade::Muted, m_placeHolderText };
+        if (!m_placeholderText.empty() && isEmpty())
+            event.text << TextAlign::Center << ColoredText{ InkGrade::Muted, m_placeholderText };
     }
 
     // Stated rather than handed to the virtual setter: the root keeps it as the item a show enters

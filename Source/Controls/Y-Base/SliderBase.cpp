@@ -62,21 +62,21 @@ namespace ClaFi::Controls
         :
         ChildItem{ params },
         m_direction{ direction },
-        m_clickRepeater{ bindEventMethod<RepeatEvent>(this, &ScrollButton::repeat) }
+        m_scrollRepeater{ bindEventMethod<RepeatEvent>(this, &ScrollButton::repeat) }
     {
     }
 
     void SliderBase::ScrollButton::startAutoScroll(float speed)
     {
         m_autoScrolling = true;
-        m_autoScrollSpeed = speed;
-        m_clickRepeater.startOrRepeatNow(k_autoScrollInterval);
+        m_autoScrollSpeedFactor = speed;
+        m_scrollRepeater.startOrRepeatNow(k_autoScrollInterval);
     }
 
     void SliderBase::ScrollButton::stopAutoScroll()
     {
         m_autoScrolling = false;
-        m_clickRepeater.stopAndReset();
+        m_scrollRepeater.stopAndReset();
     }
 
     void SliderBase::ScrollButton::adjustPaint(AdjustPaintEvent& event)
@@ -88,19 +88,19 @@ namespace ClaFi::Controls
     void SliderBase::ScrollButton::click(ClickEvent&)
     {
         if (!Input::mouse().active())
-            doIt(); // mouse clicks handled in nestedPressDown
+            scrollOneStep(); // mouse clicks handled in nestedPressDown
     }
 
     void SliderBase::ScrollButton::nestedPressDown(PressDownEvent& params)
     {
         m_autoScrolling = false;
-        m_clickRepeater.start();
+        m_scrollRepeater.start();
         params.stopPropagation();
     }
 
     void SliderBase::ScrollButton::nestedPressUp(PressUpEvent&)
     {
-        m_clickRepeater.stop();
+        m_scrollRepeater.stop();
     }
 
     void SliderBase::ScrollButton::paintSurface(PaintEvent& event)
@@ -113,9 +113,8 @@ namespace ClaFi::Controls
         event.defaultPaintFrame(parent()->buttonInset());
     }
 
-    // A step is a step, so a click and a held button both move by one. Only a drag near an edge
-    // asks for a speed, and that goes to autoScroll.
-    void SliderBase::ScrollButton::doIt()
+    // Clicks and button repeats move by one step. Dragging near an edge uses autoScroll.
+    void SliderBase::ScrollButton::scrollOneStep()
     {
         float steps = m_direction == ScrollDirection::ToBegin ? -1.0f : +1.0f;
         if (parent()->glidesToPosition())
@@ -131,7 +130,7 @@ namespace ClaFi::Controls
             autoScroll(event.elapsedSeconds);
         }
         else
-            doIt();
+            scrollOneStep();
     }
 
     // A fixed rate, covered over however long the repeat actually took. The interval asked of the
@@ -140,7 +139,7 @@ namespace ClaFi::Controls
     void SliderBase::ScrollButton::autoScroll(float elapsedSeconds)
     {
         float sign = m_direction == ScrollDirection::ToBegin ? -1.0f : 1.0f;
-        float rate = scaler().scale(k_autoScrollUnitsPerSecond) * m_autoScrollSpeed;
+        float rate = scaler().scale(k_autoScrollUnitsPerSecond) * m_autoScrollSpeedFactor;
         parent()->offsetPosition(sign * rate * elapsedSeconds);
     }
 #pragma endregion
@@ -186,85 +185,79 @@ namespace ClaFi::Controls
         parent()->m_thumbPressed = true;
         parent()->stopPositionAnimation();
         if (parent()->m_axis == ScrollAxis::Vertical)
-            m_startTop = top();
+            m_thumbStartAtPress = top();
         else
-            m_startTop = left();
+            m_thumbStartAtPress = left();
 
         parent()->thumbPressDown();
     }
 
     // Called off, the drag puts the position back, and the thumb is laid out from it again.
-    void SliderBase::Thumb::nestedDrag(DragEvent& dp)
+    void SliderBase::Thumb::nestedDrag(DragEvent& event)
     {
-        parent()->m_pointerStrayed = parent()->isPastDragReach(dp.currentPos());
+        parent()->m_pointerStrayed = parent()->isPastDragReach(event.currentPos());
         if (parent()->m_pointerStrayed)
         {
             parent()->returnToPressPosition();
             parent()->alignThumb();
         }
         else
-            followPointer(dp);
+            dragThumb(event);
         parent()->invalidate();
-        dp.lockHoveredControl();
-        dp.stopPropagation();
+        event.lockHoveredControl();
+        event.stopPropagation();
     }
 
-    void SliderBase::Thumb::followPointer(const DragEvent& dp)
+    void SliderBase::Thumb::dragThumb(const DragEvent& event)
     {
         float delta;
-        float myHeight;
-        float areaHeight;
-        float areaTop;
-        float areaBottom;
+        float thumbLength;
+        float trackLength;
+        float trackStart;
+        float trackEnd;
 
         const FloatRect area = parent()->bodyRect().inflated(-scaler().scaled2);
 
-        bool reversePos = false;
+        bool isReversed = false;
         if (parent()->m_axis == ScrollAxis::Vertical)
         {
-            delta = dp.currentPos().y - dp.startPos().y;
-            myHeight = scaledHeight();
-            areaHeight = area.height();
-            areaTop = area.top;
-            areaBottom = area.bottom;
-            reversePos = parent()->verticalDirection() == ScrollDirection::ToBegin;
+            delta = event.currentPos().y - event.startPos().y;
+            thumbLength = scaledHeight();
+            trackLength = area.height();
+            trackStart = area.top;
+            trackEnd = area.bottom;
+            isReversed = parent()->verticalDirection() == ScrollDirection::ToBegin;
         }
         else
         {
-            delta = dp.currentPos().x - dp.startPos().x;
-            myHeight = scaledWidth();
-            areaHeight = area.width();
-            areaTop = area.left;
-            areaBottom = area.right;
+            delta = event.currentPos().x - event.startPos().x;
+            thumbLength = scaledWidth();
+            trackLength = area.width();
+            trackStart = area.left;
+            trackEnd = area.right;
         }
 
-        float newTop = m_startTop + delta;
-        newTop = std::min(std::max(newTop, areaTop), areaBottom - myHeight);
+        float thumbStart = m_thumbStartAtPress + delta;
+        thumbStart = std::min(std::max(thumbStart, trackStart), trackEnd - thumbLength);
 
         if (parent()->m_axis == ScrollAxis::Vertical)
-            setScaledTop(newTop);
+            setScaledTop(thumbStart);
         else
-            setScaledLeft(newTop);
+            setScaledLeft(thumbStart);
 
         update();
-        float newScrollPos = areaHeight - myHeight;
-        if (newScrollPos)
+        const float thumbTravel = trackLength - thumbLength;
+        if (thumbTravel)
         {
-            // **The position is read off where the thumb has been put**, not off where it stood
-            // when this step began. One drag event carries the whole of a movement, however far the
-            // pointer went since the last one, and the thumb is not laid out from the position
-            // while it is held - controlFeedBack leaves it alone - so the old place is exactly
-            // one event behind the pointer, and a fast drag makes that a whole flick.
-            newScrollPos = (newTop - areaTop) / newScrollPos;
-            ScrollInfo si = parent()->controlScrollInfo();
-            if (reversePos)
-                newScrollPos = 1.0f - newScrollPos;
+            // Use the clamped coordinate from this event. Reading the previous position
+            // would leave the thumb one event behind the pointer.
+            float positionFraction = (thumbStart - trackStart) / thumbTravel;
+            ScrollInfo scrollInfo = parent()->controlScrollInfo();
+            if (isReversed)
+                positionFraction = 1.0f - positionFraction;
 
-            newScrollPos = si.maxPos() * newScrollPos;
-            parent()->setPosition(std::min(
-                newScrollPos,
-                si.maxPos()
-            ));
+            const float newPosition = scrollInfo.maxPos() * positionFraction;
+            parent()->setPosition(std::min(newPosition, scrollInfo.maxPos()));
         }
     }
 
@@ -278,16 +271,14 @@ namespace ClaFi::Controls
             return;
 
         m_axis = value;
-        // The buttons land in the slots barSlotFor names for the axis now in force. A begin button
-        // at the left goes to the top when the top is the begin end, and to the bottom when it is
-        // not; the end button takes the other, so one rotation moves both.
+        // The left button corresponds to the top of a scroll bar and the bottom of a slider.
         switch (verticalDirection())
         {
             case ScrollDirection::ToEnd:
-                swapBarsClockWise();
+                swapTopWithLeftAndBottomWithRight();
                 break;
             case ScrollDirection::ToBegin:
-                swapBarsCounterClockWise();
+                swapTopWithRightAndBottomWithLeft();
                 break;
         }
     }
@@ -419,10 +410,9 @@ namespace ClaFi::Controls
     //{
     //}
 
-    void SliderBase::controlFeedBack()
+    void SliderBase::refreshThumbAndButtons()
     {
-        // without checking Pressed it flickers crazy while dragging
-        //
+        // The drag handler positions the thumb while it is pressed.
         if (!m_thumb.isPressed())
         {
             alignThumb();
@@ -441,16 +431,15 @@ namespace ClaFi::Controls
     {
         const FloatRect area = slotArea();
 
-        const ScrollInfo si = controlScrollInfo();
+        const ScrollInfo scrollInfo = controlScrollInfo();
         const bool isVertical = (m_axis == ScrollAxis::Vertical);
         const bool isScrollBar = (viewMode() == SliderViewMode::ScrollBar);
 
-        // Eliminate verticalDirection(): Determine if direction is inverted (ToBegin)
-        // Sliders usually invert vertically (bottom-to-top), while ScrollBars do not.
-        float dblPos = position();
+        // A vertical slider measures its value from the bottom.
+        float positionFromStart = position();
         if (isVertical && !isScrollBar)
         {
-            dblPos = si.maxPos() - dblPos;
+            positionFromStart = scrollInfo.maxPos() - positionFromStart;
         }
 
         const float slotSize = isVertical ? area.height() : area.width();
@@ -458,19 +447,19 @@ namespace ClaFi::Controls
 
         // Calculate thumb size with boundaries
         float thumbSize = slotSize;
-        if (si.max > 0)
+        if (scrollInfo.max > 0)
         {
-            thumbSize = std::round(slotSize * si.page / si.max);
+            thumbSize = std::round(slotSize * scrollInfo.page / scrollInfo.max);
         }
         const float minThumbSize = scaler().scale(k_thumbSize);
         thumbSize = std::clamp(thumbSize, std::min(minThumbSize, slotSize), slotSize);
 
         // Calculate thumb position along the axis
-        if (const float scrollRange = si.max - si.page; scrollRange > 0.0f)
+        if (const float scrollRange = scrollInfo.max - scrollInfo.page; scrollRange > 0.0f)
         {
             // A position gliding back into a range that has just shrunk is outside that range
             // until the glide lands, and the thumb stays in its slot the whole way.
-            const float ratio = std::clamp(dblPos / scrollRange, 0.0f, 1.0f);
+            const float ratio = std::clamp(positionFromStart / scrollRange, 0.0f, 1.0f);
             thumbStart += ratio * (slotSize - thumbSize);
         }
 
@@ -556,7 +545,7 @@ namespace ClaFi::Controls
             m_holdFrom.reset();
         float prevPosition = m_position;
         m_position = value;
-        controlFeedBack();
+        refreshThumbAndButtons();
         if (triggerChange)
         {
             SliderChangeEvent event{ *this, m_position, prevPosition };
@@ -619,7 +608,7 @@ namespace ClaFi::Controls
     float SliderBase::slotPosition(FloatPoint point) const
     {
         FloatRect area = slotArea();
-        bool reversePos = false;
+        bool isReversed = false;
         float travel;
         float travelStart;
         float pointOnAxis;
@@ -630,7 +619,7 @@ namespace ClaFi::Controls
                 travel = area.height();
                 travelStart = area.top;
                 pointOnAxis = point.y;
-                reversePos = verticalDirection() == ScrollDirection::ToBegin;
+                isReversed = verticalDirection() == ScrollDirection::ToBegin;
                 break;
             case ScrollAxis::Horizontal:
             default:
@@ -644,15 +633,15 @@ namespace ClaFi::Controls
         if (travel <= 1.0f)
             return position();
 
-        ScrollInfo si = controlScrollInfo();
-        float maxPos = si.maxPos();
+        ScrollInfo scrollInfo = controlScrollInfo();
+        float maxPos = scrollInfo.maxPos();
         if (!maxPos)
         {
             // it's a slider
-            maxPos = si.max;
+            maxPos = scrollInfo.max;
         }
         float ratio = (pointOnAxis - travelStart) / travel;
-        if (reversePos)
+        if (isReversed)
             ratio = 1.0f - ratio;
         return std::clamp(maxPos * ratio, 0.0f, maxPos);
     }

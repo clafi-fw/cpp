@@ -607,7 +607,7 @@ namespace ClaFi::Controls
     ScaledSize StackPanelBase::calculateContent(AlignEvent& event)
     {
         if (!hasControls())
-            // placeHolderText
+            // placeholderText
             return StackBase::calculateContent(event);
 
         switch (m_orientation)

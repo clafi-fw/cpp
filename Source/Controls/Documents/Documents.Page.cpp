@@ -84,7 +84,7 @@ namespace ClaFi::Documents
                 IconSize{ 24.0f },
                 ItemsIconSize{ 24.0f },
                 ItemIndex{ initialDestination },
-                PlaceHolderText{ ColoredText{ InkGrade::Muted, L"Choose a storage" } },
+                PlaceholderText{ ColoredText{ InkGrade::Muted, L"Choose a storage" } },
                 MinSize{ 300.0f, 0.0f },
                 MaxSize{ k_maxSaveAsFieldWidth, k_maxFloat },
                 DropdownMaxSize{ 680.0f, 240.0f }

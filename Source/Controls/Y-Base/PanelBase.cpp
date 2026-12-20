@@ -508,21 +508,21 @@ namespace ClaFi::Controls
             splitter->setVisible(child.visible());
     }
 
-    void PanelBase::swapBarsClockWise()
+    void PanelBase::swapTopWithLeftAndBottomWithRight()
     {
         std::swap(slot(PanelSlot::Left), slot(PanelSlot::Top));
         std::swap(slot(PanelSlot::Right), slot(PanelSlot::Bottom));
         form().invalidateAlign();
     }
 
-    void PanelBase::swapBarsCounterClockWise()
+    void PanelBase::swapTopWithRightAndBottomWithLeft()
     {
         std::swap(slot(PanelSlot::Left), slot(PanelSlot::Bottom));
         std::swap(slot(PanelSlot::Right), slot(PanelSlot::Top));
         form().invalidateAlign();
     }
 
-    void PanelBase::swapSideBars()
+    void PanelBase::swapLeftAndRightBars()
     {
         std::swap(slot(PanelSlot::Left), slot(PanelSlot::Right));
     }

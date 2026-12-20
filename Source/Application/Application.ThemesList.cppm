@@ -76,7 +76,7 @@ namespace ClaFi
             },
             BodyProps{
                 Padding{ 12.0f, 4.0f },
-                PlaceHolderText{ ColoredText{ InkGrade::Subtle, L"No items" } }
+                PlaceholderText{ ColoredText{ InkGrade::Subtle, L"No items" } }
             }
         ) };
         StackPanel& m_userTiles{ m_userGroup.body() };

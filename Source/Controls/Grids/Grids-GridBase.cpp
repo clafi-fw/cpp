@@ -74,9 +74,9 @@ namespace ClaFi::Controls::Grids
         return row;
     }
 
-    RowNewItem& GridBase::addNewItemRow(PlaceHolderText placeHolderText)
+    RowNewItem& GridBase::addNewItemRow(PlaceholderText placeholderText)
     {
-        m_newItemRow = &add<RowNewItem>(std::move(placeHolderText));
+        m_newItemRow = &add<RowNewItem>(std::move(placeholderText));
         return *m_newItemRow;
     }
 

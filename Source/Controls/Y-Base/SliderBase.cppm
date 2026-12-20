@@ -87,7 +87,7 @@ namespace ClaFi::Controls
             void paintSurface(PaintEvent&) override;
             void paintFrame(PaintEvent&) override;
         private:
-            void doIt();
+            void scrollOneStep();
             void repeat(RepeatEvent&);
             void autoScroll(float elapsedSeconds);
         private:
@@ -97,8 +97,8 @@ namespace ClaFi::Controls
             static constexpr MilliSeconds k_autoScrollInterval = { 0 }; // Maximum possible frame rate
             ScrollDirection m_direction;
             bool m_autoScrolling{ false };
-            float m_autoScrollSpeed{ 1.0f };
-            EventRepeater m_clickRepeater;
+            float m_autoScrollSpeedFactor{ 1.0f };
+            EventRepeater m_scrollRepeater;
         };
 
         class Thumb : public ChildItem
@@ -118,9 +118,9 @@ namespace ClaFi::Controls
             void nestedPressDown(PressDownEvent&) override;
             void nestedDrag(DragEvent&) override;
         private:
-            void followPointer(const DragEvent&);
+            void dragThumb(const DragEvent&);
         private:
-            float m_startTop;
+            float m_thumbStartAtPress;
         };
 
         class BodySpacer : public ChildItem
@@ -227,7 +227,8 @@ namespace ClaFi::Controls
         virtual void paintThumbFrame(PaintEvent&) {}
         virtual void adjustThumbTooltip(AdjustTooltipEvent&) {}
         virtual void thumbPressDown() {}
-        void controlFeedBack();
+        // Skips updates during a thumb drag. See Controls#sliderbase-refreshthumbandbuttons
+        void refreshThumbAndButtons();
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         void alignThumb() const;
         void getControlState(GetStateEvent&) const override;

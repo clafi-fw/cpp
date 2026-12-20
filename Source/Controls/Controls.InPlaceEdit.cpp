@@ -65,7 +65,7 @@ namespace ClaFi::Controls
                 const TextItem& item = m_items[i];
                 Text text;
                 if (item.text().empty())
-                    text << ColoredText{ InkGrade::Muted, item.placeHolderText() };
+                    text << ColoredText{ InkGrade::Muted, item.placeholderText() };
                 else
                     text << item.text();
                 m_listed.push_back(i);
