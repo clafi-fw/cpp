@@ -51,7 +51,7 @@ namespace ClaFi::Controls
         }
         m_fitUntilPaint = shown;
         invalidateFormAlign();
-        announceSelection();
+        notifySelectionChange();
     }
 
     std::optional<IntPoint> PictureView::selection() const
@@ -95,7 +95,7 @@ namespace ClaFi::Controls
         const FloatPoint origin = anchor.formPoint - windowInForm().topLeft()
             - anchor.picturePoint * m_zoom;
         placeAt(origin);
-        announceZoom();
+        notifyZoomChange();
     }
 
     void PictureView::zoomBySteps(const float steps)
@@ -103,24 +103,24 @@ namespace ClaFi::Controls
         setZoom(zoomAfterSteps(m_zoom, steps));
     }
 
-    float PictureView::zoomAtPosition(const float position)
+    float PictureView::zoomFromSliderPosition(const float position)
     {
         if (position <= 0.0f)
             return k_minZoom;
-        if (position >= maxZoomPosition())
+        if (position >= maxZoomSliderPosition())
             return k_maxZoom;
         return zoomAfterSteps(k_minZoom, position);
     }
 
-    float PictureView::positionOfZoom(const float zoom)
+    float PictureView::sliderPositionFromZoom(const float zoom)
     {
         const float bounded = std::clamp(zoom, k_minZoom, k_maxZoom);
         return std::log(bounded / k_minZoom) / std::log(k_zoomStep);
     }
 
-    float PictureView::maxZoomPosition()
+    float PictureView::maxZoomSliderPosition()
     {
-        return positionOfZoom(k_maxZoom);
+        return sliderPositionFromZoom(k_maxZoom);
     }
 
     float PictureView::fitZoom() const
@@ -210,7 +210,7 @@ namespace ClaFi::Controls
             return;
 
         if (hitPicture(event.clickPos()))
-            announceActivate();
+            notifyPixelActivation();
     }
 
     // The picture follows the pointer by what it moved since the last move. Stopped here so
@@ -416,7 +416,7 @@ namespace ClaFi::Controls
         if (selection() != previousPixel)
         {
             invalidate();
-            announceSelection();
+            notifySelectionChange();
         }
     }
 
@@ -461,7 +461,7 @@ namespace ClaFi::Controls
             const FloatSize size = pictureSize();
             placeAt((windowSize - size) / 2.0f);
             if (changed)
-                announceZoom();
+                notifyZoomChange();
             return;
         }
 
@@ -485,17 +485,17 @@ namespace ClaFi::Controls
         }
     }
 
-    void PictureView::announceSelection()
+    void PictureView::notifySelectionChange()
     {
-        emitEvent<PixelSelectEvent>(*this);
+        emitEvent<SelectionChangeEvent>(*this);
     }
 
-    void PictureView::announceActivate()
+    void PictureView::notifyPixelActivation()
     {
         emitEvent<PixelActivateEvent>(*this);
     }
 
-    void PictureView::announceZoom()
+    void PictureView::notifyZoomChange()
     {
         emitEvent<ZoomChangeEvent>(*this);
     }

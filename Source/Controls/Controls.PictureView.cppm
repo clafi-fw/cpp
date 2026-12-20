@@ -15,38 +15,37 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    export class PictureView;
-
-    // The selected pixel moved: a click, a wheel notch, a setter, a new picture. See Controls
-    export struct PixelSelectEvent : public EventOf<PictureView>
-    {
-        using EventOf<PictureView>::EventOf;
-    };
-
-    // The selected pixel was acted on: a double click on it. See Controls
-    export struct PixelActivateEvent : public EventOf<PictureView>
-    {
-        using EventOf<PictureView>::EventOf;
-    };
-
-    // The zoom moved: by the wheel, by a setter, or to the fit a new picture opens at. See Controls
-    export struct ZoomChangeEvent : public EventOf<PictureView>
-    {
-        using EventOf<PictureView>::EventOf;
-    };
-
-    // A picture at a zoom, where the zooms and the pans put it, one pixel selected. See Controls
+    // A zoomable picture with a crosshair on the selected pixel. See Controls
     export class PictureView : public Control
     {
+    public:
+        // The selected pixel or picture changed. See Controls#pictureview-selectionchangeevent
+        struct SelectionChangeEvent : public EventOf<PictureView>
+        {
+            using EventOf<PictureView>::EventOf;
+        };
+
+        // A double click on a pixel. See Controls#pictureview-pixelactivateevent
+        struct PixelActivateEvent : public EventOf<PictureView>
+        {
+            using EventOf<PictureView>::EventOf;
+        };
+
+        // The zoom factor changed. See Controls#pictureview-zoomchangeevent
+        struct ZoomChangeEvent : public EventOf<PictureView>
+        {
+            using EventOf<PictureView>::EventOf;
+        };
     public:
         template<typename... Args>
         explicit PictureView(const CreateParams&, Args&&...);
     public:
-        // The selected pixel moved: a click, a wheel notch, a setter, a new picture. See Controls
-        DECLARE_EVENT(PixelSelectEvent, OnPixelSelect, onPixelSelect)
-        // The selected pixel was acted on: a double click on it. See Controls
-        DECLARE_EVENT(PixelActivateEvent, OnPixelActivate, onPixelActivate)
-        DECLARE_EVENT(ZoomChangeEvent, OnZoomChange, onZoomChange) // the zoom moved. See Controls
+        // Also raised by setPicture. See Controls#pictureview-selectionchangeevent
+        DECLARE_EVENT(PictureView::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
+        // Raised on a pixel double click. See Controls#pictureview-pixelactivateevent
+        DECLARE_EVENT(PictureView::PixelActivateEvent, OnPixelActivate, onPixelActivate)
+        // Reports the new zoom factor. See Controls#pictureview-zoomchangeevent
+        DECLARE_EVENT(PictureView::ZoomChangeEvent, OnZoomChange, onZoomChange)
     public:
         // The picture shown, borrowed for as long as it is shown. Null shows nothing. A new
         // picture opens at the fit zoom with its middle pixel selected.
@@ -63,9 +62,10 @@ namespace ClaFi::Controls
         void setZoom(float);
         // A step multiplies the zoom by k_zoomStep. See Controls#pictureview
         void zoomBySteps(float steps);
-        [[nodiscard]] static float zoomAtPosition(float position);
-        [[nodiscard]] static float positionOfZoom(float zoom);
-        [[nodiscard]] static float maxZoomPosition();
+        // Slider positions count zoom steps from k_minZoom. See Controls#pictureview
+        [[nodiscard]] static float zoomFromSliderPosition(float position);
+        [[nodiscard]] static float sliderPositionFromZoom(float zoom);
+        [[nodiscard]] static float maxZoomSliderPosition();
         // The zoom that shows the whole picture in the view, never above one for one.
         [[nodiscard]] float fitZoom() const;
         static constexpr float k_minZoom = 0.05f;
@@ -142,9 +142,9 @@ namespace ClaFi::Controls
         // The form is laid out: the fit a new picture waits for, the window a placement has to
         // be measured against again, the bars a placement left to set.
         void aligned();
-        void announceSelection();
-        void announceActivate();
-        void announceZoom();
+        void notifySelectionChange();
+        void notifyPixelActivation();
+        void notifyZoomChange();
         // Draws the part of the picture in visible, and answers the device pixels it drew.
         IntRect paintPicture(PaintEvent&, const FloatRect& pictureRect, const FloatRect& visible);
         // Lays the squares over what is shown of the view, less what the picture covered.

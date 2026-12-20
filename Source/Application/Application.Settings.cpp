@@ -61,8 +61,8 @@ namespace ClaFi
     static SettingsBuilders& mutableAppSettings();
 
     // The two ways between a percent and a point along the scale slot. See the definitions
-    [[nodiscard]] static int percentAt(float position);
-    [[nodiscard]] static float positionOf(int percent);
+    [[nodiscard]] static int scalePercentFromSliderPosition(float position);
+    [[nodiscard]] static float sliderPositionFromScalePercent(int percent);
 
     namespace
     {
@@ -128,12 +128,12 @@ namespace ClaFi
 
     // **One unit of the slot is one percent**, so the slot runs from the floor to the ceiling and a
     // step of the slider - an arrow key, a click on an end button - is a step of one.
-    int percentAt(const float position)
+    int scalePercentFromSliderPosition(const float position)
     {
         return AppContext::k_minScalePercent + static_cast<int>(std::round(position));
     }
 
-    float positionOf(const int percent)
+    float sliderPositionFromScalePercent(const int percent)
     {
         return static_cast<float>(percent - AppContext::k_minScalePercent);
     }
@@ -714,15 +714,16 @@ namespace ClaFi
             });
         m_colorModes.syncCurrentItem();
 
-        m_scaleSlider.setMaxPosition(positionOf(AppContext::k_maxScalePercent));
-        m_scaleSlider.setPosition(positionOf(appContext().scalePercent()), false);
+        m_scaleSlider.setMaxPosition(sliderPositionFromScalePercent(AppContext::k_maxScalePercent));
+        m_scaleSlider.setPosition(
+            sliderPositionFromScalePercent(appContext().scalePercent()), false);
         writeScaleReadout();
         // **Every window takes the new percent as it is written** - see AppContext::stateScale. The
         // menu is one of them, except while the pointer is moving the thumb: the slider holds
         // this form's size for the length of that gesture and lets it follow again at the
         // release - see ScaleSlider.
         m_scaleSlider.onChange([this](SliderChangeEvent& event) {
-            appContext().scale().set(percentAt(event.newPosition));
+            appContext().scale().set(scalePercentFromSliderPosition(event.newPosition));
             writeScaleReadout();
         });
         // The window the menu stands on, not the menu: a popup is held above its owner already,

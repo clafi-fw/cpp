@@ -108,7 +108,7 @@ namespace ClaFi::Controls
         Row<ColorSlider> m_saturation;
         Row<ColorSlider> m_lightness;
         Row<OpacitySlider> m_opacity;
-        ColorSlidersLinker m_linker;
+        ColorSliderGroup m_colorSliders;
         ColorTextFormatPicker* m_formatPicker{ nullptr };
     };
 

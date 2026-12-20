@@ -5,8 +5,6 @@ export module ClaFi.Controls.ColorSlider;
 import ClaFi.Controls.Slider;
 
 import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.AppTheme_Palette;
-import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.Props;
@@ -14,7 +12,6 @@ import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Core.System.Events;
-import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
@@ -40,21 +37,23 @@ namespace ClaFi::Controls
         template<typename... Args>
         explicit ColorSlider(const CreateParams&, Args&&...);
     public:
-        float trackingValue() const { return *m_trackingValue; }
+        // The current value of the HSL channel this slider edits. See Controls#colorslider
+        [[nodiscard]] float channelValue() const { return *m_channelValue; }
         void invalidateSlot();
-        void trackingValueChanged(bool propagateChanges = false);
-        void writeValue(Text&, EventPhase) const;
-        void setChannel(HslChannel);
+        // Reads the channel into the thumb and notch. See Controls#colorslider
+        void syncFromChannel(bool notify = false);
+        void writeValue(Text& text, EventPhase phase) const;
+        void setChannel(HslChannel value);
         void setEditedColor(Hsl& value);
         // A slider over a bare hue rather than over a color. What it edits is one number, so the
         // saturation and lightness its ramp and its thumb are drawn at are the palette's display
         // pair - the same pair a palette swatch carries, so a ramp and a swatch beside it agree.
         void setEditedHue(float& value);
     protected:
-        void paintSlot(PaintEvent&, const FloatRect&, SlotSpan) override;
+        void paintSlot(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) override;
         Color thumbColor(PaintEvent&, FloatPoint&) override;
-        void writeValueTooltip(Text&, EventPhase) const override;
-        void changed(SliderChangeEvent&) override;
+        void writeValueTooltip(Text& text, EventPhase phase) const override;
+        void changed(SliderChangeEvent& event) override;
         void sizeChanged() override;
     private:
         // A slot bitmap and what it was written for.
@@ -66,16 +65,18 @@ namespace ClaFi::Controls
             SlotSpan span{};
         };
     private:
-        void relinkTrackingValue();
-        void rebuildSlotBmp(Graphics::Bitmap&, IntSize bmpBounds, SlotSpan, const PaintEvent&);
-        void paintNotch(PaintEvent&, const FloatRect& slotRect, SlotSpan) const;
+        [[nodiscard]] float& channelValueIn(Hsl& color) const;
+        void bindChannelValue();
+        void rebuildSlotBitmap(Graphics::Bitmap& bitmap, IntSize bitmapSize, SlotSpan span,
+            const PaintEvent& event);
+        void paintNotch(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) const;
     private:
         inline static Hsl s_nullColor{ 0.6f, 0.5f, 0.5f };
         // The notch marking the value the slider was given, in design units.
         static constexpr float k_notchHalfWidth = 3.0f;
         static constexpr float k_notchHeight = 3.0f;
         static constexpr float k_notchGap = 1.0f;
-        std::function<void(Hsl&)> onAdjustSlotColor;
+        std::function<void(Hsl&)> m_adjustSlotColor;
         SlotSpectrum m_slot{};       // the slider's own slot, over the whole range
         SlotSpectrum m_spanSlot{};   // a slot over part of the range, drawn for a finer slider
         Hsl* m_editedColor{ &s_nullColor };
@@ -85,14 +86,15 @@ namespace ClaFi::Controls
         float* m_boundHue{ nullptr };
         Hsl m_displayColor{};
         HslChannel m_channel{};
-        float* m_trackingValue{ nullptr };
-        float m_originalValue{};
+        float* m_channelValue{ nullptr };
+        float m_notchValue{};
     };
 
-    export class ColorSlidersLinker : public EventComponent
+    // Updates the other sliders when one color channel changes. See Controls#colorslidergroup
+    export class ColorSliderGroup : public EventComponent
     {
     public:
-        ColorSlidersLinker(std::initializer_list<ColorSlider*>);
+        ColorSliderGroup(std::initializer_list<ColorSlider*> sliders);
     public:
         DECLARE_EVENT(SliderChangeEvent, OnChange, onChange)
     private:
@@ -114,251 +116,5 @@ namespace ClaFi::Controls
         setChannel(READ_PROPERTY(HslChannel, HslChannel::Hue));
         // The color the slider moves a channel of, owned by the caller.
         BIND_PROPERTY_VALUE(EditedColor, setEditedColor);
-    }
-
-    void ColorSlider::invalidateSlot()
-    {
-        m_slot.valid = false;
-        m_spanSlot.valid = false;
-        invalidate();
-    }
-
-    void ColorSlider::trackingValueChanged(bool propagateChanges)
-    {
-        // The one place the slider is told its value has moved under it, so it is where a bound
-        // hue is read back in. Nothing else copies it, so nothing else can be holding a stale one.
-        if (m_boundHue)
-            m_displayColor.hue = *m_boundHue;
-
-        const float maxPos = maxPosition();
-        setPosition(std::round(*m_trackingValue * maxPos), propagateChanges);
-        m_originalValue = *m_trackingValue;
-    }
-
-    void ColorSlider::writeValue(Text& text, EventPhase phase) const
-    {
-        const bool calcOnly = phase == EventPhase::Calculate;
-        switch (m_channel)
-        {
-        case HslChannel::Hue:
-        {
-            if (calcOnly)
-                text << 360;
-            else
-                text << roundedHueDegreeOf(*m_trackingValue);
-            text << L'\xb0';
-            break;
-        }
-        default:
-            float value = calcOnly ? 100.0f : *m_trackingValue * 100.0f;
-            text << std::format(L"{0:.2f}", value) << L'%';
-            break;
-        }
-    }
-
-    void ColorSlider::setChannel(HslChannel value)
-    {
-        m_channel = value;
-        static constexpr float k_maxPositions[]{ 360.0f, 300.0f, 500.0f };
-        setMaxPosition(k_maxPositions[static_cast<std::size_t>(m_channel)]);
-        relinkTrackingValue();
-    }
-
-    void ColorSlider::setEditedColor(Hsl& value)
-    {
-        m_editedColor = &value;
-        relinkTrackingValue();
-    }
-
-    void ColorSlider::setEditedHue(float& value)
-    {
-        m_boundHue = &value;
-        m_displayColor = paletteDisplayColor(value);
-        setChannel(HslChannel::Hue);
-        setEditedColor(m_displayColor);
-    }
-
-    // The paint mode sets the minimum HSL lightness of the ramp. A theme transition or a change
-    // in the size of a linked slider can invalidate the spectrum without resizing its owner.
-    void ColorSlider::paintSlot(PaintEvent& event, const FloatRect& slotRect, SlotSpan span)
-    {
-        const float radius = slotRect.height() / 2.0f;
-        // The rounded ends are painted as geometry over the caps, so the bitmap carries the
-        // straight middle only. Rounding the rect out rather than rounding its dimensions
-        // keeps the pixel that a fractional top and a fractional bottom both touch.
-        const IntRect bmpRect = slotRect.inflated(-radius, 0.0f).roundedOut();
-        const IntSize bmpSize = bmpRect.dimensions();
-        SlotSpectrum& spectrum = span == SlotSpan{} ? m_slot : m_spanSlot;
-        if (!spectrum.valid
-            || spectrum.lightness != event.lightness()
-            || spectrum.span != span
-            || spectrum.bitmap.size() != bmpSize)
-        {
-            spectrum.valid = true;
-            spectrum.lightness = event.lightness();
-            spectrum.span = span;
-            rebuildSlotBmp(spectrum.bitmap, bmpSize, span, event);
-        }
-        Graphics::Bitmap& bitmap = spectrum.bitmap;
-        if (bitmap.empty())
-            return;
-
-        // The bitmap holds whole pixels and drawBitmap copies them without resampling, so its
-        // origin is the whole pixel it was sized from. A fractional origin would leave the copy
-        // half a pixel off the caps drawn against the same edges.
-        event.canvas().drawBitmap(bitmap, bmpRect.topLeft().toFloat());
-
-        // Left slot cap
-        RoundedRectangleParts halfSphere{
-            .bounds = slotRect,
-            .radii = CornerRadii::LeftSideRound(radius),
-            .sides = RectSides::All()
-        };
-        halfSphere.bounds.right = slotRect.left + radius;
-        event.canvas().fillPartialRoundedRectangle(halfSphere, *bitmap.pixel(0, 0));
-        // Right slot cap
-        halfSphere.bounds.right = slotRect.right;
-        halfSphere.bounds.left = slotRect.right - radius;
-        halfSphere.radii = CornerRadii::RightSideRound(radius);
-        event.canvas().fillPartialRoundedRectangle(
-            halfSphere,
-            *bitmap.pixel(bitmap.width() - 1, 0)
-        );
-
-        // Border
-        paintSlotBorder(event, slotRect, radius);
-
-        paintNotch(event, slotRect, span);
-    }
-
-    Color ColorSlider::thumbColor(PaintEvent&, FloatPoint&)
-    {
-        Hsl tmp = *m_editedColor;
-        if (onAdjustSlotColor)
-            onAdjustSlotColor(tmp);
-        return tmp.toColor().fullyOpaque();
-    }
-
-    void ColorSlider::writeValueTooltip(Text& text, EventPhase phase) const
-    {
-        writeValue(text, phase);
-    }
-
-    void ColorSlider::changed(SliderChangeEvent& event)
-    {
-        *m_trackingValue = event.newPosition / maxPosition();
-        // The display color is what the slider edits; the number the caller owns is what that
-        // edit means, so it is written through here rather than left to be collected.
-        if (m_boundHue)
-            *m_boundHue = m_displayColor.hue;
-
-        Slider::changed(event);
-    }
-
-    void ColorSlider::sizeChanged()
-    {
-        Slider::sizeChanged();
-        invalidateSlot();
-    }
-
-    void ColorSlider::relinkTrackingValue()
-    {
-        m_trackingValue = &reinterpret_cast<float*>(m_editedColor)[static_cast<std::size_t>(m_channel)];
-        trackingValueChanged();
-        invalidateSlot();
-    }
-
-    void ColorSlider::rebuildSlotBmp(Graphics::Bitmap& bitmap, IntSize bmpBounds, SlotSpan span,
-        const PaintEvent& event)
-    {
-        bitmap.resize(bmpBounds);
-
-        constexpr float maxLightness = 0.9f;
-        const float minLightness = std::lerp(0.08f, 0.2f, event.lightness());
-
-        Hsl slotColor = m_editedColor->withLightness(
-            std::min(std::max(m_editedColor->lightness, minLightness), maxLightness));
-
-        std::size_t valueOffset = (reinterpret_cast<std::size_t>(m_trackingValue) - reinterpret_cast<std::size_t>(m_editedColor));
-
-        valueOffset /= sizeof(float);
-        if (!valueOffset)
-            // it's hue
-    //{
-            slotColor.saturation = std::min(std::max(slotColor.saturation, 0.2f), 1.0f);
-        //  tempHsl.lightness = 0.5;
-        //  tempHsl.sat = 0.5;
-        //}
-
-        float* trackingValue = reinterpret_cast<float*>(&slotColor) + valueOffset;
-
-        const bool deepEnabled = enabled(true);
-        for (int x = 0; x < bmpBounds.x; ++x)
-        {
-            // assuming left is 0 here
-            if (deepEnabled || valueOffset != 1ull)
-                *trackingValue = span.at(static_cast<float>(x) / static_cast<float>(bmpBounds.x));
-
-            Hsl tmp = slotColor;
-            if (onAdjustSlotColor)
-                onAdjustSlotColor(tmp);
-            Color colColor = tmp.toColor().fullyOpaque();
-            // The fade takes the color and leaves the alpha at the 255 the spectrum was built
-            // with, which is what the staging bitmap requires: it is premultiplied, so a pixel
-            // holding straight color at partial alpha is added over the surface rather than
-            // replacing it - a plausible dim spectrum on a dark form, and every channel clipped
-            // to white on a light one.
-            //
-            // The amount is stated rather than taken from the event: this bitmap is written once
-            // and kept until invalidateSlot(), so it takes where the fade settles and not where
-            // it is passing through.
-            colColor = event.disabledFormOf(colColor,
-                (1.0f - static_cast<float>(deepEnabled)) * event.disabledBlendAmount());
-            for (int y = 0; y < bmpBounds.y; ++y)
-            {
-                *bitmap.pixel(x, y) = colColor;
-            }
-        }
-    }
-
-    // **The value the slider was given**, marked above the slot: what a drag has moved away from,
-    // and where it stands while nothing has moved. A triangle pointing at the slot, in the room
-    // the thumb leaves above it. A slot over a span the value lies outside has nothing to mark.
-    void ColorSlider::paintNotch(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) const
-    {
-        const float fraction = span.fractionOf(m_originalValue);
-        if (!inRange(fraction, 0.0f, 1.0f))
-            return;
-        const float x = fraction * slotRect.width() + slotRect.left;
-        const float half = event.scaleF(k_notchHalfWidth);
-        const float bottom = slotRect.top - event.scaleF(k_notchGap);
-        const float top = bottom - event.scaleF(k_notchHeight);
-
-        Graphics::PixelPath notch{};
-        notch.moveTo(x - half, top);
-        notch.lineTo(x + half, top);
-        notch.lineTo(x, bottom);
-        notch.close();
-        event.canvas().fillPath(notch, event.textRgb(InkGrade::Muted));
-    }
-
-    ColorSlidersLinker::ColorSlidersLinker(std::initializer_list<ColorSlider*> list)
-        :
-        m_sliders{ list }
-    {
-        for (ColorSlider* slider : m_sliders)
-        {
-            slider->onChange([slider, this](SliderChangeEvent& event) {
-                for (ColorSlider* otherSlider : m_sliders)
-                {
-                    if (otherSlider == slider)
-                        continue;
-                    otherSlider->invalidateSlot();
-                    if (otherSlider->trackingValue() == slider->trackingValue())
-                        otherSlider->trackingValueChanged();
-                }
-                emitEvent(event);
-            });
-        }
     }
 }

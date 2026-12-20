@@ -42,7 +42,7 @@ namespace ClaFi::Icons::SideBar
                 event,
                 iconRect.bottomLeftSquare(badgeSide(iconRect)),
                 Magnifier::Lens::Empty,
-                Magnifier::Tail::Yes,
+                Magnifier::Handle::Yes,
                 Magnifier::Halo::Yes
             );
         }

@@ -178,7 +178,7 @@ namespace ClaFi::Controls
         m_saturation{ addRow<ColorSlider>(L"Saturation", EditedColor{ m_editedHsl }, HslChannel::Saturation) },
         m_lightness{ addRow<ColorSlider>(L"Lightness", EditedColor{ m_editedHsl }, HslChannel::Lightness) },
         m_opacity{ addRow<OpacitySlider>(L"Opacity", m_color) },
-        m_linker{ &m_hue.slider, &m_saturation.slider, &m_lightness.slider }
+        m_colorSliders{ &m_hue.slider, &m_saturation.slider, &m_lightness.slider }
     {
         addCopyBar();
         if (m_dialog)
@@ -192,7 +192,7 @@ namespace ClaFi::Controls
                 k_dialogBarPadding, Text{ title });
         }
         m_originalSample.hide();
-        m_linker.onChange(this, &ColorEditor::colorChanged);
+        m_colorSliders.onChange(this, &ColorEditor::colorChanged);
         m_opacity.slider.onChange([this](SliderChangeEvent&) {
             const ColorByte alpha = m_opacity.slider.alpha();
             m_editedHsl.opacity = alpha == m_original.alpha ? m_originalHsl.opacity : alpha / 255.0f;
@@ -335,7 +335,7 @@ namespace ClaFi::Controls
         m_editedHsl = hsl;
         for (ColorSlider* slider : { &m_hue.slider, &m_saturation.slider, &m_lightness.slider })
         {
-            slider->trackingValueChanged();
+            slider->syncFromChannel();
             slider->invalidateSlot();
         }
         m_opacity.slider.setPosition(color.alpha, false);

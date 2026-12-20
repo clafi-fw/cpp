@@ -147,14 +147,14 @@ namespace Themes_App
         Base::invalidatePreview();
     }
 
-    void ThemePage::anchorChanged(const EditPhase phase)
+    void ThemePage::anchorHueChanged(const EditPhase phase)
     {
         m_harmonySelector.anchorChanged();
         m_harmonyStack.invalidate();
         writeOtherPigments();
         mapHuesToColors();
 
-        edited(phase, m_anchorStep);
+        edited(phase, m_anchorHueStep);
     }
 
     const ColorHarmonyItem* ThemePage::selectedHarmony() const
@@ -327,14 +327,12 @@ namespace Themes_App
     // what they store or record is an edit.
     void ThemePage::showEditTheme()
     {
-        // we're passing propagateChanges = false to trackingValueChanged,
-        // so it doesn't trigger the thumb tooltip unnecessary
-        m_anchorSlider.trackingValueChanged(false);
-
+        // Restoring a theme should not trigger a slider change or a tooltip.
+        m_anchorHueSlider.syncFromChannel();
         m_darkModeFloorSlider.setPosition(editColors().darkModeFloor, false);
 
         // **The anchor first, then the map, then the palette.** Each step below is what the next
-        // one reads, so the order is the whole of it and anchorChanged() cannot stand in for the
+        // one reads, so the order is the whole of it and anchorHueChanged() cannot stand in for the
         // pair: it derives the palette, which is the last step, not the first.
         //
         // The anchor decides every color a harmony is built from - ColorHarmony::anchorChanged

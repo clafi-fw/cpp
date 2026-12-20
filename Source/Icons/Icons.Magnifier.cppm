@@ -1,17 +1,10 @@
 export module ClaFi.Icons.Magnifier;
 
-import ClaFi.Icons.PlusMark;
 import ClaFi.Core.Context.DrawIconEvent;
-import ClaFi.Core.AppTheme_Colors;
-import ClaFi.Core.Graphics.Canvas;
-import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.StdLib;
 
 namespace ClaFi::Icons::Magnifier
 {
-    using namespace ::ClaFi::Graphics;
-
     // What the lens holds.
     export enum class Lens
     {
@@ -21,7 +14,7 @@ namespace ClaFi::Icons::Magnifier
     };
 
     // Whether the magnifier is drawn with its handle.
-    export enum class Tail
+    export enum class Handle
     {
         No,
         Yes
@@ -35,143 +28,11 @@ namespace ClaFi::Icons::Magnifier
     };
 
     // A magnifier filling the icon rect.
-    export void draw(DrawIconEvent&, Lens = Lens::Empty, Tail = Tail::Yes, Halo = Halo::No);
-    // The same glass in a rect of the caller's choosing, so it can sit on top of something else.
-    // Pair it with FloatRect::bottomLeftSquare to badge another icon.
-    export void drawIn(DrawIconEvent&, const FloatRect& bounds, Lens = Lens::Empty, Tail = Tail::Yes, Halo = Halo::No);
-    // The rect a lens of this radius needs, room for the tail included - for a caller that thinks
-    // in lens sizes rather than in icon rects. No allowance for a halo: a caller that sizes by the
-    // lens is drawing the glass on its own, which is the case that does not want one.
+    export void draw(DrawIconEvent& event, Lens lens = Lens::Empty, Handle handle = Handle::Yes,
+        Halo halo = Halo::No);
+    // A magnifier in the given bounds, for example on top of another icon.
+    export void drawIn(DrawIconEvent& event, const FloatRect& bounds, Lens lens = Lens::Empty,
+        Handle handle = Handle::Yes, Halo halo = Halo::No);
+    // The bounds include the handle and exclude the halo.
     export FloatRect rectForLensRadius(FloatPoint center, float lensRadius);
-
-
-    //-------------------------------------------------------------------------
-
-
-    namespace
-    {
-        // The shape in units of the lens radius. The ring is stroked on the radius itself.
-        constexpr float k_strokeRatio = 0.287f;
-        constexpr float k_tailWidthShare = 0.9f; // of the ring's band
-        constexpr float k_tailCornerShare = 0.23f; // of the tail's width, rounding its flat end
-        // On the ring's center line, so the near end stays under the band however the two round.
-        constexpr float k_tailFrom = 1.0f;
-        constexpr float k_tailTo = 1.85f;
-        // Down and to the right, 22.6 degrees off vertical.
-        constexpr FloatPoint k_tailDirection{ 0.3836f, 0.9235f };
-
-        // The outline's box in lens radii, measured from the lens center.
-        // A halo widens the box by one band on every side. The tail's end corners count unrounded.
-        [[nodiscard]] FloatRect extentOf(Halo);
-        [[nodiscard]] PixelPath tailOutline(FloatPoint center, float radius, float strokeWidth);
-    }
-
-    void draw(DrawIconEvent& event, Lens lens, Tail tail, Halo halo)
-    {
-        drawIn(event, event.iconRect(), lens, tail, halo);
-    }
-
-    void drawIn(DrawIconEvent& event, const FloatRect& bounds, Lens lens, Tail tail, Halo halo)
-    {
-        const bool withHalo = halo == Halo::Yes;
-
-        // The band comes out of the same budget the lens is sized from, so asking for one shrinks
-        // the glass instead of spilling it past the rect the caller reserved.
-        const FloatRect extent = extentOf(halo);
-        const float radius = std::min(bounds.width() / extent.width(), bounds.height() / extent.height());
-        const float strokeWidth = event.scaledStrokeWidth(Thickness::Thin);
-        const float haloWidth = withHalo ? strokeWidth : 0.0f;
-
-        // With a tail the whole outline is centered, which lifts the lens to leave the tail room
-        // below. The lens is sized for the tail either way, so turning tails off does not hand
-        // back a bigger circle - only a centered one.
-        const FloatPoint middle = bounds.center();
-        const FloatPoint center = tail == Tail::Yes ? middle - extent.center() * radius : middle;
-
-        Canvas& canvas = event.canvas();
-        const Color ink = event.textRgb(InkGrade::Strongest);
-        // The glass is the form's surface rather than this control's, so the lens reads as a
-        // hole through whatever it is lying on - and it is the same color the separating band is
-        // painted in, which is why one fill does both jobs below. That makes it a color of the
-        // icon's own as far as the event is concerned - no theme faded it on the way in - so it
-        // goes through the fade by hand, and so does the mark derived from it.
-        const Color rootSurface = event.bakedColors().rootSurface().toColor();
-        const Color surface = event.applyDisabledFactor(rootSurface);
-
-        const PixelPath tailPath = tailOutline(center, radius, strokeWidth);
-
-        // The band first, as one silhouette: the tail's outline stroked twice the halo wide, then
-        // the disc over it. Both are the same color, so the disc doubles as the glass and the
-        // whole outline comes out as one shape rather than two overlapping halos.
-        if (tail == Tail::Yes && withHalo)
-            canvas.drawPath(tailPath, surface, haloWidth * 2.0f);
-
-        canvas.fillCircle(center, radius + haloWidth, surface);
-
-        // After the glass, so it butts into the ring instead of crossing the lens.
-        if (tail == Tail::Yes)
-            canvas.fillPath(tailPath, ink);
-
-        canvas.drawCircle(center, radius, ink, strokeWidth);
-
-        if (lens == Lens::Empty)
-            return;
-
-        PlusMark mark{
-            .canvas = canvas,
-            .center = center,
-            .size = radius * 1.32f,
-            .lineWidth = event.scaledStrokeWidth(Thickness::Regular),
-            .color = event.accentRgb(InkGrade::Strongest)
-        };
-        mark.drawPlusOrMinus(lens == Lens::Plus);
-    }
-
-    FloatRect rectForLensRadius(FloatPoint center, float lensRadius)
-    {
-        const FloatRect extent = extentOf(Halo::No);
-        return FloatRect::FromCenter(center, extent.dimensions() * lensRadius * 0.5f);
-    }
-
-    namespace
-    {
-        FloatRect extentOf(Halo halo)
-        {
-            const float lens = 1.0f + k_strokeRatio * 0.5f;
-            const float halfWidth = k_strokeRatio * k_tailWidthShare * 0.5f;
-            const auto [endX, endY] = k_tailDirection * k_tailTo;
-            const float acrossX = -k_tailDirection.y * halfWidth;
-            const float acrossY = k_tailDirection.x * halfWidth;
-            const float band = halo == Halo::Yes ? k_strokeRatio : 0.0f;
-
-            return {
-                std::min({ -lens, endX + acrossX, endX - acrossX }) - band,
-                std::min({ -lens, endY + acrossY, endY - acrossY }) - band,
-                std::max({ lens, endX + acrossX, endX - acrossX }) + band,
-                std::max({ lens, endY + acrossY, endY - acrossY }) + band
-            };
-        }
-
-        PixelPath tailOutline(FloatPoint center, float radius, float strokeWidth)
-        {
-            const float width = strokeWidth * k_tailWidthShare;
-            const FloatPoint across = {
-                -k_tailDirection.y * width * 0.5f,
-                k_tailDirection.x * width * 0.5f
-            };
-            const FloatPoint from = center + k_tailDirection * radius * k_tailFrom;
-            const FloatPoint to = center + k_tailDirection * radius * k_tailTo;
-            const std::array<FloatPoint, 4> corners = {
-                from + across,
-                to + across,
-                to - across,
-                from - across
-            };
-
-            PixelPath outline;
-            outline.addRoundedPolygon(corners, width * k_tailCornerShare);
-            return outline;
-        }
-    }
-
 }

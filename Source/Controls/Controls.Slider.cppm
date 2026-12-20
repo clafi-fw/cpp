@@ -6,15 +6,12 @@ export module ClaFi.Controls.Slider;
 import ClaFi.Controls.Base.SliderBase;
 import ClaFi.Controls.Base.WithEditMode;
 import ClaFi.Controls.Panel;
-import ClaFi.Icons.Magnifier;
-import ClaFi.Icons.PlusMark;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Theme;
 import ClaFi.Core.AppTheme_Baked;
 import ClaFi.Core.AppTheme_Colors;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Context.FormContext;
-import ClaFi.Core.Context.DrawIconEvent;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -90,8 +87,9 @@ namespace ClaFi::Controls
         void setRelativePosition(float value, bool triggerChange = true);
         [[nodiscard]] float maxPosition() const { return m_scrollInfo.max; }
         void setMaxPosition(float value);
-        [[nodiscard]] bool paintTails() const { return m_paintTails; }
-        void setPaintTails(bool value) { m_paintTails = value; }
+        // Whether the magnifier icons include handles. See Controls#sliderbuttonmark
+        [[nodiscard]] bool magnifierHandlesVisible() const { return m_magnifierHandlesVisible; }
+        void setMagnifierHandlesVisible(bool visible) { m_magnifierHandlesVisible = visible; }
     protected:
         ScrollInfo controlScrollInfo() const override { return m_scrollInfo; }
         void nestedMouseWheel(MouseWheelEvent&) override;
@@ -118,7 +116,8 @@ namespace ClaFi::Controls
         void adjustThumbPaint(AdjustPaintEvent&) override;
         void adjustPaint(AdjustPaintEvent&) override;
 
-        void paintButtonMark(PaintEvent&, float size, ScrollDirection) override;
+        void paintButtonMark(PaintEvent& event, float size,
+            ScrollDirection scrollDirection) override;
         void paintThumb(PaintEvent& pp) override;
         void paintThumbFrame(PaintEvent&) override;
         void paintSurface(PaintEvent&) override;
@@ -140,7 +139,7 @@ namespace ClaFi::Controls
         // The share of the range a finer slider spans.
         static constexpr float k_fineShare = 0.1f;
         ScrollInfo m_scrollInfo{ .page = 0, .max = 100 };
-        bool m_paintTails{ false };
+        bool m_magnifierHandlesVisible{ false };
         float m_positionAtEntry{ 0.0f };
     };
 
@@ -375,34 +374,6 @@ namespace ClaFi::Controls
         if (const BakedColorRule* stroke = button.firstRestingRule(PaintChannel::Stroke))
             event.setOwnRules({ stroke, 1 });
         event.setBorderWidth(event.scaledStrokeWidth(ThemeMetrics::Border));
-    }
-
-    void Slider::paintButtonMark(PaintEvent& event, float size, ScrollDirection scrollDirection)
-    {
-        if (m_buttonMark == SliderButtonMark::PlusMinus)
-        {
-            // A ring the size of the glass, with the sign inside it.
-            const Color ink = event.textRgb(InkGrade::Strong);
-            const float stroke = event.scaledStrokeWidth(Thickness::Thin);
-            event.canvas().drawCircle(event.center(), size, ink, stroke);
-            Icons::PlusMark sign{
-                .canvas = event.canvas(),
-                .center = event.center(),
-                .size = size * 1.32f,
-                .lineWidth = stroke,
-                .color = ink
-            };
-            sign.drawPlusOrMinus(scrollDirection == ScrollDirection::ToEnd);
-            return;
-        }
-
-        // The icon rect includes the tail below the lens.
-        DrawIconEvent iconEvent = event.iconEvent(Icons::Magnifier::rectForLensRadius(event.center(), size));
-        Icons::Magnifier::draw(
-            iconEvent,
-            scrollDirection == ScrollDirection::ToEnd ? Icons::Magnifier::Lens::Plus : Icons::Magnifier::Lens::Minus,
-            m_paintTails ? Icons::Magnifier::Tail::Yes : Icons::Magnifier::Tail::No
-        );
     }
 
     void Slider::paintThumb(PaintEvent& event)

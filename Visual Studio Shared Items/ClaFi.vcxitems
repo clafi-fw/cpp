@@ -90,6 +90,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Button.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Button.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CheckBox.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSlider.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSlider.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cppm" />
@@ -135,6 +136,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.RadioButton.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ScrollBar.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Divider.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Slider.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Slider.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.Spacer.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.SplitButton.cppm" />
@@ -432,6 +434,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.InformationIcon.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.LightnessIcon.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.ListViews.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Magnifier.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.Magnifier.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageBadge.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Icons\Icons.MessageIcons.cpp" />

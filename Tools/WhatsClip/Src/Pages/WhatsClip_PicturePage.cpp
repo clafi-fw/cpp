@@ -37,14 +37,14 @@ namespace ClaFi::Tools::WhatsClip
     using namespace ::ClaFi::Controls;
 
     PicturePage::PicturePage(const CreateParams& params,
-        std::function<void(ColorTextFormat)> onFormatChanged)
+        std::function<void(ColorTextFormat)> onColorTextFormatChanged)
         :
         PicturePageBase{
             params,
             HostProps{ ScrollBars::Both },
             BodyProps{}
         },
-        m_onFormatChanged{ std::move(onFormatChanged) },
+        m_onColorTextFormatChanged{ std::move(onColorTextFormatChanged) },
         // A fixed width keeps the button in place when the color format changes.
         m_colorReadout{ createCornerBar<ColorReadout>(
             FixedWidth{ k_readoutWidth },
@@ -55,7 +55,7 @@ namespace ClaFi::Tools::WhatsClip
             VerticalTextAnchor::Center,
             Elements::Button,
             OnEvent{ [this](ClickEvent&) {
-                openEditor(m_colorReadout);
+                openColorEditor(m_colorReadout);
             } },
             makeOnEvent(this, &PicturePage::showColorFormatMenu)
         ) },
@@ -74,28 +74,28 @@ namespace ClaFi::Tools::WhatsClip
         ) }
     {
         setCurrentItem(body());
-        m_zoomSlider.setMaxPosition(PictureView::maxZoomPosition());
-        m_zoomSlider.setPaintTails(true);
+        m_zoomSlider.setMaxPosition(PictureView::maxZoomSliderPosition());
+        m_zoomSlider.setMagnifierHandlesVisible(true);
         // The view says when its selection and its zoom move; nothing polls it. The connections
         // need no scope: the view is this page's own and goes when it does.
-        body().onPixelSelect([this](PixelSelectEvent&) {
-            writePixelReadout();
-            writeColorReadout();
+        body().onSelectionChange([this](PictureView::SelectionChangeEvent&) {
+            updatePixelCoordinates();
+            updateColorReadout();
         });
-        body().onZoomChange([this](ZoomChangeEvent&) {
-            writeZoomReadout();
+        body().onZoomChange([this](PictureView::ZoomChangeEvent&) {
+            updateZoomReadout();
             syncZoomSlider();
         });
         // A pixel acted on is a pixel to edit, and the editor keeps the one home it has: under the
         // readout whose digits follow it while it is open.
-        body().onPixelActivate([this](PixelActivateEvent&) {
-            openEditor(m_colorReadout);
+        body().onPixelActivate([this](PictureView::PixelActivateEvent&) {
+            openColorEditor(m_colorReadout);
         });
         body().connectEvent(this, &PicturePage::showPixelMenu);
         connectCopyAction();
-        writePixelReadout();
-        writeColorReadout();
-        writeZoomReadout();
+        updatePixelCoordinates();
+        updateColorReadout();
+        updateZoomReadout();
         syncZoomSlider();
     }
 
@@ -106,10 +106,10 @@ namespace ClaFi::Tools::WhatsClip
             return;
         }
         m_colorTextFormat = colorFormat;
-        writeColorReadout();
-        if (m_onFormatChanged)
+        updateColorReadout();
+        if (m_onColorTextFormatChanged)
         {
-            m_onFormatChanged(colorFormat);
+            m_onColorTextFormatChanged(colorFormat);
         }
     }
 
@@ -136,7 +136,7 @@ namespace ClaFi::Tools::WhatsClip
         writeStatus(std::move(status));
     }
 
-    void PicturePage::writePixelReadout()
+    void PicturePage::updatePixelCoordinates()
     {
         Text reading{};
         if (const std::optional<IntPoint> pixel = body().selection())
@@ -145,14 +145,14 @@ namespace ClaFi::Tools::WhatsClip
         writeReadout(std::move(reading));
     }
 
-    void PicturePage::writeColorReadout()
+    void PicturePage::updateColorReadout()
     {
-        const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
+        const std::optional<Color> shown = m_previewColor ? m_previewColor : body().selectedColor();
         m_colorReadout.setDisplayText(colorReadoutText(shown, m_colorTextFormat),
             TextRefresh::Paint);
     }
 
-    void PicturePage::writeZoomReadout()
+    void PicturePage::updateZoomReadout()
     {
         Text reading{};
         reading << static_cast<int>(std::round(body().zoom() * 100.0f)) << L'%';
@@ -161,17 +161,17 @@ namespace ClaFi::Tools::WhatsClip
 
     void PicturePage::syncZoomSlider()
     {
-        m_zoomSlider.setPosition(PictureView::positionOfZoom(body().zoom()), false);
+        m_zoomSlider.setPosition(PictureView::sliderPositionFromZoom(body().zoom()), false);
     }
 
     void PicturePage::setZoomFromSlider(const float position)
     {
-        body().setZoom(PictureView::zoomAtPosition(position));
+        body().setZoom(PictureView::zoomFromSliderPosition(position));
     }
 
     void PicturePage::showColorFormatMenu(DropdownEvent& event)
     {
-        const std::optional<Color> shown = m_editedColor ? m_editedColor : body().selectedColor();
+        const std::optional<Color> shown = m_previewColor ? m_previewColor : body().selectedColor();
 
         if (const std::optional<ColorTextFormat> picked = pickColorTextFormat(event.button(),
             shown, m_colorTextFormat))
@@ -184,10 +184,10 @@ namespace ClaFi::Tools::WhatsClip
     void PicturePage::connectCopyAction()
     {
         bindAction(*this, StdActions::copy, [this] { return body().selectedColor().has_value(); },
-            [this](ActionClickEvent& event) { copyColor(event.stamp); });
+            [this](ActionClickEvent& event) { copySelectedColor(event.stamp); });
     }
 
-    void PicturePage::copyColor(const InputStamp stamp)
+    void PicturePage::copySelectedColor(const InputStamp stamp)
     {
         const std::optional<Color> color = body().selectedColor();
         if (!color)
@@ -208,7 +208,7 @@ namespace ClaFi::Tools::WhatsClip
         MenuItem& edit = menu.add(
             L"Edit color",
             MenuItem::OnClick{ [this](ClickEvent& clickEvent) {
-                openEditor(*clickEvent.control);
+                openColorEditor(*clickEvent.control);
             } }
         );
         edit.setEndIcon(EndIcon::OpensWindow);
@@ -226,7 +226,7 @@ namespace ClaFi::Tools::WhatsClip
     // sliders, and the pixel's own comes back once it closes. A copy out of the editor takes
     // the clipboard, and this viewer then shows what it took - the picture goes with its tab,
     // and the editor with the picture.
-    void PicturePage::openEditor(Control& owner)
+    void PicturePage::openColorEditor(Control& owner)
     {
         const std::optional<Color> selected = body().selectedColor();
         if (!selected)
@@ -240,12 +240,12 @@ namespace ClaFi::Tools::WhatsClip
         };
         // Declared after the editor, so it is dropped before the emitter it is on.
         const ScopedEventConnection follow = editor.onEdit([this, &editor](ColorEditEvent&) {
-            m_editedColor = editor.color();
-            writeColorReadout();
+            m_previewColor = editor.color();
+            updateColorReadout();
         });
         editor.execute();
 
-        m_editedColor.reset();
-        writeColorReadout();
+        m_previewColor.reset();
+        updateColorReadout();
     }
 }

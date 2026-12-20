@@ -1309,11 +1309,26 @@ pixels per picture pixel. <code>setZoom(1.0f)</code> displays the picture at its
 <code>zoomBySteps(steps)</code> accepts fractional steps. Each full step multiplies the zoom
 by <code>k_zoomStep</code>.</p>
 
-<p>For a zoom slider, set its range from zero to <code>PictureView::maxZoomPosition()</code>.
+<p>Use <code>onSelectionChange</code> to update a pixel readout. A
+<code>PictureView::SelectionChangeEvent</code> handler can read the pixel coordinates with
+<code>event.sender().selection()</code> and the color with <code>event.sender().selectedColor()</code>.
+Both return <code>std::nullopt</code> when the selection is empty. The view also sends this
+event when <code>setPicture</code> replaces or clears the picture. A double click on a pixel
+raises <code>PictureView::PixelActivateEvent</code> through <code>onPixelActivate</code>.</p>
+
+<p>Set the zoom slider's range from zero to <code>PictureView::maxZoomSliderPosition()</code>.
 Keep the fractional endpoint so the right edge corresponds to <code>k_maxZoom</code>.
-On a slider change, pass <code>PictureView::zoomAtPosition(position)</code> to
-<code>setZoom</code>. On a <code>ZoomChangeEvent</code>, set the slider position to
-<code>PictureView::positionOfZoom(view.zoom())</code> with change notification disabled.</p>
+Call <code>slider.setMagnifierHandlesVisible(true)</code> to draw handles on the zoom icons.</p>
+
+<pre><code>slider.onChange([&amp;view](SliderChangeEvent&amp; event) {
+    view.setZoom(PictureView::zoomFromSliderPosition(event.newPosition));
+});
+view.onZoomChange([&amp;slider](PictureView::ZoomChangeEvent&amp; event) {
+    const float position = PictureView::sliderPositionFromZoom(event.sender().zoom());
+    slider.setPosition(position, false);
+});</code></pre>
+
+<p>Passing <code>false</code> keeps the slider from sending a second change back to the view.</p>
 
 <h3 id="others">Expander, tabs, pages</h3>
 

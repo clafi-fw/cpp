@@ -157,7 +157,7 @@ namespace Themes_App
     private:
         ThemeColors& editColors() { return m_editTheme.colors; }
         //
-        void anchorChanged(EditPhase);
+        void anchorHueChanged(EditPhase);
         [[nodiscard]] const ColorHarmonyItem* selectedHarmony() const;
         void harmonyChanged();
         // The panel's caption: the label and the harmony picked, or that none is.
@@ -242,7 +242,7 @@ namespace Themes_App
         ThemeIconColors m_tabIcon{};
         ThemeHistory m_history{}; // the states m_editTheme has been through
         // What the palette's edits are called in the history, held rather than spelled per edit.
-        const Text m_anchorStep{ changeStepName(L"Anchor hue") };
+        const Text m_anchorHueStep{ changeStepName(L"Anchor hue") };
         const Text m_floorStep{ changeStepName(L"Dark mode floor") };
         const Text m_paletteMapStep{ changeStepName(L"Palette map") };
         // Set while showEditTheme brings the controls up on a theme that was read or undone to.
@@ -315,7 +315,7 @@ namespace Themes_App
             Text{ k_labelPush, L"Anchor hue:", m_labelsMargin, k_labelPop })
         };
 
-        ColorSlider& m_anchorSlider{ m_paletteAnchorLane.createBody<ColorSlider>(
+        ColorSlider& m_anchorHueSlider{ m_paletteAnchorLane.createBody<ColorSlider>(
             // *** Text{ k_subHeaderFont, L"Anchor hue:" },
             // *** TextPlacement::Left,
             // *** VerticalTextAnchor::Center,
@@ -434,13 +434,13 @@ namespace Themes_App
 
         // Bound here rather than through a constructor property: the slider takes a bare hue, and
         // an argument list has no way to say which of the theme's floats a float* is.
-        m_anchorSlider.setEditedHue(editColors().anchorHue);
+        m_anchorHueSlider.setEditedHue(editColors().anchorHue);
 
-        m_anchorSlider.onChange([this](SliderChangeEvent& event) {
-            anchorChanged(event.slider.editPhase());
+        m_anchorHueSlider.onChange([this](SliderChangeEvent& event) {
+            anchorHueChanged(event.slider.editPhase());
             });
-        m_anchorSlider.onSettle([this](SliderSettleEvent&) {
-            edited(EditPhase::Settled, m_anchorStep);
+        m_anchorHueSlider.onSettle([this](SliderSettleEvent&) {
+            edited(EditPhase::Settled, m_anchorHueStep);
             });
 
         m_darkModeFloorSlider.setMaxPosition(k_maxDarkModeFloor);

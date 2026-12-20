@@ -452,7 +452,7 @@ namespace Themes_App
         );
         // The thumb starts on the hue the rule already holds. Nothing is propagated from it:
         // the popup is only being opened, and a change would raise the thumb's tooltip.
-        m_slider->trackingValueChanged(false);
+        m_slider->syncFromChannel();
         // Moving the slider is a statement that the hue is this one, so it settles the operation
         // as well as the value: the user takes hold of the slider and the rule follows, rather
         // than having to name the custom hue first and then say which. A press that never moves

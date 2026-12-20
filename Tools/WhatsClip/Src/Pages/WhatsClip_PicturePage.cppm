@@ -28,29 +28,29 @@ namespace ClaFi::Tools::WhatsClip
     {
     public:
         explicit PicturePage(const CreateParams&,
-            std::function<void(ColorTextFormat)> onFormatChanged = {});
+            std::function<void(ColorTextFormat)> onColorTextFormatChanged = {});
     public:
-        void setColorTextFormat(ColorTextFormat);
+        void setColorTextFormat(ColorTextFormat colorFormat);
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:
-        // Both readings own their layout: each is a different text on every move.
+        // The button displays the selected color in the current text format.
         using ColorReadout = WithTextLayout<SplitButton>;
     private:
-        void writePixelReadout();
-        void writeColorReadout();
-        void writeZoomReadout();
+        void updatePixelCoordinates();
+        void updateColorReadout();
+        void updateZoomReadout();
         // Update the slider without sending a change back to the view.
         void syncZoomSlider();
         void setZoomFromSlider(float position);
         void showColorFormatMenu(DropdownEvent&);
         // The page volunteering as the subject of Copy, the way HexView does for its own commands.
         void connectCopyAction();
-        void copyColor(InputStamp);
+        void copySelectedColor(InputStamp stamp);
         void showPixelMenu(ContextPopupEvent&);
         // Owned by whatever raised it, so a menu's editor stands over the menu and not over the
         // corner the readout sits in.
-        void openEditor(Control& owner);
+        void openColorEditor(Control& owner);
     private:
         static constexpr float k_readoutWidth = 176.0f;
         static constexpr float k_zoomReadoutWidth = 44.0f;
@@ -61,9 +61,9 @@ namespace ClaFi::Tools::WhatsClip
         // Held here because the view borrows.
         Graphics::Bitmap m_picture{};
         ColorTextFormat m_colorTextFormat{ ColorTextFormat::HexRgb };
-        std::function<void(ColorTextFormat)> m_onFormatChanged;
-        // What the readout shows in place of the pixel's color: the editor's, while it is open.
-        std::optional<Color> m_editedColor{};
+        std::function<void(ColorTextFormat)> m_onColorTextFormatChanged;
+        // While the editor is open the readout previews its color.
+        std::optional<Color> m_previewColor{};
         ColorReadout& m_colorReadout;
         LabelWithTextLayout& m_zoomReadout;
         Slider& m_zoomSlider;
