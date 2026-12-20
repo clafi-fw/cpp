@@ -13,6 +13,7 @@ import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
+import ClaFi.Core.TextEngine.Types;
 
 import ClaFi.StdLib;
 
@@ -320,8 +321,7 @@ namespace SeeDocs_App
             std::size_t i = 0;
             while (i < text.size())
             {
-                while (keptAt < kept.size() && kept[keptAt].end() <= i)
-                    ++keptAt;
+                ClaFi::advanceSpanCursor(kept, keptAt, i);
                 if (keptAt < kept.size() && kept[keptAt].start <= i)
                 {
                     if (dropDepth == 0)

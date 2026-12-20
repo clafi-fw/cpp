@@ -12,6 +12,7 @@ import ClaFi.Documents.Browser;
 import ClaFi.Documents.Folder;
 import ClaFi.Documents.HomePage;
 import ClaFi.Documents.List;
+import ClaFi.Documents.Utils;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
@@ -33,7 +34,7 @@ namespace PascalScripts_App
 
         [[nodiscard]] Url searchUrl(const Documents::StorageTile* storage, const std::wstring_view words)
         {
-            std::wstring path = storage ? L"/" + storage->id : std::wstring{};
+            std::wstring path = storage ? Documents::pagePathOfDocument(storage->id) : std::wstring{};
             path.append(L"/").append(k_searchPrefix);
             path.append(Url::encodeSegment(words, SegmentEncoding::Utf8EscapeDots));
             return Url{ path };
