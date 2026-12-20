@@ -200,10 +200,8 @@ namespace SeeDocs_App
         FunctionKind kind{ FunctionKind::Function };
         std::wstring signature;            // as spelled, export and the template head taken off
         std::wstring returnType;
-        std::wstring parameters;           // between the brackets, as spelled
         std::wstring templateParameters;   // what stands between the template head's brackets
-        std::size_t parameterCount{};
-        bool isConst{};
+        std::wstring overloadKey;          // name, parameter types and qualifiers, without argument names or defaults
         bool isStatic{ false };
         bool isVirtual{ false };
         bool isDeleted{ false };
@@ -567,15 +565,19 @@ namespace SeeDocs_App
     // The names a type's parameters go by: a Delphi generic's stand in its own name, TList<T>,
     // and a C++ template's in its template head.
     export [[nodiscard]] Names parameterNames(const Type&);
-    export struct BaseArgument
+
+    export constexpr std::size_t k_maxBaseDepth = 16;   // how far to follow a chain of template bases
+    // A mixin's arguments keep the scopes and units that supplied them, even inside another base.
+    export struct BaseReading
     {
-        bool isParameter{};
-        const std::wstring* value{};   // borrowed from the supplied arguments
+        std::wstring spelling;
+        std::wstring_view scope;
+        std::wstring_view module;
+        std::vector<BaseReading> arguments{};
     };
 
-    export [[nodiscard]] BaseArgument baseArgument(std::wstring_view base, const Names& parameters,
-        const Names& arguments);
-
+    export [[nodiscard]] std::optional<BaseReading> readBase(const Type&, const BaseReading&,
+        std::wstring_view base, std::wstring_view scope);
     // Whether a base spelled inside a type is one of the type's own template parameters.
     export [[nodiscard]] bool isTemplateParameter(const Type&, std::wstring_view spelled);
 

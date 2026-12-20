@@ -235,6 +235,7 @@ namespace ClaFi::Syntax
             .comments = PascalTables::Comments,
             .operators = L"*+-./:<=>@^",
             .punctuation = L"()[],;",
+            .nameEscape = L'&',
             .numbers = true,
             .ignoreCase = true,
             .typeRule = TypeRule::PrefixedCapital,

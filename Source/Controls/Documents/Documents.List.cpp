@@ -1017,10 +1017,6 @@ namespace ClaFi::Documents
                     item.m_metadata = std::make_unique<DocumentMetadata>(std::move(entry.data));
                     item.invalidateTooltip();
                     item.invalidate();
-                    if (item.m_overSecondary && item.isDirectlyHovered())
-                    {
-                        Tooltip::hoveredZoneChanged();
-                    }
                 }
             }
         }

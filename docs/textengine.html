@@ -703,6 +703,12 @@ for an ASCII digit, import <code>ClaFi.Core.System.Utils</code> and call
 end while <code>isNameChar</code> accepts each character. Use <code>isNameStart</code>
 to check the first character when the language requires it.</p>
 
+<p><code>Syntax::endOfIdentifier(line, start, language)</code> returns the offset after
+the identifier, or <code>start</code> if none begins there. A nonzero
+<code>Language::nameEscape</code> can precede a valid name start. Pascal uses
+<code>&amp;</code>. Completion replaces the entire escaped identifier and keeps the prefix
+when reading a chain of members or a call.</p>
+
 <p><code>forEachLineStartAfterLf(text, visit, base)</code> in
 <code>ClaFi.Core.System.Utils</code> calls <code>visit</code> with the offset after
 each LF, including a final LF. Offsets count carriage returns and start from

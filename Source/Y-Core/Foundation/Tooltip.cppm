@@ -90,13 +90,12 @@ namespace ClaFi
         // on, shown over the words it repeats, and takes no part in the event the other window is
         // asked through. See Control-Foundation#tooltip
         static void overTextChanged();
-        void startOverTextWaiting(Control&);
         void showOrHideOverText();
         void stopOverText();
     private:
         // The tooltip waiting or showing, and nothing while neither is happening.
         inline static Tooltip* s_current{ nullptr };
-        // The over-text window waiting or showing, in the same way and apart from the tooltip.
+        // The current hover can still receive an overflow answer after an empty one.
         inline static Tooltip* s_overTextCurrent{ nullptr };
         FormBase& m_ownerForm;
         // A tooltip form builds neither window, which ends the recursion.

@@ -27,6 +27,18 @@ namespace ClaFi::Syntax
             L"value"
         };
 
+        // A numeric run has no name. An escape belongs to the name only at its start.
+        [[nodiscard]] std::size_t identifierStart(const std::wstring_view line,
+            const std::size_t end, const Language& language)
+        {
+            const std::size_t first = startOfName(line, end, language);
+            if (first == end || !isNameStart(line[first], language))
+                return end;
+            if (language.nameEscape && first && line[first - 1] == language.nameEscape)
+                return first - 1;
+            return first;
+        }
+
         // Whether what ends right before `dot` is something a member is read off - a name that
         // is not a number, or a call's or an index's closing bracket.
         [[nodiscard]] bool memberSubjectBefore(const std::wstring_view line, const std::size_t dot,
@@ -37,8 +49,7 @@ namespace ClaFi::Syntax
             const wchar_t last = line[dot - 1];
             if (last == L')' || last == L']')
                 return true;
-            const std::size_t start = startOfName(line, dot, language);
-            return start != dot && isNameStart(line[start], language);
+            return identifierStart(line, dot, language) != dot;
         }
 
         // Whether a character of the line stands in a comment or a string.
@@ -179,8 +190,8 @@ namespace ClaFi::Syntax
                     nameEnd = *opener;
                     link.bracketed = true;
                 }
-                const std::size_t start = startOfName(line, nameEnd, language);
-                if (start == nameEnd || !isNameStart(line[start], language))
+                const std::size_t start = identifierStart(line, nameEnd, language);
+                if (start == nameEnd)
                     return {};
                 link.name = line.substr(start, nameEnd - start);
                 subject.push_back(link);
@@ -202,7 +213,7 @@ namespace ClaFi::Syntax
             const std::size_t nameStart)
         {
             const std::size_t end = rightTrimmedView(line.substr(0, nameStart), L" \t").size();
-            const std::size_t start = startOfName(line, end, language);
+            const std::size_t start = identifierStart(line, end, language);
             if (start == end)
                 return false;
             return isListed(language, language.routineWords, line.substr(start, end - start));
@@ -321,10 +332,7 @@ namespace ClaFi::Syntax
         std::size_t caret)
     {
         caret = std::min(caret, line.size());
-        std::size_t start = startOfName(line, caret, language);
-        // A run opening on a digit is a number, and a number is not a name being typed.
-        if (start != caret && !isNameStart(line[start], language))
-            start = caret;
+        const std::size_t start = identifierStart(line, caret, language);
         CompletionPlace place = {
             .wordStart = start,
             .caret = caret,

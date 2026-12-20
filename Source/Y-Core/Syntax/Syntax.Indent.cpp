@@ -669,9 +669,8 @@ namespace ClaFi::Syntax
         const std::size_t start = leadingBlanks(line);
         if (start >= end || end > line.size())
             return false;
-        if (isNameStart(line[start], language))
-            return endOfName(line, start, language) == end;
-        return start + 1 == end;
+        const std::size_t past = endOfIdentifier(line, start, language);
+        return (past == start ? start + 1 : past) == end;
     }
 
     // The edits

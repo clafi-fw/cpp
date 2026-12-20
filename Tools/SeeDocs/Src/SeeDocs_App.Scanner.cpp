@@ -720,6 +720,55 @@ namespace SeeDocs_App
             return std::wstring{ bareName(trimmed(bare)) };
         }
 
+        // The last word can be the type itself, as in const Item& or unsigned long.
+        [[nodiscard]] TextRange parameterName(const std::wstring_view parameter)
+        {
+            const std::size_t end = parameter.size();
+            const std::size_t start = Syntax::startOfName(parameter, end, Cpp);
+            if (!start || start == end || !Syntax::isNameStart(parameter[start], Cpp))
+                return {};
+            const std::wstring_view last = parameter.substr(start);
+            const std::wstring_view before = trimmed(parameter.substr(0, start));
+            if (before.ends_with(L"::") || Syntax::isListed(Cpp.types, last)
+                || Syntax::isListed(Cpp.keywords, last))
+                return {};
+            for (const std::wstring_view prefix : { L"const", L"volatile", L"typename", L"class", L"struct", L"enum" })
+            {
+                if (before == prefix)
+                    return {};
+            }
+            return { start, end - start };
+        }
+
+        [[nodiscard]] std::wstring overloadKey(const std::wstring_view name, const Names& arguments)
+        {
+            std::wstring key{ name };
+            key += L'(';
+            for (const std::wstring& argument : arguments)
+            {
+                const std::wstring_view parameter = withoutDefault(argument);
+                if (arguments.size() == 1 && parameter == L"void")
+                    break;
+                const TextRange identifier = parameterName(parameter);
+                const std::wstring_view type = parameter.substr(0, identifier.length ? identifier.start : parameter.size());
+                bool space = false;
+                for (const wchar_t unit : type)
+                {
+                    if (isHorizontalBlank(unit))
+                    {
+                        space = true;
+                        continue;
+                    }
+                    if (space && Syntax::isNameChar(key.back(), Cpp) && Syntax::isNameChar(unit, Cpp))
+                        key += L' ';
+                    key += unit;
+                    space = false;
+                }
+                key += L';';
+            }
+            return key + L')';
+        }
+
         struct ConstructorParameters
         {
             Names names;
@@ -732,11 +781,9 @@ namespace SeeDocs_App
             for (const std::wstring& parameter : parameters)
             {
                 const std::wstring_view spelled = withoutDefault(parameter);
-                const std::size_t nameStart = Syntax::startOfName(spelled, spelled.size(), Cpp);
-                if (nameStart < spelled.size())
-                {
-                    result.names.emplace_back(spelled.substr(nameStart));
-                }
+                const TextRange identifier = parameterName(spelled);
+                if (identifier.length)
+                    result.names.emplace_back(identifier.viewOf(spelled));
                 if (result.packed || spelled == k_ellipsis || spelled.find(k_ellipsis) == spelled.npos)
                 {
                     continue;
@@ -2108,13 +2155,8 @@ namespace SeeDocs_App
             // The parameters, then the tail up to the body, the initializer list or the end.
             m_at = parenAt;
             skipBalanced(L"(", L")");
-            if (m_at - parenAt > 2)
-            {
-                function.parameters = textBetween(parenAt + 1, m_at - 2);
-            }
-            const Names arguments = splitArguments(function.parameters);
-            function.parameterCount = arguments.size() == 1 && arguments.front() == L"void"
-                ? 0 : arguments.size();
+            const Names arguments = splitArguments(textBetween(parenAt + 1, m_at - 2));
+            function.overloadKey = overloadKey(function.name, arguments);
             CppNesting nesting;
             bool readingQualifiers = true;
             std::size_t signatureEnd = m_at - 1;
@@ -2129,11 +2171,11 @@ namespace SeeDocs_App
                 if (readingQualifiers && token->type != TokenType::Attribute)
                 {
                     const std::wstring_view word = text(*token);
-                    if (word == Words::ConstWord)
+                    if (word == Words::ConstWord || word == L"volatile" || word == L"&" || word == L"&&")
                     {
-                        function.isConst = true;
+                        function.overloadKey += word;
                     }
-                    else if (word != L"volatile")
+                    else
                     {
                         readingQualifiers = false;
                     }

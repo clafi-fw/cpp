@@ -40,6 +40,11 @@ namespace PascalScripts_App
     protected:
         [[nodiscard]] bool contentReady() const override { return m_finished; }
     private:
+        struct FolderMatches
+        {
+            std::wstring pagePath;
+            std::size_t count{};
+        };
         struct ScriptFile
         {
             Documents::DocumentsFolder* folder;
@@ -70,7 +75,7 @@ namespace PascalScripts_App
         Searcher m_searcher{};
         std::vector<TextRange> m_ranges{};
         std::vector<ScriptFile> m_files{};
-        std::unordered_map<const Documents::DocumentsFolder*, std::size_t> m_folderMatchCounts{};
+        std::unordered_map<const Documents::DocumentsFolder*, FolderMatches> m_folderMatches{};
         std::size_t m_nextFile{};
         std::vector<Match> m_matches{};
         std::size_t m_currentHit{};

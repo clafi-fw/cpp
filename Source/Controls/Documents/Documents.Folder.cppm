@@ -147,12 +147,12 @@ namespace ClaFi::Documents
         [[nodiscard]] bool directoryUnchanged(std::error_code&) const;
         void relocate(const std::filesystem::path& directory);
         void stopWatching();
+        // Puts the watch over a directory that was made after the watch was set up.
+        void watchDirectory();
     private:
         [[nodiscard]] bool prepareWrite(const std::filesystem::path&, std::error_code&);
         [[nodiscard]] bool createChildFolder(std::wstring_view name, std::error_code&);
         [[nodiscard]] std::filesystem::path newFile(std::wstring_view stem, int counter) const;
-        // Puts the watch over a directory that was made after the watch was set up.
-        void watchDirectory();
         void notifyListeners() const;
     private:
         std::filesystem::path m_directory;

@@ -6,6 +6,7 @@ import ClaFi.Documents.Browser;
 import ClaFi.Documents.Folder;
 import ClaFi.Documents.BasePage;
 import ClaFi.Documents.List;
+import ClaFi.Documents.Utils;
 
 import ClaFi.Browser.Control;
 import ClaFi.Controls.Button;
@@ -193,6 +194,7 @@ namespace PascalScripts_App
         m_searcher.setText(query, SearchSplit::Phrase);
         for (const Documents::StorageTile& storage : storages)
         {
+            m_folderMatches[storage.folder].pagePath = Documents::pagePathOfDocument(storage.id);
             for (const std::filesystem::path& path : storage.folder->filesInTree())
             {
                 const std::wstring relative = path.lexically_relative(storage.folder->directory()).generic_wstring();
@@ -260,7 +262,7 @@ namespace PascalScripts_App
             }
         }
         file.matchCount = m_matches.size() - firstMatch;
-        m_folderMatchCounts[file.folder] += file.matchCount;
+        m_folderMatches.at(file.folder).count += file.matchCount;
     }
 
     void ScriptSearchPage::collectHits(const std::size_t fileIndex, const std::wstring_view source,
@@ -371,10 +373,10 @@ namespace PascalScripts_App
                 path = browser.documentPath(*file.folder, file.name);
                 if (!lastFile || lastFile->folder != file.folder)
                 {
-                    folderBranch = &grid.addExpander(matchHeader(file.folder->name(),
-                        m_folderMatchCounts.at(file.folder)));
-                    if (!path.empty())
-                        identifyHistoryControl(folderBranch->header(), path.substr(0, path.rfind(L'/')));
+                    const FolderMatches& group = m_folderMatches.at(file.folder);
+                    folderBranch = &grid.addExpander(matchHeader(file.folder->name(), group.count));
+                    if (!group.pagePath.empty())
+                        identifyHistoryControl(folderBranch->header(), group.pagePath);
                 }
                 fileBranch = &folderBranch->body().addExpander(matchHeader(file.name, file.matchCount));
                 if (!path.empty())

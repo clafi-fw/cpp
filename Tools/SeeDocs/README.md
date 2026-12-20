@@ -346,7 +346,7 @@ Types = [
                           ValueKind, Optional, Access, Line, Hint, Note ] ]
         Events = [ =[ Name, Alias, Method, Access, Line, Hint, Note ] ]
         Methods = [ =[ Name, Kind (function, constructor, destructor), Signature, Type,
-                       Template, Static, Virtual, Deleted, Access, Line, Hint, Note ] ]
+                       Template, OverloadKey, Static, Virtual, Deleted, Access, Line, Hint, Note ] ]
         Usings = [ =[ Name, Base, Access, Line, Hint, Note ] ]
         Fields = [ =[ Name, Type, Value, Static, Constant, Access, Line, Hint, Note ] ]
         Members = [ =[ Name, Value, Line, Hint, Note ] ]
@@ -354,7 +354,7 @@ Types = [
     ]
 ]
 Functions = [ =[ Name, Namespace, Kind, Signature, Type, Template, Module, File, Root, Line,
-                 Hint, Note ] ]
+                 OverloadKey, Hint, Note ] ]
 Constants = [ =[ Name, Namespace, Type, Value, Constant, Declaration, Module, File, Root, Line,
                  Hint, Note ] ]
 ```
@@ -396,6 +396,8 @@ Constants = [ =[ Name, Namespace, Type, Value, Constant, Declaration, Module, Fi
 
 ### Members
 
+- **`OverloadKey`** identifies a method or free function by name, parameter types and qualifiers.
+  When a function lacks this key, SeeDocs scans the project again on opening it.
 - A property's **`Form`** says how its line was written: `declared`, `writable`, `reference`,
   `storage`, `member`, `call`, `value`, `action`, `read`, or `required`. A `required` property is a
   `REQUIRE_PROPERTY`, which the pack has to carry, so it has no `Default`.
@@ -984,7 +986,8 @@ scroll with the page; the title stays.
   holds everything over it, and turns down under a crumb where it does not. A crumb's other bases
   stand under it too, in their order, each on the first row with room for it, so the rows pack
   and a chain stands beside another's bases. The direct bases hang from the title's icon. A
-  mixin's host is reached through the argument it was given.
+  mixin's host is reached through the argument it was given, including an argument forwarded
+  through another template. Each argument is looked up in the scope that supplied it.
 - A base reached by several ways has its bases drawn once, under its crumb nearest the type. Its
   other crumbs stand alone, a muted ellipsis after one whose bases are left out, and every crumb of
   the base wears one color.
@@ -1027,9 +1030,11 @@ value loses to it. The declared default stays on the declaring type's own page.
 
 **A property's getter and setter are its row**, and stand in no methods grid.
 
-**Borrowed hints.** A method with no comment of its own - an override, as a rule - takes the hint
-and the footnote of the method of the same name and parameter count in the nearest base that has
-one.
+**Borrowed hints.** A method with no comment of its own takes the hint and footnote from the
+nearest base with a documented matching overload. SeeDocs compares the name, parameter types
+and method qualifiers. Parameter names and default values do not affect the match. Delphi
+methods also distinguish how each argument is passed. Search keeps the derived type's entry
+when it adds an overload or a comment of its own.
 
 #### Method pages
 

@@ -814,7 +814,10 @@ namespace SeeDocs_App
         for (const Type* base : bases)
         {
             for (const Function& function : base->functions)
-                inherited.insert(function.name);
+            {
+                if (function.access != Access::Private && !function.isDeleted)
+                    inherited.insert(function.overloadKey);
+            }
         }
         const std::wstring_view bare = bareName(type.name);
         for (const std::wstring_view name : methodNames(type))
@@ -822,18 +825,17 @@ namespace SeeDocs_App
             if (name == bare || name.starts_with(k_destructorMark))
                 continue;
             const Comment* comment = nullptr;
-            bool reached = false;
+            bool allInherited = true;
             for (const Function& function : type.functions)
             {
                 if (function.name != name || function.access == Access::Private)
                     continue;
-                reached = true;
+                if (!inherited.contains(function.overloadKey))
+                    allInherited = false;
                 if (!comment || (comment->text.empty() && !function.comment.text.empty()))
                     comment = &function.comment;
             }
-            if (!reached)
-                continue;
-            if (comment->text.empty() && inherited.contains(std::wstring{ name }))
+            if (!comment || (allInherited && comment->text.empty()))
                 continue;
             add(member(NameKind::Method, L"method", std::wstring{ name }, *comment));
         }

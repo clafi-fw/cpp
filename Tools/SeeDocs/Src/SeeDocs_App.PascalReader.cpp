@@ -135,9 +135,9 @@ namespace SeeDocs_App
             return trimmed(comment);
         }
 
-        [[nodiscard]] Names parameterShape(const std::wstring_view parameters)
+        [[nodiscard]] std::wstring overloadKey(const std::wstring_view name, const std::wstring_view parameters)
         {
-            Names shape;
+            std::wstring shape = ClaFi::lowered(name) + L'(';
             for (const Syntax::PascalParameterGroup& group : Syntax::pascalParameterGroups(parameters))
             {
                 const std::wstring passing = ClaFi::lowered(group.modifier.viewOf(parameters));
@@ -149,9 +149,10 @@ namespace SeeDocs_App
                         type += lowerUnit(current);
                     }
                 }
-                shape.insert(shape.end(), group.names.size(), passing + L':' + type);
+                for (std::size_t i = 0; i < group.names.size(); ++i)
+                    shape.append(passing).append(1, L':').append(type).append(1, L';');
             }
-            return shape;
+            return shape + L')';
         }
 
         struct Directive
@@ -1183,20 +1184,15 @@ namespace SeeDocs_App
                 skipBalanced(L"<", L">");
                 function.templateParameters = textBetween(open + 1, m_at - 2);
             }
+            std::wstring parameters;
             if (isMark(peek(), L"("))
             {
                 const std::size_t open = m_at;
                 skipBalanced(L"(", L")");
                 if (m_at - open > 2)
-                {
-                    function.parameters = textBetween(open + 1, m_at - 2);
-                    for (const Syntax::PascalParameterGroup& group :
-                        Syntax::pascalParameterGroups(function.parameters))
-                    {
-                        function.parameterCount += group.names.size();
-                    }
-                }
+                    parameters = textBetween(open + 1, m_at - 2);
             }
+            function.overloadKey = overloadKey(function.name, parameters);
             if (isMark(peek(), L":"))
             {
                 advance();
@@ -1451,10 +1447,10 @@ namespace SeeDocs_App
             }
             if (candidates.size() == 1)
                 return candidates.front();
-            const Names shape = parameterShape(parameters);
+            const std::wstring shape = overloadKey(name, parameters);
             for (Function* candidate : candidates)
             {
-                if (parameterShape(candidate->parameters) == shape)
+                if (candidate->overloadKey == shape)
                     return candidate;
             }
             return nullptr;

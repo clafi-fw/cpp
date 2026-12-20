@@ -79,7 +79,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_underWord = L"under ";
         constexpr std::wstring_view k_signatureJoin = L"\n";   // after the template head
         constexpr std::wstring_view k_tooltipJoin = L" ";      // the same on a tooltip's one line
-        constexpr std::size_t k_maxTreeDepth = 16;   // what a base chain is followed to
         constexpr std::size_t k_valueLines = 3;      // a value cell's height, in lines
         constexpr std::size_t k_hintLines = 3;       // the most lines a hint cell shows
         constexpr wchar_t k_lineEnd = L'\n';
@@ -921,12 +920,6 @@ namespace SeeDocs_App
         using NameSet = std::set<std::wstring>;
         using AccessByName = std::map<std::wstring, Access>;
 
-        [[nodiscard]] std::wstring shapeKey(const Function& function)
-        {
-            return function.name + L'/' + std::to_wstring(function.parameterCount)
-                + (function.isConst ? L"c" : L"");
-        }
-
         // A using-declaration of a type on the way, with the base it names resolved.
         struct ResolvedUsing
         {
@@ -975,48 +968,27 @@ namespace SeeDocs_App
             ReachedBases reached;
         };
 
-        // A base's spelling and the scope it is read in.
-        struct BaseReading
-        {
-            std::wstring spelling;
-            std::wstring_view scope;
-        };
-
         // Along a type's bases, a node each into the list given: a base that is one of the type's
         // template parameters stands for the argument the spelling gave it, which is how a mixin
         // hands its host on.
         void addBaseNodes(BaseWalk& walk, BaseNodes& into, const Surface& surface,
-            const Type& type, std::wstring_view spelled, std::wstring_view scope,
-            std::size_t depth, const Flow& flow);
-
-        // Where a base spelled inside a type is read from on the chain: a template parameter of
-        // the type stands for the argument the chain's spelling gave it, read where the chain is;
-        // nothing where the spelling gives no argument for it. Any other base is read in baseScope.
-        [[nodiscard]] std::optional<BaseReading> readBase(const Type& type,
-            const std::wstring_view spelled, const std::wstring_view scope,
-            const std::wstring& base, const std::wstring_view baseScope)
-        {
-            const Names arguments = argumentsOf(spelled);
-            const BaseArgument argument = baseArgument(base, parameterNames(type), arguments);
-            if (!argument.isParameter)
-                return BaseReading{ .spelling = base, .scope = baseScope };
-            if (!argument.value)
-                return std::nullopt;
-            return BaseReading{ .spelling = *argument.value, .scope = scope };
-        }
+            const Type& type, const BaseReading& owner, std::size_t depth, const Flow& flow);
 
         // The type a reading names, a private alias followed to what it names.
-        [[nodiscard]] const Type* typeOf(const Surface& surface, const BaseReading& reading)
+        [[nodiscard]] const Type* typeOf(const Surface& surface, BaseReading& reading)
         {
-            return surface.resolve(surface.resolvedBase(reading.spelling, reading.scope),
-                reading.scope);
+            const std::wstring resolved = surface.resolvedBase(reading.spelling, reading.scope);
+            const Type* type = surface.resolve(resolved, reading.scope);
+            if (resolved != reading.spelling)
+                reading = { resolved, reading.scope, type ? type->module : reading.module };
+            return type;
         }
 
         // What a type hands its bases: its method names over what reached it, its
         // using-declarations after those of the types below, the constructors as they reached it.
         // A Delphi constructor is inherited as a method is, and hides as one does.
         [[nodiscard]] Flow flowFrom(const Surface& surface, const Type& type,
-            const std::wstring_view spelled, const std::wstring_view scope, const Flow& into)
+            const BaseReading& owner, const Flow& into)
         {
             const SourceLanguage language = surface.languageOf(type.module);
             const bool constructorsHide = language == SourceLanguage::Pascal;
@@ -1028,12 +1000,12 @@ namespace SeeDocs_App
                 if (!hides)
                     continue;
                 flow.hidden.insert(function.name);
-                flow.shapes.insert(shapeKey(function));
+                flow.shapes.insert(function.overloadKey);
             }
             for (const Using& declaration : type.usings)
             {
-                const std::optional<BaseReading> reading =
-                    readBase(type, spelled, scope, declaration.base, type.qualifiedName);
+                std::optional<BaseReading> reading =
+                    readBase(type, owner, declaration.base, type.qualifiedName);
                 const Type* base = reading ? typeOf(surface, *reading) : nullptr;
                 if (base)
                     flow.usings.push_back({ .base = base, .declaration = &declaration });
@@ -1120,11 +1092,10 @@ namespace SeeDocs_App
         // and that type's own bases under it; the way ends at a type it has come through. A nested
         // base is a part of some type, not a type of its own, and is left out.
         void addBaseNode(BaseWalk& walk, BaseNodes& into, const Surface& surface,
-            const BaseReading& reading, const std::size_t depth, const Flow& flow)
+            BaseReading& reading, const std::size_t depth, const Flow& flow)
         {
-            const std::wstring resolvedSpelling =
-                surface.resolvedBase(reading.spelling, reading.scope);
-            const Type* type = surface.resolve(resolvedSpelling, reading.scope);
+            const Type* type = typeOf(surface, reading);
+            const std::wstring& resolvedSpelling = reading.spelling;
             if (type && isNested(*type))
                 return;
             BaseNode node{
@@ -1140,11 +1111,10 @@ namespace SeeDocs_App
                 beyond.republished = carriedPast(base.republished, *type);
                 beyond.constructors = base.constructorsInherited;
                 reachBase(walk.reached, std::move(base));
-                if (depth < k_maxTreeDepth)
+                if (depth < k_maxBaseDepth)
                 {
                     walk.way.push_back({ .type = type, .spelling = resolvedSpelling });
-                    addBaseNodes(walk, node.bases, surface, *type, resolvedSpelling,
-                        reading.scope, depth + 1, beyond);
+                    addBaseNodes(walk, node.bases, surface, *type, reading, depth + 1, beyond);
                     walk.way.pop_back();
                 }
             }
@@ -1152,14 +1122,13 @@ namespace SeeDocs_App
         }
 
         void addBaseNodes(BaseWalk& walk, BaseNodes& into, const Surface& surface,
-            const Type& type, const std::wstring_view spelled, const std::wstring_view scope,
-            const std::size_t depth, const Flow& flow)
+            const Type& type, const BaseReading& owner, const std::size_t depth, const Flow& flow)
         {
-            const Flow outward = flowFrom(surface, type, spelled, scope, flow);
+            const Flow outward = flowFrom(surface, type, owner, flow);
             for (const std::wstring& base : type.bases)
             {
-                const std::optional<BaseReading> reading =
-                    readBase(type, spelled, scope, base, type.enclosingScope());
+                std::optional<BaseReading> reading =
+                    readBase(type, owner, base, type.enclosingScope());
                 if (reading)
                 {
                     addBaseNode(walk, into, surface, *reading, depth, outward);
@@ -1184,8 +1153,8 @@ namespace SeeDocs_App
             if (!derives(type))
                 return walk;
             walk.way.push_back({ .type = &type, .spelling = type.name });
-            addBaseNodes(walk, walk.bases, surface, type, type.name, type.enclosingScope(), 0,
-                Flow{ .constructors = true });
+            addBaseNodes(walk, walk.bases, surface, type, { type.name, type.enclosingScope(), type.module },
+                0, Flow{ .constructors = true });
             return walk;
         }
 
@@ -1261,34 +1230,33 @@ namespace SeeDocs_App
         // The public types standing directly on each base, not nested in another, in reading order.
         using DerivedIndex = std::unordered_map<const Type*, TypeList>;
 
-        // The types a type names among its bases - each base, and the argument a mixin base hands
-        // on: one whose template's own bases name the parameter standing in that place.
+        // A mixin can pass its host through another template before naming it as a base.
+        // Follow only forwarded arguments here. Ordinary ancestors have their own derived lists.
+        void addDirectBases(TypeList& bases, const Surface& surface, const Type& type,
+            const BaseReading& owner, const std::size_t depth)
+        {
+            for (const std::wstring& base : type.bases)
+            {
+                std::optional<BaseReading> reading = readBase(type, owner, base, type.enclosingScope());
+                if (!reading)
+                    continue;
+                const bool direct = depth == 0 || isTemplateParameter(type, base);
+                if (!direct && reading->spelling == base)
+                    continue;
+                const Type* found = typeOf(surface, *reading);
+                if (!found)
+                    continue;
+                if (direct && std::ranges::find(bases, found) == bases.end())
+                    bases.push_back(found);
+                if (depth < k_maxBaseDepth && reading->spelling.find(L'<') != std::wstring::npos)
+                    addDirectBases(bases, surface, *found, *reading, depth + 1);
+            }
+        }
+
         [[nodiscard]] TypeList directBasesOf(const Surface& surface, const Type& type)
         {
             TypeList bases;
-            const auto add = [&bases](const Type* base) {
-                if (base && std::ranges::find(bases, base) == bases.end())
-                    bases.push_back(base);
-            };
-            const std::wstring_view scope = type.enclosingScope();
-            for (const std::wstring& spelled : type.bases)
-            {
-                if (isTemplateParameter(type, spelled))
-                    continue;
-                const std::wstring resolvedSpelling = surface.resolvedBase(spelled, scope);
-                const Type* direct = surface.resolve(resolvedSpelling, scope);
-                if (!direct)
-                    continue;
-                add(direct);
-                const Names parameters = parameterNames(*direct);
-                const Names arguments = argumentsOf(resolvedSpelling);
-                for (const std::wstring& handedOn : direct->bases)
-                {
-                    const BaseArgument argument = baseArgument(handedOn, parameters, arguments);
-                    if (argument.value)
-                        add(surface.resolve(*argument.value, scope));
-                }
-            }
+            addDirectBases(bases, surface, type, { type.name, type.enclosingScope(), type.module }, 0);
             return bases;
         }
 
@@ -1324,7 +1292,7 @@ namespace SeeDocs_App
                 if (std::ranges::find(way, type) != way.end())
                     continue;
                 Branch branch{ .text = { code(type->name) }, .type = type };
-                if (way.size() <= k_maxTreeDepth)
+                if (way.size() <= k_maxBaseDepth)
                 {
                     way.push_back(type);
                     addDerived(branch.children, index, *type, way);
@@ -1369,13 +1337,10 @@ namespace SeeDocs_App
                     continue;
                 for (const std::wstring& spelled : type.bases)
                 {
-                    if (isTemplateParameter(type, spelled))
+                    BaseReading reading{ spelled, type.enclosingScope(), type.module };
+                    if (isTemplateParameter(type, spelled) || typeOf(surface, reading))
                         continue;
-                    const std::wstring resolvedSpelling =
-                        surface.resolvedBase(spelled, type.enclosingScope());
-                    if (surface.resolve(resolvedSpelling, type.enclosingScope()))
-                        continue;
-                    TypeList& standing = index[unknownBaseKey(resolvedSpelling)];
+                    TypeList& standing = index[unknownBaseKey(reading.spelling)];
                     if (std::ranges::find(standing, &type) == standing.end())
                         standing.push_back(&type);
                 }
@@ -1689,13 +1654,11 @@ namespace SeeDocs_App
         {
             if (!function.comment.text.empty())
                 return function;
-            const std::wstring key = shapeKey(function);
             for (const ReachedBase& base : above)
             {
                 for (const Function& candidate : base.type->functions)
                 {
-                    if (candidate.name == function.name && !candidate.comment.text.empty()
-                        && shapeKey(candidate) == key)
+                    if (candidate.overloadKey == function.overloadKey && !candidate.comment.text.empty())
                     {
                         return candidate;
                     }
@@ -1727,7 +1690,7 @@ namespace SeeDocs_App
             if (inherited)
             {
                 return !reached->hidden.contains(function.name)
-                    && !reached->shapes.contains(shapeKey(function));
+                    && !reached->shapes.contains(function.overloadKey);
             }
             switch (function.kind)
             {
@@ -1737,7 +1700,7 @@ namespace SeeDocs_App
                     return false;
                 case FunctionKind::Function:
                     return !reached->hidden.contains(function.name)
-                        && !reached->shapes.contains(shapeKey(function));
+                        && !reached->shapes.contains(function.overloadKey);
             }
             return false;
         }

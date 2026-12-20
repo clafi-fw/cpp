@@ -83,8 +83,7 @@ namespace SeeDocs_App
             constexpr std::wstring_view Alias = L"Alias";
             constexpr std::wstring_view Method = L"Method";
             constexpr std::wstring_view Signature = L"Signature";
-            constexpr std::wstring_view ParameterCount = L"ParameterCount";
-            constexpr std::wstring_view IsConst = L"Const";
+            constexpr std::wstring_view OverloadKey = L"OverloadKey";
             constexpr std::wstring_view IsStatic = L"Static";
             constexpr std::wstring_view IsVirtual = L"Virtual";
             constexpr std::wstring_view IsDeleted = L"Deleted";
@@ -152,8 +151,7 @@ namespace SeeDocs_App
                 Value{ Keys::Signature, std::wstring{} },
                 Value{ Keys::Type, std::wstring{} },
                 Value{ Keys::TemplateParameters, std::wstring{} },
-                Value{ Keys::ParameterCount, std::size_t{} },
-                Value{ Keys::IsConst, false }
+                Value{ Keys::OverloadKey, std::wstring{} }
             };
         }
 
@@ -441,8 +439,7 @@ namespace SeeDocs_App
             entry.setText(Keys::Signature, function.signature);
             entry.setText(Keys::Type, function.returnType);
             entry.setText(Keys::TemplateParameters, function.templateParameters);
-            entry.setNumber(Keys::ParameterCount, function.parameterCount);
-            entry.setFlag(Keys::IsConst, function.isConst);
+            entry.setText(Keys::OverloadKey, function.overloadKey);
         }
 
         void setFunction(Entry& entry, const Function& function)
@@ -830,8 +827,7 @@ namespace SeeDocs_App
                 .signature = entry.valueOr<std::wstring>(Keys::Signature),
                 .returnType = entry.valueOr<std::wstring>(Keys::Type),
                 .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
-                .parameterCount = entry.valueOr<std::size_t>(Keys::ParameterCount),
-                .isConst = entry.valueOr<bool>(Keys::IsConst),
+                .overloadKey = entry.valueOr<std::wstring>(Keys::OverloadKey),
                 .place = placeOf(entry, file),
                 .comment = commentOf(entry)
             };
@@ -1032,6 +1028,15 @@ namespace SeeDocs_App
             return std::nullopt;
         clock.lap(Steps::LoadDatabase);
         Surface surface = surfaceOf(document);
+        // Missing keys would make unrelated methods match. Let the workspace scan the sources again.
+        const auto missingKey = [](const Function& function) { return function.overloadKey.empty(); };
+        for (const Type& type : surface.types())
+        {
+            if (std::ranges::any_of(type.functions, missingKey))
+                return std::nullopt;
+        }
+        if (std::ranges::any_of(surface.functions(), missingKey, &FreeFunction::function))
+            return std::nullopt;
         clock.lap(Steps::ReadDocument);
         return surface;
     }

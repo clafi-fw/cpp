@@ -317,6 +317,7 @@ namespace ClaFi::Syntax
             // Where the last word taken ends, or zero with none taken yet.
             [[nodiscard]] std::size_t takenEnd() const;
             void readTopLevel();
+            [[nodiscard]] bool tryReadDeclaration(std::size_t depth, bool headerOnly);
             // At a header's first word. A header-only routine, an interface part's, declares
             // nothing of its own.
             void readRoutine(std::size_t depth, bool headerOnly);
@@ -578,19 +579,28 @@ namespace ClaFi::Syntax
                     headerOnly = false;
                     ++m_at;
                 }
-                else if (currentSpells(L"const") || currentSpells(L"resourcestring"))
-                    readConstSection(0);
-                else if (currentSpells(L"var") || currentSpells(L"threadvar"))
-                    readVarSection(0);
-                else if (currentSpells(L"type"))
-                    readTypeSection();
-                else if (opensRoutine())
-                    readRoutine(0, headerOnly);
+                else if (tryReadDeclaration(0, headerOnly))
+                    continue;
                 else if (currentSpells(L"begin"))
                     readBody(0);
                 else
                     ++m_at;
             }
+        }
+
+        bool PascalReader::tryReadDeclaration(const std::size_t depth, const bool headerOnly)
+        {
+            if (currentSpells(L"const") || currentSpells(L"resourcestring"))
+                readConstSection(depth);
+            else if (currentSpells(L"var") || currentSpells(L"threadvar"))
+                readVarSection(depth);
+            else if (currentSpells(L"type"))
+                readTypeSection();
+            else if (opensRoutine())
+                readRoutine(depth, headerOnly);
+            else
+                return false;
+            return true;
         }
 
         void PascalReader::readRoutine(const std::size_t depth, const bool headerOnly)
@@ -638,7 +648,7 @@ namespace ClaFi::Syntax
                 for (const PascalParameterGroup& group : parameterGroups())
                 {
                     std::wstring_view type = group.type.viewOf(m_text);
-                    if (endOfName(type, 0, Languages::Pascal) != type.size())
+                    if (endOfIdentifier(type, 0, Languages::Pascal) != type.size())
                     {
                         type = {};
                     }
@@ -694,15 +704,9 @@ namespace ClaFi::Syntax
             // the word that opens what follows it.
             while (!atEnd())
             {
-                if (currentSpells(L"const") || currentSpells(L"resourcestring"))
-                    readConstSection(depth + 1);
-                else if (currentSpells(L"var") || currentSpells(L"threadvar"))
-                    readVarSection(depth + 1);
-                else if (currentSpells(L"type"))
-                    readTypeSection();
-                else if (opensRoutine())
-                    readRoutine(depth + 1, false);
-                else if (currentSpells(L"begin") || currentSpells(L"asm"))
+                if (tryReadDeclaration(depth + 1, false))
+                    continue;
+                if (currentSpells(L"begin") || currentSpells(L"asm"))
                 {
                     readBody(depth + 1);
                     break;
@@ -1845,16 +1849,6 @@ namespace ClaFi::Syntax
             return true;
         }
 
-        // An ampersand makes a name of a reserved word, and the name is as plain as any.
-        if (current == L'&' && isNameStart(next, scan.language))
-        {
-            scan.index = endOfName(scan.line, start + 1, scan.language);
-            if (scan.tokenMode == TokenMode::WithIdentifiers)
-            {
-                scan.emit(start, scan.index, TokenKind::Plain);
-            }
-            return true;
-        }
         if (isNameStart(current, scan.language))
             return takeContextualDirective(scan);
         return false;

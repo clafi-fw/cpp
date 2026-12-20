@@ -623,22 +623,23 @@ namespace SeeDocs_App
 
         const bool pascal = languageOf(type.module) == SourceLanguage::Pascal;
 
-        struct Spelled
+        struct Step
         {
-            std::wstring text;
-            std::wstring scope;
-            std::wstring module;    // the unit spelling it, whose uses say which library it means
+            BaseReading reading;
+            std::size_t depth{};
         };
-        std::vector<Spelled> queue;
-        queue.push_back({ type.name, type.nameSpace, type.module });
+        std::vector<Step> queue{ { { type.name, type.nameSpace, type.module } } };
         std::set<std::wstring> seen;
         while (!queue.empty())
         {
-            const Spelled spelled = std::move(queue.back());
+            const Step step = std::move(queue.back());
+            const BaseReading& spelled = step.reading;
             queue.pop_back();
-            const std::wstring_view plain = plainType(spelled.text);
+            if (step.depth > k_maxBaseDepth && !spelled.arguments.empty())
+                continue;
+            const std::wstring_view plain = plainType(spelled.spelling);
             const std::wstring key =
-                spelled.scope + std::wstring{ k_scope } + std::wstring{ plain };
+                std::wstring{ spelled.scope } + std::wstring{ k_scope } + std::wstring{ plain };
             if (!seen.insert(key).second)
                 continue;
 
@@ -655,8 +656,7 @@ namespace SeeDocs_App
             }
             if (found->kind == TypeKind::Alias)
             {
-                queue.push_back({ found->target, std::wstring{ found->enclosingScope() },
-                    found->module });
+                queue.push_back({ { found->target, found->enclosingScope(), found->module }, step.depth + 1 });
                 continue;
             }
             const std::wstring_view bare = bareName(found->name);
@@ -666,19 +666,10 @@ namespace SeeDocs_App
             if (root)
                 return true;
 
-            const Names parameters = parameterNames(*found);
-            const Names arguments = argumentsOf(spelled.text);
             for (const std::wstring& base : found->bases)
             {
-                const BaseArgument argument = baseArgument(base, parameters, arguments);
-                if (!argument.isParameter)
-                {
-                    queue.push_back({ base, std::wstring{ found->enclosingScope() },
-                        found->module });
-                    continue;
-                }
-                if (argument.value)
-                    queue.push_back({ *argument.value, spelled.scope, spelled.module });
+                if (std::optional<BaseReading> reading = readBase(*found, spelled, base, found->enclosingScope()))
+                    queue.push_back({ std::move(*reading), step.depth + 1 });
             }
         }
         return false;
@@ -905,9 +896,8 @@ namespace SeeDocs_App
         for (FreeFunction& free : m_functions)
         {
             const Function& function = free.function;
-            const std::wstring key = free.nameSpace + std::wstring{ k_scope } + function.name
-                + L'<' + withoutDefaults(function.templateParameters) + L">("
-                + withoutDefaults(function.parameters) + L')';
+            const std::wstring key = free.nameSpace + std::wstring{ k_scope }
+                + L'<' + withoutDefaults(function.templateParameters) + L'>' + function.overloadKey;
             const auto found = keptAt.find(key);
             if (found == keptAt.end())
             {
@@ -1110,47 +1100,36 @@ namespace SeeDocs_App
         struct Reached
         {
             const Type* type{ nullptr };
-            std::wstring spelling;   // what reached it, its template arguments included
-            std::wstring scope;      // where that spelling is read
+            BaseReading reading;
+            std::size_t distance{};
         };
         std::deque<Reached> pending;
-        pending.push_back({
-            .type = &owner,
-            .spelling = owner.name,
-            .scope = owner.nameSpace
-        });
-        std::set<const Type*> seen = { &owner };
+        pending.push_back({ &owner, { owner.name, owner.nameSpace, owner.module } });
+        std::set<std::pair<const Type*, std::wstring>> seen{ { &owner, owner.name } };
         while (!pending.empty())
         {
             const Reached reached = std::move(pending.front());
             pending.pop_front();
-            const Names parameters = parameterNames(*reached.type);
-            const Names arguments = argumentsOf(reached.spelling);
+            if (reached.distance >= k_maxBaseDepth && !reached.reading.arguments.empty())
+                continue;
             for (const std::wstring& base : reached.type->bases)
             {
-                std::wstring_view spelling = base;
-                std::wstring_view scope = reached.type->enclosingScope();
-                const BaseArgument argument = baseArgument(base, parameters, arguments);
-                if (argument.isParameter)
-                {
-                    if (!argument.value)
-                        continue;
-                    spelling = *argument.value;
-                    scope = reached.scope;
-                }
-                const AliasTarget target = followAliases(spelling, scope, AliasStop::NonAlias, depth + 1);
+                std::optional<BaseReading> reading =
+                    readBase(*reached.type, reached.reading, base, reached.type->enclosingScope());
+                if (!reading)
+                    continue;
+                const AliasTarget target =
+                    followAliases(reading->spelling, reading->scope, AliasStop::NonAlias, depth + 1);
                 const Type* type = target.type;
-                if (!type || !seen.insert(type).second)
+                if (!type || !seen.emplace(type, target.spelling).second)
                     continue;
                 const std::wstring qualified =
                     type->qualifiedName + std::wstring{ k_scope } + std::wstring{ name };
                 if (const Type* nested = typeNamed(qualified))
                     return nested;
-                pending.push_back({
-                    .type = type,
-                    .spelling = std::wstring{ target.spelling },
-                    .scope = std::wstring{ target.scope }
-                });
+                if (target.spelling != reading->spelling)
+                    *reading = { std::wstring{ target.spelling }, target.scope, type->module };
+                pending.push_back({ type, std::move(*reading), reached.distance + 1 });
             }
         }
         return nullptr;
@@ -1507,18 +1486,69 @@ namespace SeeDocs_App
         return templateParameterNames(type.templateParameters);
     }
 
-    BaseArgument baseArgument(const std::wstring_view base, const Names& parameters,
-        const Names& arguments)
+    namespace
     {
-        const auto parameter = std::ranges::find(parameters, plainType(withoutArguments(base)));
-        if (parameter == parameters.end())
-            return {};
-        const std::size_t index = static_cast<std::size_t>(parameter - parameters.begin());
-        return { true, index < arguments.size() ? &arguments[index] : nullptr };
+        [[nodiscard]] std::optional<std::size_t> baseParameter(const Names& parameters,
+            const std::wstring_view base)
+        {
+            if (parameters.empty())
+                return std::nullopt;
+            const auto found = std::ranges::find(parameters, plainType(withoutArguments(base)));
+            if (found == parameters.end())
+                return std::nullopt;
+            return static_cast<std::size_t>(found - parameters.begin());
+        }
+
+        // A forwarded argument is read where it was supplied. The wrapper and its fixed
+        // arguments are read where the wrapper is named.
+        [[nodiscard]] BaseReading bindBase(const std::wstring_view base, const std::wstring_view scope,
+            const std::wstring_view module, const Names& parameters, const BaseReading& owner,
+            const std::size_t depth)
+        {
+            if (const std::optional<std::size_t> index = baseParameter(parameters, base))
+            {
+                if (*index < owner.arguments.size())
+                    return owner.arguments[*index];
+                return {};
+            }
+
+            BaseReading result{ std::wstring{ base }, scope, module };
+            const std::size_t open = base.find(L'<');
+            if (depth == k_maxBaseDepth || open == base.npos)
+                return result;
+
+            std::size_t start = open + 1;
+            for (const std::wstring& argument : argumentsOf(base))
+            {
+                BaseReading bound = bindBase(argument, scope, module, parameters, owner, depth + 1);
+                const std::size_t at = result.spelling.find(argument, start);
+                if (!bound.spelling.empty() && bound.spelling != argument)
+                    result.spelling.replace(at, argument.size(), bound.spelling);
+                start = at + (bound.spelling.empty() ? argument.size() : bound.spelling.size());
+                result.arguments.push_back(std::move(bound));
+            }
+            return result;
+        }
+    }
+
+    std::optional<BaseReading> readBase(const Type& type, const BaseReading& owner,
+        const std::wstring_view base, const std::wstring_view scope)
+    {
+        // An alias can introduce a fresh argument list during lookup.
+        if (owner.arguments.empty() && owner.spelling.find(L'<') != owner.spelling.npos)
+        {
+            const BaseReading expanded = bindBase(owner.spelling, owner.scope, owner.module, {}, {}, 0);
+            if (!expanded.arguments.empty())
+                return readBase(type, expanded, base, scope);
+        }
+        BaseReading reading = bindBase(base, scope, type.module, parameterNames(type), owner, 0);
+        if (reading.spelling.empty())
+            return std::nullopt;
+        return reading;
     }
 
     bool isTemplateParameter(const Type& type, const std::wstring_view spelled)
     {
-        return baseArgument(spelled, parameterNames(type), {}).isParameter;
+        return baseParameter(parameterNames(type), spelled).has_value();
     }
 }

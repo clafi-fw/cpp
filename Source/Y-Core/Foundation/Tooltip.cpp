@@ -93,8 +93,11 @@ namespace ClaFi
     // control: a new answer is measured and placed afresh, and no answer at all takes it down.
     void Tooltip::controlTooltipChanged(Control& value)
     {
-        if (s_overTextCurrent && s_overTextCurrent->m_overTextControl == &value)
+        if (s_overTextCurrent && s_overTextCurrent->m_overTextControl == &value
+            && value.isDirectlyHovered() && !holdLinkedTooltipUnderPointer())
+        {
             overTextChanged();
+        }
         // An asynchronous answer can arrive after the delay expired with no text to show.
         // Leave a running delay, a dismissed tooltip and another control's answer alone.
         const Control* shown = control();
@@ -468,36 +471,36 @@ namespace ClaFi
     void Tooltip::overTextChanged()
     {
         Control* hovered = Input::mouse().active() && !draggingSnapshot() ? Input::hoveredControl() : nullptr;
-        OverTextAnswer answer{};
-        if (!hovered || !hovered->overTextAnswer(answer))
-        {
-            if (s_overTextCurrent)
-                s_overTextCurrent->stopOverText();
-            return;
-        }
-        Tooltip& tooltip = hovered->form().tooltip();
-        if (!tooltip.m_overTextForm)
-            return;
-        if (s_overTextCurrent && s_overTextCurrent != &tooltip)
+        Tooltip* tooltip = hovered ? &hovered->form().tooltip() : nullptr;
+        if (s_overTextCurrent && s_overTextCurrent != tooltip)
             s_overTextCurrent->stopOverText();
-        if (tooltip.m_overTextForm->shows(*hovered, answer) && tooltip.m_overTextForm->stillVisible())
+        if (!tooltip || !tooltip->m_overTextForm)
+            return;
+
+        const bool sameControl = tooltip->m_overTextControl == hovered;
+        s_overTextCurrent = tooltip;
+        tooltip->m_overTextControl = hovered;
+        OverTextForm& form = *tooltip->m_overTextForm;
+        OverTextAnswer answer{};
+        if (!hovered->overTextAnswer(answer))
         {
-            tooltip.m_overTextTimer.stop();
-            tooltip.m_overTextControl = hovered;
-            tooltip.m_overTextForm->placeOver(*hovered, answer.anchorRect);
+            // Metadata can arrive without another mouse move. Only dismissal ends the wait for it.
+            tooltip->m_overTextTimer.stop();
+            if (form.control())
+                form.setControl(nullptr);
             return;
         }
-        tooltip.startOverTextWaiting(*hovered);
-    }
-
-    void Tooltip::startOverTextWaiting(Control& control)
-    {
-        m_overTextControl = &control;
-        // The short wait is for a window still on screen, as the tooltip's own is: crossing a run
-        // of cut words reads as one window following the pointer, not a window per word.
-        m_overTextTimer.start(
-            m_overTextForm->stillVisible() ? MilliSeconds{ 110 } : MilliSeconds{ 1000 });
-        s_overTextCurrent = this;
+        if (form.shows(*hovered, answer) && form.stillVisible())
+        {
+            tooltip->m_overTextTimer.stop();
+            form.placeOver(*hovered, answer.anchorRect);
+            return;
+        }
+        const MilliSeconds delay = form.stillVisible() ? MilliSeconds{ 110 } : MilliSeconds{ 1000 };
+        if (sameControl)
+            tooltip->m_overTextTimer.startIfIdle(delay);
+        else
+            tooltip->m_overTextTimer.start(delay);
     }
 
     void Tooltip::showOrHideOverText()
@@ -512,15 +515,11 @@ namespace ClaFi
             return;
         }
         OverTextAnswer answer{};
-        if (!control->overTextAnswer(answer))
+        if (!control->overTextAnswer(answer) || m_form->showsText(*control, answer.text))
         {
-            stopOverText();
-            return;
-        }
-        if (m_form->showsText(*control, answer.text))
-        {
-            // Keep the hover target so a changed tooltip can reveal the text again.
-            m_overTextForm->setControl(nullptr);
+            // A later answer may provide clipped text or remove it from the rich tooltip.
+            if (m_overTextForm->control())
+                m_overTextForm->setControl(nullptr);
             return;
         }
         if (!m_overTextForm->shows(*control, answer))
@@ -536,7 +535,7 @@ namespace ClaFi
     {
         m_overTextTimer.stop();
         m_overTextControl = nullptr;
-        if (m_overTextForm)
+        if (m_overTextForm && m_overTextForm->control())
             m_overTextForm->setControl(nullptr);
         if (s_overTextCurrent == this)
             s_overTextCurrent = nullptr;

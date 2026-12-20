@@ -1620,6 +1620,7 @@ namespace ClaFi
         void doPainted(PaintEvent&) const;
         bool isOnScrollBox();
         [[nodiscard]] Control* nearestScrolledChild() const;
+        [[nodiscard]] const Control* firstNavigableChild() const;
         // How many children navigation reads - see navigationSlots.
         [[nodiscard]] std::size_t navigationSlotsCount() const;
         // The child at a place in that order, null for an unfilled slot.

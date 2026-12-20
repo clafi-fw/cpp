@@ -70,6 +70,7 @@ namespace ClaFi::Syntax
         std::wstring_view operators;             // every character that is one
         std::wstring_view punctuation;           // every character that is one
         std::wstring_view nameChars;             // what a name may hold besides letters, digits, _
+        wchar_t nameEscape{};                    // before a name, keeps even a keyword plain
         bool numbers{ false };                    // whether a digit opens a number
         bool ignoreCase{ false };                // a word matches its lower-case table in any case
         TypeRule typeRule{ TypeRule::None };
@@ -158,6 +159,9 @@ namespace ClaFi::Syntax
         const Language&);
     // One past the name starting at `start`.
     export [[nodiscard]] std::size_t endOfName(std::wstring_view line, std::size_t start,
+        const Language&);
+    // One past a complete identifier, including its optional escape. Returns start if absent.
+    export [[nodiscard]] std::size_t endOfIdentifier(std::wstring_view line, std::size_t start,
         const Language&);
     // One past the number starting at `start`. A number swallows what follows it that could belong
     // to one - a radix, an exponent with its sign, a suffix, a digit separator - because telling

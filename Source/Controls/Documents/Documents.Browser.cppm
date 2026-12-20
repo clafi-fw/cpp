@@ -139,6 +139,7 @@ namespace ClaFi::Documents
         [[nodiscard]] virtual std::filesystem::path documentFileOf(const PageData&) const;
     private:
         class FolderTree;
+        class FolderWatchPause;
         using Subfolders = std::map<std::filesystem::path, std::unique_ptr<DocumentsFolder>>;
         struct StorageEntry
         {
@@ -148,6 +149,8 @@ namespace ClaFi::Documents
             bool fromDefaults{};
             bool inactiveDefault{};
             mutable Subfolders subfolders{};
+            [[nodiscard]] Subfolders relocateSubfolders(const std::filesystem::path& source,
+                const std::filesystem::path& target, const std::filesystem::path& root) const;
         };
         using StorageEntries = std::vector<StorageEntry>;
         struct StorageLocation

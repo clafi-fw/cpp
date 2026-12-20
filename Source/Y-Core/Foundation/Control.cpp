@@ -985,16 +985,7 @@ namespace ClaFi
     {
         if (!visible() || !enabled(true))
             return false;
-        if (isNavigationStop())
-            return true;
-        const std::size_t count = navigationSlotsCount();
-        for (std::size_t index = 0; index != count; ++index)
-        {
-            const Control* child = navigationSlot(index);
-            if (child && child->holdsNavigationStop())
-                return true;
-        }
-        return false;
+        return isNavigationStop() || firstNavigableChild();
     }
 
     bool Control::visibleInTree(const Control* until) const
@@ -1685,17 +1676,22 @@ namespace ClaFi
         return nullptr;
     }
 
-    // Such a control is entered at its first stop in reading order, whichever way the step comes.
-    Control* Control::navigationEntry(const NavigationStep&)
+    const Control* Control::firstNavigableChild() const
     {
         const std::size_t count = navigationSlotsCount();
         for (std::size_t index = 0; index != count; ++index)
         {
-            Control* child = navigationSlot(index);
+            const Control* child = navigationSlot(index);
             if (child && child->holdsNavigationStop())
                 return child;
         }
         return nullptr;
+    }
+
+    // The default entry follows reading order whichever way the step comes.
+    Control* Control::navigationEntry(const NavigationStep&)
+    {
+        return const_cast<Control*>(firstNavigableChild());
     }
 
     Control* Control::navigationContainer(CheckSelf checkSelf)

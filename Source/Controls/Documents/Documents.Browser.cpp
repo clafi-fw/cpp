@@ -599,6 +599,7 @@ namespace ClaFi::Documents
             Path target;
             bool replace{};
             PageData* page{};
+            bool folder{};
             FileOperations::Result result{};
         };
 
@@ -671,6 +672,7 @@ namespace ClaFi::Documents
         {
         public:
             using DocumentsFolder::relocate;
+            using DocumentsFolder::watchDirectory;
             using DocumentsFolder::stopWatching;
             using DocumentsFolder::directoryUnchanged;
         public:
@@ -786,6 +788,47 @@ namespace ClaFi::Documents
             return false;
         }
     }
+
+    // On Windows a watch inside a folder can prevent the folder from moving. A move can
+    // also be cancelled while the progress dialog is open. Resume watches on surviving
+    // folders by path, since the dialog runs the message loop.
+    class DocumentsBrowserBase::FolderWatchPause
+    {
+    public:
+        explicit FolderWatchPause(const StorageEntries& storages) : m_storages{ storages } {}
+
+        void include(const Path& path)
+        {
+            for (const StorageEntry& entry : m_storages)
+            {
+                for (const auto& [relative, folder] : entry.subfolders)
+                {
+                    if (!FileOperations::containsPath(path, folder->directory()))
+                        continue;
+                    if (!folder->listeners().empty())
+                        m_resume.insert(folder->directory());
+                    static_cast<BrowserStorage&>(*folder).stopWatching();
+                }
+            }
+        }
+
+        ~FolderWatchPause()
+        {
+            if (m_resume.empty())
+                return;
+            for (const StorageEntry& entry : m_storages)
+            {
+                for (const auto& [relative, folder] : entry.subfolders)
+                {
+                    if (m_resume.contains(folder->directory()))
+                        static_cast<BrowserStorage&>(*folder).watchDirectory();
+                }
+            }
+        }
+    private:
+        const StorageEntries& m_storages;
+        std::set<Path> m_resume{};
+    };
 
     class DocumentsBrowserBase::FolderTree final : public TreeView, public DocumentsFolder::IListener
     {
@@ -1524,6 +1567,8 @@ namespace ClaFi::Documents
                 return;
             }
             std::wstring nativeMessage;
+            FolderWatchPause watches{ m_storages };
+            watches.include(path);
             if (!FileOperations::moveToTrash(path, error, &nativeMessage))
             {
                 ContextMessage::show(owner, trashErrorText(L"Could not move ",
@@ -2620,7 +2665,7 @@ namespace ClaFi::Documents
                     continue;
                 }
             }
-            items.push_back({ source, target, replace, page });
+            items.push_back({ source, target, replace, page, folder });
         }
         FilePaths targets;
         if (!items.empty())
@@ -2632,7 +2677,17 @@ namespace ClaFi::Documents
                 ContextMessage::show(*this, std::move(failures));
                 return completed;
             }
-            runTransfer(owner, items, move);
+            {
+                FolderWatchPause watches{ m_storages };
+                for (const TransferItem& item : items)
+                {
+                    if (item.folder && move)
+                        watches.include(item.source);
+                    if (item.folder && item.replace)
+                        watches.include(item.target);
+                }
+                runTransfer(owner, items, move);
+            }
             for (const TransferItem& item : items)
             {
                 if (item.result.published)
@@ -2677,6 +2732,26 @@ namespace ClaFi::Documents
         return completed;
     }
 
+    DocumentsBrowserBase::Subfolders DocumentsBrowserBase::StorageEntry::relocateSubfolders(
+        const Path& source, const Path& target, const Path& root) const
+    {
+        Subfolders moved;
+        for (auto item = subfolders.begin(); item != subfolders.end(); )
+        {
+            const Path& directory = item->second->directory();
+            if (!FileOperations::containsPath(source, directory))
+            {
+                ++item;
+                continue;
+            }
+            const Path next = directory == source ? target : target / directory.lexically_relative(source);
+            static_cast<BrowserStorage&>(*item->second).relocate(next);
+            moved.emplace(next.lexically_relative(root), std::move(item->second));
+            item = subfolders.erase(item);
+        }
+        return moved;
+    }
+
     void DocumentsBrowserBase::followMove(const Path& source, const Path& target,
         DocumentsFolder& destination, PageData& sourcePage, PageData& parent)
     {
@@ -2688,36 +2763,14 @@ namespace ClaFi::Documents
             });
         }
         m_tree->disconnect();
-        const PageData& sourceRoot = sourcePage.topLevel();
-        Subfolders moved;
-        for (const StorageEntry& entry : m_storages)
+        const StorageEntry* from = storageEntry(sourcePage.topLevel().name);
+        const StorageEntry* to = storageLocation(destination).entry;
+        if (from && to)
         {
-            if (entry.id != sourceRoot.name)
+            Subfolders moved = from->relocateSubfolders(source, target, to->folder->directory());
+            for (auto& [relative, folder] : moved)
             {
-                continue;
-            }
-            for (auto item = entry.subfolders.begin(); item != entry.subfolders.end(); )
-            {
-                const Path& directory = item->second->directory();
-                if (FileOperations::containsPath(source, directory))
-                {
-                    const Path next = directory == source ? target : target / directory.lexically_relative(source);
-                    static_cast<BrowserStorage&>(*item->second).relocate(next);
-                    moved.emplace(next, std::move(item->second));
-                    item = entry.subfolders.erase(item);
-                }
-                else
-                {
-                    ++item;
-                }
-            }
-        }
-        if (const StorageEntry* entry = storageLocation(destination).entry)
-        {
-            const Path& root = entry->folder->directory();
-            for (auto& [path, folder] : moved)
-            {
-                entry->subfolders.insert_or_assign(path.lexically_relative(root), std::move(folder));
+                to->subfolders.insert_or_assign(relative, std::move(folder));
             }
         }
         if (isDocumentPage(sourcePage))
@@ -2894,6 +2947,8 @@ namespace ClaFi::Documents
                 }
             }
         }
+        FolderWatchPause watches{ m_storages };
+        watches.include(path);
         const std::wstring name = parent.renameFolder(path, event);
         if (name.empty())
         {
@@ -2907,22 +2962,7 @@ namespace ClaFi::Documents
             std::erase_if(entry.subfolders, [&target](const auto& item) {
                 return FileOperations::containsPath(target, item.second->directory());
             });
-            Subfolders moved;
-            for (auto item = entry.subfolders.begin(); item != entry.subfolders.end(); )
-            {
-                const std::filesystem::path& directory = item->second->directory();
-                if (!FileOperations::containsPath(path, directory))
-                {
-                    ++item;
-                    continue;
-                }
-                const std::filesystem::path next = directory == path ? target
-                    : target / directory.lexically_relative(path);
-                static_cast<BrowserStorage&>(*item->second).relocate(next);
-                moved.emplace(next.lexically_relative(entry.folder->directory()), std::move(item->second));
-                item = entry.subfolders.erase(item);
-            }
-            entry.subfolders.merge(moved);
+            entry.subfolders.merge(entry.relocateSubfolders(path, target, entry.folder->directory()));
         }
         return name;
     }
@@ -2944,6 +2984,8 @@ namespace ClaFi::Documents
                 return false;
             }
         }
+        FolderWatchPause watches{ m_storages };
+        watches.include(path);
         return FileOperations::moveToTrash(path, error, &nativeMessage);
     }
 

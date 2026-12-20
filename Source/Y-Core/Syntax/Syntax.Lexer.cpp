@@ -85,10 +85,9 @@ namespace ClaFi::Syntax
             return word.size() > 1 && holds(L"TIEP", word.front()) && std::iswupper(word[1]) != 0;
         }
 
-        void takeName(Scan& scan)
+        void takeName(Scan& scan, const std::size_t end)
         {
             const Language& language = scan.language;
-            const std::size_t end = endOfName(scan.line, scan.index, language);
             const std::wstring_view word = scan.line.substr(scan.index, end - scan.index);
             const auto listed = [&](const Words words){
                 return isListed(language, words, word);
@@ -97,7 +96,9 @@ namespace ClaFi::Syntax
             // A prefixed type standing before a parenthesis is a cast, so that rule outranks the
             // call rule; a leading capital alone says less, and does not.
             TokenKind kind = TokenKind::Plain;
-            if (listed(language.keywords))
+            if (language.nameEscape && word.front() == language.nameEscape)
+                kind = TokenKind::Plain;
+            else if (listed(language.keywords))
                 kind = TokenKind::Keyword;
             else if (listed(language.types))
                 kind = TokenKind::Type;
@@ -185,9 +186,10 @@ namespace ClaFi::Syntax
                 takeNumber(scan);
                 continue;
             }
-            if (isNameStart(current, language))
+            const std::size_t nameEnd = endOfIdentifier(line, scan.index, language);
+            if (nameEnd != scan.index)
             {
-                takeName(scan);
+                takeName(scan, nameEnd);
                 continue;
             }
             if (holds(language.operators, current))
@@ -309,6 +311,17 @@ namespace ClaFi::Syntax
         while (end != line.size() && isNameChar(line[end], language))
             ++end;
         return end;
+    }
+
+    std::size_t endOfIdentifier(const std::wstring_view line, const std::size_t start,
+        const Language& language)
+    {
+        std::size_t first = start;
+        if (language.nameEscape && first < line.size() && line[first] == language.nameEscape)
+            ++first;
+        if (first >= line.size() || !isNameStart(line[first], language))
+            return start;
+        return endOfName(line, first + 1, language);
     }
 
     std::size_t endOfNumber(const std::wstring_view line, const std::size_t start)
