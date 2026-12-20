@@ -499,9 +499,9 @@ namespace SeeDocs_App::Ui
         ItemRows& itemRows = rows.items[item];
         if (itemRows.filled || !itemRows.node)
             return;
-        itemRows.filled = true;
         if (itemRows.item->kind == SidebarKind::Category)
         {
+            itemRows.filled = true;
             for (std::size_t i = 0; i != rows.items.size(); ++i)
             {
                 if (rows.items[i].parent == item)
@@ -509,9 +509,16 @@ namespace SeeDocs_App::Ui
             }
             return;
         }
+        fillApiRows(rows, item, *itemRows.node);
+    }
+
+    void SidebarTree::fillApiRows(ProjectRows& rows, const std::size_t item, TreeNode& holder)
+    {
+        ItemRows& itemRows = rows.items[item];
+        itemRows.filled = true;
         itemRows.made.assign(rows.contents->rows().size(), MadeRow{});
         for (const std::size_t index : rows.contents->top())
-            makeContentsRow(rows, item, index, *itemRows.node);
+            makeContentsRow(rows, item, index, holder);
     }
 
     void SidebarTree::fillContentsRow(ProjectRows& rows, const std::size_t item,
@@ -548,10 +555,7 @@ namespace SeeDocs_App::Ui
             case SidebarKind::AllTheApis:
                 if (sidebarItem.subgroup)
                     break;
-                itemRows.filled = true;
-                itemRows.made.assign(rows.contents->rows().size(), MadeRow{});
-                for (const std::size_t index : rows.contents->top())
-                    makeContentsRow(rows, item, index, holder);
+                fillApiRows(rows, item, holder);
                 return;
             case SidebarKind::Category:
                 break;

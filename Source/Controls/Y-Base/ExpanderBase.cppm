@@ -6,7 +6,6 @@ import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Divider;
 import ClaFi.Icons.ExpanderMark;
-import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
@@ -14,7 +13,6 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Graphics.Types;
-import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Scaler;
@@ -58,6 +56,10 @@ namespace ClaFi::Controls
     public:
         template<typename... Args>
         explicit ExpanderButton(const CreateParams&, Args&&...);
+        void setExpanded(Control& host, bool expanded);
+        [[nodiscard]] float expandedFactor() const { return m_factor; }
+    private:
+        float m_factor{ 1.0f };
     };
 
     template<typename ...Args>
@@ -104,7 +106,7 @@ namespace ClaFi::Controls
         void invalidateChevron() const { m_button.invalidate(); }
         void toggleExpanded() { setExpanded(!expanded()); }
         bool expanded() const { return m_expanded; }
-        float expandedFactor() const { return m_expandedFactor; }
+        float expandedFactor() const { return m_button.expandedFactor(); }
         void setExpanded(bool value);   // leaves the view as it is, unlike the header's gestures
         [[nodiscard]] ExpanderViewMode viewMode() const { return m_viewMode; }
         // The header shows the label in every look, so a host spells the header text one way and
@@ -157,7 +159,6 @@ namespace ClaFi::Controls
     private:
         static constexpr std::wstring_view k_ellipsis = L"\u2026";
         bool m_expanded{ true };
-        float m_expandedFactor{ 1.0f };
         float m_lead{};
         std::optional<float> m_treeIndent{};
         std::optional<TextLink> m_hoveredLink{};
@@ -208,18 +209,7 @@ namespace ClaFi::Controls
         // The ellipsis a collapsed header draws past the button is the header's to repaint.
         if (m_viewMode == ExpanderViewMode::Ellipsis)
             invalidate();
-        float newValue = value ? 1.0f : 0.0f;
-        // A mark nobody has seen has nothing to turn from.
-        if (isPainted() && visible())
-        {
-            animate(AnimationSlots::Expander, m_expandedFactor, newValue,
-                [this](AnimateParams& params) {
-                    m_expandedFactor = params.value;
-                    invalidateChevron();
-                });
-        }
-        else
-            m_expandedFactor = newValue;
+        m_button.setExpanded(*this, value);
         emitEvent<ToggleExpandedEvent>(m_expanded);
         if (!m_expanded && travel != 0.0f)
         {
@@ -376,7 +366,7 @@ namespace ClaFi::Controls
 
     void ExpanderHeader::drawButton(DrawIconEvent& event) const
     {
-        Icons::ExpanderMark::draw(event, m_expandedFactor);
+        Icons::ExpanderMark::draw(event, expandedFactor());
     }
 
     // A section is its header and its body together, so what is brought into view is the host

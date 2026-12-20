@@ -173,6 +173,16 @@ namespace ClaFi
         return m_parent ? m_parent->find(name) : nullptr;
     }
 
+    const TextStyle* StyleSheet::findOrReport(std::wstring_view name) const
+    {
+        if (name.empty())
+            return nullptr;
+        const TextStyle* found = find(name);
+        if (!found)
+            events().emit<UnknownStyleEvent>(name);
+        return found;
+    }
+
     const TextStyle* StyleSheet::findOwn(std::wstring_view name) const
     {
         if (name.empty())

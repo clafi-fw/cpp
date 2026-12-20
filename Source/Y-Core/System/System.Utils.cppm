@@ -198,28 +198,6 @@ namespace ClaFi
         return result;
     }
 
-    export float strToFloatDef(std::wstring_view sv, float def) {
-        if (sv.empty()) return def;
-        wchar_t buf[64];
-        const std::size_t len = std::min(sv.size(), std::size_t{ 63 });
-        std::memcpy(buf, sv.data(), len * sizeof(wchar_t));
-        buf[len] = L'\0';
-        wchar_t* end;
-        float val = std::wcstof(buf, &end);
-        return (end == buf) ? def : val;
-    }
-
-    //export float strToFloatDef(std::wstring_view str, float defaultValue = 0.0f)
-    //{
-    //  if (str.empty())
-    //      return defaultValue;
-    //  float result;
-    //  if (tryStrToFloat(str, result))
-    //      return result;
-    //  return defaultValue;
-    //}
-
-
     export template<typename Char>
     [[nodiscard]] constexpr Char lowerAscii(const Char value)
     {
@@ -448,7 +426,6 @@ namespace ClaFi
         return value;
     }
 
-    export bool tryStrToFloat(std::wstring_view str, float& result);
     export std::wstring floatToStr(float val);
     export [[nodiscard]] constexpr bool isHorizontalBlank(wchar_t value)
     {
@@ -530,4 +507,20 @@ namespace ClaFi
     export [[nodiscard]] std::string toUtf8(std::wstring_view text);
     export [[nodiscard]] std::wstring fromUtf8(std::string_view bytes);
     export [[nodiscard]] std::wstring fromUtf8(std::string_view bytes, bool& valid);
+
+    namespace detail
+    {
+        export class WideOutput final : private std::wstreambuf
+        {
+        public:
+            [[nodiscard]] const std::wstring& text() const { return m_text; }
+            void clear();
+            std::wostream stream{ this };
+        private:
+            std::streamsize xsputn(const wchar_t* data, std::streamsize count) override;
+            int_type overflow(int_type value) override;
+        private:
+            std::wstring m_text{};
+        };
+    }
 }

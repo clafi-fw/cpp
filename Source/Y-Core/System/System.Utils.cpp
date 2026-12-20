@@ -435,18 +435,7 @@ namespace ClaFi
         else
             flags &= ~flag;
     }
-    bool tryStrToFloat(std::wstring_view str, float& result)
-    {
-        std::string narrow(str.begin(), str.end());
-        float val;
-        auto [ptr, ec] = std::from_chars(narrow.data(), narrow.data() + narrow.size(), val);
-        if (ec == std::errc())
-        {
-            result = val;
-            return true; // Partial parsing is accepted (res.ptr may not be at end)
-        }
-        return false;
-    }
+
     std::wstring floatToStr(float val)
     {
         std::array<char, 64> buffer;
@@ -856,5 +845,27 @@ namespace ClaFi
         work();
         for (std::future<void>& helper : helpers)
             helper.get();
+    }
+
+    void detail::WideOutput::clear()
+    {
+        m_text.clear();
+        stream.clear();
+    }
+
+    // On Windows U+FFFF has the same value as wide EOF. Append each string by count so a
+    // character at a buffer boundary never passes through overflow as an EOF marker.
+    std::streamsize detail::WideOutput::xsputn(const wchar_t* data, const std::streamsize count)
+    {
+        if (count > 0)
+            m_text.append(data, static_cast<std::size_t>(count));
+        return count;
+    }
+
+    std::wstreambuf::int_type detail::WideOutput::overflow(const int_type value)
+    {
+        if (!traits_type::eq_int_type(value, traits_type::eof()))
+            m_text.push_back(traits_type::to_char_type(value));
+        return traits_type::not_eof(value);
     }
 }

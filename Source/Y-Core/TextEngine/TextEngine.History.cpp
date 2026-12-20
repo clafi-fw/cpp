@@ -131,6 +131,32 @@ namespace ClaFi
         return landing(*m_records.newestStep());
     }
 
+    bool TextHistory::format(ControlText& text, const TextLayer& change, const Text& what,
+        const EditSelection& selection)
+    {
+        const TextRange range = selection.range.clampedTo(text.plainText().size());
+        Text removed = text.restorableText(range);
+        if (!text.formatRange(range, change))
+            return false;
+        if (!inSync(text))
+            clear();
+        m_textSize = text.plainText().size();
+        m_records.push(Record{
+            .kind = EditKind::Replace,
+            .formatting = true,
+            .change = Change{
+                .start = range.start,
+                .removed = std::move(removed),
+                .inserted = text.restorableText(range),
+            },
+            .what = what,
+            .before = selection,
+            .after = selection,
+        }, false);
+        m_takesAutomatic = false;
+        return true;
+    }
+
     void TextHistory::recordSelection(const Text& text, const Text& what,
         const EditSelection& before, const EditSelection& after)
     {
@@ -146,6 +172,7 @@ namespace ClaFi
     std::optional<EditSelection> TextHistory::undo(ControlText& text, const std::size_t steps)
     {
         breakRun();
+        m_replacedText = false;
         if (!inSync(text))
             clear();
         if (steps == 0 || steps > undoDepth())
@@ -154,7 +181,9 @@ namespace ClaFi
         const EditSelection result = m_records.undoStep(steps - 1).before;
         for (std::size_t i = 0; i != steps; ++i)
         {
-            revert(text, *m_records.newestStep());
+            Record& record = *m_records.newestStep();
+            m_replacedText |= record.replacesText();
+            revert(text, record);
             m_records.back(1);
         }
         m_textSize = text.plainText().size();
@@ -164,13 +193,18 @@ namespace ClaFi
     std::optional<EditSelection> TextHistory::redo(ControlText& text, const std::size_t steps)
     {
         breakRun();
+        m_replacedText = false;
         if (!inSync(text))
             clear();
         if (steps == 0 || steps > redoDepth())
             return {};
 
         for (std::size_t i = 0; i != steps; ++i)
-            reapply(text, m_records.redoStep(i));
+        {
+            const Record& record = m_records.redoStep(i);
+            m_replacedText |= record.replacesText();
+            reapply(text, record);
+        }
         const EditSelection result = landing(m_records.redoStep(steps - 1));
         m_records.forward(steps);
         m_textSize = text.plainText().size();
@@ -196,6 +230,7 @@ namespace ClaFi
     void TextHistory::clear()
     {
         m_records.clear();
+        m_replacedText = false;
         m_takesAutomatic = false;
         m_textSize = 0;
     }
@@ -339,6 +374,11 @@ namespace ClaFi
         if (!record.change)
         {
             text << L"Change typing style";
+            return;
+        }
+        if (record.formatting)
+        {
+            text << L"Format text";
             return;
         }
         const bool typed = !record.change->inserted.empty();

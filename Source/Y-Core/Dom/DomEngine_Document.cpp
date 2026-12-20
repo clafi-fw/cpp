@@ -50,11 +50,11 @@ namespace ClaFi::Dom
         if (!directory.empty() && !std::filesystem::exists(directory))
             std::filesystem::create_directories(directory);
 
-        std::wostringstream text;
-        text.exceptions(std::ios::badbit | std::ios::failbit);
-        writeHeader(text);
-        saveSectionToStream(section, text);
-        const std::string utf8 = toUtf8(text.view());
+        ClaFi::detail::WideOutput output;
+        output.stream.exceptions(std::ios::badbit | std::ios::failbit);
+        writeHeader(output.stream);
+        saveSectionToStream(section, output.stream);
+        const std::string utf8 = toUtf8(output.text());
 
         // Text mode preserves the platform's line endings after encoding the document as UTF-8.
         writeFileBytesOrThrow(path, utf8, std::ios::out);

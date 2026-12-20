@@ -41,6 +41,8 @@ namespace ClaFi
         [[nodiscard]] EditSelection apply(ControlText&, EditKind, const TextRange& range,
             const Text& inserted, const Text& what, const EditSelection& before,
             const std::optional<EditSelection>& after = std::nullopt);
+        // Records one formatting step with the same selection at both ends.
+        [[nodiscard]] bool format(ControlText&, const TextLayer&, const Text& what, const EditSelection&);
         // Records a caret change that leaves the document untouched.
         void recordSelection(const Text&, const Text& what, const EditSelection& before,
             const EditSelection& after);
@@ -49,6 +51,8 @@ namespace ClaFi
         [[nodiscard]] std::optional<EditSelection> undo(ControlText&, std::size_t steps);
         // Does that many undone steps over again, and answers where the newest one's caret lands.
         [[nodiscard]] std::optional<EditSelection> redo(ControlText&, std::size_t steps);
+        // Whether the last undo or redo included a replacement that can move saved positions.
+        [[nodiscard]] bool lastWalkReplacedText() const { return m_replacedText; }
         [[nodiscard]] std::size_t undoDepth() const { return m_records.undoDepth(); }
         [[nodiscard]] std::size_t redoDepth() const { return m_records.redoDepth(); }
         void writeUndoStep(std::size_t i, Text&) const; // the newest at 0
@@ -78,11 +82,13 @@ namespace ClaFi
         struct Record
         {
             EditKind kind{ EditKind::Replace };
+            bool formatting{ false };
             std::optional<Change> change{};
             Changes automatic{};   // in the order they were made
             Text what{};           // the step's name, where its caller gave one
             EditSelection before{};
             std::optional<EditSelection> after{};   // where a redo lands, where the step stated it
+            [[nodiscard]] bool replacesText() const { return change.has_value() && !formatting; }
         };
     private:
         // Deep enough that reaching the end takes a session's typing, and shallow enough that
@@ -114,6 +120,7 @@ namespace ClaFi
         Records m_records{};
         // Whether the newest record is the step the last edit made, which an automatic edit joins.
         bool m_takesAutomatic{ false };
+        bool m_replacedText{ false };
         // The plain length this history believes the text has - see the note on the class.
         std::size_t m_textSize{ 0 };
     };

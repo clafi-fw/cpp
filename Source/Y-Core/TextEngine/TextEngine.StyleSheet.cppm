@@ -70,6 +70,8 @@ namespace ClaFi
         [[nodiscard]] const StyleSheet* parent() const { return m_parent; }
         // The style of that name, the sheet's own or else its parents'; none where none has it.
         [[nodiscard]] const TextStyle* find(std::wstring_view name) const;
+        // Reports a nonempty name missing from this sheet and all its parents.
+        [[nodiscard]] const TextStyle* findOrReport(std::wstring_view name) const;
         // The sheet's own style of that name; none where it has none.
         [[nodiscard]] const TextStyle* findOwn(std::wstring_view name) const;
         // The Body found from here, which draws whatever a text leaves unstated.

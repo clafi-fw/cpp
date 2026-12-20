@@ -224,6 +224,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] static IndexPath indexPathOf(const ProjectRows&, std::size_t item);
         void fillProject(ProjectRows&);   // makes the rows under the project's node
         // Makes the rows under an item's node: a category's items, an All the APIs item's folders.
+        void fillApiRows(ProjectRows&, std::size_t item, TreeNode& holder);
         void fillItem(ProjectRows&, std::size_t item);
         // Makes the rows under a node of the contents.
         void fillContentsRow(ProjectRows&, std::size_t item, std::size_t contents);

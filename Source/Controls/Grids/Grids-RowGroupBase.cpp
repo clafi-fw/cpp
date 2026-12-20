@@ -1,5 +1,6 @@
 module ClaFi.Controls.Grids;
 
+import :Descriptor;
 import :RowBase;
 import :SubGrid;
 
@@ -17,6 +18,13 @@ namespace ClaFi::Controls::Grids
     SubGrid& RowGroupBase::body()
     {
         return static_cast<SubGrid&>(*m_controls[k_body]);
+    }
+
+    bool RowGroupBase::setBodyExpanded(const bool expanded)
+    {
+        const bool selected = !expanded && body().containsNested(m_descriptor.selectedRow());
+        body().setVisible(expanded);
+        return selected;
     }
 
     ChildSearch RowGroupBase::childSearch(const Control& child) const

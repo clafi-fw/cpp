@@ -502,6 +502,16 @@ both through <code>restorableText</code> and <code>restoreText</code>: a step ke
 removed, and an undo restores it exactly, every run in the style and every paragraph in the look it
 had.</p>
 
+<p><code>text.formatRange(range, layer)</code> applies a <code>TextLayer</code> to existing runs.
+A named style replaces the previous base. The requested fields take precedence. The characters,
+links, anchors, inline objects and paragraph settings stay in place. The call returns
+<code>true</code> only when a run changes. To preview the result, call it on a copy of the text.</p>
+
+<p>A <code>TextBox</code> subclass can call <code>formatSelection(layer, name)</code> to make one
+undoable change. It keeps both selection endpoints, the caret affinity and Select All. At a bare caret
+it changes the typing style. A read-only box ignores the call. For a preview at the caret,
+<code>text.formattedLayer(typingStyle(), layer)</code> returns the resulting typing style.</p>
+
 <p>A <code>TextBox</code> subclass can call <code>setTypingStyle(layer, name)</code> at a bare
 caret. The name appears in the undo list. The next character uses the layer, and moving the caret
 to a different position clears it. Undo and redo restore the caret and its typing style together.

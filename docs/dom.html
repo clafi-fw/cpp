@@ -484,6 +484,7 @@
 
             <h3 id="primitives">Scalar Values</h3>
             <p>Basic types (<code>int</code>, <code>float</code>, <code>double</code>, <code>bool</code>, <code>std::wstring</code>) come with serializers, imported as described in <a href="#serializer-imports">Where a Serializer Must Be Imported</a>. Custom scalar types can be registered by specializing the single-parameter template <code>ScalarSerializer</code>.</p>
+            <p>The serializers for <code>int</code>, <code>std::size_t</code>, <code>float</code> and <code>double</code> read the entire field. Invalid input and overflow leave the value unchanged. An empty field clears an optional number. For example, <code>1e2</code> sets a floating-point value to 100 and leaves an integer unchanged.</p>
             <p>A custom serializer can expose an internal <code>StorageType</code> alias. The alias is needed when the type passed to the serializer differs from the type the DOM should store. String-like views such as <code>std::wstring_view</code> or <code>const wchar_t*</code> declare <code>using StorageType = std::wstring;</code>, so the DOM engine stores an owned <code>std::wstring</code> node and no pointer dangles. When the <code>StorageType</code> alias is not declared, the engine uses the decayed type of the template parameter.</p>
             <pre><code><span class="kw">template</span> &lt;&gt;
 <span class="kw">struct</span> <span class="tp">ClaFi::Dom::ScalarSerializer</span>&lt;<span class="tp">MyIntType</span>&gt;
@@ -1092,14 +1093,25 @@ pieces.<span class="fn">add</span>(<span class="st">L""</span>)-&gt;<span class=
             </table>
 
             <div class="warning">
-                <strong>File formats</strong> use the schema defined in C++. The reader reports an unknown key through a schema error event and discards its value.
+                <strong>File formats</strong> use the schema defined in C++. When loading a section, the reader reports an unknown key through a schema error event and discards its value.
                 <ul>
-                    <li><code>FileFormat::Json</code> requires an object at the root. It writes Boolean values and finite numbers without quotes. Text stays quoted even when it spells <code>true</code>, <code>null</code> or a number. The reader decodes <code>\uXXXX</code> escapes and surrogate pairs. An invalid escape sets the stream’s failure flag.</li>
+                    <li><code>FileFormat::Json</code> reads a section from an object or a sequence from an array. It writes Boolean values and finite numbers without quotes. Text stays quoted even when it spells <code>true</code>, <code>null</code> or a number. The reader decodes <code>\uXXXX</code> escapes and surrogate pairs. Both readers check the entire input and limit nesting to 256 levels below the root. Missing separators, invalid tokens, incomplete values and trailing data set the stream’s failure flag.</li>
                     <li><code>FileFormat::Xml</code> reads double-quoted attributes and decimal and hexadecimal character references. The writer uses references to preserve tabs and line breaks in attributes. Characters outside the XML 1.0 character set cause reading or writing to fail. The reader does not support CDATA sections, comments, DTDs or namespaces.</li>
                     <li><code>FileFormat::ClaFi</code> follows the ClaFi 1.0 Handbook closely; malformed input degrades via schema-error events rather than a hard parse failure.</li>
                 </ul>
-                See each module's header comment for the complete list.
             </div>
+
+            <h3 id="json-sequence">Reading a JSON array</h3>
+            <p>Pass a sequence with an item schema to <code>FileFormat::Json::loadSequenceFromStream</code>.
+            The reader replaces the sequence contents. It checks the syntax of members outside the schema
+            and skips them without a schema error. A string field requires a quoted value. Missing fields
+            keep their schema defaults.</p>
+<pre><code>Section item;
+item.addValue(L"ref", std::wstring{});
+Sequence&lt;Section&gt; records{ nullptr, item };
+FileFormat::Json{}.loadSequenceFromStream(records, stream);</code></pre>
+            <p>Check the stream before using the records. An empty array succeeds. A failure can leave
+            a partial result, so use a temporary sequence when the previous data must survive a failed read.</p>
 
             <h2 id="custom-format">Implementing a Custom File Format</h2>
             <p><code>FileFormatBase::saveSectionToFileOrThrow(section, path)</code> writes the section as UTF-8 and checks that the file closes successfully. An open, write or close failure throws <code>std::ios_base::failure</code>. Its <code>what()</code> names the operation and its <code>code()</code> carries the file error. <code>saveSectionToFile(section, path)</code> returns <code>false</code> for these failures. <code>Document&lt;Format&gt;::saveOrThrow()</code>

@@ -107,7 +107,7 @@ namespace PascalScripts_App
         [[nodiscard]] DropdownValues titleValues(const std::wstring_view value)
         {
             DropdownValues values{};
-            for (const std::wstring& item : CsvParser::parse<std::wstring>(std::wstring{ value }))
+            for (const std::wstring& item : CsvParser::parse<std::wstring>(value))
             {
                 const std::wstring_view name = Syntax::trimTitleValue(item);
                 if (!name.empty() && std::ranges::none_of(values, [name](const std::wstring& other) {

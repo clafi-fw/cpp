@@ -441,6 +441,14 @@ namespace SeeDocs_App::Articles
             };
         }
 
+        [[nodiscard]] std::variant<Text, Article> contentOf(const Dom::Section& document)
+        {
+            Article article = articleOf(document);
+            if (!article.title.empty() || !article.lead.empty() || !article.blocks.empty())
+                return article;
+            return textOf(document, Keys::Text);
+        }
+
         [[nodiscard]] Text proseOf(const Article& article, const StyleSheet& styles)
         {
             Text text{ styles };
@@ -517,10 +525,7 @@ namespace SeeDocs_App::Articles
         ArticleDocument document{ file, Dom::AutoSave::No, articleLayout() };
         if (!document.load())
             return std::nullopt;
-        Article article = articleOf(document);
-        if (!article.title.empty() || !article.lead.empty() || !article.blocks.empty())
-            return article;
-        return textOf(document, Keys::Text);
+        return contentOf(document);
     }
 
     std::optional<Text> readProse(const std::filesystem::path& file, const StyleSheet& styles)
@@ -545,10 +550,10 @@ namespace SeeDocs_App::Articles
                     "This article also contains another block kind." };
             }
         }
-        const Article article = articleOf(document);
-        if (!article.title.empty() || !article.lead.empty() || !article.blocks.empty())
-            return proseOf(article, styles);
-        return textOf(document, Keys::Text);
+        std::variant<Text, Article> content = contentOf(document);
+        if (const Article* article = std::get_if<Article>(&content))
+            return proseOf(*article, styles);
+        return std::get<Text>(std::move(content));
     }
 
     void writeOrThrow(const Text& text, const std::filesystem::path& file)

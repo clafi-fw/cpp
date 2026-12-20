@@ -304,7 +304,7 @@ without it.</p>
 <code>empty()</code>, <code>clear()</code>, <code>hash()</code>, <code>hasFlexSpace()</code>,
 <code>forEachRun(visit)</code>, <code>paragraphLookAt(start)</code>, <code>anchorRange(name)</code>,
 <code>linkAtCaret(pos)</code>, <code>firstLink()</code>, and the editing calls
-<code>replaceText</code>, <code>selectedText</code>, <code>restorableText</code> and
+<code>replaceText</code>, <code>formatRange</code>, <code>selectedText</code>, <code>restorableText</code> and
 <code>restoreText</code> - see <a href="textengine.html#copying">Copying and Moving Text</a>.</p>
 
 <p><strong>Two texts compare equal when they draw the same words</strong>: over one sheet, with the
@@ -422,6 +422,7 @@ params.styleSheet = &amp;<span class="fn">appStyles</span>();
 <table>
 <tr><th>Call</th><th>Does</th></tr>
 <tr><td><code>set(style)</code></td><td>States a style under its name and answers the sheet's own. A name the sheet holds keeps its address and takes the new fields and base.</td></tr>
+<tr><td><code>findOrReport(name)</code></td><td>Searches this sheet and its parents. A missing nonempty name raises one <code>UnknownStyleEvent</code> per lookup. An empty name returns <code>nullptr</code> silently.</td></tr>
 <tr><td><code>find(name)</code>, <code>findOwn(name)</code></td><td>The style of that name, up the parents or the sheet's own; none where none has it.</td></tr>
 <tr><td><code>rename(name, newName)</code>, <code>remove(name)</code>, <code>moveTo(name, position)</code></td><td>Edits the list.</td></tr>
 <tr><td><code>takeStyles(other)</code></td><td>States the other's named styles over the sheet's own, each named alike keeping its address, and removes the sheet's own the other lacks.</td></tr>

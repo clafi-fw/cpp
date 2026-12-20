@@ -1,17 +1,34 @@
 module ClaFi.Controls.Base.ExpanderBase;
 
+import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine;
 import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
+import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Scaler;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    void ExpanderButton::setExpanded(Control& host, const bool expanded)
+    {
+        const float target = expanded ? 1.0f : 0.0f;
+        if (!host.isPainted() || !host.visibleInTree())
+        {
+            host.stopAnimation(AnimationSlots::Expander);
+            m_factor = target;
+            return;
+        }
+        host.animate(AnimationSlots::Expander, m_factor, target, [this](AnimateParams& params) {
+            m_factor = params.value;
+            invalidate();
+        });
+    }
+
     float TreeRows::textLead(const Scaler& scaler, const std::size_t level)
     {
         // Each part rounds to pixels separately when the header lays out its button.

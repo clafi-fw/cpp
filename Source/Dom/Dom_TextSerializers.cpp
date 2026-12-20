@@ -246,7 +246,9 @@ namespace ClaFi::Dom
             {
                 if (const std::optional<InkGrade> step = valueOf(k_inkGrades, word))
                     ink.grade = gradeOf(*step);
-                else if (!tryStrToFloat(word, ink.grade))
+                else if (const std::optional<float> grade = parseNumber<float>(word))
+                    ink.grade = *grade;
+                else
                     return std::nullopt;
                 if (!rest.empty())
                     return std::nullopt;
@@ -264,7 +266,7 @@ namespace ClaFi::Dom
             for (float& value : values)
             {
                 const std::size_t comma = extent.find(L',');
-                value = strToFloatDef(extent.substr(0, comma), value);
+                value = parseNumber<float>(extent.substr(0, comma)).value_or(value);
                 if (comma == std::wstring_view::npos)
                     break;
                 extent = extent.substr(comma + 1);
@@ -458,14 +460,18 @@ namespace ClaFi::Dom
 
         // --- Reading ---
 
+        [[nodiscard]] std::optional<float> numberOf(const Section& entry, std::wstring_view key)
+        {
+            return parseNumber<float>(entry.valueOr<std::wstring>(key));
+        }
+
         // The fields an entry states, the script levels included, written into the style.
         void readFields(const Section& entry, TextStyle& style)
         {
             if (const std::wstring family = entry.valueOr<std::wstring>(Keys::FontFamily); !family.empty())
                 style.fontFamily = family;
-            float size = 0.0f;
-            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::FontSize), size))
-                style.fontSize = size;
+            if (const std::optional<float> size = numberOf(entry, Keys::FontSize))
+                style.fontSize = *size;
             const std::optional<FontWeight> weight = valueOf(k_weights,
                 entry.valueOr<std::wstring>(Keys::FontWeight));
             if (weight)
@@ -492,14 +498,15 @@ namespace ClaFi::Dom
         {
             if (name == Keys::Icon)
                 return iconOf(value);
+            const float amount = parseNumber<float>(value).value_or(0.0f);
             if (name == Keys::Space)
-                return ClaFi::Space{ strToFloatDef(value, 0.0f) };
+                return ClaFi::Space{ amount };
             if (name == Keys::VSpace)
-                return ClaFi::VSpace{ strToFloatDef(value, 0.0f) };
+                return ClaFi::VSpace{ amount };
             if (name == Keys::FlexSpace)
-                return ClaFi::FlexSpace{ strToFloatDef(value, 0.0f) };
+                return ClaFi::FlexSpace{ amount };
             if (name == Keys::TabTo)
-                return ClaFi::TabTo{ strToFloatDef(value, 0.0f) };
+                return ClaFi::TabTo{ amount };
             return std::nullopt;
         }
 
@@ -520,26 +527,11 @@ namespace ClaFi::Dom
         {
             ParagraphLook look;
             look.align = valueOf(k_aligns, entry.valueOr<std::wstring>(Keys::Align));
-            float value = 0.0f;
-            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::Indent), value))
-                look.indent = value;
-            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::LineSpacing), value))
-                look.lineSpacing = value;
-            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::SpaceBefore), value))
-                look.spaceBefore = value;
-            if (tryStrToFloat(entry.valueOr<std::wstring>(Keys::SpaceAfter), value))
-                look.spaceAfter = value;
+            look.indent = numberOf(entry, Keys::Indent);
+            look.lineSpacing = numberOf(entry, Keys::LineSpacing);
+            look.spaceBefore = numberOf(entry, Keys::SpaceBefore);
+            look.spaceAfter = numberOf(entry, Keys::SpaceAfter);
             return look;
-        }
-
-        // **A name a file states that no style answers to is reported**, as one written in code is,
-        // and what names it stands on no style.
-        [[nodiscard]] const TextStyle* findOrReport(const StyleSheet& sheet, std::wstring_view name)
-        {
-            const TextStyle* found = sheet.find(name);
-            if (!found)
-                StyleSheet::events().emit<UnknownStyleEvent>(name);
-            return found;
         }
 
         // The style a piece names: a look of the text's file, else a style the text reaches, else
@@ -553,7 +545,7 @@ namespace ClaFi::Dom
                 &LookEntry::name);
             if (look != looks.end())
                 return look->style;
-            return TextStyle{ .base = findOrReport(styles, name) };
+            return TextStyle{ .base = styles.findOrReport(name) };
         }
 
         [[nodiscard]] TextPiece readRun(const Section& entry, const StyleSheet& styles,
@@ -639,7 +631,7 @@ namespace ClaFi::Dom
                 const StatedStyles::const_iterator found = std::ranges::find_if(stated,
                     [&entry](const StatedStyle& other) { return other.style.name == entry.base; });
                 style.base = found == stated.end()
-                    ? findOrReport(sheet, entry.base)
+                    ? sheet.findOrReport(entry.base)
                     : addStated(sheet, stated, progress,
                         static_cast<std::size_t>(found - stated.begin()));
             }
@@ -691,7 +683,7 @@ namespace ClaFi::Dom
             {
                 LookEntry entry{ .name = look.style.name, .style = look.style };
                 entry.style.name.clear();
-                entry.style.base = look.base.empty() ? nullptr : findOrReport(sheet, look.base);
+                entry.style.base = sheet.findOrReport(look.base);
                 looks->push_back(std::move(entry));
             }
         }

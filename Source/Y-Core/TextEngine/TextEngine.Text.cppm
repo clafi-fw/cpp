@@ -341,6 +341,10 @@ namespace ClaFi
         void replaceText(const TextRange&, const std::wstring_view = {});
         // A text put in where it goes, its runs inside the style there. See TextEngine-Types#edits
         void replaceText(const TextRange&, const Text&);
+        // Applies the named style and fields to existing runs, leaving links and anchors intact.
+        bool formatRange(TextRange, const TextLayer& change);
+        // The same change applied to a typing style, for preview or the next insertion.
+        [[nodiscard]] TextLayer formattedLayer(const TextLayer& current, const TextLayer& change) const;
         // A text restorableText took out put back as it was. See TextEngine-Types#edits
         void restoreText(const TextRange&, const Text&,
             const std::optional<ParagraphLook>& startParagraphLook = std::nullopt);
@@ -390,6 +394,12 @@ namespace ClaFi
             Restored
         };
 
+        enum class LayerUse
+        {
+            Wrap,
+            Format
+        };
+
         using Runs = std::vector<Run>;
         using Names = std::vector<std::wstring>;
         using Objects = std::vector<InlineObject>;
@@ -431,7 +441,7 @@ namespace ClaFi
         void dropUnusedObjects();
         void edit(const TextRange&, const Text& inserted, Insertion);
         void editParagraphs(std::size_t start, std::size_t end, const Text& inserted, Insertion);
-        void applyLayer(std::size_t from, std::size_t to, const TextLayer&);
+        bool applyLayer(std::size_t from, std::size_t to, const TextLayer&, LayerUse);
         void closeScope(std::size_t start, const TextLayer&);
         // A text holding nothing, over the sheet this one is over.
         [[nodiscard]] Text blank() const;
@@ -536,6 +546,8 @@ namespace ClaFi
             Text::replaceText(range, other);
             changed();
         }
+
+        bool formatRange(TextRange, const TextLayer& change);
 
         void restoreText(const TextRange& range, const Text& taken,
             const std::optional<ParagraphLook>& startParagraphLook = std::nullopt)

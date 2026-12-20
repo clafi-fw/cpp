@@ -246,6 +246,8 @@ namespace ClaFi::Controls
         // is called after what it did to the text.
         void applyEdit(TextRange range, const Text& inserted, EditKind, const Text& what = {},
             const std::optional<EditSelection>& landing = std::nullopt);
+        // Formats the selection or changes the typing style at a caret. See TextEngine-Types#edits
+        void formatSelection(const TextLayer& change, const Text& what);
         [[nodiscard]] const TextLayer& typingStyle() const;
         void setTypingStyle(const TextLayer&, const Text& what);
         // Whether following a link requires Ctrl. See Controls
@@ -727,7 +729,7 @@ namespace ClaFi::Controls
     void TextBox::applyEdit(TextRange range, const Text& inserted, EditKind kind, const Text& what,
         const std::optional<EditSelection>& landing)
     {
-        // Every route that changes the text arrives here - the delete keys, typing, the edit
+        // Every replacement arrives here - the delete keys, typing, the edit
         // actions and the box's own replace and delete calls - so one refusal covers all of them.
         // A host still writes the text of a read-only box through setText.
         if (m_readOnly == ReadOnly::Yes)

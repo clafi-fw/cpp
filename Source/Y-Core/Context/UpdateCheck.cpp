@@ -9,6 +9,7 @@ module;
 
 module ClaFi.Core.Context.UpdateCheck;
 
+import ClaFi.Dom.Formats.Json;
 import ClaFi.Dom.Formats.ClaFi;
 import ClaFi.Core.DomEngine_Document;
 import ClaFi.Core.Dom_StdSerializers;
@@ -359,26 +360,30 @@ namespace ClaFi
             return Version{ parts[0], parts[1], parts[2] };
         }
 
-        // **The answer is a JSON array of refs**, and a ref name is the only string in it that
-        // starts with refs/tags/ - every address in it starts with its scheme - so a quote followed
-        // by that and the prefix opens one. Anything that is not an array is no answer at all.
         std::optional<std::vector<std::wstring>> taggedVersions(const std::string_view answer,
             const std::wstring_view tagPrefix)
         {
-            const std::size_t first = answer.find_first_not_of(" \t\r\n");
-            if (first == std::string_view::npos || answer[first] != '[')
+            bool valid = false;
+            std::wistringstream stream{ fromUtf8(answer, valid) };
+            if (!valid)
                 return std::nullopt;
-            const std::string opening = std::string{ "\"refs/tags/" } + toUtf8(tagPrefix);
-            std::vector<std::wstring> versions{};
-            std::size_t pos = answer.find(opening);
-            while (pos != std::string_view::npos)
+
+            Dom::Section model;
+            model.addValue(L"ref", std::wstring{});
+            Dom::Sequence<Dom::Section> records{ nullptr, model };
+            Dom::FileFormat::Json{}.loadSequenceFromStream(records, stream);
+            if (!stream)
+                return std::nullopt;
+
+            const std::wstring prefix = L"refs/tags/" + std::wstring{ tagPrefix };
+            std::vector<std::wstring> versions;
+            for (const Dom::Section& record : records)
             {
-                const std::size_t start = pos + opening.size();
-                const std::size_t end = answer.find('"', start);
-                if (end == std::string_view::npos)
-                    break;
-                versions.push_back(fromUtf8(answer.substr(start, end - start)));
-                pos = answer.find(opening, end);
+                const std::wstring ref = record.valueOr<std::wstring>(L"ref");
+                if (ref.empty())
+                    return std::nullopt;
+                if (ref.starts_with(prefix))
+                    versions.push_back(ref.substr(prefix.size()));
             }
             return versions;
         }

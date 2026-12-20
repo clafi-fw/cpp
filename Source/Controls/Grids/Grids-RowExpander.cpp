@@ -155,8 +155,7 @@ namespace ClaFi::Controls::Grids
     // key moves on from, and the item the container holds.
     void RowExpander::bodyToggled(ToggleExpandedEvent& event)
     {
-        body().setVisible(event.expanded());
-        if (event.expanded() || !body().containsNested(m_descriptor.selectedRow()))
+        if (!setBodyExpanded(event.expanded()))
             return;
         selectNavigationStop();
         header().makeCurrentItem();

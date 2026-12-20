@@ -26,10 +26,10 @@ namespace ClaFi::Transfer
     {
         [[nodiscard]] std::string sectionBytes(const Dom::Section& section)
         {
-            std::wstringstream stream;
+            ClaFi::detail::WideOutput output;
             Dom::FileFormat::ClaFi format;
-            format.saveSectionToStream(section, stream);
-            return toUtf8(stream.str());
+            format.saveSectionToStream(section, output.stream);
+            return toUtf8(output.text());
         }
 
         // **Written the way the document engine writes the value**, which gives it a spelling

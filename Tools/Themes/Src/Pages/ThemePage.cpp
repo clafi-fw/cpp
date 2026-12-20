@@ -582,7 +582,8 @@ namespace Themes_App
     {
         Dom::Value<AppTheme> themeNode{ nullptr, m_editTheme };
         themesManager().saveTheme(m_editTheme, themeNode);
-        std::wostringstream stream;
+        ClaFi::detail::WideOutput output;
+        std::wostream& stream = output.stream;
         // A format that has no header of its own writes nothing here.
         format.writeHeader(stream);
         if (CodeOptions::content() == CodeContent::Full)
@@ -600,7 +601,7 @@ namespace Themes_App
                 L"Could not display the theme. A character cannot be written in this format."));
             return;
         }
-        showCode(stream.str(), box);
+        showCode(output.text(), box);
     }
 
     void ThemePage::showCode(const std::wstring& code, CodeBox& box)

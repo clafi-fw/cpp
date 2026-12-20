@@ -18,7 +18,6 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.System.Events;
-import ClaFi.Core.TextEngine.History;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -52,26 +51,6 @@ namespace SeeDocs_App::Ui
                 throw std::system_error{ error };
             }
             return bytes;
-        }
-
-        // Each replacement inherits its run's link, anchor and other formatting. The preview
-        // applies these same replacements to its display copy.
-        template<typename Replace>
-        void formatRuns(const Text& article, const TextRange range, const TextLayer& change,
-            Replace replace)
-        {
-            const Text selected = article.selectedText(range);
-            std::size_t start = range.start;
-            for (TextPiece& piece : selected.pieces())
-            {
-                if (piece.words.empty())
-                    continue;
-                piece.style = change.fields;
-                piece.style.base = article.styles().find(change.style);
-                const Text formatted{ TextPieces{ piece }, selected.styles() };
-                replace(TextRange{ start, piece.words.size() }, formatted);
-                start += piece.words.size();
-            }
         }
 
         class ArticleStylePicker : public ComboBox
@@ -405,16 +384,13 @@ namespace SeeDocs_App::Ui
         m_preview.emplace(text());
         if (range.length)
         {
-            formatRuns(text(), range, TextLayer{ .style = std::wstring{ name } },
-                [this](const TextRange run, const Text& formatted) {
-                    m_preview->replaceText(run, formatted);
-                });
+            m_preview->formatRange(range, TextLayer{ .style = std::wstring{ name } });
         }
         else
         {
             // The style's name samples the next words at a bare caret.
-            TextLayer typing = typingStyle();
-            typing.style = name;
+            const TextLayer typing = text().formattedLayer(typingStyle(),
+                TextLayer{ .style = std::wstring{ name } });
             const Text sample{ text().styles(), ScopedText<const std::wstring_view&>{ typing, name } };
             m_preview->replaceText(range, sample);
         }
@@ -449,32 +425,7 @@ namespace SeeDocs_App::Ui
     void ArticleEditor::format(const TextLayer& change, const Text& what)
     {
         trySetFocus();
-        const TextSelection selected = selectionEndpoints();
-        const TextRange range = selected.range;
-        if (!range.length)
-        {
-            TextLayer typing = typingStyle();
-            if (!change.style.empty())
-            {
-                typing.style = change.style;
-            }
-            if (change.fields.fontWeight)
-            {
-                typing.fields.fontWeight = change.fields.fontWeight;
-            }
-            if (change.fields.fontStyle)
-            {
-                typing.fields.fontStyle = change.fields.fontStyle;
-            }
-            setTypingStyle(typing, what);
-            return;
-        }
-        const EditSelection landing{ .range = range, .caretOnLeft = selected.caretAtStart() };
-        EditKind kind = EditKind::Replace;
-        formatRuns(text(), range, change, [&](const TextRange run, const Text& formatted) {
-            applyEdit(run, formatted, kind, what, landing);
-            kind = EditKind::Automatic;
-        });
+        formatSelection(change, what);
     }
 
     void ArticleEditor::editModeKeyDown(KeyDownEvent& event)

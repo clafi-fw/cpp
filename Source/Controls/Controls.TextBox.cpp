@@ -99,8 +99,6 @@ namespace ClaFi::Controls
         m_history.writeRedoStep(i, text);
     }
 
-    // Undo and redo act on the history rather than on a range, so they are the two edits that do
-    // not come through applyEdit, and read-only is stated for them here.
     void TextBox::undo(const std::size_t steps)
     {
         if (m_readOnly == ReadOnly::Yes)
@@ -526,6 +524,21 @@ namespace ClaFi::Controls
         return m_typingStyle ? m_typingStyles[m_typingStyle - 1] : inherited;
     }
 
+    void TextBox::formatSelection(const TextLayer& change, const Text& what)
+    {
+        if (m_readOnly == ReadOnly::Yes)
+            return;
+        if (!selection().length)
+        {
+            setTypingStyle(text().formattedLayer(typingStyle(), change), what);
+            return;
+        }
+        if (!m_history.format(text(), change, what, currentEditSelection()))
+            return;
+        m_pendingEdit.reset();
+        textEdited();
+    }
+
     void TextBox::setTypingStyle(const TextLayer& style, const Text& what)
     {
         if (m_readOnly == ReadOnly::Yes || selection().length || style == typingStyle())
@@ -776,7 +789,8 @@ namespace ClaFi::Controls
             return;
         }
         m_pendingEdit.reset();
-        forgetPlaces();
+        if (m_history.lastWalkReplacedText())
+            forgetPlaces();
         textEdited();
     }
 

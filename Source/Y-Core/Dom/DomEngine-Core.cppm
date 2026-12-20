@@ -234,6 +234,8 @@ namespace ClaFi::Dom
 
         [[nodiscard]] DomNodeType type() const noexcept final { return DomNodeType::ScalarValue; }
 
+        // Whether this field stores a string, independent of its current value.
+        [[nodiscard]] virtual bool isString() const noexcept = 0;
         // Whether the raw value represents a Boolean or a finite number in a typed format.
         [[nodiscard]] virtual bool isNumberOrBoolean() const noexcept = 0;
         virtual void setFromRaw(std::wstring_view raw) = 0;

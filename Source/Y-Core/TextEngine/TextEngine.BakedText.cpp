@@ -3,7 +3,6 @@ module ClaFi.Core.TextEngine.BakedText;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.StyleSheet;
 import ClaFi.Core.TextEngine.Types;
-import ClaFi.Core.System.Events;
 import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -114,11 +113,7 @@ namespace ClaFi
         const TextStyle& body = styles.body();
         TextStyle formatStyle = format.fields();
         if (!format.style().empty())
-        {
-            formatStyle.base = styles.find(format.style());
-            if (!formatStyle.base)
-                StyleSheet::events().emit<UnknownStyleEvent>(std::wstring_view{ format.style() });
-        }
+            formatStyle.base = styles.findOrReport(format.style());
 
         const DrawnLook base = drawnLookOf(k_noStyle, formatStyle, body, false);
         m_baseFont = {

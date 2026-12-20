@@ -76,6 +76,11 @@ namespace ClaFi::Dom
             set(ValueT{ std::forward<U>(value) });
         }
 
+        [[nodiscard]] bool isString() const noexcept override
+        {
+            return std::same_as<ValueT, std::wstring> || std::same_as<ValueT, std::optional<std::wstring>>;
+        }
+
         [[nodiscard]] bool isNumberOrBoolean() const noexcept override
         {
             return numericOrBoolean(m_value);

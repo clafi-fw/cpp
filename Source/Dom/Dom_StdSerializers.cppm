@@ -45,41 +45,23 @@ namespace ClaFi::Dom
         static void fromWString(std::wstring_view str, bool& val);
     };
 
-    // Specialization for int
-    template <>
-    struct ScalarSerializer<int>
-    {
-        [[nodiscard]] static std::wstring toWString(const int& v);
-        static void fromWString(std::wstring_view str, int& val);
-    };
+    template<typename T>
+    concept SerializedNumber = std::same_as<T, int> || std::same_as<T, std::size_t> ||
+        std::same_as<T, float> || std::same_as<T, double>;
 
-    // Specialization for std::size_t, which is what the framework counts with
-    template <>
-    struct ScalarSerializer<std::size_t>
+    template<SerializedNumber T>
+    struct ScalarSerializer<T>
     {
-        [[nodiscard]] static std::wstring toWString(const std::size_t& v);
-        static void fromWString(std::wstring_view str, std::size_t& val);
-    };
-
-    // Specialization for float
-    template <>
-    struct ScalarSerializer<float>
-    {
-        [[nodiscard]] static std::wstring toWString(const float& v);
-        static void fromWString(std::wstring_view str, float& val);
-    };
-
-    template <>
-    struct ScalarSerializer<double>
-    {
-        [[nodiscard]] static std::wstring toWString(const double& value)
+        [[nodiscard]] static std::wstring toWString(const T& value)
         {
             return std::format(L"{}", value);
         }
 
-        static void fromWString(std::wstring_view text, double& value)
+        template<typename Destination>
+            requires (std::same_as<Destination, T> || std::same_as<Destination, std::optional<T>>)
+        static void fromWString(std::wstring_view text, Destination& value)
         {
-            if (const auto parsed = parseNumber<double>(text))
+            if (const std::optional<T> parsed = parseNumber<T>(text))
                 value = *parsed;
         }
     };
@@ -104,9 +86,14 @@ namespace ClaFi::Dom
                 val = std::nullopt;
                 return;
             }
-            T value{};
-            ScalarSerializer<T>::fromWString(str, value);
-            val = value;
+            if constexpr (SerializedNumber<T>)
+                ScalarSerializer<T>::fromWString(str, val);
+            else
+            {
+                T value{};
+                ScalarSerializer<T>::fromWString(str, value);
+                val = value;
+            }
         }
     };
 
@@ -177,11 +164,6 @@ namespace ClaFi::Dom
         return v ? L"true" : L"false";
     }
 
-    std::wstring ScalarSerializer<int>::toWString(const int& v)
-    {
-        return std::to_wstring(v);
-    }
-
     void ScalarSerializer<bool>::fromWString(std::wstring_view str, bool& val)
     {
         if (str == L"true" || str == L"1" || str == L"yes")
@@ -191,49 +173,6 @@ namespace ClaFi::Dom
         else if (str == L"false" || str == L"0" || str == L"no")
         {
             val = false;
-        }
-    }
-
-    void ScalarSerializer<int>::fromWString(std::wstring_view str, int& val)
-    {
-        try
-        {
-            val = std::stoi(std::wstring{ str });
-        }
-        catch (...)
-        {
-        }
-    }
-
-    std::wstring ScalarSerializer<std::size_t>::toWString(const std::size_t& v)
-    {
-        return std::to_wstring(v);
-    }
-
-    void ScalarSerializer<std::size_t>::fromWString(std::wstring_view str, std::size_t& val)
-    {
-        try
-        {
-            val = static_cast<std::size_t>(std::stoull(std::wstring{ str }));
-        }
-        catch (...)
-        {
-        }
-    }
-
-    std::wstring ScalarSerializer<float>::toWString(const float& v)
-    {
-        return std::format(L"{}", v);
-    }
-
-    void ScalarSerializer<float>::fromWString(std::wstring_view str, float& val)
-    {
-        try
-        {
-            val = std::stof(std::wstring{ str });
-        }
-        catch (...)
-        {
         }
     }
 }

@@ -1,16 +1,16 @@
 module ClaFi.Controls.Grids;
 
 import :RowGroupBase;
+import :GridBase;
+import :SubGrid;
 import :Columns;
 
 import ClaFi.Controls.Base.ExpanderBase;
 import ClaFi.Icons.ExpanderMark;
-import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Context.DrawIconEvent;
-import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.Foundation;
 import ClaFi.StdLib;
@@ -24,13 +24,7 @@ namespace ClaFi::Controls::Grids
         if (!m_mark || m_expanded == value)
             return;
         m_expanded = value;
-        const float newValue = value ? 1.0f : 0.0f;
-        animate(AnimationSlots::Expander, m_expandedFactor, newValue,
-            [this](AnimateParams& params) {
-                m_expandedFactor = params.value;
-                m_mark->invalidate();
-            }
-        );
+        m_mark->setExpanded(*this, value);
         emitEvent<ToggleExpandedEvent>(m_expanded);
     }
 
@@ -157,8 +151,9 @@ namespace ClaFi::Controls::Grids
     void RowGroupSpan::createMark()
     {
         m_mark = &addOwnControl<ExpanderButton>(MouseFocus::Parent); // a press on it is the row's
+        m_mark->setExpanded(*this, m_expanded);
         m_mark->onDrawIcon([this](DrawIconEvent& event) {
-            Icons::ExpanderMark::draw(event, m_expandedFactor);
+            Icons::ExpanderMark::draw(event, expandedFactor());
         });
         m_mark->onClick(this, &RowGroupSpan::toggleIntoView);
     }
@@ -238,9 +233,15 @@ namespace ClaFi::Controls::Grids
     void RowGroup::connectFolding()
     {
         span().onToggleExpanded([this](ToggleExpandedEvent& event) {
-            body().setVisible(event.expanded());
+            showBody(event.expanded());
         });
-        body().setVisible(span().expanded());
+        showBody(span().expanded());
+    }
+
+    void RowGroup::showBody(const bool expanded)
+    {
+        if (setBodyExpanded(expanded))
+            body().selectCell(span(), span().markColumn(), ScrollIntoView::No);
     }
 
     bool RowGroup::outerSpanFills(const Column& column) const

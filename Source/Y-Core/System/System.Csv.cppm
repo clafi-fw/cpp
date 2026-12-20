@@ -1,83 +1,94 @@
 export module ClaFi.Core.System.Csv;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    // Code generated with the assistance of Google AI.
-
     export class CsvBuilder
     {
     public:
         CsvBuilder() = default;
         void Reset();
-        std::wstring str() const { return m_stream.str(); }
+        [[nodiscard]] std::wstring str() const { return m_output.text(); }
         template <typename T>
         CsvBuilder& operator<<(const T& value)
         {
             if (!m_empty)
-                m_stream << L",";
-            m_stream << value;
+                m_output.stream << L",";
+            if constexpr (std::same_as<T, wchar_t>)
+                m_output.stream.write(&value, 1);
+            else
+                m_output.stream << value;
             m_empty = false;
             return *this;
         }
     private:
-        std::wstringstream m_stream{};
+        detail::WideOutput m_output{};
         bool m_empty{ true };
     };
 
     export class CsvParser
     {
     public:
-        template <typename T>
-        static std::vector<T> parse(const std::wstring& wstr) {
-            std::vector<T> results{};
-            if (wstr.empty())
-                return results;
-
-            std::size_t comma_count = std::count(wstr.begin(), wstr.end(), L',');
-            results.reserve(comma_count + 1);
-
-            std::wstringstream wss(wstr);
-            std::wstring segment;
-
-            while (std::getline(wss, segment, L',')) {
-                if constexpr (std::is_same_v<T, std::wstring>) {
-                    results.push_back(segment);
-                }
-                else if constexpr (std::is_arithmetic_v<T>) {
-                    try {
-                        if constexpr (std::is_integral_v<T> && std::is_unsigned_v<T>) {
-                            results.push_back(static_cast<T>(std::stoull(segment)));
-                        }
-                        else if constexpr (std::is_integral_v<T> && std::is_signed_v<T>) {
-                            results.push_back(static_cast<T>(std::stoll(segment)));
-                        }
-                        else if constexpr (std::is_floating_point_v<T>) {
-                            results.push_back(static_cast<T>(std::stod(segment)));
-                        }
-                    }
-                    catch (const std::exception& e) {
-                        std::wcerr << L"ERROR: Invalid data '" << segment << L"'. " << e.what() << std::endl;
-                    }
-                }
-                else {
-                    static_assert(std::is_arithmetic_v<T> || std::is_same_v<T, std::wstring>,
-                        "Unsupported type T provided to CsvParser::Parse. Must be a number or std::wstring.");
-                }
-            }
-            return results;
-        }
+        template<typename T>
+        [[nodiscard]] static std::vector<T> parse(std::wstring_view text);
+    private:
+        template<typename T>
+        [[nodiscard]] static std::optional<T> number(std::wstring_view field);
     };
 
+    template<typename T>
+    std::vector<T> CsvParser::parse(std::wstring_view text)
+    {
+        std::vector<T> results;
+        while (!text.empty())
+        {
+            const std::size_t comma = text.find(L',');
+            const std::wstring_view field = text.substr(0, comma);
+            if constexpr (std::same_as<T, std::wstring>)
+                results.emplace_back(field);
+            else
+            {
+                static_assert(std::is_arithmetic_v<T>);
+                if (const std::optional<T> value = number<T>(field))
+                    results.push_back(*value);
+                else
+                    std::wcerr << L"Invalid CSV number '" << field << L"'.\n";
+            }
+            if (comma == text.npos)
+                break;
+            text.remove_prefix(comma + 1);
+        }
+        return results;
+    }
 
-    //-------------------------------------------------------------------------
-
+    template<typename T>
+    std::optional<T> CsvParser::number(std::wstring_view field)
+    {
+        trim(field);
+        if constexpr (std::same_as<T, bool>)
+        {
+            if (field == L"0")
+                return false;
+            if (field == L"1")
+                return true;
+            return std::nullopt;
+        }
+        else if constexpr (std::integral<T>)
+        {
+            // from_chars takes the ordinary integer type of the character's width.
+            using Integer = std::conditional_t<std::is_signed_v<T>,
+                std::make_signed_t<T>, std::make_unsigned_t<T>>;
+            return parseNumber<Integer>(field, NumberFormat::PointOrComma);
+        }
+        else
+            return parseNumber<T>(field, NumberFormat::PointOrComma);
+    }
 
     void CsvBuilder::Reset()
     {
-        m_stream.str(L"");
-        m_stream.clear();
+        m_output.clear();
         m_empty = true;
     }
 }

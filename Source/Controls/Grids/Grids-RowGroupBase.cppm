@@ -22,6 +22,8 @@ namespace ClaFi::Controls::Grids
     public:
         SubGrid& body();
     protected:
+        // Returns true if closing the body hid the selected row.
+        [[nodiscard]] bool setBodyExpanded(bool expanded);
         ControlSpan controls() override { return { m_controls }; }
         bool hasContent(const Column&) const override { return false; }
         [[nodiscard]] ChildSearch childSearch(const Control&) const override;

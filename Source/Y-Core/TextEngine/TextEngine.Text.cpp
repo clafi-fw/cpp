@@ -4,7 +4,6 @@ import ClaFi.Core.System.InkWell;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.TextEngine.StyleSheet;
-import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
@@ -121,6 +120,17 @@ namespace ClaFi
             }
             result.scripts.insert(result.scripts.begin(), levels.begin(), levels.end());
             return result;
+        }
+
+        // A new name replaces the previous base. Keep explicit fields the change leaves open.
+        [[nodiscard]] TextStyle formattedStyle(const TextStyle& current, const TextStyle& change)
+        {
+            TextStyle kept = current;
+            if (change.base)
+                kept.base = nullptr;
+            if (!change.scripts.empty() || (change.base && !change.base->levels().empty()))
+                kept.scripts.clear();
+            return laidUnder(change, kept, false);
         }
 
         // Whether two styles state the field alike, themselves or through their bases.
@@ -686,6 +696,31 @@ namespace ClaFi
         edit(range, inserted, Insertion::Nested);
     }
 
+    bool Text::formatRange(TextRange range, const TextLayer& change)
+    {
+        range = range.clampedTo(m_plainText.size());
+        return range.hasText() && applyLayer(range.start, range.end(), change, LayerUse::Format);
+    }
+
+    bool ControlText::formatRange(const TextRange range, const TextLayer& change)
+    {
+        if (!Text::formatRange(range, change))
+            return false;
+        changed();
+        return true;
+    }
+
+    TextLayer Text::formattedLayer(const TextLayer& current, const TextLayer& change) const
+    {
+        TextLayer result = current;
+        const TextStyle requested = styleOf(change);
+        if (requested.base)
+            result.style = change.style;
+        result.fields = formattedStyle(current.fields, requested);
+        result.fields.base = nullptr;
+        return result;
+    }
+
     // The look of the paragraph the range starts in goes back where it is given - the one an edit
     // that emptied that paragraph replaced.
     void Text::restoreText(const TextRange& range, const Text& taken,
@@ -704,7 +739,7 @@ namespace ClaFi
         *this << words;
         if (mark && mark->hasText() && mark->clampedTo(words.size()) == *mark)
         {
-            applyLayer(start + mark->start, start + mark->end(), layer);
+            applyLayer(start + mark->start, start + mark->end(), layer, LayerUse::Wrap);
         }
         return *this;
     }
@@ -793,12 +828,7 @@ namespace ClaFi
     {
         TextStyle result = layer.fields;
         result.name.clear();
-        result.base = nullptr;
-        if (layer.style.empty())
-            return result;
-        result.base = m_styles.find(layer.style);
-        if (!result.base)
-            StyleSheet::events().emit<UnknownStyleEvent>(std::wstring_view{ layer.style });
+        result.base = m_styles.findOrReport(layer.style);
         return result;
     }
 
@@ -1188,30 +1218,49 @@ namespace ClaFi
         });
     }
 
-    void Text::applyLayer(std::size_t from, std::size_t to, const TextLayer& layer)
+    bool Text::applyLayer(const std::size_t from, const std::size_t to, const TextLayer& layer,
+        const LayerUse use)
     {
         const TextStyle layered = styleOf(layer);
+        const bool wrap = use == LayerUse::Wrap;
+        const std::uint32_t link = wrap ? nameIndexOf(layer.link) : 0;
+        const std::uint32_t anchor = wrap ? nameIndexOf(layer.anchor) : 0;
+        if (layered.empty() && !link && !anchor)
+            return false;
         const std::size_t first = splitAt(from);
         const std::size_t last = splitAt(to);
-        const std::uint32_t link = nameIndexOf(layer.link);
-        const std::uint32_t anchor = nameIndexOf(layer.anchor);
+        bool changed = false;
         for (std::size_t i = first; i != last; ++i)
         {
             Run& run = m_runs[i];
             if (!layered.empty())
-                run.style = styleIndexOf(laidUnder(styleAt(run.style), layered, run.link != 0));
-            if (!run.link)
+            {
+                const TextStyle& current = styleAt(run.style);
+                const std::uint32_t style = styleIndexOf(wrap
+                    ? laidUnder(current, layered, run.link != 0)
+                    : formattedStyle(current, layered));
+                changed |= run.style != style;
+                run.style = style;
+            }
+            if (!run.link && link)
+            {
                 run.link = link;
-            if (!run.anchor)
+                changed = true;
+            }
+            if (!run.anchor && anchor)
+            {
                 run.anchor = anchor;
+                changed = true;
+            }
         }
         joinRuns(first, last);
+        return changed;
     }
 
     void Text::closeScope(std::size_t start, const TextLayer& layer)
     {
         if (m_plainText.size() != start)
-            applyLayer(start, m_plainText.size(), layer);
+            applyLayer(start, m_plainText.size(), layer, LayerUse::Wrap);
     }
 
     Text Text::blank() const

@@ -41,7 +41,7 @@ namespace ClaFi::Controls::Grids
         [[nodiscard]] bool expanded() const { return m_expanded; }
         void setExpanded(bool value);   // leaves the view as it is, unlike the group's gestures
         void toggleExpanded() { setExpanded(!expanded()); }
-        [[nodiscard]] float expandedFactor() const { return m_expandedFactor; }
+        [[nodiscard]] float expandedFactor() const { return m_mark ? m_mark->expandedFactor() : 1.0f; }
     protected:
         // Its cells and its blanks take the press; elsewhere the rows showing through it do.
         void hitTest(HitTestEvent& event) const override;
@@ -54,6 +54,7 @@ namespace ClaFi::Controls::Grids
         // A double click on the mark is two presses of it, and one on a blank opens the group.
         void nestedDoubleClick(NestedDoubleClickEvent&) override;
     private:
+        friend class RowGroup;
         void expandIntoView();
         void toggleIntoView();   // closes an open group, opens a closed one into view
         void createMark();
@@ -62,7 +63,6 @@ namespace ClaFi::Controls::Grids
         [[nodiscard]] const Column* firstFilledColumn(const ColumnCollection&) const;
     private:
         bool m_expanded;
-        float m_expandedFactor;
         ExpanderButton* m_mark{}; // null in a group that cannot fold
     };
 
@@ -88,6 +88,7 @@ namespace ClaFi::Controls::Grids
     private:
         // Shows and hides the body as the span opens and closes.
         void connectFolding();
+        void showBody(bool expanded);
         // Whether the span of a group this one stands in fills the column, stretched over it.
         [[nodiscard]] bool outerSpanFills(const Column&) const;
     };
@@ -97,8 +98,7 @@ namespace ClaFi::Controls::Grids
         Collapsible collapsible, Args&&... args)
         :
         RowContainer{ params, descriptor, std::forward<Args>(args)... },
-        m_expanded{ collapsible != Collapsible::Collapsed },
-        m_expandedFactor{ m_expanded ? 1.0f : 0.0f }
+        m_expanded{ collapsible != Collapsible::Collapsed }
     {
         if (collapsible != Collapsible::No)
             createMark();

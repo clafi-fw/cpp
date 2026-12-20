@@ -991,6 +991,10 @@ the control immediately after creation and can appear anywhere in the argument l
 <tr><td><code>forEachRow(func)</code></td><td>Calls <code>func(RowContainer&amp;)</code> for every row in the grid and its sub-grids.</td></tr>
 </table>
 
+<p>When a group closes over the selected row, the selection moves to the span’s mark cell.
+If the span has no cell, only the span row is selected. An expander moves the selection to its
+header. Closing either leaves a selection outside its body in place.</p>
+
 <p>Call <code>grid.selectCell(row, column)</code> to select a cell without moving focus.
 Pass a pointer to the column, or <code>nullptr</code> to select just the row.
 When restoring a viewport, use <code>grid.selectCell(row, column, ScrollIntoView::No)</code>.
