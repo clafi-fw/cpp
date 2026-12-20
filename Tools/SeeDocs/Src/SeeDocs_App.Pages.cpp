@@ -3282,7 +3282,7 @@ namespace SeeDocs_App
                 contents.folder = path;
                 contents.header = headers.contains(name);
                 if (contents.header)
-                    contents.shownName = name.substr(name.rfind(L'/') + 1);
+                    contents.shownName = folderNameOf(name);
                 else
                     contents.shownName = name;
                 folder.modules.push_back(std::move(contents));
@@ -3497,11 +3497,7 @@ namespace SeeDocs_App
 
     std::wstring listLink(const std::wstring_view path, const ListKind kind)
     {
-        std::wstring result{ path };
-        if (!result.empty())
-            result += k_folderSeparator;
-        result.append(listSegment(kind));
-        return result;
+        return joinFolder(path, listSegment(kind));
     }
 
     std::optional<ListLink> readListLink(const std::wstring_view link)
@@ -3721,20 +3717,12 @@ namespace SeeDocs_App
     // A header is named by its path, so its own name ends with the file's.
     std::wstring moduleLink(const std::wstring_view folder, const std::wstring_view module)
     {
-        const std::wstring_view segment = module.substr(module.rfind(k_folderSeparator) + 1);
-        std::wstring result{ folder };
-        if (!result.empty())
-            result += k_folderSeparator;
-        result += segment;
-        return result;
+        return joinFolder(folder, folderNameOf(module));
     }
 
     std::wstring typeLink(const Type& type)
     {
-        std::wstring result = moduleLink(type.folder, type.module);
-        result += k_folderSeparator;
-        result += type.qualifiedName;
-        return result;
+        return appendSegment(moduleLink(type.folder, type.module), type.qualifiedName);
     }
 
     std::wstring memberLink(const Type& type, const std::wstring_view member)

@@ -5,10 +5,8 @@ import Themes_App.HomePage;
 import Themes_App.ThemePage;
 
 import ClaFi.App.ThemeIcon;
-import ClaFi.Application.ThemesManager;
 
 import ClaFi.Documents.Browser;
-import ClaFi.Documents.Folder;
 
 import ClaFi.Browser.Control;
 
@@ -30,7 +28,7 @@ namespace Themes_App
     {
     public:
         template<typename... Args>
-        explicit ThemesBrowser(const CreateParams& params, ThemesManager& themes, Args&&... args);
+        explicit ThemesBrowser(const CreateParams& params, Args&&... args);
         ~ThemesBrowser() override;
     public:
         bool openElement(std::wstring_view themePath, std::wstring_view name);
@@ -47,10 +45,9 @@ namespace Themes_App
     };
 
     template<typename... Args>
-    ThemesBrowser::ThemesBrowser(const CreateParams& params, ThemesManager& themes, Args&&... args)
+    ThemesBrowser::ThemesBrowser(const CreateParams& params, Args&&... args)
         :
-        Base{ params, static_cast<Documents::DocumentsFolder*>(&themes),
-            std::forward<Args>(args)... }
+        Base{ params, std::forward<Args>(args)... }
     {
         appButton().onDrawIcon(AppIcon::drawIcon);
         setCurrentItem(pageControl());

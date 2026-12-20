@@ -7,11 +7,9 @@ import ClaFi.Documents.Application;
 import ClaFi.Application.ThemesManager;
 import ClaFi.App.WindowApplication;
 
-import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Context.AppContext;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.DomEngine_Dt;
-import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -77,8 +75,6 @@ namespace Themes_App
     template <IsPlatform PlatformType, IsOptionalGpuBackend GpuBackend>
     int ThemesApplication<PlatformType, GpuBackend>::run()
     {
-        const std::unique_ptr<Form<ThemesBrowser>> form = this->createMainForm(
-            this->themes(), Elements::Dialog, k_mainFormMinSize, k_mainFormPreferredSize);
-        return form->execute();
+        return Base::run(this->themes(), k_mainFormMinSize, k_mainFormPreferredSize);
     }
 }

@@ -76,14 +76,6 @@ namespace SeeDocs_App
             return QueryParts{ std::wstring{ owner }, std::wstring{ name } };
         }
 
-        [[nodiscard]] std::wstring_view parentOf(const std::wstring_view path)
-        {
-            const std::size_t cut = path.rfind(k_folderSeparator);
-            if (cut == std::wstring_view::npos)
-                return {};
-            return path.substr(0, cut);
-        }
-
         // In the folder or one under it - a folder is not in itself; the empty folder holds all.
         [[nodiscard]] bool standsIn(const NamedEntry& entry, const std::wstring_view folder)
         {
@@ -701,7 +693,7 @@ namespace SeeDocs_App
                     .kindWord = L"folder",
                     .name = std::wstring{ name },
                     .spellings = { way },
-                    .owner = std::wstring{ parentOf(way) },
+                    .owner = folderOf(way),
                     .scope = {},
                     .type = nullptr,
                     .module = nullptr,

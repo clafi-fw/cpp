@@ -721,17 +721,12 @@ namespace ClaFi::Controls::Grids
         if (textBounds.empty())
             return false;
 
-        Text cellText;
-        doGetCellText(*hoveredColumn, cellText);
+        doGetCellText(*hoveredColumn, answer.text);
         ScaledSize drawn{};
-        if (!isCellTextTrimmed(formContext(), *hoveredColumn, cellText,
+        if (!isCellTextTrimmed(formContext(), *hoveredColumn, answer.text,
             textBounds.dimensions(), drawn))
             return false;
 
-        // Gathered into the answer rather than copied into it: a Text holding an lvalue item list
-        // shares that list by reference, and this one's would be the local above. Reached only once
-        // a window is going up, so the second gather costs a hover.
-        doGetCellText(*hoveredColumn, answer.text);
         answer.format = cellTextFormat(*hoveredColumn);
         // A cell's text is broken to its box - see shapeAlone.
         answer.wordWrap = true;
