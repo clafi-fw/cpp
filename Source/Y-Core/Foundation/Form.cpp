@@ -202,8 +202,7 @@ namespace ClaFi
         if (m_popupTargetForm && m_popupTargetForm->m_activePopup == this)
             m_popupTargetForm->m_activePopup = nullptr;
         // The owner must not be left holding a popup that is going down.
-        if (m_popupTargetForm && m_popupTargetForm->m_frameHeldPopup == this)
-            m_popupTargetForm->m_frameHeldPopup = nullptr;
+        FormBase::wnd_frameRelease();
         // Both directions. A popup normally goes first, but nothing enforces it - a popup is a
         // value the caller holds - and a popup left behind reads its owner on the way down.
         if (m_activePopup)
@@ -1080,8 +1079,7 @@ namespace ClaFi
     {
         if (!m_userResizable)
             return;
-        if (m_popupTargetForm)
-            m_popupTargetForm->m_frameHeldPopup = this;
+        FormBase::wnd_framePress();
         if (!m_followsTarget)
             return;
         m_followsTarget = false;
@@ -1090,8 +1088,7 @@ namespace ClaFi
 
     void FormBase::wnd_userFrameEnded()
     {
-        if (m_popupTargetForm && m_popupTargetForm->m_frameHeldPopup == this)
-            m_popupTargetForm->m_frameHeldPopup = nullptr;
+        FormBase::wnd_frameRelease();
     }
 
     // **A press on the frame is held before it is a move.** The focus change it causes otherwise

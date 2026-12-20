@@ -362,16 +362,8 @@ namespace ClaFi::Syntax
 
     bool completionBlocked(const Tokens& lineTokens, const std::size_t caret)
     {
-        for (const Token& token : lineTokens)
-        {
-            if (!isCommentOrStringPart(token.kind))
-                continue;
-            // Inside the token, or right at its end: a name typed against a closing quote or a
-            // comment's end is not a name the source would read.
-            if (token.range.start < caret && caret <= token.range.end())
-                return true;
-        }
-        return false;
+        // A caret right at the end of a string or comment still blocks completion.
+        return caret != 0 && literalAt(lineTokens, caret - 1);
     }
 
     CompletionSubject completionSubject(const Language& language, const std::wstring_view line,

@@ -1624,7 +1624,7 @@ namespace SeeDocs_App
                     quoted = !quoted;
                 const bool joins = !quoted && current == L'.' && i > 0 && i + 1 < spelled.size()
                     && Syntax::isNameChar(spelled[i - 1], Pascal)
-                    && Syntax::isNameStart(spelled[i + 1], Pascal);
+                    && Syntax::endOfIdentifier(spelled, i + 1, Pascal) != i + 1;
                 if (joins)
                     result += k_scope;
                 else

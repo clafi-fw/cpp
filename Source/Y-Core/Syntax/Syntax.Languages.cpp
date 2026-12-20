@@ -385,10 +385,8 @@ namespace ClaFi::Syntax
             if (pathStart == scan.line.size() || scan.line[pathStart] != L'<')
                 return;
 
-            const std::size_t close = scan.line.find(L'>', pathStart);
-            const std::size_t end = close == std::wstring_view::npos ? scan.line.size() : close + 1;
-            scan.emit(pathStart, end, TokenKind::String);
-            scan.index = end;
+            scan.index = pathStart;
+            scan.takeToCloser(pathStart, L">", TokenKind::String, {});
         }
 
         [[nodiscard]] bool takeCppLiteral(Scan& scan)
@@ -451,13 +449,10 @@ namespace ClaFi::Syntax
                 {
                     inner.index = endOfNumber(inner.line, inner.index);
                 }
-                else if (isNameStart(inner.current(), inner.language))
-                {
-                    inner.index = endOfName(inner.line, inner.index, inner.language);
-                }
                 else
                 {
-                    ++inner.index;
+                    const std::size_t end = endOfIdentifier(inner.line, inner.index, inner.language);
+                    inner.index = end != inner.index ? end : inner.index + 1;
                 }
             }
 
@@ -739,9 +734,9 @@ namespace ClaFi::Syntax
                 takeAttributeValue(scan, start, current);
                 return;
             }
-            if (isNameStart(current, scan.language))
+            const std::size_t end = endOfIdentifier(scan.line, scan.index, scan.language);
+            if (end != scan.index)
             {
-                const std::size_t end = endOfName(scan.line, scan.index, scan.language);
                 scan.emit(scan.index, end, TokenKind::Attribute);
                 scan.index = end;
                 return;
@@ -792,12 +787,7 @@ namespace ClaFi::Syntax
             }
             if (scan.startsWith(L"<!"))
             {
-                const std::size_t close = scan.line.find(L'>', start);
-                const std::size_t end = close == std::wstring_view::npos
-                    ? scan.line.size()
-                    : close + 1;
-                scan.emit(start, end, TokenKind::Directive);
-                scan.index = end;
+                scan.takeToCloser(start, L">", TokenKind::Directive, {});
                 return true;
             }
 

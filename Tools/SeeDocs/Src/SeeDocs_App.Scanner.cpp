@@ -113,10 +113,7 @@ namespace SeeDocs_App
         // The macro a define or an undef names, or nothing.
         [[nodiscard]] std::wstring_view macroName(const std::wstring_view rest)
         {
-            const std::size_t end = Syntax::endOfName(rest, 0, Cpp);
-            if (end == 0 || !Syntax::isNameStart(rest.front(), Cpp))
-                return {};
-            return rest.substr(0, end);
+            return rest.substr(0, Syntax::endOfIdentifier(rest, 0, Cpp));
         }
 
         // A macro the tree defines.
