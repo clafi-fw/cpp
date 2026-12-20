@@ -1437,6 +1437,23 @@ namespace ClaFi::PlatformImplementation::Windows
 
         // 2. Resource Allocation on cache-miss with safety guards
         ComPtr<ID2D1Brush> nativeBrush;
+        const auto createRadialBrush = [&](const RadialGradient& gradient) {
+            const ComPtr<ID2D1GradientStopCollection> stops = createStopCollection(gradient.stops);
+            if (!stops)
+                return;
+
+            ComPtr<ID2D1RadialGradientBrush> radialBrush;
+            const HRESULT hr = m_renderTarget->CreateRadialGradientBrush(
+                D2D1::RadialGradientBrushProperties(
+                    reinterpret_cast<const D2D1_POINT_2F&>(gradient.center),
+                    reinterpret_cast<const D2D1_POINT_2F&>(gradient.offset),
+                    gradient.radiusX, gradient.radiusY),
+                stops.Get(), radialBrush.GetAddressOf());
+            if (SUCCEEDED(hr) && radialBrush)
+            {
+                radialBrush->QueryInterface(IID_PPV_ARGS(nativeBrush.GetAddressOf()));
+            }
+        };
         std::visit([&](const auto& arg){
             using T = std::decay_t<decltype(arg)>;
 
@@ -1471,47 +1488,15 @@ namespace ClaFi::PlatformImplementation::Windows
             }
             else if constexpr (std::is_same_v<T, RadialGradient>)
             {
-                ComPtr<ID2D1GradientStopCollection> stopCollection = createStopCollection(arg.stops);
-                if (stopCollection)
-                {
-                    ComPtr<ID2D1RadialGradientBrush> radialBrush;
-                    HRESULT hr = m_renderTarget->CreateRadialGradientBrush(
-                        D2D1::RadialGradientBrushProperties(reinterpret_cast<const D2D1_POINT_2F&>(arg.center), reinterpret_cast<const D2D1_POINT_2F&>(arg.offset), arg.radiusX, arg.radiusY),
-                        stopCollection.Get(),
-                        radialBrush.GetAddressOf()
-                    );
-                    if (SUCCEEDED(hr) && radialBrush)
-                    {
-                        radialBrush->QueryInterface(IID_PPV_ARGS(nativeBrush.GetAddressOf()));
-                    }
-                }
+                createRadialBrush(arg);
             }
             else if constexpr (std::is_same_v<T, PointGlow>)
             {
-                std::vector<GradientStop> stops = { { 0.0f, arg.lightColor }, { 1.0f, arg.lightColor.withOpacity(0.0f) } };
-                ComPtr<ID2D1GradientStopCollection> stopCollection = createStopCollection(stops);
-                if (stopCollection)
-                {
-                    // Corrected Math: horizontal radius stretches by dividing by xRatio [CP]
-                    float radiusX = arg.lightSpread / (arg.xRatio > 0.0f ? arg.xRatio : 1.0f);
-                    float radiusY = arg.lightSpread;
-
-                    ComPtr<ID2D1RadialGradientBrush> radialBrush;
-                    HRESULT hr = m_renderTarget->CreateRadialGradientBrush(
-                        D2D1::RadialGradientBrushProperties(
-                            reinterpret_cast<const D2D1_POINT_2F&>(arg.lightPos),
-                            D2D1_POINT_2F{ 0.0f, 0.0f },
-                            radiusX,
-                            radiusY
-                        ),
-                        stopCollection.Get(),
-                        radialBrush.GetAddressOf()
-                    );
-                    if (SUCCEEDED(hr) && radialBrush)
-                    {
-                        radialBrush->QueryInterface(IID_PPV_ARGS(nativeBrush.GetAddressOf()));
-                    }
-                }
+                RadialGradient gradient = RadialGradient::Simple(arg.lightPos, arg.lightSpread,
+                    arg.lightColor, arg.lightColor.withOpacity(0.0f));
+                if (arg.xRatio > 0.0f)
+                    gradient.radiusX /= arg.xRatio;
+                createRadialBrush(gradient);
             }
         }, brush);
 
