@@ -12,10 +12,33 @@ namespace SeeDocs_App
     export using Stems = std::vector<std::wstring>;
     export inline constexpr std::wstring_view k_codeFence = L"    ";
     export inline constexpr std::wstring_view k_bulletMark = L"- ";
+    export inline constexpr std::wstring_view k_bulletFollow = L"  ";
     export [[nodiscard]] bool isCodeLine(std::wstring_view line);
     export [[nodiscard]] bool isBulletLine(std::wstring_view line);
     export [[nodiscard]] std::wstring joinedLines(const Lines& lines);
     export void trimBlankLines(Lines&);
+
+    export enum class NoteBlockKind
+    {
+        Blank,
+        Heading,
+        Code,
+        Bullet,
+        Paragraph
+    };
+
+    // The lines [first, end) as one editable line, with their markup.
+    export struct NoteBlock
+    {
+        NoteBlockKind kind{ NoteBlockKind::Blank };
+        std::wstring flowed;
+        std::size_t first{};
+        std::size_t end{};
+    };
+
+    export using NoteBlocks = std::vector<NoteBlock>;
+
+    export [[nodiscard]] NoteBlocks noteBlocks(const Lines& lines);
 
     // One heading of a note and the lines under it.
     export struct NoteSection
@@ -55,6 +78,20 @@ namespace SeeDocs_App
     export [[nodiscard]] std::size_t headingLevel(std::wstring_view line);
     // The level of a heading that opens a section; none for the note's title or a plain line.
     export [[nodiscard]] std::size_t sectionLevel(std::wstring_view line);
+
+    export struct SectionRange
+    {
+        std::size_t heading{};
+        std::size_t end{};
+        std::size_t level{};
+        std::wstring title;
+        std::wstring anchor;
+    };
+
+    // The first section at or after start, optionally restricted to one anchor.
+    export [[nodiscard]] std::optional<SectionRange> nextSection(std::size_t start,
+        std::size_t count, const std::function<std::wstring_view(std::size_t)>& lineAt,
+        std::optional<std::wstring_view> anchor = std::nullopt, std::size_t endLevel = 0);
 
     // The folder of notes. A note is read once, on the first ask for it.
     export class Notes

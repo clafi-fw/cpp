@@ -1341,6 +1341,49 @@ namespace ClaFi::PathArt
             return groupedLength(static_cast<int>(groupedLength(width)) / step + 8);
         }
 
+        struct PixelBand
+        {
+            int left{};
+            int top{};
+            int width{};
+            int step{};
+
+            std::size_t sampleCount() const
+            {
+                return sampleRowLength(width, step);
+            }
+
+            FloatPoint origin() const
+            {
+                return { static_cast<float>(left), static_cast<float>(top) };
+            }
+
+            float firstPixelX() const
+            {
+                return static_cast<float>(left) + 0.5f;
+            }
+
+            float pixelYAt(const int row) const
+            {
+                return static_cast<float>(top + row) + 0.5f;
+            }
+        };
+
+        [[nodiscard]] PixelBand prepareBand(const FloatPoint center, const FloatPoint radii,
+            const int top, const int rows, const BandColumns view, const int step, Bitmap& pixels)
+        {
+            const auto [left, right] = bandColumns(center, radii, top, rows, view, step);
+            if (left >= right)
+            {
+                pixels.resize({});
+                return {};
+            }
+
+            const int width = right - left;
+            pixels.resize({ width, rows });
+            return { left, top, width, step };
+        }
+
         [[nodiscard]] MapPoints mapPointsForRow(const std::size_t pointLength)
         {
             return {
@@ -1380,21 +1423,12 @@ namespace ClaFi::PathArt
             const int rows, Bitmap& pixels)
         {
             const int step = picture.step;
-            const auto [left, right] = bandColumns(picture.sphereCenter, picture.sphereRadii,
-                top, rows, { picture.left, picture.right }, step);
-            if (left >= right)
-            {
-                pixels.resize({});
+            const PixelBand band = prepareBand(picture.sphereCenter, picture.sphereRadii,
+                top, rows, { picture.left, picture.right }, step, pixels);
+            if (band.width == 0)
                 return {};
-            }
 
-            const int width = right - left;
-            const float firstPixelX = static_cast<float>(left) + 0.5f;
-            pixels.resize({ width, rows });
-            const auto pixelYAt = [&](int bandRow) {
-                return static_cast<float>(top + bandRow) + 0.5f;
-            };
-            const std::size_t pointLength = sampleRowLength(width, step);
+            const std::size_t pointLength = band.sampleCount();
             MapPoints onMap = mapPointsForRow(pointLength);
             const auto pointsOfRow = [&]() {
                 CloudPoints points;
@@ -1409,13 +1443,13 @@ namespace ClaFi::PathArt
             CloudPoints upper = pointsOfRow();
             CloudPoints lower = pointsOfRow();
             const auto sampleRow = [&](const int y, CloudPoints& points) {
-                samplePoints(picture, pixelYAt(y), firstPixelX, onMap, points);
+                samplePoints(picture, band.pixelYAt(y), band.firstPixelX(), onMap, points);
             };
             interpolateRows(0, rows, step, upper, lower, sampleRow, [&](int y, float downShare) {
-                writeCloudRow(picture, upper, lower, downShare, pixelYAt(y), firstPixelX,
-                    pixels.pixel(0, y), width);
+                writeCloudRow(picture, upper, lower, downShare, band.pixelYAt(y),
+                    band.firstPixelX(), pixels.pixel(0, y), band.width);
             });
-            return { static_cast<float>(left), static_cast<float>(top) };
+            return band.origin();
         }
 
         // What every band of the night is worked out from, this frame.
@@ -1440,21 +1474,16 @@ namespace ClaFi::PathArt
         {
             const NightView& night = picture.night;
             const FloatPoint radii = FloatPoint{ 1.0f } / night.inverseRadii;
-            const auto [left, right] = bandColumns(night.center, radii, top, rows,
-                { picture.left, picture.right }, 1);
-            if (left >= right)
-            {
-                pixels.resize({});
+            const PixelBand band = prepareBand(night.center, radii, top, rows,
+                { picture.left, picture.right }, 1, pixels);
+            if (band.width == 0)
                 return {};
-            }
-            const int width = right - left;
-            pixels.resize({ width, rows });
             const int* shades = reinterpret_cast<const int*>(picture.shades.data());
             const __m256 lastShade = _mm256_set1_ps(static_cast<float>(picture.shades.size() - 1));
             const __m256 half = _mm256_set1_ps(0.5f);
             const __m256 one = _mm256_set1_ps(1.0f);
             const __m256i byteMask = _mm256_set1_epi32(0xFF);
-            const __m256 rowStart = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(left) + 0.5f),
+            const __m256 rowStart = _mm256_add_ps(_mm256_set1_ps(band.firstPixelX()),
                 laneOffsets());
             const float leastRadius = std::min(radii.x, radii.y);
             const __m256 edgeScale = _mm256_set1_ps(leastRadius / picture.edgeSoftness);
@@ -1466,10 +1495,10 @@ namespace ClaFi::PathArt
             };
             for (int y = 0; y != rows; ++y)
             {
-                const float pixelY = static_cast<float>(top + y) + 0.5f;
+                const float pixelY = band.pixelYAt(y);
                 const float up = (night.center.y - pixelY) * night.inverseRadii.y;
                 Color* row = pixels.pixel(0, y);
-                for (int x = 0; x < width; x += 8)
+                for (int x = 0; x < band.width; x += 8)
                 {
                     const __m256 pixelX = _mm256_add_ps(rowStart,
                         _mm256_set1_ps(static_cast<float>(x)));
@@ -1477,7 +1506,7 @@ namespace ClaFi::PathArt
                     if (_mm256_movemask_ps(_mm256_cmp_ps(depth, _mm256_setzero_ps(),
                         _CMP_GT_OQ)) == 0)
                     {
-                        storeEight(row, x, width, _mm256_setzero_si256());
+                        storeEight(row, x, band.width, _mm256_setzero_si256());
                         continue;
                     }
                     const __m256i shade = _mm256_i32gather_epi32(shades, _mm256_cvttps_epi32(
@@ -1488,19 +1517,19 @@ namespace ClaFi::PathArt
                         _mm256_set1_ps(up * up)));
                     const __m256 inside = _mm256_min_ps(_mm256_max_ps(_mm256_fmadd_ps(
                         _mm256_sub_ps(one, reach), edgeScale, half), _mm256_setzero_ps()), one);
-                    const __m256i under = groundEight(ground, groundAt, left + x, top + y);
+                    const __m256i under = groundEight(ground, groundAt, band.left + x, top + y);
                     if (_mm256_movemask_ps(_mm256_cmp_ps(inside, one, _CMP_LT_OQ)) == 0)
                     {
-                        storeEight(row, x, width, nightOverGround(shade, under));
+                        storeEight(row, x, band.width, nightOverGround(shade, under));
                         continue;
                     }
-                    storeEight(row, x, width, nightOverGround(_mm256_or_si256(
+                    storeEight(row, x, band.width, nightOverGround(_mm256_or_si256(
                         _mm256_or_si256(faded(shade, 0, inside), faded(shade, 8, inside)),
                         _mm256_or_si256(faded(shade, 16, inside), faded(shade, 24, inside))),
                         under));
                 }
             }
-            return { static_cast<float>(left), static_cast<float>(top) };
+            return band.origin();
         }
 
         // The rows an item reaches from and to, in the canvas's pixels.
@@ -2566,21 +2595,12 @@ namespace ClaFi::PathArt
             const int rows, Bitmap& pixels)
         {
             const int step = picture.step;
-            const auto [left, right] = bandColumns(picture.sphereCenter, picture.sphereRadii,
-                top, rows, { picture.left, picture.right }, step);
-            if (left >= right)
-            {
-                pixels.resize({});
+            const PixelBand band = prepareBand(picture.sphereCenter, picture.sphereRadii,
+                top, rows, { picture.left, picture.right }, step, pixels);
+            if (band.width == 0)
                 return {};
-            }
 
-            const int width = right - left;
-            const float firstPixelX = static_cast<float>(left) + 0.5f;
-            pixels.resize({ width, rows });
-            const auto pixelYAt = [&](int bandRow) {
-                return static_cast<float>(top + bandRow) + 0.5f;
-            };
-            const std::size_t pointLength = sampleRowLength(width, step);
+            const std::size_t pointLength = band.sampleCount();
             const auto pointsOfRow = [&]() {
                 GroundPoints points;
                 for (std::vector<float>* values : {
@@ -2597,24 +2617,25 @@ namespace ClaFi::PathArt
             };
 
             // The band's coverage first, so only the points a covered pixel reads are worked out.
-            const int stride = static_cast<int>(groupedLength(width + 2));
+            const int stride = static_cast<int>(groupedLength(band.width + 2));
             std::vector<float> coverage(static_cast<std::size_t>(stride) * rows);
             std::vector<GroupCover> groupCovers;
             if (picture.coastBlur > 0.0f)
             {
-                coverBlurredBand(picture, coast, top, rows, left, width, stride, coverage,
+                coverBlurredBand(picture, coast, top, rows, band.left, band.width, stride, coverage,
                     groupCovers);
             }
             else
             {
-                coverBand(coast, top, rows, left, width, stride, coverage, groupCovers);
+                coverBand(coast, top, rows, band.left, band.width, stride, coverage, groupCovers);
             }
             std::vector<std::uint8_t> anyCovered;
             std::vector<bool> needed(pointLength / 8);
             const auto sampleRow = [&](int pointRow, GroundPoints& points) {
                 markNeededGroups(step, groupCovers, stride / 8, rows, pointRow, anyCovered,
                     needed);
-                sampleGround(picture, palette, pixelYAt(pointRow), firstPixelX, needed, points);
+                sampleGround(picture, palette, band.pixelYAt(pointRow), band.firstPixelX(),
+                    needed, points);
             };
 
             GroundPoints upper = pointsOfRow();
@@ -2622,9 +2643,9 @@ namespace ClaFi::PathArt
             interpolateRows(0, rows, step, upper, lower, sampleRow, [&](int y, float downShare) {
                 writeLandRow(picture, palette, upper, lower, downShare,
                     std::span<const float>{ coverage }.subspan(static_cast<std::size_t>(y) * stride,
-                        static_cast<std::size_t>(stride)), pixels.pixel(0, y), width);
+                        static_cast<std::size_t>(stride)), pixels.pixel(0, y), band.width);
             });
-            return { static_cast<float>(left), static_cast<float>(top) };
+            return band.origin();
         }
 
         // What every band of the sea is worked out from, this frame.

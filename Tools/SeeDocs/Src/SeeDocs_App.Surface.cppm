@@ -413,6 +413,7 @@ namespace SeeDocs_App
         std::wstring_view scope;
         std::wstring_view module;
         std::vector<BaseReading> arguments{};
+        [[nodiscard]] bool hasArgumentList() const;
         bool operator==(const BaseReading&) const = default;
     };
 
@@ -521,9 +522,9 @@ namespace SeeDocs_App
             std::size_t lookupDepth = 0) const;
         [[nodiscard]] const Type* lookUp(std::wstring_view spelled, std::wstring_view scope,
             std::size_t depth = 0) const;
-        // The type of that qualified head taking that many arguments; null where there is none.
-        [[nodiscard]] const Type* typeUnder(std::wstring_view qualifiedHead,
-            std::size_t arguments) const;
+        // A missing argument count requests only an exact spelling.
+        [[nodiscard]] const Type* typeUnder(std::wstring_view qualified,
+            std::optional<std::size_t> arguments) const;
         // Whether a type takes the arguments a spelling hands it: a Delphi type takes the count
         // its own name declares - TList none, TList<T> one - and a C++ template takes any.
         [[nodiscard]] bool matchesArguments(const Type&, std::size_t arguments) const;

@@ -74,6 +74,85 @@ namespace SeeDocs_App
         return level > k_titleLevel ? level : 0;
     }
 
+    NoteBlocks noteBlocks(const Lines& lines)
+    {
+        NoteBlocks blocks;
+        std::size_t i = 0;
+        while (i < lines.size())
+        {
+            NoteBlock& block = blocks.emplace_back();
+            block.first = i;
+            const std::wstring_view line = lines[i++];
+            if (isBlank(line))
+            {
+                block.end = i;
+                continue;
+            }
+
+            const bool heading = headingLevel(line) != 0;
+            if (heading || isCodeLine(line))
+            {
+                block.kind = heading ? NoteBlockKind::Heading : NoteBlockKind::Code;
+                block.flowed = line;
+            }
+            else
+            {
+                const bool bullet = isBulletLine(line);
+                block.kind = bullet ? NoteBlockKind::Bullet : NoteBlockKind::Paragraph;
+                if (bullet)
+                    block.flowed = k_bulletMark;
+                block.flowed += trimmed(bullet ? line.substr(k_bulletMark.size()) : line);
+                while (i < lines.size() && !isBlank(lines[i]))
+                {
+                    const std::wstring_view next = lines[i];
+                    if (bullet ? !next.starts_with(k_bulletFollow)
+                        : headingLevel(next) != 0 || isBulletLine(next))
+                    {
+                        break;
+                    }
+                    block.flowed += L' ';
+                    block.flowed += trimmed(next);
+                    ++i;
+                }
+            }
+            block.end = i;
+        }
+        return blocks;
+    }
+
+    std::optional<SectionRange> nextSection(const std::size_t start, const std::size_t count,
+        const std::function<std::wstring_view(std::size_t)>& lineAt,
+        const std::optional<std::wstring_view> anchor, const std::size_t endLevel)
+    {
+        for (std::size_t i = start; i < count; ++i)
+        {
+            const std::wstring_view line = lineAt(i);
+            const std::size_t level = sectionLevel(line);
+            if (level == 0)
+                continue;
+            const std::wstring_view title = trimmed(line.substr(level));
+            std::wstring name = slug(title);
+            if (anchor && name != *anchor)
+                continue;
+            const std::size_t closing = endLevel == 0 ? level : std::min(level, endLevel);
+            std::size_t end = i + 1;
+            for (; end < count; ++end)
+            {
+                const std::size_t inner = headingLevel(lineAt(end));
+                if (inner != 0 && inner <= closing)
+                    break;
+            }
+            return SectionRange{
+                .heading = i,
+                .end = end,
+                .level = level,
+                .title = std::wstring{ title },
+                .anchor = std::move(name)
+            };
+        }
+        return std::nullopt;
+    }
+
     Notes::Notes(std::filesystem::path folder)
         :
         m_folder{ std::move(folder) }
@@ -185,23 +264,20 @@ namespace SeeDocs_App
     {
         Note note{ .stem = std::wstring{ stem } };
         const Lines lines = splitLines(text);
-        for (std::size_t i = 0; i != lines.size(); ++i)
+        const auto lineAt = [&lines](std::size_t i) -> std::wstring_view {
+            return lines[i];
+        };
+        std::size_t start = 0;
+        while (std::optional<SectionRange> range = nextSection(start, lines.size(), lineAt))
         {
-            const std::size_t level = sectionLevel(lines[i]);
-            if (level == 0)
-                continue;
+            start = range->heading + 1;
             NoteSection section{
-                .heading = std::wstring{ trimmed(std::wstring_view{ lines[i] }.substr(level)) },
-                .level = level
+                .heading = std::move(range->title),
+                .anchor = std::move(range->anchor),
+                .level = range->level
             };
-            section.anchor = slug(section.heading);
-            for (std::size_t j = i + 1; j != lines.size(); ++j)
-            {
-                const std::size_t inner = headingLevel(lines[j]);
-                if (inner != 0 && inner <= level)
-                    break;
-                section.lines.push_back(lines[j]);
-            }
+            for (std::size_t i = start; i < range->end; ++i)
+                section.lines.push_back(lines[i]);
             trimBlankLines(section.lines);
             note.sections.push_back(std::move(section));
         }

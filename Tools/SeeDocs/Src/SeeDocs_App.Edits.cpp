@@ -30,7 +30,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_seeWord = L"See";
         constexpr std::wstring_view k_todo = L"TODO";
         constexpr std::wstring_view k_templateWord = L"template";
-        constexpr std::wstring_view k_bulletFollow = L"  ";
         constexpr std::size_t k_nameReach = 3;      // the lines a declaration's name is looked on
         constexpr std::size_t k_prefixReach = 12;   // the lines a template head is looked up over
         constexpr std::size_t k_footnoteLevel = 2;  // the level a new footnote's heading takes
@@ -123,100 +122,6 @@ namespace SeeDocs_App
 
         // Footnotes
 
-        enum class NoteBlockKind
-        {
-            Blank,
-            Heading,
-            Code,
-            Bullet,
-            Paragraph
-        };
-
-        // A block of a note's lines: what kind, its words on one line, and the lines it was.
-        struct NoteBlock
-        {
-            NoteBlockKind kind{ NoteBlockKind::Blank };
-            std::wstring flowed;
-            Lines lines;
-            std::size_t first{ 0 };   // the first of the lines read, counted in all of them
-        };
-
-        using NoteBlocks = std::vector<NoteBlock>;
-
-        // The lines cut into blocks the way a page reads them: a paragraph runs to a blank line,
-        // a heading or a bullet, a bullet takes the lines set in under it, and a code line stands
-        // alone.
-        [[nodiscard]] NoteBlocks blocksOf(const Lines& lines)
-        {
-            NoteBlocks blocks;
-            std::size_t i = 0;
-            while (i < lines.size())
-            {
-                const std::wstring& line = lines[i];
-                if (isBlank(line))
-                {
-                    NoteBlock blank;
-                    blank.lines.push_back(line);
-                    blank.first = i;
-                    blocks.push_back(std::move(blank));
-                    ++i;
-                    continue;
-                }
-                if (headingLevel(line) != 0 || isCodeLine(line))
-                {
-                    const NoteBlockKind kind = headingLevel(line) != 0
-                        ? NoteBlockKind::Heading
-                        : NoteBlockKind::Code;
-                    blocks.push_back({
-                        .kind = kind,
-                        .flowed = line,
-                        .lines = { line },
-                        .first = i
-                    });
-                    ++i;
-                    continue;
-                }
-                if (isBulletLine(line))
-                {
-                    NoteBlock block{
-                        .kind = NoteBlockKind::Bullet,
-                        .flowed = std::wstring{ k_bulletMark }
-                            + std::wstring{ trimmed(line.substr(k_bulletMark.size())) },
-                        .lines = { line },
-                        .first = i
-                    };
-                    ++i;
-                    while (i < lines.size() && lines[i].starts_with(k_bulletFollow)
-                        && !isBlank(lines[i]))
-                    {
-                        block.flowed += L' ';
-                        block.flowed += trimmed(lines[i]);
-                        block.lines.push_back(lines[i]);
-                        ++i;
-                    }
-                    blocks.push_back(std::move(block));
-                    continue;
-                }
-                NoteBlock block{
-                    .kind = NoteBlockKind::Paragraph,
-                    .flowed = std::wstring{ trimmed(line) },
-                    .lines = { line },
-                    .first = i
-                };
-                ++i;
-                while (i < lines.size() && !isBlank(lines[i]) && headingLevel(lines[i]) == 0
-                    && !isBulletLine(lines[i]))
-                {
-                    block.flowed += L' ';
-                    block.flowed += trimmed(lines[i]);
-                    block.lines.push_back(lines[i]);
-                    ++i;
-                }
-                blocks.push_back(std::move(block));
-            }
-            return blocks;
-        }
-
         // Whether a word opening a line would read as markup there - a bullet's dash, a heading's
         // marks, a TODO, a doc command or tag.
         [[nodiscard]] bool opensMarkup(const std::wstring_view word)
@@ -301,13 +206,17 @@ namespace SeeDocs_App
         [[nodiscard]] Lines bodyLines(const std::wstring_view flowed, const Lines& original)
         {
             std::map<std::wstring, std::deque<Lines>> kept;
-            for (NoteBlock& block : blocksOf(original))
+            for (const NoteBlock& block : noteBlocks(original))
             {
                 if (block.kind == NoteBlockKind::Paragraph || block.kind == NoteBlockKind::Bullet)
-                    kept[block.flowed].push_back(std::move(block.lines));
+                {
+                    const auto lines = std::span{ original }.subspan(block.first,
+                        block.end - block.first);
+                    kept[block.flowed].emplace_back(lines.begin(), lines.end());
+                }
             }
             Lines result;
-            for (const NoteBlock& block : blocksOf(splitLines(flowed)))
+            for (const NoteBlock& block : noteBlocks(splitLines(flowed)))
             {
                 switch (block.kind)
                 {
@@ -316,7 +225,7 @@ namespace SeeDocs_App
                         break;
                     case NoteBlockKind::Heading:
                     case NoteBlockKind::Code:
-                        result.push_back(withoutTrailingBlanks(block.lines.front()));
+                        result.push_back(withoutTrailingBlanks(block.flowed));
                         break;
                     case NoteBlockKind::Bullet:
                     case NoteBlockKind::Paragraph:
@@ -366,38 +275,12 @@ namespace SeeDocs_App
             return {};
         }
 
-        // Where a section stands in a note's lines: its heading, the line after its end, and its
-        // level - the first section that anchor reaches, as the notes find it.
-        struct SectionRange
-        {
-            std::size_t heading{ 0 };
-            std::size_t end{ 0 };
-            std::size_t level{ 0 };
-        };
-
         [[nodiscard]] std::optional<SectionRange> sectionRange(const FileLines& file,
             const std::wstring_view anchor, const std::size_t endLevel = 0)
         {
-            for (std::size_t i = 0; i != file.lines.size(); ++i)
-            {
-                const std::wstring_view text = file.lines[i].text;
-                const std::size_t level = sectionLevel(text);
-                if (level == 0 || slug(trimmed(text.substr(level))) != anchor)
-                    continue;
-                const std::size_t closing = endLevel == 0 ? level : std::min(level, endLevel);
-                SectionRange range{ .heading = i, .end = file.lines.size(), .level = level };
-                for (std::size_t j = i + 1; j != file.lines.size(); ++j)
-                {
-                    const std::size_t inner = headingLevel(file.lines[j].text);
-                    if (inner != 0 && inner <= closing)
-                    {
-                        range.end = j;
-                        break;
-                    }
-                }
-                return range;
-            }
-            return std::nullopt;
+            return nextSection(0, file.lines.size(), [&file](std::size_t i) -> std::wstring_view {
+                return file.lines[i].text;
+            }, anchor, endLevel);
         }
 
         [[nodiscard]] std::filesystem::path notePath(const Notes& notes,
@@ -798,7 +681,7 @@ namespace SeeDocs_App
         [[nodiscard]] Lines blockWords(const std::wstring_view text)
         {
             Lines result;
-            for (const NoteBlock& block : blocksOf(splitLines(text)))
+            for (const NoteBlock& block : noteBlocks(splitLines(text)))
             {
                 const bool flows = block.kind == NoteBlockKind::Paragraph
                     || block.kind == NoteBlockKind::Bullet;
@@ -816,7 +699,7 @@ namespace SeeDocs_App
                 return words;
             if (words.empty())
                 return see;
-            const NoteBlocks blocks = blocksOf(splitLines(words));
+            const NoteBlocks blocks = noteBlocks(splitLines(words));
             const bool paragraph = !blocks.empty()
                 && blocks.back().kind == NoteBlockKind::Paragraph;
             return words + (paragraph ? L" " : L"\n\n") + see;
@@ -828,7 +711,7 @@ namespace SeeDocs_App
             const std::wstring_view rest, const std::wstring_view blank)
         {
             Lines result;
-            for (const NoteBlock& block : blocksOf(splitLines(words)))
+            for (const NoteBlock& block : noteBlocks(splitLines(words)))
             {
                 const std::wstring lead{ result.empty() ? first : rest };
                 switch (block.kind)
@@ -839,7 +722,7 @@ namespace SeeDocs_App
                         break;
                     case NoteBlockKind::Heading:
                     case NoteBlockKind::Code:
-                        result.push_back(withoutTrailingBlanks(lead + block.lines.front()));
+                        result.push_back(withoutTrailingBlanks(lead + block.flowed));
                         break;
                     case NoteBlockKind::Bullet:
                     {
@@ -1163,11 +1046,11 @@ namespace SeeDocs_App
             for (const CommentTextLine& line : text)
                 oldWords.push_back(line.words);
             std::vector<OldBlock> before;
-            for (const NoteBlock& block : blocksOf(oldWords))
+            for (const NoteBlock& block : noteBlocks(oldWords))
             {
                 if (block.kind == NoteBlockKind::Blank)
                     continue;
-                const std::size_t last = text[block.first + block.lines.size() - 1].line;
+                const std::size_t last = text[block.end - 1].line;
                 before.push_back({
                     .flowed = block.flowed,
                     .first = text[block.first].line,
@@ -1176,7 +1059,7 @@ namespace SeeDocs_App
             }
             NoteBlocks after;
             std::vector<bool> parted;
-            for (const NoteBlock& block : blocksOf(splitLines(words)))
+            for (const NoteBlock& block : noteBlocks(splitLines(words)))
             {
                 if (block.kind == NoteBlockKind::Blank)
                 {
@@ -1890,7 +1773,7 @@ namespace SeeDocs_App
 
     std::wstring flowedText(const Lines& lines)
     {
-        const NoteBlocks blocks = blocksOf(lines);
+        const NoteBlocks blocks = noteBlocks(lines);
         std::wstring result;
         for (std::size_t i = 0; i != blocks.size(); ++i)
         {

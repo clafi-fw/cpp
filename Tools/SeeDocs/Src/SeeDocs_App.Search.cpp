@@ -5,6 +5,7 @@ import SeeDocs_App.Notes;
 import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
+import ClaFi.Core.System.Utils;
 import ClaFi.Core.TextEngine.Searcher;
 import ClaFi.Core.System.UiTypes;
 
@@ -124,108 +125,78 @@ namespace SeeDocs_App
             }
         }
 
-        // Map the match back to the original text, including any markup inside it.
-        [[nodiscard]] std::optional<TextRange> findRead(const std::wstring_view written,
-            const Searcher& searcher)
+        [[nodiscard]] std::wstring readWords(const Runs& runs)
         {
-            if (searcher.empty())
-                return std::nullopt;
-            std::wstring read;
-            std::vector<std::size_t> places;   // where each character read stands as written
-            for (std::size_t i = 0; i < written.size(); ++i)
-            {
-                if (written[i] == k_codeMark)
-                    continue;
-                if (written.substr(i).starts_with(k_boldMark))
-                {
-                    i += k_boldMark.size() - 1;
-                    continue;
-                }
-                read += written[i];
-                places.push_back(i);
-            }
-            std::vector<TextRange> found;
-            searcher.findIn(read, found);
-            if (found.empty())
-                return std::nullopt;
-            const std::size_t start = places[found.front().start];
-            const std::size_t end = places[found.front().last()] + 1;
-            return TextRange{ start, end - start };
+            std::wstring words;
+            for (const Run& run : runs)
+                words += run.text;
+            return words;
         }
 
-        // **A section's own words stop at the first heading under it**, which heads a section of
-        // its own: its lines as paragraphs, run on up to an empty line, a bullet and a line of code
-        // each standing alone.
-        [[nodiscard]] std::vector<std::wstring> paragraphsOf(const Lines& lines)
+        [[nodiscard]] std::optional<TextRange> firstMatch(const std::wstring_view words,
+            const Searcher& searcher)
         {
-            std::vector<std::wstring> result;
-            std::wstring open;
-            const auto close = [&]() {
-                if (!open.empty())
-                    result.push_back(std::exchange(open, {}));
-            };
-            for (const std::wstring& line : lines)
+            std::vector<TextRange> found;
+            searcher.findIn(words, found);
+            if (found.empty())
+                return std::nullopt;
+            return found.front();
+        }
+
+        // Slice the displayed runs so a sentence can start or end inside a marked passage.
+        [[nodiscard]] Runs sentenceAt(const Runs& runs, const std::wstring_view words,
+            const TextRange& match)
+        {
+            const std::size_t before = words.substr(0, match.start).rfind(k_sentenceEnd);
+            const std::size_t start = before == std::wstring_view::npos
+                ? 0 : before + k_sentenceEnd.size();
+            const std::size_t after = words.find(k_sentenceEnd, match.end());
+            const std::size_t end = after == std::wstring_view::npos ? words.size() : after + 1;
+            const std::wstring_view sentence = trimmed(words.substr(start, end - start));
+            if (sentence.empty())
+                return {};
+            const TextRange range{ static_cast<std::size_t>(sentence.data() - words.data()),
+                sentence.size() };
+            Runs result;
+            std::size_t at = 0;
+            for (const Run& run : runs)
             {
-                const std::wstring_view words = trimmed(line);
-                if (words.empty())
+                const TextRange part = range.overlap({ at, run.text.size() });
+                if (part.hasText())
                 {
-                    close();
-                    continue;
+                    result.push_back({
+                        .text = std::wstring{ part.viewOf(words) },
+                        .style = run.style
+                    });
                 }
-                const bool code = isCodeLine(line);
-                if (!code && headingLevel(words) != 0)
-                    break;
-                if (code)
-                {
-                    close();
-                    result.push_back(std::wstring{ words });
-                    continue;
-                }
-                if (isBulletLine(words))
-                {
-                    close();
-                    open = words.substr(k_bulletMark.size());
-                    continue;
-                }
-                if (!open.empty())
-                    open += k_space;
-                open += words;
+                at += run.text.size();
             }
-            close();
             return result;
         }
 
-        // The sentence of the paragraph the words stand in, from the end of the one before it to
-        // its own full stop.
-        [[nodiscard]] std::wstring sentenceAt(const std::wstring& paragraph,
-            const TextRange& match)
+        // A child heading starts its own search result.
+        [[nodiscard]] std::optional<Runs> wordsOf(const NoteSection& section,
+            const Searcher& searcher)
         {
-            const std::wstring_view words = paragraph;
-            std::size_t start = 0;
-            const std::size_t before = words.substr(0, match.start).rfind(k_sentenceEnd);
-            if (before != std::wstring_view::npos)
-                start = before + k_sentenceEnd.size();
-            std::size_t end = words.find(k_sentenceEnd, match.end());
-            end = end == std::wstring_view::npos ? words.size() : end + 1;
-            return std::wstring{ trimmed(words.substr(start, end - start)) };
-        }
-
-        // The first sentence holding the words, or the first sentence of the section where only
-        // its heading does; empty for a section with no words.
-        [[nodiscard]] std::optional<std::wstring> wordsOf(const NoteSection& section,
-            const Searcher& searcher, const bool headingHolds)
-        {
-            const std::vector<std::wstring> paragraphs = paragraphsOf(section.lines);
-            for (const std::wstring& paragraph : paragraphs)
+            const bool headingHolds = firstMatch(readWords(noteRunsOf(section.heading)),
+                searcher).has_value();
+            Runs first;
+            for (const NoteBlock& block : noteBlocks(section.lines))
             {
-                if (const std::optional<TextRange> match = findRead(paragraph, searcher))
-                    return sentenceAt(paragraph, *match);
+                if (block.kind == NoteBlockKind::Heading)
+                    break;
+                if (block.kind == NoteBlockKind::Blank)
+                    continue;
+                const Runs runs = noteRunsOf(block);
+                const std::wstring words = readWords(runs);
+                if (const std::optional<TextRange> match = firstMatch(words, searcher))
+                    return sentenceAt(runs, words, *match);
+                if (headingHolds && first.empty())
+                    first = sentenceAt(runs, words, { 0, 0 });
             }
-            if (!headingHolds)
-                return std::nullopt;
-            if (paragraphs.empty())
-                return std::wstring{};
-            return sentenceAt(paragraphs.front(), { 0, 0 });
+            if (headingHolds)
+                return first;
+            return std::nullopt;
         }
 
         // The page's sections
@@ -411,11 +382,13 @@ namespace SeeDocs_App
                     continue;
                 if (!standsIn(entry, project.folder))
                     continue;
-                // A hint's words run on over its line ends, as it reads.
-                std::wstring read = entry.comment->text;
-                std::ranges::replace(read, L'\n', L' ');
-                if (!findRead(read, searcher))
+                const Lines lines = splitLines(entry.comment->text, LineBreaks::LfOnly);
+                if (!std::ranges::any_of(noteBlocks(lines), [&](const NoteBlock& block) {
+                    return firstMatch(readWords(noteRunsOf(block)), searcher).has_value();
+                }))
+                {
                     continue;
+                }
                 TableRow row;
                 if (entry.kind == NameKind::Type)
                     row.type = entry.type;
@@ -447,9 +420,7 @@ namespace SeeDocs_App
                         : project.folder.empty();
                     if (!searched)
                         continue;
-                    const bool headingHolds = findRead(noteSection.heading, searcher).has_value();
-                    const std::optional<std::wstring> words = wordsOf(noteSection, searcher,
-                        headingHolds);
+                    const std::optional<Runs> words = wordsOf(noteSection, searcher);
                     if (!words.has_value())
                         continue;
                     Runs where = { muted(note->stem + std::wstring{ k_noteJoin }), Run{
@@ -459,7 +430,7 @@ namespace SeeDocs_App
                     } };
                     TableRow row;
                     row.cells.push_back(std::move(where));
-                    row.cells.push_back(noteRunsOf(*project.surface, *words, {}));
+                    row.cells.push_back(linkNames(*project.surface, *words, {}));
                     keep(section, index, std::move(row), spell);
                 }
             }

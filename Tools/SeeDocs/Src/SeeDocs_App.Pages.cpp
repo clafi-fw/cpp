@@ -369,23 +369,6 @@ namespace SeeDocs_App
             }
         }
 
-        // The runs with the types they name linked; a run already linked and a muted one stand
-        // as they are.
-        [[nodiscard]] Runs linkNames(const Surface& surface, const Runs& runs,
-            const std::wstring_view scope, const Names& leftOut = {})
-        {
-            Runs linked;
-            for (const Run& run : runs)
-            {
-                const bool asIs = !run.link.empty() || run.style == RunStyle::Muted;
-                if (asIs)
-                    linked.push_back(run);
-                else
-                    linkNamesIn(linked, run, surface, scope, leftOut);
-            }
-            return linked;
-        }
-
         // A spelled type, linked to its page where the surface has one.
         [[nodiscard]] Run typeRun(const Surface& surface, const std::wstring& spelled,
             const std::wstring_view scope)
@@ -419,144 +402,48 @@ namespace SeeDocs_App
 
         // Prose
 
-        // The words of a note line: backticks set a run in code, a pair of ** sets one bold, and
-        // a type named in any of them is linked.
-        [[nodiscard]] Runs inlineRuns(const std::wstring& text, const Surface& surface,
-            const std::wstring_view scope)
-        {
-            Runs runs;
-            std::wstring words;
-            const auto flush = [&]() {
-                if (!words.empty())
-                    runs.push_back(plain(std::exchange(words, {})));
-            };
-            std::size_t i = 0;
-            while (i < text.size())
-            {
-                if (text[i] == k_codeMark)
-                {
-                    const std::size_t close = text.find(k_codeMark, i + 1);
-                    if (close != std::wstring::npos)
-                    {
-                        flush();
-                        runs.push_back(code(text.substr(i + 1, close - i - 1)));
-                        i = close + 1;
-                        continue;
-                    }
-                }
-                if (std::wstring_view{ text }.substr(i).starts_with(k_boldMark))
-                {
-                    const std::size_t close = text.find(k_boldMark, i + k_boldMark.size());
-                    if (close != std::wstring::npos)
-                    {
-                        flush();
-                        const std::size_t start = i + k_boldMark.size();
-                        runs.push_back(bold(text.substr(start, close - start)));
-                        i = close + k_boldMark.size();
-                        continue;
-                    }
-                }
-                words += text[i];
-                ++i;
-            }
-            flush();
-            return linkNames(surface, runs, scope);
-        }
-
-        // The lines of a section as blocks: paragraphs between blank lines, a heading inside the
-        // section as a subheading, four-space lines as code, dashed lines as bullets; the types
-        // named in any of them read in the scope and link.
         [[nodiscard]] Blocks blocksOf(const Lines& lines, const Surface& surface,
             const std::wstring_view scope)
         {
             Blocks blocks;
-            std::wstring paragraph;
-            const auto runsOf = [&](const std::wstring& text) {
-                return inlineRuns(text, surface, scope);
-            };
-            const auto flush = [&]() {
-                if (!paragraph.empty())
-                {
-                    blocks.push_back({
-                        .kind = BlockKind::Paragraph,
-                        .runs = runsOf(std::exchange(paragraph, {}))
-                    });
-                }
-            };
-            std::size_t i = 0;
-            while (i < lines.size())
+            const NoteBlocks source = noteBlocks(lines);
+            NoteBlockKind previous = NoteBlockKind::Blank;
+            for (std::size_t i = 0; i < source.size(); ++i)
             {
-                const std::wstring& line = lines[i];
-                const std::wstring_view words = trimmed(line);
-                if (words.empty())
+                const NoteBlock& part = source[i];
+                const auto runs = [&]() {
+                    return linkNames(surface, noteRunsOf(part), scope);
+                };
+                switch (part.kind)
                 {
-                    flush();
-                    ++i;
-                    continue;
-                }
-                if (const std::size_t heading = headingLevel(line); heading != 0)
-                {
-                    flush();
-                    blocks.push_back({
-                        .kind = BlockKind::SubHeading,
-                        .runs = runsOf(std::wstring{ trimmed(words.substr(heading)) })
-                    });
-                    ++i;
-                    continue;
-                }
-                if (isCodeLine(line) && paragraph.empty())
-                {
-                    flush();
-                    Block block{ .kind = BlockKind::Code };
-                    while (i < lines.size())
-                    {
-                        const bool blank = isBlank(lines[i]);
-                        const bool continues = i + 1 < lines.size() && isCodeLine(lines[i + 1]);
-                        if (!isCodeLine(lines[i]) && !(blank && continues))
-                            break;
-                        block.lines.push_back(blank
-                            ? Runs{}
-                            : linkNames(surface, { code(lines[i].substr(k_codeFence.size())) },
-                                scope));
-                        ++i;
-                    }
-                    blocks.push_back(std::move(block));
-                    continue;
-                }
-                if (isBulletLine(line))
-                {
-                    flush();
-                    Block block{ .kind = BlockKind::Bullets };
-                    std::wstring item;
-                    while (i < lines.size())
-                    {
-                        const std::wstring& current = lines[i];
-                        if (isBulletLine(current))
+                    case NoteBlockKind::Blank:
+                        if (previous == NoteBlockKind::Code && i + 1 < source.size()
+                            && source[i + 1].kind == NoteBlockKind::Code)
                         {
-                            if (!item.empty())
-                                block.items.push_back(runsOf(std::exchange(item, {})));
-                            item = std::wstring{ trimmed(current.substr(k_bulletMark.size())) };
+                            blocks.back().lines.emplace_back();
+                            continue;
                         }
-                        else if (current.starts_with(L"  ") && !isBlank(current))
-                        {
-                            item += L' ';
-                            item += trimmed(current);
-                        }
-                        else
-                            break;
-                        ++i;
-                    }
-                    if (!item.empty())
-                        block.items.push_back(runsOf(item));
-                    blocks.push_back(std::move(block));
-                    continue;
+                        break;
+                    case NoteBlockKind::Code:
+                        if (previous != NoteBlockKind::Code)
+                            blocks.push_back({ .kind = BlockKind::Code });
+                        blocks.back().lines.push_back(runs());
+                        break;
+                    case NoteBlockKind::Bullet:
+                        if (previous != NoteBlockKind::Bullet)
+                            blocks.push_back({ .kind = BlockKind::Bullets });
+                        if (part.flowed.size() > k_bulletMark.size())
+                            blocks.back().items.push_back(runs());
+                        break;
+                    case NoteBlockKind::Heading:
+                        blocks.push_back({ .kind = BlockKind::SubHeading, .runs = runs() });
+                        break;
+                    case NoteBlockKind::Paragraph:
+                        blocks.push_back({ .kind = BlockKind::Paragraph, .runs = runs() });
+                        break;
                 }
-                if (!paragraph.empty())
-                    paragraph += L' ';
-                paragraph += words;
-                ++i;
+                previous = part.kind;
             }
-            flush();
             return blocks;
         }
 
@@ -1239,7 +1126,7 @@ namespace SeeDocs_App
                     continue;
                 if (direct && std::ranges::find(bases, target.type) == bases.end())
                     bases.push_back(target.type);
-                if (depth < k_maxBaseDepth && !target.reading.arguments.empty())
+                if (depth < k_maxBaseDepth && target.reading.hasArgumentList())
                     addDirectBases(bases, surface, *target.type, target.reading, depth + 1);
             }
         }
@@ -3676,10 +3563,87 @@ namespace SeeDocs_App
         return hintRuns(surface, comment, scope);
     }
 
+    // The runs with the types they name linked; a run already linked and a muted one stand
+    // as they are.
+    Runs linkNames(const Surface& surface, const Runs& runs,
+        const std::wstring_view scope, const Names& leftOut)
+    {
+        Runs linked;
+        for (const Run& run : runs)
+        {
+            const bool asIs = !run.link.empty() || run.style == RunStyle::Muted;
+            if (asIs)
+                linked.push_back(run);
+            else
+                linkNamesIn(linked, run, surface, scope, leftOut);
+        }
+        return linked;
+    }
+
+    Runs noteRunsOf(const std::wstring_view text)
+    {
+        Runs runs;
+        std::wstring words;
+        const auto flush = [&]() {
+            if (!words.empty())
+                runs.push_back(plain(std::exchange(words, {})));
+        };
+        std::size_t i = 0;
+        while (i < text.size())
+        {
+            if (text[i] == k_codeMark)
+            {
+                const std::size_t close = text.find(k_codeMark, i + 1);
+                if (close != std::wstring_view::npos)
+                {
+                    flush();
+                    runs.push_back(code(std::wstring{ text.substr(i + 1, close - i - 1) }));
+                    i = close + 1;
+                    continue;
+                }
+            }
+            if (text.substr(i).starts_with(k_boldMark))
+            {
+                const std::size_t close = text.find(k_boldMark, i + k_boldMark.size());
+                if (close != std::wstring_view::npos)
+                {
+                    flush();
+                    const std::size_t start = i + k_boldMark.size();
+                    runs.push_back(bold(std::wstring{ text.substr(start, close - start) }));
+                    i = close + k_boldMark.size();
+                    continue;
+                }
+            }
+            words += text[i];
+            ++i;
+        }
+        flush();
+        return runs;
+    }
+
+    Runs noteRunsOf(const NoteBlock& block)
+    {
+        const std::wstring_view line = block.flowed;
+        switch (block.kind)
+        {
+            case NoteBlockKind::Code:
+                return { code(std::wstring{ line.substr(k_codeFence.size()) }) };
+            case NoteBlockKind::Bullet:
+                return noteRunsOf(line.substr(k_bulletMark.size()));
+            case NoteBlockKind::Heading:
+                return noteRunsOf(trimmed(line.substr(headingLevel(line))));
+            case NoteBlockKind::Paragraph:
+                return noteRunsOf(line);
+            case NoteBlockKind::Blank:
+                return {};
+        }
+        return {};
+    }
+
     Runs noteRunsOf(const Surface& surface, const std::wstring& text,
         const std::wstring_view scope)
     {
-        return inlineRuns(text, surface, scope);
+        return linkNames(surface, noteRunsOf(text), scope);
     }
 
     // A header is named by its path, so its own name ends with the file's.

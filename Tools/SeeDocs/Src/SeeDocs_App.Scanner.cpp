@@ -1083,6 +1083,8 @@ namespace SeeDocs_App
             void readUsing(const Prefix&);
             void readUsingDeclaration(const Token& keyword);
             void readTypedef(const Prefix&);
+            void addAlias(const Token& keyword, const Prefix&, const Token& name,
+                std::wstring target, std::wstring_view parameters = {});
             void readConcept(const Prefix&);
             void readMacro(const Token& name, Type* owner, Access);
             void readDeclarator(const Prefix&);
@@ -1809,25 +1811,11 @@ namespace SeeDocs_App
             advance();
             const std::size_t first = m_at;
             skipToSemicolon(StatementPart::TypeTarget);
-            Scope* outer = typeScope();
-            Type type;
-            const std::wstring name = std::wstring{ text(*nameToken) };
-            type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
-            type.nameSpace = currentNamespace();
-            type.updateQualifiedName();
-            type.kind = TypeKind::Alias;
-            type.module = m_module ? m_module->name : std::wstring{};
-            type.templateParameters = prefix.templateParameters;
-            if (m_at > first)
-                type.target = textBetween(first, m_at - 1);
-            type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
-            type.access = outer ? outer->access : Access::Public;
-            type.folder = m_folder;
-            type.place = placeOf(keyword);
-            type.comment = commentAt(keyword.line, prefix.templateLine, name);
+            addAlias(keyword, prefix, *nameToken,
+                m_at > first ? textBetween(first, m_at - 1) : std::wstring{},
+                prefix.templateParameters);
             if (isPunctuator(peek(), L";"))
                 advance();
-            m_surface.addType(std::move(type));
         }
 
         // Inside a type, using Base::Base takes the base's constructors and using Base::name
@@ -1903,16 +1891,22 @@ namespace SeeDocs_App
                 advance();
             if (last <= first || tokens[last].type != TokenType::Name)
                 return;
+            addAlias(keyword, prefix, tokens[last], textBetween(first, last - 1));
+        }
 
+        void FileReader::addAlias(const Token& keyword, const Prefix& prefix,
+            const Token& nameToken, std::wstring target, const std::wstring_view parameters)
+        {
             Scope* outer = typeScope();
             Type type;
-            const std::wstring name{ text(tokens[last]) };
+            const std::wstring name{ text(nameToken) };
             type.name = outer ? outer->type->name + std::wstring{ k_scope } + name : name;
             type.nameSpace = currentNamespace();
             type.updateQualifiedName();
             type.kind = TypeKind::Alias;
             type.module = m_module ? m_module->name : std::wstring{};
-            type.target = textBetween(first, last - 1);
+            type.templateParameters = parameters;
+            type.target = std::move(target);
             type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
             type.access = outer ? outer->access : Access::Public;
             type.folder = m_folder;

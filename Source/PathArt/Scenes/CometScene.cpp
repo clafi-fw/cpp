@@ -155,6 +155,42 @@ namespace ClaFi::PathArt
             return k_sceneTheme.hazed(clear, parallax, aboveLake);
         }
 
+        using RidgeHeight = float (*)(const SceneFrame&, float);
+
+        constexpr float k_farRidgeStep{ 8.0f };
+
+        PixelPath ridgePath(const SceneFrame& frame, RidgeHeight ridgeY, const float step)
+        {
+            const float lakeY = frame.height * k_lakeShare;
+            PixelPath ridge;
+            ridge.moveTo(0.0f, lakeY);
+            for (float x = 0.0f; x <= frame.width + step; x += step)
+                ridge.lineTo(x, ridgeY(frame, x));
+            ridge.lineTo(frame.width + step, lakeY);
+            ridge.close();
+            return ridge;
+        }
+
+        void drawRim(const SceneFrame& frame, RidgeHeight ridgeY, const float center,
+            const float reach, const float thickness, const Color lit, const Color dark)
+        {
+            PixelPath rim;
+            rim.moveTo(0.0f, ridgeY(frame, 0.0f));
+            const float step = 6.0f * frame.unit;
+            for (float x = step; x <= frame.width + step; x += step)
+                rim.lineTo(x, ridgeY(frame, x));
+
+            strokeShape(frame, rim, LinearGradient{
+                .startPoint = { center - reach, 0.0f },
+                .endPoint = { center + reach, 0.0f },
+                .stops = {
+                    { .position = 0.0f, .color = dark },
+                    { .position = 0.5f, .color = lit },
+                    { .position = 1.0f, .color = dark }
+                }
+            }, thickness);
+        }
+
         void drawImpactStars(const SceneFrame& frame, const FloatPoint origin,
             const float elapsedPassShare, const float horizontalDirection)
         {
@@ -891,55 +927,25 @@ namespace ClaFi::PathArt
         const FloatPoint cometLight = pointOnCourse(pass.course, lightAlong);
         const float lightFade = smoothStep(0.0f, k_ridgeLightFadeInDuration, pass.passTime)
             * (1.0f - smoothStep(0.52f, k_fallDuration, pass.passTime));
-        const float passRimOpacity = 0.40f * lightFade;
+        const auto drawPassRim = [&](RidgeHeight ridgeY, const float parallax,
+            const float reach, const float thickness) {
+            const Color rim = hazedRim(frame, CometSceneColors::CometLight, parallax,
+                ridgeY(frame, cometLight.x));
+            drawRim(frame, ridgeY, cometLight.x, reach, thickness,
+                rim.withOpacity(0.40f * lightFade), rim.withOpacity(0.0f));
+        };
         if (lightFade > 0.0f)
         {
-            PixelPath farRidge;
-            farRidge.moveTo(0.0f, lakeY);
-            for (float x = 0.0f; x <= width + 8.0f * unit; x += 8.0f * unit)
-                farRidge.lineTo(x, farRidgeY(frame, x));
-            farRidge.lineTo(width + 8.0f * unit, lakeY);
-            farRidge.close();
-
             {
+                const PixelPath farRidge = ridgePath(frame, farRidgeY, k_farRidgeStep * unit);
                 const ScopedCanvasClip clipScope{ frame.canvas, farRidge, &frame.toCanvas };
                 drawGlow(frame, { cometLight.x, cometLight.y },
                     166.0f * unit, CometSceneColors::CometLight.withOpacity(0.13f * lightFade), 0.5f);
             }
-
-            PixelPath rim;
-            for (float x = 0.0f; x <= width + 6.0f * unit; x += 6.0f * unit)
-            {
-                if (x == 0.0f)
-                    rim.moveTo(x, farRidgeY(frame, x));
-                else
-                    rim.lineTo(x, farRidgeY(frame, x));
-            }
-            const Color rimColor = hazedRim(frame, CometSceneColors::CometLight,
-                k_farRangeParallax, farRidgeY(frame, cometLight.x));
-            const Color lit = rimColor.withOpacity(passRimOpacity);
-            const Color dark = rimColor.withOpacity(0.0f);
-            strokeShape(frame, rim, LinearGradient{
-                .startPoint = { cometLight.x - 230.0f * unit, 0.0f },
-                .endPoint = { cometLight.x + 230.0f * unit, 0.0f },
-                .stops = {
-                    { .position = 0.0f, .color = dark },
-                    { .position = 0.5f, .color = lit },
-                    { .position = 1.0f, .color = dark }
-                }
-            }, 1.6f * unit);
+            drawPassRim(farRidgeY, k_farRangeParallax, 230.0f * unit, 1.6f * unit);
         }
 
-        const auto drawLandingRim = [&frame, &pass, unit](
-            float (*ridgeY)(const SceneFrame&, float), const float parallax) {
-            PixelPath rim;
-            rim.moveTo(0.0f, ridgeY(frame, 0.0f));
-            const float step = 6.0f * unit;
-            for (float x = step; x <= frame.width + step; x += step)
-            {
-                rim.lineTo(x, ridgeY(frame, x));
-            }
-
+        const auto drawLandingRim = [&](RidgeHeight ridgeY, const float parallax) {
             const float landingX = pass.course.end.x;
             const float crestY = ridgeY(frame, landingX);
             const float opacity = std::pow(1.0f - pass.afterglow, 1.25f);
@@ -947,16 +953,7 @@ namespace ClaFi::PathArt
                 .withOpacity(opacity);
             const Color dark = hazedRim(frame, CometSceneColors::Afterglow, parallax, crestY)
                 .withOpacity(0.0f);
-            const float reach = 220.0f * unit;
-            strokeShape(frame, rim, LinearGradient{
-                .startPoint = { landingX - reach, 0.0f },
-                .endPoint = { landingX + reach, 0.0f },
-                .stops = {
-                    { .position = 0.0f, .color = dark },
-                    { .position = 0.5f, .color = lit },
-                    { .position = 1.0f, .color = dark }
-                }
-            }, 1.8f * unit);
+            drawRim(frame, ridgeY, landingX, 220.0f * unit, 1.8f * unit, lit, dark);
         };
 
         // The landing lights the sky behind the near ridge, which hides the comet as it lands.
@@ -996,27 +993,7 @@ namespace ClaFi::PathArt
         }
         else if (lightFade > 0.0f)
         {
-            PixelPath rim;
-            for (float x = 0.0f; x <= width + 6.0f * unit; x += 6.0f * unit)
-            {
-                if (x == 0.0f)
-                    rim.moveTo(x, nearRidgeY(frame, x));
-                else
-                    rim.lineTo(x, nearRidgeY(frame, x));
-            }
-            const Color rimColor = hazedRim(frame, CometSceneColors::CometLight,
-                k_nearRangeParallax, nearRidgeY(frame, cometLight.x));
-            const Color lit = rimColor.withOpacity(passRimOpacity);
-            const Color dark = rimColor.withOpacity(0.0f);
-            strokeShape(frame, rim, LinearGradient{
-                .startPoint = { cometLight.x - 200.0f * unit, 0.0f },
-                .endPoint = { cometLight.x + 200.0f * unit, 0.0f },
-                .stops = {
-                    { .position = 0.0f, .color = dark },
-                    { .position = 0.5f, .color = lit },
-                    { .position = 1.0f, .color = dark }
-                }
-            }, 1.4f * unit);
+            drawPassRim(nearRidgeY, k_nearRangeParallax, 200.0f * unit, 1.4f * unit);
         }
     }
 
@@ -1156,15 +1133,8 @@ namespace ClaFi::PathArt
     // distance, is what parts the two.
     void CometScene::drawFarRidge(const SceneFrame& frame)
     {
-        const float unit = frame.unit;
-        const float width = frame.width;
         const float lakeY = frame.height * k_lakeShare;
-        PixelPath farRidge;
-        farRidge.moveTo(0.0f, lakeY);
-        for (float x = 0.0f; x <= width + 8.0f * unit; x += 8.0f * unit)
-            farRidge.lineTo(x, farRidgeY(frame, x));
-        farRidge.lineTo(width + 8.0f * unit, lakeY);
-        farRidge.close();
+        const PixelPath farRidge = ridgePath(frame, farRidgeY, k_farRidgeStep * frame.unit);
         fillShape(frame, farRidge, hazedRidge(k_sceneTheme, frame.height, k_farRidgeGradientTopShare,
             lakeY, k_farRangeParallax, CometSceneColors::FarRidge.top,
             CometSceneColors::FarRidge.bottom));
@@ -1172,15 +1142,8 @@ namespace ClaFi::PathArt
 
     void CometScene::drawNearRidge(const SceneFrame& frame)
     {
-        const float unit = frame.unit;
-        const float width = frame.width;
         const float lakeY = frame.height * k_lakeShare;
-        PixelPath nearRidge;
-        nearRidge.moveTo(0.0f, lakeY);
-        for (float x = 0.0f; x <= width + 6.0f * unit; x += 6.0f * unit)
-            nearRidge.lineTo(x, nearRidgeY(frame, x));
-        nearRidge.lineTo(width + 6.0f * unit, lakeY);
-        nearRidge.close();
+        const PixelPath nearRidge = ridgePath(frame, nearRidgeY, 6.0f * frame.unit);
         fillShape(frame, nearRidge, hazedRidge(k_sceneTheme, frame.height, k_nearRidgeGradientTopShare,
             lakeY, k_nearRangeParallax, k_rockTones.top, k_rockTones.bottom));
     }

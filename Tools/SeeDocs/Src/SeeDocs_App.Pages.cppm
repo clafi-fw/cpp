@@ -506,7 +506,11 @@ namespace SeeDocs_App
     // has a page for linked, and a missing one said so where the rules owe one.
     export [[nodiscard]] Runs hintRunsOf(const Surface&, const Comment&,
         std::wstring_view scope);
-    // A line of a note as a page reads it: code and bold marks read, the types linked.
+    export [[nodiscard]] Runs noteRunsOf(std::wstring_view text);
+    export [[nodiscard]] Runs noteRunsOf(const NoteBlock&);
+    export [[nodiscard]] Runs linkNames(const Surface&, const Runs&, std::wstring_view scope,
+        const Names& leftOut = {});
+    // A line of a note as a page reads it, with the types linked.
     export [[nodiscard]] Runs noteRunsOf(const Surface&, const std::wstring& text,
         std::wstring_view scope);
 

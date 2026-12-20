@@ -567,15 +567,7 @@ namespace SeeDocs_App
 
     const Type* Surface::typeNamed(const std::wstring_view qualifiedName) const
     {
-        const auto found = m_byQualifiedHead.find(withoutArguments(qualifiedName));
-        if (found == m_byQualifiedHead.end())
-            return nullptr;
-        for (const std::size_t index : found->second)
-        {
-            if (m_types[index].qualifiedName == qualifiedName)
-                return &m_types[index];
-        }
-        return nullptr;
+        return typeUnder(qualifiedName, std::nullopt);
     }
 
     Type* Surface::typeNamed(const std::wstring_view qualifiedName)
@@ -634,7 +626,7 @@ namespace SeeDocs_App
             const Visit& here = visits[i];
             if (matches(here.type, here.reading))
                 return true;
-            if (!here.type || (here.distance >= k_maxBaseDepth && !here.reading.arguments.empty()))
+            if (!here.type || (here.distance >= k_maxBaseDepth && here.reading.hasArgumentList()))
                 continue;
             for (const std::wstring& base : here.type->bases)
             {
@@ -1080,7 +1072,7 @@ namespace SeeDocs_App
     }
 
     const Type* Surface::typeUnder(const std::wstring_view qualified,
-        const std::size_t arguments) const
+        const std::optional<std::size_t> arguments) const
     {
         const auto found = m_byQualifiedHead.find(withoutArguments(qualified));
         if (found == m_byQualifiedHead.end())
@@ -1090,9 +1082,11 @@ namespace SeeDocs_App
             if (m_types[index].qualifiedName == qualified)
                 return &m_types[index];
         }
+        if (!arguments)
+            return nullptr;
         for (const std::size_t index : found->second)
         {
-            if (matchesArguments(m_types[index], arguments))
+            if (matchesArguments(m_types[index], *arguments))
                 return &m_types[index];
         }
         return nullptr;
@@ -1368,17 +1362,29 @@ namespace SeeDocs_App
         return parts;
     }
 
+    namespace
+    {
+        [[nodiscard]] std::pair<std::wstring_view, std::wstring_view> splitDefault(
+            const std::wstring_view parameter)
+        {
+            if (parameter.find(L'=') != std::wstring_view::npos)
+            {
+                for (const TextRange mark : argumentMarks(parameter))
+                {
+                    if (parameter[mark.start] == L'=')
+                    {
+                        return { trimmed(parameter.substr(0, mark.start)),
+                            trimmed(parameter.substr(mark.end())) };
+                    }
+                }
+            }
+            return { trimmed(parameter), {} };
+        }
+    }
+
     std::wstring_view withoutDefault(const std::wstring_view parameter)
     {
-        if (parameter.find(L'=') != std::wstring_view::npos)
-        {
-            for (const TextRange mark : argumentMarks(parameter))
-            {
-                if (parameter[mark.start] == L'=')
-                    return trimmed(parameter.substr(0, mark.start));
-            }
-        }
-        return trimmed(parameter);
+        return splitDefault(parameter).first;
     }
 
     std::wstring_view trimmed(std::wstring_view text)
@@ -1456,41 +1462,72 @@ namespace SeeDocs_App
         return std::nullopt;
     }
 
-    Names templateParameterNames(const std::wstring_view parameters)
-    {
-        Names names;
-        for (const std::wstring& parameter : splitArguments(parameters))
-        {
-            const std::wstring_view declared = withoutDefault(parameter);
-            std::size_t end = declared.size();
-            while (end != 0 && !Syntax::isNameChar(declared[end - 1], Syntax::Languages::Text))
-                --end;
-            const std::size_t start = Syntax::startOfName(declared, end, Syntax::Languages::Text);
-            const std::wstring_view name = declared.substr(start, end - start);
-            // A parameter spelled by its kind alone - `typename` - names nothing a base could be.
-            if (name.empty() || name == L"typename" || name == L"class" || start == 0)
-                continue;
-            names.emplace_back(name);
-        }
-        return names;
-    }
-
-    Names parameterNames(const Type& type)
-    {
-        Names own = argumentsOf(bareName(type.name));
-        if (!own.empty())
-            return own;
-        return templateParameterNames(type.templateParameters);
-    }
-
     namespace
     {
-        [[nodiscard]] std::optional<std::size_t> baseParameter(const Names& parameters,
-            const std::wstring_view base)
+        struct TemplateParameter
+        {
+            std::wstring name;
+            std::wstring defaultArgument;
+        };
+
+        using Parameters = std::vector<TemplateParameter>;
+
+        // Each declaration takes an argument position, even when it has no name.
+        [[nodiscard]] Parameters templateParameters(const std::wstring_view head)
+        {
+            Parameters parameters;
+            for (const std::wstring& parameter : splitArguments(head))
+            {
+                const auto [declared, argument] = splitDefault(parameter);
+                std::size_t end = declared.size();
+                while (end && !Syntax::isNameChar(declared[end - 1], Syntax::Languages::Text))
+                    --end;
+                const std::size_t start = Syntax::startOfName(declared, end,
+                    Syntax::Languages::Text);
+                const std::wstring_view name = declared.substr(start, end - start);
+                TemplateParameter& entry = parameters.emplace_back();
+                if (start != 0 && name != L"typename" && name != L"class"
+                    && !declared.substr(0, start).ends_with(k_scope))
+                {
+                    entry.name = name;
+                }
+                entry.defaultArgument = argument;
+            }
+            return parameters;
+        }
+
+        [[nodiscard]] Parameters parametersOf(const Type& type)
+        {
+            Names own = argumentsOf(bareName(type.name));
+            if (own.empty())
+                return templateParameters(type.templateParameters);
+            Parameters parameters;
+            for (std::wstring& name : own)
+                parameters.push_back({ .name = std::move(name) });
+            return parameters;
+        }
+
+        [[nodiscard]] Names namedParameters(Parameters parameters)
+        {
+            Names names;
+            for (TemplateParameter& parameter : parameters)
+            {
+                if (!parameter.name.empty())
+                    names.push_back(std::move(parameter.name));
+            }
+            return names;
+        }
+
+        [[nodiscard]] std::optional<std::size_t> baseParameter(
+            const std::span<const TemplateParameter> parameters, const std::wstring_view base)
         {
             if (parameters.empty())
                 return std::nullopt;
-            const auto found = std::ranges::find(parameters, plainType(withoutArguments(base)));
+            const std::wstring head = withoutArguments(base);
+            const std::wstring_view name = plainType(head);
+            if (name.empty())
+                return std::nullopt;
+            const auto found = std::ranges::find(parameters, name, &TemplateParameter::name);
             if (found == parameters.end())
                 return std::nullopt;
             return static_cast<std::size_t>(found - parameters.begin());
@@ -1498,8 +1535,9 @@ namespace SeeDocs_App
 
         // A forwarded argument is read where it was supplied. The wrapper and its fixed
         // arguments are read where the wrapper is named.
-        [[nodiscard]] BaseReading bindBase(const std::wstring_view base, const std::wstring_view scope,
-            const std::wstring_view module, const Names& parameters, const BaseReading& owner,
+        [[nodiscard]] BaseReading bindBase(const std::wstring_view base,
+            const std::wstring_view scope, const std::wstring_view module,
+            const std::span<const TemplateParameter> parameters, const BaseReading& owner,
             const std::size_t depth)
         {
             if (const std::optional<std::size_t> index = baseParameter(parameters, base))
@@ -1528,17 +1566,44 @@ namespace SeeDocs_App
         }
     }
 
+    Names templateParameterNames(const std::wstring_view parameters)
+    {
+        return namedParameters(templateParameters(parameters));
+    }
+
+    Names parameterNames(const Type& type)
+    {
+        return namedParameters(parametersOf(type));
+    }
+
+    bool BaseReading::hasArgumentList() const
+    {
+        return !arguments.empty() || bareName(spelling).find(L'<') != std::wstring_view::npos;
+    }
+
     std::optional<BaseReading> readBase(const Type& type, const BaseReading& owner,
         const std::wstring_view base, const std::wstring_view scope)
     {
-        // An alias can introduce a fresh argument list during lookup.
-        if (owner.arguments.empty() && owner.spelling.find(L'<') != owner.spelling.npos)
+        const Parameters parameters = parametersOf(type);
+        BaseReading expanded;
+        const bool expand = owner.arguments.size() < parameters.size() && owner.hasArgumentList();
+        if (expand)
         {
-            const BaseReading expanded = bindBase(owner.spelling, owner.scope, owner.module, {}, {}, 0);
-            if (!expanded.arguments.empty())
-                return readBase(type, expanded, base, scope);
+            expanded = owner.arguments.empty()
+                ? bindBase(owner.spelling, owner.scope, owner.module, {}, {}, 0)
+                : owner;
+            // A default can forward an earlier argument from a different scope.
+            for (std::size_t i = expanded.arguments.size(); i < parameters.size(); ++i)
+            {
+                const std::wstring& argument = parameters[i].defaultArgument;
+                if (argument.empty())
+                    break;
+                expanded.arguments.push_back(bindBase(argument, type.enclosingScope(), type.module,
+                    std::span{ parameters }.first(i), expanded, 0));
+            }
         }
-        BaseReading reading = bindBase(base, scope, type.module, parameterNames(type), owner, 0);
+        BaseReading reading = bindBase(base, scope, type.module, parameters,
+            expand ? expanded : owner, 0);
         if (reading.spelling.empty())
             return std::nullopt;
         return reading;
@@ -1546,6 +1611,6 @@ namespace SeeDocs_App
 
     bool isTemplateParameter(const Type& type, const std::wstring_view spelled)
     {
-        return baseParameter(parameterNames(type), spelled).has_value();
+        return baseParameter(parametersOf(type), spelled).has_value();
     }
 }
