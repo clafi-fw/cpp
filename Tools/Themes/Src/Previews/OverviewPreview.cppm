@@ -66,7 +66,7 @@ namespace Themes_App
             Text{ TextAlign::Center, L"Feed the fish" }
         ) };
 
-        CheckBox2& m_lampCheck{ add<CheckBox2>(
+        StatefulCheckBox& m_lampCheck{ add<StatefulCheckBox>(
             L"Lamp on",
             Checked::Yes
         ) };

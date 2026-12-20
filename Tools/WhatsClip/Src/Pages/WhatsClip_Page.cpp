@@ -302,17 +302,17 @@ namespace ClaFi::Tools::WhatsClip
         ) },
         m_readLocale{ picks.readLocale }
     {
-        CheckBox& wrap = createStripBar<CheckBox>(
+        CheckBox& wordWrapCheckBox = createStripBar<CheckBox>(
             L"Wrap",
             TextFormat{ k_readoutStyle },
             Padding{ k_pickPaddingX, 0.0f },
             VerticalTextAnchor::Center
         );
         setCurrentItem(body());
-        wrap.bindChoice([this]() {
+        wordWrapCheckBox.bindChoice([this]() {
             return body().wordWrap();
         }, [this]() {
-            wrapClicked();
+            toggleWordWrap();
         }, { .refresh = ChoiceRefresh::Self });
         // Until a page reads bytes through it - see decode.
         m_encodingPicker.hide();
@@ -419,7 +419,7 @@ namespace ClaFi::Tools::WhatsClip
         event.language = m_languagePicker.detect(m_formatName, text);
     }
 
-    void TextPageBase::wrapClicked()
+    void TextPageBase::toggleWordWrap()
     {
         body().setWordWrap(body().wordWrap() ? WordWrap::No : WordWrap::Yes);
         // The property is read on the next pass - see WithTextLayout::syncedLayout - and a text

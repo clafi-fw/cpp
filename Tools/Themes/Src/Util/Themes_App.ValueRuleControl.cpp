@@ -351,7 +351,7 @@ namespace Themes_App
             return m_popup.owner().operation() == m_operation;
         }, [this]() {
             m_popup.pick(m_operation);
-        }, { .propagation = ChoiceState::Stop });
+        }, { .propagation = StatePropagation::Stop });
     }
 
     // The value the rule takes under this operation, sign included - the blob holds only the mark.

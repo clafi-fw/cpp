@@ -215,7 +215,7 @@ namespace ClaFi::Tools::WhatsClip
         void handleLanguageDetection(DetectLanguageEvent&);
         // What the check shows: whether the box breaks its lines.
         // The check was clicked. The box shapes its lines again, and the bars are re-ranged.
-        void wrapClicked();
+        void toggleWordWrap();
         // A custom format's name, empty for a standard one, which carries none this side can
         // read.
         [[nodiscard]] static std::wstring nameOf(const Transfer::Format&);

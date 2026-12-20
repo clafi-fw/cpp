@@ -17,7 +17,8 @@ namespace ClaFi::Controls
     public:
         template<typename Selected, typename Pick>
         void bindChoice(Selected selected, Pick pick, RepeatChoice repeat = RepeatChoice::Skip,
-            std::function<bool()> enabled = {}, ChoiceState propagation = ChoiceState::Propagate);
+            std::function<bool()> enabled = {},
+            StatePropagation propagation = StatePropagation::Continue);
     };
 
 
@@ -42,11 +43,11 @@ namespace ClaFi::Controls
 
     template<typename Selected, typename Pick>
     void RadioButton::bindChoice(Selected selected, Pick pick, const RepeatChoice repeat,
-        std::function<bool()> enabled, const ChoiceState propagation)
+        std::function<bool()> enabled, const StatePropagation propagation)
     {
         ButtonBase::bindChoice(std::move(selected), std::move(pick), {
             .repeat = repeat,
-            .refresh = ChoiceRefresh::Siblings,
+            .refresh = ChoiceRefresh::SelfAndSiblings,
             .propagation = propagation,
             .enabled = std::move(enabled)
         });

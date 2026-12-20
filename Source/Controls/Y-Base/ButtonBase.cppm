@@ -130,10 +130,10 @@ namespace ClaFi::Controls
         void setIndicatorPlacement(IndicatorPlacement);
         template<typename Selected>
         void bindChoiceState(Selected selected, std::function<bool()> enabled = {},
-            ChoiceState propagation = ChoiceState::Propagate);
-        // Binds selection and activation. See Controls-Base
+            StatePropagation propagation = StatePropagation::Continue);
+        // Binds selection and activation. See Controls-Base#buttonbase-bindchoice
         template<typename Selected, typename Pick>
-        void bindChoice(Selected selected, Pick pick, ChoiceOptions options = {});
+        void bindChoice(Selected selected, Pick pick, ChoiceBindingOptions options = {});
         void bindAlwaysOnTop(FormBase& target);
     };
 
@@ -160,31 +160,32 @@ namespace ClaFi::Controls
     }
 
     template<typename Selected>
-    void ButtonBase::bindChoiceState(Selected selected, std::function<bool()> enabled, const ChoiceState propagation)
+    void ButtonBase::bindChoiceState(Selected selected, std::function<bool()> enabled,
+        const StatePropagation propagation)
     {
         onGetState([selected = std::move(selected), enabled = std::move(enabled), propagation](GetStateEvent& event) {
             event.state.selected = selected();
             if (enabled)
                 event.state.enabled = enabled();
-            if (propagation == ChoiceState::Stop)
+            if (propagation == StatePropagation::Stop)
                 event.stopPropagation();
         });
     }
 
     template<typename Selected, typename Pick>
-    void ButtonBase::bindChoice(Selected selected, Pick pick, ChoiceOptions options)
+    void ButtonBase::bindChoice(Selected selected, Pick pick, ChoiceBindingOptions options)
     {
         bindChoiceState(selected, options.enabled, options.propagation);
-        const bool mouseContext = options.pickOnMouseContext;
+        const bool pickOnContextClick = options.pickOnContextClick;
         const auto activate = [this, selected = std::move(selected), pick = std::move(pick),
             options = std::move(options)](ClickEventBase& event) {
             const ChoiceRefresh refresh = options.refresh;
-            ButtonBase* owner = this;
-            ScopedEventConnection gone;
-            if (refresh != ChoiceRefresh::Caller)
+            ButtonBase* button = this;
+            ScopedEventConnection destroyConnection;
+            if (refresh != ChoiceRefresh::Manual)
             {
-                gone = onDestroy([&owner](DestroyEvent&) {
-                    owner = nullptr;
+                destroyConnection = onDestroy([&button](DestroyEvent&) {
+                    button = nullptr;
                 });
             }
             if ((!options.enabled || options.enabled()) && (options.repeat == RepeatChoice::Pick || !selected()))
@@ -194,15 +195,15 @@ namespace ClaFi::Controls
                 else
                     pick();
             }
-            if (!owner || refresh == ChoiceRefresh::Caller)
+            if (!button || refresh == ChoiceRefresh::Manual)
                 return;
             if (refresh == ChoiceRefresh::Self)
-                owner->invalidateState();
+                button->invalidateState();
             else
-                owner->invalidateSiblingStates();
+                button->invalidateSiblingStates();
         };
         onClick(activate);
-        if (mouseContext)
+        if (pickOnContextClick)
         {
             onContextPopup([activate](ContextPopupEvent& event) {
                 if (event.mousePos)

@@ -328,7 +328,7 @@ namespace ClaFi::Documents
             m_filePanel = &panel;
             acceptButton().bindEnabled([&panel]() {
                 return panel.hasUnsavedEdits();
-            }, ChoiceState::Stop);
+            }, StatePropagation::Stop);
             panel.connectEvent([this](PropertiesChangedEvent&) {
                 acceptButton().invalidateState();
             });
@@ -382,7 +382,7 @@ namespace ClaFi::Documents
 
             acceptButton().bindEnabled([this]() {
                 return hasLocation();
-            }, ChoiceState::Stop);
+            }, StatePropagation::Stop);
             acceptButton().onClick(this, &StoragePropertiesDialog::accept);
             m_name.onTextEdit([this](TextEditEvent&) {
                 m_useFolderName = leftTrimmedView(m_name.text().plainText(), L" \t\r\n").empty();
@@ -394,7 +394,7 @@ namespace ClaFi::Documents
                 m_userReadOnly = !m_userReadOnly;
             }, {
                 .refresh = ChoiceRefresh::Self,
-                .propagation = ChoiceState::Stop,
+                .propagation = StatePropagation::Stop,
                 .enabled = [this]() {
                     return !m_requiresReadOnly;
                 }
@@ -501,14 +501,14 @@ namespace ClaFi::Documents
                 return !m_deleteFolder;
             }, [this]() {
                 m_deleteFolder = false;
-            }, RepeatChoice::Pick, {}, ChoiceState::Stop);
+            }, RepeatChoice::Pick, {}, StatePropagation::Stop);
             remove.bindChoice([this]() {
                 return m_deleteFolder;
             }, [this]() {
                 m_deleteFolder = true;
             }, RepeatChoice::Pick, [canDelete]() {
                 return canDelete;
-            }, ChoiceState::Stop);
+            }, StatePropagation::Stop);
             addAnswer(DialogAnswer::Ok, [this](ClickEvent& event) {
                 m_answer = m_deleteFolder ? StorageRemoval::DeleteFolder : StorageRemoval::Disconnect;
                 event.closeForm();
@@ -575,7 +575,7 @@ namespace ClaFi::Documents
                 return applyToAll;
             }, [&applyToAll]() {
                 applyToAll = !applyToAll;
-            }, { .refresh = ChoiceRefresh::Self, .propagation = ChoiceState::Stop });
+            }, { .refresh = ChoiceRefresh::Self, .propagation = StatePropagation::Stop });
             Conflict answer = Conflict::Cancel;
             const auto connect = [&answer](Button& button, const Conflict choice) {
                 button.onClick([&answer, choice](ClickEvent& event) {
@@ -2429,8 +2429,8 @@ namespace ClaFi::Documents
         const auto enabled = [&selected]() {
             return selected && selected->canWrite();
         };
-        create.bindEnabled(enabled, ChoiceState::Stop);
-        dialog.acceptButton().bindEnabled(enabled, ChoiceState::Stop);
+        create.bindEnabled(enabled, StatePropagation::Stop);
+        dialog.acceptButton().bindEnabled(enabled, StatePropagation::Stop);
         dialog.acceptButton().onClick([&](ClickEvent& event) {
             if (selected && selected->canWrite())
             {
@@ -2844,7 +2844,7 @@ namespace ClaFi::Documents
             }
             folders.invalidateState();
             m_tree->rebuild();
-        }, { .propagation = ChoiceState::Stop });
+        }, { .propagation = StatePropagation::Stop });
         ToolButton& refresh = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
             L"Refresh", TooltipText{ L"Refresh the folders and file list" }

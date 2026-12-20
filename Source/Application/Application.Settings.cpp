@@ -457,7 +457,7 @@ namespace ClaFi
                 button.makeCurrentItem();
                 if (!selected())
                     pick();
-            }, { .pickOnMouseContext = !anchors });
+            }, { .pickOnContextClick = !anchors });
             return button;
         };
 
@@ -676,12 +676,12 @@ namespace ClaFi
         m_alwaysOnTop{ m_interfaceGroup.add<CheckBox>(
             L"Always on top",
             TooltipText{ L"Keep the ", params.appContext().appName(), L" window above all other open windows." },
-            choicePadding(params)
+            leftAlignedChoicePadding(params)
         ) },
         m_alwaysShowFocus{ m_interfaceGroup.add<CheckBox>(
             L"Always show focus",
             TooltipText{ L"Show the focus ring even when using the mouse, instead of only during keyboard navigation." },
-            choicePadding(params)
+            leftAlignedChoicePadding(params)
         ) },
         m_footer{ createBottomBar<StackPanel>(
             Orientation::Vertical,

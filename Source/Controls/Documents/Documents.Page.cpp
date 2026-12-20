@@ -129,7 +129,7 @@ namespace ClaFi::Documents
             });
             acceptButton().bindEnabled([this]() {
                 return selectedDestinationIndex().has_value();
-            }, ChoiceState::Stop);
+            }, StatePropagation::Stop);
             m_destination.onSelectionChange([this](ComboBox::SelectionChangeEvent&) {
                 acceptButton().invalidateState();
             });

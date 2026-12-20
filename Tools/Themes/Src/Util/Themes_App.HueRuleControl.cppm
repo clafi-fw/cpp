@@ -338,7 +338,7 @@ namespace Themes_App
             return m_popup.m_owner.operation() == m_operation;
         }, [this]() {
             m_popup.pick(m_operation);
-        }, { .propagation = ChoiceState::Stop });
+        }, { .propagation = StatePropagation::Stop });
     }
 
     void HueRuleItem::adjustText(AdjustTextEvent& event) const

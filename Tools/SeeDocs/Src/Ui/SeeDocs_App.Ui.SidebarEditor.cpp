@@ -110,10 +110,10 @@ namespace SeeDocs_App::Ui
         );
     }
 
-    StackPanel& SidebarEditor::addKindSet()
+    StackPanel& SidebarEditor::addKindRadioGroup()
     {
-        m_kinds.add<Label>(Text{ k_kindCaption });
-        return m_kinds.add<StackPanel>(Orientation::Vertical, Padding{ k_choiceIndent, 0.0f });
+        m_kindSection.add<Label>(Text{ k_kindCaption });
+        return m_kindSection.add<StackPanel>(Orientation::Vertical, Padding{ k_choiceIndent, 0.0f });
     }
 
     void SidebarEditor::addCommands(StackPanel& bar)
@@ -161,16 +161,16 @@ namespace SeeDocs_App::Ui
     void SidebarEditor::connectKinds()
     {
         for (const SidebarKind kind : k_sidebarKinds)
-            addKind(kind, kindCaption(kind));
+            addKindRadioButton(kind, kindCaption(kind));
         addSubgroupOption();
-        m_kinds.hide();
+        m_kindSection.hide();
     }
 
-    void SidebarEditor::addKind(const SidebarKind kind, const std::wstring_view caption)
+    void SidebarEditor::addKindRadioButton(const SidebarKind kind, const std::wstring_view caption)
     {
-        m_kindSet.add<RadioButton>(
+        m_kindRadioGroup.add<RadioButton>(
             caption,
-            choicePadding(m_kindSet),
+            leftAlignedChoicePadding(m_kindRadioGroup),
             HorizontalAlign::Left
         ).bindChoice([this, kind]() {
             const SidebarItem* item = selectedItem();
@@ -185,13 +185,13 @@ namespace SeeDocs_App::Ui
     // Set in as the kinds are, its box under their marks.
     void SidebarEditor::addSubgroupOption()
     {
-        m_subgroupOption = &m_kinds.add<StackPanel>(
+        m_subgroupOption = &m_kindSection.add<StackPanel>(
             Orientation::Vertical,
             Padding{ k_choiceIndent, k_optionGap }
         );
         m_subgroupOption->add<CheckBox>(
             k_subgroupCaption,
-            choicePadding(m_kinds),
+            leftAlignedChoicePadding(m_kindSection),
             HorizontalAlign::Left
         ).bindChoice([this]() {
             const SidebarItem* item = selectedItem();
@@ -466,9 +466,9 @@ namespace SeeDocs_App::Ui
     void SidebarEditor::selectionChanged()
     {
         const SidebarItem* item = selectedItem();
-        m_kinds.setVisible(item != nullptr);
+        m_kindSection.setVisible(item != nullptr);
         m_subgroupOption->setVisible(item && item->kind == SidebarKind::AllTheApis);
-        m_kindSet.invalidateChildrenStates();
+        m_kindRadioGroup.invalidateChildrenStates();
         m_subgroupOption->invalidateChildrenStates();
         StdActions::del.invalidateState();
     }

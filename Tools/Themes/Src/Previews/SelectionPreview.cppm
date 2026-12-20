@@ -39,18 +39,22 @@ namespace Themes_App
         };
         static constexpr float k_tileWidth = 64.0f;
 
-        StackPanel& m_marks{ add<StackPanel>(
+        StackPanel& m_choiceRow{ add<StackPanel>(
             Orientation::Horizontal,
             Spacing{ 16.0f }
         ) };
 
-        StackPanel& m_checks{ m_marks.add<StackPanel>(
+        StackPanel& m_checkBoxColumn{ m_choiceRow.add<StackPanel>(
             Orientation::Vertical
         ) };
 
-        CheckBox2& m_pumpCheck{ m_checks.add<CheckBox2>(L"Pump on", Checked::Yes) };
-        CheckBox2& m_heaterCheck{ m_checks.add<CheckBox2>(L"Heater on") };
-        WaterChoice& m_waterChoice{ m_marks.add<WaterChoice>() };
+        StatefulCheckBox& m_pumpCheck{ m_checkBoxColumn.add<StatefulCheckBox>(
+            L"Pump on", Checked::Yes
+        ) };
+        StatefulCheckBox& m_heaterCheck{ m_checkBoxColumn.add<StatefulCheckBox>(
+            L"Heater on"
+        ) };
+        WaterChoice& m_waterChoice{ m_choiceRow.add<WaterChoice>() };
 
         StackView& m_tiles{ add<StackView>(
             Orientation::Horizontal,

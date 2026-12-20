@@ -881,7 +881,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 lines.push(pad + 'body.add<TextBox>(Text{ L"Type here" }, WordWrap::No, HorizontalAlign::Fill);');
             }
             if (has('check')) {
-                lines.push(pad + 'body.add<CheckBox2>(L"Remember me", Checked::Yes);');
+                lines.push(pad + 'body.add<StatefulCheckBox>(L"Remember me", Checked::Yes);');
             }
             if (has('slider')) {
                 lines.push(pad + 'body.add<Label>(Text{ L"Level" });');
@@ -1102,7 +1102,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 members.push({ group: 'body', type: 'TextBox&', name: 'm_field', init: body + '.add<TextBox>(Text{ L"Type here" }, WordWrap::No, HorizontalAlign::Fill)' });
             }
             if (has('check')) {
-                members.push({ group: 'body', type: 'CheckBox2&', name: 'm_check', init: body + '.add<CheckBox2>(L"Remember me", Checked::Yes)' });
+                members.push({ group: 'body', type: 'StatefulCheckBox&', name: 'm_rememberMeCheck', init: body + '.add<StatefulCheckBox>(L"Remember me", Checked::Yes)' });
             }
             if (has('slider')) {
                 members.push({ group: 'body', type: 'Label&', name: 'm_levelLabel', init: body + '.add<Label>(Text{ L"Level" })' });

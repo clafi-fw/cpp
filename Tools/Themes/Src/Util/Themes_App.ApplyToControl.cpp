@@ -36,27 +36,27 @@ namespace Themes_App
     private:
         StackPanel& addColumn(std::wstring_view header);
         void addInputColumn(std::wstring_view header, RuleClause);
-        void refreshItems();
+        void refreshChoiceStates();
     private:
         ApplyToControl& m_owner;
-        std::vector<Control*> m_items{}; // every radio button and check box
+        std::vector<Control*> m_choiceControls{};
     };
 
     // An output in the popup, marked while the rule writes to it.
-    class OutputItem : public RadioButton
+    class OutputRadioButton : public RadioButton
     {
     public:
-        OutputItem(const CreateParams&, ApplyToPopup&, PaintChannel);
+        OutputRadioButton(const CreateParams&, ApplyToPopup&, PaintChannel);
     private:
         ApplyToPopup& m_popup;
         PaintChannel m_channel;
     };
 
     // An input in the popup, checked while the rule's set reads it.
-    class InputItem : public CheckBox
+    class InputCheckBox : public CheckBox
     {
     public:
-        InputItem(const CreateParams&, ApplyToPopup&, RuleClause, RuleInput);
+        InputCheckBox(const CreateParams&, ApplyToPopup&, RuleClause, RuleInput);
     private:
         ApplyToPopup& m_popup;
         RuleClause m_clause;
@@ -162,7 +162,8 @@ namespace Themes_App
     {
         StackPanel& outputs = addColumn(L"Apply to");
         for (std::size_t i = 0ull; i != static_cast<std::size_t>(PaintChannel::Count); ++i)
-            m_items.push_back(&outputs.add<OutputItem>(*this, static_cast<PaintChannel>(i)));
+            m_choiceControls.push_back(&outputs.add<OutputRadioButton>(
+                *this, static_cast<PaintChannel>(i)));
         addInputColumn(L"When", &ColorRule::inputs);
         addInputColumn(L"And", &ColorRule::andInputs);
     }
@@ -170,13 +171,13 @@ namespace Themes_App
     void ApplyToPopup::setOutput(const PaintChannel value)
     {
         m_owner.setOutput(value);
-        refreshItems();
+        refreshChoiceStates();
     }
 
     void ApplyToPopup::toggleInput(const RuleClause clause, const RuleInput input)
     {
         m_owner.toggleInput(clause, input);
-        refreshItems();
+        refreshChoiceStates();
     }
 
     StackPanel& ApplyToPopup::addColumn(const std::wstring_view header)
@@ -198,18 +199,19 @@ namespace Themes_App
     {
         StackPanel& column = addColumn(header);
         for (std::size_t i = 0ull; i != static_cast<std::size_t>(RuleInput::Count); ++i)
-            m_items.push_back(&column.add<InputItem>(*this, clause, static_cast<RuleInput>(i)));
+            m_choiceControls.push_back(&column.add<InputCheckBox>(
+                *this, clause, static_cast<RuleInput>(i)));
     }
 
     // The popup stays up through a pick, so an item that lost its mark is still in view.
-    void ApplyToPopup::refreshItems()
+    void ApplyToPopup::refreshChoiceStates()
     {
-        Control::invalidateStates(m_items);
+        Control::invalidateStates(m_choiceControls);
     }
 
-    // OutputItem
+    // OutputRadioButton
 
-    OutputItem::OutputItem(const CreateParams& params, ApplyToPopup& popup,
+    OutputRadioButton::OutputRadioButton(const CreateParams& params, ApplyToPopup& popup,
         const PaintChannel channel)
         :
         RadioButton{ params,
@@ -223,16 +225,16 @@ namespace Themes_App
         }, [this]() {
             m_popup.setOutput(m_channel);
         }, {
-            .propagation = ChoiceState::Stop,
+            .propagation = StatePropagation::Stop,
             .enabled = [this]() {
                 return m_popup.owner().canWrite(m_channel);
             }
         });
     }
 
-    // InputItem
+    // InputCheckBox
 
-    InputItem::InputItem(const CreateParams& params, ApplyToPopup& popup, const RuleClause clause,
+    InputCheckBox::InputCheckBox(const CreateParams& params, ApplyToPopup& popup, const RuleClause clause,
         const RuleInput input)
         :
         CheckBox{ params,
@@ -247,7 +249,7 @@ namespace Themes_App
         }, [this]() {
             m_popup.toggleInput(m_clause, m_input);
         }, {
-            .propagation = ChoiceState::Stop,
+            .propagation = StatePropagation::Stop,
             .enabled = [this]() {
                 return m_clause != &ColorRule::andInputs
                     or m_popup.owner().readsAny(&ColorRule::inputs);

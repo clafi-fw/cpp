@@ -567,10 +567,19 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             to <code>step</code>. Each call to <code>setResult</code> refreshes both step actions,
             even when the new page has the same number of matches.</p>
 
-            <p>Call <code>control.bindEnabled(predicate)</code> to supply just the enabled state.
-            During construction, pass <code>Control::enabledWhen(predicate)</code>. Both take
-            <code>ChoiceState::Stop</code> as an optional second argument to skip later listeners
-            on that control. Neither changes the selection.</p>
+            <p>Call <code>control.bindEnabled(predicate)</code> to supply the enabled state.
+            During construction, pass <code>Control::enabledWhen(predicate)</code>. Both use
+            <code>StatePropagation::Continue</code> by default. Pass <code>StatePropagation::Stop</code>
+            as the second argument to skip later state listeners on the same control.</p>
+
+            <p><strong>Check boxes.</strong> Use <code>CheckBox</code> with <code>bindChoice</code>
+            when the application stores the value. A <code>StatefulCheckBox</code> stores its own
+            value and toggles it on each click. It starts unchecked unless you pass
+            <code>Checked::Yes</code>. Read the value with <code>checked()</code> and change it
+            with <code>setChecked()</code>.</p>
+
+            <p>Pass <code>leftAlignedChoicePadding(group)</code> to a check box or radio button
+            to remove horizontal padding and keep the list item's vertical padding.</p>
 
             <p><strong>Radio buttons.</strong> Call <code>button.bindChoice(selected, pick)</code> once.
             The first callback reads whether the choice is selected. The second applies it. Both take
@@ -581,21 +590,25 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             state and again on activation. The fifth argument controls propagation.</p>
 
             <p>On <code>ButtonBase</code>, <code>bindChoice(selected, pick, options)</code>
-            calls <code>pick</code> on each activation. It can take a <code>ClickEventBase&amp;</code>.
-            Set <code>ChoiceOptions::repeat</code> to <code>RepeatChoice::Skip</code> to skip
-            a selected choice. Set <code>refresh</code> to <code>ChoiceRefresh::Self</code> or
-            <code>ChoiceRefresh::Siblings</code> for automatic state updates. The default,
-            <code>ChoiceRefresh::Caller</code>, leaves refresh to the caller.</p>
+            calls <code>pick</code> on each activation. The callback can take a
+            <code>ClickEventBase&amp;</code>. Set <code>ChoiceBindingOptions::repeat</code> to
+            <code>RepeatChoice::Skip</code> to skip a selected choice.</p>
+
+            <p><code>ChoiceBindingOptions::refresh</code> controls which states the binding updates
+            after activation. The default, <code>ChoiceRefresh::Manual</code>, leaves updates to
+            the caller. <code>ChoiceRefresh::Self</code> refreshes the button.
+            <code>ChoiceRefresh::SelfAndSiblings</code> refreshes the button and every other
+            child of its parent.</p>
 
             <p>Set <code>enabled</code> to a predicate to check availability on state queries
-            and activation. Set <code>pickOnMouseContext</code> to accept a mouse context click
+            and activation. Set <code>pickOnContextClick</code> to accept a mouse context click
             as well. A keyboard context request leaves the choice alone.</p>
 
             <p><strong>Button state.</strong> Any <code>ButtonBase</code> can use
             <code>bindChoiceState(selected, enabled, propagation)</code> and handle activation
             separately. Only the selection test is required. A local state listener ends the
             query before it reaches the parent. By default, later listeners on the same button
-            still run. Pass <code>ChoiceState::Stop</code> to skip them too.</p>
+            still run. Pass <code>StatePropagation::Stop</code> to skip them too.</p>
             <p>After a model change, call <code>Control::invalidateStates({ &amp;first, &amp;second })</code>
             to refresh specific controls in order. Pass <code>AnimationMode::Off</code> as the
             second argument to apply their states immediately.</p>

@@ -61,8 +61,8 @@ namespace SeeDocs_App::Ui
         constexpr std::wstring_view k_pickTitle = L"Pick a folder of sources";
 
         // What a choice's state is read from, and what a click on it does.
-        using GetStateFunc = std::function<bool()>;
-        using ChooseFunc = std::function<void()>;
+        using ChoicePredicate = std::function<bool()>;
+        using ChoiceCallback = std::function<void()>;
 
         class SourceChangeEvent : public ::ClaFi::Event
         {
@@ -140,7 +140,7 @@ namespace SeeDocs_App::Ui
 
         // **The age is worked out when the page is built**, and after a rescan. It does not tick
         // while the page stands.
-        [[nodiscard]] Text scanText(const OpenProject& project)
+        [[nodiscard]] Text lastScanText(const OpenProject& project)
         {
             const ScanStamp scanned = Workspace::scanned(project);
             if (!scanned)
@@ -161,29 +161,29 @@ namespace SeeDocs_App::Ui
             return text;
         }
 
-        // The column a set of choices stands in, whose answers redraw each other.
-        [[nodiscard]] StackPanel& addChoiceSet(StackPanel& group)
+        // Keep the choices in one column so a click refreshes the group.
+        [[nodiscard]] StackPanel& addChoiceGroup(StackPanel& group)
         {
             return group.add<StackPanel>(Orientation::Vertical, Padding{ 0.0f });
         }
 
-        // A caption in the group's own column, and under it the set of choices it names, set in
-        // from it.
-        [[nodiscard]] StackPanel& addChoiceSet(StackPanel& group, const std::wstring_view caption)
+        // Indent the choices below their caption.
+        [[nodiscard]] StackPanel& addChoiceGroup(StackPanel& group, const std::wstring_view caption)
         {
             group.add<Label>(Text{ caption });
             return group.add<StackPanel>(Orientation::Vertical, Padding{ k_choiceIndent, 0.0f });
         }
 
-        void addChoice(StackPanel& set, const std::wstring_view caption, const std::wstring_view tooltip,
-            GetStateFunc isSelectedFunc, ChooseFunc selectFunc, GetStateFunc isEnabledFunc = {})
+        void addRadioChoice(StackPanel& group, const std::wstring_view caption,
+            const std::wstring_view tooltip, ChoicePredicate isSelected, ChoiceCallback onSelect,
+            ChoicePredicate isEnabled = {})
         {
-            set.add<RadioButton>(
+            group.add<RadioButton>(
                 caption,
                 TooltipText{ tooltip },
-                choicePadding(set),
+                leftAlignedChoicePadding(group),
                 HorizontalAlign::Left
-            ).bindChoice(isSelectedFunc, selectFunc, RepeatChoice::Skip, isEnabledFunc);
+            ).bindChoice(isSelected, onSelect, RepeatChoice::Skip, isEnabled);
         }
     }
 
@@ -234,92 +234,91 @@ namespace SeeDocs_App::Ui
             Orientation::Horizontal,
             Spacing{ k_rowSpacing }
         );
-        Label& scanLine = scanRow.add<Label>(
-            scanText(project),
+        Label& lastScanLabel = scanRow.add<Label>(
+            lastScanText(project),
             WordWrap::No,
             VerticalAlign::Center
         );
-        // What every change that reads the sources again ends with.
-        const ChooseFunc rescanned = [&project, &scanLine]() {
-            scanLine.setDisplayText(scanText(project), TextRefresh::Layout);
-            };
+        const auto refreshScanTime = [&project, &lastScanLabel]() {
+            lastScanLabel.setDisplayText(lastScanText(project), TextRefresh::Layout);
+        };
 
         scanRow.add<FlexSpacer>();
         scanRow.add<Button>(
             L"Rescan",
             VerticalAlign::Center,
             TooltipText{ L"Scan the source folders for changes" },
-            Button::OnClick{ [&workspace, &project, rescanned](ClickEvent&) {
+            Button::OnClick{ [&workspace, &project, refreshScanTime](ClickEvent&) {
                 workspace.rescan(project);
-                rescanned();
+                refreshScanTime();
             } }
         );
 
-        sources.connectEvent([rescanned](SourceChangeEvent&) {
-            rescanned();
+        sources.connectEvent([refreshScanTime](SourceChangeEvent&) {
+            refreshScanTime();
         });
 
 
-        StackPanel& scan = page.addGroup(L"Scan options");
-        StackPanel& readAs = addChoiceSet(scan, L"Read sources as");
-        addChoice(readAs, L"Any C++ and Delphi",
+        StackPanel& scanOptions = page.addGroup(L"Scan options");
+        StackPanel& scanModeChoices = addChoiceGroup(scanOptions, L"Read sources as");
+        addRadioChoice(scanModeChoices, L"Any C++ and Delphi",
             L"Anyone's C++ and Delphi files",
             [&project]() {
                 return project.project.mode == ScanMode::AnyCppAndDelphi;
             },
-            [&workspace, &project, rescanned]() {
+            [&workspace, &project, refreshScanTime]() {
                 workspace.setMode(project, ScanMode::AnyCppAndDelphi);
-                rescanned();
+                refreshScanTime();
             });
-        addChoice(readAs, L"ClaFi modules",
+        addRadioChoice(scanModeChoices, L"ClaFi modules",
             L"Module interfaces and implementation units that adhere ClaFi declaration routines",
             [&project]() {
                 return project.project.mode == ScanMode::ClaFiModules;
             },
-            [&workspace, &project, rescanned]() {
+            [&workspace, &project, refreshScanTime]() {
                 workspace.setMode(project, ScanMode::ClaFiModules);
-                rescanned();
+                refreshScanTime();
             });
-        StackPanel& hints = addChoiceSet(scan, L"Hints format");
-        addChoice(hints, L"Every recognizable comment",
+        StackPanel& hintChoices = addChoiceGroup(scanOptions, L"Hints format");
+        addRadioChoice(hintChoices, L"Every recognizable comment",
             L"Takes the whole comment above a declaration, however it is written, as its hint",
             [&project]() {
                 return project.project.hints.format == HintFormat::AnyComment;
             },
-            [&workspace, &project, rescanned]() {
+            [&workspace, &project, refreshScanTime]() {
                 HintRules rules = project.project.hints;
                 rules.format = HintFormat::AnyComment;
                 workspace.setHints(project, rules);
-                rescanned();
+                refreshScanTime();
             });
-        addChoice(hints, L"Only comments starting with ///",
+        addRadioChoice(hintChoices, L"Only comments starting with ///",
             L"Takes a comment as a hint only where it opens with three slashes",
             [&project]() {
                 return project.project.hints.format == HintFormat::TripleSlash;
             },
-            [&workspace, &project, rescanned]() {
+            [&workspace, &project, refreshScanTime]() {
                 HintRules rules = project.project.hints;
                 rules.format = HintFormat::TripleSlash;
                 workspace.setHints(project, rules);
-                rescanned();
+                refreshScanTime();
             });
-        hints.add<CheckBox>(
+        hintChoices.add<CheckBox>(
             L"Use SeeLinks syntax",
             seeLinksTooltip(),
-            choicePadding(hints),
+            leftAlignedChoicePadding(hintChoices),
             HorizontalAlign::Left
         ).bindChoice([&project]() {
             return project.project.hints.seeLinks;
-        }, [&workspace, &project, rescanned]() {
+        }, [&workspace, &project, refreshScanTime]() {
             HintRules rules = project.project.hints;
             rules.seeLinks = !rules.seeLinks;
             workspace.setHints(project, rules);
-            rescanned();
+            refreshScanTime();
         }, { .refresh = ChoiceRefresh::Self });
 
         StackPanel& edits = page.addGroup(L"Edit hints");
-        StackPanel& editChoices = addChoiceSet(edits);
-        addChoice(editChoices, L"Not allowed",
+        StackPanel& editChoices = addChoiceGroup(edits);
+        addRadioChoice(editChoices, L"Not allowed",
             L"Hints are read, and never written back",
             [&project]() {
                 return project.project.edits == HintEdits::None;
@@ -327,7 +326,7 @@ namespace SeeDocs_App::Ui
             [&workspace, &project]() {
                 workspace.setEdits(project, HintEdits::None);
             });
-        addChoice(editChoices, L"Directly to the source tree (no undo)",
+        addRadioChoice(editChoices, L"Directly to the source tree (no undo)",
             L"A hint edited on a page is written into its source file at once",
             [&project]() {
                 return project.project.writesHints();

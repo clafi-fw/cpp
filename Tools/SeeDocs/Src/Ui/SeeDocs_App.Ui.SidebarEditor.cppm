@@ -67,10 +67,10 @@ namespace SeeDocs_App::Ui
         // Adds the project's own node to the tree: its mark, its name, and the carry for its rows.
         [[nodiscard]] TreeNode& addRoot(std::wstring_view projectName);
         // Adds the kind set's caption and the set under it, set in from the caption.
-        [[nodiscard]] StackPanel& addKindSet();
+        [[nodiscard]] StackPanel& addKindRadioGroup();
         void connectDelete(Control&);
         void connectKinds();   // the kind set, each kind an answer of it, and the subgroup option
-        void addKind(SidebarKind, std::wstring_view caption);
+        void addKindRadioButton(SidebarKind, std::wstring_view caption);
         void addSubgroupOption();   // under the kinds, for an All the APIs item
         // Makes the rows under the node for the items, each knowing where it stands.
         void buildRows(const SidebarItems&, TreeNode& holder, const IndexPath& under);
@@ -116,11 +116,11 @@ namespace SeeDocs_App::Ui
         ) };
         TreeView& m_tree{ m_treeBox.createBody<TreeView>(Padding{ k_treePadding }) };
         TreeNode& m_root;   // the project's own node, which the items stand under
-        StackPanel& m_kinds{ createBody<StackPanel>(
+        StackPanel& m_kindSection{ createBody<StackPanel>(
             Orientation::Vertical,
             Padding{ k_kindsPadding, 0.0f }
         ) };
-        StackPanel& m_kindSet{ addKindSet() };
+        StackPanel& m_kindRadioGroup{ addKindRadioGroup() };
         StackPanel* m_subgroupOption{ nullptr };   // shown for an All the APIs item
     };
 

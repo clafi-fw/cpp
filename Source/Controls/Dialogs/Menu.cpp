@@ -41,7 +41,7 @@ namespace ClaFi::Controls
         else
             item.setShowSelectionOnSurface(ShowSelectionOnSurface::Yes);
         item.bindChoiceState([]() { return true; }, {},
-            indicator ? ChoiceState::Stop : ChoiceState::Propagate);
+            indicator ? StatePropagation::Stop : StatePropagation::Continue);
         if (indicator)
             focusOnShow(item);
         else

@@ -48,7 +48,7 @@ namespace ClaFi::PathArt::Controls
                 event.stopPropagation();
                 pick();
                 root.invalidate();
-            }, { .pickOnMouseContext = true });
+            }, { .pickOnContextClick = true });
         }
 
         Button& addChoiceButton(SingleSelectionStackView& row, const std::wstring_view caption, const bool illustrated)

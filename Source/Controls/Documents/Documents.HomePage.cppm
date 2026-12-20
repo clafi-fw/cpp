@@ -257,7 +257,7 @@ namespace ClaFi::Documents
         // A folder the platform could not name is nowhere to make a file.
         m_newButton.bindEnabled([this]() {
             return m_storageTiles || storageFolder().canWrite();
-        }, ChoiceState::Stop);
+        }, StatePropagation::Stop);
         m_newFolderButton.setVisible(!m_storageTiles);
         m_cutButton.setVisible(!m_storageTiles);
         m_copyButton.setVisible(!m_storageTiles);
@@ -276,7 +276,7 @@ namespace ClaFi::Documents
         });
         m_newFolderButton.bindEnabled([this]() {
             return !m_storageTiles && storageFolder().canWrite();
-        }, ChoiceState::Stop);
+        }, StatePropagation::Stop);
         m_newFolderButton.onGetShortcut(reportShortcut(k_newFolderShortcut));
         m_newFolderButton.onClick(this, &DocumentsHomePageBase::createNewFolder);
         m_handoffTimer.onTick(this, &DocumentsHomePageBase::handOffDrag);
@@ -289,10 +289,10 @@ namespace ClaFi::Documents
             const DocumentsFolder* storage = folderToExplore();
             return storage && storage->available()
                 && std::filesystem::is_directory(storage->directory(), errorCode);
-        }, ChoiceState::Stop);
+        }, StatePropagation::Stop);
         m_propertiesButton.bindEnabled([this]() {
             return availableTile() != nullptr;
-        }, ChoiceState::Stop);
+        }, StatePropagation::Stop);
         m_propertiesButton.onClick(this, &DocumentsHomePageBase::showProperties);
     }
 

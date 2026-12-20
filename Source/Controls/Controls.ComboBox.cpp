@@ -296,7 +296,7 @@ namespace ClaFi::Controls
                     option.invalidateState();
                 }
             }, {
-                .propagation = ChoiceState::Stop,
+                .propagation = StatePropagation::Stop,
                 .enabled = [this, &menu]() {
                     return menu.popupTarget() && m_box.readOnly() == ReadOnly::No;
                 }

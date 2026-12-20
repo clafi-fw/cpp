@@ -586,10 +586,10 @@ namespace ClaFi
     // Below: the vocabulary the controls under Controls/Base take as construction properties.
     // It lives here so that using Button costs no import of the base it is built on.
 
-    // Stop skips the remaining state listeners on this control.
-    export enum class ChoiceState
+    // Whether later GetStateEvent listeners run. See Controls-Base#statepropagation
+    export enum class StatePropagation
     {
-        Propagate,
+        Continue,
         Stop
     };
 
@@ -600,20 +600,21 @@ namespace ClaFi
         Pick
     };
 
-    // Which controls the binding asks for state after a choice.
+    // Which states to refresh after activation. See Controls-Base#choicerefresh
     export enum class ChoiceRefresh
     {
-        Caller,
+        Manual,
         Self,
-        Siblings
+        SelfAndSiblings
     };
 
-    export struct ChoiceOptions
+    // Options for ButtonBase::bindChoice. See Controls-Base#choicebindingoptions
+    export struct ChoiceBindingOptions
     {
         RepeatChoice repeat{ RepeatChoice::Pick };
-        ChoiceRefresh refresh{ ChoiceRefresh::Caller };
-        ChoiceState propagation{ ChoiceState::Propagate };
-        bool pickOnMouseContext{ false };
+        ChoiceRefresh refresh{ ChoiceRefresh::Manual };
+        StatePropagation propagation{ StatePropagation::Continue };
+        bool pickOnContextClick{ false };
         std::function<bool()> enabled{};
     };
 

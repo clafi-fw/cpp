@@ -443,14 +443,14 @@ namespace Themes_App
                     || stated->metrics != defaults->metrics
                 : !stated->rules.empty() || !stated->ruleExclusions.empty()
                     || !stated->metrics.empty());
-        }, ChoiceState::Stop);
+        }, StatePropagation::Stop);
         m_addChildButton.onClick([this](ClickEvent&) {
             if (m_binding.onAddChild)
                 m_binding.onAddChild();
         });
         m_deleteStyleButton.bindEnabled([this]() {
             return static_cast<bool>(m_binding.onDeleteStyle);
-        }, ChoiceState::Stop);
+        }, StatePropagation::Stop);
         m_deleteStyleButton.onClick([this](ClickEvent&) {
             if (m_binding.onDeleteStyle)
             {

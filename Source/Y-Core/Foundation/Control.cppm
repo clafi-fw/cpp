@@ -843,9 +843,10 @@ namespace ClaFi
         [[nodiscard]] virtual float editFactor() const { return 0.0f; }
         //
         template<typename Predicate>
-        [[nodiscard]] static auto enabledWhen(Predicate enabled, ChoiceState propagation = ChoiceState::Propagate);
+        [[nodiscard]] static auto enabledWhen(Predicate enabled,
+            StatePropagation propagation = StatePropagation::Continue);
         template<typename Predicate>
-        void bindEnabled(Predicate enabled, ChoiceState propagation = ChoiceState::Propagate);
+        void bindEnabled(Predicate enabled, StatePropagation propagation = StatePropagation::Continue);
         void invalidateState(AnimationMode = AnimationMode::On);
         static void invalidateStates(std::span<Control* const>, AnimationMode = AnimationMode::On);
         static void invalidateStates(std::initializer_list<Control*>, AnimationMode = AnimationMode::On);
@@ -1678,17 +1679,17 @@ namespace ClaFi
     };
 
     template<typename Predicate>
-    auto Control::enabledWhen(Predicate enabled, const ChoiceState propagation)
+    auto Control::enabledWhen(Predicate enabled, const StatePropagation propagation)
     {
         return OnEvent{ [enabled = std::move(enabled), propagation](GetStateEvent& event) {
             event.state.enabled = enabled();
-            if (propagation == ChoiceState::Stop)
+            if (propagation == StatePropagation::Stop)
                 event.stopPropagation();
         } };
     }
 
     template<typename Predicate>
-    void Control::bindEnabled(Predicate enabled, const ChoiceState propagation)
+    void Control::bindEnabled(Predicate enabled, const StatePropagation propagation)
     {
         enabledWhen(std::move(enabled), propagation).connectTo(*this);
     }
