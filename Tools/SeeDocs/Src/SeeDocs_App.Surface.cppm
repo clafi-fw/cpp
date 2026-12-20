@@ -202,6 +202,8 @@ namespace SeeDocs_App
         std::wstring returnType;
         std::wstring parameters;           // between the brackets, as spelled
         std::wstring templateParameters;   // what stands between the template head's brackets
+        std::size_t parameterCount{};
+        bool isConst{};
         bool isStatic{ false };
         bool isVirtual{ false };
         bool isDeleted{ false };
@@ -576,6 +578,16 @@ namespace SeeDocs_App
 
     // Whether a base spelled inside a type is one of the type's own template parameters.
     export [[nodiscard]] bool isTemplateParameter(const Type&, std::wstring_view spelled);
+
+    export struct CppNesting
+    {
+        std::size_t brackets{};
+        std::size_t angles{};
+        bool inDefault{};
+
+        [[nodiscard]] bool outside() const { return brackets == 0 && angles == 0; }
+        void take(std::wstring_view line, std::size_t index);
+    };
     // The text cut at its top-level commas, each piece trimmed - a macro's or template's arguments.
     export [[nodiscard]] Names splitArguments(std::wstring_view text);
     export [[nodiscard]] std::wstring_view withoutDefault(std::wstring_view parameter);

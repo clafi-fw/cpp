@@ -14,19 +14,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_categoryName = L"New category";
         constexpr std::wstring_view k_contentName = L"New page";
         constexpr std::wstring_view k_apisName = L"All the APIs";
-        constexpr std::wstring_view k_unsafeRefusal =
-            L"A name cannot hold any of / \\ : * ? \" < > |.";
-
-        // The device names Windows keeps, which no file takes, with an extension after them or not.
-        constexpr std::array<std::wstring_view, 30> k_deviceNames{
-            L"con", L"prn", L"aux", L"nul",
-            L"com0", L"com1", L"com2", L"com3", L"com4",
-            L"com5", L"com6", L"com7", L"com8", L"com9",
-            L"com\u00B9", L"com\u00B2", L"com\u00B3",
-            L"lpt0", L"lpt1", L"lpt2", L"lpt3", L"lpt4",
-            L"lpt5", L"lpt6", L"lpt7", L"lpt8", L"lpt9",
-            L"lpt\u00B9", L"lpt\u00B2", L"lpt\u00B3"
-        };
 
         [[nodiscard]] std::wstring folded(const std::wstring_view name)
         {
@@ -180,17 +167,10 @@ namespace SeeDocs_App
     std::wstring refusalOf(const std::wstring_view name, const SidebarItems& siblings,
         const SidebarItem* self)
     {
-        if (name.empty())
-            return L"The name is empty.";
-        if (ClaFi::hasForbiddenFilenameCharacter(name))
-            return std::wstring{ k_unsafeRefusal };
-        if (ClaFi::hasControlCharacter(name))
-            return L"A name cannot hold a tab or another control character.";
-        if (name.back() == L'.' || name.back() == L' ')
-            return L"A name cannot end in a dot or a space.";
-        const std::wstring_view stem = name.substr(0, name.find(L'.'));
-        if (std::ranges::find(k_deviceNames, folded(stem)) != k_deviceNames.end())
-            return std::format(L"Windows keeps the name {} for a device.", stem);
+        if (std::wstring reason = ClaFi::portableFilenameRefusal(name); !reason.empty())
+        {
+            return reason;
+        }
         const std::wstring foldedName = folded(name);
         for (const SidebarItem& sibling : siblings)
         {

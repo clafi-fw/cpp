@@ -402,34 +402,16 @@ namespace ClaFi::PathArt
             return next() < 0.5f ? 1.0f : -1.0f;
         }
 
-        // **Each edge marks the rows whose middle latitude it spans**, half open so a point two
-        // edges share counts once, and a row's crossings, sorted, bound the land between each
-        // pair. A sea inside the land, its outline the other way round, stays sea.
         LandGrid::LandGrid(const std::span<const std::span<const FloatPoint>> inhabited)
         {
-            std::vector<std::vector<float>> crossings(static_cast<std::size_t>(k_rows));
-            for (const std::span<const FloatPoint> outline : inhabited)
-                MapGrid::addCrossings(crossings, outline, k_north, k_texelDegrees);
             m_bits.assign(static_cast<std::size_t>(k_rows) * (k_columns / 64), 0);
-            for (int row = 0; row != k_rows; ++row)
-            {
-                std::vector<float>& rowCrossings = crossings[static_cast<std::size_t>(row)];
-                std::ranges::sort(rowCrossings);
-                for (std::size_t i = 0; i + 1 < rowCrossings.size(); i += 2)
-                {
-                    const int firstColumn = static_cast<int>(
-                        std::ceil((rowCrossings[i] + 180.0f) / k_texelDegrees - 0.5f));
-                    const int lastColumn = static_cast<int>(
-                        std::floor((rowCrossings[i + 1] + 180.0f) / k_texelDegrees - 0.5f));
-                    for (int column = firstColumn; column <= lastColumn; ++column)
+            MapGrid::visitLandSpans(inhabited, k_rows, k_columns, k_north, k_texelDegrees,
+                [&](std::size_t start, std::size_t count) {
+                    for (std::size_t bit = start; bit < start + count; ++bit)
                     {
-                        const auto wrapped = static_cast<std::size_t>(
-                            wrappedIndex(column, k_columns));
-                        const std::size_t bit = static_cast<std::size_t>(row) * k_columns + wrapped;
                         m_bits[bit / 64] |= std::uint64_t{ 1 } << (bit % 64);
                     }
-                }
-            }
+                });
         }
 
         bool LandGrid::holds(const int row, const int column) const

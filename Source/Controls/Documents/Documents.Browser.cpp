@@ -181,7 +181,7 @@ namespace ClaFi::Documents
             addModifiedProperty(page, file, L"Modified");
         }
 
-        PromptBox& addStorageField(Panel& panel, const std::wstring_view value)
+        SingleLinePrompt& addStorageField(Panel& panel, const std::wstring_view value)
         {
             return panel.createBody<SingleLinePrompt>(
                 Elements::Section,
@@ -252,10 +252,10 @@ namespace ClaFi::Documents
             std::wstring m_acceptedName{};
             bool m_useFolderName;
             Panel& m_nameField;
-            PromptBox& m_name;
+            SingleLinePrompt& m_name;
             Panel& m_locationField;
             Panel& m_locationRow;
-            PromptBox& m_location;
+            SingleLinePrompt& m_location;
             CheckBox& m_readOnly;
             bool m_userReadOnly;
             bool m_requiresReadOnly{};
@@ -457,10 +457,8 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view text = m_location.text().plainText();
-            if (!SingleLinePrompt::accepts(text))
+            if (!m_location.checkValue(text, L"Enter a single folder location."))
             {
-                m_location.setRefusal(L"Enter a single folder location.");
-                m_location.showRefusal();
                 return;
             }
             std::filesystem::path path{ text };
@@ -472,10 +470,8 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view name = m_name.text().plainText();
-            if (!m_useFolderName && !SingleLinePrompt::accepts(name))
+            if (!m_useFolderName && !m_name.checkValue(name, L"Enter a name on one line."))
             {
-                m_name.setRefusal(L"Enter a name on one line.");
-                m_name.showRefusal();
                 return;
             }
             if (!m_useFolderName)
@@ -2399,22 +2395,28 @@ namespace ClaFi::Documents
             }
             PromptDialog prompt{ create, L"New folder", L"New folder" };
             prompt.onAccept([&](AcceptEditEvent& event) {
-                const Path target = selected->fileOf(event.text.plainText());
-                std::error_code error;
-                if (target.empty() || !writableFolder(selected->directory(), error))
+                const std::wstring& name = event.text.plainText();
+                if (const std::wstring refusal = portableFilenameRefusal(name); !refusal.empty())
                 {
-                    event.refuse(L"Choose a writable folder and enter a folder name.");
+                    event.refuse(refusal);
                     return;
                 }
-                selected->needDirectory();
-                if (!std::filesystem::create_directory(target, error))
+                std::error_code error;
+                if (!writableFolder(selected->directory(), error))
                 {
-                    event.refuse(error ? operationError(L"Could not create the folder.", error)
+                    event.refuse(error ? operationError(L"Could not check the folder.", error)
+                        : L"Choose a writable folder.");
+                    return;
+                }
+                if (!selected->createFolder(name, error))
+                {
+                    event.refuse(error && error != std::errc::file_exists
+                        ? operationError(L"Could not create the folder.", error)
                         : L"An item with that name already exists.");
                     return;
                 }
                 selected->refresh();
-                PageData* child = findPageData(documentPath(*selected, target.filename().wstring()));
+                PageData* child = findPageData(documentPath(*selected, name));
                 selected = &storageFolder(*child);
                 tree.follow(child);
             });
@@ -2623,9 +2625,12 @@ namespace ClaFi::Documents
         FilePaths targets;
         if (!items.empty())
         {
-            if (!std::filesystem::exists(directory, error) && !error)
+            destination->needDirectory(error);
+            if (error)
             {
-                destination->needDirectory();
+                report(directory, error);
+                ContextMessage::show(*this, std::move(failures));
+                return completed;
             }
             runTransfer(owner, items, move);
             for (const TransferItem& item : items)

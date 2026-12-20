@@ -219,6 +219,32 @@ namespace ClaFi::Controls
         return value.find_first_of(L"\r\n\0", 0, 3) == value.npos;
     }
 
+    bool SingleLinePrompt::checkValue(const std::wstring_view value, const std::wstring_view refusal)
+    {
+        if (accepts(value))
+        {
+            return true;
+        }
+        refuseMultiline(refusal);
+        return false;
+    }
+
+    bool SingleLinePrompt::replaceValue(const std::wstring_view value)
+    {
+        if (!checkValue(value))
+        {
+            return false;
+        }
+        replaceAllText(value);
+        return true;
+    }
+
+    void SingleLinePrompt::refuseMultiline(const std::wstring_view refusal)
+    {
+        setRefusal(refusal.empty() ? L"Enter the value on one line." : refusal);
+        showRefusal();
+    }
+
     void SingleLinePrompt::charPress(CharPressEvent& event)
     {
         if (event.character() != Keys::Return && event.character() != L'\n' && event.character() != 0)
@@ -229,13 +255,7 @@ namespace ClaFi::Controls
 
     bool SingleLinePrompt::acceptPaste(const Text& value)
     {
-        if (accepts(value.plainText()))
-        {
-            return true;
-        }
-        setRefusal(L"Enter the value on one line.");
-        showRefusal();
-        return false;
+        return checkValue(value.plainText());
     }
 
     void SuggestionPrompt::dropSuggestions()
@@ -301,7 +321,9 @@ namespace ClaFi::Controls
         if (readOnly() == ReadOnly::Yes)
             return;
         if (const auto value = suggestionValue(line))
-            replaceAllText(*value);
+        {
+            replaceValue(*value);
+        }
     }
 
     // InPlaceEditRoot

@@ -296,11 +296,11 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring stem{ event.text.plainText() };
-            folder().checkNameShape(event, stem);
+            DocumentsFolder& selected = *storages[*destination];
+            selected.checkNameShape(event, stem);
             if (event.refused())
                 return;
 
-            DocumentsFolder& selected = *storages[*destination];
             const std::filesystem::path path = selected.fileOf(selected.fileNameOf(stem));
             std::error_code errorCode;
             if (!selected.canWriteFile(path, errorCode))

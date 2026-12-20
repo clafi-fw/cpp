@@ -13,25 +13,6 @@ namespace ClaFi::Syntax
             return set.find(value) != std::wstring_view::npos;
         }
 
-        // The rest of a block comment left open by the line before, or the whole line where the
-        // close is not on it either.
-        void continueBlockComment(Scan& scan)
-        {
-            const CommentRule& rule = scan.language.comments[scan.state.aux];
-            const std::size_t close = scan.line.find(rule.close, scan.index);
-            if (close == std::wstring_view::npos)
-            {
-                scan.emit(scan.index, scan.line.size(), TokenKind::Comment);
-                scan.index = scan.line.size();
-                return;
-            }
-            const std::size_t end = close + rule.close.size();
-            scan.emit(scan.index, end, TokenKind::Comment);
-            scan.index = end;
-            scan.state.mode = Mode::Normal;
-            scan.state.aux = 0;
-        }
-
         [[nodiscard]] bool takeComment(Scan& scan)
         {
             const std::span<const CommentRule> rules = scan.language.comments;
@@ -48,21 +29,10 @@ namespace ClaFi::Syntax
                     return true;
                 }
 
-                // Searched past the opener, so an opener whose tail spells the closer - /*/ - is
-                // still open.
-                const std::size_t close = scan.line.find(rule.close, scan.index + rule.open.size());
-                if (close == std::wstring_view::npos)
-                {
-                    scan.emit(scan.index, scan.line.size(), TokenKind::Comment);
-                    scan.index = scan.line.size();
-                    scan.state.mode = Mode::BlockComment;
-                    scan.state.aux = static_cast<std::uint8_t>(i);
-                    return true;
-                }
-
-                const std::size_t end = close + rule.close.size();
-                scan.emit(scan.index, end, TokenKind::Comment);
-                scan.index = end;
+                const std::size_t start = scan.index;
+                scan.index += rule.open.size();
+                scan.takeToCloser(start, rule.close, TokenKind::Comment,
+                    { Mode::BlockComment, static_cast<std::uint8_t>(i) });
                 return true;
             }
             return false;
@@ -192,11 +162,8 @@ namespace ClaFi::Syntax
         Scan scan{ language, line, strings, appending ? &currentLine : tokens, 0, state };
         while (scan.index < line.size())
         {
-            if (scan.state.mode == Mode::BlockComment)
-            {
-                continueBlockComment(scan);
+            if (scan.continueBlockComment())
                 continue;
-            }
             if (scan.state.mode >= Mode::FirstLanguageMode)
             {
                 if (!takeByHook(scan))
@@ -212,9 +179,7 @@ namespace ClaFi::Syntax
             }
             if (takeByHook(scan))
                 continue;
-            if (takeComment(scan))
-                continue;
-            if (takeString(scan))
+            if (scan.takeCommentOrString())
                 continue;
             if (language.numbers && startsNumber(scan))
             {
@@ -238,6 +203,11 @@ namespace ClaFi::Syntax
                 continue;
             }
             ++scan.index;
+        }
+        if (state.mode != Mode::Normal && scan.tokens && !scan.tokens->empty())
+        {
+            Token& first = scan.tokens->front();
+            first.carriedMode = first.range.start == 0;
         }
         if (appending)
             tokens->insert(tokens->end(), currentLine.begin(), currentLine.end());
@@ -446,5 +416,30 @@ namespace ClaFi::Syntax
         }
         emit(runStart, at, TokenKind::String);
         index = at;
+    }
+
+    void Scan::takeToCloser(const std::size_t start, const std::wstring_view closer,
+        const TokenKind kind, const LineState continuation)
+    {
+        const std::size_t close = line.find(closer, index);
+        const bool closed = close != std::wstring_view::npos;
+        index = closed ? close + closer.size() : line.size();
+        emit(start, index, kind);
+        state = closed ? LineState{} : continuation;
+    }
+
+    bool Scan::continueBlockComment()
+    {
+        if (state.mode != Mode::BlockComment)
+        {
+            return false;
+        }
+        takeToCloser(index, language.comments[state.aux].close, TokenKind::Comment, state);
+        return true;
+    }
+
+    bool Scan::takeCommentOrString()
+    {
+        return takeComment(*this) || takeString(*this);
     }
 }

@@ -1420,6 +1420,12 @@ blueprint, which is useful when one row requires something the blueprint does no
 <p>A custom row overriding <code>paintCell</code> can call <code>cellTextBounds(column, innerRect)</code>
 to get the text area after cell padding and tree indentation.</p>
 
+<p>To draw a mark over part of the text, set <code>TextRangeGeometry::range</code> to the
+plain-text range. Call <code>paintCellText(event, textBounds, column, text, &amp;geometry)</code>
+with the text area from <code>cellTextBounds</code>. Draw the mark over each rectangle in
+<code>geometry.rects</code>. The rectangles use the cell's drawing coordinates and are clipped
+to the text area. The layout used for painting supplies them for both moving and cached text.</p>
+
 <p>Without a blueprint, two grid events determine which cells exist and what text they
 contain:</p>
 

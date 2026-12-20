@@ -68,25 +68,27 @@ namespace MillScene_App
         };
     }
 
-    PathArt::Scene* sceneNamed(const std::wstring& name, PathArt::MillScene& mill,
-        PathArt::SceneList& others)
+    PathArt::SceneList launchScenes()
     {
-        if (mill.name() == name)
-            return &mill;
-        for (const std::unique_ptr<PathArt::Scene>& scene : others)
+        PathArt::SceneList scenes = PathArt::createScenes();
+        scenes.insert(scenes.begin(), std::make_unique<PathArt::MillScene>());
+        return scenes;
+    }
+
+    std::optional<std::size_t> sceneIndexNamed(const PathArt::SceneList& scenes, std::wstring_view name)
+    {
+        for (std::size_t index = 0; index != scenes.size(); ++index)
         {
-            if (scene->name() == name)
-                return scene.get();
+            if (scenes[index]->name() == name)
+                return index;
         }
-        return nullptr;
+        return std::nullopt;
     }
 
     std::optional<LaunchOptions> launchOptionsOf(const CommandLine& commandLine,
-        std::wstring& error)
+        std::wstring_view savedScene, std::wstring& error)
     {
         LaunchOptions options{};
-        if (const std::optional<std::wstring_view> scene = commandLine.value(L"--scene"))
-            options.scene = *scene;
         if (const std::optional<std::wstring_view> theme = commandLine.value(L"--theme"))
             options.theme = *theme;
 
@@ -101,22 +103,21 @@ namespace MillScene_App
             options.at = *seconds;
         }
 
-        if (!options.scene.empty() || !options.theme.empty())
+        options.scenes = launchScenes();
+        // A stale saved pick falls back to the mill. An explicit unknown name is an error.
+        const std::optional<std::wstring_view> requested = commandLine.value(L"--scene");
+        const std::optional<std::size_t> index = sceneIndexNamed(options.scenes, requested.value_or(savedScene));
+        if (requested && !index)
         {
-            PathArt::MillScene mill{};
-            PathArt::SceneList others{ PathArt::createScenes() };
-            PathArt::Scene* scene = options.scene.empty() ? &mill : sceneNamed(options.scene, mill, others);
-            if (!scene)
-            {
-                error = L"no scene is offered under " + options.scene;
-                return std::nullopt;
-            }
-            if (!options.theme.empty() && !PathArt::Themes::themeNamed(options.theme)
-                && !scene->wearLocalTheme(options.theme))
-            {
-                error = L"no theme is offered under " + options.theme;
-                return std::nullopt;
-            }
+            error = L"no scene is offered under " + std::wstring{ *requested };
+            return std::nullopt;
+        }
+        options.sceneIndex = index.value_or(0);
+        if (!options.theme.empty() && !PathArt::Themes::themeNamed(options.theme)
+            && !options.scenes[options.sceneIndex]->wearLocalTheme(options.theme))
+        {
+            error = L"no theme is offered under " + options.theme;
+            return std::nullopt;
         }
         return options;
     }

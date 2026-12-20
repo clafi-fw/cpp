@@ -18,7 +18,6 @@ import ClaFi.App.Settings;
 import ClaFi.PathArt.Controls.SceneOptions;
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.PathArt.Scenes;
-import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.ThemeBlend;
@@ -122,7 +121,7 @@ namespace MillScene_App
     export class MillSceneForm : public Panel
     {
     public:
-        MillSceneForm(const CreateParams& params, const LaunchOptions& launch);
+        MillSceneForm(const CreateParams& params, LaunchOptions&& launch);
     private:
         // Draw time and frame rate over the span the chart shows
         struct WindowReadings
@@ -182,7 +181,6 @@ namespace MillScene_App
         // previewing the scene it rests on. Where `closesOnDoubleClick`, a double click on a
         // tile closes the menu the tiles stand in.
         void buildSceneLanes(StackPanel& column, SingleSelectionStackView*&, bool closesOnDoubleClick);
-        void restoreScene();
         void storeScene();
         void restoreSceneTheme();
         void storeSceneTheme();
@@ -211,17 +209,16 @@ namespace MillScene_App
         void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
 
     private:
-        // What the command line asked the form to open on; empty leaves the stored pick.
-        LaunchOptions m_launch{};
+        LaunchOptions m_launch;
         DialogTitle& m_titleBar{ createTopBar<DialogTitle>(
             appContext().appName())
         };
 
-        std::size_t m_pickedScene{ 0 }; // the scene the user chose
+        std::size_t m_pickedScene{ m_launch.sceneIndex }; // the scene the user chose
         // The scene to show: the picked one, or the one the pointer rests on in the picker.
-        std::size_t m_sceneToShow{ 0 };
+        std::size_t m_sceneToShow{ m_pickedScene };
         // The scene the frames draw; it takes up m_sceneToShow on the next full paint.
-        std::size_t m_shownScene{ 0 };
+        std::size_t m_shownScene{ m_pickedScene };
         PathArt::SceneReadoutColors m_readoutColors{}; // the shown scene's
         // The theme the user chose, which is not the theme the scene wears while the pointer
         // walks the picker - see previewSceneTheme.
@@ -241,8 +238,6 @@ namespace MillScene_App
         // When the readings last went to stderr. See traceMetrics.
         Diagnostic::TimePoint m_prevTrace{ Diagnostic::Clock::now() };
 
-        PathArt::MillScene m_millScene{};
-        PathArt::SceneList m_scenes{ PathArt::createScenes() };
         Diagnostic::FpsBenchmark m_benchmark{};
 
         // The time the scene is drawn at.
@@ -350,14 +345,15 @@ namespace MillScene_App
         }
 
         std::wstring error{};
-        const std::optional<LaunchOptions> options = launchOptionsOf(commandLine, error);
+        const std::wstring savedScene = (this->config() / k_sceneNodeName).template get<std::wstring>();
+        std::optional<LaunchOptions> options = launchOptionsOf(commandLine, savedScene, error);
         if (!options)
         {
             return reportCommandLineMisuse(commandLine, error);
         }
 
         const std::unique_ptr<Form<MillSceneForm>> form =
-            this->template createMainForm<MillSceneForm>(*options);
+            this->template createMainForm<MillSceneForm>(std::move(*options));
         return form->execute();
     }
 
@@ -737,14 +733,12 @@ void MillSceneForm::advanceCycleTime()
 
 PathArt::Scene& MillSceneForm::sceneAt(const std::size_t index)
 {
-    if (index == 0)
-        return m_millScene;
-    return *m_scenes[index - 1];
+        return *m_launch.scenes[index];
 }
 
 std::size_t MillSceneForm::sceneCount() const
 {
-    return m_scenes.size() + 1;
+        return m_launch.scenes.size();
 }
 
 // A different scene is a different load, so the readings start again.
@@ -977,25 +971,6 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
         }
     }
     lanes.syncCurrentItem(ScrollIntoView::Yes);
-}
-
-void MillSceneForm::restoreScene()
-{
-    // **A name on the command line wins over the kept pick**, and is not kept itself: the launch
-    // is a look at a scene, not a change to where the showcase opens next.
-    std::wstring name = (appContext().config() / k_sceneNodeName).get<std::wstring>();
-    if (!m_launch.scene.empty())
-        name = m_launch.scene;
-    for (std::size_t index = 0; index != sceneCount(); ++index)
-    {
-        if (sceneAt(index).name() == name)
-        {
-            m_pickedScene = index;
-            m_sceneToShow = index;
-            m_shownScene = index;
-            return;
-        }
-    }
 }
 
 void MillSceneForm::storeScene()

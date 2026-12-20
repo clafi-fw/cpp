@@ -318,6 +318,8 @@ namespace ClaFi::Syntax
         public:
             PascalReader(std::wstring_view text, const PascalWords&);
             [[nodiscard]] Declarations read();
+            [[nodiscard]] PascalParameterGroups parameterGroups();
+            [[nodiscard]] PascalParameterGroups signatureGroups(std::size_t* bracket);
         private:
             [[nodiscard]] bool atEnd() const { return m_at >= m_words.size(); }
             [[nodiscard]] const PascalWord& current() const { return m_words[m_at]; }
@@ -340,7 +342,7 @@ namespace ClaFi::Syntax
             // At a header's first word. A header-only routine, an interface part's, declares
             // nothing of its own.
             void readRoutine(std::size_t depth, bool headerOnly);
-            void readParameters(std::size_t depth);
+            void skipAttributes();
             void readConstSection(std::size_t depth);
             void readVarSection(std::size_t depth);
             void readTypeSection();
@@ -390,6 +392,98 @@ namespace ClaFi::Syntax
         {
             readTopLevel();
             return std::move(m_out);
+        }
+
+        PascalParameterGroups PascalReader::parameterGroups()
+        {
+            PascalParameterGroups groups;
+            while (!atEnd() && !currentIsMark(L")") && !currentIsMark(L"]"))
+            {
+                PascalParameterGroup group;
+                group.range.start = current().start;
+                skipAttributes();
+                if (atEnd())
+                {
+                    break;
+                }
+                if (isListedNoCase(k_pascalParameterModifiers, current().text))
+                {
+                    group.modifier = { current().start, current().text.size() };
+                    ++m_at;
+                }
+                else if (endsSection())
+                {
+                    break;
+                }
+                for (const std::size_t index : readNames())
+                {
+                    const PascalWord& name = m_words[index];
+                    group.names.push_back({ name.start, name.text.size() });
+                }
+                if (currentIsMark(L":"))
+                {
+                    const std::size_t first = ++m_at;
+                    skipType();
+                    if (m_at > first)
+                    {
+                        group.type.start = m_words[first].start;
+                        group.type.length = takenEnd() - group.type.start;
+                    }
+                }
+                if (currentIsMark(L"="))
+                {
+                    ++m_at;
+                    skipValue();
+                }
+                if (!group.names.empty())
+                {
+                    const std::size_t end = atEnd() ? m_text.size() : current().start;
+                    group.range.length = end - group.range.start;
+                    groups.push_back(std::move(group));
+                }
+                if (currentIsMark(L";"))
+                {
+                    ++m_at;
+                }
+                else if (atEnd() || currentIsMark(L")") || currentIsMark(L"]") || endsSection())
+                {
+                    break;
+                }
+                else
+                {
+                    ++m_at;
+                }
+            }
+            if (currentIsMark(L")") || currentIsMark(L"]"))
+            {
+                ++m_at;
+            }
+            return groups;
+        }
+
+        PascalParameterGroups PascalReader::signatureGroups(std::size_t* bracket)
+        {
+            const std::size_t first = m_at;
+            skipAttributes();
+            // The whole input may be the bracketed list of an indexed property.
+            if (atEnd())
+            {
+                m_at = first;
+            }
+            while (!atEnd() && !currentIsMark(L"(") && !currentIsMark(L"["))
+            {
+                ++m_at;
+            }
+            if (bracket)
+            {
+                *bracket = atEnd() ? m_text.size() : current().start;
+            }
+            if (atEnd())
+            {
+                return {};
+            }
+            ++m_at;
+            return parameterGroups();
         }
 
         bool PascalReader::currentSpells(const std::wstring_view lower) const
@@ -561,7 +655,22 @@ namespace ClaFi::Syntax
 
             const std::size_t firstLocal = m_out.size();
             if (currentIsMark(L"("))
-                readParameters(depth + 1);
+            {
+                ++m_at;
+                for (const PascalParameterGroup& group : parameterGroups())
+                {
+                    std::wstring_view type = group.type.viewOf(m_text);
+                    if (endOfName(type, 0, Languages::Pascal) != type.size())
+                    {
+                        type = {};
+                    }
+                    for (const TextRange name : group.names)
+                    {
+                        declare(name.viewOf(m_text), CompletionKind::Variable,
+                            foldWhitespace(group.range.viewOf(m_text)), type, depth + 1);
+                    }
+                }
+            }
             std::wstring resultSpelled = L"Result";
             std::wstring_view resultType;
             if (function && currentIsMark(L":"))
@@ -630,51 +739,25 @@ namespace ClaFi::Syntax
             closeScope(firstLocal, depth + 1, headerStart);
         }
 
-        void PascalReader::readParameters(const std::size_t depth)
+        void PascalReader::skipAttributes()
         {
-            ++m_at;
-            while (!atEnd() && !currentIsMark(L")"))
+            while (currentIsMark(L"["))
             {
-                const std::size_t from = m_at;
-                if (currentIsMark(L"["))
-                {
-                    while (!atEnd() && !currentIsMark(L"]"))
-                        ++m_at;
-                    if (!atEnd())
-                        ++m_at;
-                }
-                // A modifier opens a group, so it stands where one starts; the same word anywhere
-                // else opens the section that follows a list left open, where the list ends.
-                const bool groupStart = afterMark(L"(") || afterMark(L";") || afterMark(L"]");
-                if (groupStart && !atEnd()
-                    && isListedNoCase(k_pascalParameterModifiers, current().text))
-                    ++m_at;
-                else if (endsSection())
-                    break;
-                const WordIndices names = readNames();
-                std::wstring_view type;
-                if (currentIsMark(L":"))
-                {
-                    ++m_at;
-                    type = readType();
-                }
-                if (currentIsMark(L"="))
-                {
-                    ++m_at;
-                    skipValue();
-                }
-                for (const std::size_t name : names)
-                {
-                    declare(m_words[name].text, CompletionKind::Variable, spelled(from), type,
-                        depth);
-                }
-                if (currentIsMark(L";"))
-                    ++m_at;
-                else if (!atEnd() && !currentIsMark(L")") && !endsSection())
-                    ++m_at;
-            }
-            if (currentIsMark(L")"))
+                std::size_t depth = 1;
                 ++m_at;
+                while (!atEnd() && depth)
+                {
+                    if (currentIsMark(L"["))
+                    {
+                        ++depth;
+                    }
+                    else if (currentIsMark(L"]"))
+                    {
+                        --depth;
+                    }
+                    ++m_at;
+                }
+            }
         }
 
         void PascalReader::readConstSection(const std::size_t depth)
@@ -839,7 +922,7 @@ namespace ClaFi::Syntax
                 if (isMark(word))
                 {
                     const bool ends = word.text == L";" || word.text == L"=" || word.text == L":=";
-                    if (depth == 0 && (ends || word.text == L")"))
+                    if (depth == 0 && (ends || word.text == L")" || word.text == L"]"))
                         return;
                     if (word.text == L"(" || word.text == L"[")
                         ++depth;
@@ -895,7 +978,7 @@ namespace ClaFi::Syntax
                 const PascalWord& word = current();
                 if (isMark(word))
                 {
-                    if (depth == 0 && (word.text == L";" || word.text == L")"))
+                    if (depth == 0 && (word.text == L";" || word.text == L")" || word.text == L"]"))
                         return;
                     if (word.text == L"(" || word.text == L"[")
                         ++depth;
@@ -1736,12 +1819,10 @@ namespace ClaFi::Syntax
         switch (scan.state.mode)
         {
             case PascalMode::BraceDirective:
-                takeToCloser(scan, scan.index, L"}", TokenKind::Directive,
-                    PascalMode::BraceDirective);
+                scan.takeToCloser(scan.index, L"}", TokenKind::Directive, { PascalMode::BraceDirective });
                 return true;
             case PascalMode::ParenDirective:
-                takeToCloser(scan, scan.index, L"*)", TokenKind::Directive,
-                    PascalMode::ParenDirective);
+                scan.takeToCloser(scan.index, L"*)", TokenKind::Directive, { PascalMode::ParenDirective });
                 return true;
             default:
                 break;
@@ -1776,13 +1857,13 @@ namespace ClaFi::Syntax
         if (current == L'{' && next == L'$')
         {
             scan.index += 2;
-            takeToCloser(scan, start, L"}", TokenKind::Directive, PascalMode::BraceDirective);
+            scan.takeToCloser(start, L"}", TokenKind::Directive, { PascalMode::BraceDirective });
             return true;
         }
         if (current == L'(' && next == L'*' && scan.peek(2) == L'$')
         {
             scan.index += 3;
-            takeToCloser(scan, start, L"*)", TokenKind::Directive, PascalMode::ParenDirective);
+            scan.takeToCloser(start, L"*)", TokenKind::Directive, { PascalMode::ParenDirective });
             return true;
         }
 
@@ -1821,45 +1902,26 @@ namespace ClaFi::Syntax
         return reader.read();
     }
 
+    PascalParameterGroups pascalParameterGroups(const std::wstring_view parameters)
+    {
+        const PascalWords words = pascalWords(parameters);
+        PascalReader reader{ parameters, words };
+        return reader.parameterGroups();
+    }
+
+    PascalParameterGroups pascalSignatureGroups(const std::wstring_view signature, std::size_t* bracket)
+    {
+        const PascalWords words = pascalWords(signature);
+        PascalReader reader{ signature, words };
+        return reader.signatureGroups(bracket);
+    }
+
     SignatureParameters pascalParameters(const std::wstring_view signature)
     {
-        SignatureParameters result = { .bracket = signature.size() };
-        const PascalWords words = pascalWords(signature);
-        std::size_t depth = 0;
-        bool namesOpen = true;
-        bool firstName = true;
-        for (const PascalWord& word : words)
+        SignatureParameters result{};
+        for (const PascalParameterGroup& group : pascalSignatureGroups(signature, &result.bracket))
         {
-            if (isMark(word, L"(") || isMark(word, L"["))
-            {
-                if (depth == 0)
-                    result.bracket = word.start;
-                ++depth;
-            }
-            else if (depth == 0)
-                continue;
-            else if (isMark(word, L")") || isMark(word, L"]"))
-            {
-                --depth;
-                if (depth == 0)
-                    break;
-            }
-            else if (depth == 1)
-            {
-                if (isMark(word, L";"))
-                {
-                    namesOpen = true;
-                    firstName = true;
-                }
-                else if (isMark(word, L":") || isMark(word, L"="))
-                    namesOpen = false;
-                else if (namesOpen && isNameStart(word.text.front(), Languages::Pascal))
-                {
-                    if (!firstName || !isListedNoCase(k_pascalParameterModifiers, word.text))
-                        result.names.push_back({ word.start, word.text.size() });
-                    firstName = false;
-                }
-            }
+            result.names.insert(result.names.end(), group.names.begin(), group.names.end());
         }
         return result;
     }

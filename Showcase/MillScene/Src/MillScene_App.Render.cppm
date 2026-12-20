@@ -4,7 +4,6 @@ import MillScene_App.Options;
 
 import ClaFi.App.CommandLine;
 
-import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Scenes;
@@ -58,17 +57,17 @@ namespace MillScene_App
     // throws lands beside the files rather than ending the process without a word.
     int renderFrames(const RenderOptions& options)
     {
-        PathArt::MillScene mill{};
-        PathArt::SceneList others{ PathArt::createScenes() };
-        // A render that names no scene is the mill, the scene the showcase opens on.
-        PathArt::Scene* scene = options.scene.empty()
-            ? &mill
-            : sceneNamed(options.scene, mill, others);
-        if (!scene)
+        PathArt::SceneList scenes = launchScenes();
+        // A render without a scene always draws the mill, independent of the window's saved pick.
+        const std::optional<std::size_t> index = options.scene.empty()
+            ? std::optional<std::size_t>{ 0 }
+            : sceneIndexNamed(scenes, options.scene);
+        if (!index)
         {
             reportRenderFailure(options, L"no scene is offered under " + options.scene);
             return ExitCode::Failed;
         }
+        PathArt::Scene* scene = scenes[*index].get();
         if (scene->offersThemes())
         {
             std::size_t themeIndex = 0;

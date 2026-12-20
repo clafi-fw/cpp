@@ -295,11 +295,9 @@ namespace ClaFi
             }
         }
 
-        constexpr void clear() noexcept {
-            for (size_type i = 0; i < size_; ++i) {
-                std::destroy_at(data_ + (head_ + i) % capacity_);
-            }
-            size_ = 0;
+        constexpr void clear() noexcept
+        {
+            destroyTail(0);
             head_ = 0;
         }
         // --- Capacity Management ---
@@ -349,48 +347,60 @@ namespace ClaFi
             head_ = 0; // New buffer is laid out contiguously from index 0
         }
 
-        // --- Resizing ---
-
-        // Resizes the active number of elements.
-        // New elements are default-constructed.
-        constexpr void resize(size_type new_size) {
-            if (new_size > capacity_) {
-                set_capacity(new_size); // Auto-grow capacity if requested size is larger
-            }
-
-            if (new_size < size_) {
-                // Shrink: destroy the newest elements at the tail
-                for (size_type i = new_size; i < size_; ++i) {
-                    std::destroy_at(data_ + (head_ + i) % capacity_);
-                }
-            }
-            else if (new_size > size_) {
-                // Grow: default-construct new elements at the tail
-                for (size_type i = size_; i < new_size; ++i) {
-                    std::construct_at(data_ + (head_ + i) % capacity_);
-                }
-            }
-            size_ = new_size;
+        constexpr void resize(size_type newSize)
+        {
+            resizeWith(newSize);
         }
 
-        // Resizes the active number of elements.
-        // New elements are copy-constructed from `value`.
-        constexpr void resize(size_type new_size, const T& value) {
-            if (new_size > capacity_) {
-                set_capacity(new_size);
+        constexpr void resize(size_type newSize, const T& value)
+        {
+            if (newSize > capacity_)
+            {
+                // Relocating the ring invalidates a reference to one of its own elements.
+                for (size_type i = 0; i < size_; ++i)
+                {
+                    if (std::addressof(value) == std::addressof((*this)[i]))
+                    {
+                        resizeWith(newSize, T(value));
+                        return;
+                    }
+                }
             }
+            resizeWith(newSize, value);
+        }
 
-            if (new_size < size_) {
-                for (size_type i = new_size; i < size_; ++i) {
-                    std::destroy_at(data_ + (head_ + i) % capacity_);
+    private:
+        constexpr void destroyTail(size_type kept) noexcept
+        {
+            while (size_ > kept)
+            {
+                --size_;
+                std::destroy_at(data_ + (head_ + size_) % capacity_);
+            }
+        }
+
+        template<typename... Args>
+        constexpr void resizeWith(size_type newSize, const Args&... args)
+        {
+            if (newSize > capacity_)
+            {
+                set_capacity(newSize);
+            }
+            destroyTail(newSize);
+            const size_type originalSize = size_;
+            try
+            {
+                while (size_ < newSize)
+                {
+                    std::construct_at(data_ + (head_ + size_) % capacity_, args...);
+                    ++size_;
                 }
             }
-            else if (new_size > size_) {
-                for (size_type i = size_; i < new_size; ++i) {
-                    std::construct_at(data_ + (head_ + i) % capacity_, value);
-                }
+            catch (...)
+            {
+                destroyTail(originalSize);
+                throw;
             }
-            size_ = new_size;
         }
     };
 

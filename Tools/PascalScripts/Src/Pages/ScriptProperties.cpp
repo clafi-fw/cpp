@@ -61,7 +61,7 @@ namespace PascalScripts_App
         struct TitleField
         {
             const Syntax::TitleKey& key;
-            PromptBox& box;
+            SingleLinePrompt& box;
             std::optional<std::wstring_view> original{};
         };
 
@@ -292,7 +292,7 @@ namespace PascalScripts_App
                 m_entries.push_back({ key, picker.box() });
                 return;
             }
-            PromptBox& box = row.createBody<ScrollBox>(
+        SingleLinePrompt& box = row.createBody<ScrollBox>(
                 Elements::Section, Border{ Thickness::Thin }, ScrollBars::None
             ).createBody<SingleLinePrompt>(Padding{ 6.0f, 4.0f }, access, help);
             m_entries.push_back({ key, box });
@@ -332,8 +332,7 @@ namespace PascalScripts_App
                 if (!SingleLinePrompt::accepts(value))
                 {
                     m_titleBlock.tab.select();
-                    field.box.setRefusal(L"Enter the value on one line.");
-                    field.box.showRefusal();
+                field.box.refuseMultiline();
                     return std::nullopt;
                 }
             }

@@ -254,7 +254,8 @@ namespace ClaFi
         [[nodiscard]] std::size_t paragraphVisibilityRevision() const { return m_visibilityRevision; }
         [[nodiscard]] TextRange hoveredLink() const { return m_hoveredLink; }
 
-        DrawTextResult draw(ControlPaintContext&, FloatPoint, const EditProps* = nullptr);
+        DrawTextResult draw(ControlPaintContext&, FloatPoint, const EditProps* = nullptr,
+            TextRangeGeometry* = nullptr);
         ScaledSize calculatedDimensions();
         // The height of the text's last line, from the shaping alone - the box is not asked.
         [[nodiscard]] float lastLineHeight();
@@ -269,6 +270,7 @@ namespace ClaFi
         // The link whose glyph stands under a point, or nothing - a point past the end of a line,
         // or between two lines, names no glyph and so no link. In the coordinates caretPos takes.
         [[nodiscard]] std::optional<LinkHit> linkAt(FloatPoint);
+        [[nodiscard]] std::vector<FloatRect> rangeRects(TextRange);
         [[nodiscard]] std::vector<FloatRect> linkRects();
         std::size_t rowStart(CaretHit);
         std::size_t rowEnd(CaretHit);
@@ -335,6 +337,17 @@ namespace ClaFi
         // The lines carried on the last visible baseline, starting with the line that fits.
         [[nodiscard]] std::span<const NativeLineMetrics> linesFrom(const ParagraphLayoutState&,
             float baseline) const;
+        struct ParagraphPlacement
+        {
+            FloatRect bounds{};
+            float collapseBaseline{ -9999.0f };
+            float collapseOffset{};
+            std::span<const NativeLineMetrics> carried{};
+        };
+
+        [[nodiscard]] ParagraphPlacement placeParagraph(const ParagraphLayoutState&,
+            FloatPoint origin, std::optional<float>& tail) const;
+        [[nodiscard]] std::vector<FloatRect> rectsForRanges(std::span<const TextRange>);
         [[nodiscard]] FloatRect glyphRect(const ParagraphLayoutState&, std::size_t localPos);
         // A character's leading or trailing edge as a caret rect, in the paragraph's own
         // coordinates, whichever way the paragraph was laid out.

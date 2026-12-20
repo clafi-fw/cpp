@@ -167,6 +167,9 @@ namespace ClaFi::Controls
         explicit SingleLinePrompt(const CreateParams& params, Args&&... args);
     public:
         [[nodiscard]] static bool accepts(std::wstring_view value);
+        [[nodiscard]] bool checkValue(std::wstring_view value, std::wstring_view refusal = {});
+        bool replaceValue(std::wstring_view value);
+        void refuseMultiline(std::wstring_view refusal = {});
     protected:
         void charPress(CharPressEvent&) override;
         [[nodiscard]] bool acceptPaste(const Text&) override;

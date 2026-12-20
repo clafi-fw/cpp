@@ -14,6 +14,67 @@ namespace SeeDocs_App
 {
     using namespace ClaFi;
 
+    namespace
+    {
+        [[nodiscard]] bool isAssignment(const wchar_t before, const wchar_t mark, const wchar_t after)
+        {
+            return mark == L'=' && after != L'='
+                && std::wstring_view{ L"=!<>" }.find(before) == std::wstring_view::npos;
+        }
+    }
+
+    void CppNesting::take(const std::wstring_view line, const std::size_t index)
+    {
+        const wchar_t mark = line[index];
+        if (mark == L'(' || mark == L'[' || mark == L'{')
+        {
+            ++brackets;
+            return;
+        }
+        if (brackets)
+        {
+            if (mark == L')' || mark == L']' || mark == L'}')
+            {
+                --brackets;
+            }
+            return;
+        }
+
+        const wchar_t before = index ? line[index - 1] : L' ';
+        const wchar_t after = index + 1 < line.size() ? line[index + 1] : L' ';
+        if (mark == L'<' && before != L'<' && after != L'<' && after != L'=')
+        {
+            const std::wstring_view left = rightTrimmedView(line.substr(0, index), L" \t");
+            if (!left.empty() && asciiDigit(left.back()))
+            {
+                const std::size_t start = Syntax::startOfName(left, left.size(), Syntax::Languages::Cpp);
+                if (asciiDigit(left[start]))
+                {
+                    return;
+                }
+            }
+            if (!inDefault || !isHorizontalBlank(before) || !isHorizontalBlank(after))
+            {
+                ++angles;
+            }
+        }
+        else if (mark == L'>' && angles && before != L'-'
+            && (after != L'=' || line.substr(index + 1).starts_with(L"==")))
+        {
+            --angles;
+        }
+        else if (!angles && mark == L',')
+        {
+            inDefault = false;
+        }
+        else if ((!angles || inDefault) && isAssignment(before, mark, after))
+        {
+            // Another default ends any pending comparison in the preceding parameter.
+            angles = 0;
+            inDefault = true;
+        }
+    }
+
     std::optional<std::filesystem::path> sourcePath(const SourceRoots& roots, const SourceFile& file)
     {
         if (file.root >= roots.size())
@@ -97,7 +158,7 @@ namespace SeeDocs_App
         {
             std::vector<TextRange> marks;
             std::vector<std::size_t> angles;
-            int depth = 0;
+            CppNesting nesting;
             Syntax::visitTokens(Syntax::Languages::Cpp, text, [&](const Syntax::Token& token) {
                 if (token.kind != Syntax::TokenKind::Punctuation
                     && token.kind != Syntax::TokenKind::Operator)
@@ -105,22 +166,25 @@ namespace SeeDocs_App
                 for (std::size_t i = token.range.start; i < token.range.end(); ++i)
                 {
                     const wchar_t current = text[i];
-                    if (current == L'(' || current == L'[' || current == L'{')
-                        ++depth;
-                    else if (current == L')' || current == L']' || current == L'}')
-                        --depth;
-                    if (depth != 0)
+                    const std::size_t previous = nesting.angles;
+                    nesting.take(text, i);
+                    if (nesting.brackets)
+                    {
                         continue;
-
+                    }
                     const wchar_t before = i == 0 ? L' ' : text[i - 1];
                     const wchar_t after = i + 1 == text.size() ? L' ' : text[i + 1];
-                    if (current == L'<' && after != L'=' && before != L'<' && after != L'<')
+                    if (isAssignment(before, current, after))
+                    {
+                        angles.resize(nesting.angles);
+                        marks.push_back({ i, 1 });
+                    }
+                    else if (nesting.angles > previous)
                     {
                         angles.push_back(marks.size());
                         marks.push_back({ i, 1 });
                     }
-                    else if (current == L'>' && before != L'-' && !angles.empty()
-                        && (after != L'=' || text.substr(i + 1).starts_with(L"==")))
+                    else if (nesting.angles < previous)
                     {
                         marks.resize(angles.back() + 1);
                         angles.pop_back();
@@ -131,9 +195,10 @@ namespace SeeDocs_App
                         marks.push_back({ i, 2 });
                         ++i;
                     }
-                    else if (current == L',' || (current == L'=' && after != L'='
-                        && std::wstring_view{ L"=!<>" }.find(before) == std::wstring_view::npos))
+                    else if (current == L',')
+                    {
                         marks.push_back({ i, 1 });
+                    }
                 }
             });
             return marks;

@@ -40,6 +40,7 @@ namespace ClaFi::Syntax
     {
         TextRange range;
         TokenKind kind{ TokenKind::Plain };
+        bool carriedMode{};   // starts the line in a mode carried from the previous line
         bool operator==(const Token&) const = default;
     };
 

@@ -144,6 +144,8 @@ namespace ClaFi::Controls::Grids
         // The text box inside a painted cell, including its padding and tree inset.
         [[nodiscard]] FloatRect cellTextBounds(const Column&, const FloatRect& innerRect) const;
         virtual void paintCell(PaintEvent&, const FloatRect& cellRect, const Column&);
+        void paintCellText(PaintEvent&, const FloatRect& textBounds, const Column&, const Text&,
+            TextRangeGeometry* = nullptr);
         // **No row paints its own rect.** A row's surface reaches the screen through its cells,
         // which paintOneCell fills from it unconditionally - so a rect fill on top of that is the
         // same color drawn twice, and drawn worse: the base fills controlBounds() with the

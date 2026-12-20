@@ -15,10 +15,11 @@ namespace ClaFi::Syntax
         visitTokens(language, text, [&](const Token& token) {
             if (isCommentOrStringPart(token.kind))
                 std::fill_n(code.data() + token.range.start, token.range.length, L' ');
-            else if (token.kind == TokenKind::Attribute && token.range.length > 2)
+            else if (token.kind == TokenKind::Attribute)
             {
                 // The opening [[ identifies C++ even when the attribute holds a string.
-                std::fill_n(code.data() + token.range.start + 2, token.range.length - 2, L' ');
+                const std::size_t keep = !token.carriedMode && token.range.viewOf(text).starts_with(L"[[") ? 2 : 0;
+                std::fill_n(code.data() + token.range.start + keep, token.range.length - keep, L' ');
             }
         });
         return code;
@@ -84,26 +85,6 @@ namespace ClaFi::Syntax
     // Shared by the language files
 
 
-    // Emits from `start` to the closer on this line, or to the line's end with the mode kept
-    // for the line after. The search begins at index, which is past the opener when there is
-    // one on this line.
-    void takeToCloser(Scan& scan, const std::size_t start, const std::wstring_view closer,
-        const TokenKind kind, const std::uint8_t mode)
-    {
-        const std::size_t close = scan.line.find(closer, scan.index);
-        if (close == std::wstring_view::npos)
-        {
-            scan.emit(start, scan.line.size(), kind);
-            scan.index = scan.line.size();
-            scan.state.mode = mode;
-            return;
-        }
-        const std::size_t end = close + closer.size();
-        scan.emit(start, end, kind);
-        scan.index = end;
-        scan.state.mode = Mode::Normal;
-    }
-
     // The text without the blanks at either end.
     std::wstring_view trimmed(const std::wstring_view text)
     {
@@ -139,6 +120,8 @@ namespace ClaFi::Syntax
         namespace CppMode
         {
             constexpr std::uint8_t RawString = Mode::FirstLanguageMode;
+            // Inside an attribute the mode also carries the active comment or literal.
+            constexpr std::uint8_t Attribute = RawString + 1;
         }
 
         // What a C++ source spells and no other language here does: a directive, a module
@@ -408,45 +391,101 @@ namespace ClaFi::Syntax
             scan.index = end;
         }
 
+        [[nodiscard]] bool takeCppLiteral(Scan& scan)
+        {
+            if (scan.state.mode == CppMode::RawString)
+            {
+                const std::uint16_t delimiterId = scan.state.text;
+                continueRawString(scan, scan.index, scan.strings.stringOf(delimiterId), delimiterId);
+                return true;
+            }
+            const wchar_t current = scan.current();
+            if (current != L'L' && current != L'u' && current != L'U' && current != L'R')
+            {
+                return false;
+            }
+            const std::optional<LiteralPrefix> prefix = literalPrefixAt(scan);
+            if (!prefix)
+            {
+                return false;
+            }
+            if (prefix->raw)
+            {
+                takeRawString(scan, prefix->quote);
+            }
+            else
+            {
+                scan.takeQuoted(scan.index, prefix->quote, scan.line[prefix->quote], L'\\');
+            }
+            return true;
+        }
+
         void takeAttribute(Scan& scan)
         {
-            const std::size_t close = scan.line.find(L"]]", scan.index + 2);
-            const std::size_t end = close == std::wstring_view::npos ? scan.line.size() : close + 2;
-            scan.emit(scan.index, end, TokenKind::Attribute);
-            scan.index = end;
+            // The inner scan advances over literals and comments without emitting their tokens.
+            Scan inner = { scan.language, scan.line, scan.strings, nullptr, scan.index, scan.state };
+            if (scan.state.mode == Mode::Normal)
+            {
+                inner.index += 2;
+            }
+            else
+            {
+                inner.state.mode -= CppMode::Attribute;
+            }
+
+            while (inner.index < inner.line.size())
+            {
+                if (inner.continueBlockComment() || takeCppLiteral(inner) || inner.takeCommentOrString())
+                {
+                    continue;
+                }
+                else if (inner.startsWith(L"]]"))
+                {
+                    inner.index += 2;
+                    scan.emit(scan.index, inner.index, TokenKind::Attribute);
+                    scan.index = inner.index;
+                    scan.state = {};
+                    return;
+                }
+                else if (asciiDigit(inner.current()))
+                {
+                    inner.index = endOfNumber(inner.line, inner.index);
+                }
+                else if (isNameStart(inner.current(), inner.language))
+                {
+                    inner.index = endOfName(inner.line, inner.index, inner.language);
+                }
+                else
+                {
+                    ++inner.index;
+                }
+            }
+
+            takeToLineEnd(scan, TokenKind::Attribute);
+            scan.state = inner.state;
+            scan.state.mode += CppMode::Attribute;
         }
     }
 
     bool cppHook(Scan& scan)
     {
-        if (scan.state.mode == CppMode::RawString)
-        {
-            const std::uint16_t delimiterId = scan.state.text;
-            continueRawString(scan, scan.index, scan.strings.stringOf(delimiterId), delimiterId);
-            return true;
-        }
-
-        const wchar_t current = scan.current();
-        if (current == L'#' && scan.atLineStart())
-        {
-            takeDirective(scan);
-            return true;
-        }
-        if (current == L'[' && scan.peek() == L'[')
+        if (scan.state.mode >= CppMode::Attribute)
         {
             takeAttribute(scan);
             return true;
         }
-        if (current == L'L' || current == L'u' || current == L'U' || current == L'R')
+        if (takeCppLiteral(scan))
         {
-            const std::optional<LiteralPrefix> prefix = literalPrefixAt(scan);
-            if (!prefix)
-                return false;
-
-            if (prefix->raw)
-                takeRawString(scan, prefix->quote);
-            else
-                scan.takeQuoted(scan.index, prefix->quote, scan.line[prefix->quote], L'\\');
+            return true;
+        }
+        if (scan.current() == L'#' && scan.atLineStart())
+        {
+            takeDirective(scan);
+            return true;
+        }
+        if (scan.startsWith(L"[["))
+        {
+            takeAttribute(scan);
             return true;
         }
         return false;
@@ -722,10 +761,10 @@ namespace ClaFi::Syntax
                 takeAttributeValue(scan, scan.index, scan.state.aux);
                 return true;
             case XmlMode::CData:
-                takeToCloser(scan, scan.index, L"]]>", TokenKind::String, XmlMode::CData);
+                scan.takeToCloser(scan.index, L"]]>", TokenKind::String, { XmlMode::CData });
                 return true;
             case XmlMode::Instruction:
-                takeToCloser(scan, scan.index, L"?>", TokenKind::Directive, XmlMode::Instruction);
+                scan.takeToCloser(scan.index, L"?>", TokenKind::Directive, { XmlMode::Instruction });
                 return true;
             default:
                 break;
@@ -742,13 +781,13 @@ namespace ClaFi::Syntax
             if (scan.startsWith(L"<![CDATA["))
             {
                 scan.index += 9;
-                takeToCloser(scan, start, L"]]>", TokenKind::String, XmlMode::CData);
+                scan.takeToCloser(start, L"]]>", TokenKind::String, { XmlMode::CData });
                 return true;
             }
             if (scan.startsWith(L"<?"))
             {
                 scan.index += 2;
-                takeToCloser(scan, start, L"?>", TokenKind::Directive, XmlMode::Instruction);
+                scan.takeToCloser(start, L"?>", TokenKind::Directive, { XmlMode::Instruction });
                 return true;
             }
             if (scan.startsWith(L"<!"))

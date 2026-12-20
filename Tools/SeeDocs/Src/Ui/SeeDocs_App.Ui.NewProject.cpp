@@ -220,12 +220,9 @@ namespace SeeDocs_App::Ui
     std::wstring NewProjectDialog::refusalOf(const std::wstring_view name,
         const std::filesystem::path& folder) const
     {
-        const bool forbidden = name == L"." || name == L".."
-            || ClaFi::hasForbiddenFilenameCharacter(name) || ClaFi::hasControlCharacter(name);
-        if (forbidden)
+        if (std::wstring reason = ClaFi::portableFilenameRefusal(name); !reason.empty())
         {
-            return L"A project's name is its folder's, so it holds none of "
-                L"\\ / : * ? \" < > |.";
+            return reason;
         }
         const std::filesystem::path place = location();
         if (place.empty() || !place.is_absolute())

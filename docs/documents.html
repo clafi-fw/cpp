@@ -702,9 +702,20 @@ kind of starting document the application supplies. The browser uses a sole temp
 offers a choice when several are registered. To create a file programmatically, call
 <code>storage.createFile(&amp;documentTemplate)</code> for that template or <code>storage.createFile()</code>
 for an empty file. Both calls return the new filename on success and an empty string on failure.</p>
+<p>For a proposed file or folder name, call <code>portableFilenameRefusal(name)</code> from
+<code>ClaFi.Core.System.Utils</code> with one component including its extension. An empty result
+means the name passes. The check rejects separators, control characters, empty names, dot
+entries, characters forbidden on Windows, trailing dots or spaces and reserved device names
+such as <code>CON.txt</code>. Use <code>fileOf</code> to address an existing file.</p>
+<p><code>needDirectory(error)</code> checks the storage and prepares its directory.
+<code>createFolder(name, error)</code> creates a child directory. Both return true on creation
+and false if the directory exists or an error occurred. Check <code>error</code> to distinguish
+these outcomes. <code>createFolder(error)</code> chooses a free name and returns it, or an empty
+string on failure.</p>
+
 <p>Use <code>DocumentsFolder::saveDocument</code>, <code>createFile</code>, <code>renameFile</code>,
 and <code>deleteFile</code> for browser commands. These functions enforce a storage's access setting.
-<code>canWriteFile</code> also checks the file's location and rejects symbolic links. The virtual
+<code>canWriteFile</code> also checks the file's location and rejects symbolic links.
 Implement <code>writeDocument(node, path, error) const</code> in the folder subclass.
 Return <code>true</code> on success. On failure, return <code>false</code> and pass the
 filesystem error through the <code>std::error_code&amp;</code> argument so that Save
@@ -735,7 +746,8 @@ message already has an icon.</p>
 sentence and the system description after it if the error code is nonzero.</p>
 
 <p><code>DocumentsFolder::transferFile</code> transfers a direct document to another folder of
-the same document type. It requires an unused destination name. For a file or directory outside the
+the same document type. Pass a writable destination by reference. The call creates a missing
+destination directory and requires an unused filename. For a file or directory outside the
 browser, import <code>ClaFi.Core.System.FileTransfer</code>. Call
 <code>FileOperations::transfer(source, target, operation, replace, progress)</code> with absolute
 paths including the target name. The caller checks storage permissions and decides whether to

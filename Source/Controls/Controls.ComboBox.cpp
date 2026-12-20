@@ -217,21 +217,25 @@ namespace ClaFi::Controls
             }, [this, &option, &values, &contains, multiple, name](ClickEventBase& event) {
                 if (!multiple)
                 {
-                    if (!contains(name))
+                    if (!contains(name) && !m_box.replaceValue(name))
                     {
-                        replaceValue(name);
+                        return;
                     }
                     event.closeForm();
                     return;
                 }
-                if (!std::erase_if(values, [this, &name](const std::wstring& value) {
+                DropdownValues proposed = values;
+                if (!std::erase_if(proposed, [this, &name](const std::wstring& value) {
                     return equal(name, value);
                 }))
                 {
-                    values.push_back(name);
+                    proposed.push_back(name);
                 }
-                option.invalidateState();
-                replaceValue(m_options.list->format(values));
+                if (m_box.replaceValue(m_options.list->format(proposed)))
+                {
+                    values = std::move(proposed);
+                    option.invalidateState();
+                }
             }, {
                 .propagation = ChoiceState::Stop,
                 .enabled = [this, &menu]() {
@@ -276,16 +280,5 @@ namespace ClaFi::Controls
     bool EditableDropdown::equal(const std::wstring_view left, const std::wstring_view right) const
     {
         return m_options.equal ? m_options.equal(left, right) : left == right;
-    }
-
-    void EditableDropdown::replaceValue(const std::wstring_view value)
-    {
-        if (!SingleLinePrompt::accepts(value))
-        {
-            m_box.setRefusal(L"Enter the value on one line.");
-            m_box.showRefusal();
-            return;
-        }
-        m_box.replaceAllText(value);
     }
 }

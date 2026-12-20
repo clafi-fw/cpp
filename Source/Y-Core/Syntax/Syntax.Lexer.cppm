@@ -118,6 +118,10 @@ namespace ClaFi::Syntax
         // and every escape inside it as a token of its own. The scan begins after `quote`, which
         // is where the literal's prefix, if it has one, ends. Leaves index past what it took.
         void takeQuoted(std::size_t start, std::size_t quote, wchar_t close, wchar_t escape);
+        void takeToCloser(std::size_t start, std::wstring_view closer, TokenKind,
+            LineState continuation);
+        [[nodiscard]] bool continueBlockComment();
+        [[nodiscard]] bool takeCommentOrString();
     };
 
     // Lexes one line from the state it starts in and answers the state the next line starts in.

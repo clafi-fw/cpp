@@ -289,7 +289,6 @@ namespace ClaFi::Controls
         void nestedKeyDown(KeyDownEvent&) override;
     private:
         [[nodiscard]] bool equal(std::wstring_view left, std::wstring_view right) const;
-        void replaceValue(std::wstring_view value);
     private:
         EditableDropdownOptions m_options;
         SingleLinePrompt& m_box;

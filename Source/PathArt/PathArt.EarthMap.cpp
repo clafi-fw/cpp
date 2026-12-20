@@ -63,6 +63,35 @@ namespace ClaFi::PathArt
         }
     }
 
+    // Paired crossings include cells centred on either boundary. Split spans at the longitude seam.
+    void MapGrid::visitLandSpans(const std::span<const std::span<const FloatPoint>> outlines,
+        const int rows, const int columns, const float north, const float cellSize,
+        const std::function<void(std::size_t start, std::size_t count)>& visit)
+    {
+        std::vector<std::vector<float>> crossings(static_cast<std::size_t>(rows));
+        for (const std::span<const FloatPoint> outline : outlines)
+        {
+            addCrossings(crossings, outline, north, cellSize);
+        }
+        for (std::size_t row = 0; row < crossings.size(); ++row)
+        {
+            std::vector<float>& edges = crossings[row];
+            std::ranges::sort(edges);
+            for (std::size_t i = 0; i + 1 < edges.size(); i += 2)
+            {
+                int column = static_cast<int>(std::ceil((edges[i] + 180.0f) / cellSize - 0.5f));
+                const int last = static_cast<int>(std::floor((edges[i + 1] + 180.0f) / cellSize - 0.5f));
+                while (column <= last)
+                {
+                    const int start = wrappedIndex(column, columns);
+                    const int count = std::min(columns - start, last - column + 1);
+                    visit(row * columns + start, static_cast<std::size_t>(count));
+                    column += count;
+                }
+            }
+        }
+    }
+
     namespace
     {
         constexpr float k_pi{ std::numbers::pi_v<float> };

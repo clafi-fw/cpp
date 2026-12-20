@@ -17,6 +17,17 @@ namespace ClaFi
 {
     namespace
     {
+        // The device names Windows keeps, which no file takes, with an extension after them or not.
+        constexpr std::array<std::wstring_view, 30> k_deviceNames{
+            L"con", L"prn", L"aux", L"nul",
+            L"com0", L"com1", L"com2", L"com3", L"com4",
+            L"com5", L"com6", L"com7", L"com8", L"com9",
+            L"com\u00B9", L"com\u00B2", L"com\u00B3",
+            L"lpt0", L"lpt1", L"lpt2", L"lpt3", L"lpt4",
+            L"lpt5", L"lpt6", L"lpt7", L"lpt8", L"lpt9",
+            L"lpt\u00B9", L"lpt\u00B2", L"lpt\u00B3"
+        };
+
         void clearFileError()
         {
             errno = 0;
@@ -232,6 +243,38 @@ namespace ClaFi
         return std::ranges::any_of(text, [](const wchar_t character) {
             return character < L' ';
         });
+    }
+
+    std::wstring portableFilenameRefusal(const std::wstring_view name)
+    {
+        if (name.empty())
+        {
+            return L"The name is empty.";
+        }
+        if (name == L"." || name == L"..")
+        {
+            return L"Choose a name other than . or ..";
+        }
+        if (hasForbiddenFilenameCharacter(name))
+        {
+            return L"A name cannot contain any of / \\ : * ? \" < > |.";
+        }
+        if (hasControlCharacter(name))
+        {
+            return L"A name cannot contain a tab or another control character.";
+        }
+        if (name.back() == L'.' || name.back() == L' ')
+        {
+            return L"A name cannot end in a dot or a space.";
+        }
+        const std::wstring_view stem = rightTrimmedView(name.substr(0, name.find(L'.')), L" ");
+        if (std::ranges::any_of(k_deviceNames, [stem](const std::wstring_view device) {
+            return equalFolded(stem, device);
+        }))
+        {
+            return std::format(L"Windows reserves the name {} for a device.", stem);
+        }
+        return {};
     }
 
     void uppercaseFirst(std::wstring& text)

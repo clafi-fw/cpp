@@ -332,6 +332,13 @@ namespace ClaFi
     // The character an inline object stands at in the plain text.
     export constexpr wchar_t k_objectChar = L'\uFFFC';
 
+    // The part of the text to locate and the rectangles it occupies in drawing coordinates.
+    export struct TextRangeGeometry
+    {
+        TextRange range{};
+        std::vector<FloatRect> rects{};
+    };
+
     export struct DrawTextResult
     {
         bool drawn{};

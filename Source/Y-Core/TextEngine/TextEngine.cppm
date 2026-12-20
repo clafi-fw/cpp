@@ -33,7 +33,7 @@ namespace ClaFi
         // anchoredOrigin, which is what a control holding a layout of its own measures through.
         DrawTextResult drawText(ControlPaintContext&, const FloatRect&, const Text&,
             TextAnchor, const EditProps* = nullptr, bool wrap = true,
-            const TextFormat* = nullptr, TextRange underlinedLink = {});
+            const TextFormat* = nullptr, TextRange underlinedLink = {}, TextRangeGeometry* = nullptr);
         // Editable belongs to the layout rather than to the caller's convenience: an editable text
         // keeps the empty paragraph a trailing newline opens, because the caret has to be able to
         // stand on it. Measured as not editable, that row is missing from the size the control is
@@ -172,10 +172,16 @@ namespace ClaFi
     DrawTextResult TextEngine::drawText(ControlPaintContext& controlContext, const FloatRect& bounds,
         const Text& text, const TextAnchor anchor,
         const EditProps* editProps, bool wrap,
-        const TextFormat* format, const TextRange underlinedLink)
+        const TextFormat* format, const TextRange underlinedLink, TextRangeGeometry* geometry)
     {
         if (text.empty() && !editProps)
+        {
+            if (geometry)
+            {
+                geometry->rects.clear();
+            }
             return {};
+        }
 
         TextLayout& layout = select(text, format, bounds.dimensions(), controlContext.scaleFactor(),
             editProps != nullptr, wrap, EventPhase::Paint);
@@ -184,7 +190,7 @@ namespace ClaFi
         layout.setHoveredLink(underlinedLink);
         const FloatPoint anchoredPos = anchoredOrigin(bounds, layout.calculatedDimensions(), anchor);
 
-        const DrawTextResult result = layout.draw(controlContext, anchoredPos, editProps);
+        const DrawTextResult result = layout.draw(controlContext, anchoredPos, editProps, geometry);
         if constexpr (Diagnostic::Options::highlightTextAreas())
         {
             highlightTextArea(controlContext, bounds,

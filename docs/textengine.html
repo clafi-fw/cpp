@@ -560,6 +560,11 @@ style the destination box lays its text out in.</p>
 
 <h3 id="search-results">Search Results</h3>
 
+<p>For a <code>SingleLinePrompt</code>, use <code>accepts(value)</code> for a silent check or
+<code>checkValue(value)</code> to display a refusal. <code>replaceValue(value)</code> replaces
+the text in one edit. A carriage return, line feed or null character causes it to return false
+and leaves the text, selection and undo history unchanged.</p>
+
 <p>The search field accepts one line. A multiline paste leaves the query unchanged.
 Press Enter for the next match or Shift+Enter for the previous one. When a result is selected
 in the open list, Enter takes that result.</p>
@@ -663,18 +668,26 @@ carriage return at the end of a line as whitespace.</p>
 alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
+<p>For Pascal, call <code>Syntax::pascalSignatureGroups(signature, &amp;bracket)</code> on a
+declaration or <code>Syntax::pascalParameterGroups(parameters)</code> on the text inside its
+parameter list. The optional bracket output gives the opening position or the signature
+length when absent. Each group gives ranges in the input for the whole group, its modifier,
+its names in call order and its type without the default. Missing parts have empty ranges.</p>
+
 <p><code>Syntax::pastMatchingParenthesis(text, open)</code> in
 <code>ClaFi.Core.Syntax.Languages</code> returns the index just after the matching
 <code>)</code>. It returns <code>std::wstring_view::npos</code> if the index
 does not point to <code>(</code> or the close is missing. It counts nested
 parentheses in C++ code. It skips those in comments, character literals and strings,
-including raw strings.</p>
+including raw strings. A quoted <code>]]</code> inside a C++ attribute leaves the attribute open.</p>
 
 <p><code>Syntax::visitTokens(language, source, visit)</code> calls <code>visit(token)</code>
 with each token's range in the source. To work a line at a time, use
 <code>Syntax::visitTokenLines(language, source, visit)</code>. Its callback receives the line,
 its starting offset and tokens with ranges relative to the line. The token buffer is reused.
-Both walks carry lexer state across lines. <code>Syntax::isListed(language, words, word)</code>
+Both walks carry lexer state across lines. <code>Token::carriedMode</code> indicates that a
+token starts at the beginning of a line in a mode carried over from the previous line.
+<code>Syntax::isListed(language, words, word)</code>
 looks up a word in a sorted table using the language's case rule. To test a single character
 for an ASCII digit, import <code>ClaFi.Core.System.Utils</code> and call
 <code>ClaFi::asciiDigit(character)</code>.</p>
@@ -1266,6 +1279,14 @@ queries the layout for the link under a point and sets which link is underlined:
 <span class="tp">TextRange</span> <span class="fn">hoveredLink</span>() <span class="kw">const</span>;
 
 <span class="kw">struct</span> <span class="tp">LinkHit</span> { <span class="tp">LinkSpan</span> link; <span class="tp">size_t</span> pos; };   <span class="cm">// the link, and the character under the point</span></code></pre>
+
+<p><code>TextLayout::rangeRects(range)</code> returns the visible rectangles of a plain-text
+range in layout coordinates. Each visual line can have several separate runs. Hidden paragraphs
+and clipped portions contribute no area. <code>linkRects()</code> returns the rectangles for
+all links.</p>
+<p>To get drawing coordinates, set <code>TextRangeGeometry::range</code> and pass the object's
+address as the last argument to <code>TextLayout::draw</code> or <code>TextEngine::drawText</code>.
+The call replaces <code>rects</code> with the rectangles at the actual drawing origin.</p>
 
 <p><code>linkAt</code> takes a point in the layout's own coordinates, the coordinates that
 <code>caretPos</code> takes. A hit test returns the nearest character even past the end of a line, so

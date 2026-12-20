@@ -457,33 +457,15 @@ namespace ClaFi::PathArt
             return cells;
         }
 
-        // **Which cells of the towns' grid have their middle on land**, 1 for land. Each edge marks
-        // the rows whose middle latitude it spans, half open so that a point two edges share counts
-        // once. A row's crossings, sorted, bound the land between each pair, so a sea inside the
-        // land, its outline the other way round, stays sea.
         [[nodiscard]] std::vector<std::uint8_t> landCellsOf(
             const std::span<const std::span<const FloatPoint>> outlines)
         {
-            std::vector<std::vector<float>> crossings(static_cast<std::size_t>(k_townGridRows));
-            for (const std::span<const FloatPoint> outline : outlines)
-                MapGrid::addCrossings(crossings, outline, k_townGridNorth, k_townCellSize);
             std::vector<std::uint8_t> land(
                 static_cast<std::size_t>(k_townGridColumns) * k_townGridRows, 0);
-            for (int row = 0; row != k_townGridRows; ++row)
-            {
-                std::vector<float>& rowCrossings = crossings[static_cast<std::size_t>(row)];
-                std::ranges::sort(rowCrossings);
-                const std::size_t rowStart = static_cast<std::size_t>(row) * k_townGridColumns;
-                for (std::size_t i = 0; i + 1 < rowCrossings.size(); i += 2)
-                {
-                    const int firstColumn = static_cast<int>(
-                        std::ceil((rowCrossings[i] + 180.0f) / k_townCellSize - 0.5f));
-                    const int lastColumn = static_cast<int>(
-                        std::floor((rowCrossings[i + 1] + 180.0f) / k_townCellSize - 0.5f));
-                    for (int column = firstColumn; column <= lastColumn; ++column)
-                        land[rowStart + wrappedTownColumn(column)] = 1;
-                }
-            }
+            MapGrid::visitLandSpans(outlines, k_townGridRows, k_townGridColumns, k_townGridNorth,
+                k_townCellSize, [&](std::size_t start, std::size_t count) {
+                    std::fill_n(land.data() + start, count, 1);
+                });
             return land;
         }
 

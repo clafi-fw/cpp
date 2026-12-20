@@ -142,7 +142,7 @@ namespace MillScene_App
         return FloatRect::FromDimensions(anchor, { 1.0f, 1.0f });
     }
 
-    MillSceneForm::MillSceneForm(const CreateParams& params, const LaunchOptions& launch)
+    MillSceneForm::MillSceneForm(const CreateParams& params, LaunchOptions&& launch)
         :
         Panel{
             params,
@@ -150,7 +150,7 @@ namespace MillScene_App
             MinSize{ 320.0f, 240.0f },
             PreferredSize{ 840.0f, 680.0f }
         },
-        m_launch{ launch },
+        m_launch{ std::move(launch) },
         m_paintTimer{ params.form,
             [this] {
                 writeMetrics();
@@ -201,7 +201,6 @@ namespace MillScene_App
 
         // **Before anything reads the scene.** The info bar takes its colors from the theme, so
         // the stored one has to be the scene's by now.
-        restoreScene();
         restoreSceneViews();
         PathArt::Scene& startingScene = sceneAt(m_shownScene);
         m_sceneTime = startingScene.timeAt(m_launch.at.value_or(0.0f));

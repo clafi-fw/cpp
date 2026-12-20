@@ -34,8 +34,6 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
 import ClaFi.Core.Graphics.Canvas;
-import ClaFi.Core.TextEngine;
-import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.InkWell;
@@ -78,8 +76,7 @@ namespace Themes_App
             void paintCell(PaintEvent&, const FloatRect& cellRect, const Grids::Column&) override;
         private:
             using Lines = std::vector<Text>;
-            // A cell's words line by line, the rule's own and not what follows them. The hue
-            // cell's is the room its blob takes, which paintHue fills.
+            TextRange writeCellText(const Grids::Column&, Text&) const;
             [[nodiscard]] Lines ruleLines(const Grids::Column&) const;
             [[nodiscard]] bool namesHue() const; // whether the rule's hue cell shows a blob
             // The blob and its mark, as an editor's face draws them - centered in the room a face
@@ -114,73 +111,69 @@ namespace Themes_App
             invalidate();
         }
 
-        // The rule's words, and after them on the second line of its Apply to cell who dropped
-        // it: a link that takes it back where the style did, the style's name where one between
-        // did.
         void InheritedRuleRow::getCellText(const Grids::Column& column, Text& text)
         {
-            if (!m_rule)
-                return;
-            const Lines lines = ruleLines(column);
-            for (std::size_t i = 0ull; i != lines.size(); ++i)
-            {
-                if (i != 0ull)
-                    text << L'\n';
-                text << lines[i];
-            }
-            if (column.tag() != RuleColumn::ApplyTo)
-                return;
-            if (lines.size() == 1ull)
-                text << L'\n';
-            if (m_dropState == DropState::DroppedHere)
-                text << L"   " << LinkText{ std::wstring{ k_restoreLink }, L"Restore" };
-            else if (m_dropState == DropState::DroppedBetween)
-                text << L"   " << ColoredText{ InkGrade::Muted,
-                    StyledText{ TextStyles::SubBody, L"dropped by ", m_droppedBy } };
+            writeCellText(column, text);
         }
 
-        // Measured the way the base measures the cell, so the lines land where it drew them: a
-        // line's run starts where the column's alignment puts it in the box the text was laid
-        // out in.
         void InheritedRuleRow::paintCell(PaintEvent& event, const FloatRect& cellRect,
             const Grids::Column& column)
         {
-            Grids::Row::paintCell(event, cellRect, column);
+            const FloatRect bounds = cellTextBounds(column, cellRect);
+            if (!m_rule || bounds.empty())
+            {
+                return;
+            }
+            const bool swatch = column.tag() == RuleColumn::Hue && namesHue();
+            const bool strikeText = !swatch && m_dropState != DropState::Kept;
+            Text text;
+            TextRangeGeometry rule;
+            rule.range = writeCellText(column, text);
+            paintCellText(event, bounds, column, text, strikeText ? &rule : nullptr);
+            if (swatch)
+            {
+                paintHue(event, bounds);
+            }
+            for (const FloatRect& rect : rule.rects)
+            {
+                strike(event, rect.left, rect.right, rect.centerY());
+            }
+        }
+
+        TextRange InheritedRuleRow::writeCellText(const Grids::Column& column, Text& text) const
+        {
             if (!m_rule)
-                return;
-            const FloatRect textBounds = cellTextBounds(column, cellRect);
-            if (textBounds.empty())
-                return;
-            const bool struck = m_dropState != DropState::Kept;
-            const bool hueColumn = column.tag() == RuleColumn::Hue;
-            if (hueColumn && namesHue())
             {
-                paintHue(event, textBounds);
-                return;
+                return {};
             }
-            if (!struck)
-                return;
-            const TextFormat& format = cellTextFormat(column);
-            const TextAnchor anchor = column.cellTextAnchor();
-            Text whole{};
-            getCellText(column, whole);
-            const ScaledSize block = textEngine().measureText(formContext(), whole,
-                textBounds.dimensions(), false, true, &format);
-            const TextAlign align = format.paragraph().align.value_or(TextAlign::Left);
-            float top = anchoredOrigin(textBounds, block, anchor).y;
-            for (const Text& line : ruleLines(column))
+            const Lines lines = ruleLines(column);
+            for (std::size_t i = 0; i != lines.size(); ++i)
             {
-                const ScaledSize lineSize = textEngine().measureText(formContext(), line,
-                    textBounds.dimensions(), false, true, &format);
-                float left = textBounds.left;
-                if (align == TextAlign::Right)
-                    left = textBounds.right - lineSize.x;
-                else if (align == TextAlign::Center)
-                    left = textBounds.centerRect(lineSize.x, lineSize.y).left;
-                if (lineSize.x > 0.0f)
-                    strike(event, left, left + lineSize.x, top + lineSize.y / 2.0f);
-                top += lineSize.y;
+                if (i != 0)
+                {
+                    text << L'\n';
+                }
+                text << lines[i];
             }
+
+            const TextRange rule = { 0, text.plainText().size() };
+            if (column.tag() == RuleColumn::ApplyTo)
+            {
+                if (lines.size() == 1)
+                {
+                    text << L'\n';
+                }
+                if (m_dropState == DropState::DroppedHere)
+                {
+                    text << L"   " << LinkText{ std::wstring{ k_restoreLink }, L"Restore" };
+                }
+                else if (m_dropState == DropState::DroppedBetween)
+                {
+                    text << L"   " << ColoredText{ InkGrade::Muted,
+                        StyledText{ TextStyles::SubBody, L"dropped by ", m_droppedBy } };
+                }
+            }
+            return rule;
         }
 
         InheritedRuleRow::Lines InheritedRuleRow::ruleLines(const Grids::Column& column) const
@@ -226,8 +219,6 @@ namespace Themes_App
             const FloatRect blob = room.centerRect(event.scaleF(k_blobSize));
             paintHueBlob(event, blob, hueBlobColor(m_rule->effect.hue, *m_colors));
             drawBlobGlyph(event.controlContext(), blob, hueMark(m_rule->effect.hue.operation()));
-            if (m_dropState != DropState::Kept)
-                strike(event, blob.left, blob.right, blob.centerY());
         }
 
         void InheritedRuleRow::strike(PaintEvent& event, const float left, const float right,

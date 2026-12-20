@@ -12,7 +12,7 @@ namespace SeeDocs_App
     {
         // What opens the file, and the layout it is written in: a file stating another is none.
         constexpr std::uint32_t k_signature = 0x53434453u;
-        constexpr std::uint32_t k_layoutVersion = 3u;
+        constexpr std::uint32_t k_layoutVersion = 4u;
 
         template<typename Value, typename Record>
         concept IsRecordOf = std::same_as<std::remove_const_t<Value>, Record>;
@@ -98,7 +98,8 @@ namespace SeeDocs_App
         void fields(Archive& archive, Value& function)
         {
             archive(function.name, function.kind, function.signature, function.returnType,
-                function.parameters, function.templateParameters, function.isStatic,
+                function.parameters, function.templateParameters, function.parameterCount,
+                function.isConst, function.isStatic,
                 function.isVirtual, function.isDeleted, function.hasBody, function.access,
                 function.place, function.comment);
         }

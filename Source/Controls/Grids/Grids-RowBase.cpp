@@ -358,6 +358,20 @@ namespace ClaFi::Controls::Grids
             return;
         Text text;
         doGetCellText(column, text);
+        paintCellText(paintEvent, textBounds, column, text);
+    }
+
+    void RowBase::paintCellText(PaintEvent& paintEvent, const FloatRect& textBounds,
+        const Column& column, const Text& text, TextRangeGeometry* geometry)
+    {
+        if (text.empty() || textBounds.empty())
+        {
+            if (geometry)
+            {
+                geometry->rects.clear();
+            }
+            return;
+        }
         const TextFormat& format = cellTextFormat(column);
         const TextAnchor anchor = column.cellTextAnchor();
         const TextRange underlinedLink = &column == m_hoveredLink.column
@@ -365,28 +379,28 @@ namespace ClaFi::Controls::Grids
             : TextRange{};
         if (column.movingText() == MovingText::Yes)
         {
-            if (text.empty())
-                return;
             TextLayout layout;
             shapeAlone(layout, paintEvent.formContext(), text, format, textBounds.dimensions(),
                 EventPhase::Paint);
             layout.setHoveredLink(underlinedLink);
-            layout.draw(
-                paintEvent.controlContext(),
-                anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor)
-            );
-            return;
+            layout.draw(paintEvent.controlContext(),
+                anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor), nullptr, geometry);
         }
-        textEngine().drawText(
-            paintEvent.controlContext(),
-            textBounds,
-            text,
-            anchor,
-            nullptr,
-            true,
-            &format,
-            underlinedLink
-        );
+        else
+        {
+            textEngine().drawText(paintEvent.controlContext(), textBounds, text, anchor,
+                nullptr, true, &format, underlinedLink, geometry);
+        }
+        if (geometry)
+        {
+            for (FloatRect& rect : geometry->rects)
+            {
+                rect = FloatRect::intersection(rect, textBounds);
+            }
+            std::erase_if(geometry->rects, [](const FloatRect& rect) {
+                return rect.empty();
+            });
+        }
     }
 
     void RowBase::paintOneCell(PaintEvent& event, const RowCell& cell, bool isFirstRow)

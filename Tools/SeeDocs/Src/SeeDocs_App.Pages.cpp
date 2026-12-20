@@ -55,7 +55,6 @@ namespace SeeDocs_App
         constexpr std::wstring_view k_ownLabel = L"Own";
         constexpr std::wstring_view k_fromLabel = L"From ";
         constexpr std::wstring_view k_setterPrefix = L"set";
-        constexpr std::wstring_view k_constWord = L"const";
         constexpr std::wstring_view k_fixedWord = L"fixed";
         constexpr std::wstring_view k_byWord = L"by\u00A0";   // kept on the name's line
         constexpr std::wstring_view k_valueMark = L"=\u00A0";   // kept on the value's line
@@ -922,48 +921,10 @@ namespace SeeDocs_App
         using NameSet = std::set<std::wstring>;
         using AccessByName = std::map<std::wstring, Access>;
 
-        // How many parameters a function declares, and whether it is const - what tells the
-        // overloads of one name apart.
-        struct Shape
+        [[nodiscard]] std::wstring shapeKey(const Function& function)
         {
-            std::size_t parameters{ 0 };
-            bool isConst{ false };
-        };
-
-        // A Delphi routine's parameters are counted by the language's own reading, a group of
-        // names before one type being several; no routine of it is const.
-        [[nodiscard]] Shape shapeOf(const Function& function, const SourceLanguage language)
-        {
-            const std::wstring_view signature = function.signature;
-            if (language == SourceLanguage::Pascal)
-            {
-                const Syntax::SignatureParameters parameters =
-                    Syntax::Languages::Pascal.parameters(signature);
-                return { .parameters = parameters.names.size() };
-            }
-            std::size_t open = signature.find(function.name + L"(");
-            if (open == std::wstring_view::npos)
-                open = signature.find(L'(');
-            else
-                open += function.name.size();
-            const std::size_t past = Syntax::pastMatchingParenthesis(signature, open);
-            if (past == std::wstring_view::npos)
-            {
-                return {};
-            }
-            const std::wstring_view arguments = signature.substr(open + 1, past - open - 2);
-            return {
-                .parameters = splitArguments(arguments).size(),
-                .isConst = signature.substr(past).find(k_constWord) != std::wstring_view::npos
-            };
-        }
-
-        // The name, the parameter count and the constness as one key - an overload's identity.
-        [[nodiscard]] std::wstring shapeKey(const Function& function, const SourceLanguage language)
-        {
-            const Shape shape = shapeOf(function, language);
-            return function.name + L'/' + std::to_wstring(shape.parameters)
-                + (shape.isConst ? L"c" : L"");
+            return function.name + L'/' + std::to_wstring(function.parameterCount)
+                + (function.isConst ? L"c" : L"");
         }
 
         // A using-declaration of a type on the way, with the base it names resolved.
@@ -1067,7 +1028,7 @@ namespace SeeDocs_App
                 if (!hides)
                     continue;
                 flow.hidden.insert(function.name);
-                flow.shapes.insert(shapeKey(function, language));
+                flow.shapes.insert(shapeKey(function));
             }
             for (const Using& declaration : type.usings)
             {
@@ -1724,17 +1685,17 @@ namespace SeeDocs_App
         // shape in the nearest base above that carries one - an override's virtual. The function
         // itself where it has one, or where nothing above does.
         [[nodiscard]] const Function& commentHolder(const Function& function,
-            const std::span<const ReachedBase> above, const SourceLanguage language)
+            const std::span<const ReachedBase> above)
         {
             if (!function.comment.text.empty())
                 return function;
-            const std::wstring key = shapeKey(function, language);
+            const std::wstring key = shapeKey(function);
             for (const ReachedBase& base : above)
             {
                 for (const Function& candidate : base.type->functions)
                 {
                     if (candidate.name == function.name && !candidate.comment.text.empty()
-                        && shapeKey(candidate, language) == key)
+                        && shapeKey(candidate) == key)
                     {
                         return candidate;
                     }
@@ -1766,7 +1727,7 @@ namespace SeeDocs_App
             if (inherited)
             {
                 return !reached->hidden.contains(function.name)
-                    && !reached->shapes.contains(shapeKey(function, language));
+                    && !reached->shapes.contains(shapeKey(function));
             }
             switch (function.kind)
             {
@@ -1776,7 +1737,7 @@ namespace SeeDocs_App
                     return false;
                 case FunctionKind::Function:
                     return !reached->hidden.contains(function.name)
-                        && !reached->shapes.contains(shapeKey(function, language));
+                        && !reached->shapes.contains(shapeKey(function));
             }
             return false;
         }
@@ -1871,7 +1832,7 @@ namespace SeeDocs_App
                     continue;
                 if (shownAccess(function, reached) != access)
                     continue;
-                const Function& holder = commentHolder(function, above, language);
+                const Function& holder = commentHolder(function, above);
                 const Comment& comment = holder.comment;
                 Runs signature = signatureRuns(surface, owner, function, k_tooltipJoin);
                 const auto known = rowByName.find(function.name);
@@ -3706,7 +3667,7 @@ namespace SeeDocs_App
                 : footnoteHeading(type.name, name);
             overloads.push_back({
                 .code = signatureRuns(surface, type, function, k_signatureJoin),
-                .holder = &commentHolder(function, above, language),
+                .holder = &commentHolder(function, above),
                 .scope = type.qualifiedName,
                 .folder = type.folder,
                 .heading = std::move(heading),

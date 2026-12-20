@@ -83,6 +83,8 @@ namespace SeeDocs_App
             constexpr std::wstring_view Alias = L"Alias";
             constexpr std::wstring_view Method = L"Method";
             constexpr std::wstring_view Signature = L"Signature";
+            constexpr std::wstring_view ParameterCount = L"ParameterCount";
+            constexpr std::wstring_view IsConst = L"Const";
             constexpr std::wstring_view IsStatic = L"Static";
             constexpr std::wstring_view IsVirtual = L"Virtual";
             constexpr std::wstring_view IsDeleted = L"Deleted";
@@ -142,15 +144,25 @@ namespace SeeDocs_App
             };
         }
 
+        [[nodiscard]] Dom::Dt::Section signatureLayout()
+        {
+            using namespace Dom::Dt;
+            return {
+                Value{ Keys::Kind, std::wstring{} },
+                Value{ Keys::Signature, std::wstring{} },
+                Value{ Keys::Type, std::wstring{} },
+                Value{ Keys::TemplateParameters, std::wstring{} },
+                Value{ Keys::ParameterCount, std::size_t{} },
+                Value{ Keys::IsConst, false }
+            };
+        }
+
         [[nodiscard]] Dom::Dt::Section functionLayout()
         {
             using namespace Dom::Dt;
             return {
                 memberEntry(),
-                Value{ Keys::Kind, std::wstring{} },
-                Value{ Keys::Signature, std::wstring{} },
-                Value{ Keys::Type, std::wstring{} },
-                Value{ Keys::TemplateParameters, std::wstring{} },
+                signatureLayout(),
                 Value{ Keys::IsStatic, false },
                 Value{ Keys::IsVirtual, false },
                 Value{ Keys::IsDeleted, false }
@@ -423,14 +435,21 @@ namespace SeeDocs_App
             setFile(entry, surface.files()[place.file]);
         }
 
-        void setFunction(Entry& entry, const Function& function)
+        void setSignature(Entry& entry, const Function& function)
         {
-            setPlaced(entry, function.name, function.place, function.comment);
-            entry.setText(Keys::Access, accessWord(function.access));
             entry.setText(Keys::Kind, kindWord(function.kind));
             entry.setText(Keys::Signature, function.signature);
             entry.setText(Keys::Type, function.returnType);
             entry.setText(Keys::TemplateParameters, function.templateParameters);
+            entry.setNumber(Keys::ParameterCount, function.parameterCount);
+            entry.setFlag(Keys::IsConst, function.isConst);
+        }
+
+        void setFunction(Entry& entry, const Function& function)
+        {
+            setPlaced(entry, function.name, function.place, function.comment);
+            entry.setText(Keys::Access, accessWord(function.access));
+            setSignature(entry, function);
             entry.setFlag(Keys::IsStatic, function.isStatic);
             entry.setFlag(Keys::IsVirtual, function.isVirtual);
             entry.setFlag(Keys::IsDeleted, function.isDeleted);
@@ -811,6 +830,8 @@ namespace SeeDocs_App
                 .signature = entry.valueOr<std::wstring>(Keys::Signature),
                 .returnType = entry.valueOr<std::wstring>(Keys::Type),
                 .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
+                .parameterCount = entry.valueOr<std::size_t>(Keys::ParameterCount),
+                .isConst = entry.valueOr<bool>(Keys::IsConst),
                 .place = placeOf(entry, file),
                 .comment = commentOf(entry)
             };
@@ -879,10 +900,7 @@ namespace SeeDocs_App
                 {
                     placedEntry(),
                     scopedEntry(),
-                    Value{ Keys::Kind, std::wstring{} },
-                    Value{ Keys::Signature, std::wstring{} },
-                    Value{ Keys::Type, std::wstring{} },
-                    Value{ Keys::TemplateParameters, std::wstring{} }
+                    signatureLayout()
                 }
             },
             Sequence
@@ -940,10 +958,7 @@ namespace SeeDocs_App
             Entry entry{ orders.function };
             setPlaced(entry, free.function.name, free.function.place, free.function.comment);
             setScoped(entry, surface, free.nameSpace, free.module, free.function.place);
-            entry.setText(Keys::Kind, kindWord(free.function.kind));
-            entry.setText(Keys::Signature, free.function.signature);
-            entry.setText(Keys::Type, free.function.returnType);
-            entry.setText(Keys::TemplateParameters, free.function.templateParameters);
+            setSignature(entry, free.function);
             functions.push_back(entry.finish());
         }
         root.setItems(Keys::Functions, std::move(functions));

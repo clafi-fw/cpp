@@ -96,10 +96,11 @@ namespace ClaFi::Documents
         [[nodiscard]] FilePaths filesInTree() const;
         [[nodiscard]] std::filesystem::path subdirectory(const std::filesystem::path& relative,
             std::error_code&) const;
-        [[nodiscard]] bool transferFile(const std::filesystem::path&, const DocumentsFolder& destination,
+        [[nodiscard]] bool transferFile(const std::filesystem::path&, DocumentsFolder& destination,
             DocumentTransfer, std::error_code&) const;
         [[nodiscard]] bool canChangeFolder(const std::filesystem::path&) const;
         [[nodiscard]] std::wstring createFolder(std::error_code&);
+        [[nodiscard]] bool createFolder(std::wstring_view name, std::error_code&);
         [[nodiscard]] std::wstring renameFolder(const std::filesystem::path&, AcceptEditEvent&) const;
         void refresh();
         [[nodiscard]] std::filesystem::path fileOf(std::wstring_view fileName) const;
@@ -116,6 +117,8 @@ namespace ClaFi::Documents
             std::wstring* nativeMessage = nullptr) const;
         // Makes the folder where there is none yet, and answers whether it had to.
         bool needDirectory();
+        // Returns false without an error if the directory already exists and is usable.
+        bool needDirectory(std::error_code&);
         // Makes a file numbered past the names taken, from the template where one is given.
         [[nodiscard]] std::wstring createFile(const DocumentTemplate* = nullptr);
         [[nodiscard]] std::wstring createFile(const DocumentTemplate*, std::error_code&);
@@ -145,7 +148,8 @@ namespace ClaFi::Documents
         void relocate(const std::filesystem::path& directory);
         void stopWatching();
     private:
-        bool needDirectory(std::error_code&);
+        [[nodiscard]] bool prepareWrite(const std::filesystem::path&, std::error_code&);
+        [[nodiscard]] bool createChildFolder(std::wstring_view name, std::error_code&);
         [[nodiscard]] std::filesystem::path newFile(std::wstring_view stem, int counter) const;
         // Puts the watch over a directory that was made after the watch was set up.
         void watchDirectory();

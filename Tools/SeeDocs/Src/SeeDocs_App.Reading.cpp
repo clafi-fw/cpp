@@ -170,8 +170,7 @@ namespace SeeDocs_App
                 if (!cut || token.end() <= at)
                     continue;
                 piece += whole.substr(at, std::max(token.start, at) - at);
-                if (pascal)
-                    piece += L' ';
+                piece += L' ';
                 at = std::min(token.end(), end);
             }
             piece += whole.substr(at, end - at);

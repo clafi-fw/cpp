@@ -58,6 +58,10 @@ namespace ClaFi::PathArt
 
         void addCrossings(std::vector<std::vector<float>>& crossings, std::span<const FloatPoint> outline,
             float north, float rowHeight);
+
+        void visitLandSpans(std::span<const std::span<const FloatPoint>> outlines, int rows,
+            int columns, float north, float cellSize,
+            const std::function<void(std::size_t start, std::size_t count)>& visit);
     }
 
     // Which of the map's two reliefs a read gives.

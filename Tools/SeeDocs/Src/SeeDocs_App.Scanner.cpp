@@ -720,28 +720,36 @@ namespace SeeDocs_App
             return std::wstring{ bareName(trimmed(bare)) };
         }
 
-        // The names of a parameter list's parameters, as spelled between its brackets: each
-        // one's last name, its default argument cut off; a parameter with no name gives none.
-        [[nodiscard]] Names parameterNamesOf(const std::wstring_view parameters)
-        {
-            Names names;
-            for (const std::wstring& parameter : splitArguments(parameters))
-            {
-                const std::wstring_view spelled = withoutDefault(parameter);
-                const std::size_t nameStart = Syntax::startOfName(spelled, spelled.size(), Cpp);
-                if (nameStart < spelled.size())
-                    names.emplace_back(spelled.substr(nameStart));
-            }
-            return names;
-        }
-
-        // A constructor's parameters, which what it hands a base is read against: the names an
-        // argument is the caller's own by, and whether a pack carries the caller's values on.
         struct ConstructorParameters
         {
             Names names;
             bool packed{ false };
         };
+
+        [[nodiscard]] ConstructorParameters constructorParameters(const Names& parameters)
+        {
+            ConstructorParameters result;
+            for (const std::wstring& parameter : parameters)
+            {
+                const std::wstring_view spelled = withoutDefault(parameter);
+                const std::size_t nameStart = Syntax::startOfName(spelled, spelled.size(), Cpp);
+                if (nameStart < spelled.size())
+                {
+                    result.names.emplace_back(spelled.substr(nameStart));
+                }
+                if (!result.packed && spelled.find(k_ellipsis) != spelled.npos)
+                {
+                    Syntax::visitTokens(Cpp, spelled, [&](const Syntax::Token& token) {
+                        if (token.kind == Syntax::TokenKind::Operator
+                            && token.range.viewOf(spelled).find(k_ellipsis) != spelled.npos)
+                        {
+                            result.packed = true;
+                        }
+                    });
+                }
+            }
+            return result;
+        }
 
         // A macro of the routine, and what it declares.
         struct MacroForm
@@ -937,10 +945,6 @@ namespace SeeDocs_App
             [[nodiscard]] std::size_t pastAngles(std::size_t open) const;
             void skipBalanced(std::wstring_view open, std::wstring_view close);
             void skipAngles();
-            // Whether the token at the index has the punctuator written right after it, or
-            // right before it, with no blank between.
-            [[nodiscard]] bool touches(std::size_t at, wchar_t next) const;
-            [[nodiscard]] bool touchedBy(std::size_t at, wchar_t previous) const;
             void skipDeclaration();
             void skipToSemicolon(StatementPart part);
             void skipThroughSemicolon();
@@ -1922,8 +1926,7 @@ namespace SeeDocs_App
             const TokenList& tokens = m_text.tokens();
             const Token& start = prefix.first ? *prefix.first : *peek();
             std::size_t i = m_at;
-            int depth = 0;
-            int angle = 0;
+            CppNesting nesting;
             std::size_t nameAt = tokens.size();
             std::wstring name;
             std::size_t parenAt = tokens.size();
@@ -1939,7 +1942,7 @@ namespace SeeDocs_App
                 if (token.type == TokenType::Name)
                 {
                     const std::wstring_view word = text(token);
-                    if (word == Words::OperatorWord && depth == 0 && angle == 0)
+                    if (word == Words::OperatorWord && nesting.outside())
                     {
                         // operator==, operator(), operator bool: the name runs to the parameters.
                         nameAt = i;
@@ -1965,7 +1968,7 @@ namespace SeeDocs_App
                             parenAt = i;
                         break;
                     }
-                    if (depth == 0 && angle == 0)
+                    if (nesting.outside())
                     {
                         nameAt = i;
                         name = previous && isPunctuator(previous, L"~")
@@ -1983,27 +1986,17 @@ namespace SeeDocs_App
                     continue;
                 }
                 const std::wstring_view mark = text(token);
-                if (mark == L"(" && depth == 0 && angle == 0)
+                if (mark == L"(" && nesting.outside())
                 {
                     parenAt = i;
                     break;
                 }
-                if (mark == L"(" || mark == L"[")
-                    ++depth;
-                else if (mark == L")" || mark == L"]")
-                    --depth;
-                else if (mark == L"<" && previous && (previous->type == TokenType::Name
-                    || isPunctuator(previous, L"::") || isPunctuator(previous, L">")))
-                {
-                    ++angle;
-                }
-                else if (mark == L">" && angle > 0)
-                    --angle;
-                else if (depth == 0 && angle == 0
+                if (nesting.outside()
                     && (mark == L";" || mark == L"{" || mark == L"=" || mark == L":"))
                 {
                     break;
                 }
+                nesting.take(m_text.line(token.line), token.start);
                 previous = &token;
                 ++i;
             }
@@ -2065,19 +2058,19 @@ namespace SeeDocs_App
                 std::size_t before = qualifierStart - 2;
                 if (isPunctuator(&tokens[before], L">"))
                 {
-                    int angle = 0;
-                    while (true)
+                    CppNesting nesting;
+                    for (std::size_t i = m_at; i < qualifierStart - 1; ++i)
                     {
-                        if (isPunctuator(&tokens[before], L">"))
-                            ++angle;
-                        if (isPunctuator(&tokens[before], L"<"))
-                            --angle;
-                        if (angle == 0 || before == m_at)
-                            break;
-                        --before;
+                        const Token& token = tokens[i];
+                        if (token.type == TokenType::Punctuator)
+                        {
+                            if (nesting.outside() && text(token) == L"<" && i > m_at)
+                            {
+                                before = i - 1;
+                            }
+                            nesting.take(m_text.line(token.line), token.start);
+                        }
                     }
-                    if (before > m_at)
-                        --before;
                 }
                 if (tokens[before].type != TokenType::Name)
                     break;
@@ -2104,8 +2097,14 @@ namespace SeeDocs_App
             m_at = parenAt;
             skipBalanced(L"(", L")");
             if (m_at - parenAt > 2)
+            {
                 function.parameters = textBetween(parenAt + 1, m_at - 2);
-            int depth = 0;
+            }
+            const Names arguments = splitArguments(function.parameters);
+            function.parameterCount = arguments.size() == 1 && arguments.front() == L"void"
+                ? 0 : arguments.size();
+            CppNesting nesting;
+            bool readingQualifiers = true;
             std::size_t signatureEnd = m_at - 1;
             bool opensBody = false;
             while (const Token* token = peek())
@@ -2114,6 +2113,18 @@ namespace SeeDocs_App
                 {
                     advance();
                     continue;
+                }
+                if (readingQualifiers && token->type != TokenType::Attribute)
+                {
+                    const std::wstring_view word = text(*token);
+                    if (word == Words::ConstWord)
+                    {
+                        function.isConst = true;
+                    }
+                    else if (word != L"volatile")
+                    {
+                        readingQualifiers = false;
+                    }
                 }
                 if (token->type == TokenType::Name)
                 {
@@ -2131,24 +2142,20 @@ namespace SeeDocs_App
                         continue;
                     }
                 }
-                if (isPunctuator(token, L"(") || isPunctuator(token, L"["))
-                    ++depth;
-                if (isPunctuator(token, L")") || isPunctuator(token, L"]"))
-                    --depth;
-                if (isPunctuator(token, L"<"))
-                    ++depth;
-                if (isPunctuator(token, L">"))
-                    --depth;
-                if (depth <= 0 && isPunctuator(token, L";"))
+                if (nesting.outside() && isPunctuator(token, L";"))
                 {
                     advance();
                     break;
                 }
-                if (depth <= 0 && (isPunctuator(token, L"{") || isPunctuator(token, L":")))
+                if (nesting.outside() && (isPunctuator(token, L"{") || isPunctuator(token, L":")))
                 {
                     opensBody = true;
                     function.hasBody = true;
                     break;
+                }
+                if (token->type == TokenType::Punctuator)
+                {
+                    nesting.take(m_text.line(token->line), token->start);
                 }
                 signatureEnd = m_at;
                 advance();
@@ -2170,8 +2177,7 @@ namespace SeeDocs_App
             ConstructorParameters parameters;
             if (constructs)
             {
-                parameters.names = parameterNamesOf(function.parameters);
-                parameters.packed = function.parameters.find(k_ellipsis) != std::wstring::npos;
+                parameters = constructorParameters(arguments);
             }
 
             if (!qualified)
@@ -2378,10 +2384,8 @@ namespace SeeDocs_App
             // leaves the caller no say at all.
             std::size_t first = open + 1;
             std::size_t lastCode = open;
-            int depth = 0;
-            int angle = 0;
+            CppNesting nesting;
             bool fixed = !parameters.packed;
-            const Token* previous = nullptr;
             for (std::size_t i = open + 1; i < tokens.size(); ++i)
             {
                 const Token& token = tokens[i];
@@ -2392,29 +2396,9 @@ namespace SeeDocs_App
                 if (token.type == TokenType::Punctuator)
                 {
                     const std::wstring_view mark = text(token);
-                    if (mark == L"(" || mark == L"[" || mark == L"{")
-                    {
-                        ++depth;
-                    }
-                    else if (mark == L")" || mark == L"]" || mark == L"}")
-                    {
-                        closes = depth == 0;
-                        if (!closes)
-                            --depth;
-                    }
-                    else if (mark == L"<" && previous
-                        && (previous->type == TokenType::Name || isPunctuator(previous, L">")))
-                    {
-                        ++angle;
-                    }
-                    else if (mark == L">" && angle > 0)
-                    {
-                        --angle;
-                    }
-                    else if (mark == L"," && depth == 0 && angle == 0)
-                    {
-                        parts = true;
-                    }
+                    closes = nesting.brackets == 0 && (mark == L")" || mark == L"]" || mark == L"}");
+                    parts = mark == L"," && nesting.outside();
+                    nesting.take(m_text.line(token.line), token.start);
                 }
                 if (closes || parts)
                 {
@@ -2439,7 +2423,6 @@ namespace SeeDocs_App
                     first = i + 1;
                 }
                 lastCode = i;
-                previous = &token;
             }
         }
 
@@ -2508,15 +2491,18 @@ namespace SeeDocs_App
         std::size_t FileReader::pastAngles(const std::size_t open) const
         {
             const TokenList& tokens = m_text.tokens();
-            int depth = 0;
+            CppNesting nesting;
             for (std::size_t i = open; i < tokens.size(); ++i)
             {
-                if (isPunctuator(&tokens[i], L"<"))
-                    ++depth;
-                if (isPunctuator(&tokens[i], L">"))
-                    --depth;
-                if (depth <= 0)
-                    return i + 1;
+                const Token& token = tokens[i];
+                if (token.type == TokenType::Punctuator)
+                {
+                    nesting.take(m_text.line(token.line), token.start);
+                    if (nesting.outside())
+                    {
+                        return i + 1;
+                    }
+                }
             }
             return tokens.size();
         }
@@ -2542,61 +2528,9 @@ namespace SeeDocs_App
             }
         }
 
-        // From the < at the current token to past its >. An angle inside brackets is an operator,
-        // as C++ has it, and so is one written into <=, <<, >= or ->.
         void FileReader::skipAngles()
         {
-            int depth = 0;
-            int brackets = 0;
-            while (const Token* token = peek())
-            {
-                if (isPunctuator(token, L"(") || isPunctuator(token, L"["))
-                {
-                    ++brackets;
-                }
-                else if (isPunctuator(token, L")") || isPunctuator(token, L"]"))
-                {
-                    --brackets;
-                }
-                else if (brackets == 0 && isPunctuator(token, L"<"))
-                {
-                    if (touches(m_at, L'<'))
-                        advance();
-                    else if (!touches(m_at, L'='))
-                        ++depth;
-                }
-                else if (brackets == 0 && isPunctuator(token, L">"))
-                {
-                    const bool closes = !touchedBy(m_at, L'-') && !touches(m_at, L'=');
-                    if (closes && --depth <= 0)
-                    {
-                        advance();
-                        return;
-                    }
-                }
-                advance();
-            }
-        }
-
-        bool FileReader::touches(const std::size_t at, const wchar_t next) const
-        {
-            const TokenList& tokens = m_text.tokens();
-            if (at + 1 >= tokens.size())
-                return false;
-            const Token& after = tokens[at + 1];
-            return after.type == TokenType::Punctuator && after.line == tokens[at].line
-                && after.start == tokens[at].end() && text(after) == std::wstring_view{ &next, 1 };
-        }
-
-        bool FileReader::touchedBy(const std::size_t at, const wchar_t previous) const
-        {
-            const TokenList& tokens = m_text.tokens();
-            if (at == 0)
-                return false;
-            const Token& before = tokens[at - 1];
-            return before.type == TokenType::Punctuator && before.line == tokens[at].line
-                && before.end() == tokens[at].start
-                && text(before) == std::wstring_view{ &previous, 1 };
+            m_at = pastAngles(m_at);
         }
 
         // To past the end of a declaration: its terminator, or the body it opens.

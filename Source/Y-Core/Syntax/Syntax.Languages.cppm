@@ -2,6 +2,7 @@ export module ClaFi.Core.Syntax.Languages;
 
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
+import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
 namespace ClaFi::Syntax
@@ -12,6 +13,23 @@ namespace ClaFi::Syntax
 
     // The position past a quoted Pascal string, or the end of the text if unclosed.
     export [[nodiscard]] std::size_t pascalStringEnd(std::wstring_view text, std::size_t at);
+
+    export struct PascalParameterGroup
+    {
+        TextRange range{};
+        TextRange modifier{ 0, 0 };
+        std::vector<TextRange> names{};
+        TextRange type{ 0, 0 };
+    };
+
+    export using PascalParameterGroups = std::vector<PascalParameterGroup>;
+
+    // Ranges in the text between the parameter list's brackets. See Syntax
+    export [[nodiscard]] PascalParameterGroups pascalParameterGroups(std::wstring_view parameters);
+
+    // Ranges in a signature. The opening bracket defaults to the end of the signature. See Syntax
+    export [[nodiscard]] PascalParameterGroups pascalSignatureGroups(std::wstring_view signature,
+        std::size_t* bracket = nullptr);
 
     // The modifiers a parameter group opens with. Sorted, and lower case.
     export constexpr auto k_pascalParameterModifiers = std::to_array<std::wstring_view>({
@@ -36,11 +54,8 @@ namespace ClaFi::Syntax
     static_assert(std::ranges::is_sorted(k_pascalBodylessDirectives));
 
     // What the language files share, defined in Languages.cpp.
-    // Emits from `start` to the closer on this line, or to the line's end with the mode kept.
-    void takeToCloser(Scan&, std::size_t start, std::wstring_view closer, TokenKind,
-        std::uint8_t mode);
-    // The text without the blanks at either end.
     [[nodiscard]] std::wstring codeOnly(const Language&, std::wstring_view text);
+    // The text without the blanks at either end.
     [[nodiscard]] std::wstring_view trimmed(std::wstring_view text);
     // Whether the text opens with one of the words whole, whatever the case it is spelled in.
     [[nodiscard]] bool opensWithAnyWordNoCase(std::wstring_view text, Words lowerWords);

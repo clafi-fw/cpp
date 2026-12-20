@@ -349,6 +349,11 @@ scene.wearTheme(themeIndex);</code></pre>
             <p>Right-click the canvas and open <strong>Scene options</strong>. For Earth, this opens
             the globe's looks. For Mill and Chase, the theme swatches appear above the
             <strong>Particles</strong> and <strong>Lightning</strong> combo boxes. The line is disabled for scenes without options.</p>
+            <p>Without <code>--scene</code>, the MillScene window opens the saved scene and checks
+            <code>--theme</code> against it. If there is no saved scene or the scene is unavailable,
+            the window opens the mill. MillSceneCli always renders the mill when the command omits
+            <code>--scene</code>.</p>
+
             <p><code>--scene "High Wire"</code> opens a city avenue at sunset. Open
             <strong>Scene options</strong> in the canvas context menu or the dropdown on the High Wire tile.
             Under <strong>Theme</strong>, hover over <strong>Sunset</strong> or

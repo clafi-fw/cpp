@@ -162,7 +162,7 @@ namespace ClaFi::Documents
         return !error && resolved == m_resolvedDirectory / relative ? path : std::filesystem::path{};
     }
 
-    bool DocumentsFolder::transferFile(const std::filesystem::path& file, const DocumentsFolder& destination,
+    bool DocumentsFolder::transferFile(const std::filesystem::path& file, DocumentsFolder& destination,
         const DocumentTransfer transfer, std::error_code& error) const
     {
         error.clear();
@@ -172,7 +172,7 @@ namespace ClaFi::Documents
             || file.empty() || file != fileOf(name) || file.extension() != m_kind.extension
             || destination.kind().extension != m_kind.extension || !directoryUnchanged(error)
             || !std::filesystem::is_regular_file(std::filesystem::symlink_status(file, error))
-            || !destination.canWriteFile(target, error))
+            || !destination.prepareWrite(target, error))
         {
             if (!error)
             {
@@ -196,22 +196,16 @@ namespace ClaFi::Documents
 
     std::wstring DocumentsFolder::createFolder(std::error_code& error)
     {
-        error.clear();
-        if (!canWrite() || !directoryUnchanged(error))
-        {
-            return {};
-        }
         needDirectory(error);
-        if (error || !directoryUnchanged(error))
+        if (error)
         {
             return {};
         }
         for (std::size_t number = 1; ; ++number)
         {
             const std::wstring name = number == 1 ? L"New folder" : std::format(L"New folder ({})", number);
-            if (std::filesystem::create_directory(m_directory / name, error))
+            if (createChildFolder(name, error))
             {
-                m_loaded = false;
                 return name;
             }
             if (error && error != std::errc::file_exists)
@@ -219,6 +213,17 @@ namespace ClaFi::Documents
                 return {};
             }
         }
+    }
+
+    bool DocumentsFolder::createFolder(const std::wstring_view name, std::error_code& error)
+    {
+        if (!portableFilenameRefusal(name).empty())
+        {
+            error = std::make_error_code(std::errc::invalid_argument);
+            return false;
+        }
+        needDirectory(error);
+        return !error && createChildFolder(name, error);
     }
 
     std::wstring DocumentsFolder::renameFolder(const std::filesystem::path& path,
@@ -229,9 +234,13 @@ namespace ClaFi::Documents
         {
             return {};
         }
+        if (const std::wstring refusal = portableFilenameRefusal(name); !refusal.empty())
+        {
+            event.refuse(refusal);
+            return {};
+        }
         const std::filesystem::path destination = fileOf(name);
-        if (destination.empty() || hasForbiddenFilenameCharacter(name) || !Controls::SingleLinePrompt::accepts(name)
-            || name.back() == L'.' || name.back() == L' ')
+        if (destination.empty())
         {
             event.refuse(L"Enter a valid folder name.");
             return {};
@@ -355,14 +364,7 @@ namespace ClaFi::Documents
     bool DocumentsFolder::saveDocument(const Dom::DomNodeBase& document,
         const std::filesystem::path& path, std::error_code& error)
     {
-        error.clear();
-        if (!canWriteFile(path, error))
-        {
-            return false;
-        }
-        needDirectory(error);
-        return !error && std::filesystem::is_directory(m_directory, error)
-            && canWriteFile(path, error) && writeDocument(document, path, error);
+        return prepareWrite(path, error) && writeDocument(document, path, error);
     }
 
     bool DocumentsFolder::deleteFile(const std::filesystem::path& path) const
@@ -394,12 +396,32 @@ namespace ClaFi::Documents
     bool DocumentsFolder::needDirectory(std::error_code& error)
     {
         error.clear();
-        if (!canWrite() || !directoryUnchanged(error) || std::filesystem::exists(m_directory, error) || error)
+        if (!canWrite() || !directoryUnchanged(error))
+        {
+            if (!error)
+            {
+                error = std::make_error_code(std::errc::permission_denied);
+            }
             return false;
-        if (!std::filesystem::create_directories(m_directory, error))
+        }
+        const bool created = std::filesystem::create_directories(m_directory, error);
+        if (error)
+        {
             return false;
-        watchDirectory();
-        return true;
+        }
+        if (!directoryUnchanged(error) || !std::filesystem::is_directory(m_directory, error))
+        {
+            if (!error)
+            {
+                error = std::make_error_code(std::errc::not_a_directory);
+            }
+            return false;
+        }
+        if (created)
+        {
+            watchDirectory();
+        }
+        return created;
     }
 
     std::wstring DocumentsFolder::createFile(const DocumentTemplate* documentTemplate)
@@ -411,17 +433,20 @@ namespace ClaFi::Documents
     std::wstring DocumentsFolder::createFile(const DocumentTemplate* documentTemplate, std::error_code& error)
     {
         error.clear();
-        if (!canWrite())
-        {
-            return {};
-        }
-        needDirectory(error);
-        if (error)
-            return {};
 
         const std::wstring_view stem = documentTemplate && !documentTemplate->newStem.empty()
             ? std::wstring_view{ documentTemplate->newStem }
             : m_kind.newStem;
+        if (stem.empty() || !portableFilenameRefusal(fileNameOf(stem)).empty())
+        {
+            error = std::make_error_code(std::errc::invalid_argument);
+            return {};
+        }
+        needDirectory(error);
+        if (error)
+        {
+            return {};
+        }
         int counter = 0;
         std::filesystem::path file{};
         do
@@ -519,8 +544,10 @@ namespace ClaFi::Documents
             event.refuse(std::wstring{ L"The " }.append(m_kind.noun).append(L" needs a name."));
             return;
         }
-        if (hasForbiddenFilenameCharacter(stem))
-            event.refuse(L"A name cannot contain any of \\ / : * ? \" < > |");
+        if (const std::wstring refusal = portableFilenameRefusal(fileNameOf(stem)); !refusal.empty())
+        {
+            event.refuse(refusal);
+        }
     }
 
     bool DocumentsFolder::matchesTemplate(const std::filesystem::path& path) const
@@ -606,6 +633,32 @@ namespace ClaFi::Documents
     {
         const std::filesystem::path current = resolvedDirectory(m_directory, error);
         return !error && !m_resolvedDirectory.empty() && current == m_resolvedDirectory;
+    }
+
+    bool DocumentsFolder::prepareWrite(const std::filesystem::path& path, std::error_code& error)
+    {
+        if (!canWriteFile(path, error))
+        {
+            return false;
+        }
+        needDirectory(error);
+        return !error && canWriteFile(path, error);
+    }
+
+    bool DocumentsFolder::createChildFolder(const std::wstring_view name, std::error_code& error)
+    {
+        const std::filesystem::path path = fileOf(name);
+        if (path.empty())
+        {
+            error = std::make_error_code(std::errc::invalid_argument);
+            return false;
+        }
+        if (!std::filesystem::create_directory(path, error))
+        {
+            return false;
+        }
+        m_loaded = false;
+        return true;
     }
 
     std::filesystem::path DocumentsFolder::newFile(const std::wstring_view stem,

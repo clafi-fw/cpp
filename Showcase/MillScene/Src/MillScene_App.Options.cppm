@@ -3,7 +3,6 @@ export module MillScene_App.Options;
 export import ClaFi.App.CommandLine;
 export import ClaFi.App.ApplicationProperties;
 
-import ClaFi.PathArt.MillScene;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.Scenes;
 import ClaFi.Core.System.UiTypes;
@@ -19,7 +18,8 @@ namespace MillScene_App
     // What the window application opens on.
     export struct LaunchOptions
     {
-        std::wstring scene; // the scene to open on, by the name it is offered under
+        PathArt::SceneList scenes{};
+        std::size_t sceneIndex{ 0 };
         std::wstring theme; // the theme to open on, by name
         std::optional<float> at;
     };
@@ -100,11 +100,12 @@ namespace MillScene_App
     export [[nodiscard]] ApplicationProperties millSceneProperties(std::wstring_view name);
     // Reads the window application's launch pick, and names what it did not find.
     export [[nodiscard]] std::optional<LaunchOptions> launchOptionsOf(const CommandLine&,
-        std::wstring& error);
+        std::wstring_view savedScene, std::wstring& error);
     // Reads what the console application renders, and names what it did not find.
     export [[nodiscard]] std::optional<RenderOptions> renderOptionsOf(const CommandLine&,
         std::wstring& error);
-    // The scene `name` is offered under, or nothing where no scene goes by it.
-    export [[nodiscard]] PathArt::Scene* sceneNamed(const std::wstring& name,
-        PathArt::MillScene& mill, PathArt::SceneList& others);
+    // The window and the renderer both put the mill first.
+    export [[nodiscard]] PathArt::SceneList launchScenes();
+    export [[nodiscard]] std::optional<std::size_t> sceneIndexNamed(
+        const PathArt::SceneList&, std::wstring_view name);
 }

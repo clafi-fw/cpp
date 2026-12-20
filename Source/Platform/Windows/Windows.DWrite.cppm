@@ -129,6 +129,47 @@ namespace ClaFi::PlatformImplementation::Windows
 
     static LineMetricsBuffer g_lineMetrics;
     static HitTestBuffer g_hitTestMetrics;
+
+    template<typename Metric, typename Query>
+    [[nodiscard]] std::span<const Metric> readMetrics(
+        std::vector<Metric, NoInitAllocator<Metric>>& buffer, Query query)
+    {
+        UINT32 count{};
+        const HRESULT sizing = query(nullptr, 0, &count);
+        if (FAILED(sizing) && sizing != HRESULT_FROM_WIN32(ERROR_INSUFFICIENT_BUFFER))
+        {
+            checkHr(sizing);
+            return {};
+        }
+        if (!count)
+        {
+            return {};
+        }
+        buffer.resize(count);
+        const HRESULT filled = query(buffer.data(), count, &count);
+        checkHr(filled);
+        if (FAILED(filled) || count > buffer.size())
+        {
+            return {};
+        }
+        return { buffer.data(), count };
+    }
+
+    [[nodiscard]] std::span<const DWRITE_LINE_METRICS> lineMetricsOf(IDWriteTextLayout& layout)
+    {
+        return readMetrics(g_lineMetrics, [&](DWRITE_LINE_METRICS* lines, UINT32 capacity, UINT32* count) {
+            return layout.GetLineMetrics(lines, capacity, count);
+        });
+    }
+
+    [[nodiscard]] std::span<const DWRITE_HIT_TEST_METRICS> rangeHitsOf(IDWriteTextLayout& layout,
+        const UINT32 start, const UINT32 length)
+    {
+        return readMetrics(g_hitTestMetrics, [&](DWRITE_HIT_TEST_METRICS* hits, UINT32 capacity, UINT32* count) {
+            return layout.HitTestTextRange(start, length, 0.0f, 0.0f, hits, capacity, count);
+        });
+    }
+
     // The lines of the layout a collapse falls in, as the draw moves them. Held the same way.
     static std::vector<LineMove> g_lineMoves;
 
@@ -574,44 +615,33 @@ namespace ClaFi::PlatformImplementation::Windows
         return m_metrics;
     }
 
-    void DWriteLayout::appendLineMetrics(std::vector<NativeLineMetrics>& result) const {
-        if (!m_layout) return;
-
-        UINT32 lineCount = 0;
-        m_layout->GetLineMetrics(nullptr, 0, &lineCount);
-        if (lineCount > 0) {
-            g_lineMetrics.resize(lineCount);
-            m_layout->GetLineMetrics(g_lineMetrics.data(), lineCount, &lineCount);
-
-            std::size_t currentPos = 0;
-            for (const auto& dwLine : g_lineMetrics) {
-                // Calculate the line width via hit-testing (excluding trailing whitespace)
-                float lineWidth = 0.0f;
-                UINT32 lineLen = dwLine.length;
-                if (lineLen > dwLine.trailingWhitespaceLength) {
-                    UINT32 checkLen = lineLen - dwLine.trailingWhitespaceLength;
-                    UINT32 count = 0;
-                    m_layout->HitTestTextRange(static_cast<UINT32>(currentPos), checkLen, 0.0f, 0.0f, nullptr, 0, &count);
-                    if (count > 0) {
-                        g_hitTestMetrics.resize(count);
-                        if (SUCCEEDED(m_layout->HitTestTextRange(static_cast<UINT32>(currentPos), checkLen, 0.0f, 0.0f, g_hitTestMetrics.data(), count, &count))) {
-                            for (UINT32 i = 0; i < count; ++i) {
-                                lineWidth += g_hitTestMetrics[i].width;
-                            }
-                        }
-                    }
+    void DWriteLayout::appendLineMetrics(std::vector<NativeLineMetrics>& result) const
+    {
+        if (!m_layout)
+        {
+            return;
+        }
+        UINT32 start = 0;
+        for (const DWRITE_LINE_METRICS& line : lineMetricsOf(*m_layout.Get()))
+        {
+            float width = 0.0f;
+            if (line.length > line.trailingWhitespaceLength)
+            {
+                const UINT32 length = line.length - line.trailingWhitespaceLength;
+                for (const DWRITE_HIT_TEST_METRICS& hit : rangeHitsOf(*m_layout.Get(), start, length))
+                {
+                    width += hit.width;
                 }
-
-                result.push_back({
-                  .textStart = currentPos,
-                  .textLength = dwLine.length,
-                  .width = lineWidth, // Correctly resolved!
-                  .height = dwLine.height,
-                  .baseline = dwLine.baseline,
-                  .isTrimmed = dwLine.isTrimmed == TRUE
-                    });
-                currentPos += dwLine.length;
             }
+            result.push_back({
+                .textStart = start,
+                .textLength = line.length,
+                .width = width,
+                .height = line.height,
+                .baseline = line.baseline,
+                .isTrimmed = line.isTrimmed == TRUE
+            });
+            start += line.length;
         }
     }
 
@@ -646,23 +676,18 @@ namespace ClaFi::PlatformImplementation::Windows
             FLOAT finalY = cy;
             FLOAT finalH = htm.height;
 
-            UINT32 lineCount = 0;
-            m_layout->GetLineMetrics(nullptr, 0, &lineCount);
-            if (lineCount > 0) {
-                g_lineMetrics.resize(lineCount);
-                m_layout->GetLineMetrics(g_lineMetrics.data(), lineCount, &lineCount);
-
-                FLOAT lineTop = 0.0f;
-                UINT32 currentStrPos = 0;
-                for (UINT32 i = 0; i < lineCount; ++i) {
-                    if (localPos >= currentStrPos && localPos < currentStrPos + g_lineMetrics[i].length) {
-                        finalY = lineTop;
-                        finalH = g_lineMetrics[i].height;
-                        break;
-                    }
-                    lineTop += g_lineMetrics[i].height;
-                    currentStrPos += g_lineMetrics[i].length;
+            float lineTop = 0.0f;
+            UINT32 start = 0;
+            for (const DWRITE_LINE_METRICS& line : lineMetricsOf(*m_layout.Get()))
+            {
+                if (localPos >= start && localPos < start + line.length)
+                {
+                    finalY = lineTop;
+                    finalH = line.height;
+                    break;
                 }
+                lineTop += line.height;
+                start += line.length;
             }
 
             return { cx, finalY, cx, finalY + finalH };
@@ -702,22 +727,9 @@ namespace ClaFi::PlatformImplementation::Windows
         const auto drawLocalRangeBg = [&](const TextRange& range, const Color color) {
             const UINT32 start = static_cast<UINT32>(range.start);
             const UINT32 length = static_cast<UINT32>(range.length);
-            UINT32 count{};
-            m_layout->HitTestTextRange(start, length, 0, 0, nullptr, 0, &count);
-            if (!count)
-                return;
-
-            g_hitTestMetrics.resize(count);
-            const HRESULT result = m_layout->HitTestTextRange(start, length, 0, 0,
-                g_hitTestMetrics.data(), count, &count);
-            checkHr(result);
-            if (FAILED(result))
-                return;
-
             const Graphics::SolidColor brush{ color };
-            for (UINT32 i = 0; i < count; ++i)
+            for (const DWRITE_HIT_TEST_METRICS& hit : rangeHitsOf(*m_layout.Get(), start, length))
             {
-                const DWRITE_HIT_TEST_METRICS& hit = g_hitTestMetrics[i];
                 const FloatPoint origin = bounds.topLeft() + FloatPoint{ hit.left, hit.top };
                 nativeCanvas->fillRectangle(FloatRect::FromDimensions(origin, { hit.width, hit.height }), brush);
             }
@@ -819,16 +831,13 @@ namespace ClaFi::PlatformImplementation::Windows
 
     LineExtent DWriteLayout::lineExtent(UINT32 start, UINT32 length) const
     {
-        UINT32 count = 0;
-        m_layout->HitTestTextRange(start, length, 0.0f, 0.0f, nullptr, 0, &count);
-        if (count == 0)
+        const std::span<const DWRITE_HIT_TEST_METRICS> hits = rangeHitsOf(*m_layout.Get(), start, length);
+        if (hits.empty())
+        {
             return {};
-
-        g_hitTestMetrics.resize(count);
-        checkHr(m_layout->HitTestTextRange(start, length, 0.0f, 0.0f, g_hitTestMetrics.data(),
-            count, &count));
+        }
         LineExtent extent{ k_maxFloat, -k_maxFloat };
-        for (const DWRITE_HIT_TEST_METRICS& metrics : g_hitTestMetrics)
+        for (const DWRITE_HIT_TEST_METRICS& metrics : hits)
         {
             extent.left = std::min(extent.left, metrics.left);
             extent.right = std::max(extent.right, metrics.left + metrics.width);
@@ -840,16 +849,11 @@ namespace ClaFi::PlatformImplementation::Windows
         float width, std::vector<LineMove>& moves) const
     {
         moves.clear();
-        UINT32 lineCount = 0;
-        m_layout->GetLineMetrics(nullptr, 0, &lineCount);
-        g_lineMetrics.resize(lineCount);
-        checkHr(m_layout->GetLineMetrics(g_lineMetrics.data(), lineCount, &lineCount));
-
         float lineTop = 0.0f;
         UINT32 lineStart = 0;
         // Where the next line lifted onto the collapse baseline starts, from the collapse line on.
         std::optional<float> tail{};
-        for (const DWRITE_LINE_METRICS& line : g_lineMetrics)
+        for (const DWRITE_LINE_METRICS& line : lineMetricsOf(*m_layout.Get()))
         {
             LineMove move{ .baseline = lineTop + line.baseline };
             if (tail && *tail >= width)

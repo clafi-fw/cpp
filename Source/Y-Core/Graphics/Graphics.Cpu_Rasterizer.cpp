@@ -138,93 +138,46 @@ namespace ClaFi::Graphics::Cpu
     // for that row, so the bound has to exceed the worst-case crossing count of any real path.
     constexpr int k_maxRowEdges = 512;
 
-    [[nodiscard]] static __m256 calcEdgeDistSq(__m256 vPx, __m256 vPy, const RenderEdge& e)
+    [[nodiscard]] static __m256 calcEdgeDistSq(const __m256 x, const __m256 y,
+        const RenderEdge& edge, const bool round, const StrokeCap cap, const float radius)
     {
-        const __m256 vZero = _mm256_setzero_ps();
-        const __m256 vOne = _mm256_set1_ps(1.0f);
-
-        __m256 vP1x = _mm256_set1_ps(e.p1.x);
-        __m256 vP1y = _mm256_set1_ps(e.p1.y);
-        __m256 vDx = _mm256_set1_ps(e.dx);
-        __m256 vDy = _mm256_set1_ps(e.dy);
-
-        __m256 dx = _mm256_sub_ps(vPx, vP1x);
-        __m256 dy = _mm256_sub_ps(vPy, vP1y);
-
-        __m256 t = _mm256_min_ps(vOne, _mm256_max_ps(vZero,
-            _mm256_mul_ps(_mm256_add_ps(_mm256_mul_ps(dx, vDx), _mm256_mul_ps(dy, vDy)), _mm256_set1_ps(e.invLenSq))));
-
-        __m256 offsetX = _mm256_sub_ps(dx, _mm256_mul_ps(t, vDx));
-        __m256 offsetY = _mm256_sub_ps(dy, _mm256_mul_ps(t, vDy));
-
-        return _mm256_add_ps(_mm256_mul_ps(offsetX, offsetX), _mm256_mul_ps(offsetY, offsetY));
-    }
-
-    [[nodiscard]] static __m256 calcStrokeEdgeDistSq(__m256 vPx, __m256 vPy, const RenderEdge& e, StrokeCap cap, float radius)
-    {
-        const __m256 vZero = _mm256_setzero_ps();
-        const __m256 vOne = _mm256_set1_ps(1.0f);
-
-        __m256 vDx = _mm256_set1_ps(e.dx);
-        __m256 vDy = _mm256_set1_ps(e.dy);
-        __m256 dx = _mm256_sub_ps(vPx, _mm256_set1_ps(e.p1.x));
-        __m256 dy = _mm256_sub_ps(vPy, _mm256_set1_ps(e.p1.y));
-
-        __m256 dot = _mm256_add_ps(_mm256_mul_ps(dx, vDx), _mm256_mul_ps(dy, vDy));
-        __m256 tUnclamped = _mm256_mul_ps(dot, _mm256_set1_ps(e.invLenSq));
-        __m256 tClamped = _mm256_min_ps(vOne, _mm256_max_ps(vZero, tUnclamped));
-
-        __m256 clampedX = _mm256_sub_ps(dx, _mm256_mul_ps(tClamped, vDx));
-        __m256 clampedY = _mm256_sub_ps(dy, _mm256_mul_ps(tClamped, vDy));
-        __m256 finalDistSq = _mm256_add_ps(_mm256_mul_ps(clampedX, clampedX), _mm256_mul_ps(clampedY, clampedY));
-
-        if (e.isStartCap)
+        const __m256 zero = _mm256_setzero_ps();
+        const __m256 one = _mm256_set1_ps(1.0f);
+        const __m256 dx = _mm256_sub_ps(x, _mm256_set1_ps(edge.p1.x));
+        const __m256 dy = _mm256_sub_ps(y, _mm256_set1_ps(edge.p1.y));
+        const __m256 edgeX = _mm256_set1_ps(edge.dx);
+        const __m256 edgeY = _mm256_set1_ps(edge.dy);
+        const __m256 dot = _mm256_add_ps(_mm256_mul_ps(dx, edgeX), _mm256_mul_ps(dy, edgeY));
+        const __m256 projection = _mm256_mul_ps(dot, _mm256_set1_ps(edge.invLenSq));
+        const auto distanceSquared = [&](const __m256 position) {
+            const __m256 offsetX = _mm256_sub_ps(dx, _mm256_mul_ps(position, edgeX));
+            const __m256 offsetY = _mm256_sub_ps(dy, _mm256_mul_ps(position, edgeY));
+            return _mm256_add_ps(_mm256_mul_ps(offsetX, offsetX), _mm256_mul_ps(offsetY, offsetY));
+        };
+        const __m256 squared = distanceSquared(_mm256_min_ps(one, _mm256_max_ps(zero, projection)));
+        if (round)
         {
-            __m256 startMask = _mm256_cmp_ps(vZero, tUnclamped, 30);
-            if (_mm256_movemask_ps(startMask) != 0)
-            {
-                __m256 perpX = _mm256_sub_ps(dx, _mm256_mul_ps(tUnclamped, vDx));
-                __m256 perpY = _mm256_sub_ps(dy, _mm256_mul_ps(tUnclamped, vDy));
-                __m256 perpDistSq = _mm256_add_ps(_mm256_mul_ps(perpX, perpX), _mm256_mul_ps(perpY, perpY));
-
-                __m256 perpDist = _mm256_sqrt_ps(perpDistSq);
-                __m256 longDist = _mm256_mul_ps(_mm256_sub_ps(vZero, dot), _mm256_set1_ps(e.invLen));
-                // A butt end is its own cap line: the distance past it counts from the stroke's
-                // edge, so the ramp is centered on that line as it is on the sides.
-                if (cap == StrokeCap::Butt)
-                {
-                    longDist = _mm256_add_ps(longDist, _mm256_set1_ps(radius));
-                }
-
-                __m256 dist = _mm256_max_ps(perpDist, longDist);
-                __m256 distSq = _mm256_mul_ps(dist, dist);
-                finalDistSq = _mm256_blendv_ps(finalDistSq, distSq, startMask);
-            }
+            return squared;
         }
 
-        if (e.isEndCap)
+        const __m256 start = edge.isStartCap ? _mm256_cmp_ps(zero, projection, _CMP_GT_OQ) : zero;
+        const __m256 end = edge.isEndCap ? _mm256_cmp_ps(projection, one, _CMP_GT_OQ) : zero;
+        const __m256 outside = _mm256_or_ps(start, end);
+        if (!_mm256_movemask_ps(outside))
         {
-            __m256 endMask = _mm256_cmp_ps(tUnclamped, vOne, 30);
-            if (_mm256_movemask_ps(endMask) != 0)
-            {
-                __m256 perpX = _mm256_sub_ps(dx, _mm256_mul_ps(tUnclamped, vDx));
-                __m256 perpY = _mm256_sub_ps(dy, _mm256_mul_ps(tUnclamped, vDy));
-                __m256 perpDistSq = _mm256_add_ps(_mm256_mul_ps(perpX, perpX), _mm256_mul_ps(perpY, perpY));
-
-                __m256 perpDist = _mm256_sqrt_ps(perpDistSq);
-                __m256 longDist = _mm256_sub_ps(_mm256_mul_ps(dot, _mm256_set1_ps(e.invLen)), _mm256_set1_ps(e.len));
-                if (cap == StrokeCap::Butt)
-                {
-                    longDist = _mm256_add_ps(longDist, _mm256_set1_ps(radius));
-                }
-
-                __m256 dist = _mm256_max_ps(perpDist, longDist);
-                __m256 distSq = _mm256_mul_ps(dist, dist);
-                finalDistSq = _mm256_blendv_ps(finalDistSq, distSq, endMask);
-            }
+            return squared;
         }
-
-        return finalDistSq;
+        const __m256 invLength = _mm256_set1_ps(edge.invLen);
+        const __m256 pastStart = _mm256_mul_ps(_mm256_sub_ps(zero, dot), invLength);
+        const __m256 pastEnd = _mm256_sub_ps(_mm256_mul_ps(dot, invLength), _mm256_set1_ps(edge.len));
+        __m256 along = _mm256_blendv_ps(pastStart, pastEnd, end);
+        // The coverage ramp of a butt cap is centred on the endpoint.
+        if (cap == StrokeCap::Butt)
+        {
+            along = _mm256_add_ps(along, _mm256_set1_ps(radius));
+        }
+        const __m256 distance = _mm256_max_ps(_mm256_sqrt_ps(distanceSquared(projection)), along);
+        return _mm256_blendv_ps(squared, _mm256_mul_ps(distance, distance), outside);
     }
 
     [[nodiscard]] static __m256 calcSdfAlpha(__m256 minEdgeDistSq, __m256i vInsideMask, float outset, const SimdEnv& env)
@@ -562,8 +515,7 @@ namespace ClaFi::Graphics::Cpu
             {
                 const __m256i lanes = laneMask(runEnd - x);
                 const __m256 px = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
-                const __m256 squared = round ? calcEdgeDistSq(px, py, edge)
-                    : calcStrokeEdgeDistSq(px, py, edge, cap, capExtension);
+                const __m256 squared = calcEdgeDistSq(px, py, edge, round, cap, capExtension);
                 const __m256 alpha = coverage(_mm256_sqrt_ps(squared));
                 const __m256 previous = _mm256_maskload_ps(output, lanes);
                 _mm256_maskstore_ps(output, lanes, _mm256_max_ps(previous, alpha));

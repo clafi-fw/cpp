@@ -135,76 +135,25 @@ namespace SeeDocs_App
             return trimmed(comment);
         }
 
-        // The text cut at a separator standing outside brackets and quotes, each piece trimmed.
-        [[nodiscard]] std::vector<std::wstring_view> piecesOf(const std::wstring_view text,
-            const wchar_t separator)
-        {
-            std::vector<std::wstring_view> pieces;
-            int depth = 0;
-            std::size_t start = 0;
-            for (std::size_t i = 0; i != text.size(); ++i)
-            {
-                const wchar_t current = text[i];
-                if (current == L'\'')
-                    i = Syntax::pascalStringEnd(text, i) - 1;
-                else if (current == L'(' || current == L'[' || current == L'<')
-                    ++depth;
-                else if (current == L')' || current == L']' || current == L'>')
-                    --depth;
-                else if (current == separator && depth <= 0)
-                {
-                    pieces.push_back(trimmed(text.substr(start, i - start)));
-                    start = i + 1;
-                }
-            }
-            pieces.push_back(trimmed(text.substr(start)));
-            return pieces;
-        }
-
-        // A parameter list the way overloads are told apart by it: per parameter, how it is
-        // passed and its type, in lower case with no blanks - the names and defaults left out.
         [[nodiscard]] Names parameterShape(const std::wstring_view parameters)
         {
             Names shape;
-            for (std::wstring_view group : piecesOf(parameters, L';'))
+            for (const Syntax::PascalParameterGroup& group : Syntax::pascalParameterGroups(parameters))
             {
-                while (group.starts_with(L'['))
-                {
-                    const std::size_t close = group.find(L']');
-                    if (close == std::wstring_view::npos)
-                        break;
-                    group = trimmed(group.substr(close + 1));
-                }
-                if (group.empty())
-                    continue;
-                const std::size_t wordEnd = Syntax::endOfName(group, 0, Pascal);
-                std::wstring passing;
-                if (wordEnd < group.size() && ClaFi::isHorizontalBlank(group[wordEnd])
-                    && Syntax::isListedNoCase(Syntax::k_pascalParameterModifiers,
-                        group.substr(0, wordEnd)))
-                {
-                    passing = ClaFi::lowered(group.substr(0, wordEnd));
-                    group = trimmed(group.substr(wordEnd));
-                }
-                const std::vector<std::wstring_view> typed = piecesOf(group, L':');
+                const std::wstring passing = ClaFi::lowered(group.modifier.viewOf(parameters));
                 std::wstring type;
-                if (typed.size() > 1)
+                for (const wchar_t current : group.type.viewOf(parameters))
                 {
-                    const std::wstring_view spelled = piecesOf(typed[1], L'=').front();
-                    for (const wchar_t current : spelled)
+                    if (!ClaFi::isHorizontalBlank(current))
                     {
-                        if (!ClaFi::isHorizontalBlank(current))
-                            type += lowerUnit(current);
+                        type += lowerUnit(current);
                     }
                 }
-                const std::size_t count = piecesOf(typed.front(), L',').size();
-                for (std::size_t i = 0; i != count; ++i)
-                    shape.push_back(passing + L':' + type);
+                shape.insert(shape.end(), group.names.size(), passing + L':' + type);
             }
             return shape;
         }
 
-        // A directive's word in lower case, and what follows it.
         struct Directive
         {
             std::wstring word;
@@ -1239,7 +1188,14 @@ namespace SeeDocs_App
                 const std::size_t open = m_at;
                 skipBalanced(L"(", L")");
                 if (m_at - open > 2)
+                {
                     function.parameters = textBetween(open + 1, m_at - 2);
+                    for (const Syntax::PascalParameterGroup& group :
+                        Syntax::pascalParameterGroups(function.parameters))
+                    {
+                        function.parameterCount += group.names.size();
+                    }
+                }
             }
             if (isMark(peek(), L":"))
             {
