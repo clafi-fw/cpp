@@ -435,7 +435,7 @@
 ) };
 
 <span class="cm">// ...and in the window's constructor</span>
-toolbar.add&lt;<span class="tp">Button</span>&gt;(m_save, <span class="tp">ButtonViewMode</span>::IconOnly);   <span class="cm">// a presenter</span>
+toolbar.add&lt;<span class="tp">Button</span>&gt;(m_save, <span class="tp">ButtonLayout</span>::IconOnly);   <span class="cm">// a presenter</span>
 menu.add&lt;<span class="tp">MenuItem</span>&gt;(m_save);                          <span class="cm">// and another</span></pre>
 
             <p>The button shows "Save", is disabled while the document is unmodified, and saves when clicked. The
@@ -459,7 +459,7 @@ menu.add&lt;<span class="tp">MenuItem</span>&gt;(m_save);                       
 
             <h3 id="giving-to-control">Handing It to a Control</h3>
             <p>An action is a construction property, so a control receives one the way it receives a text:</p>
-<pre>toolbar.add&lt;<span class="tp">Button</span>&gt;(m_save, <span class="tp">ButtonViewMode</span>::LeftIcon);</pre>
+<pre>toolbar.add&lt;<span class="tp">Button</span>&gt;(m_save, <span class="tp">ButtonLayout</span>::IconLeft);</pre>
             <p>The action can also be attached after construction, and detached again:</p>
 <pre>m_save.<span class="fn">attach</span>(someButton);
 m_save.<span class="fn">detach</span>(someButton);</pre>

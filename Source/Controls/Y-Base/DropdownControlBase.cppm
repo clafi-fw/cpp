@@ -147,7 +147,7 @@ namespace ClaFi::Controls
         struct Config
         {
             SecondaryPartPlacement placement{ SecondaryPartPlacement::Right };
-            ButtonViewMode viewMode{ ButtonViewMode::TextLabel };
+            ButtonLayout buttonLayout{ ButtonLayout::TextOnly };
             float dropdownWidth{ DropdownWidth{}.value };
             // A ribbon control hands its text down to the strip and keeps only the icon on top.
             bool textOnDropdown{ false };
@@ -155,7 +155,7 @@ namespace ClaFi::Controls
     private:
         template <typename... Args>
         static Config makeConfig(const Args&...);
-        static ButtonViewMode mainViewMode(const Config&);
+        static ButtonLayout primaryButtonLayout(const Config& config);
         // The text a ribbon strip carries: the control's own text, then the mark. A strip that
         // carries no text states nothing here - the mark is its icon.
         void adjustDropdownPartText(AdjustTextEvent&) const;
@@ -194,7 +194,8 @@ namespace ClaFi::Controls
     template<typename ...Args>
     DropdownControlBase::DropdownControlBase(const CreateParams& params, Args && ...args)
         :
-        SplitButtonBase{ params, std::forward<Args>(args)..., mainViewMode(makeConfig(args...)) },
+        SplitButtonBase{ params, std::forward<Args>(args)...,
+            primaryButtonLayout(makeConfig(args...)) },
         m_config{ makeConfig(args...) }
     {
         createSecondaryPart<DropdownPart>(*this, m_config.placement);
@@ -216,19 +217,19 @@ namespace ClaFi::Controls
     {
         Config result;
         // How the control lays its icon out against its text.
-        result.viewMode = READ_PROPERTY(ButtonViewMode, ButtonViewMode::TextLabel);
+        result.buttonLayout = READ_PROPERTY(ButtonLayout, ButtonLayout::TextOnly);
         // The design width of the dropdown strip.
         result.dropdownWidth = READ_PROPERTY(DropdownWidth, DropdownWidth{}).value;
         // The side of the face the strip stands at - a top icon puts it below whatever is asked.
         result.placement = READ_PROPERTY(SecondaryPartPlacement, SecondaryPartPlacement::Right);
         // A top icon takes the strip below it and moves the text onto the strip, as a ribbon
         // control does. Any other face has the strip at its right, or at its left where asked.
-        const bool topIcon = hasTopIcon(result.viewMode);
-        if (topIcon)
+        const bool iconAboveText = hasIconAboveText(result.buttonLayout);
+        if (iconAboveText)
             result.placement = SecondaryPartPlacement::Bottom;
         else if (result.placement != SecondaryPartPlacement::Left)
             result.placement = SecondaryPartPlacement::Right;
-        result.textOnDropdown = topIcon;
+        result.textOnDropdown = iconAboveText;
         return result;
     }
 

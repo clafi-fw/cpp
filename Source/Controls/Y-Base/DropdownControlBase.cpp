@@ -37,7 +37,7 @@ namespace ClaFi::Controls
             // A ribbon strip has the owner's text on it, so there the mark goes back into the run
             // as its last glyph and the two are centered as one line. The owner is complete this
             // far - its own constructor body is what creates the part - so its config answers.
-            owner.textOnDropdown() ? ButtonViewMode::TextLabel : ButtonViewMode::IconOnly,
+            owner.textOnDropdown() ? ButtonLayout::TextOnly : ButtonLayout::IconOnly,
             IconSize{ DropdownControlBase::k_markBox },
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
@@ -311,13 +311,13 @@ namespace ClaFi::Controls
         SplitButtonBase::nestedKeyDown(event);
     }
 
-    ButtonViewMode DropdownControlBase::mainViewMode(const Config& config)
+    ButtonLayout DropdownControlBase::primaryButtonLayout(const Config& config)
     {
         // The text has moved to the strip, so the top half is left with the icon alone.
         if (config.textOnDropdown)
-            return ButtonViewMode::IconOnly;
+            return ButtonLayout::IconOnly;
 
-        return config.viewMode;
+        return config.buttonLayout;
     }
 
     void DropdownControlBase::adjustDropdownPartText(AdjustTextEvent& event) const

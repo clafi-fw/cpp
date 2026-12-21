@@ -52,14 +52,14 @@ namespace ClaFi::Browser
         PageData& pageData;
     };
 
-    // Requests the size and view mode of the root icon. See Browser
+    // Requests the root crumb's icon size and button layout. See Browser
     export class GetRootCrumbIconEvent : public Event
     {
     public:
         explicit GetRootCrumbIconEvent(PageData& pageData) : pageData{ pageData } {}
         PageData& pageData;
         IconSize size{ 0.0f };
-        ButtonViewMode viewMode{ ButtonViewMode::LeftIcon };
+        ButtonLayout buttonLayout{ ButtonLayout::IconLeft };
     };
 
     /// @brief Paints a page's icon - in a crumb's own slot, or beside a line of a crumb's list.
@@ -170,7 +170,7 @@ namespace ClaFi::Browser
         DECLARE_EVENT(NavigateToPageEvent, OnNavigateToPage, onNavigateToPage)
         // Requests child pages before the menu opens. See Browser
         DECLARE_EVENT(RequestChildPagesEvent, OnRequestChildPages, onRequestChildPages)
-        // Requests the size and view mode of the root icon. See Browser
+        // Requests the root crumb's icon size and button layout. See Browser
         DECLARE_EVENT(GetRootCrumbIconEvent, OnGetRootCrumbIcon, onGetRootCrumbIcon)
         // Paints a page's icon - in a crumb's own slot, or beside a line of a crumb's list.
         DECLARE_EVENT(DrawPageIconEvent, OnDrawPageIcon, onDrawPageIcon)
@@ -415,15 +415,15 @@ namespace ClaFi::Browser
         // A crumb's list is the other way round - there a picture is what tells one line from the
         // next - so showDropdown asks per page.
         IconSize size = IconSize{ 0.0f };
-        ButtonViewMode viewMode = ButtonViewMode::LeftIcon;
+        ButtonLayout layout = ButtonLayout::IconLeft;
         if (m_page && !m_page->parent)
         {
             GetRootCrumbIconEvent icon{ *m_page };
             parentAs<BreadcrumbBar>().requestRootCrumbIcon(icon);
             size = icon.size;
-            viewMode = icon.viewMode;
+            layout = icon.buttonLayout;
         }
-        applyOptionalIconLayout(viewMode, size);
+        applyOptionalIconLayout(layout, size);
     }
 
     void BreadcrumbItem::updateDropdownVisibility()

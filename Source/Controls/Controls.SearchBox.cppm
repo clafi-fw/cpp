@@ -140,7 +140,7 @@ namespace ClaFi::Controls
         ) };
         ToolButton& m_previous{ m_tools.add<ToolButton>(
             FixedSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ 10.0f },
             NavigationReach::No,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawUp },
@@ -149,7 +149,7 @@ namespace ClaFi::Controls
         ) };
         ToolButton& m_next{ m_tools.add<ToolButton>(
             FixedSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ 10.0f },
             NavigationReach::No,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
@@ -158,7 +158,7 @@ namespace ClaFi::Controls
         ) };
         ToolButton& m_clear{ m_tools.add<ToolButton>(
             FixedSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ 8.0f },
             NavigationReach::No,
             ButtonBase::OnDrawIcon{ Icons::XMark::draw },

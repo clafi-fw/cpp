@@ -293,7 +293,7 @@ namespace SeeDocs_App::Ui
         // A page wears the mark its tree row does - a folder's the folder, a header's the
         // module's - and the root wears home's; a member's page and a list have none, as their
         // crumbs have none.
-        [[nodiscard]] std::optional<RowIcon> iconOf(const PageKind kind, const Type* type)
+        [[nodiscard]] std::optional<RowIcon> rowIconFor(const PageKind kind, const Type* type)
         {
             switch (kind)
             {
@@ -329,20 +329,20 @@ namespace SeeDocs_App::Ui
         }
 
         // A row wears its type's mark, or the mark of the page its first cell opens.
-        [[nodiscard]] std::optional<RowIcon> iconOf(const TableRow& row)
+        [[nodiscard]] std::optional<RowIcon> rowIconFor(const TableRow& row)
         {
             if (row.type)
                 return rowIconOf(*row.type);
             if (row.pageKind.has_value())
-                return iconOf(*row.pageKind, nullptr);
+                return rowIconFor(*row.pageKind, nullptr);
             return std::nullopt;
         }
 
         // A command wears the mark of the page its link opens.
-        [[nodiscard]] std::optional<RowIcon> iconOf(const Command& command)
+        [[nodiscard]] std::optional<RowIcon> rowIconFor(const Command& command)
         {
             if (command.pageKind.has_value())
-                return iconOf(*command.pageKind, nullptr);
+                return rowIconFor(*command.pageKind, nullptr);
             return std::nullopt;
         }
 
@@ -446,7 +446,7 @@ namespace SeeDocs_App::Ui
 
     void PageHead::write(const Page& page, const StyleSheet& styles)
     {
-        const std::optional<RowIcon> icon = iconOf(page.kind, page.type);
+        const std::optional<RowIcon> icon = rowIconFor(page.kind, page.type);
         Text title{ styles };
         writeIcon(title, icon);
         writeRuns(title, page.scope);
@@ -1115,7 +1115,7 @@ namespace SeeDocs_App::Ui
         for (const Command& command : commands)
         {
             Button& button = bar.add<Button>();
-            connectCommand(button, command);
+            configureCommandButton(button, command);
             m_parts.push_back(&button);
         }
     }
@@ -1200,7 +1200,7 @@ namespace SeeDocs_App::Ui
             if (row.command.has_value() && commandColumn)
             {
                 Grids::RowContainer& container = target->addControlRow();
-                connectCommand(container.addControl<Button>(*commandColumn), *row.command);
+                configureCommandButton(container.addControl<Button>(*commandColumn), *row.command);
                 made = &container;
             }
             else
@@ -1276,7 +1276,7 @@ namespace SeeDocs_App::Ui
                         return;
                     if (column == 0)
                     {
-                        const std::optional<RowIcon> icon = iconOf(row);
+                        const std::optional<RowIcon> icon = rowIconFor(row);
                         if (icon.has_value())
                             event.text() << rowIcon(*icon) << k_cellIconGap;
                     }
@@ -1404,18 +1404,18 @@ namespace SeeDocs_App::Ui
         emitEvent<PageOrderEvent>(std::move(targets));
     }
 
-    void PageView::connectCommand(Button& button, const Command& command)
+    void PageView::configureCommandButton(Button& button, const Command& command)
     {
-        if (const std::optional<RowIcon> icon = iconOf(command))
+        if (const std::optional<RowIcon> icon = rowIconFor(command))
         {
-            button.setViewMode(ButtonViewMode::LeftIcon);
-            button.onDrawIcon([mark = *icon](DrawIconEvent& event) {
-                drawRowIcon(event, mark);
+            button.setButtonLayout(ButtonLayout::IconLeft);
+            button.onDrawIcon([rowIcon = *icon](DrawIconEvent& event) {
+                drawRowIcon(event, rowIcon);
             });
         }
         else if (command.mark.has_value())
         {
-            button.setViewMode(ButtonViewMode::LeftIcon);
+            button.setButtonLayout(ButtonLayout::IconLeft);
             button.onDrawIcon([mark = *command.mark](DrawIconEvent& event) {
                 drawCommandMark(event, mark);
             });
@@ -1841,7 +1841,7 @@ namespace SeeDocs_App::Ui
     {
         if (group.pageKind.has_value())
         {
-            const std::optional<RowIcon> icon = iconOf(*group.pageKind, nullptr);
+            const std::optional<RowIcon> icon = rowIconFor(*group.pageKind, nullptr);
             if (icon.has_value())
                 text << rowIcon(*icon) << k_cellIconGap;
         }

@@ -104,7 +104,7 @@ namespace ClaFi::Controls
             Spacing{ k_contentSpacing }
         ) },
         m_icon{ m_content.createLeftBar<Label>(
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ k_iconSize },
             // Level with the first line of the text rather than with the middle of a paragraph
             // whose length the icon says nothing about.

@@ -1464,27 +1464,35 @@ anchor set to <code>Left</code>, the block is the line itself, so the line stays
 <a href="textengine.html#anchors">Text Anchors</a>.
 </div>
 
-<p>One measuring rule has an effect one level away: a button whose
-<code>ButtonViewMode</code> puts the picture above the words - <code>TopLeftIcon</code> and
-<code>TopCenterIcon</code> - measures its caption at the
-<em>icon's</em> width, so the caption wraps under the picture rather than making the button as
-wide as its name. In a wrapping stack under <code>ItemSizing::Equal</code>, where every share
-is as long as the largest item, one long caption measured on one line would size every share
-in the stack and can drop a whole column out of the grid. A caption stated
-<code>WordWrap::No</code> is measured on one line at its own width instead, so a word longer
-than the icon widens the button rather than being cut.</p>
+<p><code>ButtonLayout</code> controls how a button displays its icon and caption.
+Use <code>TextOnly</code> for a caption alone, <code>IconOnly</code> for a centered icon or
+<code>IconLeft</code> for an icon beside the caption. To change the layout of an existing
+button, call <code>setButtonLayout()</code>.</p>
+
+<p><code>IconTopLeft</code> and <code>IconTopCenter</code> place the icon above the caption.
+<code>IconBottomLeft</code> places it below. In all three layouts, the caption wraps at the
+icon's width. This limits the space a long caption takes in a stack with equal-sized items.
+Use <code>WordWrap::No</code> to measure the caption on one line at its own width.</p>
+
+<p><code>IndicatorPlacement::OverlayTopLeft</code> draws the selection indicator over the
+content. <code>IndicatorPlacement::TopLeft</code> reserves a column for it.</p>
 
 <p>In a <code>ButtonSurface</code> subclass, call
-<code>applyOptionalIconLayout(mode, size)</code> when the icon can be absent.
-The button uses the requested mode and size when both dimensions are positive.
-Otherwise it shows the text label and retains the previous icon size. The indicator
-stays in place. If only the image changes, call <code>invalidate()</code> to repaint it.</p>
+<code>applyOptionalIconLayout(layout, size)</code> when the icon can be absent.
+The button uses the requested layout and size when both dimensions are positive.
+Otherwise it shows the caption and retains the previous icon size. The indicator stays
+in place. If only the image changes, call <code>invalidate()</code> to repaint it.</p>
+
+<p>On a <code>ComboBox</code>, set the face and the dropdown items independently.
+The following call puts an icon beside each dropdown caption and keeps the current
+selection and face layout.</p>
+<pre><code>combo.setDropdownItemLayout(DropdownItemLayout{ ButtonLayout::IconLeft });</code></pre>
 
 <p>Controls derived from <code>DropdownControlBase</code> take their strip placement from
-<code>SecondaryPartPlacement</code> and <code>ButtonViewMode</code>. The strip sits on the
+<code>SecondaryPartPlacement</code> and <code>ButtonLayout</code>. The strip sits on the
 right by default. Pass <code>SecondaryPartPlacement::Left</code> to put it on the left.
-<code>DropdownWidth</code> sets the width on either side. With <code>TopLeftIcon</code> or
-<code>TopCenterIcon</code>, the strip spans the bottom edge and carries the caption.</p>
+<code>DropdownWidth</code> sets the width on either side. With <code>IconTopLeft</code> or
+<code>IconTopCenter</code>, the strip spans the bottom edge and carries the caption.</p>
 
 <h3 id="grid-columns">Grid columns</h3>
 

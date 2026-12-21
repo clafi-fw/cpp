@@ -271,7 +271,7 @@ namespace SeeDocs_App::Ui
         void reportAnchor();
         // The button's icon, caption and tooltip are written out of the command; its click follows
         // the command's link where it has one, and raises the command otherwise.
-        void connectCommand(Button&, const Command&);
+        void configureCommandButton(Button& button, const Command& command);
         // Raises PageOrderEvent with the rows' first links, in the order the rows stand in now.
         void reportOrder(Grids::Grid&);
         // The button opens the fact's source, grayed with a tooltip while no editor is set for it.

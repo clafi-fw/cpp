@@ -119,7 +119,7 @@ namespace ClaFi::Documents
         void initializePageData(PageData&) override;
         void loadChildPages(PageData&) override;
         IconSize pageIconSize(PageData&) override;
-        ButtonViewMode rootCrumbViewMode() const override;
+        ButtonLayout rootCrumbLayout() const override;
         void drawPageIcon(PageData&, DrawIconEvent&) override;
         bool canLeavePage(BrowserTab&, Control& initiator) override;
         bool canRenamePage(PageData&) override;

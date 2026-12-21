@@ -20,10 +20,10 @@ namespace ClaFi::Controls
     {
         m_icon = icon;
         m_callout = appContext().elements().indexOf(calloutElementOf(icon));
-        const ButtonViewMode mode = icon == MessageIcon::None
-            ? ButtonViewMode::TextLabel
-            : ButtonViewMode::LeftIcon;
-        setViewMode(mode);
+        const ButtonLayout layout = icon == MessageIcon::None
+            ? ButtonLayout::TextOnly
+            : ButtonLayout::IconLeft;
+        setButtonLayout(layout);
         setDisplayText(message, TextRefresh::Layout);
     }
 

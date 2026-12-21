@@ -62,39 +62,39 @@ namespace ClaFi::Controls
             invalidate();
     }
 
-    void ButtonSurface::applyButtonLayout(const ButtonViewMode mode, const IconSize size,
+    void ButtonSurface::applyButtonLayout(const ButtonLayout layout, const IconSize size,
         const IndicatorPlacement placement)
     {
-        if (mode == m_viewMode && size == m_iconSize && placement == m_indicatorPlacement)
+        if (layout == m_buttonLayout && size == m_iconSize && placement == m_indicatorPlacement)
         {
             return;
         }
-        m_viewMode = mode;
+        m_buttonLayout = layout;
         m_iconSize = size;
         m_indicatorPlacement = placement;
         invalidateFormAlign();
     }
 
-    void ButtonSurface::applyOptionalIconLayout(const ButtonViewMode mode, const IconSize size)
+    void ButtonSurface::applyOptionalIconLayout(const ButtonLayout layout, const IconSize size)
     {
         const bool hasIcon = size.x > 0.0f && size.y > 0.0f;
-        applyButtonLayout(hasIcon ? mode : ButtonViewMode::TextLabel,
+        applyButtonLayout(hasIcon ? layout : ButtonLayout::TextOnly,
             hasIcon ? size : iconSize(), indicatorPlacement());
     }
 
-    void ButtonBase::setViewMode(const ButtonViewMode mode)
+    void ButtonBase::setButtonLayout(const ButtonLayout layout)
     {
-        applyButtonLayout(mode, iconSize(), indicatorPlacement());
+        applyButtonLayout(layout, iconSize(), indicatorPlacement());
     }
 
     void ButtonBase::setIconSize(const IconSize size)
     {
-        applyButtonLayout(viewMode(), size, indicatorPlacement());
+        applyButtonLayout(buttonLayout(), size, indicatorPlacement());
     }
 
     void ButtonBase::setIndicatorPlacement(const IndicatorPlacement placement)
     {
-        applyButtonLayout(viewMode(), iconSize(), placement);
+        applyButtonLayout(buttonLayout(), iconSize(), placement);
     }
 
     void ButtonSurface::setEndIcon(EndIcon value)
@@ -267,23 +267,23 @@ namespace ClaFi::Controls
         FloatPoint contentBounds = result.dimensions();
         ScaledSize scaledSize = event.scaleF(m_iconSize);
         result.setDimensions(scaledSize);
-        switch (m_viewMode)
+        switch (m_buttonLayout)
         {
-            case ButtonViewMode::LeftIcon:
+            case ButtonLayout::IconLeft:
                 result.offset(0, (contentBounds.y - result.height()) / 2.0f);
                 break;
-            case ButtonViewMode::TopCenterIcon:
+            case ButtonLayout::IconTopCenter:
                 result.offset((contentBounds.x - scaledSize.x) / 2.0f, 0.0f);
                 break;
-            case ButtonViewMode::BottomIcon:
+            case ButtonLayout::IconBottomLeft:
                 result.offset(0.0f, contentBottom - result.bottom);
                 break;
-            case ButtonViewMode::IconOnly:
+            case ButtonLayout::IconOnly:
                 // Center
                 result.offset((contentBounds - scaledSize) / 2.0f);
                 break;
-            case ButtonViewMode::TextLabel:
-            case ButtonViewMode::TopLeftIcon:
+            case ButtonLayout::TextOnly:
+            case ButtonLayout::IconTopLeft:
                 break;
         }
         return result;
@@ -292,22 +292,22 @@ namespace ClaFi::Controls
     void ButtonSurface::adjustTextRect(AdjustTextRectEvent& event) const
     {
         adjustForSideParts(event.spacing, event.scale(m_iconSize.x), event.textBounds);
-        switch (m_viewMode)
+        switch (m_buttonLayout)
         {
-            case ButtonViewMode::TopLeftIcon:
-            case ButtonViewMode::TopCenterIcon:
+            case ButtonLayout::IconTopLeft:
+            case ButtonLayout::IconTopCenter:
                 event.textBounds.top += event.scale(m_iconSize.y);
                 if (event.textBounds.height() > 0)
                     event.textBounds.top += event.spacing.y;
                 break;
-            case ButtonViewMode::BottomIcon:
+            case ButtonLayout::IconBottomLeft:
                 event.textBounds.bottom -= event.scale(m_iconSize.y);
                 if (event.textBounds.height() > 0)
                     event.textBounds.bottom -= event.spacing.y;
                 break;
-            case ButtonViewMode::LeftIcon:
-            case ButtonViewMode::TextLabel:
-            case ButtonViewMode::IconOnly:
+            case ButtonLayout::IconLeft:
+            case ButtonLayout::TextOnly:
+            case ButtonLayout::IconOnly:
                 break;
         }
         RichControl::adjustTextRect(event);
@@ -358,7 +358,7 @@ namespace ClaFi::Controls
 
     bool ButtonSurface::showsCaption() const
     {
-        return m_viewMode != ButtonViewMode::IconOnly;
+        return m_buttonLayout != ButtonLayout::IconOnly;
     }
 
     void ButtonSurface::nestedAdjustTooltip(AdjustTooltipEvent& event)
@@ -421,7 +421,7 @@ namespace ClaFi::Controls
         // the picture, and stands on one line at its own width. See Controls-Base
         if (wordWrap()
             && iconWidth > 0.0f
-            && (hasTopIcon(m_viewMode) || m_viewMode == ButtonViewMode::BottomIcon))
+            && (hasIconAboveText(m_buttonLayout) || m_buttonLayout == ButtonLayout::IconBottomLeft))
         {
             maxDimensions.x = std::min(maxDimensions.x, iconWidth);
         }
@@ -456,9 +456,9 @@ namespace ClaFi::Controls
         ScaledSize result = text;
 
         // Icon
-        switch (m_viewMode)
+        switch (m_buttonLayout)
         {
-            case ButtonViewMode::LeftIcon:
+            case ButtonLayout::IconLeft:
             {
                 if (result.x)
                     result.x += event.scaledSpacingX();
@@ -467,9 +467,9 @@ namespace ClaFi::Controls
                 result.y = std::max(result.y, scaledIconSize.y);
                 break;
             }
-            case ButtonViewMode::TopLeftIcon:
-            case ButtonViewMode::TopCenterIcon:
-            case ButtonViewMode::BottomIcon:
+            case ButtonLayout::IconTopLeft:
+            case ButtonLayout::IconTopCenter:
+            case ButtonLayout::IconBottomLeft:
             {
                 if (result.y)
                     result.y += event.scaledSpacingY();
@@ -478,8 +478,8 @@ namespace ClaFi::Controls
                 result.x = std::max(result.x, scaledIconSize.x);
                 break;
             }
-            case ButtonViewMode::TextLabel:
-            case ButtonViewMode::IconOnly:
+            case ButtonLayout::TextOnly:
+            case ButtonLayout::IconOnly:
                 break;
         }
 
@@ -496,7 +496,7 @@ namespace ClaFi::Controls
 
                     result.x += indicatorSize.x;
                     break;
-                case IndicatorPlacement::TopLeftIn:
+                case IndicatorPlacement::OverlayTopLeft:
                     result.x = std::max(result.x, indicatorSize.x);
                     break;
             }
@@ -523,7 +523,7 @@ namespace ClaFi::Controls
 
                     break;
                 case IndicatorPlacement::TopLeft:
-                case IndicatorPlacement::TopLeftIn:
+                case IndicatorPlacement::OverlayTopLeft:
                     break;
             }
         }
@@ -683,7 +683,7 @@ namespace ClaFi::Controls
                         if (rect.width() > 0)
                             rect.left += spacing.x;
                         break;
-                    case IndicatorPlacement::TopLeftIn:
+                    case IndicatorPlacement::OverlayTopLeft:
                         break;
                 }
                 break;
@@ -694,7 +694,7 @@ namespace ClaFi::Controls
         FloatRect& rect) const
     {
         adjustForIndicator(spacing, rect);
-        if (m_viewMode != ButtonViewMode::LeftIcon)
+        if (m_buttonLayout != ButtonLayout::IconLeft)
             return;
         rect.left += iconWidth;
         if (rect.width() > 0)

@@ -280,7 +280,7 @@ namespace ClaFi::Controls
 
     const MenuItem::Columns* MenuItem::leadingColumns() const
     {
-        return viewMode() == ButtonViewMode::LeftIcon || viewMode() == ButtonViewMode::TextLabel
+        return buttonLayout() == ButtonLayout::IconLeft || buttonLayout() == ButtonLayout::TextOnly
             ? m_menuColumns
             : nullptr;
     }
@@ -316,11 +316,11 @@ namespace ClaFi::Controls
             {
                 columns.spacing = std::max(columns.spacing, context.scale(metrics.spacing.x));
                 if (item->indicatorVisibility() != IndicatorVisibility::None
-                    && item->indicatorPlacement() != IndicatorPlacement::TopLeftIn)
+                    && item->indicatorPlacement() != IndicatorPlacement::OverlayTopLeft)
                 {
                     columns.indicatorWidth = indicatorWidth;
                 }
-                if (item->viewMode() == ButtonViewMode::LeftIcon)
+                if (item->buttonLayout() == ButtonLayout::IconLeft)
                     columns.iconWidth = std::max(columns.iconWidth, context.scale(item->iconSize().x));
             }
         }

@@ -550,7 +550,7 @@ namespace ClaFi::Controls
         :
         MenuItemBase{
             params,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             HorizontalTextAnchor::Left,
             HorizontalAlign::Fill,
             MaxSize{ k_maxItemWidth, k_maxFloat },
@@ -640,8 +640,8 @@ namespace ClaFi::Controls
             params,
             // The icon over the name rather than beside it, which is what stands a row of
             // commands in the width one of them would take as a line.
-            ButtonViewMode::TopCenterIcon,
-            // The name sits under the middle of its own icon. TopCenterIcon centers the picture
+            ButtonLayout::IconTopCenter,
+            // The name sits under the middle of its own icon. IconTopCenter centers the picture
             // and this centers the word: an item's Left anchor is for a column of lines sharing
             // one left edge, which a strip is not.
             HorizontalTextAnchor::Center,

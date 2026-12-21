@@ -1767,9 +1767,9 @@ namespace ClaFi::Documents
             ? k_pageIconSize : IconSize{ 0.0f };
     }
 
-    ButtonViewMode DocumentsBrowserBase::rootCrumbViewMode() const
+    ButtonLayout DocumentsBrowserBase::rootCrumbLayout() const
     {
-        return ButtonViewMode::IconOnly;
+        return ButtonLayout::IconOnly;
     }
 
     void DocumentsBrowserBase::drawPageIcon(PageData& data, DrawIconEvent& event)
@@ -2829,7 +2829,7 @@ namespace ClaFi::Documents
         }
 
         ToolButton& folders = navigationBar().add<ToolButton>(
-            IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ drawStorageIcon },
+            IconSize{ 18.0f }, ButtonLayout::IconOnly, Button::OnDrawIcon{ drawStorageIcon },
             L"Folders", TooltipText{ L"Show or hide the folder tree" }
         );
         m_foldersButton = &folders;
@@ -2846,13 +2846,13 @@ namespace ClaFi::Documents
             m_tree->rebuild();
         }, { .propagation = StatePropagation::Stop });
         ToolButton& refresh = navigationBar().add<ToolButton>(
-            IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
+            IconSize{ 18.0f }, ButtonLayout::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
             L"Refresh", TooltipText{ L"Refresh the folders and file list" }
         );
         refresh.onGetShortcut(reportShortcut(k_refreshShortcut));
         refresh.onClick(this, &DocumentsBrowserBase::refreshFolders);
         ToolButton& address = navigationBar().add<ToolButton>(
-            IconSize{ 18.0f }, ButtonViewMode::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
+            IconSize{ 18.0f }, ButtonLayout::IconOnly, Button::OnDrawIcon{ Icons::RenameIcon::draw },
             L"Address", TooltipText{ L"Edit or copy the address" }
         );
         address.onGetShortcut(reportShortcut(k_editAddressShortcut));

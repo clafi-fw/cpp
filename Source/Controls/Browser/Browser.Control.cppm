@@ -177,7 +177,7 @@ namespace ClaFi::Browser
         Button& m_closeButton = createSecondaryPart<ToolButton>(
             FixedSize{ 20.0f },
             Radius{ 10.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ 8.0f },
             OnEvent{ Icons::XMark::draw }
         );
@@ -373,7 +373,7 @@ namespace ClaFi::Browser
         virtual IconSize pageIconSize(PageData&) { return IconSize{ 0.0f }; }
         virtual void drawPageIcon(PageData&, DrawIconEvent&) {}
         // How the root crumb shows its icon: by its title, or alone with the title as its tooltip.
-        virtual ButtonViewMode rootCrumbViewMode() const { return ButtonViewMode::LeftIcon; }
+        virtual ButtonLayout rootCrumbLayout() const { return ButtonLayout::IconLeft; }
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
         void nestedSideClick(SideClickEvent&) override;
         // Lets go of the held tabs as the pointer leaves the title bar. See Browser#browsercontrol
@@ -501,7 +501,7 @@ namespace ClaFi::Browser
             Radius{ 12.0f },
             Padding{ 14.0f },
             VerticalAlign::Bottom,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ 12.0f },
             Actions::newTab
         ) };
@@ -517,19 +517,19 @@ namespace ClaFi::Browser
         ) };
         Button& m_backButton{ m_navigationBar.add<ToolButton>(
             IconSize{ k_navigationIconSize },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Actions::back,
             NavigationReach::No
         ) };
         Button& m_forwardButton{ m_navigationBar.add<ToolButton>(
             IconSize{ k_navigationIconSize },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Actions::forward,
             NavigationReach::No
         ) };
         Button& m_upButton{ m_navigationBar.add<ToolButton>(
             IconSize{ k_navigationIconSize },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             ButtonBase::OnDrawIcon{ Icons::BrowseUpIcon::draw },
             L"Up"
         ) };

@@ -78,7 +78,7 @@ namespace Themes_App
         ToolButton& m_darkModeButton{ m_rightToolBar.add<ToolButton>(
             ShowSelectionOnSurface::Yes,
             IconSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Control::OnDrawIcon{ Icons::MoonIcon::draw },
             TooltipText{ L"Use dark mode" },
             Tag{ ColorMode::Dark }
@@ -87,7 +87,7 @@ namespace Themes_App
         ToolButton& m_lightModeButton{ m_rightToolBar.add<ToolButton>(
             ShowSelectionOnSurface::Yes,
             IconSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Control::OnDrawIcon{ Icons::SunIcon::draw },
             TooltipText{ L"Use light mode" },
             Tag{ ColorMode::Light }
@@ -99,7 +99,7 @@ namespace Themes_App
         ToolButton& m_previewInAppButton{ m_rightToolBar.add<ToolButton>(
             ShowSelectionOnSurface::Yes,
             IconSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Control::OnDrawIcon{ Icons::SideBar::drawPanelIcon },
             TooltipText{ L"Preview in application" }
         ) };
@@ -107,7 +107,7 @@ namespace Themes_App
         ToolButton& m_previewInSidebarButton{ m_rightToolBar.add<ToolButton>(
             ShowSelectionOnSurface::Yes,
             IconSize{ 20.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Control::OnDrawIcon{ Icons::SideBar::drawRightBarIcon },
             TooltipText{ L"Preview in sidebar" }
         ) };

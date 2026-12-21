@@ -44,7 +44,7 @@ namespace Themes_App
 
         ToolButton& m_feedButton{ m_toolBar.add<ToolButton>(
             L"Feed",
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             IconSize{ 16.0f },
             Control::OnDrawIcon{ FishIcon::draw }
         ) };

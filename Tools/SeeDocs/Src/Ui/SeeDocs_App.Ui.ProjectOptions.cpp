@@ -476,7 +476,7 @@ namespace SeeDocs_App::Ui
                 m_list.column(SourceList::SourceColumn::Remove),
                 L"Remove",
                 FixedSize{ k_removeSize },
-                ButtonViewMode::IconOnly,
+                ButtonLayout::IconOnly,
                 IconSize{ k_removeMark },
                 VerticalAlign::Center,
                 ButtonBase::OnDrawIcon{ Icons::XMark::draw },

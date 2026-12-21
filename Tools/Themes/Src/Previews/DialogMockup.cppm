@@ -61,14 +61,14 @@ namespace Themes_App
         ) };
 
         ToolButton& m_minimizeButton{ m_titleButtons.add<ToolButton>(
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             k_titleIconSize,
             ShowSelectionOnSurface::No,
             Control::OnDrawIcon{ drawMinimizeMark }
         ) };
 
         ToolButton& m_maximizeButton{ m_titleButtons.add<ToolButton>(
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             k_titleIconSize,
             ShowSelectionOnSurface::No,
             Control::OnDrawIcon{ [](DrawIconEvent& event) {
@@ -77,7 +77,7 @@ namespace Themes_App
         ) };
 
         ToolButton& m_closeButton{ m_titleButtons.add<ToolButton>(
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             k_titleIconSize,
             ShowSelectionOnSurface::No,
             Control::OnDrawIcon{ Icons::XMark::draw }

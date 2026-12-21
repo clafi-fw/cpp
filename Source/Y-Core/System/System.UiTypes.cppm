@@ -644,9 +644,9 @@ namespace ClaFi
     // Where a button's selection indicator sits.
     export enum class IndicatorPlacement
     {
-        LeftCenter, ///< Before the Icon and label, centered vertically
-        TopLeft,    ///< Before the Icon and label, at top left corner
-        TopLeftIn   ///< Over the Icon, at top left corner - for a list view items
+        LeftCenter,     // before the content, centered vertically
+        TopLeft,        // before the content, aligned to the top
+        OverlayTopLeft  // over the content at the top left, without reserving a column
     };
 
     // Design size of the icon a control draws.
@@ -655,21 +655,21 @@ namespace ClaFi
         using DesignDimensions::DesignDimensions;
     };
 
-    // How a button lays its icon out against its text.
-    export enum class ButtonViewMode
+    // Which parts of a button to show and where to place its icon. See Controls-Base#buttonlayout
+    export enum class ButtonLayout
     {
-        TextLabel,
-        LeftIcon,
-        TopLeftIcon,
-        TopCenterIcon,
-        BottomIcon,
+        TextOnly,
+        IconLeft,       // to the left of the text, centered vertically
+        IconTopLeft,    // above the text, aligned to the left
+        IconTopCenter,  // above the text, centered horizontally
+        IconBottomLeft, // below the text, aligned to the left
         IconOnly
     };
 
-    // The modes that put the icon above the text, whatever its own horizontal placement.
-    export constexpr bool hasTopIcon(ButtonViewMode value)
+    // Whether the icon sits above the caption.
+    export constexpr bool hasIconAboveText(ButtonLayout layout)
     {
-        return value == ButtonViewMode::TopLeftIcon || value == ButtonViewMode::TopCenterIcon;
+        return layout == ButtonLayout::IconTopLeft || layout == ButtonLayout::IconTopCenter;
     }
 
     // The icon a button carries at the end of its line. See Controls-Base
@@ -795,16 +795,16 @@ namespace ClaFi
         std::optional<std::size_t> value{};
     };
 
-    // The size the items of a list draw their icons at.
-    export struct ItemsIconSize : public DesignDimensions
+    // The size of each dropdown item's icon in design units.
+    export struct DropdownItemIconSize : public DesignDimensions
     {
         using DesignDimensions::DesignDimensions;
     };
 
-    // How those items lay an icon out against their text.
-    export struct ItemsViewMode
+    // The icon and text layout of each dropdown item. See Controls#combobox
+    export struct DropdownItemLayout
     {
-        ButtonViewMode value;
+        ButtonLayout buttonLayout;
     };
 
 }

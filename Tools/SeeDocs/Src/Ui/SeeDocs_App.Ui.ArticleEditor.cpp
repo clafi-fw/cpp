@@ -212,7 +212,7 @@ namespace SeeDocs_App::Ui
             toolbar.add<ArticleStylePicker>(m_styleChoices, *m_editor);
             for (const HistoryDirection direction : { HistoryDirection::Undo, HistoryDirection::Redo })
             {
-                toolbar.add<HistoryButton>(direction, ButtonViewMode::IconOnly, IconSize{ 18.0f },
+                toolbar.add<HistoryButton>(direction, ButtonLayout::IconOnly, IconSize{ 18.0f },
                     NavigationReach::No, MouseFocus::Keep);
             }
             // The toolbar belongs to this article even while another field has keyboard focus.

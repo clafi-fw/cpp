@@ -68,7 +68,7 @@ namespace ClaFi::Controls
         ToolButton{
             params,
             NavigationReach::No,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ TreeRows::MarkSize },
             ShowSelectionOnSurface::No, // visible in grids
             std::forward<Args>(args)...

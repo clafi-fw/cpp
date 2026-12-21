@@ -227,7 +227,7 @@ namespace Themes_App
 
         ToolButton& m_resetButton{ m_styleTools.add<ToolButton>(
             IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             OnDrawIcon{ Icons::ResetIcon::draw },
             L"Reset rules and sizes",
             NavigationReach::No
@@ -235,7 +235,7 @@ namespace Themes_App
 
         ToolButton& m_addChildButton{ m_styleTools.add<ToolButton>(
             IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             OnDrawIcon{ Icons::PlusMark::draw },
             L"Add child element",
             NavigationReach::No
@@ -243,7 +243,7 @@ namespace Themes_App
 
         ToolButton& m_deleteStyleButton{ m_styleTools.add<ToolButton>(
             IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             OnDrawIcon{ Icons::XMark::draw },
             L"Delete element"
         ) };
@@ -335,7 +335,7 @@ namespace Themes_App
 
         ToolButton& m_addButton{ m_rulesBox.tools().add<ToolButton>(
             IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             OnDrawIcon{ Icons::PlusMark::draw },
             L"Add rule"
         ) };

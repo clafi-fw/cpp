@@ -121,7 +121,7 @@ namespace ClaFi::Controls
         :
         ToolButton{
             params,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             k_iconSize,
             ShowSelectionOnSurface::No,
             std::forward<Args>(args)...

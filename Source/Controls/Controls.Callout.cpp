@@ -70,7 +70,7 @@ namespace ClaFi::Controls
         {
             case CalloutShape::Marked:
                 createLeftBar<Label>(
-                    ButtonViewMode::IconOnly,
+                    ButtonLayout::IconOnly,
                     IconSize{ k_markSize },
                     OnDrawIcon{ drawMark },
                     VerticalAlign::Top
@@ -79,7 +79,7 @@ namespace ClaFi::Controls
             case CalloutShape::Banner:
                 createTopBar<Label>(
                     Text{ BoldText{ nameOf(kind()) } },
-                    ButtonViewMode::LeftIcon,
+                    ButtonLayout::IconLeft,
                     IconSize{ k_markSize },
                     OnDrawIcon{ drawMark }
                 );

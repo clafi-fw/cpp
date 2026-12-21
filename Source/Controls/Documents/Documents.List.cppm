@@ -71,15 +71,15 @@ namespace ClaFi::Documents
     };
 
     export template<typename... Args>
-    concept IsDocumentListArgs = ((!std::same_as<std::decay_t<Args>, ButtonViewMode>
-        && !std::same_as<std::decay_t<Args>, ItemsViewMode>
+    concept IsDocumentListArgs = ((!std::same_as<std::decay_t<Args>, ButtonLayout>
+        && !std::same_as<std::decay_t<Args>, DropdownItemLayout>
         && !std::same_as<std::decay_t<Args>, Orientation>
         && !std::same_as<std::decay_t<Args>, LaneSize>
         && !std::same_as<std::decay_t<Args>, ItemSizing>) && ...);
 
     export template<typename... Args>
-    concept IsDocumentItemArgs = ((!std::same_as<std::decay_t<Args>, ButtonViewMode>
-        && !std::same_as<std::decay_t<Args>, ItemsViewMode>
+    concept IsDocumentItemArgs = ((!std::same_as<std::decay_t<Args>, ButtonLayout>
+        && !std::same_as<std::decay_t<Args>, DropdownItemLayout>
         && !std::same_as<std::decay_t<Args>, DocumentListViewMode>
         && !std::same_as<std::decay_t<Args>, IndicatorPlacement>
         && !std::same_as<std::decay_t<Args>, IconSize>

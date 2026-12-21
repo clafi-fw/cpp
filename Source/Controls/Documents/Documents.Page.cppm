@@ -83,14 +83,14 @@ namespace ClaFi::Documents
         // A mouse press on either Save action leaves the caret in the editor.
         SplitButton& m_saveButton{ toolBar().add<SplitButton>(
             StdActions::save,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             k_toolButtonIconSize,
             NavigationReach::No,
             MouseFocus::Keep
         ) };
         ToolButton& m_propertiesButton{ toolBar().add<ToolButton>(
             k_toolButtonIconSize,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             Button::OnDrawIcon{ Icons::PropertiesIcon::draw },
             L"Properties"
         ) };
@@ -98,14 +98,14 @@ namespace ClaFi::Documents
         // The strips list the steps the history holds.
         HistoryButton& m_undoButton{ toolBar().add<HistoryButton>(
             HistoryDirection::Undo,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             k_toolButtonIconSize,
             NavigationReach::No,
             MouseFocus::Keep
         ) };
         HistoryButton& m_redoButton{ toolBar().add<HistoryButton>(
             HistoryDirection::Redo,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             k_toolButtonIconSize,
             NavigationReach::No,
             MouseFocus::Keep

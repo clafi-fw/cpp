@@ -80,8 +80,8 @@ namespace MillScene_App
     constexpr IconSize k_sceneIconSize{ 96.0f, 64.0f };
     constexpr float k_sceneTilePadding{ 6.0f };
     constexpr float k_scenePadding{ 8.0f };
-    constexpr float k_cameraButtonHeight{ 82.0f };
-    constexpr float k_cameraIconSize{ 52.0f };
+    constexpr float k_choiceButtonHeight{ 82.0f };
+    constexpr float k_choiceIconSize{ 52.0f };
     constexpr float k_canvasSwitchHeight{ 28.0f };
     // The units and the chart's readings are written at this share of the readout's ink.
     constexpr float k_mutedInkOpacity{ 0.67f };
@@ -276,7 +276,7 @@ namespace MillScene_App
             Orientation::Vertical, ItemSizing::Equal, Spacing{ 2 * k_scenePadding }, HorizontalAlign::Left
         ) };
         std::vector<std::function<void()>> m_refreshCanvasChoices;
-        float m_paneButtonHeight{ k_cameraButtonHeight };
+        float m_paneChoiceButtonHeight{ k_choiceButtonHeight };
         // The tooltip is anchored to the readings and chart. The scene receives drags below them.
         StackPanel& m_readoutBlock{ m_scenePanel.createRightBar<StackPanel>(
             Orientation::Vertical, VerticalAlign::Top
@@ -931,7 +931,7 @@ void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView
                 Text{ sceneAt(index).name() },
                 Tag{ index },
                 MouseFocus::Self,
-                ButtonViewMode::TopCenterIcon,
+                ButtonLayout::IconTopCenter,
                 k_sceneIconSize,
                 HorizontalTextAnchor::Center,
                 TextFormat{ TextAlign::Center },

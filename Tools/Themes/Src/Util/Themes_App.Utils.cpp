@@ -24,7 +24,7 @@ namespace Themes_App
     {
         return box.tools().add<ToolButton>(
             IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             StdActions::del,
             NavigationReach::No
         );

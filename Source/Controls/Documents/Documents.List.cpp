@@ -47,7 +47,7 @@ namespace ClaFi::Documents
 
     struct DocumentItemLayout
     {
-        ButtonViewMode buttonViewMode;
+        ButtonLayout buttonLayout;
         IconSize iconSize;
         IndicatorPlacement indicator;
         DocumentCaption caption;
@@ -70,25 +70,25 @@ namespace ClaFi::Documents
         constexpr DocumentListLayout k_largeIcons{
             L"Large icons", Icons::ListViews::drawLargeIcons,
             Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 4.0f,
-            { ButtonViewMode::TopCenterIcon, IconSize{ 102.4f, 64.0f },
-                IndicatorPlacement::TopLeftIn, DocumentCaption::Wrapped }
+            { ButtonLayout::IconTopCenter, IconSize{ 102.4f, 64.0f },
+                IndicatorPlacement::OverlayTopLeft, DocumentCaption::Wrapped }
         };
         constexpr DocumentListLayout k_list{
             L"List", Icons::ListViews::drawList,
             Orientation::VerticalWrap, ItemSizing::Natural, {}, 1.0f,
-            { ButtonViewMode::LeftIcon, IconSize{ 16.0f },
+            { ButtonLayout::IconLeft, IconSize{ 16.0f },
                 IndicatorPlacement::LeftCenter, DocumentCaption::SingleLine }
         };
         constexpr DocumentListLayout k_details{
             L"Details", Icons::ListViews::drawDetails,
             Orientation::Vertical, ItemSizing::Natural, {}, 1.0f,
-            { ButtonViewMode::LeftIcon, IconSize{ 18.0f },
+            { ButtonLayout::IconLeft, IconSize{ 18.0f },
                 IndicatorPlacement::LeftCenter, DocumentCaption::Columns }
         };
         constexpr DocumentListLayout k_tiles{
             L"Tiles", Icons::ListViews::drawTiles,
             Orientation::HorizontalWrap, ItemSizing::EqualFit, {}, 4.0f,
-            { ButtonViewMode::LeftIcon, IconSize{ 36.0f },
+            { ButtonLayout::IconLeft, IconSize{ 36.0f },
                 IndicatorPlacement::LeftCenter, DocumentCaption::Description, 280.0f }
         };
 
@@ -330,7 +330,7 @@ namespace ClaFi::Documents
     {
         m_layout = &layout;
         const bool wrapped = usesPreviewSurface();
-        applyButtonLayout(layout.buttonViewMode, layout.iconSize, layout.indicator);
+        applyButtonLayout(layout.buttonLayout, layout.iconSize, layout.indicator);
         const bool list = layout.caption == DocumentCaption::SingleLine;
         setPadding(4.0f, list ? 8.0f : 4.0f);
         setVerticalAlign(list ? VerticalAlign::Top : VerticalAlign::Fill);

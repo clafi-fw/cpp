@@ -225,7 +225,7 @@ namespace ClaFi::Browser
             return;
 
         const IconSize size = m_browserControl->tabIconSize(*this);
-        applyOptionalIconLayout(ButtonViewMode::LeftIcon, size);
+        applyOptionalIconLayout(ButtonLayout::IconLeft, size);
         // The picture can change while its size stays the same.
         invalidate();
     }
@@ -564,7 +564,7 @@ namespace ClaFi::Browser
     {
         return m_navigationBar.add<ToolButton>(
             IconSize{ k_navigationIconSize },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             action,
             NavigationReach::No
         );
@@ -871,7 +871,7 @@ namespace ClaFi::Browser
 
         m_breadcrumbBar.onGetRootCrumbIcon([this](GetRootCrumbIconEvent& event) {
             event.size = pageIconSize(event.pageData);
-            event.viewMode = rootCrumbViewMode();
+            event.buttonLayout = rootCrumbLayout();
         });
 
         m_breadcrumbBar.onDrawPageIcon([this](DrawPageIconEvent& event) {

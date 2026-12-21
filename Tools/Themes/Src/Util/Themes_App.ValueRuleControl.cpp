@@ -337,7 +337,7 @@ namespace Themes_App
         RadioButton{ params,
             Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
-            ButtonViewMode::TextLabel,
+            ButtonLayout::TextOnly,
             //IconSize{ k_blobSize },
             //MinSize{ k_harmonyItemSize.x, k_harmonyItemSize.y },
             //MaxSize{ k_harmonyItemSize.x, k_maxFloat },

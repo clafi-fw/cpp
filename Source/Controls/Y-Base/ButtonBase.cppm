@@ -34,7 +34,7 @@ namespace ClaFi::Controls
         DECLARE_PROPERTY(IndicatorPlacement, indicatorPlacement, IndicatorPlacement::LeftCenter)
         DECLARE_PROPERTY(IconSize, iconSize, 16.0f) // the icon size in design units
         // How the button lays its icon out against its text.
-        DECLARE_PROPERTY(ButtonViewMode, viewMode, ButtonViewMode::TextLabel)
+        DECLARE_PROPERTY(ButtonLayout, buttonLayout, ButtonLayout::TextOnly)
         // The icon at the end of the line. See Controls-Base
         DECLARE_WRITABLE_PROPERTY(EndIcon, endIcon, setEndIcon, EndIcon::None)
     public:
@@ -44,8 +44,8 @@ namespace ClaFi::Controls
         void setShowSelectionOnSurface(const ShowSelectionOnSurface value);
         void setEndIcon(EndIcon);
     protected:
-        void applyButtonLayout(ButtonViewMode, IconSize, IndicatorPlacement);
-        void applyOptionalIconLayout(ButtonViewMode, IconSize);
+        void applyButtonLayout(ButtonLayout layout, IconSize size, IndicatorPlacement placement);
+        void applyOptionalIconLayout(ButtonLayout layout, IconSize size);
         ControlSpan controls() override;
         // The selection indicator, and nullptr while none has been asked for.
         [[nodiscard]] const Control* indicator() const { return m_indicator; }
@@ -94,7 +94,7 @@ namespace ClaFi::Controls
         void adjustForIndicator(ScaledSpacing spacing, FloatRect& rect) const;
         // Takes the indicator and a left icon off the box the text stands in, with their gaps.
         void adjustForSideParts(ScaledSpacing spacing, float iconWidth, FloatRect& rect) const;
-        [[nodiscard]] bool showsIcon() const { return m_viewMode != ButtonViewMode::TextLabel; }
+        [[nodiscard]] bool showsIcon() const { return m_buttonLayout != ButtonLayout::TextOnly; }
     private:
 
         // Both of them depend on text size - making them const is wrong:
@@ -125,7 +125,7 @@ namespace ClaFi::Controls
         template<typename... Args>
         explicit ButtonBase(const CreateParams&, Args&&...);
     public:
-        void setViewMode(ButtonViewMode);
+        void setButtonLayout(ButtonLayout layout);
         void setIconSize(IconSize);
         void setIndicatorPlacement(IndicatorPlacement);
         template<typename Selected>
@@ -146,7 +146,7 @@ namespace ClaFi::Controls
         INIT_PROPERTY(showSelectionOnSurface),
         INIT_PROPERTY(indicatorPlacement),
         INIT_PROPERTY(iconSize),
-        INIT_PROPERTY(viewMode),
+        INIT_PROPERTY(buttonLayout),
         INIT_PROPERTY(endIcon)
     {
         applyIndicatorVisibility();

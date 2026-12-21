@@ -289,7 +289,7 @@ namespace Themes_App
         writePageTitle(title.text(), PageKind::Folder, k_elementsAnchor);
         ToolButton& addButton = titleBar.createRightBar<ToolButton>(
             IconSize{ 18.0f },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             OnDrawIcon{ Icons::PlusMark::draw },
             L"Add root element"
         );

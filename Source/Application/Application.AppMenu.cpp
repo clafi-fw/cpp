@@ -188,7 +188,7 @@ namespace ClaFi
             caption,
             k_itemPadding,
             endIcon,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             k_iconSize,
             k_textAnchor,
             ToolButton::OnDrawIcon{ drawIcon },
@@ -292,7 +292,7 @@ namespace ClaFi
         Controls::Tab& tab = tabStrip().addTabFor(page,
             Text{ StyledText{ TextStyles::Heading, caption } },
             k_itemPadding,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             k_iconSize,
             k_textAnchor,
             Controls::Tab::OnDrawIcon{ drawIcon }

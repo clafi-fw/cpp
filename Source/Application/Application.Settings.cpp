@@ -446,7 +446,7 @@ namespace ClaFi
         const auto addButton = [anchors](SingleSelectionStackView& row, Text text, auto selected, auto pick) -> ToolButton& {
             ToolButton& button = row.add<ToolButton>(
                 std::move(text), MouseFocus::Self,
-                ButtonViewMode::TextLabel, ShowSelectionOnSurface::Yes,
+                ButtonLayout::TextOnly, ShowSelectionOnSurface::Yes,
                 FixedWidth{ k_graphicsButtonWidth },
                 HorizontalTextAnchor::Center, VerticalTextAnchor::Center, VerticalAlign::Center
             );
@@ -694,7 +694,7 @@ namespace ClaFi
         const auto addMode = [this, &themes](const std::wstring_view caption, const ColorModeSetting mode,
             DrawIconFunc drawIcon) -> ToolButton& {
             ToolButton& button = m_colorModes.add<ToolButton>(Text{ caption }, Tag{ mode },
-                MouseFocus::Self, ButtonViewMode::IconOnly, k_themeIconSize,
+                MouseFocus::Self, ButtonLayout::IconOnly, k_themeIconSize,
                 ShowSelectionOnSurface::Yes, VerticalAlign::Center);
             button.onDrawIcon(std::move(drawIcon));
             button.bindChoice([this, mode]() {

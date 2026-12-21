@@ -328,7 +328,7 @@ namespace SeeDocs_App::Ui
         void saveViewState(BrowserTab&) override;   // the tab is closing: its tree goes
         IconSize pageIconSize(PageData&) override;
         void drawPageIcon(PageData&, DrawIconEvent&) override;
-        ButtonViewMode rootCrumbViewMode() const override { return ButtonViewMode::IconOnly; }
+        ButtonLayout rootCrumbLayout() const override { return ButtonLayout::IconOnly; }
         // Notes the control the focus comes into the search box from - Escape hands it back.
         void nestedControlFocusing(FocusEvent&) override;
         // Forgets a focus origin being deleted, and the owner of a pending link menu.

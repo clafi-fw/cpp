@@ -81,14 +81,16 @@ namespace ClaFi::Documents
     {
         const Control* actions = topPanel().rightBar();
         const float room = size.x - (Control::isNotNullAndVisible(actions) ? actions->scaledWidth() : 0.0f);
-        const auto mode = [&](const float width) {
-            const float buttons = m_storageTiles ? 0.0f : 150.0f;
-            return room < event.scale(width + buttons) ? ButtonViewMode::IconOnly : ButtonViewMode::LeftIcon;
+        const auto layoutForWidth = [&](const float captionThreshold) {
+            const float extraButtonWidth = m_storageTiles ? 0.0f : 150.0f;
+            return room < event.scale(captionThreshold + extraButtonWidth)
+                ? ButtonLayout::IconOnly
+                : ButtonLayout::IconLeft;
         };
-        m_propertiesButton.setViewMode(mode(480.0f));
-        m_viewButton.setViewMode(mode(410.0f));
-        m_newFolderButton.setViewMode(mode(350.0f));
-        m_newButton.setViewMode(mode(285.0f));
+        m_propertiesButton.setButtonLayout(layoutForWidth(480.0f));
+        m_viewButton.setButtonLayout(layoutForWidth(410.0f));
+        m_newFolderButton.setButtonLayout(layoutForWidth(350.0f));
+        m_newButton.setButtonLayout(layoutForWidth(285.0f));
         const bool showPickers = room >= event.scale(380.0f);
         m_cutButton.secondaryPart()->setVisible(showPickers);
         m_copyButton.secondaryPart()->setVisible(showPickers);

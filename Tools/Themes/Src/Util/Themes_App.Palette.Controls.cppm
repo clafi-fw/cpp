@@ -101,7 +101,7 @@ namespace Themes_App
                 Elements::ToolButton,
                 ShowSelectionOnSurface::Yes,
                 IconSize{ 32.0f },
-                ButtonViewMode::IconOnly,
+                ButtonLayout::IconOnly,
                 OnDrawIcon{ [this](DrawIconEvent& event) {
                     const std::size_t index = event.tag().get<std::size_t>();
                     drawPaletteMap(event, m_harmony, m_harmony.maps()[index]);
@@ -127,7 +127,7 @@ namespace Themes_App
     ColorHarmonyItem::ColorHarmonyItem(const CreateParams& params, Args&&... args)
         :
         HarmonyItemClass{ params,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ 32.f, 32.0f },
             Elements::Button,
             ShowSelectionOnSurface::Yes,

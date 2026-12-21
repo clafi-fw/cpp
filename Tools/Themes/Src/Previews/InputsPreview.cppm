@@ -53,7 +53,7 @@ namespace Themes_App
 
         ToolButton& m_catchButton{ m_toolButtons.add<ToolButton>(
             L"Catch",
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             IconSize{ 16.0f },
             Control::OnDrawIcon{ FishIcon::draw }
         ) };

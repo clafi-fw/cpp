@@ -147,13 +147,13 @@ namespace ClaFi::Documents
 
         ToolbarMenuButton& m_newButton{ toolBar().add<ToolbarMenuButton>(
             k_buttonIconSize,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             Button::OnDrawIcon{ Icons::PlusMark::draw },
             m_storageTiles ? Text{ L"Add storage" } : Text{ L"New ", folder().kind().singularName }
         ) };
         Button& m_newFolderButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             Button::OnDrawIcon{ drawStorageIcon },
             TooltipText{ L"Create a folder here" },
             L"New folder"
@@ -162,36 +162,36 @@ namespace ClaFi::Documents
         // The words and the icon come from the action. Mouse only leaves the focus, and with it
         // what the action acts on, on the tiles.
         SplitButton& m_cutButton{ toolBar().add<SplitButton>(
-            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::cut, NavigationReach::No, MouseFocus::Keep
+            k_buttonIconSize, ButtonLayout::IconOnly, StdActions::cut, NavigationReach::No, MouseFocus::Keep
         ) };
         SplitButton& m_copyButton{ toolBar().add<SplitButton>(
-            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::copy, NavigationReach::No, MouseFocus::Keep
+            k_buttonIconSize, ButtonLayout::IconOnly, StdActions::copy, NavigationReach::No, MouseFocus::Keep
         ) };
         Button& m_pasteButton{ toolBar().add<ToolButton>(
-            k_buttonIconSize, ButtonViewMode::IconOnly, StdActions::paste, NavigationReach::No
+            k_buttonIconSize, ButtonLayout::IconOnly, StdActions::paste, NavigationReach::No
         ) };
         Button& m_deleteButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             StdActions::del,
             NavigationReach::No
         ) };
         Divider& m_dividerAfterDelete{ toolBar().add<Divider>(Padding{ 4.0f }) };
         Button& m_exploreButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             Button::OnDrawIcon{ Icons::OpenInExplorerIcon::draw },
             L"Open folder"
         ) };
         Button& m_propertiesButton{ toolBar().add<ToolButton>(
             k_buttonIconSize,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             Button::OnDrawIcon{ Icons::PropertiesIcon::draw },
             L"Properties"
         ) };
         ToolbarMenuButton& m_viewButton{ toolBar().add<ToolbarMenuButton>(
             k_buttonIconSize,
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             MouseFocus::Keep,
             TooltipText{ L"Choose how to display the list" },
             Text{ L"View" }

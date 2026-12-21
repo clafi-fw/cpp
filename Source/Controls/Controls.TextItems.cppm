@@ -19,8 +19,8 @@ namespace ClaFi::Controls
     {
     public:
         template<typename... Args>
-            requires (sizeof...(Args) > 0 && (!std::same_as<std::decay_t<Args>, ButtonViewMode> && ...)
-                && (!std::same_as<std::decay_t<Args>, ItemsViewMode> && ...)
+            requires (sizeof...(Args) > 0 && (!std::same_as<std::decay_t<Args>, ButtonLayout> && ...)
+                && (!std::same_as<std::decay_t<Args>, DropdownItemLayout> && ...)
                 && !std::is_same_v<std::decay_t<std::tuple_element_t<0, std::tuple<Args...>>>, TextItem>)
         explicit TextItem(Args&&...);
         TextItem(const TextItem&) = default;
@@ -79,8 +79,8 @@ namespace ClaFi::Controls
     // TextItem
 
     template<typename ...Args>
-        requires (sizeof...(Args) > 0 && (!std::same_as<std::decay_t<Args>, ButtonViewMode> && ...)
-            && (!std::same_as<std::decay_t<Args>, ItemsViewMode> && ...)
+        requires (sizeof...(Args) > 0 && (!std::same_as<std::decay_t<Args>, ButtonLayout> && ...)
+            && (!std::same_as<std::decay_t<Args>, DropdownItemLayout> && ...)
             && !std::is_same_v<std::decay_t<std::tuple_element_t<0, std::tuple<Args...>>>, TextItem>)
     TextItem::TextItem(Args && ... args)
         :

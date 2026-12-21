@@ -535,10 +535,11 @@ other modes.</p>
 <pre><code>using namespace ClaFi::Documents;
 auto&amp; files = panel.createBody&lt;DocumentsList&gt;(&amp;folder, DocumentListViewMode::List);
 files.setListViewMode(DocumentListViewMode::Details);</code></pre>
-<p>Read <code>listViewMode()</code> on the list. An item's <code>viewMode()</code> reports the
-button layout chosen by the list. List, Details and Tiles all use
-<code>ButtonViewMode::LeftIcon</code>. A document item has no public mode setter and does
-not accept a button mode at construction. The list raises
+<p>Read <code>listViewMode()</code> on the list and <code>buttonLayout()</code> on an item.
+The list chooses the layout for all items. List, Details and Tiles use
+<code>ButtonLayout::IconLeft</code>. The Large icons view uses
+<code>ButtonLayout::IconTopCenter</code>.
+The list raises
 <code>DocumentListViewModeChangeEvent</code> once per change. A change during an in-place
 rename takes effect after the editor closes.</p>
 <p>On <code>IDocumentTiles</code>, use <code>onListViewModeChange</code> for a change of

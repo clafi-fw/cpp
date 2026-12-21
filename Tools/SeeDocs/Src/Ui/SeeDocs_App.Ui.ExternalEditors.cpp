@@ -498,7 +498,7 @@ namespace SeeDocs_App::Ui
             ToolButton{
                 params,
                 L"Popular editors",
-                ButtonViewMode::IconOnly,
+                ButtonLayout::IconOnly,
                 IconSize{ k_dropMarkBox },
                 Padding{ 0.0f },
                 MinSize{ k_dropWidth, 0.0f },

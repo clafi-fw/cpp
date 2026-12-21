@@ -32,7 +32,7 @@ namespace ClaFi::Controls
         :
         ToolButton{
             params,
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             IconSize{ k_appIconSize },
             ShowSelectionOnSurface::Yes, // Shows when the backstage is dropped down
             appMenuAction(),

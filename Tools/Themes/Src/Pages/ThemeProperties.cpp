@@ -169,7 +169,7 @@ namespace Themes_App
             ToolBar& tools = m_page.createTopBar<ToolBar>();
             for (Action* action : s_commands)
             {
-                tools.add<ToolButton>(IconSize{ 18.0f }, ButtonViewMode::IconOnly, *action);
+                tools.add<ToolButton>(IconSize{ 18.0f }, ButtonLayout::IconOnly, *action);
             }
             m_page.createBottomBar<Label>(
                 WordWrap::Yes,

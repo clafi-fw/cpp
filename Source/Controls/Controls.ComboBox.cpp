@@ -31,6 +31,12 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    void ComboBoxItemControl::applyDropdownItemLayout()
+    {
+        applyButtonLayout(m_comboBox.dropdownItemLayout().buttonLayout,
+            m_comboBox.m_dropdownItemIconSize, indicatorPlacement());
+    }
+
     // ComboBoxItemList
 
     ComboBoxItemList::ComboBoxItemList(const CreateParams& params, ComboBox& comboBox)
@@ -38,7 +44,10 @@ namespace ClaFi::Controls
         StackView{ params,
             Orientation::VerticalWrap,
             PlaceholderText{ L"No items" },
-            LaneSize{ comboBox.m_itemsLaneSize.value, comboBox.m_itemsLaneSize.sizing },
+            LaneSize{
+                comboBox.m_dropdownLaneSize.itemsPerLane,
+                comboBox.m_dropdownLaneSize.sizing
+            },
             // **A scrolled body keeps the size it measured.** The box states its viewport as a
             // wrapping body's maximum width, and a list measured against a viewport the bar
             // has already taken its strip out of comes back a bar narrower than the window.
@@ -59,14 +68,15 @@ namespace ClaFi::Controls
                 recordPreviewItem(newItem);
             }
         }
-        m_modeChanged = comboBox.connectEvent([this](ComboBox::ItemsViewModeChangeEvent&) {
-            for (ComboBoxItemControl& item : controlsAs<ComboBoxItemControl>())
-            {
-                item.applyItemsViewMode();
-            }
-            if (Control* item = currentItem())
-                item->scrollIntoViewOnAlign();
-        });
+        m_itemLayoutConnection = comboBox.connectEvent(
+            [this](ComboBox::DropdownItemLayoutChangeEvent&) {
+                for (ComboBoxItemControl& item : controlsAs<ComboBoxItemControl>())
+                {
+                    item.applyDropdownItemLayout();
+                }
+                if (Control* item = currentItem())
+                    item->scrollIntoViewOnAlign();
+            });
         // Sized by its items, so a bar the list needs is room the window grows by.
         // See Controls#combobox
         params.form.setAutoFit(AutoFit::Yes);
@@ -97,14 +107,14 @@ namespace ClaFi::Controls
 
     // ComboBox
 
-    void ComboBox::setItemsViewMode(const ItemsViewMode value)
+    void ComboBox::setDropdownItemLayout(const DropdownItemLayout layout)
     {
-        if (m_itemsViewMode.value == value.value)
+        if (m_dropdownItemLayout.buttonLayout == layout.buttonLayout)
         {
             return;
         }
-        m_itemsViewMode = value;
-        emitEvent<ItemsViewModeChangeEvent>();
+        m_dropdownItemLayout = layout;
+        emitEvent<DropdownItemLayoutChangeEvent>();
     }
 
     bool ComboBox::dropOnPrimaryPress() const
@@ -237,7 +247,7 @@ namespace ClaFi::Controls
         ) },
         m_button{ createRightBar<ToolButton>(
             FixedSize{ 22.0f }, VerticalAlign::Center,
-            ButtonViewMode::IconOnly, IconSize{ 10.0f },
+            ButtonLayout::IconOnly, IconSize{ 10.0f },
             NavigationReach::No,
             ButtonBase::OnDrawIcon{ Icons::OpenChevron::drawDown },
             TooltipText{ L"Show available values" }

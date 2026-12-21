@@ -193,30 +193,30 @@ namespace ClaFi::Controls
         // A part on the left pushes every icon along by what it took, and a centered one by half.
         if (secondaryPartPlacement() == SecondaryPartPlacement::Left)
         {
-            const bool centered = viewMode() == ButtonViewMode::IconOnly
-                || viewMode() == ButtonViewMode::TopCenterIcon;
+            const bool centered = buttonLayout() == ButtonLayout::IconOnly
+                || buttonLayout() == ButtonLayout::IconTopCenter;
             result.offset(centered ? extent.x / 2.0f : extent.x, 0.0f);
             return result;
         }
         // A part on the right or below pulls the icon back by what it took, on the axis the
         // anchoring measures: a top left icon is held against a corner such a part never moves, so
         // it takes no correction at all.
-        switch (viewMode())
+        switch (buttonLayout())
         {
-            case ButtonViewMode::IconOnly:
+            case ButtonLayout::IconOnly:
                 result.offset(-extent.x / 2.0f, -extent.y / 2.0f);
                 break;
-            case ButtonViewMode::LeftIcon:
+            case ButtonLayout::IconLeft:
                 result.offset(0.0f, -extent.y / 2.0f);
                 break;
-            case ButtonViewMode::TopCenterIcon:
+            case ButtonLayout::IconTopCenter:
                 result.offset(-extent.x / 2.0f, 0.0f);
                 break;
-            case ButtonViewMode::BottomIcon:
+            case ButtonLayout::IconBottomLeft:
                 result.offset(0.0f, -extent.y);
                 break;
-            case ButtonViewMode::TextLabel:
-            case ButtonViewMode::TopLeftIcon:
+            case ButtonLayout::TextOnly:
+            case ButtonLayout::IconTopLeft:
                 break;
         }
         return result;

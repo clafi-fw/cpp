@@ -52,7 +52,7 @@ namespace MillScene_App
         public:
             using Base::Base;
         public:
-            void setColors(const PathArt::SceneReadoutColors&);
+            void setReadoutColors(const PathArt::SceneReadoutColors& colors);
         protected:
             void paintSurface(PaintEvent& event) override { this->paintIconLayer(event); }
             void paintFrame(PaintEvent&) override;
@@ -64,11 +64,13 @@ namespace MillScene_App
         };
 
         template<typename Base>
-        void CanvasChoiceButton<Base>::setColors(const PathArt::SceneReadoutColors& colors)
+        void CanvasChoiceButton<Base>::setReadoutColors(const PathArt::SceneReadoutColors& colors)
         {
             m_colors = colors;
-            const TextAlign align = this->viewMode() == ButtonViewMode::TopCenterIcon ? TextAlign::Center : TextAlign::Left;
-            this->setTextFormat(TextFormat{ align, colors.ink });
+            const TextAlign captionAlign = this->buttonLayout() == ButtonLayout::IconTopCenter
+                ? TextAlign::Center
+                : TextAlign::Left;
+            this->setTextFormat(TextFormat{ captionAlign, colors.ink });
             m_outlineText = Text{ ColoredText{ colors.field.withOpacity(.80f), this->text().plainText() } };
             this->invalidate();
         }
@@ -178,10 +180,10 @@ namespace MillScene_App
             // Leave room for the checkbox and both insets in the upper half of a short window.
             const float paneHeight = std::floor(event.unScale(event.height()) * .5f);
             const float buttonHeight = std::clamp(paneHeight - 2 * k_scenePadding - k_canvasSwitchHeight,
-                48.0f, k_cameraButtonHeight);
-            if (m_paneButtonHeight != buttonHeight)
+                48.0f, k_choiceButtonHeight);
+            if (m_paneChoiceButtonHeight != buttonHeight)
             {
-                m_paneButtonHeight = buttonHeight;
+                m_paneChoiceButtonHeight = buttonHeight;
                 for (const auto& refresh : m_refreshCanvasChoices)
                 {
                     refresh();
@@ -288,9 +290,9 @@ namespace MillScene_App
         const auto stopDoubleClick = [](NestedDoubleClickEvent& event) {
             event.stopPropagation();
         };
-        const auto trackChoice = [this](auto& choice) {
+        const auto registerChoiceRefresh = [this](auto& choice) {
             m_refreshCanvasChoices.emplace_back([this, &choice]() {
-                choice.setColors(m_readoutColors);
+                choice.setReadoutColors(m_readoutColors);
                 choice.invalidateState();
             });
         };
@@ -309,7 +311,7 @@ namespace MillScene_App
                 {
                     StackPanel& controls = pane == 0 ? upperChoices : lowerChoices;
                     auto& button = controls.add<CanvasChoiceButton<Button>>(
-                        ButtonViewMode::TopCenterIcon, FixedSize{ 112.0f, k_cameraButtonHeight },
+                        ButtonLayout::IconTopCenter, FixedSize{ 112.0f, k_choiceButtonHeight },
                         Padding{ 3.0f }, Spacing{ 3.0f }, HorizontalTextAnchor::Center, WordWrap::No);
                     button.onDrawIcon([this, &scene, index, &button](DrawIconEvent& event) {
                         scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index,
@@ -323,14 +325,17 @@ namespace MillScene_App
                         const std::span<const PathArt::SceneReadoutColors> panes = scene.canvasChoicePanes(index);
                         const bool split = panes.size() == 2;
                         button.setVisible(pane == 0 || split);
-                        const float height = split ? m_paneButtonHeight : k_cameraButtonHeight;
+                        const float height = split
+                            ? m_paneChoiceButtonHeight
+                            : k_choiceButtonHeight;
                         button.setFixedHeight(height);
-                        button.setIconSize(IconSize{ k_cameraIconSize - (k_cameraButtonHeight - height) });
+                        button.setIconSize(IconSize{
+                            k_choiceIconSize - (k_choiceButtonHeight - height) });
                         const std::size_t option = split ? pane : 1 - scene.chosenOption(index);
                         button.setTag(Tag{ option });
                         button.text() = Text{ choice.options[option] };
                         button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-                        button.setColors(split ? panes[pane] : m_readoutColors);
+                        button.setReadoutColors(split ? panes[pane] : m_readoutColors);
                     });
                 }
                 continue;
@@ -339,7 +344,7 @@ namespace MillScene_App
             {
                 auto& button = upperChoices.add<CanvasChoiceButton<RadioButton>>(
                     Text{ choice.options[option] }, k_canvasRadioSize, Spacing{ 8.0f }, IndicatorStyle::Custom);
-                trackChoice(button);
+                registerChoiceRefresh(button);
                 button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
                 button.ButtonBase::bindChoice([&scene, index, option]() {
                     return scene.chosenOption(index) == option;
@@ -362,7 +367,7 @@ namespace MillScene_App
                 toggleSceneSwitch(scene, index);
             });
             box.onNestedDoubleClick(stopDoubleClick);
-            trackChoice(box);
+            registerChoiceRefresh(box);
         }
         m_refreshCanvasChoices.emplace_back([this, &lowerChoices]() {
             const bool split = lowerChoices.hasVisibleChild();

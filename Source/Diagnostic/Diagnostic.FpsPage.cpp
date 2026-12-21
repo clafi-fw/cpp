@@ -187,7 +187,7 @@ namespace ClaFi::Diagnostic
         // An icon-only button's words are its tooltip.
         m_restartButton{ m_footerBar.add<ToolButton>(
             IconSize{ k_restartIconSize },
-            ButtonViewMode::IconOnly,
+            ButtonLayout::IconOnly,
             OnDrawIcon{ Icons::RestartIcon::draw },
             L"Start the measurement over",
             makeOnEvent<ClickEvent>(this, &FpsPage::restartMeasurement)

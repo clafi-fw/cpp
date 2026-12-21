@@ -76,7 +76,7 @@ namespace ClaFi
     // The size a theme is drawn at, on the face and on every item of the list.
     constexpr float k_themeIconExtent{ 24.0f };
     export constexpr IconSize k_themeIconSize{ k_themeIconExtent, k_themeIconExtent };
-    constexpr ItemsIconSize k_themeItemIconSize{ k_themeIconExtent, k_themeIconExtent };
+    constexpr DropdownItemIconSize k_themeItemIconSize{ k_themeIconExtent, k_themeIconExtent };
     // The most a lane of the list takes before it turns a second, the themes spread evenly
     // over the lanes that many needs.
     constexpr std::size_t k_themesPerLane{ 10 };
@@ -93,11 +93,11 @@ namespace ClaFi
             // **A theme is a picture before it is a name**, so the face and every item carry one.
             // Said ahead of the caller's own props, which are read after these and stand in
             // their place - see Props::get.
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             k_themeIconSize,
-            ItemsViewMode{ ButtonViewMode::LeftIcon },
+            DropdownItemLayout{ ButtonLayout::IconLeft },
             k_themeItemIconSize,
-            ItemsLaneSize{ k_themesPerLane, LaneSizing::UpTo },
+            DropdownLaneSize{ k_themesPerLane, LaneSizing::UpTo },
             std::forward<Args>(args)...
         },
         m_manager{ themes }

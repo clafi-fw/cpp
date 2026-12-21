@@ -55,7 +55,7 @@ namespace ClaFi::PathArt::Controls
         {
             return row.add<ToolButton>(Text{ caption }, MouseFocus::Self, HorizontalTextAnchor::Center, WordWrap::No,
                 illustrated ? VerticalTextAnchor::Top : VerticalTextAnchor::Center,
-                illustrated ? ButtonViewMode::TopCenterIcon : ButtonViewMode::TextLabel,
+                illustrated ? ButtonLayout::IconTopCenter : ButtonLayout::TextOnly,
                 illustrated ? MinSize{ 80.0f, 70.0f } : MinSize{ 54.0f, 28.0f },
                 IconSize{ 36.0f }, Spacing{ 2.0f }, Padding{ 5.0f, 3.0f }, ShowSelectionOnSurface::Yes);
         }
@@ -212,7 +212,7 @@ namespace ClaFi::PathArt::Controls
         for (std::size_t index = 0; index != Themes::allThemes.size(); ++index)
         {
             ToolButton& button = themes.add<ToolButton>(Text{ Themes::allThemes[index].name },
-                Tag{ index }, MouseFocus::Self, ButtonViewMode::LeftIcon, IconSize{ k_themeIconSize },
+                Tag{ index }, MouseFocus::Self, ButtonLayout::IconLeft, IconSize{ k_themeIconSize },
                 ShowSelectionOnSurface::Yes);
             button.onDrawIcon([](DrawIconEvent& event) {
                 const auto themeIndex = event.tag().get<std::size_t>();

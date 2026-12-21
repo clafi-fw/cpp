@@ -100,9 +100,10 @@ namespace ClaFi::Controls
         EventPhase m_phase;
     };
 
-    // How many items one lane of a popup list takes, and how that count is read.
-    export struct ItemsLaneSize {
-        std::size_t value{ k_maxSize };
+    // The number of items in a dropdown column and how the count is applied.
+    export struct DropdownLaneSize
+    {
+        std::size_t itemsPerLane{ k_maxSize };
         LaneSizing sizing{ LaneSizing::Exact };
     };
 
@@ -142,7 +143,7 @@ namespace ClaFi::Controls
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void click(ClickEvent&) override;
     private:
-        void applyItemsViewMode();
+        void applyDropdownItemLayout();
     private:
         ComboBox& m_comboBox;
         std::size_t m_itemIndex;
@@ -157,7 +158,7 @@ namespace ClaFi::Controls
         void previewItemChanged(PreviewEvent& event) override;
     private:
         ComboBox& m_comboBox;
-        ScopedEventConnection m_modeChanged{};
+        ScopedEventConnection m_itemLayoutConnection{};
     };
 
     // The list as it is dropped: a box that scrolls, holding the stack of items.
@@ -189,7 +190,7 @@ namespace ClaFi::Controls
         // Access to the in-place editor on the box. See UI-Types#combobox-editoraccess
         DECLARE_PROPERTY_STORAGE(EditorAccess, editorAccess, EditorAccess::None)
         // The layout of every item in the dropdown. See Controls#combobox
-        DECLARE_WRITABLE_PROPERTY(ItemsViewMode, itemsViewMode, setItemsViewMode, ItemsViewMode{ ButtonViewMode::TextLabel })
+        DECLARE_WRITABLE_PROPERTY(DropdownItemLayout, dropdownItemLayout, setDropdownItemLayout, DropdownItemLayout{ ButtonLayout::TextOnly })
     public:
         // Reports a change of selection. See Controls#combobox-selectionchangeevent
         DECLARE_EVENT(ComboBox::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
@@ -203,7 +204,7 @@ namespace ClaFi::Controls
         // The text typed over the face, before it is looked up among the items. See Controls
         DECLARE_EVENT(ComboBoxAcceptTextEvent, OnAcceptText, onAcceptText)
     public:
-        void setItemsViewMode(ItemsViewMode);
+        void setDropdownItemLayout(DropdownItemLayout layout);
         [[nodiscard]] EditorAccess editorAccess() const override { return m_editorAccess; }
     protected:
         // Whether a press on the face drops the list rather than opening the editor.
@@ -239,17 +240,17 @@ namespace ClaFi::Controls
         [[nodiscard]] std::optional<std::size_t> findMatchingItemIndex(
             std::wstring_view typed) const;
     private:
-        struct ItemsViewModeChangeEvent : Event
+        struct DropdownItemLayoutChangeEvent : Event
         {
         };
     private:
-        inline static constexpr IconSize s_defaultIconSize{ 16.0f, 16.0f };
-        inline static constexpr DropdownMaxSize s_defaultDropdownMaxSize{ k_maxFloat, k_maxFloat };
-        inline static constexpr ButtonViewMode s_defaultViewMode = ButtonViewMode::TextLabel;
+        inline static constexpr IconSize k_defaultIconSize{ 16.0f, 16.0f };
+        inline static constexpr DropdownMaxSize k_defaultDropdownMaxSize{ k_maxFloat, k_maxFloat };
+        inline static constexpr ButtonLayout k_defaultButtonLayout = ButtonLayout::TextOnly;
         std::optional<std::size_t> m_previewedItemIndex;
         PlaceholderText m_placeholderText{};
-        IconSize m_itemsIconSize{ s_defaultIconSize };
-        ItemsLaneSize m_itemsLaneSize;
+        IconSize m_dropdownItemIconSize{ k_defaultIconSize };
+        DropdownLaneSize m_dropdownLaneSize;
         DropdownMaxSize m_dropdownMaxSize;
     };
 
@@ -352,18 +353,13 @@ namespace ClaFi::Controls
             ClickTarget::Self,
             Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
-            comboBox.itemsViewMode().value,
-            comboBox.m_itemsIconSize,
+            comboBox.dropdownItemLayout().buttonLayout,
+            comboBox.m_dropdownItemIconSize,
             Tag{ itemIndex }
         },
         m_comboBox{ comboBox },
         m_itemIndex{ itemIndex }
     {
-    }
-
-    void ComboBoxItemControl::applyItemsViewMode()
-    {
-        applyButtonLayout(m_comboBox.itemsViewMode().value, m_comboBox.m_itemsIconSize, indicatorPlacement());
     }
 
     void ComboBoxItemControl::drawIcon(DrawIconEvent& event)
@@ -498,22 +494,22 @@ namespace ClaFi::Controls
             // which a control of one line's height would collapse.
             WordWrap::No,
             // The size the combo box draws its own icon at.
-            READ_PROPERTY(IconSize, s_defaultIconSize),
+            READ_PROPERTY(IconSize, k_defaultIconSize),
             // How the combo box lays that icon out against its text.
-            READ_PROPERTY(ButtonViewMode, s_defaultViewMode),
+            READ_PROPERTY(ButtonLayout, k_defaultButtonLayout),
             std::forward<Args>(args)...
         },
         TextItemsContainer{ ownItems, sharedItems, std::forward<Args>(args)... },
         INIT_PROPERTY(editorAccess),
-        INIT_PROPERTY(itemsViewMode),
+        INIT_PROPERTY(dropdownItemLayout),
         // The face shows the prompt while the list has no selection.
         m_placeholderText{ READ_PROPERTY(PlaceholderText, PlaceholderText{}) },
         // The size the items of the popup list draw their icons at.
-        m_itemsIconSize{ READ_PROPERTY(ItemsIconSize, s_defaultIconSize) },
+        m_dropdownItemIconSize{ READ_PROPERTY(DropdownItemIconSize, k_defaultIconSize) },
         // How many items one lane of the popup list takes, and how that count is read.
-        m_itemsLaneSize{ READ_PROPERTY(ItemsLaneSize, ItemsLaneSize{}) },
+        m_dropdownLaneSize{ READ_PROPERTY(DropdownLaneSize, DropdownLaneSize{}) },
         // How large that list may become.
-        m_dropdownMaxSize{ READ_PROPERTY(DropdownMaxSize, s_defaultDropdownMaxSize) }
+        m_dropdownMaxSize{ READ_PROPERTY(DropdownMaxSize, k_defaultDropdownMaxSize) }
     {
     }
 

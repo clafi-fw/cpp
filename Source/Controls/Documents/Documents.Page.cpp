@@ -82,10 +82,10 @@ namespace ClaFi::Documents
             m_destination{ m_row.createBody<ComboBox>(
                 destinations,
                 Elements::Button,
-                ButtonViewMode::LeftIcon,
-                ItemsViewMode{ ButtonViewMode::LeftIcon },
+                ButtonLayout::IconLeft,
+                DropdownItemLayout{ ButtonLayout::IconLeft },
                 IconSize{ 24.0f },
-                ItemsIconSize{ 24.0f },
+                DropdownItemIconSize{ 24.0f },
                 SelectedItemIndex{ initialDestinationIndex },
                 PlaceholderText{ ColoredText{ InkGrade::Muted, L"Choose a storage" } },
                 MinSize{ 300.0f, 0.0f },

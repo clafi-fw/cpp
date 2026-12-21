@@ -263,7 +263,7 @@ namespace Themes_App
             BodyProps{},
             L"Design",
             IconSize{ 16.0f },
-            ButtonViewMode::LeftIcon,
+            ButtonLayout::IconLeft,
             Tab::OnDrawIcon{ Icons::SlidersIcon::draw }
         ) };
         const CodeView m_cpp{ m_tabbedBox.addPage<CodePage>(
