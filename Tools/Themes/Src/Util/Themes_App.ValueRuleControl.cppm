@@ -46,8 +46,8 @@ namespace Themes_App
             ValueRuleOperations, Text stepName);
         [[nodiscard]] const ColorRuleValue& value() const { return *m_value; }
         [[nodiscard]] RuleChannel channel() const { return m_channel; }
-        [[nodiscard]] const OnGetRuleBase& ruleBase() const { return m_ruleBase; }
-        [[nodiscard]] bool setOnly() const { return m_operations == ValueRuleOperations::SetOnly; }
+        [[nodiscard]] const OnGetRuleBase& ruleBaseProvider() const { return m_ruleBaseProvider; }
+        [[nodiscard]] bool requiresSetOperation() const;
         [[nodiscard]] ColorRuleOp operation() const;
         [[nodiscard]] float normalizedValue() const;
         void setOperation(ColorRuleOp);
@@ -67,13 +67,13 @@ namespace Themes_App
             return EditorStartKeys::ValueEntry;
         }
     private:
-        void changed(EditPhase);
+        void notifyRuleChange(EditPhase);
     private:
         ColorRuleValue* m_value{}; // null until bound
         RuleChannel m_channel{};
-        OnGetRuleBase m_ruleBase{};
-        OnValueRuleChanged m_onChanged{};
-        ValueRuleOperations m_operations{ ValueRuleOperations::Any };
+        OnGetRuleBase m_ruleBaseProvider{};
+        OnValueRuleChanged m_onValueRuleChanged{};
+        ValueRuleOperations m_allowedOperations{ ValueRuleOperations::Any };
         Text m_stepName{};
     };
 

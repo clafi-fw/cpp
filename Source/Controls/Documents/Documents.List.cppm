@@ -295,14 +295,14 @@ namespace ClaFi::Documents
         void connectTile(DocumentTile&);
         void populate();
         void applyLayout();
-        void readMetadata(const DocumentTiles&);
+        void startMetadataRead(const DocumentTiles&);
         [[nodiscard]] TooltipFields tooltipFields();
         void addTooltip(DocumentTile&, Text&);
         void addFileTooltip(DocumentTile&, Text&, const TooltipFields&);
         void addStorageTooltip(const DocumentsFolder&, Text&, const TooltipFields&) const;
-        void collectMetadata();
-        void rememberPosition(const DocumentTiles&, DocumentListViewMode next);
-        void restorePosition();
+        void applyReadyMetadata();
+        void captureScrollAnchor(const DocumentTiles&, DocumentListViewMode next);
+        void restoreScrollPosition();
     private:
         DocumentsFolder& m_folder;
         const StorageTiles* m_storages;
@@ -311,17 +311,17 @@ namespace ClaFi::Documents
         StackPanel* m_tileGroup{};
         std::wstring m_fileNameToSelect{};
         DocumentDescriptionReader m_descriptionReader{};
-        std::unique_ptr<MetadataReader, StopReader> m_reader{};
-        UiTimer m_readTimer{};
-        UiTimer m_changeTimer{};
-        ScopedEventConnection m_editFinished{};
-        ScopedEventConnection m_editedTileGone{};
-        std::optional<DocumentListViewMode> m_pendingMode{};
-        bool m_changingMode{};
+        std::unique_ptr<MetadataReader, StopReader> m_metadataReader{};
+        UiTimer m_metadataPollTimer{};
+        UiTimer m_viewModeChangeTimer{};
+        ScopedEventConnection m_editFinishedConnection{};
+        ScopedEventConnection m_editedTileDestroyConnection{};
+        std::optional<DocumentListViewMode> m_pendingViewMode{};
+        bool m_changingViewMode{};
         bool m_trackingPosition{};
-        ScopedEventConnection m_aligned{};
-        std::wstring m_anchorName{};
-        float m_anchorOffset{};
+        ScopedEventConnection m_formAlignedConnection{};
+        std::wstring m_scrollAnchorFileName{};
+        float m_scrollAnchorOffsetY{};
     };
 
     // The contents of a folder or the list of storages. See Documents
@@ -373,11 +373,11 @@ namespace ClaFi::Documents
         // Opens the context menu for a file, folder or storage.
         m_tileMenu{ READ_PROPERTY(DocumentMenuHandler, nullptr) }
     {
-        m_readTimer.onTick(this, &DocumentsListBase::collectMetadata);
-        m_changeTimer.onTick([this](TimerEvent&) {
-            if (m_pendingMode)
+        m_metadataPollTimer.onTick(this, &DocumentsListBase::applyReadyMetadata);
+        m_viewModeChangeTimer.onTick([this](TimerEvent&) {
+            if (m_pendingViewMode)
             {
-                setListViewMode(*m_pendingMode);
+                setListViewMode(*m_pendingViewMode);
             }
         });
     }

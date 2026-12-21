@@ -78,10 +78,10 @@ namespace Themes_App
         ValueRulePopup(const CreateParams&, ValueRuleControl&);
     public:
         [[nodiscard]] const ValueRuleControl& owner() const { return m_owner; }
-        void pick(ColorRuleOp);
+        void selectOperation(ColorRuleOp);
     private:
-        void updateRamp();
-        void refreshItems();
+        void bindSliderToRule();
+        void refreshOperationTilesAndSlider();
     private:
         ValueRuleControl& m_owner;
         RuleSlider* m_slider{};
@@ -105,16 +105,21 @@ namespace Themes_App
     // ValueRuleControl
 
     void ValueRuleControl::bind(ColorRuleValue& value, const RuleChannel channel,
-        OnGetRuleBase ruleBase, OnValueRuleChanged onChanged, const ValueRuleOperations operations,
-        Text stepName)
+        OnGetRuleBase ruleBaseProvider, OnValueRuleChanged onChanged,
+        const ValueRuleOperations operations, Text stepName)
     {
         m_value = &value;
         m_channel = channel;
-        m_ruleBase = std::move(ruleBase);
-        m_onChanged = std::move(onChanged);
-        m_operations = operations;
+        m_ruleBaseProvider = std::move(ruleBaseProvider);
+        m_onValueRuleChanged = std::move(onChanged);
+        m_allowedOperations = operations;
         m_stepName = std::move(stepName);
         invalidate();
+    }
+
+    bool ValueRuleControl::requiresSetOperation() const
+    {
+        return m_allowedOperations == ValueRuleOperations::SetOnly;
     }
 
     ColorRuleOp ValueRuleControl::operation() const
@@ -134,20 +139,20 @@ namespace Themes_App
             return;
         m_value->setOperation(value);
         invalidateFormAlign();
-        changed(EditPhase::Settled);
+        notifyRuleChange(EditPhase::Settled);
     }
 
     // A value that may only be set is a stated one from its first move, whatever an older theme
     // left on it - otherwise one left at No change could never be moved at all.
     void ValueRuleControl::setNormalizedValue(const float value, const EditPhase phase)
     {
-        if (setOnly() && operation() != ColorRuleOp::Set)
+        if (requiresSetOperation() && operation() != ColorRuleOp::Set)
         {
             m_value->setOperation(ColorRuleOp::Set);
             invalidateFormAlign();
         }
         m_value->setNormalizedValue(value);
-        changed(phase);
+        notifyRuleChange(phase);
     }
 
     EditorAccess ValueRuleControl::editorAccess() const
@@ -194,32 +199,32 @@ namespace Themes_App
             return;
         if (typed.empty())
         {
-            if (setOnly())
+            if (requiresSetOperation())
                 event.refuse(L"Type a value, such as 0.66.");
             else
                 setOperation(ColorRuleOp::NoChange);
             return;
         }
         ColorRuleValue current = *m_value;
-        if (setOnly())
+        if (requiresSetOperation())
             current.setOperation(ColorRuleOp::Set);
         const std::optional<ColorRuleValue> rule = typedRule(event, current);
         if (!rule.has_value())
         {
             if (!event.refused())
-                event.refuse(setOnly()
+                event.refuse(requiresSetOperation()
                     ? L"Type a value, such as 0.66."
                     : L"Type a mark and a value, such as +0.02 or =0.66.");
             return;
         }
-        if (setOnly() && rule->operation() != ColorRuleOp::Set)
+        if (requiresSetOperation() && rule->operation() != ColorRuleOp::Set)
         {
             event.refuse(L"Only a stated value can be typed here, such as 0.66 or =0.66.");
             return;
         }
         *m_value = rule.value();
         invalidateFormAlign();
-        changed(EditPhase::Settled);
+        notifyRuleChange(EditPhase::Settled);
     }
 
     // The face is one line, so the editor grows to the right with no ceiling of its own.
@@ -228,11 +233,11 @@ namespace Themes_App
         return {};
     }
 
-    void ValueRuleControl::changed(const EditPhase phase)
+    void ValueRuleControl::notifyRuleChange(const EditPhase phase)
     {
         invalidate();
-        if (m_onChanged)
-            m_onChanged(phase, m_stepName);
+        if (m_onValueRuleChanged)
+            m_onValueRuleChanged(phase, m_stepName);
     }
 
     // ValueRulePopup
@@ -244,7 +249,7 @@ namespace Themes_App
     {
         // A single tile would be a choice of one, so a value that may only be set shows none.
         StackPanel* tileRow{};
-        if (!m_owner.setOnly())
+        if (!m_owner.requiresSetOperation())
         {
             add<LabeledDivider>(
                 L"Operation",
@@ -280,17 +285,17 @@ namespace Themes_App
             Padding{ 4.0f }
         );
         m_slider = &slider;
-        updateRamp();
+        bindSliderToRule();
         slider.setMaxPosition(1.0f);
         slider.setRelativePosition(m_owner.normalizedValue(), false);
         slider.bindEnabled([this]() {
-            return m_owner.setOnly()
+            return m_owner.requiresSetOperation()
                 || m_owner.operation() != ColorRuleOp::NoChange;
         });
         // Every tile's caption is a value the slider sets, so the row is painted again with it.
         slider.onChange([this, &slider, tileRow](SliderChangeEvent&) {
             m_owner.setNormalizedValue(slider.relativePosition(), slider.editPhase());
-            updateRamp();
+            bindSliderToRule();
             if (tileRow)
                 tileRow->invalidate();
         });
@@ -300,26 +305,26 @@ namespace Themes_App
         });
         m_stateItems.push_back(&slider);
 
-        addCommands(!m_owner.setOnly(), [this]() {
-            pick(ColorRuleOp::NoChange);
+        addCommands(!m_owner.requiresSetOperation(), [this]() {
+            selectOperation(ColorRuleOp::NoChange);
         });
     }
 
     // The popup stays up through a pick, so the tile that lost its mark is still in view.
-    void ValueRulePopup::pick(const ColorRuleOp value)
+    void ValueRulePopup::selectOperation(const ColorRuleOp value)
     {
         m_owner.setOperation(value);
-        updateRamp();
-        refreshItems();
+        bindSliderToRule();
+        refreshOperationTilesAndSlider();
     }
 
-    void ValueRulePopup::updateRamp()
+    void ValueRulePopup::bindSliderToRule()
     {
-        m_slider->bind(m_owner.value(), m_owner.channel(), m_owner.ruleBase());
+        m_slider->bind(m_owner.value(), m_owner.channel(), m_owner.ruleBaseProvider());
     }
 
     // The ramp is drawn through the operation, so the slider is painted again as well.
-    void ValueRulePopup::refreshItems()
+    void ValueRulePopup::refreshOperationTilesAndSlider()
     {
         for (Control* item : m_stateItems)
         {
@@ -350,7 +355,7 @@ namespace Themes_App
         ButtonBase::bindChoice([this]() {
             return m_popup.owner().operation() == m_operation;
         }, [this]() {
-            m_popup.pick(m_operation);
+            m_popup.selectOperation(m_operation);
         }, { .propagation = StatePropagation::Stop });
     }
 

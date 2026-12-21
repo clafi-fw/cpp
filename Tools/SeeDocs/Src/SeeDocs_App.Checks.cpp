@@ -6,7 +6,7 @@ import SeeDocs_App.Surface;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
 
-namespace SeeDocs_App
+namespace SeeDocs_App::Checks
 {
     namespace
     {

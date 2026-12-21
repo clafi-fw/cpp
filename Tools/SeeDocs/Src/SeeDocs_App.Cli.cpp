@@ -205,8 +205,8 @@ namespace SeeDocs_App
             }
             const Surface surface = scanSources(project.sourceFolders(), ScanMode::ClaFiModules,
                 project.hints);
-            const Report report = checkSurface(surface, project.footnotesFolder());
-            writeToConsole(formatReport(report, surface));
+            const Checks::Report report = Checks::checkSurface(surface, project.footnotesFolder());
+            writeToConsole(Checks::formatReport(report, surface));
             writeToConsole(files.text);
             writeToConsole(L"\n" + std::to_wstring(classCount(surface)) + L" classes, "
                 + std::to_wstring(report.errorCount()) + L" errors, "

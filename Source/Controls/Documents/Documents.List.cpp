@@ -619,17 +619,17 @@ namespace ClaFi::Documents
 
     void DocumentsListBase::setListViewMode(const DocumentListViewMode mode)
     {
-        m_editFinished = {};
-        m_editedTileGone = {};
-        m_pendingMode.reset();
+        m_editFinishedConnection = {};
+        m_editedTileDestroyConnection = {};
+        m_pendingViewMode.reset();
         if (m_listViewMode == mode)
         {
             return;
         }
         const DocumentTiles items = tiles();
-        if (m_changingMode)
+        if (m_changingViewMode)
         {
-            m_pendingMode = mode;
+            m_pendingViewMode = mode;
             return;
         }
         if (InPlaceEdit::isRunning())
@@ -638,28 +638,28 @@ namespace ClaFi::Documents
             {
                 if (InPlaceEdit::isEditing(*tile))
                 {
-                    m_pendingMode = mode;
+                    m_pendingViewMode = mode;
                     // Rebuilding the list can remove the tile before the editor closes.
                     const auto resume = [this](Event&) {
-                        m_changeTimer.post();
+                        m_viewModeChangeTimer.post();
                     };
-                    m_editFinished = tile->onEditFinished(resume);
-                    m_editedTileGone = tile->onDestroy(resume);
+                    m_editFinishedConnection = tile->onEditFinished(resume);
+                    m_editedTileDestroyConnection = tile->onDestroy(resume);
                     return;
                 }
             }
         }
 
-        rememberPosition(items, mode);
+        captureScrollAnchor(items, mode);
         {
-            const ScopedPushPop<bool> changingMode{ m_changingMode, true };
+            const ScopedPushPop<bool> changingMode{ m_changingViewMode, true };
             m_listViewMode = mode;
             applyLayout();
             emitEvent<DocumentListViewModeChangeEvent>(*this);
         }
-        if (m_pendingMode)
+        if (m_pendingViewMode)
         {
-            m_changeTimer.post();
+            m_viewModeChangeTimer.post();
         }
     }
 
@@ -724,8 +724,8 @@ namespace ClaFi::Documents
             }
         }
 
-        m_readTimer.stop();
-        m_reader.reset();
+        m_metadataPollTimer.stop();
+        m_metadataReader.reset();
         if (m_tileGroup)
             m_tileGroup->clearControls();
         else
@@ -822,7 +822,7 @@ namespace ClaFi::Documents
             item->applyItemLayout(layout.item);
         }
         invalidateFormAlign();
-        readMetadata(items);
+        startMetadataRead(items);
     }
 
     struct DocumentsListBase::TooltipFields
@@ -898,9 +898,9 @@ namespace ClaFi::Documents
             if (!item.m_tooltipRequested && (fields.description || fields.modified || fields.size))
             {
                 item.m_tooltipRequested = true;
-                if (!m_reader)
+                if (!m_metadataReader)
                 {
-                    readMetadata(tiles());
+                    startMetadataRead(tiles());
                 }
             }
             return;
@@ -949,17 +949,17 @@ namespace ClaFi::Documents
         report(L"Could not read the modification time of ", data->timeError);
     }
 
-    void DocumentsListBase::readMetadata(const DocumentTiles& items)
+    void DocumentsListBase::startMetadataRead(const DocumentTiles& items)
     {
         const bool tilesView = m_listViewMode == DocumentListViewMode::Tiles;
         if (items.empty())
         {
             return;
         }
-        if (m_reader)
+        if (m_metadataReader)
         {
             // Let the active file operation finish off the UI thread before scheduling the new fields.
-            m_reader->cancelUnless(m_listViewMode);
+            m_metadataReader->cancelUnless(m_listViewMode);
             return;
         }
         MetadataReader::Entries jobs;
@@ -994,18 +994,19 @@ namespace ClaFi::Documents
                 std::rotate(jobs.begin(), first, jobs.end());
             }
         }
-        m_reader.reset(new MetadataReader{ std::move(jobs), m_descriptionReader, m_listViewMode });
-        m_readTimer.start(MilliSeconds{ 16u });
+        m_metadataReader.reset(new MetadataReader{
+            std::move(jobs), m_descriptionReader, m_listViewMode });
+        m_metadataPollTimer.start(MilliSeconds{ 16u });
     }
 
-    void DocumentsListBase::collectMetadata()
+    void DocumentsListBase::applyReadyMetadata()
     {
-        if (!m_reader)
+        if (!m_metadataReader)
         {
             return;
         }
-        const bool finished = m_reader->finished();
-        MetadataReader::Entries ready = m_reader->takeReady();
+        const bool finished = m_metadataReader->finished();
+        MetadataReader::Entries ready = m_metadataReader->takeReady();
         if (!ready.empty())
         {
             const DocumentTiles items = tiles();
@@ -1022,16 +1023,17 @@ namespace ClaFi::Documents
         }
         if (!finished)
         {
-            m_readTimer.start(MilliSeconds{ 32u });
+            m_metadataPollTimer.start(MilliSeconds{ 32u });
         }
         else
         {
-            m_reader.reset();
-            readMetadata(tiles());
+            m_metadataReader.reset();
+            startMetadataRead(tiles());
         }
     }
 
-    void DocumentsListBase::rememberPosition(const DocumentTiles& items, const DocumentListViewMode next)
+    void DocumentsListBase::captureScrollAnchor(const DocumentTiles& items,
+        const DocumentListViewMode next)
     {
         Control* viewport = parent();
         if (!viewport || !itemPanel().visible() || !form().contentAligned())
@@ -1071,23 +1073,24 @@ namespace ClaFi::Documents
         }
         if (anchor)
         {
-            m_anchorName = anchor->fileName();
-            m_anchorOffset = changeAxis ? 0.0f : anchor->boundsOriginInForm().y - clip.top;
+            m_scrollAnchorFileName = anchor->fileName();
+            m_scrollAnchorOffsetY = changeAxis ? 0.0f : anchor->boundsOriginInForm().y - clip.top;
             if (!m_trackingPosition)
             {
                 m_trackingPosition = true;
-                m_aligned = form().onAligned(this, &DocumentsListBase::restorePosition);
+                m_formAlignedConnection = form().onAligned(this,
+                    &DocumentsListBase::restoreScrollPosition);
             }
         }
     }
 
-    void DocumentsListBase::restorePosition()
+    void DocumentsListBase::restoreScrollPosition()
     {
-        if (m_anchorName.empty())
+        if (m_scrollAnchorFileName.empty())
         {
             return;
         }
-        const std::wstring name = std::exchange(m_anchorName, {});
+        const std::wstring name = std::exchange(m_scrollAnchorFileName, {});
         const DocumentTile* anchor = tileByFileName(name);
         Control* viewport = parent();
         if (anchor && viewport && itemPanel().visible())
@@ -1104,7 +1107,7 @@ namespace ClaFi::Documents
                 else
                 {
                     position->x = 0.0f;
-                    position->y += origin.y - clip.top - m_anchorOffset;
+                    position->y += origin.y - clip.top - m_scrollAnchorOffsetY;
                 }
                 viewport->setScrollPosition(*position);
             }

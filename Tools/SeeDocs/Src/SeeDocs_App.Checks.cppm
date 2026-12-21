@@ -7,7 +7,7 @@ import ClaFi.StdLib;
 // **The declaration routine**, held to. Every rule the routine states is read off the surface: the
 // one-line comment and where it sits, the binds a property needs, the three spellings of an
 // event, the references into the footnotes. See the README beside the project.
-namespace SeeDocs_App
+namespace SeeDocs_App::Checks
 {
     export enum class Level
     {
