@@ -254,7 +254,7 @@ namespace ClaFi::Controls
     export using DropdownValues = std::vector<std::wstring>;
 
     // Converts between the text in the field and the checked values. See Controls
-    export struct DropdownListFormat
+    export struct DropdownMultiValueFormat
     {
         std::function<DropdownValues(std::wstring_view)> parse{};
         std::function<std::wstring(const DropdownValues&)> format{};
@@ -263,11 +263,11 @@ namespace ClaFi::Controls
     export struct EditableDropdownOptions
     {
         TextItems items{};
-        std::optional<DropdownListFormat> list{};   // multiple selection when supplied
-        std::function<bool(std::wstring_view, std::wstring_view)> equal{};
+        std::optional<DropdownMultiValueFormat> multiValueFormat{};   // Enables multiple selection.
+        std::function<bool(std::wstring_view, std::wstring_view)> valuesEqual{};
         ReadOnly readOnly{ ReadOnly::No };
-        TooltipText help{};
-        DropdownMaxSize maxSize{ 420.0f, 320.0f };
+        TooltipText fieldTooltip{};
+        DropdownMaxSize maxMenuSize{ 420.0f, 320.0f };
     };
 
     // A persistent one-line editor with single or multiple choice. See Controls
@@ -276,18 +276,18 @@ namespace ClaFi::Controls
     public:
         EditableDropdown(const CreateParams&, EditableDropdownOptions);
     public:
-        [[nodiscard]] SingleLinePrompt& box() { return m_box; }
-        [[nodiscard]] const SingleLinePrompt& box() const { return m_box; }
+        [[nodiscard]] SingleLinePrompt& inputField() { return m_inputField; }
+        [[nodiscard]] const SingleLinePrompt& inputField() const { return m_inputField; }
         // Opens the menu with the current values selected.
         void openDropdown();
     protected:
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        [[nodiscard]] bool equal(std::wstring_view left, std::wstring_view right) const;
+        [[nodiscard]] bool valuesEqual(std::wstring_view left, std::wstring_view right) const;
     private:
         EditableDropdownOptions m_options;
-        SingleLinePrompt& m_box;
-        ToolButton& m_button;
+        SingleLinePrompt& m_inputField;
+        ToolButton& m_dropdownButton;
     };
 
 

@@ -1126,9 +1126,10 @@ closing the dialog.</p>
 <p><code>SingleLinePrompt</code> accepts one line of text. Use <code>EditableDropdown</code>
 when the field should stay visible while the user chooses or types a value. Supply
 <code>EditableDropdownOptions::items</code> for a single choice. To show checkboxes, set
-<code>list</code> to a <code>DropdownListFormat</code> with functions to parse the text and
-format the checked values. Listen to <code>box().onTextEdit</code> for both typing and picks.
-F4 and Alt+Down open the list.</p>
+<code>multiValueFormat</code> to a <code>DropdownMultiValueFormat</code> with functions
+to parse the text and format the checked values. Use <code>valuesEqual</code> to customize
+how values are compared. Listen to <code>inputField().onTextEdit</code> for both typing and
+picks. F4 and Alt+Down open the list.</p>
 
 <h3 id="drawing">Drawing and Measuring</h3>
 

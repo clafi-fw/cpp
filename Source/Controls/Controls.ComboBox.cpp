@@ -277,10 +277,10 @@ namespace ClaFi::Controls
         :
         Panel{ params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f } },
         m_options{ std::move(options) },
-        m_box{ createBody<ScrollBox>(ScrollBars::None).createBody<SingleLinePrompt>(
-            Padding{ 6.0f, 4.0f }, m_options.readOnly, m_options.help
+        m_inputField{ createBody<ScrollBox>(ScrollBars::None).createBody<SingleLinePrompt>(
+            Padding{ 6.0f, 4.0f }, m_options.readOnly, m_options.fieldTooltip
         ) },
-        m_button{ createRightBar<ToolButton>(
+        m_dropdownButton{ createRightBar<ToolButton>(
             FixedSize{ 22.0f }, VerticalAlign::Center,
             ButtonLayout::IconOnly, IconSize{ 10.0f },
             NavigationReach::No,
@@ -288,65 +288,68 @@ namespace ClaFi::Controls
             TooltipText{ L"Show available values" }
         ) }
     {
-        if (m_options.list && (!m_options.list->parse || !m_options.list->format))
+        if (m_options.multiValueFormat
+            && (!m_options.multiValueFormat->parse || !m_options.multiValueFormat->format))
         {
             noReach("A dropdown list format needs both parse and format");
         }
-        m_button.onClick(this, &EditableDropdown::openDropdown);
+        m_dropdownButton.onClick(this, &EditableDropdown::openDropdown);
     }
 
     void EditableDropdown::openDropdown()
     {
-        const std::wstring& text = m_box.text().plainText();
-        const bool multiple = m_options.list.has_value();
-        DropdownValues values = multiple ? m_options.list->parse(text) : DropdownValues{ text };
-        const auto contains = [this, &values](const std::wstring_view name) {
+        const std::wstring& text = m_inputField.text().plainText();
+        const bool allowsMultipleValues = m_options.multiValueFormat.has_value();
+        DropdownValues values = allowsMultipleValues
+            ? m_options.multiValueFormat->parse(text) : DropdownValues{ text };
+        const auto isSelected = [this, &values](const std::wstring_view name) {
             return std::ranges::any_of(values, [this, name](const std::wstring& value) {
-                return equal(name, value);
+                return valuesEqual(name, value);
             });
         };
 
-        Menu menu{ m_button };
-        menu.content().setMaxSize(MaxSize{ m_options.maxSize });
+        Menu menu{ m_dropdownButton };
+        menu.content().setMaxSize(MaxSize{ m_options.maxMenuSize });
         const auto addOption = [&](const TextItem& item) {
-            ButtonBase& option = multiple
+            ButtonBase& option = allowsMultipleValues
                 ? static_cast<ButtonBase&>(menu.addControl<CheckBox>())
                 : static_cast<ButtonBase&>(menu.addControl<RadioButton>());
             option.text() = item.text().empty()
                 ? static_cast<const Text&>(item.placeholderText()) : item.text();
             option.tooltipText() = item.tooltipText();
             const std::wstring name = textWithoutInlineObjects(item.text());
-            option.bindChoice([&menu, &contains, name]() {
-                return menu.popupTarget() && contains(name);
-            }, [this, &option, &values, &contains, multiple, name](ClickEventBase& event) {
-                if (!multiple)
+            option.bindChoice([&menu, &isSelected, name]() {
+                return menu.popupTarget() && isSelected(name);
+            }, [this, &option, &values, &isSelected, allowsMultipleValues, name](
+                ClickEventBase& event) {
+                if (!allowsMultipleValues)
                 {
-                    if (!contains(name) && !m_box.tryReplaceValue(name))
+                    if (!isSelected(name) && !m_inputField.tryReplaceValue(name))
                     {
                         return;
                     }
                     event.closeForm();
                     return;
                 }
-                DropdownValues proposed = values;
-                if (!std::erase_if(proposed, [this, &name](const std::wstring& value) {
-                    return equal(name, value);
+                DropdownValues proposedValues = values;
+                if (!std::erase_if(proposedValues, [this, &name](const std::wstring& value) {
+                    return valuesEqual(name, value);
                 }))
                 {
-                    proposed.push_back(name);
+                    proposedValues.push_back(name);
                 }
-                if (m_box.tryReplaceValue(m_options.list->format(proposed)))
+                if (m_inputField.tryReplaceValue(m_options.multiValueFormat->format(proposedValues)))
                 {
-                    values = std::move(proposed);
+                    values = std::move(proposedValues);
                     option.invalidateState();
                 }
             }, {
                 .propagation = StatePropagation::Stop,
                 .enabled = [this, &menu]() {
-                    return menu.popupTarget() && m_box.readOnly() == ReadOnly::No;
+                    return menu.popupTarget() && m_inputField.readOnly() == ReadOnly::No;
                 }
             });
-            if (!multiple && contains(name))
+            if (!allowsMultipleValues && isSelected(name))
                 menu.openOn(option);
         };
         for (const TextItem& item : m_options.items)
@@ -357,7 +360,7 @@ namespace ClaFi::Controls
         for (const std::wstring& value : values)
         {
             if (!value.empty() && std::ranges::none_of(m_options.items, [&](const TextItem& item) {
-                return equal(textWithoutInlineObjects(item.text()), value);
+                return valuesEqual(textWithoutInlineObjects(item.text()), value);
             }))
             {
                 addOption(TextItem{ Text{ value } });
@@ -381,8 +384,9 @@ namespace ClaFi::Controls
         Panel::nestedKeyDown(event);
     }
 
-    bool EditableDropdown::equal(const std::wstring_view left, const std::wstring_view right) const
+    bool EditableDropdown::valuesEqual(const std::wstring_view left,
+        const std::wstring_view right) const
     {
-        return m_options.equal ? m_options.equal(left, right) : left == right;
+        return m_options.valuesEqual ? m_options.valuesEqual(left, right) : left == right;
     }
 }

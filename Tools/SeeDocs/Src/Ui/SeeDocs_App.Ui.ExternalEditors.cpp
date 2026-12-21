@@ -69,46 +69,49 @@ namespace SeeDocs_App::Ui
             L"Open the file without going to the line - the editor has no switch for one";
 
         // An editor a box suggests: what it is called, and the command that opens a source in it.
-        struct Suggestion
+        struct EditorCommandSuggestion
         {
-            std::wstring_view name;
-            std::wstring_view command;
-            std::wstring_view note{};   // the tooltip beside its line, where it has one to give
+            std::wstring_view editorName;
+            std::wstring_view commandTemplate;
+            std::wstring_view tooltipText{};   // the tooltip beside its line, where it has one to give
         };
 
-        using Suggestions = std::span<const Suggestion>;
+        using EditorCommandSuggestions = std::span<const EditorCommandSuggestion>;
 
         // Each editor once, as the lists suggest it.
         namespace Editors
         {
-            constexpr Suggestion VsCode{ L"Visual Studio Code", LR"(code --goto "{file}:{line}")" };
-            constexpr Suggestion VisualStudio{
+            constexpr EditorCommandSuggestion VsCode{
+                L"Visual Studio Code", LR"(code --goto "{file}:{line}")" };
+            constexpr EditorCommandSuggestion VisualStudio{
                 L"Visual Studio",
                 LR"(devenv /edit "{file}" /command "Edit.GoTo {line}")",
                 L"A running Visual Studio opens the file alone; one started here goes to the line"
             };
-            constexpr Suggestion Clion64{ L"CLion", LR"(clion64 --line {line} "{file}")" };
-            constexpr Suggestion Clion{ L"CLion", LR"(clion --line {line} "{file}")" };
-            constexpr Suggestion NotepadPlusPlus{ L"Notepad++", LR"(notepad++ -n{line} "{file}")" };
-            constexpr Suggestion SublimeText{ L"Sublime Text", LR"(subl "{file}:{line}")" };
-            constexpr Suggestion Cursor{ L"Cursor", LR"(cursor --goto "{file}:{line}")" };
-            constexpr Suggestion QtCreator{
+            constexpr EditorCommandSuggestion Clion64{ L"CLion", LR"(clion64 --line {line} "{file}")" };
+            constexpr EditorCommandSuggestion Clion{ L"CLion", LR"(clion --line {line} "{file}")" };
+            constexpr EditorCommandSuggestion NotepadPlusPlus{
+                L"Notepad++", LR"(notepad++ -n{line} "{file}")" };
+            constexpr EditorCommandSuggestion SublimeText{
+                L"Sublime Text", LR"(subl "{file}:{line}")" };
+            constexpr EditorCommandSuggestion Cursor{ L"Cursor", LR"(cursor --goto "{file}:{line}")" };
+            constexpr EditorCommandSuggestion QtCreator{
                 L"Qt Creator",
                 LR"(qtcreator -client "{file}:{line}")"
             };
-            constexpr Suggestion Zed{ L"Zed", LR"(zed "{file}:{line}")" };
-            constexpr Suggestion Kate{ L"Kate", LR"(kate --line {line} "{file}")" };
-            constexpr Suggestion Geany{ L"Geany", LR"(geany +{line} "{file}")" };
-            constexpr Suggestion Gedit{ L"gedit", LR"(gedit +{line} "{file}")" };
-            constexpr Suggestion Emacs{ L"Emacs", LR"(emacs +{line} "{file}")" };
-            constexpr Suggestion Gvim{ L"gVim", LR"(gvim +{line} "{file}")" };
-            constexpr Suggestion DefaultApp{
+            constexpr EditorCommandSuggestion Zed{ L"Zed", LR"(zed "{file}:{line}")" };
+            constexpr EditorCommandSuggestion Kate{ L"Kate", LR"(kate --line {line} "{file}")" };
+            constexpr EditorCommandSuggestion Geany{ L"Geany", LR"(geany +{line} "{file}")" };
+            constexpr EditorCommandSuggestion Gedit{ L"gedit", LR"(gedit +{line} "{file}")" };
+            constexpr EditorCommandSuggestion Emacs{ L"Emacs", LR"(emacs +{line} "{file}")" };
+            constexpr EditorCommandSuggestion Gvim{ L"gVim", LR"(gvim +{line} "{file}")" };
+            constexpr EditorCommandSuggestion DefaultApp{
                 L"Default app",
                 LR"("{file}")",
                 L"Opens the file with the app set for its type, as Explorer does"
             };
-            constexpr Suggestion Lazarus{ L"Lazarus", LR"(lazarus "{file}")" };
-            constexpr Suggestion LazarusIde{ L"Lazarus", LR"(lazarus-ide "{file}")" };
+            constexpr EditorCommandSuggestion Lazarus{ L"Lazarus", LR"(lazarus "{file}")" };
+            constexpr EditorCommandSuggestion LazarusIde{ L"Lazarus", LR"(lazarus-ide "{file}")" };
         }
 
         // What each language suggests on Windows, the most used first.
@@ -163,10 +166,11 @@ namespace SeeDocs_App::Ui
         constexpr bool k_onWindows = std::filesystem::path::preferred_separator == L'\\';
 
         // A language's command line, written to the config as typed, with editors to suggest.
-        class CommandBox : public SuggestionPrompt
+        class EditorCommandBox : public SuggestionPrompt
         {
         public:
-            CommandBox(const CreateParams&, std::wstring_view key, Suggestions, TooltipText);
+            EditorCommandBox(const CreateParams&, std::wstring_view key,
+                EditorCommandSuggestions, TooltipText);
         protected:
             void textEdited() override;
             [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
@@ -174,23 +178,23 @@ namespace SeeDocs_App::Ui
                 std::size_t itemIndex) override;
             [[nodiscard]] bool consumeDownWhenNoSuggestions() const override { return true; }
         private:
-            std::wstring m_key;                    // under the editors' section
-            Suggestions m_suggestions;
-            std::vector<std::size_t> m_suggestionIndices{};   // one per visible row
+            std::wstring m_commandSettingKey;   // under the editors' section
+            EditorCommandSuggestions m_suggestions;
+            std::vector<std::size_t> m_visibleSuggestionIndices{};   // one per visible row
         };
 
         // The mark at a field's end that drops its box's suggestions, and takes them down again.
-        class DropButton : public ToolButton
+        class EditorSuggestionsButton : public ToolButton
         {
         public:
-            DropButton(const CreateParams&, CommandBox&);
+            EditorSuggestionsButton(const CreateParams&, EditorCommandBox&);
         public:
             // The box: a press with its list up takes it down. See Control-Foundation#popup-owner
-            [[nodiscard]] Control& popupOwner() override { return m_box; }
+            [[nodiscard]] Control& popupOwner() override { return m_commandBox; }
         protected:
             void drawIcon(DrawIconEvent&) override;   // the mark a combo box's strip wears
         private:
-            CommandBox& m_box;
+            EditorCommandBox& m_commandBox;
         };
 
         [[nodiscard]] Dom::DomNodeBase& commandNode(AppContext& context,
@@ -219,19 +223,20 @@ namespace SeeDocs_App::Ui
             }
         }
 
-        [[nodiscard]] constexpr Suggestions platformSuggestions(
-            const Suggestions windowsSuggestions, const Suggestions linuxSuggestions)
+        [[nodiscard]] constexpr EditorCommandSuggestions platformSuggestions(
+            const EditorCommandSuggestions windowsSuggestions,
+            const EditorCommandSuggestions linuxSuggestions)
         {
             return k_onWindows ? windowsSuggestions : linuxSuggestions;
         }
 
         // What is typed starts the command or a word of the name, case aside.
-        [[nodiscard]] bool matchesSuggestionPrefix(const Suggestion& suggestion,
+        [[nodiscard]] bool matchesSuggestionPrefix(const EditorCommandSuggestion& suggestion,
             const std::wstring_view typed)
         {
-            if (startsWithFolded(suggestion.command, typed))
+            if (startsWithFolded(suggestion.commandTemplate, typed))
                 return true;
-            std::wstring_view name = suggestion.name;
+            std::wstring_view name = suggestion.editorName;
             while (!startsWithFolded(name, typed))
             {
                 const std::size_t space = name.find(L' ');
@@ -243,28 +248,29 @@ namespace SeeDocs_App::Ui
         }
 
         // The name, the command muted in a column of its own, and a mark where no line is reached.
-        [[nodiscard]] DropListItem commandSuggestionItem(const Suggestion& suggestion)
+        [[nodiscard]] DropListItem commandSuggestionItem(const EditorCommandSuggestion& suggestion)
         {
             DropListItem item;
-            item.text << suggestion.name << TabTo{ k_commandColumn };
-            item.text << ColoredText{ InkGrade::Muted, suggestion.command };
+            item.text << suggestion.editorName << TabTo{ k_commandColumn };
+            item.text << ColoredText{ InkGrade::Muted, suggestion.commandTemplate };
             const bool hasLinePlaceholder =
-                suggestion.command.find(k_linePlaceholder) != std::wstring_view::npos;
+                suggestion.commandTemplate.find(k_linePlaceholder) != std::wstring_view::npos;
             if (!hasLinePlaceholder)
             {
                 item.text << FlexSpace{ k_noLineGap };
                 item.text << ColoredText{ InkGrade::Muted, L"no line" };
             }
-            if (!suggestion.note.empty())
-                item.tooltip = Text{ suggestion.note };
+            if (!suggestion.tooltipText.empty())
+                item.tooltip = Text{ suggestion.tooltipText };
             else if (!hasLinePlaceholder)
                 item.tooltip = Text{ k_noLineTooltip };
             return item;
         }
 
         // A row: what the language is called, then its command line in a project options field.
-        CommandBox& addEditorRow(StackPanel& group, const std::wstring_view caption,
-            const std::wstring_view key, const Suggestions suggestions, TooltipText tooltip)
+        EditorCommandBox& addEditorRow(StackPanel& group, const std::wstring_view caption,
+            const std::wstring_view key, const EditorCommandSuggestions suggestions,
+            TooltipText tooltip)
         {
             StackPanel& row = group.add<StackPanel>(Orientation::Horizontal, Spacing{ k_captionSpacing });
             row.add<Label>(
@@ -279,8 +285,9 @@ namespace SeeDocs_App::Ui
                 FixedWidth{ k_fieldWidth }
             );
             styleInputField(field);
-            CommandBox& box = field.createBody<CommandBox>(key, suggestions, std::move(tooltip));
-            field.createRightBar<DropButton>(box);
+            EditorCommandBox& box = field.createBody<EditorCommandBox>(key, suggestions,
+                std::move(tooltip));
+            field.createRightBar<EditorSuggestionsButton>(box);
             return box;
         }
     }
@@ -297,10 +304,10 @@ namespace SeeDocs_App::Ui
     void buildExternalEditors(AppMenuPage& page)
     {
         StackPanel& group = page.addGroup(L"External editors");
-        CommandBox& cpp = addEditorRow(group, L"C++:", EditorKey::Cpp,
+        EditorCommandBox& cpp = addEditorRow(group, L"C++:", EditorKey::Cpp,
             platformSuggestions(WindowsSuggestions::Cpp, LinuxSuggestions::Cpp),
             TooltipText{ L"Open a C++ source at a line - {file} and {line} are filled in" });
-        CommandBox& delphi = addEditorRow(group, L"Delphi:", EditorKey::Delphi,
+        EditorCommandBox& delphi = addEditorRow(group, L"Delphi:", EditorKey::Delphi,
             platformSuggestions(WindowsSuggestions::Delphi, LinuxSuggestions::Delphi),
             TooltipText{ L"Open a Delphi source at a line - {file} and {line} are filled in" });
         page.anchorOption(k_cppEditorAnchor, cpp);
@@ -430,14 +437,14 @@ namespace SeeDocs_App::Ui
         });
     }
 
-    // CommandBox
+    // EditorCommandBox
 
     namespace
     {
         // Set as the project options' fields are. The list is walked as a folder box's is:
         // nothing is current until Down, and Up from the first line goes back to the box.
-        CommandBox::CommandBox(const CreateParams& params, const std::wstring_view key,
-            const Suggestions suggestions, TooltipText tooltip)
+        EditorCommandBox::EditorCommandBox(const CreateParams& params, const std::wstring_view key,
+            const EditorCommandSuggestions suggestions, TooltipText tooltip)
             :
             SuggestionPrompt{
                 params,
@@ -446,55 +453,57 @@ namespace SeeDocs_App::Ui
                 PlaceholderText{ k_commandHint },
                 std::move(tooltip)
             },
-            m_key{ key },
+            m_commandSettingKey{ key },
             m_suggestions{ suggestions }
         {
-            text() = Text{ commandNode(appContext(), m_key).get<std::wstring>() };
+            text() = Text{ commandNode(appContext(), m_commandSettingKey).get<std::wstring>() };
         }
 
-        void CommandBox::textEdited()
+        void EditorCommandBox::textEdited()
         {
-            commandNode(appContext(), m_key).set(text().plainText());
+            commandNode(appContext(), m_commandSettingKey).set(text().plainText());
             SuggestionPrompt::textEdited();
         }
 
-        PromptSuggestions CommandBox::suggestions(const std::wstring_view typed,
+        PromptSuggestions EditorCommandBox::suggestions(const std::wstring_view typed,
             const SuggestionRequest request)
         {
             PromptSuggestions matches;
-            m_suggestionIndices.clear();
+            m_visibleSuggestionIndices.clear();
             for (std::size_t i = 0; i < m_suggestions.size(); ++i)
             {
-                const Suggestion& suggestion = m_suggestions[i];
-                const bool isExactCommand = suggestion.command == typed;
+                const EditorCommandSuggestion& suggestion = m_suggestions[i];
+                const bool isExactCommand = suggestion.commandTemplate == typed;
                 if (request == SuggestionRequest::Typed
                     && (typed.empty() || isExactCommand
                         || !matchesSuggestionPrefix(suggestion, typed)))
                     continue;
                 if (isExactCommand)
-                    matches.highlightedIndex = m_suggestionIndices.size();
-                m_suggestionIndices.push_back(i);
+                    matches.highlightedIndex = m_visibleSuggestionIndices.size();
+                m_visibleSuggestionIndices.push_back(i);
                 matches.items.push_back(commandSuggestionItem(suggestion));
             }
             return matches;
         }
 
-        std::optional<std::wstring> CommandBox::suggestionReplacementText(const std::size_t itemIndex)
+        std::optional<std::wstring> EditorCommandBox::suggestionReplacementText(
+            const std::size_t itemIndex)
         {
-            if (itemIndex >= m_suggestionIndices.size())
+            if (itemIndex >= m_visibleSuggestionIndices.size())
                 return std::nullopt;
-            return std::wstring{ m_suggestions[m_suggestionIndices[itemIndex]].command };
+            return std::wstring{ m_suggestions[m_visibleSuggestionIndices[itemIndex]].commandTemplate };
         }
     }
 
-    // DropButton
+    // EditorSuggestionsButton
 
     namespace
     {
         // **As tall as the box**, filling the line it ends without making the field taller - the
         // least height is the mark's. It takes no focus: a click hands the focus to the box,
         // whose keys walk the list.
-        DropButton::DropButton(const CreateParams& params, CommandBox& box)
+        EditorSuggestionsButton::EditorSuggestionsButton(const CreateParams& params,
+            EditorCommandBox& box)
             :
             ToolButton{
                 params,
@@ -509,12 +518,12 @@ namespace SeeDocs_App::Ui
                     box.showAllSuggestions();
                 } }
             },
-            m_box{ box }
+            m_commandBox{ box }
         {
         }
 
         // In the ink a combo box's mark wears at rest, so the two read as one kind of control.
-        void DropButton::drawIcon(DrawIconEvent& event)
+        void EditorSuggestionsButton::drawIcon(DrawIconEvent& event)
         {
             ToolButton::drawIcon(event);
             ChevronPainter::draw(
