@@ -210,9 +210,8 @@ namespace ClaFi::Tools::WhatsClip
         // What the check shows: whether the box breaks its lines.
         // The check was clicked. The box shapes its lines again, and the bars are re-ranged.
         void toggleWordWrap();
-        // A custom format's name, empty for a standard one, which carries none this side can
-        // read.
-        [[nodiscard]] static std::wstring nameOf(const Transfer::Format&);
+        // Returns an empty string for a standard format.
+        [[nodiscard]] static std::wstring customFormatName(const Transfer::Format&);
         // Stated like the reading's, so the bar keeps its length whatever name a face reads:
         // room for a name of a dozen characters and the Auto note beside the mark.
         static constexpr float k_pickWidth = 124.0f;

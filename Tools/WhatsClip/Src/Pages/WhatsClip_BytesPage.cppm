@@ -28,7 +28,7 @@ namespace ClaFi::Tools::WhatsClip
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:
-        void writeSelectionReadout();
+        void updateSelectionReadout();
     private:
         std::string m_bytes{};
     };

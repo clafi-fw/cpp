@@ -22,7 +22,7 @@ namespace SeeDocs_App::Ui
 
     FileWriter::FileWriter()
     {
-        m_failedTimer.onTick(this, &FileWriter::deliver);
+        m_failureTimer.onTick(this, &FileWriter::reportWriteFailures);
         m_thread = std::thread{ &FileWriter::run, this };
     }
 
@@ -30,13 +30,13 @@ namespace SeeDocs_App::Ui
     {
         {
             std::lock_guard<std::mutex> lock{ m_mutex };
-            m_ending = true;
+            m_stopRequested = true;
         }
         m_changed.notify_all();
         m_thread.join();
     }
 
-    void FileWriter::write(std::filesystem::path file, FileContent content)
+    void FileWriter::queueWrite(std::filesystem::path file, FileContent content)
     {
         {
             std::lock_guard<std::mutex> lock{ m_mutex };
@@ -48,11 +48,11 @@ namespace SeeDocs_App::Ui
         m_changed.notify_all();
     }
 
-    void FileWriter::waitIdle()
+    void FileWriter::waitUntilIdle()
     {
         std::unique_lock<std::mutex> lock{ m_mutex };
         m_changed.wait(lock, [this]() {
-            return m_jobs.empty() && !m_writing;
+            return m_jobs.empty() && !m_writeInProgress;
         });
     }
 
@@ -78,21 +78,21 @@ namespace SeeDocs_App::Ui
         return reason;
     }
 
-    // **The end lets the thread go only once the writes asked for are done.** A write's content
-    // is let go before the lock is taken again, since letting go of a document takes a while.
+    // Finish pending writes before stopping. Release the document outside the lock because
+    // destroying it can take time.
     void FileWriter::run()
     {
         while (true)
         {
             std::unique_lock<std::mutex> lock{ m_mutex };
             m_changed.wait(lock, [this]() {
-                return !m_jobs.empty() || m_ending;
+                return !m_jobs.empty() || m_stopRequested;
             });
             if (m_jobs.empty())
                 return;
             Job job = std::move(m_jobs.front());
             m_jobs.pop_front();
-            m_writing = true;
+            m_writeInProgress = true;
             lock.unlock();
             std::filesystem::path temporary = job.file;
             temporary += k_writingSuffix;
@@ -100,13 +100,13 @@ namespace SeeDocs_App::Ui
             const bool failed = !reason.empty();
             job.content = nullptr;
             lock.lock();
-            m_writing = false;
+            m_writeInProgress = false;
             if (failed)
-                m_failed.push_back({ std::move(job.file), std::move(reason) });
+                m_pendingFailures.push_back({ std::move(job.file), std::move(reason) });
             lock.unlock();
             m_changed.notify_all();
             if (failed)
-                m_failedTimer.post();
+                m_failureTimer.post();
         }
     }
 
@@ -144,12 +144,12 @@ namespace SeeDocs_App::Ui
         return reason;
     }
 
-    void FileWriter::deliver()
+    void FileWriter::reportWriteFailures()
     {
         Failures failed;
         {
             std::lock_guard<std::mutex> lock{ m_mutex };
-            failed.swap(m_failed);
+            failed.swap(m_pendingFailures);
         }
         for (WriteFailure& failure : failed)
         {

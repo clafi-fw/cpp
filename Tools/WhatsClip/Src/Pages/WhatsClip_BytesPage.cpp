@@ -29,7 +29,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         setCurrentItem(body());
         setReadoutWidth(236.0f);
-        body().onSelectionChange(this, &BytesPage::writeSelectionReadout);
+        body().onSelectionChange(this, &BytesPage::updateSelectionReadout);
     }
 
     // A single selected byte becomes a caret before that byte. For a longer selection,
@@ -83,7 +83,7 @@ namespace ClaFi::Tools::WhatsClip
         }
     }
 
-    void BytesPage::writeSelectionReadout()
+    void BytesPage::updateSelectionReadout()
     {
         Text reading{};
         //reading << TextStyle::Code;

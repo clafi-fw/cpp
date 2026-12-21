@@ -71,7 +71,7 @@ namespace SeeDocs_App::Ui
         // Hands the database to the writer, which lets it go once it is written.
         void writeDatabaseLater(FileWriter& writer, const Project& project, DatabasePtr database)
         {
-            writer.write(project.databasePath(), [database](const std::filesystem::path& file) {
+            writer.queueWrite(project.databasePath(), [database](const std::filesystem::path& file) {
                 database->saveOrThrow(file);
                 return true;
             });
@@ -81,7 +81,7 @@ namespace SeeDocs_App::Ui
         {
             const std::shared_ptr<const ScanCache> kept =
                 std::make_shared<const ScanCache>(std::move(cache));
-            writer.write(project.scanCachePath(), [kept](const std::filesystem::path& file) {
+            writer.queueWrite(project.scanCachePath(), [kept](const std::filesystem::path& file) {
                 return writeScanCache(*kept, file);
             });
         }
@@ -516,7 +516,7 @@ namespace SeeDocs_App::Ui
     void Workspace::openProject(Project project, const ProjectOpenAction openAction)
     {
         ScopedWaitCursor wait{};
-        m_writer.waitIdle();
+        m_writer.waitUntilIdle();
         std::optional<Surface> surface = readDatabase(project.databasePath());
         if (surface && (surface->mode() != project.mode || surface->hintRules() != project.hints))
             surface.reset();
@@ -646,7 +646,7 @@ namespace SeeDocs_App::Ui
     Surface Workspace::scan(const Project& project)
     {
         const std::wstring build = programStamp();
-        m_writer.waitIdle();
+        m_writer.waitUntilIdle();
         ScanCache cache = build.empty()
             ? ScanCache{}
             : readScanCache(project.scanCachePath(), build);

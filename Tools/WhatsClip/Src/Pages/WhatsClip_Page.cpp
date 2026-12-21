@@ -330,7 +330,7 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::showText(Text&& value, const Transfer::Format& format)
     {
         // Kept for the box's question, which comes when its layout takes the text and not now.
-        m_formatName = nameOf(format);
+        m_formatName = customFormatName(format);
         setTextAndResetCaret(std::move(value));
     }
 
@@ -349,7 +349,7 @@ namespace ClaFi::Tools::WhatsClip
             return std::nullopt;
 
         m_encodingPicker.show();
-        const std::wstring name = nameOf(format);
+        const std::wstring name = customFormatName(format);
         // The block is bigger than the string it carries: an HGLOBAL is rounded up, and past a
         // terminator sits whatever the allocation held. A terminated-string format is cut to its
         // content before the pick, so the slack sways neither the encoding it is read in nor the
@@ -367,19 +367,20 @@ namespace ClaFi::Tools::WhatsClip
 
     bool TextPageBase::isBinary(const std::string_view bytes, const Transfer::Format& format) const
     {
-        const std::wstring name = nameOf(format);
+        const std::wstring name = customFormatName(format);
         if (terminatorWidthOf(name) != 0)
             return false;
 
         // Detect the encoding before sampling. The sample can end inside a character.
         const std::optional<EncodingEntry> encoding = m_encodingPicker.detect(name, bytes);
-        const std::string_view head = bytes.substr(0, k_binarySampleBytes);
-        const std::wstring decoded = encoding ? encoding->decode(head).text : fromUtf8(head);
+        const std::string_view sampleBytes = bytes.substr(0, k_binarySampleBytes);
+        const std::wstring decoded = encoding
+            ? encoding->decode(sampleBytes).text : fromUtf8(sampleBytes);
 
-        // A head holding every byte ends in the block's padding; a cut one can end in part of a
-        // character, which a reading answers with replacements.
+        // A complete block can end in NUL padding. A shorter sample can end inside a
+        // character, which the decoder marks with a replacement character.
         std::wstring_view text = decoded;
-        if (head.size() == bytes.size())
+        if (sampleBytes.size() == bytes.size())
             text = withoutTrailingNuls(text);
         else
             text = rightTrimmedView(text, L"\uFFFD");
@@ -428,7 +429,7 @@ namespace ClaFi::Tools::WhatsClip
         body().invalidateFormAlign();
     }
 
-    std::wstring TextPageBase::nameOf(const Transfer::Format& format)
+    std::wstring TextPageBase::customFormatName(const Transfer::Format& format)
     {
         return format.kind() == Transfer::Format::Kind::Custom
             ? format.name()

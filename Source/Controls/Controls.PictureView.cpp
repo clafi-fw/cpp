@@ -31,9 +31,9 @@ namespace ClaFi::Controls
     void PictureView::setPicture(const Graphics::Bitmap* picture)
     {
         m_picture = picture;
-        m_window = {};
+        m_windowSize = {};
         m_scrollBeforeAlign.reset();
-        m_scrollWanted.reset();
+        m_pendingScrollOffset.reset();
         m_cache = Graphics::Bitmap{};
         m_cacheZoom = 0.0f;
         m_panning = false;
@@ -45,9 +45,9 @@ namespace ClaFi::Controls
         else
         {
             m_crosshairPosition.reset();
-            m_pictureAt = {};
+            m_pictureOffset = {};
             m_originFraction = {};
-            m_content = {};
+            m_contentSize = {};
         }
         m_fitUntilPaint = shown;
         invalidateFormAlign();
@@ -160,9 +160,9 @@ namespace ClaFi::Controls
     {
         // The scroll bars can clamp their positions when the new viewport is laid out.
         if (m_picture && !m_scrollBeforeAlign)
-            m_scrollBeforeAlign = scrolledBy();
+            m_scrollBeforeAlign = scrollOffset();
 
-        return m_content;
+        return m_contentSize;
     }
 
     void PictureView::paintSurface(PaintEvent& event)
@@ -174,15 +174,15 @@ namespace ClaFi::Controls
 
         m_fitUntilPaint = false;
         const FloatRect bounds = event.controlBounds();
-        const FloatRect pictureRect = FloatRect::FromDimensions(bounds.topLeft() + m_pictureAt,
-            pictureSize());
+        const FloatRect pictureRect = FloatRect::FromDimensions(bounds.topLeft() + m_pictureOffset,
+            zoomedPictureSize());
         const FloatRect shown = FloatRect::intersection(event.viewport(), bounds);
         const FloatRect visible = FloatRect::intersection(shown, pictureRect);
         IntRect covered = {};
         if (!visible.empty())
             covered = paintPicture(event, pictureRect, visible);
 
-        paintBare(event, shown.roundedOut(), covered, pictureRect.topLeft().rounded());
+        paintOutsidePicture(event, shown.roundedOut(), covered, pictureRect.topLeft().rounded());
         paintCrosshair(event, pictureRect, covered);
     }
 
@@ -231,7 +231,7 @@ namespace ClaFi::Controls
         const FloatPoint delta = current - m_dragPos;
         m_dragPos = current;
         if (delta != FloatPoint{})
-            placeAt(originNow() + delta);
+            placeAt(pictureOriginInWindow() + delta);
     }
 
     void PictureView::nestedMouseWheel(MouseWheelEvent& event)
@@ -257,7 +257,7 @@ namespace ClaFi::Controls
         Control::nestedContextPopup(event);
     }
 
-    FloatSize PictureView::pictureSize() const
+    FloatSize PictureView::zoomedPictureSize() const
     {
         if (!m_picture)
             return {};
@@ -276,19 +276,19 @@ namespace ClaFi::Controls
     void PictureView::placeAt(const FloatPoint origin, const float keepInView)
     {
         const FloatRect window = windowInForm();
-        const FloatSize size = pictureSize();
+        const FloatSize size = zoomedPictureSize();
         const float margin = scaler().scale(keepInView);
         const AxisPlacement x = placeAlong(origin.x, size.x, window.width(), margin);
         const AxisPlacement y = placeAlong(origin.y, size.y, window.height(), margin);
-        m_pictureAt = { x.pictureAt, y.pictureAt };
+        m_pictureOffset = { x.pictureAt, y.pictureAt };
         m_originFraction = {
             fractionalPart(x.origin),
             fractionalPart(y.origin)
         };
-        m_window = window.dimensions();
+        m_windowSize = window.dimensions();
         const FloatSize content = { x.extent, y.extent };
         const FloatPoint scroll = { x.scroll, y.scroll };
-        if (content == m_content && !m_scrollWanted)
+        if (content == m_contentSize && !m_pendingScrollOffset)
         {
             // The bars range over this already: the view is carried now, with no pass between.
             invalidate();
@@ -296,20 +296,20 @@ namespace ClaFi::Controls
             return;
         }
 
-        m_content = content;
-        m_scrollWanted = scroll;
+        m_contentSize = content;
+        m_pendingScrollOffset = scroll;
         invalidateFormAlign();
     }
 
     void PictureView::placeAfterResize(const FloatPoint previousOrigin, const FloatSize windowSize)
     {
-        if (m_window.x <= 0.0f || m_window.y <= 0.0f)
+        if (m_windowSize.x <= 0.0f || m_windowSize.y <= 0.0f)
         {
             placeAt(previousOrigin);
             return;
         }
 
-        const FloatSize growth = windowSize - m_window;
+        const FloatSize growth = windowSize - m_windowSize;
         if (!m_crosshairPosition)
         {
             placeAt(previousOrigin + growth * 0.5f);
@@ -317,9 +317,9 @@ namespace ClaFi::Controls
         }
 
         const FloatPoint target = previousOrigin + *m_crosshairPosition * m_zoom;
-        const FloatPoint targetFraction = target / m_window;
+        const FloatPoint targetFraction = target / m_windowSize;
         // A visible target near an edge can leave less than the usual pan margin after a resize.
-        const bool targetVisible = FloatRect::FromSize(m_window).contains(target);
+        const bool targetVisible = FloatRect::FromSize(m_windowSize).contains(target);
         placeAt(previousOrigin + growth * targetFraction, targetVisible ? 0.0f : k_keepInView);
     }
 
@@ -343,19 +343,19 @@ namespace ClaFi::Controls
         return { wanted, held, held + size > window ? held + size : size, 0.0f };
     }
 
-    FloatPoint PictureView::scrolledBy() const
+    FloatPoint PictureView::scrollOffset() const
     {
         return toControl(windowInForm().topLeft());
     }
 
-    FloatPoint PictureView::originNow() const
+    FloatPoint PictureView::pictureOriginInWindow() const
     {
         return pointInForm({}) - windowInForm().topLeft() + m_originFraction;
     }
 
     void PictureView::scrollTo(const FloatPoint scroll)
     {
-        const FloatPoint delta = scroll - scrolledBy();
+        const FloatPoint delta = scroll - scrollOffset();
         if (delta != FloatPoint{})
             scrollViewBy(delta);
     }
@@ -369,9 +369,9 @@ namespace ClaFi::Controls
     PointInForm PictureView::pointInForm(const FloatPoint picturePoint) const
     {
         // Another wheel event can arrive before layout applies the previous notch's scroll.
-        const FloatPoint viewOrigin = m_scrollWanted
-            ? windowInForm().topLeft() - *m_scrollWanted : boundsOriginInForm();
-        return viewOrigin + m_pictureAt + picturePoint * m_zoom;
+        const FloatPoint viewOrigin = m_pendingScrollOffset
+            ? windowInForm().topLeft() - *m_pendingScrollOffset : boundsOriginInForm();
+        return viewOrigin + m_pictureOffset + picturePoint * m_zoom;
     }
 
     std::optional<FloatPoint> PictureView::hitPicture(const PointInForm point) const
@@ -452,35 +452,35 @@ namespace ClaFi::Controls
         const std::optional<FloatPoint> scrollBeforeAlign =
             std::exchange(m_scrollBeforeAlign, std::nullopt);
         const FloatSize windowSize = window.dimensions();
-        if (m_fitUntilPaint && windowSize != m_window)
+        if (m_fitUntilPaint && windowSize != m_windowSize)
         {
-            m_scrollWanted.reset();
+            m_pendingScrollOffset.reset();
             const float fit = fitZoom();
             const bool changed = fit != m_zoom;
             m_zoom = fit;
-            const FloatSize size = pictureSize();
+            const FloatSize size = zoomedPictureSize();
             placeAt((windowSize - size) / 2.0f);
             if (changed)
                 notifyZoomChange();
             return;
         }
 
-        if (windowSize != m_window)
+        if (windowSize != m_windowSize)
         {
-            const FloatPoint scroll = m_scrollWanted ? *m_scrollWanted
-                : scrollBeforeAlign.value_or(scrolledBy());
-            m_scrollWanted.reset();
-            placeAfterResize(m_pictureAt + m_originFraction - scroll, windowSize);
+            const FloatPoint scroll = m_pendingScrollOffset ? *m_pendingScrollOffset
+                : scrollBeforeAlign.value_or(scrollOffset());
+            m_pendingScrollOffset.reset();
+            placeAfterResize(m_pictureOffset + m_originFraction - scroll, windowSize);
             return;
         }
 
-        if (m_scrollWanted)
+        if (m_pendingScrollOffset)
         {
             // The bars range over the new content now, and are set where the placement needs
             // them. Set, not left to glide: a bar whose range shrank under it is on its way
             // home, and setting it ends that where the placement says.
-            const FloatPoint scroll = *m_scrollWanted;
-            m_scrollWanted.reset();
+            const FloatPoint scroll = *m_pendingScrollOffset;
+            m_pendingScrollOffset.reset();
             scrollTo(scroll);
         }
     }
@@ -513,7 +513,7 @@ namespace ClaFi::Controls
         onScreen.unionWith(visible);
         IntRect region = onScreen.roundedOut();
         region.offset(-at);
-        const IntRect extent = IntRect::FromSize(pictureSize().roundOut());
+        const IntRect extent = IntRect::FromSize(zoomedPictureSize().roundOut());
         if (!region.intersectWith(extent))
             return {};
 
@@ -538,21 +538,21 @@ namespace ClaFi::Controls
     // **The bare part of the view shows the same squares at half the brightness**, counted from the
     // same pixel: they line up across the edge and pan with the picture, and the edge still shows.
     // The strips are staged one by one, so no pixel the picture drew is staged again.
-    void PictureView::paintBare(PaintEvent& event, const IntRect& shown, const IntRect& covered,
-        const IntPoint pictureAt)
+    void PictureView::paintOutsidePicture(PaintEvent& event, const IntRect& shown,
+        const IntRect& covered, const IntPoint pictureAt)
     {
         if (covered.empty())
         {
-            paintSquares(event, shown, pictureAt);
+            paintCheckerboardStrip(event, shown, pictureAt);
             return;
         }
 
         for (const IntRect& strip : shown.stripsAround(covered))
-            paintSquares(event, strip, pictureAt);
+            paintCheckerboardStrip(event, strip, pictureAt);
     }
 
     // One row of each band is built and copied down the strip, so a row costs a copy.
-    void PictureView::paintSquares(PaintEvent& event, const IntRect& strip,
+    void PictureView::paintCheckerboardStrip(PaintEvent& event, const IntRect& strip,
         const IntPoint pictureAt)
     {
         if (strip.empty())
@@ -655,14 +655,14 @@ namespace ClaFi::Controls
             const IntPoint at = { region.left, y };
             if (kept.empty() || y < kept.top || y >= kept.bottom)
             {
-                renderRun(line, columns.data(), 0, width, at);
+                renderRowSegment(line, columns.data(), 0, width, at);
                 continue;
             }
 
             const Color* old = cacheRow(y) + (kept.left - m_cacheRect.left);
             std::copy_n(old, kept.width(), line + (kept.left - region.left));
-            renderRun(line, columns.data(), 0, kept.left - region.left, at);
-            renderRun(line, columns.data(), kept.right - region.left, width, at);
+            renderRowSegment(line, columns.data(), 0, kept.left - region.left, at);
+            renderRowSegment(line, columns.data(), kept.right - region.left, width, at);
         }
 
         m_cache = std::move(fresh);
@@ -670,7 +670,7 @@ namespace ClaFi::Controls
         m_cacheZoom = m_zoom;
     }
 
-    void PictureView::renderRun(Color* line, const Tap* columns, const int from, const int to,
+    void PictureView::renderRowSegment(Color* line, const Tap* columns, const int from, const int to,
         const IntPoint at) const
     {
         const Tap row = tapAt(at.y, m_picture->height());

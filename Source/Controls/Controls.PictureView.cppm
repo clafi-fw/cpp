@@ -113,7 +113,7 @@ namespace ClaFi::Controls
         };
     private:
         // The picture as drawn, in device pixels.
-        [[nodiscard]] FloatSize pictureSize() const;
+        [[nodiscard]] FloatSize zoomedPictureSize() const;
         // Puts the picture's top left at origin, measured from the window's top left, and
         // derives from that what the view measures and where the bars have to stand.
         void placeAt(FloatPoint origin, float keepInView = k_keepInView);
@@ -122,12 +122,10 @@ namespace ClaFi::Controls
         // starts in the view, what the view measures, and where the bar has to stand.
         [[nodiscard]] static AxisPlacement placeAlong(float origin, float size, float window,
             float margin);
-        // What the box scrolling the view has carried it by from its window's top left: the
-        // positions of the bars.
-        [[nodiscard]] FloatPoint scrolledBy() const;
-        // Where the picture's top left stands against the window's now, carrying the fraction
-        // the last placement floored away.
-        [[nodiscard]] FloatPoint originNow() const;
+        // The current scroll bar positions in device pixels.
+        [[nodiscard]] FloatPoint scrollOffset() const;
+        // The picture origin relative to the window, including the fractional pixel offset.
+        [[nodiscard]] FloatPoint pictureOriginInWindow() const;
         // Sets the bars where a placement needs them.
         void scrollTo(FloatPoint scroll);
         [[nodiscard]] FloatPoint picturePointAt(PointInForm) const;
@@ -147,10 +145,10 @@ namespace ClaFi::Controls
         void notifyZoomChange();
         // Draws the part of the picture in visible, and answers the device pixels it drew.
         IntRect paintPicture(PaintEvent&, const FloatRect& pictureRect, const FloatRect& visible);
-        // Lays the squares over what is shown of the view, less what the picture covered.
-        void paintBare(PaintEvent&, const IntRect& shown, const IntRect& covered,
+        // Draws the checkerboard in the visible area outside the picture.
+        void paintOutsidePicture(PaintEvent&, const IntRect& shown, const IntRect& covered,
             IntPoint pictureAt);
-        void paintSquares(PaintEvent&, const IntRect& strip, IntPoint pictureAt);
+        void paintCheckerboardStrip(PaintEvent&, const IntRect& strip, IntPoint pictureAt);
         void paintCrosshair(PaintEvent&, const FloatRect& pictureRect, const IntRect& covered);
         // Brings the cache to hold this region of the picture at the zoom, sampling only what
         // it does not hold yet. The region is in the cache's coordinates: device pixels from
@@ -158,7 +156,7 @@ namespace ClaFi::Controls
         void renderCache(const IntRect& region);
         // Samples pixels [from, to) of one row of the cache into line. Both line and columns
         // start at column at.x of row at.y, in the cache's coordinates.
-        void renderRun(Color* line, const Tap* columns, int from, int to, IntPoint at) const;
+        void renderRowSegment(Color* line, const Tap* columns, int from, int to, IntPoint at) const;
         // Where a pixel of the cache reads the picture along an axis: the nearest pixel from
         // k_nearestFromZoom up, the two around the sample below.
         [[nodiscard]] Tap tapAt(int cachePos, int limit) const;
@@ -202,18 +200,17 @@ namespace ClaFi::Controls
         float m_zoom{ 1.0f };
         // Where the picture starts in the view's own coordinates: past the strip it leaves bare
         // on the near side, at the edge where it hangs out.
-        FloatPoint m_pictureAt{};
+        FloatPoint m_pictureOffset{};
         // The fraction of the origin the last placement floored away, carried so that a zoom or
         // a pan measured from the screen does not lose it again.
         FloatPoint m_originFraction{};
-        // What the view measures, from the last placement: the picture, and any strip beside
-        // it the bars have to range over.
-        FloatSize m_content{};
-        // The window the last placement was measured against.
-        FloatSize m_window{};
+        // The picture and any space beside it included in the scroll range.
+        FloatSize m_contentSize{};
+        // The window size used for the last placement.
+        FloatSize m_windowSize{};
         std::optional<FloatPoint> m_scrollBeforeAlign{};
-        // Where a placement needs the bars, met once the pass has ranged them over its content.
-        std::optional<FloatPoint> m_scrollWanted{};
+        // Apply this offset after layout updates the scroll ranges.
+        std::optional<FloatPoint> m_pendingScrollOffset{};
         // The part of the picture on screen, sampled at the zoom, so a paint copies rows and
         // a pan samples only the strip it uncovers.
         Graphics::Bitmap m_cache{};
@@ -227,8 +224,8 @@ namespace ClaFi::Controls
         bool m_panning{ false };
         // A saved maximized window can be laid out at its normal size before the first paint.
         bool m_fitUntilPaint{ false };
-        // Last, so it is dropped first: the form outlives every control on it.
-        ScopedEventConnection m_aligned{};
+        // Disconnect before destroying the other members. The form outlives this control.
+        ScopedEventConnection m_alignmentConnection{};
     };
 
 
@@ -253,6 +250,6 @@ namespace ClaFi::Controls
             WordWrap::No,
             std::forward<Args>(args)... }
     {
-        m_aligned = params.form.onAligned(this, &PictureView::aligned);
+        m_alignmentConnection = params.form.onAligned(this, &PictureView::aligned);
     }
 }
