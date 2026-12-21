@@ -24,6 +24,7 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.Core.System.Utils;
@@ -52,9 +53,7 @@ namespace ClaFi::Controls
             // wrapping body's maximum width, and a list measured against a viewport the bar
             // has already taken its strip out of comes back a bar narrower than the window.
             WordWrap::No,
-            // The item under the pointer is the one the list is asked about, and so is the one
-            // the keys stop on as they arrow down the list.
-            PreviewMode::Hover
+            ItemPreviewMode::CurrentOrHoveredItem
         },
         m_comboBox{ comboBox }
     {
@@ -64,8 +63,7 @@ namespace ClaFi::Controls
             if (comboBox.selectedItemIndex() == i)
             {
                 setCurrentItem(newItem);
-                // Opening the list should not preview the current selection again.
-                recordPreviewItem(newItem);
+                setInitialPreviewTarget(newItem);
             }
         }
         m_itemLayoutConnection = comboBox.connectEvent(
@@ -82,11 +80,10 @@ namespace ClaFi::Controls
         params.form.setAutoFit(AutoFit::Yes);
     }
 
-    void ComboBoxItemList::previewItemChanged(PreviewEvent& event)
+    void ComboBoxItemList::itemPreviewReady(StackViewBase::ItemPreviewEvent& event)
     {
-        StackView::previewItemChanged(event);
-        // Each row keeps the index of the item it represents.
-        m_comboBox.previewItem(static_cast<ComboBoxItemControl&>(event.item).itemIndex());
+        StackView::itemPreviewReady(event);
+        m_comboBox.emitItemPreview(static_cast<ComboBoxItemControl&>(event.item).itemIndex());
     }
 
     ComboBoxPickEvent::ComboBoxPickEvent(const ComboBox& comboBox, const std::size_t itemIndex)
@@ -107,6 +104,13 @@ namespace ClaFi::Controls
 
     // ComboBox
 
+    ComboBox::ItemPreviewEvent::ItemPreviewEvent(ComboBox& comboBox, const std::size_t itemIndex)
+        :
+        TextItemEventBase{ comboBox, comboBox.items()[itemIndex] },
+        m_itemIndex{ itemIndex }
+    {
+    }
+
     void ComboBox::setDropdownItemLayout(const DropdownItemLayout layout)
     {
         if (m_dropdownItemLayout.buttonLayout == layout.buttonLayout)
@@ -122,6 +126,31 @@ namespace ClaFi::Controls
         // Where a value is typed on the face, the strip keeps the list. Without a strip the face
         // keeps it, and the editor is the keyboard's.
         return m_editorAccess != EditorAccess::Editable || !shownSecondaryPart();
+    }
+
+    void ComboBox::showDropdown(Control&)
+    {
+        m_lastPreviewedItemIndex.reset();
+        dropPopup<ComboBoxDropdown>(
+            form(),
+            HostProps{
+                Elements::Dropdown,
+                // The popup may have less room than the list needs.
+                ScrollBars::Auto,
+                MaxSize{ m_dropdownMaxSize },
+                // The list owns the focus inside the scroll box.
+                ClickTarget::Self,
+                MouseFocus::Keep
+            },
+            BodyProps{ *this }
+        );
+
+        // Restore the preview of the selected item when the dropdown closes.
+        const auto selectedIndex = selectedItemIndex();
+        if (selectedIndex && m_lastPreviewedItemIndex && selectedIndex != m_lastPreviewedItemIndex)
+        {
+            emitItemPreview(*selectedIndex);
+        }
     }
 
     bool ComboBox::clickOpensEditor() const
@@ -186,6 +215,12 @@ namespace ClaFi::Controls
     {
         emitEvent<SelectionChangeEvent>(*this);
         invalidate();
+    }
+
+    void ComboBox::emitItemPreview(const std::size_t itemIndex)
+    {
+        m_lastPreviewedItemIndex = itemIndex;
+        emitEvent<ItemPreviewEvent>(*this, itemIndex);
     }
 
     void ComboBox::pickItem(const std::size_t itemIndex)

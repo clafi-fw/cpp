@@ -216,9 +216,9 @@ preview, the return to the pick and the double click; in the menu each tile's cl
 menus, as the theme buttons' does. Its icon is the picked scene's own, drawn by Scene::drawIcon into
 the line's icon rect.
 
-- **One builder for both scene pickers.** buildSceneLanes builds the tiles into a column for the
-  page (m_pageScenePicker) and the menu (m_menuScenePicker). The two views take their current
-  item from the selected button through SingleSelectionStackView::syncCurrentItem.
+- **One builder for both scene pickers.** addSceneTileList adds tiles to the page and the menu.
+  Both use SingleSelectionStackView::syncCurrentItem to make the selected button current.
+  While the options menu is open, m_optionsMenuSceneIndex keeps its scene in the preview.
 - **Full screen is the F11 action**, whose state is selected while fullscreen and whose click
   names MillSceneForm's form, as Escape's does: from a menu line the click's form is the menu's.
   Escape keeps leaving fullscreen from the keyboard, and is on no menu.

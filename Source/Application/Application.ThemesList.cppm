@@ -61,8 +61,8 @@ namespace ClaFi
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"ThemesList"; }
         // Expands the group so the named tile can be scrolled into view.
         void selectFileNameAfterRebuild(std::wstring_view) override;
-        // The previewed or current theme, or null for a folder, a storage or an empty list.
-        [[nodiscard]] const AppTheme* previewedTheme() const;
+        // The preview target or current tile supplies the theme. Other items give null.
+        [[nodiscard]] const AppTheme* themeForPreview() const;
     protected:
         ThemeTile& addFileTile(const DocumentTileData&, const Text&) override;
     private:
@@ -116,7 +116,7 @@ namespace ClaFi
             // makes it more than that. Said ahead of the caller's own props, which are read
             // after these and stand in their place - see Props::get.
             SelectionMode::None,
-            PreviewMode::Focus,
+            ItemPreviewMode::CurrentItem,
             ItemDragMode::SelectByRectangle,
             std::forward<Args>(args)...
         }

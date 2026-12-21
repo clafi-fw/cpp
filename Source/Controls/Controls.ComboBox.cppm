@@ -74,18 +74,6 @@ namespace ClaFi::Controls
         const TextItem& m_item;
     };
 
-    // PreviewItemEvent
-
-    // An item is being looked at before it is chosen.
-    export class PreviewItemEvent : public TextItemEventBase
-    {
-    public:
-        PreviewItemEvent(ComboBox&, std::size_t itemIndex);
-        std::size_t itemIndex() const { return m_itemIndex; }
-    private:
-        std::size_t m_itemIndex;
-    };
-
     // AdjustItemTextEvent
 
     // The text one item is about to be written with.
@@ -133,9 +121,7 @@ namespace ClaFi::Controls
         friend class ComboBoxItemList;
     public:
         ComboBoxItemControl(const CreateParams&, ComboBox&, std::size_t itemIndex);
-        // Which of the combo box's items this control stands for. The dropdown reads it back off
-        // the item the preview settled on, that preview naming a control and the combo box's own
-        // event an index.
+        // The index of this row in the combo box.
         [[nodiscard]] std::size_t itemIndex() const { return m_itemIndex; }
     protected:
         void drawIcon(DrawIconEvent&) override;
@@ -155,7 +141,7 @@ namespace ClaFi::Controls
     public:
         ComboBoxItemList(const CreateParams& params, ComboBox& comboBox);
     protected:
-        void previewItemChanged(PreviewEvent& event) override;
+        void itemPreviewReady(StackViewBase::ItemPreviewEvent& event) override;
     private:
         ComboBox& m_comboBox;
         ScopedEventConnection m_itemLayoutConnection{};
@@ -179,6 +165,16 @@ namespace ClaFi::Controls
         public:
             using ComboBoxEventBase::ComboBoxEventBase;
         };
+
+        // The dropdown item to preview. See Controls#combobox-itempreviewevent
+        class ItemPreviewEvent : public TextItemEventBase
+        {
+        public:
+            ItemPreviewEvent(ComboBox& comboBox, std::size_t itemIndex);
+            [[nodiscard]] std::size_t itemIndex() const { return m_itemIndex; }
+        private:
+            std::size_t m_itemIndex;
+        };
     public:
         // Shared items
         template <typename... Args>
@@ -199,8 +195,8 @@ namespace ClaFi::Controls
         DECLARE_EVENT(AdjustItemTextEvent, OnAdjustItemText, onAdjustItemText)
         // The icon one item is drawn with.
         DECLARE_EVENT(DrawItemIconEvent, OnDrawItemIcon, onDrawItemIcon)
-        // An item is being looked at before it is chosen.
-        DECLARE_EVENT(PreviewItemEvent, OnPreviewItem, onPreviewItem)
+        // Reports the item to preview. See Controls#combobox-itempreviewevent
+        DECLARE_EVENT(ComboBox::ItemPreviewEvent, OnItemPreview, onItemPreview)
         // The text typed over the face, before it is looked up among the items. See Controls
         DECLARE_EVENT(ComboBoxAcceptTextEvent, OnAcceptText, onAcceptText)
     public:
@@ -233,7 +229,7 @@ namespace ClaFi::Controls
         void adjustItemText(const TextItem&, Text&, EventPhase) const;
         // What the face and the list show for an item - its placeholder while its text is empty.
         void appendItemDisplayText(const TextItem& item, Text& text, EventPhase phase) const;
-        void previewItem(std::size_t itemIndex);
+        void emitItemPreview(std::size_t itemIndex);
         void pickItem(std::size_t itemIndex);
         // The picked item's text, in the plain text a user would type over it.
         [[nodiscard]] std::wstring selectedValueText() const;
@@ -247,7 +243,7 @@ namespace ClaFi::Controls
         inline static constexpr IconSize k_defaultIconSize{ 16.0f, 16.0f };
         inline static constexpr DropdownMaxSize k_defaultDropdownMaxSize{ k_maxFloat, k_maxFloat };
         inline static constexpr ButtonLayout k_defaultButtonLayout = ButtonLayout::TextOnly;
-        std::optional<std::size_t> m_previewedItemIndex;
+        std::optional<std::size_t> m_lastPreviewedItemIndex;
         PlaceholderText m_placeholderText{};
         IconSize m_dropdownItemIconSize{ k_defaultIconSize };
         DropdownLaneSize m_dropdownLaneSize;
@@ -333,15 +329,6 @@ namespace ClaFi::Controls
     {
     }
 
-    // PreviewItemEvent
-
-    PreviewItemEvent::PreviewItemEvent(ComboBox& comboBox, std::size_t itemIndex)
-        :
-        TextItemEventBase{ comboBox, comboBox.items()[itemIndex] },
-        m_itemIndex{ itemIndex }
-    {
-    }
-
     // ComboBoxItemControl
 
     ComboBoxItemControl::ComboBoxItemControl(const CreateParams& params, ComboBox& comboBox, std::size_t itemIndex)
@@ -403,34 +390,6 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
-    }
-
-    void ComboBox::showDropdown(Control&)
-    {
-        m_previewedItemIndex.reset();
-        dropPopup<ComboBoxDropdown>(
-            form(),
-            HostProps{
-                Elements::Dropdown,
-                // **A list taller than the room it fell into scrolls.** The placement cuts the
-                // window to the room the side it took had, and the pass that follows is
-                // measured against that window - which is where Auto reads the overrun.
-                ScrollBars::Auto,
-                MaxSize{ m_dropdownMaxSize },
-                // The items carry the focus themselves, and the box around them is not a
-                // focus scope of its own.
-                ClickTarget::Self,
-                MouseFocus::Keep
-            },
-            BodyProps{ *this }
-        );
-
-        // Restore the selection after a keyboard cancellation.
-        const auto selected = selectedItemIndex();
-        if (selected && m_previewedItemIndex && selected != m_previewedItemIndex)
-        {
-            previewItem(*selected);
-        }
     }
 
     void ComboBox::drawItemIcon(DrawItemIconEvent& event) const
@@ -518,11 +477,4 @@ namespace ClaFi::Controls
         text << item.text();
         emitEvent<AdjustItemTextEvent>(*this, item, text, phase);
     }
-
-    void ComboBox::previewItem(std::size_t itemIndex)
-    {
-        m_previewedItemIndex = itemIndex;
-        emitEvent<PreviewItemEvent>(*this, itemIndex);
-    }
-
 }

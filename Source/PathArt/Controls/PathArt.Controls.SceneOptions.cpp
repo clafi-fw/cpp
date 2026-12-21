@@ -82,8 +82,11 @@ namespace ClaFi::PathArt::Controls
     }
 
     SceneOptions::SceneOptions(const CreateParams& params, Scene& scene, SceneOptionBindings bindings)
-        : StackPanel{ params, Orientation::Vertical, VerticalAlign::Top, Spacing{ 8.0f } },
-          m_scene{ scene }, m_bindings{ std::move(bindings) }, m_pickedLook{ static_cast<std::size_t>(scene.look()) }
+        :
+        StackPanel{ params, Orientation::Vertical, VerticalAlign::Top, Spacing{ 8.0f } },
+        m_scene{ scene },
+        m_bindings{ std::move(bindings) },
+        m_selectedLookIndex{ static_cast<std::size_t>(scene.look()) }
     {
         if (!available(scene))
         {
@@ -136,7 +139,7 @@ namespace ClaFi::PathArt::Controls
 
     void SceneOptions::restorePreview()
     {
-        for (const auto& restore : m_restore)
+        for (const auto& restore : m_restorePreviewActions)
         {
             restore();
         }
@@ -163,12 +166,13 @@ namespace ClaFi::PathArt::Controls
     void SceneOptions::buildLooks()
     {
         SingleSelectionStackView& looks = add<SingleSelectionStackView>(
-            Orientation::Vertical, PreviewMode::Hover, FollowSelection::OnFocusLoss);
-        looks.onPreview([this](PreviewEvent& event) {
+            Orientation::Vertical, ItemPreviewMode::CurrentOrHoveredItem,
+            FollowSelection::OnFocusLoss);
+        looks.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
             m_bindings.setLook(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
-        m_restore.emplace_back([this] {
-            m_bindings.setLook(m_pickedLook, SceneOptionEdit::Preview);
+        m_restorePreviewActions.emplace_back([this] {
+            m_bindings.setLook(m_selectedLookIndex, SceneOptionEdit::Preview);
         });
         for (std::size_t index = 0; index != k_looks.size(); ++index)
         {
@@ -177,9 +181,9 @@ namespace ClaFi::PathArt::Controls
                 event.replaceRing(1.0f);
             });
             connectChoiceButton(*this, item, [this, index]() {
-                return m_pickedLook == index;
+                return m_selectedLookIndex == index;
             }, [this, index]() {
-                m_pickedLook = index;
+                m_selectedLookIndex = index;
                 m_bindings.setLook(index, SceneOptionEdit::Pick);
             });
         }
@@ -196,15 +200,15 @@ namespace ClaFi::PathArt::Controls
         };
         SingleSelectionStackView& themes = addSection(L"Theme:").add<SingleSelectionStackView>(
             Orientation::VerticalWrap, LaneSize{ k_themeLaneSize }, VerticalAlign::Top,
-            PreviewMode::Hover, FollowSelection::OnFocusLoss);
+            ItemPreviewMode::CurrentOrHoveredItem, FollowSelection::OnFocusLoss);
         column.add<Divider>();
         StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
         buildWeatherControls(weatherRow);
-        themes.onPreview([this](PreviewEvent& event) {
+        themes.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
             m_bindings.setTheme(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
-        m_restore.emplace_back([this] {
+        m_restorePreviewActions.emplace_back([this] {
             m_bindings.setTheme(m_bindings.theme, SceneOptionEdit::Preview);
             m_bindings.setWeather(m_bindings.weather, SceneOptionEdit::Preview);
         });
@@ -255,7 +259,7 @@ namespace ClaFi::PathArt::Controls
                     event.text() = themeDefaultText(event.item().text().plainText());
                 }
             });
-            picker.onPreviewItem([this, weatherAt](PreviewItemEvent& event) {
+            picker.onItemPreview([this, weatherAt](ComboBox::ItemPreviewEvent& event) {
                 m_bindings.setWeather(weatherAt(event.itemIndex()), SceneOptionEdit::Preview);
             });
             picker.onPick([this, weatherAt](ComboBoxPickEvent& event) {
@@ -399,38 +403,43 @@ namespace ClaFi::PathArt::Controls
         Scene& scene = m_scene;
         const SceneChoice& choice = scene.choices()[choiceIndex];
         SingleSelectionStackView& themes = group.add<SingleSelectionStackView>(
-            Orientation::Horizontal, Spacing{ 3.0f }, PreviewMode::Hover, FollowSelection::OnFocusLoss);
-        // A host can supply a theme for one session. Restore the one worn when the panel opened.
-        const auto picked = std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
-        const auto preview = [this, &scene, &choice, choiceIndex](const std::size_t option) {
-            if (scene.chosenOption(choiceIndex) == option || !scene.wearLocalTheme(choice.options[option]))
+            Orientation::Horizontal, Spacing{ 3.0f }, ItemPreviewMode::CurrentOrHoveredItem,
+            FollowSelection::OnFocusLoss);
+        // The initial choice can be a theme supplied for this session.
+        const auto selectedThemeIndex =
+            std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
+        const auto previewTheme = [this, &scene, &choice, choiceIndex](
+            const std::size_t optionIndex) {
+            if (scene.chosenOption(choiceIndex) == optionIndex ||
+                !scene.wearLocalTheme(choice.options[optionIndex]))
             {
                 return;
             }
             m_bindings.viewChanged();
         };
-        themes.onPreview([preview](PreviewEvent& event) {
-            preview(event.item.tag<std::size_t>());
+        themes.onItemPreview([previewTheme](StackViewBase::ItemPreviewEvent& event) {
+            previewTheme(event.item.tag<std::size_t>());
         });
-        m_restore.emplace_back([picked, preview] {
-            preview(*picked);
+        m_restorePreviewActions.emplace_back([selectedThemeIndex, previewTheme] {
+            previewTheme(*selectedThemeIndex);
         });
-        for (std::size_t option = 0; option != choice.options.size(); ++option)
+        for (std::size_t optionIndex = 0; optionIndex != choice.options.size(); ++optionIndex)
         {
-            Button& item = addChoiceButton(themes, choice.options[option], !choice.optionIcons.empty());
-            item.setTag(Tag{ option });
-            if (option < choice.optionIcons.size() && choice.optionIcons[option])
+            Button& item = addChoiceButton(themes, choice.options[optionIndex],
+                !choice.optionIcons.empty());
+            item.setTag(Tag{ optionIndex });
+            if (optionIndex < choice.optionIcons.size() && choice.optionIcons[optionIndex])
             {
-                item.onDrawIcon([icon = choice.optionIcons[option]](DrawIconEvent& event) {
+                item.onDrawIcon([icon = choice.optionIcons[optionIndex]](DrawIconEvent& event) {
                     icon(event.canvas(), event.iconRect());
                 });
             }
-            item.tooltipText() = TooltipText{ choice.tooltipFor(option) };
-            connectChoiceButton(*this, item, [picked, option]() {
-                return *picked == option;
-            }, [this, picked, choiceIndex, option]() {
-                *picked = option;
-                m_bindings.choose(choiceIndex, option);
+            item.tooltipText() = TooltipText{ choice.tooltipFor(optionIndex) };
+            connectChoiceButton(*this, item, [selectedThemeIndex, optionIndex]() {
+                return *selectedThemeIndex == optionIndex;
+            }, [this, selectedThemeIndex, choiceIndex, optionIndex]() {
+                *selectedThemeIndex = optionIndex;
+                m_bindings.choose(choiceIndex, optionIndex);
             });
         }
         themes.syncCurrentItem(ScrollIntoView::Yes);

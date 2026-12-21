@@ -5,11 +5,9 @@ export module ClaFi.Controls.Stack;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Base.StackPanelBase;
 
-import ClaFi.Core.AppTheme_AnimationSlots;
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
-import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.Timer;
@@ -20,8 +18,6 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    export class StackViewBase;
-
     // What a drag that starts on a stack item does. See Selection-Model#itemdragmode
     export enum class ItemDragMode
     {
@@ -57,19 +53,11 @@ namespace ClaFi::Controls
         Text hint{};
     };
 
-    // Which item a stack raises its preview for. See Item-Containers
-    export enum class PreviewMode
+    // Which items can trigger a preview. See Item-Containers#itempreviewmode
+    export enum class ItemPreviewMode
     {
-        Focus,   // the item the container has settled on, whichever gesture moved it
-        Hover    // the item under the pointer, and the current item as a key moves it
-    };
-
-    // The item a stack has settled on, before the user has picked anything. See Item-Containers
-    export struct PreviewEvent : public Event
-    {
-        PreviewEvent(StackViewBase& itemsView, Control& item);
-        StackViewBase& itemsView;   // the stack the preview belongs to
-        Control& item;      // the item being looked at, never null
+        CurrentItem,
+        CurrentOrHoveredItem
     };
 
     // Which way a lane runs, and whether the stack wraps into further lanes.
@@ -358,6 +346,14 @@ namespace ClaFi::Controls
     export class StackViewBase : public StackPanelBase
     {
     public:
+        // The item to preview. See Item-Containers#stackviewbase-itempreviewevent
+        struct ItemPreviewEvent : public Event
+        {
+            ItemPreviewEvent(StackViewBase& itemsView, Control& item);
+            StackViewBase& itemsView;
+            Control& item;
+        };
+    public:
         using StackPanelBase::add;
         using StackPanelBase::reserve;
         using StackPanelBase::controls;
@@ -371,22 +367,19 @@ namespace ClaFi::Controls
     public:
         // The gesture that begins on an item. See Selection-Model#itemdragmode
         DECLARE_PROPERTY(ItemDragMode, itemDragMode, ItemDragMode::SelectByRectangle)
-        // Which item the stack raises its preview for.
-        DECLARE_WRITABLE_PROPERTY(PreviewMode, previewMode, setPreviewMode, PreviewMode::Focus)
+        // Which items can trigger a preview. See Item-Containers#itempreviewmode
+        DECLARE_WRITABLE_PROPERTY(ItemPreviewMode, itemPreviewMode, setItemPreviewMode, ItemPreviewMode::CurrentItem)
     public:
         // Asked while pointing at a row and again on release. See Selection-Model#itemdragmode
         DECLARE_EVENT(CanDropItemsEvent, OnCanDropItems, onCanDropItems)
         // Raised on release over an accepted zone. See Selection-Model#itemdragmode
         DECLARE_EVENT(ItemsDropEvent, OnItemsDrop, onItemsDrop)
-        // Raised once the preview has settled on an item.
-        DECLARE_EVENT(PreviewEvent, OnPreview, onPreview)
+        // Raised after the preview delay. See Item-Containers#stackviewbase-itempreviewevent
+        DECLARE_EVENT(StackViewBase::ItemPreviewEvent, OnItemPreview, onItemPreview)
     public:
-        void setPreviewMode(PreviewMode value) { m_previewMode = value; }
-        // The item the preview has settled on, by whichever reading PreviewMode names. Null until
-        // something has been previewed or recorded. Between an item being reached and the delay
-        // elapsing this is the item about to be raised, which is the only moment it says more
-        // than the last PreviewEvent did.
-        [[nodiscard]] Control* previewItem() const { return m_previewItem; }
+        void setItemPreviewMode(ItemPreviewMode value) { m_itemPreviewMode = value; }
+        // The pending or most recent preview target, or null if there is none.
+        [[nodiscard]] Control* previewTarget() const { return m_previewTarget; }
     protected:
         struct DropMarkers
         {
@@ -404,18 +397,14 @@ namespace ClaFi::Controls
         // The lower edge offers After on this row, Before on the returned row, or Inside on null.
         [[nodiscard]] virtual Control* groupEndDropTarget(Control& row, std::span<Control* const> items);
         virtual void expandDropTarget(Control&) {}
-        virtual void previewItemChanged(PreviewEvent&);
-        // Says the preview already stands on this item, without raising one and without the wait.
-        // For a container built around an item whose preview is what the caller is already
-        // showing - a dropdown opened on its selected item - so that reaching that item asks for
-        // nothing. Only the item: whatever a stack builds around it is the caller's to set.
-        void recordPreviewItem(Control& value) { m_previewItem = &value; }
-        //
+        virtual void itemPreviewReady(ItemPreviewEvent& event);
+        // Sets the preview target without starting a timer.
+        void setInitialPreviewTarget(Control& item) { m_previewTarget = &item; }
         void nestedControlHovered(Control* hovered) override;
         void hoverLeave() override;
-        void currentItemChanged(CurrentItemChangeEvent&) override;
-        void nestedControlDeleted(Control*) override;
-        void adjustNestedControlVisualState(const Control&, VisualState&) const override;
+        void currentItemChanged(CurrentItemChangeEvent& event) override;
+        void nestedControlDeleted(Control* control) override;
+        void adjustNestedControlVisualState(const Control& control, VisualState& visualState) const override;
     private:
         struct ZoneDrag
         {
@@ -437,18 +426,13 @@ namespace ClaFi::Controls
         void clearDropTarget();
         void hideDropTooltip();
         void onDropHoverTimer();
-        void onPreviewTimer();
-        // Aims the preview at an item and waits to see whether it stays there. An item already
-        // aimed at costs nothing, which is what makes a held key one preview rather than one per
-        // repeat.
-        void startPreviewTimer(Control&);
+        void onItemPreviewTimer();
+        void scheduleItemPreview(Control& item);
     private:
-        // Long enough that a pointer crossing the stack previews nothing it merely passes over,
-        // short enough to read as the answer to stopping on an item.
-        static constexpr MilliSeconds k_previewDelay{ 110 };
+        static constexpr MilliSeconds k_itemPreviewDelay{ 110 };
         std::unique_ptr<ZoneDrag> m_zoneDrag{};
-        UiTimer m_previewTimer;
-        Control* m_previewItem{ nullptr };
+        UiTimer m_itemPreviewTimer;
+        Control* m_previewTarget{ nullptr };
     };
 
     // When to return to the selected item. See Item-Containers#singleselectionstackview
@@ -478,15 +462,6 @@ namespace ClaFi::Controls
 //-----------------------------------------------------------------------------
 
 
-    // PreviewEvent
-
-    PreviewEvent::PreviewEvent(StackViewBase& itemsView, Control& item)
-        :
-        itemsView{ itemsView },
-        item{ item }
-    {
-    }
-
     // StackPanelBase
 
     template<typename ...Args>
@@ -509,8 +484,8 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(itemDragMode),
-        INIT_PROPERTY(previewMode),
-        m_previewTimer{ makeOnEvent<TimerEvent>(this, &StackViewBase::onPreviewTimer) }
+        INIT_PROPERTY(itemPreviewMode),
+        m_itemPreviewTimer{ makeOnEvent<TimerEvent>(this, &StackViewBase::onItemPreviewTimer) }
     {
         if (itemDragMode() == ItemDragMode::ZoneDrop)
         {
@@ -1242,130 +1217,4 @@ namespace ClaFi::Controls
         m_navigationIndex = index;
         return children[index].get();
     }
-
-    void StackViewBase::previewItemChanged(PreviewEvent& event)
-    {
-        emitEvent(event);
-    }
-
-    void StackViewBase::nestedControlHovered(Control* hovered)
-    {
-        StackPanelBase::nestedControlHovered(hovered);
-
-        if (m_previewMode != PreviewMode::Hover)
-            return;
-        // What the pointer is on is a leaf, and the item is whatever ancestor of it this stack
-        // takes for one - the same walk a press makes. A stack holding its items in groups is
-        // told about the leaf and not about the group, which is the whole reason this is not
-        // childHoverEnter: that one names the direct child and never reaches a container standing
-        // above the group.
-        //
-        // Nothing happens where the walk finds no item - the pointer is on a caption or in the
-        // gap between two groups - so crossing one of those keeps the preview where it was rather
-        // than dropping it. Leaving the stack is what moves it, below.
-        if (Control* item = itemAt(hovered))
-            startPreviewTimer(*item);
-    }
-
-    void StackViewBase::hoverLeave()
-    {
-        StackPanelBase::hoverLeave();
-
-        if (m_previewMode != PreviewMode::Hover)
-            return;
-        // The pointer has left this stack whole. Moving between two items inside it does not come
-        // here: the walk that tells a control the hover has left it stops at the common parent of
-        // the two, which is the stack.
-        //
-        // What the stack stands on is its current item, so that is what the preview goes back to.
-        // A stack with none previews nothing, the same way it previewed nothing to begin with.
-        if (Control* item = currentItem())
-            startPreviewTimer(*item);
-    }
-
-    void StackViewBase::currentItemChanged(CurrentItemChangeEvent& currentItemChangeEvent)
-    {
-        StackPanelBase::currentItemChanged(currentItemChangeEvent);
-
-        // Every route the current item moves by comes through here - a key, a click, a call from
-        // code - so this is the whole of what Focus mode listens to, and the half of Hover mode a
-        // key reaches. The delay does the rest: a held arrow moves the current item once per
-        // repeat and previews once, for the item it stopped on.
-        //
-        // The current item cleared is not an item to preview. That is what a deleted current item
-        // leaves behind, and nestedControlDeleted below is what answers it.
-        if (Control* item = currentItem())
-            startPreviewTimer(*item);
-    }
-
-    void StackViewBase::nestedControlDeleted(Control* control)
-    {
-        StackPanelBase::nestedControlDeleted(control);
-
-        if (m_zoneDrag)
-        {
-            const auto& items = m_zoneDrag->items;
-            if (control == m_zoneDrag->pressedControl || std::ranges::find(items, control) != items.end())
-            {
-                clearDropTarget();
-                hideDropTooltip();
-                m_zoneDrag->items.clear();
-                m_zoneDrag->pressedControl = nullptr;
-            }
-            else if (control == m_zoneDrag->target)
-            {
-                clearDropTarget();
-                if (Tooltip::control() == this)
-                {
-                    form().tooltip().showRightNow(*this);
-                }
-            }
-        }
-        if (control != m_previewItem)
-            return;
-        // The list being rebuilt under the pointer is the ordinary case here, not a rare one - a
-        // rename does it. The timer goes with the item: what it was waiting to raise no longer
-        // exists, and there is nothing else it could name.
-        m_previewItem = nullptr;
-        m_previewTimer.stop();
-    }
-
-    void StackViewBase::adjustNestedControlVisualState(const Control& control, VisualState& visualState) const
-    {
-        StackPanelBase::adjustNestedControlVisualState(control, visualState);
-
-        if (currentItem() == &control)
-            visualState.current = true;
-    }
-
-    void StackViewBase::onPreviewTimer()
-    {
-        // **A glide is not the user looking at anything.** Content traveling under a pointer that
-        // is holding still hands the hover a new item on every frame - see ScrollBox's wheel glide,
-        // which repeats the mouse move for exactly that reason - and what passes under the pointer
-        // on the way is not what is being looked at. So the wait starts again, and the item that
-        // is finally under the pointer when the movement lands is the one previewed.
-        //
-        // Any scroll anywhere, not this stack's own: a stack cannot name the box that scrolls it
-        // without reaching for the type, and a glide elsewhere costs this nothing but its own
-        // length. A stack in no form has no controller, and nothing glides there.
-        AnimationController* controller = animator();
-        if (controller && controller->isActive(AnimationSlots::Scroll))
-        {
-            m_previewTimer.start(k_previewDelay);
-            return;
-        }
-
-        PreviewEvent event{ *this, *m_previewItem };
-        previewItemChanged(event);
-    }
-
-    void StackViewBase::startPreviewTimer(Control& item)
-    {
-        if (m_previewItem == &item)
-            return;
-        m_previewItem = &item;
-        m_previewTimer.start(k_previewDelay);
-    }
-
 }

@@ -1,8 +1,12 @@
 module ClaFi.Controls.Stack;
 
 import ClaFi.Controls.Base.StackBase;
+import ClaFi.Core.AppTheme_AnimationSlots;
+import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.Events;
+import ClaFi.Core.System.Timer;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 import ClaFi.StdLib;
@@ -315,6 +319,117 @@ namespace ClaFi::Controls
             if (&*children[i] == &child)
                 return i;
         return children.size();
+    }
+
+    // StackViewBase::ItemPreviewEvent
+
+    StackViewBase::ItemPreviewEvent::ItemPreviewEvent(StackViewBase& itemsView, Control& item)
+        :
+        itemsView{ itemsView },
+        item{ item }
+    {
+    }
+
+    void StackViewBase::itemPreviewReady(ItemPreviewEvent& event)
+    {
+        emitEvent(event);
+    }
+
+    void StackViewBase::nestedControlHovered(Control* hovered)
+    {
+        StackPanelBase::nestedControlHovered(hovered);
+
+        if (m_itemPreviewMode != ItemPreviewMode::CurrentOrHoveredItem)
+            return;
+
+        // Walk up from the hovered control to its item. Gaps leave the preview in place.
+        if (Control* item = itemAt(hovered))
+            scheduleItemPreview(*item);
+    }
+
+    void StackViewBase::hoverLeave()
+    {
+        StackPanelBase::hoverLeave();
+
+        if (m_itemPreviewMode != ItemPreviewMode::CurrentOrHoveredItem)
+            return;
+
+        // Leaving the stack restores the current item if there is one.
+        if (Control* item = currentItem())
+            scheduleItemPreview(*item);
+    }
+
+    void StackViewBase::currentItemChanged(CurrentItemChangeEvent& event)
+    {
+        StackPanelBase::currentItemChanged(event);
+
+        // Changes from code, clicks and keys schedule a preview in both modes.
+        if (Control* item = currentItem())
+            scheduleItemPreview(*item);
+    }
+
+    void StackViewBase::nestedControlDeleted(Control* control)
+    {
+        StackPanelBase::nestedControlDeleted(control);
+
+        if (m_zoneDrag)
+        {
+            const auto& items = m_zoneDrag->items;
+            if (control == m_zoneDrag->pressedControl ||
+                std::ranges::find(items, control) != items.end())
+            {
+                clearDropTarget();
+                hideDropTooltip();
+                m_zoneDrag->items.clear();
+                m_zoneDrag->pressedControl = nullptr;
+            }
+            else if (control == m_zoneDrag->target)
+            {
+                clearDropTarget();
+                if (Tooltip::control() == this)
+                {
+                    form().tooltip().showRightNow(*this);
+                }
+            }
+        }
+        if (control != m_previewTarget)
+            return;
+
+        m_previewTarget = nullptr;
+        m_itemPreviewTimer.stop();
+    }
+
+    void StackViewBase::adjustNestedControlVisualState(const Control& control,
+        VisualState& visualState) const
+    {
+        StackPanelBase::adjustNestedControlVisualState(control, visualState);
+
+        if (currentItem() == &control)
+            visualState.current = true;
+    }
+
+    void StackViewBase::onItemPreviewTimer()
+    {
+        // Scrolling can move several items past a stationary pointer. The animation
+        // controller tracks scrolling across the form, so any active scroll delays the event.
+        AnimationController* controller = animator();
+        if (controller && controller->isActive(AnimationSlots::Scroll))
+        {
+            m_itemPreviewTimer.start(k_itemPreviewDelay);
+            return;
+        }
+
+        ItemPreviewEvent event{ *this, *m_previewTarget };
+        itemPreviewReady(event);
+    }
+
+    void StackViewBase::scheduleItemPreview(Control& item)
+    {
+        if (m_previewTarget == &item)
+            return;
+
+        m_previewTarget = &item;
+        m_itemPreviewTimer.start(k_itemPreviewDelay);
     }
 
     void SingleSelectionStackView::syncCurrentItem(const ScrollIntoView scroll)

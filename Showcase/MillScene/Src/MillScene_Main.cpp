@@ -10,6 +10,7 @@ import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.Button;
+import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Label;
@@ -161,7 +162,7 @@ namespace MillScene_App
         }
     {
         m_scenePanel.onMouseMove([this](MouseMoveEvent&) {
-            sceneAt(m_shownScene).animationTick();
+            sceneAt(m_displayedSceneIndex).animationTick();
         });
         m_scenePanel.onPaint([this](PaintEvent& event) {
             if (m_detecting && !m_paintTimer.active())
@@ -204,7 +205,7 @@ namespace MillScene_App
         // **Before anything reads the scene.** The info bar takes its colors from the theme, so
         // the stored one has to be the scene's by now.
         restoreSceneViews();
-        PathArt::Scene& startingScene = sceneAt(m_shownScene);
+        PathArt::Scene& startingScene = sceneAt(m_displayedSceneIndex);
         m_sceneTime = startingScene.timeAt(m_launch.at.value_or(0.0f));
         if (!m_launch.at && startingScene.offersPlaybackResume())
             m_sceneTime = startingScene.timeAt(startingScene.playbackSeconds());
@@ -242,7 +243,7 @@ namespace MillScene_App
         m_capturePausedScene = true;
         m_scenePanel.invalidate();
         update();
-        PathArt::Scene& scene = sceneAt(m_shownScene);
+        PathArt::Scene& scene = sceneAt(m_displayedSceneIndex);
         const auto draw = [this](PathArt::Scene& playback, Graphics::Canvas& canvas,
             const FloatRect& bounds, int scale, double seconds) {
             const bool scaled = scale < 100;
@@ -272,7 +273,7 @@ namespace MillScene_App
 
     void MillSceneForm::applySceneColors()
     {
-        m_readoutColors = sceneAt(m_shownScene).readoutColors();
+        m_readoutColors = sceneAt(m_displayedSceneIndex).readoutColors();
         m_fpsChart.setColors(m_readoutColors.field, m_readoutColors.series, mutedReadoutInk());
         for (const auto& refresh : m_refreshCanvasChoices)
         {
@@ -280,11 +281,23 @@ namespace MillScene_App
         }
     }
 
+    void MillSceneForm::applyThemeToScenes(const std::size_t themeIndex)
+    {
+        for (std::size_t sceneIndex = 0; sceneIndex != sceneCount(); ++sceneIndex)
+        {
+            PathArt::Scene& scene = sceneAt(sceneIndex);
+            if (scene.offersThemes())
+            {
+                scene.setTheme(themeIndex);
+            }
+        }
+    }
+
     void MillSceneForm::buildCanvasChoices()
     {
         m_refreshCanvasChoices.clear();
         m_canvasChoices.clearControls();
-        PathArt::Scene& scene = sceneAt(m_shownScene);
+        PathArt::Scene& scene = sceneAt(m_displayedSceneIndex);
         StackPanel& upperChoices = m_canvasChoices.add<StackPanel>(Orientation::Vertical, VerticalAlign::Top);
         StackPanel& lowerChoices = m_canvasChoices.add<StackPanel>(Orientation::Vertical, VerticalAlign::Top);
         const auto stopDoubleClick = [](NestedDoubleClickEvent& event) {
@@ -317,7 +330,7 @@ namespace MillScene_App
                         scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index,
                             button.tag<std::size_t>(), m_sceneTime);
                     });
-                    button.onClick([this, sceneIndex = m_shownScene, index, &button](ClickEvent&) {
+                    button.onClick([this, sceneIndex = m_displayedSceneIndex, index, &button](ClickEvent&) {
                         pickOption(sceneIndex, index, button.tag<std::size_t>());
                     });
                     button.onNestedDoubleClick(stopDoubleClick);
@@ -348,7 +361,7 @@ namespace MillScene_App
                 button.tooltipText() = TooltipText{ choice.tooltipFor(option) };
                 button.ButtonBase::bindChoice([&scene, index, option]() {
                     return scene.chosenOption(index) == option;
-                }, [this, sceneIndex = m_shownScene, index, option]() {
+                }, [this, sceneIndex = m_displayedSceneIndex, index, option]() {
                     pickOption(sceneIndex, index, option);
                 });
             }
@@ -375,6 +388,80 @@ namespace MillScene_App
             m_canvasChoices.setVerticalAlign(split ? VerticalAlign::Fill : VerticalAlign::Top);
         });
         m_canvasChoices.setVisible(upperChoices.hasControls());
+    }
+
+    void MillSceneForm::addSceneTileList(StackPanel& column,
+        SingleSelectionStackView*& scenePicker, const bool closesOnDoubleClick)
+    {
+        SingleSelectionStackView& sceneList = column.add<SingleSelectionStackView>(
+            Orientation::HorizontalWrap,
+            FollowSelection::OnFocusLoss,
+            LaneSize{ k_sceneTilesPerRow },
+            ItemSizing::Equal,
+            Spacing{ 0.0f },
+            VerticalAlign::Top
+        );
+
+        scenePicker = &sceneList;
+        sceneList.setItemPreviewMode(ItemPreviewMode::CurrentOrHoveredItem);
+        sceneList.onItemPreview([this](SingleSelectionStackView::ItemPreviewEvent& event) {
+            previewScene(m_optionsMenuSceneIndex.value_or(event.item.tag<std::size_t>()));
+        });
+        sceneList.onDestroy([this, &scenePicker](DestroyEvent&) {
+            previewScene(m_selectedSceneIndex);
+            scenePicker = nullptr;
+        });
+
+        for (std::size_t sceneIndex = 0; sceneIndex != sceneCount(); ++sceneIndex)
+        {
+            if (sceneAt(sceneIndex).name() == L"Balloons")
+            {
+                continue;
+            }
+            const auto addTile = [&]<typename ButtonType>() -> ButtonType& {
+                return sceneList.add<ButtonType>(
+                    Text{ sceneAt(sceneIndex).name() },
+                    Tag{ sceneIndex },
+                    MouseFocus::Self,
+                    ButtonLayout::IconTopCenter,
+                    k_sceneIconSize,
+                    HorizontalTextAnchor::Center,
+                    TextFormat{ TextAlign::Center },
+                    Padding{ k_sceneTilePadding },
+                    HorizontalAlign::Fill,
+                    ShowSelectionOnSurface::Yes
+                );
+            };
+            ButtonBase* item = nullptr;
+            if (sceneOffersOptions(sceneIndex))
+            {
+                SplitButton& button = addTile.operator()<SplitButton>();
+                button.onDropdown([this, sceneIndex](DropdownEvent& event) {
+                    showSceneOptionsMenu(event.button(), sceneIndex);
+                });
+                item = &button;
+            }
+            else
+            {
+                item = &addTile.operator()<ToolButton>();
+            }
+            item->onDrawIcon([this](DrawIconEvent& event) {
+                sceneAt(event.tag().get<std::size_t>()).drawIcon(event.canvas(), event.iconRect());
+            });
+            item->bindChoice([this, sceneIndex]() {
+                return m_selectedSceneIndex == sceneIndex;
+            }, [this, sceneIndex]() {
+                pickScene(sceneIndex);
+            });
+            if (closesOnDoubleClick)
+            {
+                // The first click has already picked the scene.
+                item->onDoubleClick([](DoubleClickEvent& event) {
+                    event.closeForm();
+                });
+            }
+        }
+        sceneList.syncCurrentItem(ScrollIntoView::Yes);
     }
 
     void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)

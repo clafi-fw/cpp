@@ -157,8 +157,7 @@ namespace MillScene_App
         // The readout's colors and the chart's, as the shown scene states them.
         void applySceneColors();
         [[nodiscard]] Color mutedReadoutInk() const;
-        // Every scene that offers themes crossfades to the theme at `index` of allThemes.
-        void dressScenes(std::size_t index);
+        void applyThemeToScenes(std::size_t themeIndex);
         void previewSceneTheme(std::size_t index);
         // One pick for every scene that offers themes, which every theme picker shows.
         void pickSceneTheme(std::size_t index);
@@ -177,10 +176,9 @@ namespace MillScene_App
 
         // The Scene page of the backstage: the tiles a scene is picked on.
         void buildScenePicker(AppMenuPage&);
-        // The scene tiles in `column`, each with a dropdown of its options, the pointer
-        // previewing the scene it rests on. Where `closesOnDoubleClick`, a double click on a
-        // tile closes the menu the tiles stand in.
-        void buildSceneLanes(StackPanel& column, SingleSelectionStackView*&, bool closesOnDoubleClick);
+        // The page closes on a double click. The context menu stays open.
+        void addSceneTileList(StackPanel& column, SingleSelectionStackView*& scenePicker,
+            bool closesOnDoubleClick);
         void storeScene();
         void restoreSceneTheme();
         void storeSceneTheme();
@@ -214,25 +212,22 @@ namespace MillScene_App
             appContext().appName())
         };
 
-        std::size_t m_pickedScene{ m_launch.sceneIndex }; // the scene the user chose
-        // The scene to show: the picked one, or the one the pointer rests on in the picker.
-        std::size_t m_sceneToShow{ m_pickedScene };
-        // The scene the frames draw; it takes up m_sceneToShow on the next full paint.
-        std::size_t m_shownScene{ m_pickedScene };
-        PathArt::SceneReadoutColors m_readoutColors{}; // the shown scene's
-        // The theme the user chose, which is not the theme the scene wears while the pointer
-        // walks the picker - see previewSceneTheme.
-        std::size_t m_pickedTheme{ 0 };
+        std::size_t m_selectedSceneIndex{ m_launch.sceneIndex };
+        // A preview can change the requested scene until the next full paint displays it.
+        std::size_t m_requestedSceneIndex{ m_selectedSceneIndex };
+        std::size_t m_displayedSceneIndex{ m_selectedSceneIndex };
+        PathArt::SceneReadoutColors m_readoutColors{};
+        std::size_t m_selectedThemeIndex{ 0 };
         PathArt::SceneWeather m_weather{};
         // Closing during a preview saves the last accepted look.
-        PathArt::SceneLook m_pickedLook{ PathArt::SceneLook::Realistic };
+        PathArt::SceneLook m_selectedLook{ PathArt::SceneLook::Realistic };
 
         // The backstage's Scene page, refilled every time that page is built: a pick repaints the
         // button it left as well as the one it took, and the stack is what the preview returns to.
         SingleSelectionStackView* m_pageScenePicker{};
         SingleSelectionStackView* m_menuScenePicker{}; // the one in the scene's context menu, while it is up
         MenuGroupItem* m_sceneOptionsLine{};
-        std::optional<std::size_t> m_menuSceneOptionsPreview{};
+        std::optional<std::size_t> m_optionsMenuSceneIndex{};
         // The chart draws the benchmark above; it wears the scene's own colors, which is why it
         // is held rather than added and forgotten.
         // When the readings last went to stderr. See traceMetrics.
@@ -406,14 +401,14 @@ void MillSceneForm::paintScene(PaintEvent& event)
 
     // **A scene is taken up on a full paint only.** The picture it fades in over is drawn in that
     // paint, and a picture of a part of the panel would leave the rest to change at once.
-    const bool switchesScene = isSignificantPaint && m_shownScene != m_sceneToShow;
+    const bool switchesScene = isSignificantPaint && m_displayedSceneIndex != m_requestedSceneIndex;
     if (switchesScene)
     {
         keepShownScene(event);
-        if (!sceneAt(m_shownScene).offersPlaybackResume())
+        if (!sceneAt(m_displayedSceneIndex).offersPlaybackResume())
             m_loopTime = m_sceneTime;
-        m_shownScene = m_sceneToShow;
-        PathArt::Scene& incoming = sceneAt(m_shownScene);
+        m_displayedSceneIndex = m_requestedSceneIndex;
+        PathArt::Scene& incoming = sceneAt(m_displayedSceneIndex);
         m_sceneTime = incoming.offersPlaybackResume() ? incoming.timeAt(incoming.playbackSeconds()) : m_loopTime;
         m_prevRun = Diagnostic::Clock::now();
         buildCanvasChoices();
@@ -422,7 +417,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     advanceSceneFade();
 
     advanceCycleTime();
-    m_scenePanel.showScene(sceneAt(m_shownScene), sceneRect,
+    m_scenePanel.showScene(sceneAt(m_displayedSceneIndex), sceneRect,
         scaled ? FloatRect::FromSize(renderSize.toFloat()) : sceneRect);
     m_scenePanel.advanceView();
 
@@ -431,7 +426,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     // unchanged size prepares it.
     const PathArt::SceneParams sceneParams = sceneParamsFor(canvas, sceneRect);
     if (sceneParams == m_lastSceneParams)
-        sceneAt(m_shownScene).prepare(sceneParams);
+        sceneAt(m_displayedSceneIndex).prepare(sceneParams);
     m_lastSceneParams = sceneParams;
 
     // **The fade starts once this frame is drawn.** The frame is the kept picture whole, so the
@@ -450,13 +445,15 @@ void MillSceneForm::paintScene(PaintEvent& event)
     if (isSignificantPaint)
     {
         m_benchmark.run([this, &event, background]() {
-            drawScene(sceneAt(m_shownScene), event.canvas(), event.controlBounds(), background, m_sceneTime, appContext().renderScalePercent());
+            drawScene(sceneAt(m_displayedSceneIndex), event.canvas(), event.controlBounds(),
+                background, m_sceneTime, appContext().renderScalePercent());
             });
         traceMetrics();
     }
     else
     {
-        drawScene(sceneAt(m_shownScene), canvas, sceneRect, background, m_sceneTime, appContext().renderScalePercent());
+        drawScene(sceneAt(m_displayedSceneIndex), canvas, sceneRect,
+            background, m_sceneTime, appContext().renderScalePercent());
     }
     if (m_shownSceneShare < 1.0f)
         canvas.drawImage(k_outgoingSceneImage, 1.0f - m_shownSceneShare);
@@ -475,7 +472,8 @@ void MillSceneForm::keepShownScene(PaintEvent& event)
     const Graphics::ScopedCanvasOpacity layer{ canvas, shownSceneShare };
     const Color background = event.parentEvent()->surfaceRgb();
     canvas.fillRectangle(event.controlBounds(), background);
-    drawScene(sceneAt(m_shownScene), canvas, event.controlBounds(), background, m_sceneTime, appContext().renderScalePercent());
+    drawScene(sceneAt(m_displayedSceneIndex), canvas, event.controlBounds(),
+        background, m_sceneTime, appContext().renderScalePercent());
 }
 
 bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
@@ -719,7 +717,7 @@ void MillSceneForm::advanceCycleTime()
         return;
 
     using namespace std::chrono;
-    const seconds cycleDuration = sceneAt(m_shownScene).cycleDuration();
+    const seconds cycleDuration = sceneAt(m_displayedSceneIndex).cycleDuration();
 
     const Diagnostic::TimePoint newRun = Diagnostic::Clock::now();
     const Diagnostic::Clock::duration sincePreviousRun = newRun - m_prevRun;
@@ -744,16 +742,16 @@ std::size_t MillSceneForm::sceneCount() const
 // A different scene is a different load, so the readings start again.
 void MillSceneForm::previewScene(const std::size_t index)
 {
-    if (m_sceneToShow == index)
+    if (m_requestedSceneIndex == index)
         return;
-    m_sceneToShow = index;
+    m_requestedSceneIndex = index;
     m_benchmark.reset();
 }
 
 void MillSceneForm::pickScene(const std::size_t index)
 {
-    const std::size_t previous = m_pickedScene;
-    m_pickedScene = index;
+    const std::size_t previousSceneIndex = m_selectedSceneIndex;
+    m_selectedSceneIndex = index;
     previewScene(index);
     storeScene();
 
@@ -764,7 +762,7 @@ void MillSceneForm::pickScene(const std::size_t index)
             picker->syncCurrentItem(ScrollIntoView::Yes);
         }
     }
-    if (previous != index && m_sceneOptionsLine)
+    if (previousSceneIndex != index && m_sceneOptionsLine)
     {
         m_sceneOptionsLine->invalidateState(AnimationMode::Off);
     }
@@ -775,28 +773,16 @@ Color MillSceneForm::mutedReadoutInk() const
     return m_readoutColors.ink.withOpacity(k_mutedInkOpacity);
 }
 
-void MillSceneForm::dressScenes(const std::size_t index)
-{
-    for (std::size_t sceneIndex = 0; sceneIndex != sceneCount(); ++sceneIndex)
-    {
-        PathArt::Scene& scene = sceneAt(sceneIndex);
-        if (scene.offersThemes())
-        {
-            scene.setTheme(index);
-        }
-    }
-}
-
 void MillSceneForm::previewSceneTheme(const std::size_t index)
 {
-    dressScenes(index);
+    applyThemeToScenes(index);
     m_benchmark.reset();
     applySceneColors();
 }
 
 void MillSceneForm::pickSceneTheme(const std::size_t index)
 {
-    m_pickedTheme = index;
+    m_selectedThemeIndex = index;
     previewSceneTheme(index);
     storeSceneTheme();
 }
@@ -853,9 +839,9 @@ void MillSceneForm::pickLook(const std::size_t index)
     {
         return;
     }
-    m_pickedLook = static_cast<PathArt::SceneLook>(index);
+    m_selectedLook = static_cast<PathArt::SceneLook>(index);
     PathArt::Scene& scene = sceneAt(*sceneIndex);
-    scene.setLook(m_pickedLook);
+    scene.setLook(m_selectedLook);
     m_benchmark.reset();
     storeSceneView(scene);
 }
@@ -865,7 +851,7 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
     scene.chooseOption(choiceIndex, option);
-    if (sceneIndex == m_shownScene)
+    if (sceneIndex == m_displayedSceneIndex)
     {
         applySceneColors();
         m_scenePanel.invalidate();
@@ -877,7 +863,7 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
 void MillSceneForm::toggleSceneSwitch(PathArt::Scene& scene, const std::size_t switchIndex)
 {
     scene.setSwitch(switchIndex, !scene.isSwitchOn(switchIndex));
-    if (&scene == &sceneAt(m_shownScene) && scene.showsSwitchOnCanvas(switchIndex))
+    if (&scene == &sceneAt(m_displayedSceneIndex) && scene.showsSwitchOnCanvas(switchIndex))
     {
         applySceneColors();
         m_scenePanel.invalidate();
@@ -894,89 +880,13 @@ bool MillSceneForm::sceneOffersOptions(const std::size_t index)
 void MillSceneForm::buildScenePicker(AppMenuPage& page)
 {
     StackPanel& group = page.addGroup(L"Scene");
-    buildSceneLanes(group, m_pageScenePicker, true);
-}
-
-// Built the way the theme picker is: the pointer previews, a pick is the current item.
-void MillSceneForm::buildSceneLanes(StackPanel& column, SingleSelectionStackView*& scenePicker,
-    const bool closesOnDoubleClick)
-{
-    SingleSelectionStackView& lanes = column.add<SingleSelectionStackView>(
-        Orientation::HorizontalWrap,
-        FollowSelection::OnFocusLoss,
-        LaneSize{ k_sceneTilesPerRow },
-        ItemSizing::Equal,
-        Spacing{ 0.0f },
-        VerticalAlign::Top
-    );
-
-    scenePicker = &lanes;
-    lanes.setPreviewMode(PreviewMode::Hover);
-    lanes.onPreview([this](PreviewEvent& event) {
-        previewScene(m_menuSceneOptionsPreview.value_or(event.item.tag<std::size_t>()));
-        });
-    lanes.onDestroy([this, &scenePicker](DestroyEvent&) {
-        previewScene(m_pickedScene);
-        scenePicker = nullptr;
-        });
-
-    for (std::size_t index = 0; index != sceneCount(); ++index)
-    {
-        if (sceneAt(index).name() == L"Balloons")
-        {
-            continue;
-        }
-        const auto addTile = [&]<typename ButtonType>() -> ButtonType& {
-            return lanes.add<ButtonType>(
-                Text{ sceneAt(index).name() },
-                Tag{ index },
-                MouseFocus::Self,
-                ButtonLayout::IconTopCenter,
-                k_sceneIconSize,
-                HorizontalTextAnchor::Center,
-                TextFormat{ TextAlign::Center },
-                Padding{ k_sceneTilePadding },
-                HorizontalAlign::Fill,
-                ShowSelectionOnSurface::Yes
-            );
-        };
-        ButtonBase* item = nullptr;
-        if (sceneOffersOptions(index))
-        {
-            SplitButton& button = addTile.operator()<SplitButton>();
-            button.onDropdown([this, index](DropdownEvent& event) {
-                showSceneOptionsMenu(event.button(), index);
-            });
-            item = &button;
-        }
-        else
-        {
-            item = &addTile.operator()<ToolButton>();
-        }
-        // The scene is read off the button's own tag, so one painter answers for all of them.
-        item->onDrawIcon([this](DrawIconEvent& event) {
-            sceneAt(event.tag().get<std::size_t>()).drawIcon(event.canvas(), event.iconRect());
-        });
-        item->bindChoice([this, index]() {
-            return m_pickedScene == index;
-        }, [this, index]() {
-            pickScene(index);
-        });
-        if (closesOnDoubleClick)
-        {
-            // The first click has already picked the scene.
-            item->onDoubleClick([](DoubleClickEvent& event) {
-                event.closeForm();
-            });
-        }
-    }
-    lanes.syncCurrentItem(ScrollIntoView::Yes);
+    addSceneTileList(group, m_pageScenePicker, true);
 }
 
 void MillSceneForm::storeScene()
 {
     (appContext().config() / k_sceneNodeName).set(
-        std::wstring{ sceneAt(m_pickedScene).name() });
+        std::wstring{ sceneAt(m_selectedSceneIndex).name() });
 }
 
 void MillSceneForm::restoreSceneTheme()
@@ -985,21 +895,22 @@ void MillSceneForm::restoreSceneTheme()
     const std::wstring lightning = (appContext().config() / k_lightningNodeName).get<std::wstring>();
     m_weather.readNames(effect, lightning);
 
-    const bool localTheme = !m_launch.theme.empty() && sceneAt(m_shownScene).wearLocalTheme(m_launch.theme);
+    const bool localTheme = !m_launch.theme.empty() &&
+        sceneAt(m_displayedSceneIndex).wearLocalTheme(m_launch.theme);
     const std::wstring name = m_launch.theme.empty() || localTheme
         ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>() : m_launch.theme;
     if (const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(name))
     {
-        m_pickedTheme = *theme;
+        m_selectedThemeIndex = *theme;
     }
-    dressScenes(m_pickedTheme);
+    applyThemeToScenes(m_selectedThemeIndex);
     applyWeather(m_weather);
 }
 
 void MillSceneForm::storeSceneTheme()
 {
     (appContext().config() / k_sceneThemeNodeName).set(
-        std::wstring{ PathArt::Themes::allThemes[m_pickedTheme].name });
+        std::wstring{ PathArt::Themes::allThemes[m_selectedThemeIndex].name });
 }
 
 void MillSceneForm::storeWeather()
@@ -1017,7 +928,7 @@ void MillSceneForm::restoreLook()
     }
     const PathArt::SceneLook look = sceneAt(*sceneIndex).look();
     if (!enumName(look).empty())
-        m_pickedLook = look;
+        m_selectedLook = look;
 }
 
 // A scene with no section under its name keeps no view.
@@ -1033,7 +944,7 @@ void MillSceneForm::storeSceneViews()
     // Closing can interrupt a hover preview.
     if (const std::optional<std::size_t> sceneIndex = sceneWithLooks())
     {
-        sceneAt(*sceneIndex).setLook(m_pickedLook);
+        sceneAt(*sceneIndex).setLook(m_selectedLook);
     }
     for (std::size_t index = 0; index != sceneCount(); ++index)
     {
@@ -1165,22 +1076,21 @@ void MillSceneForm::followFullscreen()
 void MillSceneForm::buildSceneList(Menu& list)
 {
     StackPanel& column = list.addControl<StackPanel>(Orientation::Vertical);
-    buildSceneLanes(column, m_menuScenePicker, false);
+    addSceneTileList(column, m_menuScenePicker, false);
 }
 
 void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t sceneIndex)
 {
-    // **The options open on the scene they are about**, and opening them picks it, as pressing
-    // the tile's face does.
+    // Opening the options also selects the scene.
     pickScene(sceneIndex);
     Menu options{ button };
     buildSceneOptions(options, sceneIndex);
 
-    m_menuSceneOptionsPreview = sceneIndex;
+    m_optionsMenuSceneIndex = sceneIndex;
     previewScene(sceneIndex);
     options.executeUnder(button);
-    m_menuSceneOptionsPreview.reset();
-    previewScene(m_pickedScene);
+    m_optionsMenuSceneIndex.reset();
+    previewScene(m_selectedSceneIndex);
 }
 
 void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneIndex)
@@ -1188,7 +1098,7 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
     PathArt::Scene& scene = sceneAt(sceneIndex);
     options.setPadding(8.0f);
     SceneOptions& panel = options.addControl<SceneOptions>(scene, SceneOptionBindings{
-        .theme = m_pickedTheme, .weather = m_weather,
+        .theme = m_selectedThemeIndex, .weather = m_weather,
         .setTheme = [this](std::size_t index, SceneOptionEdit edit) {
             if (edit == SceneOptionEdit::Pick)
                 pickSceneTheme(index);
@@ -1230,14 +1140,14 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
     );
     MenuGroupItem& sceneOptions = menu.addGroup(
         [this](Menu& list) {
-            buildSceneOptions(list, m_pickedScene);
+            buildSceneOptions(list, m_selectedSceneIndex);
         },
         Text{ L"Scene options" },
         Control::enabledWhen([this]() {
-            return sceneOffersOptions(m_pickedScene);
+            return sceneOffersOptions(m_selectedSceneIndex);
         }),
         OnEvent{ [this](DrawIconEvent& iconEvent) {
-            sceneAt(m_pickedScene).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
+            sceneAt(m_selectedSceneIndex).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
     const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsLine, &sceneOptions };

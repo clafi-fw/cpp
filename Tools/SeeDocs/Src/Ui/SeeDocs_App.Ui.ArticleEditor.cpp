@@ -56,26 +56,26 @@ namespace SeeDocs_App::Ui
         class ArticleStylePicker : public ComboBox
         {
         public:
-            ArticleStylePicker(const CreateParams&, TextItems& choices, ArticleEditor&);
+            ArticleStylePicker(const CreateParams&, TextItems& styleChoices, ArticleEditor&);
             std::wstring_view diagnosticText() const override { return L"ArticleStylePicker"; }
         protected:
             void showDropdown(Control& initiator) override;
         private:
             void collectStyles();
-            void selectCurrentStyle();
+            void syncSelectionToEditorStyle();
         private:
-            TextItems& m_choices;
+            TextItems& m_styleChoices;
             ArticleEditor& m_editor;
-            ScopedEventConnection m_caretMoved{};
-            bool m_picked{ false };
+            ScopedEventConnection m_caretMoveConnection{};
+            bool m_stylePicked{ false };
         };
 
-        ArticleStylePicker::ArticleStylePicker(const CreateParams& params, TextItems& choices,
+        ArticleStylePicker::ArticleStylePicker(const CreateParams& params, TextItems& styleChoices,
             ArticleEditor& editor)
             :
-            ComboBox{ params, choices, MouseFocus::Keep, PlaceholderText{ L"Style" },
+            ComboBox{ params, styleChoices, MouseFocus::Keep, PlaceholderText{ L"Style" },
                 TooltipText{ L"Choose a text style" } },
-            m_choices{ choices },
+            m_styleChoices{ styleChoices },
             m_editor{ editor }
         {
             collectStyles();
@@ -84,71 +84,73 @@ namespace SeeDocs_App::Ui
                 if (!name.empty())
                     event.text() = Text{ m_editor.text().styles(), StyledText{ name, name } };
             });
-            onPreviewItem([this](PreviewItemEvent& event) {
+            onItemPreview([this](ComboBox::ItemPreviewEvent& event) {
                 if (event.itemIndex() == selectedItemIndex())
                     m_editor.clearStylePreview();
                 else
                     m_editor.previewStyle(event.item().text().plainText());
             });
             onPick([this](ComboBoxPickEvent&) {
-                m_picked = true;
+                m_stylePicked = true;
             });
-            m_caretMoved = editor.onCaretMove([this](CaretMoveEvent&) {
+            m_caretMoveConnection = editor.onCaretMove([this](CaretMoveEvent&) {
                 if (!droppedDown())
-                    selectCurrentStyle();
+                    syncSelectionToEditorStyle();
             });
         }
 
         void ArticleStylePicker::collectStyles()
         {
-            m_choices.clear();
+            m_styleChoices.clear();
             const StyleSheet& styles = m_editor.text().styles();
             for (const StyleSheet* sheet = &styles; sheet; sheet = sheet->parent())
             {
                 for (const TextStyle* style : sheet->styles())
                 {
                     if (style == styles.find(style->name))
-                        m_choices.emplace_back(Text{ style->name });
+                        m_styleChoices.emplace_back(Text{ style->name });
                 }
             }
-            selectCurrentStyle();
+            syncSelectionToEditorStyle();
         }
 
-        void ArticleStylePicker::selectCurrentStyle()
+        void ArticleStylePicker::syncSelectionToEditorStyle()
         {
             const std::wstring name = m_editor.currentStyle();
             // A mixed selection has no current style. Its placeholder gives the hover preview
             // an item to return to when the pointer leaves the list.
-            const bool hasPlaceholder = !m_choices.empty() && m_choices.front().text().empty();
+            const bool hasPlaceholder = !m_styleChoices.empty() &&
+                m_styleChoices.front().text().empty();
             if (name.empty() != hasPlaceholder)
             {
                 if (name.empty())
-                    m_choices.emplace(m_choices.begin(), PlaceholderText{ L"Mixed styles" });
+                    m_styleChoices.emplace(m_styleChoices.begin(),
+                        PlaceholderText{ L"Mixed styles" });
                 else
-                    m_choices.erase(m_choices.begin());
+                    m_styleChoices.erase(m_styleChoices.begin());
                 invalidateFormAlign();
             }
-            for (std::size_t i = 0; i < m_choices.size(); ++i)
+            for (std::size_t i = 0; i < m_styleChoices.size(); ++i)
             {
-                if (m_choices[i].text().plainText() == name)
+                if (m_styleChoices[i].text().plainText() == name)
                 {
                     setSelectedItemIndex(i);
                     return;
                 }
             }
             // Pasting rich text can introduce a named style while the picker is closed.
-            m_choices.emplace_back(Text{ name });
-            setSelectedItemIndex(m_choices.size() - 1);
+            m_styleChoices.emplace_back(Text{ name });
+            setSelectedItemIndex(m_styleChoices.size() - 1);
             invalidateFormAlign();
         }
 
         void ArticleStylePicker::showDropdown(Control& initiator)
         {
             collectStyles();
-            m_picked = false;
+            m_stylePicked = false;
             ComboBox::showDropdown(initiator);
             m_editor.clearStylePreview();
-            if (m_picked && !selectedItem()->text().empty())
+            if (m_stylePicked && !selectedItem()->text().empty())
                 m_editor.applyStyle(selectedItem()->text().plainText());
         }
 

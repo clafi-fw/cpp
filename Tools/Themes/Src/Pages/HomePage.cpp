@@ -16,7 +16,7 @@ namespace Themes_App
 
     const AppTheme* HomePage::selectedTheme()
     {
-        return list().previewedTheme();
+        return list().themeForPreview();
     }
 
     // The rebuild took the previewed tile with the rest, so what the application is wearing is a

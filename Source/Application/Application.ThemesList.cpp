@@ -80,9 +80,9 @@ namespace ClaFi
         m_userGroup.header().setExpanded(true);
     }
 
-    const AppTheme* ThemesList::previewedTheme() const
+    const AppTheme* ThemesList::themeForPreview() const
     {
-        Control* item = previewItem();
+        Control* item = previewTarget();
         if (!item)
             item = currentItem();
         const auto* tile = static_cast<const DocumentTile*>(item);

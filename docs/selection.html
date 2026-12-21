@@ -360,6 +360,7 @@
                 <ul>
                     <li><a href="#show-entry">Where a Show Enters</a></li>
                     <li><a href="#following-user">Following the User</a></li>
+                    <li><a href="#item-previews">Item Previews</a></li>
                     <li><a href="#nested-containers">A Container Inside Another</a></li>
                     <li><a href="#page-controls">Page Controls</a></li>
                 </ul>
@@ -920,6 +921,27 @@ A span with equal endpoints contributes that position.</p>
             <code>node.containsRow(row)</code>. It accepts the node's header and descendants
             in its rows. A null pointer returns false.</p>
 
+            <h3 id="item-previews">Item Previews</h3>
+            <p><strong>Use <code>onItemPreview</code> to show an item before the user chooses it.</strong>
+            In a <code>StackView</code> or <code>SingleSelectionStackView</code>, the default
+            <code>ItemPreviewMode::CurrentItem</code> follows changes made by a click, a key press
+            or a call to <code>setCurrentItem()</code>.</p>
+
+<pre>sceneList.<span class="fn">setItemPreviewMode</span>(<span class="tp">ItemPreviewMode</span>::CurrentOrHoveredItem);
+sceneList.<span class="fn">onItemPreview</span>([<span class="kw">this</span>](<span class="tp">StackViewBase::ItemPreviewEvent</span>&amp; event) {
+    <span class="fn">previewScene</span>(event.item.<span class="fn">tag</span>&lt;std::size_t&gt;());
+});</pre>
+
+            <p><code>CurrentOrHoveredItem</code> also follows the pointer. Leaving the stack
+            restores the preview of the current item if there is one. <code>previewTarget()</code>
+            returns the target immediately. The stack raises the event after the target has stayed
+            the same for 110 ms and scrolling has stopped.</p>
+            <p>In a combo box, <code>onItemPreview</code> passes a
+            <code>ComboBox::ItemPreviewEvent</code>. Read <code>event.item()</code> and
+            <code>event.itemIndex()</code> for the text item and its index. Use
+            <code>onPick</code> for a choice and <code>onSelectionChange</code> for a change
+            to the selected index.</p>
+
             <h3 id="nested-containers">A Container Inside Another</h3>
             <p><strong>A container inside a focus scope contributes its items to that scope.</strong> A grid on a
             page that keeps the current item is built with <code>FocusPolicy::Parent</code>.
@@ -1117,6 +1139,8 @@ A span with equal endpoints contributes that position.</p>
                 <tr><td><code>ContainerBase::currentItem()</code>, <code>setCurrentItem()</code></td><td>The item a show enters the container at.</td></tr>
                 <tr><td><code>StackBase::OnCanFocusItem</code></td><td><code>CanFocusItemEvent</code> - may this item be current. Carries <code>item</code> and <code>canFocus</code>.</td></tr>
                 <tr><td><code>StackBase::OnCurrentItemChange</code></td><td><code>CurrentItemChangeEvent</code> - the current item moved. Carries <code>previousItem</code>.</td></tr>
+                <tr><td><code>StackViewBase::itemPreviewMode()</code>, <code>previewTarget()</code></td><td>Which items can trigger a preview and the current target.</td></tr>
+                <tr><td><code>StackViewBase::OnItemPreview</code></td><td><code>StackViewBase::ItemPreviewEvent</code> carries the stack and the item to preview.</td></tr>
                 <tr><td><code>StackView::selectionMode</code>, <code>itemDragMode</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>. Choose <code>ItemDragMode::SelectByRectangle</code>, <code>ReorderSiblings</code> or <code>ZoneDrop</code>.</td></tr>
                 <tr><td><code>StackView::selection()</code>, <code>setSelection()</code></td><td>The selected set, and a way to state it.</td></tr>
                 <tr><td><code>StackView::OnSelectionChange</code>, <code>OnCanSelectItem</code></td><td>The set changed; may this item join it.</td></tr>

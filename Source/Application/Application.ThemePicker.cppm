@@ -109,7 +109,7 @@ namespace ClaFi
         });
         // **Tried on, not stated.** The theme is taken directly rather than through the config
         // node, so nothing is written for a theme the user is only looking at.
-        onPreviewItem([this](PreviewItemEvent& event) {
+        onItemPreview([this](ComboBox::ItemPreviewEvent& event) {
             previewTheme(entryOf(event.item()).path);
         });
 

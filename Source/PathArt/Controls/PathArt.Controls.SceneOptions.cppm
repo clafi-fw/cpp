@@ -28,7 +28,7 @@ namespace ClaFi::PathArt::Controls
     export class SceneOptions : public ClaFi::Controls::StackPanel
     {
     public:
-        SceneOptions(const CreateParams&, Scene&, SceneOptionBindings);
+        SceneOptions(const CreateParams& params, Scene& scene, SceneOptionBindings bindings);
         [[nodiscard]] static bool available(const Scene&);
         void restorePreview();
     private:
@@ -43,7 +43,7 @@ namespace ClaFi::PathArt::Controls
     private:
         Scene& m_scene;
         SceneOptionBindings m_bindings;
-        std::size_t m_pickedLook{};
-        std::vector<std::function<void()>> m_restore{};
+        std::size_t m_selectedLookIndex{};
+        std::vector<std::function<void()>> m_restorePreviewActions{};
     };
 }
