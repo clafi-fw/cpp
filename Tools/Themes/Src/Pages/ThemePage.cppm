@@ -158,16 +158,14 @@ namespace Themes_App
         ThemeColors& editColors() { return m_editTheme.colors; }
         //
         void anchorHueChanged(EditPhase);
-        [[nodiscard]] const ColorHarmonyItem* selectedHarmony() const;
+        [[nodiscard]] const ColorHarmonyItem* selectedHarmonyItem() const;
         void harmonyChanged();
         // The panel's caption: the label and the harmony picked, or that none is.
         [[nodiscard]] Text harmonyCaption() const;
         void paletteMapChanged();
-        void mapHuesToColors();
-        // The pigments of the harmony the theme names, written as marks after the row's caption, in
-        // pigment order. They are derived from the anchor and the harmony kind alone, so nothing
-        // here reads or writes the palette.
-        void writeOtherPigments();
+        void applySelectedPaletteMap();
+        // The swatches depend on the anchor hue and harmony kind, independent of the map.
+        void updatePigmentSwatches();
         // A row for a pigment the theme states itself: its name and an element page's editors.
         [[nodiscard]] Row pigmentRow(InkColor) const;
         // The name, and under it in gray what the pigment is used for.
@@ -242,15 +240,15 @@ namespace Themes_App
         ThemeIconColors m_tabIcon{};
         ThemeHistory m_history{}; // the states m_editTheme has been through
         // What the palette's edits are called in the history, held rather than spelled per edit.
-        const Text m_anchorHueStep{ changeStepName(L"Anchor hue") };
-        const Text m_floorStep{ changeStepName(L"Dark mode floor") };
-        const Text m_paletteMapStep{ changeStepName(L"Palette map") };
+        const Text m_anchorHueStepName{ changeStepName(L"Anchor hue") };
+        const Text m_darkModeFloorStepName{ changeStepName(L"Dark mode floor") };
+        const Text m_paletteMapStepName{ changeStepName(L"Palette map") };
         // Set while showEditTheme brings the controls up on a theme that was read or undone to.
         // What it calls to do that are the same handlers a user edit calls, and each of them ends
         // by writing the theme back and recording a step - see edited.
-        bool m_restoring{ false };
+        bool m_restoringTheme{ false };
         // Set while showAnchor picks a design page, a pick the tab already stands on.
-        bool m_showingAnchor{ false };
+        bool m_selectingPageByAnchor{ false };
         std::wstring m_cppModuleText{};
 
         ColorHarmonySelector m_harmonySelector{ editColors().anchorHue };
@@ -297,22 +295,22 @@ namespace Themes_App
             HorizontalAlign::Left
         ) };
 
-        MinSize m_laneSize{ 0.0f, 40.04 };
+        MinSize m_paletteRowMinSize{ 0.0f, 40.04 };
 
         Panel& m_paletteAnchorLane = m_paletteBody.add<Panel>(
-            m_laneSize
+            m_paletteRowMinSize
         );
 
-        TabTo m_labelsMargin{ 120.0f };
+        TabTo m_paletteLabelTabStop{ 120.0f };
 
         const Text k_labelPush{};
         const Text k_labelPop{};
 
         // just because the slider (it's panel base) does not respect VerticalTextAnchor yet.
         // When it'll do, this label can be eliminated and replaced with uncommenting *** below
-        Label& m_anchorLabel{ m_paletteAnchorLane.createLeftBar<Label>(
+        Label& m_anchorHueLabel{ m_paletteAnchorLane.createLeftBar<Label>(
             VerticalTextAnchor::Center,
-            Text{ k_labelPush, L"Anchor hue:", m_labelsMargin, k_labelPop })
+            Text{ k_labelPush, L"Anchor hue:", m_paletteLabelTabStop, k_labelPop })
         };
 
         ColorSlider& m_anchorHueSlider{ m_paletteAnchorLane.createBody<ColorSlider>(
@@ -328,7 +326,7 @@ namespace Themes_App
         ) };
 
         Panel& m_harmonyPanel{ m_paletteBody.add<Panel>(
-            Text{ k_labelPush, L"Harmony:", m_labelsMargin, k_labelPop },
+            Text{ k_labelPush, L"Harmony:", m_paletteLabelTabStop, k_labelPop },
             TextPlacement::Top,
             VerticalAlign::Top,
             Padding{ 0.0f, 4.0f },
@@ -376,19 +374,19 @@ namespace Themes_App
         Label& m_otherPigmentsLabel{ m_paletteBody.add<Label>(
             VerticalTextAnchor::Center,
             Padding{ 0.0f, 4.0f },
-            Text{ k_labelPush, L"Other pigments:", m_labelsMargin, k_labelPop },
+            Text{ k_labelPush, L"Other pigments:", m_paletteLabelTabStop, k_labelPop },
             TooltipText{ L"Pigments safe to use in small doses" }
         ) };
 
         Spacer& m_floorSpacer{ m_paletteBody.add<Spacer>(16.0f) };
 
         Panel& m_darkModeFloorLane{ m_paletteBody.add<Panel>(
-            m_laneSize
+            m_paletteRowMinSize
         ) };
 
         Label& m_darkModeFloorLabel{ m_darkModeFloorLane.createLeftBar<Label>(
             VerticalTextAnchor::Center,
-            Text{ k_labelPush, L"Dark mode floor:", m_labelsMargin, k_labelPop }
+            Text{ k_labelPush, L"Dark mode floor:", m_paletteLabelTabStop, k_labelPop }
         ) };
 
         FloorSlider& m_darkModeFloorSlider{ m_darkModeFloorLane.createBody<FloorSlider>(
@@ -426,9 +424,9 @@ namespace Themes_App
         m_design.tab.select();
         setCurrentItem(m_tabbedBox.pageControl());
 
-        for (std::size_t i = 0ull; i != m_harmonySelector.count(); ++i)
+        for (std::size_t i = 0ull; i != m_harmonySelector.harmonyCount(); ++i)
             m_harmonyStack.add<ColorHarmonyItem>(
-                ColorHarmonyItemInitializer{ m_harmonySelector.harmony(i), m_onSelectPaletteMap },
+                ColorHarmonyItemInitializer{ m_harmonySelector.harmonyAt(i), m_onSelectPaletteMap },
                 Tag{ k_harmonyTag }
             );
 
@@ -440,7 +438,7 @@ namespace Themes_App
             anchorHueChanged(event.slider.editPhase());
             });
         m_anchorHueSlider.onSettle([this](SliderSettleEvent&) {
-            edited(EditPhase::Settled, m_anchorHueStep);
+            edited(EditPhase::Settled, m_anchorHueStepName);
             });
 
         m_darkModeFloorSlider.setMaxPosition(k_maxDarkModeFloor);
@@ -448,7 +446,7 @@ namespace Themes_App
             darkModeFloorChanged(event.slider.editPhase());
             });
         m_darkModeFloorSlider.onSettle([this](SliderSettleEvent&) {
-            edited(EditPhase::Settled, m_floorStep);
+            edited(EditPhase::Settled, m_darkModeFloorStepName);
             });
 
         m_cppView.page.codeBox().setLanguage(Syntax::Languages::Cpp);
@@ -469,7 +467,7 @@ namespace Themes_App
 
         m_harmonyPanel.text() = harmonyCaption();
 
-        writeOtherPigments();
+        updatePigmentSwatches();
 
         m_harmonyStack.onCurrentItemChange(this, &ThemePage::harmonyChanged);
 

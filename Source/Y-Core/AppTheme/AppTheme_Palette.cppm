@@ -130,32 +130,33 @@ namespace ClaFi
     public:
         ColorHarmony(float& anchorHue, ColorHarmonyKind);
         virtual ~ColorHarmony() = default;
-        static constexpr std::size_t noHue = k_maxSize;
+        // A palette slot with this index uses neutral gray.
+        static constexpr std::size_t k_noHueIndex = k_maxSize;
     public:
         ColorHarmonyKind kind() const { return m_kind; }
         const std::wstring_view& name() const { return m_name; }
-        void anchorChanged();
+        // Recalculate the harmony and pigment colors after the anchor hue changes.
+        void rebuildFromAnchorHue();
         std::vector<PaletteMap>& maps() { return m_maps; }
         void addMap(const PaletteMap&);
         void selectMap(PaletteMap&);
         PaletteMap* findMapByHueDegrees(std::array<int, 3ull> hues);
         PaletteMap* selectedMap() const { return m_selectedMap; }
         const PaletteColor& color(std::size_t index) const;
-        std::size_t colorsNum() const { return m_colors.size(); }
-        bool useColorOnBg() const { return (*m_selectedMap)[0] != noHue; }
+        std::size_t colorCount() const { return m_colors.size(); }
+        bool firstPaletteSlotHasHue() const { return (*m_selectedMap)[0] != k_noHueIndex; }
         // The pigments, each at the hue of the anchor's grid nearest its reference.
         [[nodiscard]] const PaletteColors& pigmentColors() const { return m_pigmentColors; }
         [[nodiscard]] const PaletteColor& pigmentColor(Pigment pigment) const { return m_pigmentColors[static_cast<std::size_t>(pigment)]; }
     protected:
         PaletteColors& colors() { return m_colors; }
-        // Places the pigments on the anchor's grid; an anchorChanged override ends by calling it.
-        void fillPigmentColors();
+        // Snap each pigment to the nearest hue on the grid around the anchor.
+        void rebuildPigmentColors();
     protected:
-        PaletteColor m_gray{ { 0.0f, 0.0f, 0.5f } };
+        PaletteColor m_noHueColor{ { 0.0f, 0.0f, 0.5f } };
     protected:
-        // The hue every color here is turned from. Held by reference so that a drag moving it
-        // reaches this without anything having to be handed back in.
-        float& m_anchor;
+        // The caller owns the anchor hue and can change it between rebuilds.
+        float& m_anchorHue;
         ColorHarmonyKind m_kind;
         const std::wstring_view m_name;
         PaletteColors m_colors{};
@@ -168,10 +169,11 @@ namespace ClaFi
     {
     public:
         ColorHarmonySelector(float& anchorHue);
-        void anchorChanged();
+        // Rebuild every harmony from the shared anchor hue.
+        void refreshHarmonies();
     public:
-        std::size_t count();
-        ColorHarmony& harmony(std::size_t);
+        std::size_t harmonyCount();
+        ColorHarmony& harmonyAt(std::size_t);
     private:
         float& m_anchorHue;
         std::array<std::unique_ptr<ColorHarmony>, static_cast<std::size_t>(ColorHarmonyKind::Count)> m_harmonies{};
@@ -221,7 +223,7 @@ namespace ClaFi
 
     ColorHarmony::ColorHarmony(float& anchorHue, ColorHarmonyKind kind)
         :
-        m_anchor{ anchorHue },
+        m_anchorHue{ anchorHue },
         m_kind{ kind },
         m_name{ enumName(k_colorHarmonyTitles, kind) }
     {
@@ -274,34 +276,34 @@ namespace ClaFi
         case ColorHarmonyKind::Count:
             break;
         }
-        anchorChanged();
+        rebuildFromAnchorHue();
     }
 
-    void ColorHarmony::anchorChanged()
+    void ColorHarmony::rebuildFromAnchorHue()
     {
         m_colors.clear();
-        m_colors.emplace_back(paletteDisplayColor(m_anchor));
+        m_colors.emplace_back(paletteDisplayColor(m_anchorHue));
         switch (m_kind)
         {
         case ColorHarmonyKind::Monochromatic:
             break;
         case ColorHarmonyKind::TwoAnalogous:
         {
-            Hsl secondColor = paletteDisplayColor(m_anchor);
+            Hsl secondColor = paletteDisplayColor(m_anchorHue);
             secondColor.offsetHue(1.0f / 12.0f);
             m_colors.emplace_back(secondColor);
             break;
         }
         case ColorHarmonyKind::Complementary:
         {
-            Hsl secondColor = paletteDisplayColor(m_anchor);
+            Hsl secondColor = paletteDisplayColor(m_anchorHue);
             secondColor.offsetHue(0.5f);
             m_colors.emplace_back(secondColor);
             break;
         }
         case ColorHarmonyKind::ThreeAnalogous:
         {
-            Hsl otherColor = paletteDisplayColor(m_anchor);
+            Hsl otherColor = paletteDisplayColor(m_anchorHue);
             otherColor.offsetHue(1.0f / 12.0f);
             m_colors.emplace_back(otherColor);
             otherColor.offsetHue(1.0f / 12.0f);
@@ -310,7 +312,7 @@ namespace ClaFi
         }
         case ColorHarmonyKind::Triadic:
         {
-            Hsl otherColor = paletteDisplayColor(m_anchor);
+            Hsl otherColor = paletteDisplayColor(m_anchorHue);
             otherColor.offsetHue(1.0f / 3.0f);
             m_colors.emplace_back(otherColor);
             otherColor.offsetHue(1.0f / 3.0f);
@@ -319,7 +321,7 @@ namespace ClaFi
         }
         case ColorHarmonyKind::SplitComplementary:
         {
-            Hsl otherColor = paletteDisplayColor(m_anchor);
+            Hsl otherColor = paletteDisplayColor(m_anchorHue);
             otherColor.offsetHue(5.0f / 12.0f);
             m_colors.emplace_back(otherColor);
             otherColor.offsetHue(2.0f / 12.0f);
@@ -329,7 +331,7 @@ namespace ClaFi
         case ColorHarmonyKind::Count:
             break;
         }
-        fillPigmentColors();
+        rebuildPigmentColors();
     }
 
     void ColorHarmony::addMap(const PaletteMap& value)
@@ -358,12 +360,12 @@ namespace ClaFi
     {
         switch (index)
         {
-        case noHue: return m_gray;
+        case k_noHueIndex: return m_noHueColor;
         default: return m_colors[index];
         }
     }
 
-    void ColorHarmony::fillPigmentColors()
+    void ColorHarmony::rebuildPigmentColors()
     {
         const float gridStep = hueFromDegree(k_pigmentGridDegrees);
 
@@ -373,9 +375,9 @@ namespace ClaFi
         m_pigmentColors.clear();
         for (const int referenceDegree : k_pigmentReferenceDegrees)
         {
-            const float referenceOffset = hueOffset(hueFromDegree(referenceDegree), m_anchor);
+            const float referenceOffset = hueOffset(hueFromDegree(referenceDegree), m_anchorHue);
             const float gridSteps = std::round(referenceOffset / gridStep);
-            const float hue = wrappedHue(m_anchor + gridSteps * gridStep);
+            const float hue = wrappedHue(m_anchorHue + gridSteps * gridStep);
             m_pigmentColors.emplace_back(paletteDisplayColor(hue));
         }
     }
@@ -390,18 +392,18 @@ namespace ClaFi
             m_harmonies[static_cast<std::size_t>(kind)] = std::make_unique<ColorHarmony>(m_anchorHue, kind);
     }
 
-    void ColorHarmonySelector::anchorChanged()
+    void ColorHarmonySelector::refreshHarmonies()
     {
         for (ColorHarmonyKind kind = ColorHarmonyKind::First; kind != ColorHarmonyKind::Count; ++reinterpret_cast<std::size_t&>(kind))
-            m_harmonies[static_cast<std::size_t>(kind)]->anchorChanged();
+            m_harmonies[static_cast<std::size_t>(kind)]->rebuildFromAnchorHue();
     }
 
-    std::size_t ColorHarmonySelector::count()
+    std::size_t ColorHarmonySelector::harmonyCount()
     {
         return m_harmonies.size();
     }
 
-    ColorHarmony& ColorHarmonySelector::harmony(std::size_t index)
+    ColorHarmony& ColorHarmonySelector::harmonyAt(std::size_t index)
     {
         return *m_harmonies[index];
     }

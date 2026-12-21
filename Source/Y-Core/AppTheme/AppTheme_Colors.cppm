@@ -675,7 +675,7 @@ namespace ClaFi
             if (m_anchor != anchorHue)
             {
                 m_anchor = anchorHue;
-                m_harmony->anchorChanged();
+                m_harmony->rebuildFromAnchorHue();
             }
             return *m_harmony;
         }

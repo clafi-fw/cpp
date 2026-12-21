@@ -101,7 +101,7 @@ namespace Themes_App
 
     void ThemePage::restoreViewState()
     {
-        const ScopedPushPop<bool> restoring{ m_restoring, true };
+        const ScopedPushPop<bool> restoring{ m_restoringTheme, true };
         Base::restoreViewState();
         // Application wide, so they are read from the root section rather than from the tab's.
         CodeOptions::restore(settings().appConfig());
@@ -149,36 +149,36 @@ namespace Themes_App
 
     void ThemePage::anchorHueChanged(const EditPhase phase)
     {
-        m_harmonySelector.anchorChanged();
+        m_harmonySelector.refreshHarmonies();
         m_harmonyStack.invalidate();
-        writeOtherPigments();
-        mapHuesToColors();
+        updatePigmentSwatches();
+        applySelectedPaletteMap();
 
-        edited(phase, m_anchorHueStep);
+        edited(phase, m_anchorHueStepName);
     }
 
-    const ColorHarmonyItem* ThemePage::selectedHarmony() const
+    const ColorHarmonyItem* ThemePage::selectedHarmonyItem() const
     {
         return static_cast<const ColorHarmonyItem*>(m_harmonyStack.currentItem());
     }
 
     Text ThemePage::harmonyCaption() const
     {
-        Text caption{ k_labelPush, L"Harmony:", m_labelsMargin, k_labelPop };
-        const ColorHarmonyItem* item = selectedHarmony();
+        Text caption{ k_labelPush, L"Harmony:", m_paletteLabelTabStop, k_labelPop };
+        const ColorHarmonyItem* item = selectedHarmonyItem();
         caption << L" " << (item ? item->harmony().name() : L"Not selected");
         return caption;
     }
 
     void ThemePage::harmonyChanged()
     {
-        const ColorHarmonyItem* item = selectedHarmony();
+        const ColorHarmonyItem* item = selectedHarmonyItem();
         editColors().harmonyKind = item ? item->harmony().kind() : k_defaultHarmonyKind;
         m_harmonyPanel.setDisplayText(harmonyCaption(), TextRefresh::Paint);
-        writeOtherPigments();
-        mapHuesToColors();
+        updatePigmentSwatches();
+        applySelectedPaletteMap();
 
-        const ColorHarmony& harmony = m_harmonySelector.harmony(
+        const ColorHarmony& harmony = m_harmonySelector.harmonyAt(
             static_cast<std::size_t>(editColors().harmonyKind));
         Text stepName{};
         stepName << ColoredText{ InkWell::accentInk(), L"Harmony" } << L" change to ";
@@ -188,13 +188,14 @@ namespace Themes_App
 
     void ThemePage::paletteMapChanged()
     {
-        mapHuesToColors();
-        edited(EditPhase::Settled, m_paletteMapStep);
+        applySelectedPaletteMap();
+        edited(EditPhase::Settled, m_paletteMapStepName);
     }
 
-    void ThemePage::mapHuesToColors()
+    void ThemePage::applySelectedPaletteMap()
     {
-        ColorHarmony& harmony = m_harmonySelector.harmony(static_cast<std::size_t>(editColors().harmonyKind));
+        ColorHarmony& harmony = m_harmonySelector.harmonyAt(
+            static_cast<std::size_t>(editColors().harmonyKind));
         PaletteMap& map = *harmony.selectedMap();
         for (std::size_t i = 0; i != 3; ++i)
             editColors().paletteHues[i] = harmony.color(map[i]).hue();
@@ -202,13 +203,14 @@ namespace Themes_App
         updateSamples();
     }
 
-    void ThemePage::writeOtherPigments()
+    void ThemePage::updatePigmentSwatches()
     {
         // The selector holds every harmony built against the current anchor, so the one the theme
         // names answers for itself. Which map is selected does not reach these hues: a map orders
         // the colors a palette takes, and a pigment is not one of them.
-        const ColorHarmony& harmony = m_harmonySelector.harmony(static_cast<std::size_t>(editColors().harmonyKind));
-        Text words{ k_labelPush, L"Other pigments:", m_labelsMargin, k_labelPop };
+        const ColorHarmony& harmony = m_harmonySelector.harmonyAt(
+            static_cast<std::size_t>(editColors().harmonyKind));
+        Text words{ k_labelPush, L"Other pigments:", m_paletteLabelTabStop, k_labelPop };
         for (const PaletteColor& color : harmony.pigmentColors())
             writeColorDot(words, color.rgb());
         m_otherPigmentsLabel.setDisplayText(std::move(words), TextRefresh::Paint);
@@ -320,26 +322,21 @@ namespace Themes_App
         editColors().darkModeFloor = m_darkModeFloorSlider.position();
         // Every swatch and every ramp that stands on a surface moves with the floor.
         updateSamples();
-        edited(phase, m_floorStep);
+        edited(phase, m_darkModeFloorStepName);
     }
 
-    // Called with m_restoring held: the handlers this goes through end in edited, and none of
-    // what they store or record is an edit.
+    // m_restoringTheme keeps the control updates out of the undo history.
     void ThemePage::showEditTheme()
     {
         // Restoring a theme should not trigger a slider change or a tooltip.
         m_anchorHueSlider.syncFromChannel();
         m_darkModeFloorSlider.setPosition(editColors().darkModeFloor, false);
 
-        // **The anchor first, then the map, then the palette.** Each step below is what the next
-        // one reads, so the order is the whole of it and anchorHueChanged() cannot stand in for the
-        // pair: it derives the palette, which is the last step, not the first.
-        //
-        // The anchor decides every color a harmony is built from - ColorHarmony::anchorChanged
-        // fills m_colors out of it - and the search below matches on those colors.
-        m_harmonySelector.anchorChanged();
+        // Match the saved palette against the colors for the restored anchor hue.
+        // Select a map only if its hues match the saved palette.
+        m_harmonySelector.refreshHarmonies();
         m_harmonyStack.invalidate();
-        writeOtherPigments();
+        updatePigmentSwatches();
 
         for (ColorHarmonyItem& item : m_harmonyStack.controlsAs<ColorHarmonyItem>())
         {
@@ -358,20 +355,11 @@ namespace Themes_App
             }
         }
 
-        // **The palette is what the theme states**, so nothing derives it here. mapHuesToColors
-        // fills the hues in from the selected map, and at restore that is one of two things: the
-        // map the search above just matched, in which case it writes back the hues it was given, or
-        // the harmony's first map where nothing matched, in which case it writes a palette nobody
-        // chose over the one the file states. Never useful, and half the time a silent edit.
+        // Keep the saved hues. If no map matches, applySelectedPaletteMap() would
+        // overwrite them with the hues of the currently selected map.
         //
-        // What is wanted from it here is the invalidation at its end.
-        //
-        // TODO: a theme whose hues match no map of its harmony leaves the map selector standing on
-        // one that does not describe them - which is every stock theme, the defaults included:
-        // Monochromatic carries the single map {0,0,0} against defaults of 210/210/260, and the
-        // built-in Dark and Light state 207 against an anchor of 210. Should the selector show no
-        // map at all in that case, or should the theme carry the map it was built from rather than
-        // the hues that came out of it?
+        // TODO: Decide what the selector should show when no map matches. The default
+        // theme uses 210/210/260, but its monochromatic harmony has only one hue.
         updateSamples();
         bindPigmentEditors();
         m_design.page.rebuildRules();
@@ -385,13 +373,9 @@ namespace Themes_App
 
     void ThemePage::edited(const EditPhase phase, const Text& stepName, const RuleSelection& at)
     {
-        // **A restore is not an edit.** showEditTheme brings the controls up by calling the same
-        // handlers a user edit calls, and mapHuesToColors along the way fills the palette hues in
-        // from the harmony rather than reading them. Stored, that normalization would stand in the
-        // view state as a change nobody made, and the page would read as edited the moment it was
-        // opened - which is exactly what a theme whose file does not carry those hues yet does.
-        // Recorded, it would stand in the history as a step the user never took.
-        if (m_restoring)
+        // Restoring controls can trigger edit handlers. Skip the document and history
+        // updates until the restore is complete.
+        if (m_restoringTheme)
             return;
 
         updateDocumentTheme();
@@ -427,7 +411,7 @@ namespace Themes_App
     void ThemePage::showHistoryState(const ThemeHistory::Landing& landing)
     {
         {
-            const ScopedPushPop<bool> restoring{ m_restoring, true };
+            const ScopedPushPop<bool> restoring{ m_restoringTheme, true };
             m_editTheme = *landing.state;
             showEditTheme();
         }
@@ -465,7 +449,7 @@ namespace Themes_App
     void ThemePage::designSelectionChanged()
     {
         showPreview(m_design.page.previewForCurrentEntry());
-        if (m_showingAnchor || !visible())
+        if (m_selectingPageByAnchor || !visible())
         {
             return;
         }
@@ -479,7 +463,7 @@ namespace Themes_App
 
     void ThemePage::showAnchor(const Browser::ShowAnchorEvent& event)
     {
-        const ScopedPushPop<bool> showing{ m_showingAnchor, true };
+        const ScopedPushPop<bool> showing{ m_selectingPageByAnchor, true };
         m_design.page.selectPageByAnchor(event.url.fragment());
     }
 

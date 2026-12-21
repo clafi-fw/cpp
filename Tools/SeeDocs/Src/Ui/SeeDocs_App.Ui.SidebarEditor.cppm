@@ -65,7 +65,7 @@ namespace SeeDocs_App::Ui
         using Rows = std::vector<Row>;
     private:
         // Adds the project's own node to the tree: its mark, its name, and the carry for its rows.
-        [[nodiscard]] TreeNode& addRoot(std::wstring_view projectName);
+        [[nodiscard]] TreeNode& addProjectRoot(std::wstring_view projectName);
         // Adds the kind set's caption and the set under it, set in from the caption.
         [[nodiscard]] StackPanel& addKindRadioGroup();
         void bindDeleteAction(Control&);
@@ -74,22 +74,22 @@ namespace SeeDocs_App::Ui
         void addSubgroupOption();   // under the kinds, for an All the APIs item
         // Makes the rows under the node for the items, each knowing where it stands.
         void buildRows(const SidebarItems&, TreeNode& holder, const IndexPath& under);
-        void tagRows();   // every row's controls take the row, once the rows stand
+        void attachRowTags();   // after all row addresses are stable
         void rebuildRows();   // over the items as they now read, the selection kept
         // The row the control stands for - a node, its header, or an item's row; null for the
         // project's own node, or none.
-        [[nodiscard]] static const Row* rowOf(const Control*);
+        [[nodiscard]] static const Row* rowFromControlTag(const Control*);
         [[nodiscard]] const Row* selectedRow() const;
-        [[nodiscard]] const Row* rowAt(const IndexPath&) const;
+        [[nodiscard]] const Row* findRowByPath(const IndexPath&) const;
         [[nodiscard]] const SidebarItem* selectedItem() const;
         void addItem(SidebarKind);   // under the selected category, else after the selected item
-        void deleteSelected(Control* presenter);
+        void deleteSelectedItem(Control* presenter);
         // Whether the selected item may be of the kind.
         [[nodiscard]] bool canChangeKindTo(SidebarKind) const;
-        void setKind(SidebarKind);
-        void setSubgroup(bool);
-        // Takes the name typed for the item, or refuses it with the reason.
-        void acceptName(const IndexPath&, AcceptEditEvent&);
+        void setSelectedItemKind(SidebarKind);
+        void setSelectedItemSubgroup(bool);
+        // Reject an invalid name and show the reason in the editor.
+        void acceptItemRename(const IndexPath&, AcceptEditEvent&);
         // The items under one node were carried into another order.
         void applySidebarRowOrder(const IndexPath& parentPath, StackPanel& rows);
         // Sends the edited items to the owner and schedules a rebuild if requested.
@@ -105,10 +105,10 @@ namespace SeeDocs_App::Ui
         static constexpr std::wstring_view k_kindCaption = L"Kind";
         static constexpr std::wstring_view k_subgroupCaption = L"In a subgroup";
 
-        const SidebarItems& m_items;   // the project's, read whenever the rows are built
+        const SidebarItems& m_sidebarItems;   // the project's, read whenever the rows are built
         Rows m_rows{};
         std::optional<IndexPath> m_pendingSelectionPath{};
-        bool m_renameAfterRebuild{ false };
+        bool m_renameNewItemAfterRebuild{ false };
         UiTimer m_rebuildTimer{};
         ScrollBox& m_treeScrollBox{ createLeftBar<ScrollBox>(
             PreferredSize{ k_treeWidth, 0.0f },
@@ -138,8 +138,8 @@ namespace SeeDocs_App::Ui
             Padding{ 0.0f },
             std::forward<Args>(args)...
         },
-        m_items{ items },
-        m_projectRoot{ addRoot(projectName) }
+        m_sidebarItems{ items },
+        m_projectRoot{ addProjectRoot(projectName) }
     {
         bindDeleteAction(m_tree);
         buildKindControls();
