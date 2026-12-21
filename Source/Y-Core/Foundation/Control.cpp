@@ -1035,7 +1035,7 @@ namespace ClaFi
         return MultiSelectionState::NotApplicable;
     }
 
-    void Control::animatedClick(FormBase& form, const InputStamp stamp)
+    void Control::clickFromKeyboard(FormBase& form, const InputStamp stamp)
     {
         if (!canClick())
             return;
@@ -1043,21 +1043,21 @@ namespace ClaFi
         doClick(event);
     }
 
-    bool Control::mayDropPopup(const ClickEventBase& click)
+    bool Control::canOpenPopup(const ClickEventBase& click)
     {
-        return mayDropPopup(click, false);
+        return canOpenPopup(click, false);
     }
 
-    bool Control::mayDropPopupImplicitly(const ClickEventBase& click)
+    bool Control::canOpenPopupImplicitly(const ClickEventBase& click)
     {
-        return mayDropPopup(click, true);
+        return canOpenPopup(click, true);
     }
 
-    bool Control::mayDropPopup(const ClickEventBase& click, const bool implicit)
+    bool Control::canOpenPopup(const ClickEventBase& click, const bool implicit)
     {
-        DropPopupEvent event{ *this, click.form, click.stamp };
+        PopupOpeningEvent event{ *this, click.form, click.stamp };
         event.implicit = implicit;
-        nestedControlDroppingPopup(event);
+        nestedControlOpeningPopup(event);
         return !event.propagationStopped();
     }
 
@@ -1161,9 +1161,9 @@ namespace ClaFi
         return false;
     }
 
-    bool Control::isDroppedDown() const
+    bool Control::isActivePopupTarget() const
     {
-        return m_parent && m_parent->isChildDroppedDown(*this);
+        return m_parent && m_parent->isChildPopupTarget(*this);
     }
 
     // Not gated on an overlay entry naming this control. The two are independent: the parent says
@@ -1642,7 +1642,7 @@ namespace ClaFi
         m_parent->scrollChildIntoView(control, controlRect);
     }
 
-    bool Control::isChildDroppedDown(const Control& control) const
+    bool Control::isChildPopupTarget(const Control& control) const
     {
         FormBase* activePopup = form().activePopup();
         return activePopup && activePopup->popupTarget() == &control;
@@ -1739,10 +1739,10 @@ namespace ClaFi
             Input::setFocusHolder(*event.control);
     }
 
-    void Control::nestedControlDroppingPopup(DropPopupEvent& event)
+    void Control::nestedControlOpeningPopup(PopupOpeningEvent& event)
     {
         if (Control* parent = this->parent())
-            parent->nestedControlDroppingPopup(event);
+            parent->nestedControlOpeningPopup(event);
     }
 
     void Control::nestedControlHovered(Control* hovered)
@@ -2628,7 +2628,7 @@ namespace ClaFi
         // **The path goes on from what that control answers for**, its focusDelegate: a row whose
         // cell holds the open list is still the row the keys are about, and its cell keeps the
         // ring. Focused alone - the selected look is the opened-on control's own.
-        const bool popupOpen = isDroppedDown();
+        const bool popupOpen = isActivePopupTarget();
         const bool focused = interactive && isFocused();
         // A focus scope wears the ring as a fallback: while the focus path starts at it, or comes
         // into it from a popup opened on it, with no item of its own below it on the path.

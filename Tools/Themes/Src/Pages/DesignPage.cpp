@@ -192,7 +192,7 @@ namespace Themes_App
         found->row->reveal(m_tree);
         if (m_tree.currentItem() != found->row)
             m_tree.setCurrentItem(found->row);
-        showPickedPage();
+        showCurrentEntryPage();
     }
 
     void DesignPage::showPlace(const DesignPlace& place)
@@ -537,7 +537,7 @@ namespace Themes_App
         return row ? &*entry : nullptr;
     }
 
-    void DesignPage::showPickedPage()
+    void DesignPage::showCurrentEntryPage()
     {
         if (const TreeEntry* entry = currentTreeEntry())
             m_pages.setCurrentItem(entry->page);

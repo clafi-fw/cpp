@@ -262,7 +262,7 @@ namespace MillScene_App
         };
         const auto resumeScene = [this] {
             m_lastSceneParams = {};
-            m_prevRun = Diagnostic::Clock::now();
+            m_lastCycleUpdate = Diagnostic::Clock::now();
             m_benchmark.reset();
             m_paintTimer.start();
             form().invalidate();

@@ -49,7 +49,7 @@ namespace ClaFi::Controls::Grids
         void nestedMouseMove(const MouseMoveEvent&) override;
         void nestedControlFocusing(FocusEvent&) override;
         // Refuses a popup on a press that picks a cell or changes the selection.
-        void nestedControlDroppingPopup(DropPopupEvent&) override;
+        void nestedControlOpeningPopup(PopupOpeningEvent&) override;
         // The row holds the focus for its cells' controls and hands them the keys the grid leaves.
         void nestedKeyDown(KeyDownEvent&) override;
         void charPress(CharPressEvent&) override;
@@ -59,7 +59,7 @@ namespace ClaFi::Controls::Grids
         // The control in the selected cell, while it stands in this row and takes input.
         [[nodiscard]] Control* selectedCellControl();
         // Whether the press refuses the popup the event asks about.
-        [[nodiscard]] bool refusesPopup(const DropPopupEvent&) const;
+        [[nodiscard]] bool refusesPopup(const PopupOpeningEvent&) const;
     private:
         ControlMap m_controlMap{};
         ControlCollection m_controls{};

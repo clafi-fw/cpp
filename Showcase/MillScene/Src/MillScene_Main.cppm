@@ -226,12 +226,12 @@ namespace MillScene_App
         // button it left as well as the one it took, and the stack is what the preview returns to.
         SingleSelectionStackView* m_pageScenePicker{};
         SingleSelectionStackView* m_menuScenePicker{}; // the one in the scene's context menu, while it is up
-        MenuGroupItem* m_sceneOptionsLine{};
+        MenuGroupItem* m_sceneOptionsItem{};
         std::optional<std::size_t> m_optionsMenuSceneIndex{};
         // The chart draws the benchmark above; it wears the scene's own colors, which is why it
         // is held rather than added and forgotten.
         // When the readings last went to stderr. See traceMetrics.
-        Diagnostic::TimePoint m_prevTrace{ Diagnostic::Clock::now() };
+        Diagnostic::TimePoint m_lastMetricsTrace{ Diagnostic::Clock::now() };
 
         Diagnostic::FpsBenchmark m_benchmark{};
 
@@ -250,7 +250,7 @@ namespace MillScene_App
         float m_sceneFadeProgress{ 1.0f };
         // When the shown scene began to fade in; empty once it covers the frame.
         std::optional<Diagnostic::TimePoint> m_sceneFadeStart{};
-        Diagnostic::TimePoint m_prevRun{Diagnostic::Clock::now() };
+        Diagnostic::TimePoint m_lastCycleUpdate{ Diagnostic::Clock::now() };
 
         AppButton& m_appButton{ m_titleBar.createLeftBar<AppButton>(
             VerticalAlign::Center,
@@ -410,7 +410,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
         m_displayedSceneIndex = m_requestedSceneIndex;
         PathArt::Scene& incoming = sceneAt(m_displayedSceneIndex);
         m_sceneTime = incoming.offersPlaybackResume() ? incoming.timeAt(incoming.playbackSeconds()) : m_loopTime;
-        m_prevRun = Diagnostic::Clock::now();
+        m_lastCycleUpdate = Diagnostic::Clock::now();
         buildCanvasChoices();
         applySceneColors();
     }
@@ -720,13 +720,13 @@ void MillSceneForm::advanceCycleTime()
     const seconds cycleDuration = sceneAt(m_displayedSceneIndex).cycleDuration();
 
     const Diagnostic::TimePoint newRun = Diagnostic::Clock::now();
-    const Diagnostic::Clock::duration sincePreviousRun = newRun - m_prevRun;
-    m_prevRun = newRun;
+    const Diagnostic::Clock::duration sincePreviousRun = newRun - m_lastCycleUpdate;
+    m_lastCycleUpdate = newRun;
     // The step is a ratio of the time a full cycle of the scene takes.
-    const float timeSincePreviousEvent = static_cast<float>(sincePreviousRun.count())
+    const float elapsedCycles = static_cast<float>(sincePreviousRun.count())
         / duration_cast<Diagnostic::Clock::duration>(cycleDuration).count();
 
-    m_sceneTime.advanceCycles(timeSincePreviousEvent);
+    m_sceneTime.advanceCycles(elapsedCycles);
 }
 
 PathArt::Scene& MillSceneForm::sceneAt(const std::size_t index)
@@ -762,9 +762,9 @@ void MillSceneForm::pickScene(const std::size_t index)
             picker->syncCurrentItemToSelection(ScrollIntoView::Yes);
         }
     }
-    if (previousSceneIndex != index && m_sceneOptionsLine)
+    if (previousSceneIndex != index && m_sceneOptionsItem)
     {
-        m_sceneOptionsLine->invalidateState(AnimationMode::Off);
+        m_sceneOptionsItem->invalidateState(AnimationMode::Off);
     }
 }
 
@@ -969,10 +969,10 @@ void MillSceneForm::traceMetrics()
 
     using namespace std::chrono;
     const Diagnostic::TimePoint now = Diagnostic::Clock::now();
-    if (now - m_prevTrace < seconds{ 1 })
+    if (now - m_lastMetricsTrace < seconds{ 1 })
         return;
 
-    m_prevTrace = now;
+    m_lastMetricsTrace = now;
     const WindowReadings readings = windowReadings();
     std::fprintf(stderr,
         "[fps] %.0fx%.0f  draw %6.2f ms (%5.1f fps)  frame %6.2f ms (%5.1f fps)  cpu %5.1f%%\n",
@@ -1155,7 +1155,7 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             sceneAt(m_selectedSceneIndex).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
-    const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsLine, &sceneOptions };
+    const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsItem, &sceneOptions };
     if (GraphicsSettings::available(appContext()))
     {
         menu.addGroup([](Menu& list) {

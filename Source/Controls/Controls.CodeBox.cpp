@@ -684,8 +684,7 @@ namespace ClaFi::Controls
 
     bool CodeBox::completionShown() const
     {
-        // The window's own state rather than isDroppedDown, which any popup on the box answers -
-        // the context menu among them.
+        // isActivePopupTarget() also returns true for the context menu.
         return m_completionList.has_value() && m_completionList->shown();
     }
 

@@ -22,9 +22,9 @@ cell of the focused row gives `ActivateCell` if the row is selected or outside m
 Other presses give `SelectCell`.
 
 At this point `Input::focusDelegate()` still identifies the control that had focus before the
-press. `RowContainer::nestedControlDroppingPopup` uses the recorded press and
-`DropPopupEvent::implicit` to decide whether to open the popup. See
-Control-Foundation#droppopupevent.
+press. `RowContainer::nestedControlOpeningPopup` uses the recorded press and
+`PopupOpeningEvent::implicit` to decide whether to open the popup. See
+Control-Foundation#popupopeningevent.
 
 A click from the keyboard is never refused a popup: `pressOn` reads the device at the click, and a
 key reaches a cell's control only through the selected cell. A double click on a cell that was not

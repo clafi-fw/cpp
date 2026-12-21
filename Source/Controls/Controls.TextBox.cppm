@@ -322,7 +322,7 @@ namespace ClaFi::Controls
         [[nodiscard]] EditSelection currentEditSelection() const;
         // Puts the caret where an undone or redone step left it.
         void applySelection(const EditSelection&);
-        void finishHistoryWalk(const std::optional<EditSelection>&, TextStamp before);
+        void finishUndoRedo(const std::optional<EditSelection>&, TextStamp before);
         void notifyCaretAndSelection();
         // Asks every presenter of the edit actions again: an edit, a caret move and the focus
         // arriving or leaving each move what the box answers, and both tails end in it.

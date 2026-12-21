@@ -333,7 +333,7 @@ Control::focusAnchor": "focusAnchor is a redundant entity, isFocused should answ
 and popup stack be on a focus path". focusAnchor answered, per form, the opener's delegate while
 the form held an active popup; visualState read it, and isFocused answered the delegate's own chain
 only - so the opener read focused and was told it had lost the focus, and WithEditMode and
-visualState each added isDroppedDown to make up for it.
+visualState each added isActivePopupTarget to make up for it.
 
 Decided with Oj: the focus path runs from the delegate up, and at the root of a popup its opener
 holds as active popup, on at the popup target's focusDelegate. isFocused answers whether a control

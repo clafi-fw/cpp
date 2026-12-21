@@ -130,15 +130,15 @@ namespace SeeDocs_App::Ui
         m_asker{ browser.appButton() }
     {
         m_startTimer.onTick([this](TimerEvent&) {
-            openFolder(std::exchange(m_statedToMake, {}));
+            openFolder(std::exchange(m_pendingStartupFolder, {}));
         });
         m_closeTimer.onTick([this](TimerEvent&) {
-            if (OpenProject* closing = std::exchange(m_closing, nullptr))
+            if (OpenProject* closing = std::exchange(m_projectToClose, nullptr))
                 close(*closing);
         });
         m_openTimer.onTick([this](TimerEvent&) {
             const std::optional<std::filesystem::path> folder =
-                std::exchange(m_opening, std::nullopt);
+                std::exchange(m_pendingOpenFolder, std::nullopt);
             if (!folder)
                 return;
             if (folder->empty())
@@ -146,14 +146,14 @@ namespace SeeDocs_App::Ui
             else
                 openFolder(*folder, m_pendingOpenAction);
         });
-        m_madeTimer.onTick([this](TimerEvent&) {
-            std::optional<Project> made = std::exchange(m_made, std::nullopt);
+        m_openCreatedProjectTimer.onTick([this](TimerEvent&) {
+            std::optional<Project> made = std::exchange(m_pendingCreatedProject, std::nullopt);
             if (made)
                 openProject(std::move(*made), ProjectOpenAction::OptionsInNewTab);
         });
         // The window title names the project the tab shown stands in.
         m_projectShown = m_browser.onProjectShown([this](ProjectShownEvent& event) {
-            m_shown = event.project;
+            m_currentProject = event.project;
             writeTitle();
         });
         m_closeAsked = m_browser.onCloseProject([this](CloseProjectEvent& event) {
@@ -178,7 +178,7 @@ namespace SeeDocs_App::Ui
             setSidebar(event.project, std::move(event.items), event.renamedItem);
         });
         m_writeFailed = m_writer.onWriteFailed([this](WriteFailedEvent& event) {
-            noteUnwritten(event.failure);
+            reportDatabaseWriteFailure(event.failure);
         });
     }
 
@@ -219,7 +219,7 @@ namespace SeeDocs_App::Ui
             std::optional<Project> project = readProject(folder);
             if (!project)
             {
-                m_statedToMake = folder;
+                m_pendingStartupFolder = folder;
                 m_startTimer.post();
             }
             else if (!openFor(project->folder))
@@ -263,7 +263,7 @@ namespace SeeDocs_App::Ui
         }
         if (!project)
         {
-            if (confirmMaking(folder))
+            if (confirmProjectCreation(folder))
                 createNew(folder);
             return false;
         }
@@ -275,8 +275,8 @@ namespace SeeDocs_App::Ui
     void Workspace::browse()
     {
         std::filesystem::path start;
-        if (m_shown)
-            start = m_shown->project.folder;
+        if (m_currentProject)
+            start = m_currentProject->project.folder;
         else
             start = std::filesystem::path{ Platform::documentsPath() };
 
@@ -294,18 +294,18 @@ namespace SeeDocs_App::Ui
     // project is stored is kept whichever way the dialog closes.
     void Workspace::createNew(const std::filesystem::path& source, const InputStamp stamp)
     {
-        if (m_newProject && m_newProject->visible() && source.empty())
+        if (m_newProjectDialog && m_newProjectDialog->visible() && source.empty())
         {
-            m_newProject->showOrActivate(stamp);
+            m_newProjectDialog->showOrActivate(stamp);
             return;
         }
-        if (m_newProject && m_newProject->visible())
-            m_newProject->close();
+        if (m_newProjectDialog && m_newProjectDialog->visible())
+            m_newProjectDialog->close();
 
         const std::wstring name = source.empty()
             ? std::wstring{}
             : cleanFolder(source).filename().wstring();
-        m_newProject = std::make_unique<NewProjectDialog>(
+        m_newProjectDialog = std::make_unique<NewProjectDialog>(
             m_form,
             storedLocation(),
             name,
@@ -314,12 +314,12 @@ namespace SeeDocs_App::Ui
                 std::optional<Project> made = createProject(folder, stated, source, error);
                 if (!made)
                     return operationError(L"Could not create the project.", error);
-                m_made = std::move(made);
-                m_madeTimer.post();
+                m_pendingCreatedProject = std::move(made);
+                m_openCreatedProjectTimer.post();
                 return std::wstring{};
             }
         );
-        NewProjectDialog& dialog = *m_newProject;
+        NewProjectDialog& dialog = *m_newProjectDialog;
         dialog.onClose([this, &dialog](FormCloseEvent&) {
             storeLocation(dialog.location());
         });
@@ -495,7 +495,7 @@ namespace SeeDocs_App::Ui
 
     void Workspace::closeLater(OpenProject& open)
     {
-        m_closing = &open;
+        m_projectToClose = &open;
         m_closeTimer.post();
     }
 
@@ -566,12 +566,12 @@ namespace SeeDocs_App::Ui
     void Workspace::openLater(const std::filesystem::path& folder,
         const ProjectOpenAction openAction)
     {
-        m_opening = folder;
+        m_pendingOpenFolder = folder;
         m_pendingOpenAction = openAction;
         m_openTimer.post();
     }
 
-    bool Workspace::confirmMaking(const std::filesystem::path& folder)
+    bool Workspace::confirmProjectCreation(const std::filesystem::path& folder)
     {
         Text message;
         message << L"No project is stored in this folder:";
@@ -667,7 +667,7 @@ namespace SeeDocs_App::Ui
     }
 
     // A cache that could not be written costs the next scan its speed, and says nothing.
-    void Workspace::noteUnwritten(const WriteFailure& failure)
+    void Workspace::reportDatabaseWriteFailure(const WriteFailure& failure)
     {
         const std::filesystem::path& file = failure.file;
         const Projects::iterator found = std::ranges::find_if(m_projects,
@@ -769,8 +769,8 @@ namespace SeeDocs_App::Ui
     void Workspace::writeTitle()
     {
         std::wstring title;
-        if (m_shown)
-            title.append(m_shown->project.name).append(k_titleSeparator);
+        if (m_currentProject)
+            title.append(m_currentProject->project.name).append(k_titleSeparator);
         title.append(m_application.name().plainText());
         m_form.setWindowTitle(title);
     }

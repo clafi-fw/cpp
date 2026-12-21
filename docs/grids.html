@@ -1140,9 +1140,9 @@ query returns false, the control does not handle the click, and the click is pas
 which selects the cell.</p>
 
 <table>
-<tr><th>Question</th><th>Dropping the popup is</th><th>On the click that selects the cell</th></tr>
-<tr><td><code>mayDropPopupImplicitly</code></td><td>A meaning assigned to a click on the control, such as the list a combo box opens from its main area or an editor over a caption</td><td>Refused</td></tr>
-<tr><td><code>mayDropPopup</code></td><td>The only function of the part that was clicked, such as a dropdown arrow</td><td>Allowed</td></tr>
+<tr><th>Query</th><th>When to call it</th><th>On the click that selects the cell</th></tr>
+<tr><td><code>canOpenPopupImplicitly</code></td><td>A click on the control can open a popup, such as a combo box list or a caption editor</td><td>Refused</td></tr>
+<tr><td><code>canOpenPopup</code></td><td>The clicked part only opens a popup, as a dropdown arrow does</td><td>Allowed</td></tr>
 </table>
 
 <p>Both queries return false for Ctrl+click and Shift+click in a <code>SelectionMode::Multi</code>
@@ -1151,7 +1151,7 @@ query:</p>
 
 <pre><code><span class="kw">void</span> <span class="tp">SwatchControl</span>::<span class="fn">nestedClick</span>(<span class="tp">ClickEvent</span>&amp; event)
 {
-    <span class="kw">if</span> (!<span class="fn">mayDropPopupImplicitly</span>(event))
+    <span class="kw">if</span> (!<span class="fn">canOpenPopupImplicitly</span>(event))
         <span class="kw">return</span>;
     event.<span class="fn">stopPropagation</span>();
     <span class="fn">openSwatchPopup</span>();
@@ -1159,9 +1159,9 @@ query:</p>
 
 <div class="info">
 A control built on <code>DropdownControlBase</code> or <code>WithInPlaceEdit</code> already
-performs this query. Both functions traverse <code>nestedControlDroppingPopup</code> from the
+performs this query. Both functions traverse <code>nestedControlOpeningPopup</code> from the
 control up to the root, and the row containing the cell handles the query for the control,
-reading <code>DropPopupEvent::implicit</code> to distinguish them.
+reading <code>PopupOpeningEvent::implicit</code> to distinguish them.
 </div>
 
 <h3 id="r-suggestions">Suggestions for cell editors</h3>
@@ -1391,8 +1391,8 @@ constructed.</td>
 <li>Declare a format shared by every cell of a column as the column's
 <code>TextFormat</code>, not in each provider.</li>
 <li>Add an item's row inside the <code>NewItemEvent</code> handler, so the grid can select it.</li>
-<li>Call <code>mayDropPopupImplicitly</code> before a custom cell control opens a popup on
-a click, and call <code>mayDropPopup</code> from a part whose only function is that popup.</li>
+<li>Call <code>canOpenPopupImplicitly</code> before a custom cell control opens a popup on
+a click, and call <code>canOpenPopup</code> from a part whose only function is that popup.</li>
 <li>Set at least one sub-column in each group to the <code>Fill</code> width mode.</li>
 <li>Run a debug build after changing a blueprint.</li>
 </ul>

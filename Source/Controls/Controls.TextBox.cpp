@@ -110,7 +110,7 @@ namespace ClaFi::Controls
         if (m_readOnly == ReadOnly::Yes)
             return;
         const TextStamp before = text().stamp();
-        finishHistoryWalk(m_history.undo(text(), steps), before);
+        finishUndoRedo(m_history.undo(text(), steps), before);
     }
 
     void TextBox::redo(const std::size_t steps)
@@ -118,7 +118,7 @@ namespace ClaFi::Controls
         if (m_readOnly == ReadOnly::Yes)
             return;
         const TextStamp before = text().stamp();
-        finishHistoryWalk(m_history.redo(text(), steps), before);
+        finishUndoRedo(m_history.redo(text(), steps), before);
     }
 
     bool TextBox::goToAnchor(std::wstring_view name)
@@ -780,7 +780,7 @@ namespace ClaFi::Controls
             m_typingStyle };
     }
 
-    void TextBox::finishHistoryWalk(const std::optional<EditSelection>& selection,
+    void TextBox::finishUndoRedo(const std::optional<EditSelection>& selection,
         const TextStamp before)
     {
         if (!selection)
@@ -795,7 +795,7 @@ namespace ClaFi::Controls
             return;
         }
         m_pendingEdit.reset();
-        if (m_history.lastWalkReplacedText())
+        if (m_history.lastUndoRedoReplacedText())
             clearJumpHistory();
         textEdited();
     }

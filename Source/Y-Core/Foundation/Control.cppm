@@ -560,11 +560,11 @@ namespace ClaFi
         bool byMouse{ false };   // moved by a mouse press, whose place and gesture containers read
     };
 
-    // The control named is about to drop a popup from its click. See Control-Foundation
-    export struct DropPopupEvent : public ClickEventBase
+    // A click is about to open a popup on the control. See Control-Foundation
+    export struct PopupOpeningEvent : public ClickEventBase
     {
         using ClickEventBase::ClickEventBase;
-        bool implicit{ false };   // the click implies the drop rather than asking for it
+        bool implicit{ false };   // the click implies opening a popup
     };
 
     // TODO: should these three flags live on the event, as every other input result does?
@@ -893,13 +893,12 @@ namespace ClaFi
         // The nearest focus scope reports membership in its multi-selection. See Control-Foundation
         [[nodiscard]] MultiSelectionState multiSelectionState() const;
         //
-        // Runs the click a key asked for, which names that key rather than whatever the pointer
-        // last pressed on this form.
-        void animatedClick(FormBase&, InputStamp);
-        // False when the popup the click asks for is refused.
-        [[nodiscard]] bool mayDropPopup(const ClickEventBase&);
-        // False when an implicit drop is refused.
-        [[nodiscard]] bool mayDropPopupImplicitly(const ClickEventBase&);
+        // Dispatches a keyboard click if the control accepts clicks.
+        void clickFromKeyboard(FormBase&, InputStamp);
+        // Checks an explicit popup request. See Control-Foundation#control-canopenpopup
+        [[nodiscard]] bool canOpenPopup(const ClickEventBase&);
+        // Checks an implicit popup request. See Control-Foundation#control-canopenpopupimplicitly
+        [[nodiscard]] bool canOpenPopupImplicitly(const ClickEventBase&);
         // The control a popup opened from this one belongs to. See Control-Foundation#popup-owner
         [[nodiscard]] virtual Control& popupOwner() { return *this; }
         //
@@ -954,7 +953,7 @@ namespace ClaFi
         // The focus path passes through this control. See Control-Foundation#control-isfocused
         [[nodiscard]] bool isFocused() const;
         // The active popup was opened on this control.
-        [[nodiscard]] bool isDroppedDown() const;
+        [[nodiscard]] bool isActivePopupTarget() const;
         //
         [[nodiscard]] float left() const { return m_topLeft.x; }
         [[nodiscard]] float top()   const { return m_topLeft.y; }
@@ -1299,7 +1298,7 @@ namespace ClaFi
 
         virtual void scrollChildIntoView(Control&, FloatRect);
         // TODO: does this need to be virtual?
-        virtual bool isChildDroppedDown(const Control&) const;
+        virtual bool isChildPopupTarget(const Control&) const;
         // Whether a child fills this control's body slot. Only a host with a body slot answers
         // yes - see PanelBase. Asked through isHostedAsBody() above rather than read directly,
         // so the answer stays with the host that owns the slot.
@@ -1348,8 +1347,8 @@ namespace ClaFi
         // points it at itself - so the write at the end of the walk is what settles it. Acting on
         // the way through is expected: this is where a container brings its focused item in line.
         virtual void nestedControlFocusing(FocusEvent&);
-        // event.control is about to drop a popup from its click, and stopping the event refuses it.
-        virtual void nestedControlDroppingPopup(DropPopupEvent&);
+        // Stop propagation to prevent the click on event.control from opening a popup.
+        virtual void nestedControlOpeningPopup(PopupOpeningEvent&);
         // What the pointer is on has changed, and it is this control or something inside it. Told
         // to **every** ancestor of the new one, which is what tells this apart from
         // childHoverEnter: that pair rides the walk which invalidates state, and that walk stops at
@@ -1627,7 +1626,7 @@ namespace ClaFi
         bool raiseClick(OwnEvent&, void (Control::*own)(OwnEvent&),
             void (Control::*nested)(NestedEvent&));
         void doClick(ClickEvent&);
-        [[nodiscard]] bool mayDropPopup(const ClickEventBase&, bool implicit);
+        [[nodiscard]] bool canOpenPopup(const ClickEventBase&, bool implicit);
         // True when the press was spent - see FormBase::wnd_doubleClick.
         [[nodiscard]] bool doDoubleClick(DoubleClickEvent&);
         // True when the press was spent - see FormBase::wnd_tripleClick.

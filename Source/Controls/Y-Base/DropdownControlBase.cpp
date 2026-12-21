@@ -278,7 +278,7 @@ namespace ClaFi::Controls
     {
         if (openDropdownOnPrimaryClick() && canOpenDropdown())
         {
-            if (!mayDropPopupImplicitly(event))
+            if (!canOpenPopupImplicitly(event))
                 return;
             event.stopPropagation();
             runDropdown(*this);
@@ -291,7 +291,7 @@ namespace ClaFi::Controls
     // secondaryClicked(). The strip asks first, and a click it is refused goes on up.
     void DropdownControlBase::nestedClick(NestedClickEvent& event)
     {
-        if (pressedSecondary(&event.clickedControl) && !shownSecondaryPart()->mayDropPopup(event))
+        if (pressedSecondary(&event.clickedControl) && !shownSecondaryPart()->canOpenPopup(event))
             return;
         SplitButtonBase::nestedClick(event);
     }

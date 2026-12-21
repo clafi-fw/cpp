@@ -33,14 +33,14 @@ namespace ClaFi::Controls::Grids
 
     // RowContainer
 
-    void RowContainer::nestedControlDroppingPopup(DropPopupEvent& event)
+    void RowContainer::nestedControlOpeningPopup(PopupOpeningEvent& event)
     {
         if (refusesPopup(event))
         {
             event.stopPropagation();
             return;
         }
-        Row::nestedControlDroppingPopup(event);
+        Row::nestedControlOpeningPopup(event);
     }
 
     void RowContainer::nestedKeyDown(KeyDownEvent& event)
@@ -60,7 +60,7 @@ namespace ClaFi::Controls::Grids
         if (event.key == Keys::Return || event.key == Keys::Space)
         {
             event.handled = true;
-            control->animatedClick(form(), event.stamp);
+            control->clickFromKeyboard(form(), event.stamp);
             return;
         }
         Row::nestedKeyDown(event);
@@ -105,7 +105,7 @@ namespace ClaFi::Controls::Grids
 
     // A popup dropped implicitly waits for a press on the cell already selected. A part whose one
     // job is its popup, a dropdown strip, drops it from the press that picks its cell.
-    bool RowContainer::refusesPopup(const DropPopupEvent& event) const
+    bool RowContainer::refusesPopup(const PopupOpeningEvent& event) const
     {
         for (const auto& [column, index] : m_controlMap)
         {

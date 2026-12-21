@@ -1108,7 +1108,7 @@ namespace SeeDocs_App::Ui
         }
         if (target.searching && trimmed(m_searchBox.searchText()) != target.search)
             m_searchBox.setSearchText(target.search);
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     // A search's or a list's page stands for the folder it is of, and for the item or the home
@@ -2012,7 +2012,7 @@ namespace SeeDocs_App::Ui
             m_rebuildFootnote = std::move(show);
             m_rebuildTimer.post();
         }
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     // A footnote waiting to be shown is reached the way a click on its mark reaches it, once the
@@ -2465,7 +2465,7 @@ namespace SeeDocs_App::Ui
             showSearchSuggestions();
         else
             clearSearchSuggestions();
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     SurfacePage* SurfaceBrowser::surfacePage()
@@ -2486,11 +2486,11 @@ namespace SeeDocs_App::Ui
         page->view().pageMatches().step(target);
         if (fromPage)
             page->view().focusCurrentMatch();
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     // Project pages have no searchable content.
-    void SurfaceBrowser::updateMatchCount()
+    void SurfaceBrowser::updateMatchStatus()
     {
         const SurfacePage* page = surfacePage();
         m_searchBox.setMatchStatus(page ? &page->view().pageMatches() : nullptr);
@@ -2511,7 +2511,7 @@ namespace SeeDocs_App::Ui
         const std::optional<Url> opened = std::exchange(m_searchOpens, std::nullopt);
         if (opened == page.tab().url())
             page.view().pageMatches().stepFromControl(opening);
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     // **What was searched for takes the focus first**: the page's current match. A tab not

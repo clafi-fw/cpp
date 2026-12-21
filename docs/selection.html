@@ -659,7 +659,7 @@ dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<sp
             every control it is nested in: a text box keeps its caret under its own menu and under one that a tool
             button dropped, and a row whose cell holds an open list keeps its ring. A button that dropped a menu
             without taking the focus keeps none of them, and reports selected while the popup is up -
-            <code>isDroppedDown()</code>.</p>
+            <code>isActivePopupTarget()</code>.</p>
             <p><strong>A popup gives the focus back to the control that held it.</strong> When the popup closes,
             the focus goes to the control that held it when the popup opened, so a tool button pressed without
             taking the focus leaves the focus on the control the button acts on. If that control cannot take the
@@ -1113,7 +1113,7 @@ sceneList.<span class="fn">onItemPreview</span>([<span class="kw">this</span>](<
                 <tr><td><code>trySetFocus(scroll)</code></td><td>Returns whether the control took focus.
                     Pass <code>ScrollIntoView::Yes</code> to scroll on success. The default is <code>No</code>.</td></tr>
                 <tr><td><code>isFocused()</code>, <code>isHovered()</code>, <code>isPressed()</code></td><td>Whether the state is on this control or on something inside it - the focus through the popups up as well.</td></tr>
-                <tr><td><code>isDroppedDown()</code></td><td>Whether the open popup of this control's window was opened on it.</td></tr>
+                <tr><td><code>isActivePopupTarget()</code></td><td>Whether this control is the target of the window's active popup.</td></tr>
                 <tr><td><code>canTakeFocus()</code></td><td>Enabled, and <code>NavigationReach::Yes</code> or <code>MouseFocus::Self</code>.</td></tr>
                 <tr><td><code>takesFocusOnPress()</code></td><td>Enabled, and <code>MouseFocus::Self</code>.</td></tr>
                 <tr><td><code>isNavigationStop()</code></td><td>Enabled, and <code>NavigationReach::Yes</code>.</td></tr>

@@ -394,7 +394,7 @@ namespace ClaFi::Controls
         /// Whether the click being answered opens the editor. It is asked once per click, before
         /// anything is dispatched, and only for a press on this control itself: a press on a part
         /// of it - a dropdown strip, a close button - is that part's. A control above may still
-        /// refuse the editor on a click this answers yes to - see Control::mayDropPopupImplicitly.
+        /// prevent the editor from opening. See Control::canOpenPopupImplicitly.
         ///
         /// The default is **a click on the text of a control the user is already on**: the click
         /// that **picks** a control never edits it, or a control could never be picked without
@@ -668,7 +668,7 @@ namespace ClaFi::Controls
     {
         // The click handler can move focus or run a nested message loop.
         const bool wouldOpen = !m_doubleClicked && clickOpensEditor();
-        const bool opensEditor = wouldOpen && this->mayDropPopupImplicitly(event);
+        const bool opensEditor = wouldOpen && this->canOpenPopupImplicitly(event);
         m_clickEditBlocked = wouldOpen && !opensEditor;
         m_wasCurrentBeforePress = false;
         m_doubleClicked = false;

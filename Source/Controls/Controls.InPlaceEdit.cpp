@@ -176,7 +176,7 @@ namespace ClaFi::Controls
         const bool arrow = event.key == Keys::Up || event.key == Keys::Down;
         const bool page = event.key == Keys::Prior || event.key == Keys::Next;
         const bool dropsList = isDropdownKey(event);
-        if (dropsList || ((arrow || page) && isDroppedDown()))
+        if (dropsList || ((arrow || page) && isActivePopupTarget()))
             return;
         TextBox::nestedKeyDown(event);
     }

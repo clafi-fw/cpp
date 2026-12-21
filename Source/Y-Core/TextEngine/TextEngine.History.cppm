@@ -49,7 +49,7 @@ namespace ClaFi
         // Does that many undone steps over again, and answers where the newest one's caret lands.
         [[nodiscard]] std::optional<EditSelection> redo(ControlText&, std::size_t steps);
         // Whether the last undo or redo included a replacement that can move saved positions.
-        [[nodiscard]] bool lastWalkReplacedText() const { return m_replacedText; }
+        [[nodiscard]] bool lastUndoRedoReplacedText() const { return m_replacedText; }
         [[nodiscard]] std::size_t undoDepth() const { return m_records.undoDepth(); }
         [[nodiscard]] std::size_t redoDepth() const { return m_records.redoDepth(); }
         void writeUndoStep(std::size_t i, Text&) const; // the newest at 0
@@ -101,9 +101,9 @@ namespace ClaFi
         // Where the caret ends up once a record is in force: where the step stated it, and
         // otherwise collapsed at the end of what went in, keeping the side and the affinity the
         // step started with - derived rather than stored, since that is all an edit leaves.
-        [[nodiscard]] static EditSelection landing(const Record&);
+        [[nodiscard]] static EditSelection selectionAfterEdit(const Record&);
         // Whether an edit of this shape continues the run the record holds.
-        [[nodiscard]] static bool joins(const Record&, EditKind, std::size_t start,
+        [[nodiscard]] static bool canMergeWithRun(const Record&, EditKind, std::size_t start,
             const Text& removed, const Text& inserted);
         static void mergeInto(Record&, std::size_t start, const Text& removed,
             const Text& inserted);
@@ -116,7 +116,7 @@ namespace ClaFi
     private:
         Records m_records{};
         // Whether the newest record is the step the last edit made, which an automatic edit joins.
-        bool m_takesAutomatic{ false };
+        bool m_canAppendAutomaticEdit{ false };
         bool m_replacedText{ false };
         // The plain length this history believes the text has - see the note on the class.
         std::size_t m_textSize{ 0 };

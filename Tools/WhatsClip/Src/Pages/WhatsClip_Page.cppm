@@ -203,7 +203,7 @@ namespace ClaFi::Tools::WhatsClip
         void resolveClipboardCodePages(Transfer::Offer& offer);
     private:
         // The rest of showText, once the name is settled.
-        void placeText(Text&&);
+        void setTextAndResetCaret(Text&&);
         // What the pick says: Auto has the box ask, a language is stated to it.
         void languageSelectionChanged();
         void handleLanguageDetection(DetectLanguageEvent&);

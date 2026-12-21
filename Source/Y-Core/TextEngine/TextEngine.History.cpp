@@ -85,7 +85,7 @@ namespace ClaFi
         // indent a line break brings, the block a paste is moved to. The step is closed to its
         // run from here, since undo takes its changes back in the reverse of the order they were
         // made, and a run growing past them would break that order.
-        if (kind == EditKind::Automatic && m_takesAutomatic)
+        if (kind == EditKind::Automatic && m_canAppendAutomaticEdit)
         {
             Record& record = *m_records.newestStep();
             const std::size_t end = start + inserted.plainText().size();
@@ -105,10 +105,10 @@ namespace ClaFi
         }
 
         Record* open = m_records.openStep();
-        if (open && !after.has_value() && joins(*open, kind, start, removed, inserted))
+        if (open && !after.has_value() && canMergeWithRun(*open, kind, start, removed, inserted))
         {
             mergeInto(*open, start, removed, inserted);
-            return landing(*open);
+            return selectionAfterEdit(*open);
         }
 
         // A step that replaced a selection is a boundary the user drew, and one that states where
@@ -127,8 +127,8 @@ namespace ClaFi
             .before = before,
             .after = after,
         }, opensRun);
-        m_takesAutomatic = true;
-        return landing(*m_records.newestStep());
+        m_canAppendAutomaticEdit = true;
+        return selectionAfterEdit(*m_records.newestStep());
     }
 
     bool TextHistory::format(ControlText& text, const TextLayer& change, const Text& stepName,
@@ -153,7 +153,7 @@ namespace ClaFi
             .before = selection,
             .after = selection,
         }, false);
-        m_takesAutomatic = false;
+        m_canAppendAutomaticEdit = false;
         return true;
     }
 
@@ -166,7 +166,7 @@ namespace ClaFi
         }
         m_textSize = text.plainText().size();
         m_records.push(Record{ .stepName = stepName, .before = before, .after = after }, false);
-        m_takesAutomatic = false;
+        m_canAppendAutomaticEdit = false;
     }
 
     std::optional<EditSelection> TextHistory::undo(ControlText& text, const std::size_t steps)
@@ -205,7 +205,7 @@ namespace ClaFi
             m_replacedText |= record.replacesText();
             reapply(text, record);
         }
-        const EditSelection result = landing(m_records.redoStep(steps - 1));
+        const EditSelection result = selectionAfterEdit(m_records.redoStep(steps - 1));
         m_records.forward(steps);
         m_textSize = text.plainText().size();
         return result;
@@ -224,18 +224,18 @@ namespace ClaFi
     void TextHistory::breakRun()
     {
         m_records.closeRun();
-        m_takesAutomatic = false;
+        m_canAppendAutomaticEdit = false;
     }
 
     void TextHistory::clear()
     {
         m_records.clear();
         m_replacedText = false;
-        m_takesAutomatic = false;
+        m_canAppendAutomaticEdit = false;
         m_textSize = 0;
     }
 
-    EditSelection TextHistory::landing(const Record& record)
+    EditSelection TextHistory::selectionAfterEdit(const Record& record)
     {
         if (record.after.has_value())
             return record.after.value();
@@ -248,8 +248,8 @@ namespace ClaFi
         };
     }
 
-    bool TextHistory::joins(const Record& last, const EditKind kind, const std::size_t start,
-        const Text& removed, const Text& inserted)
+    bool TextHistory::canMergeWithRun(const Record& last, const EditKind kind,
+        const std::size_t start, const Text& removed, const Text& inserted)
     {
         if (kind != last.kind || !last.change)
             return false;

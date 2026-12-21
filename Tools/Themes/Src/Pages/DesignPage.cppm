@@ -91,7 +91,7 @@ namespace Themes_App
         [[nodiscard]] SetNames styleNames() const;
         [[nodiscard]] const TreeEntry* currentTreeEntry() const;
         [[nodiscard]] const TreeEntry* entryAt(const Control*) const;
-        void showPickedPage();
+        void showCurrentEntryPage();
         void addStyle(std::wstring_view baseStyle);
         void nameAddedStyle();
         void renameStyle(std::wstring_view name, AcceptEditEvent&);

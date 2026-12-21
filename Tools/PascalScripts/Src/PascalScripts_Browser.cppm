@@ -46,7 +46,7 @@ namespace PascalScripts_App
         [[nodiscard]] const Documents::StorageTile* currentStorage();
         void connectSearch();
         void applySearchQuery();
-        void updateMatchCount();
+        void updateMatchStatus();
         void moveToMatch(bool forward);
         void showSearchSuggestions();
         void openSearchSuggestion(std::size_t itemIndex, KeyModifiers);

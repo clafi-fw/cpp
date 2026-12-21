@@ -331,14 +331,14 @@ namespace ClaFi::Tools::WhatsClip
     {
         // Kept for the box's question, which comes when its layout takes the text and not now.
         m_formatName = nameOf(format);
-        placeText(std::move(value));
+        setTextAndResetCaret(std::move(value));
     }
 
     void TextPageBase::showText(Text&& value)
     {
         m_formatName.clear();
         body().originalDecodedText.reset();
-        placeText(std::move(value));
+        setTextAndResetCaret(std::move(value));
     }
 
     std::optional<DecodedText> TextPageBase::decode(const std::string_view bytes,
@@ -393,7 +393,7 @@ namespace ClaFi::Tools::WhatsClip
             m_resolveClipboardCodePages(offer);
     }
 
-    void TextPageBase::placeText(Text&& value)
+    void TextPageBase::setTextAndResetCaret(Text&& value)
     {
         body().setDisplayText(std::move(value), TextRefresh::Layout);
         // The caret stood in the text before this one. Sending it back to the start announces the

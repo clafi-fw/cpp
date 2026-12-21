@@ -289,7 +289,7 @@ namespace ClaFi::Controls
             // the items the way they read any other list. What the menu is about stays behind:
             // an item's action finds its subject through FormBase::popupTarget, and the owner
             // stays on the focus path, so it keeps its caret, and its selected look comes from
-            // Control::isDroppedDown.
+            // Control::isActivePopupTarget.
             owner.appContext(), WindowRole::Menu, &owner,
             HostProps{
                 Elements::Menu,

@@ -98,7 +98,7 @@ namespace PascalScripts_App
                 auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_searchPageTag }, &folder());
                 const auto& storages = *storageTilesFor(homePageData());
                 const auto selectionChanged = [this]() {
-                    updateMatchCount();
+                    updateMatchStatus();
                 };
                 if (isHomePage(*pageData.parent))
                 {
@@ -120,7 +120,7 @@ namespace PascalScripts_App
             {
                 script->setQuery(m_searchBox.searchText());
                 m_caretMoved = script->editor().onCaretMove(this,
-                    &ScriptsBrowser::updateMatchCount);
+                    &ScriptsBrowser::updateMatchStatus);
                 m_anchorShown = script->onShowAnchor(
                     [this, script](Browser::ShowAnchorEvent& event) {
                         selectMatchFromUrl(*script, event.url);
@@ -137,7 +137,7 @@ namespace PascalScripts_App
                 });
             }
         }
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     ScriptSearchPage* ScriptsBrowser::resultsPage()
@@ -228,10 +228,10 @@ namespace PascalScripts_App
         {
             showSearchSuggestions();
         }
-        updateMatchCount();
+        updateMatchStatus();
     }
 
-    void ScriptsBrowser::updateMatchCount()
+    void ScriptsBrowser::updateMatchStatus()
     {
         if (auto* script = currentDocumentPage())
         {
@@ -257,7 +257,7 @@ namespace PascalScripts_App
         {
             page->moveToMatch(forward);
         }
-        updateMatchCount();
+        updateMatchStatus();
     }
 
     void ScriptsBrowser::showSearchSuggestions()
@@ -378,6 +378,6 @@ namespace PascalScripts_App
             return;
         m_searchBox.setSearchText(anchor.substr(separator + 1));
         page.selectMatchAtOrAfterOffset(*position);
-        updateMatchCount();
+        updateMatchStatus();
     }
 }

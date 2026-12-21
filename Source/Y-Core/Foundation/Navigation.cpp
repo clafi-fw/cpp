@@ -39,7 +39,7 @@ namespace ClaFi
         const KeyCode key = event.key;
         if (key == Keys::Return || key == Keys::Space)
         {
-            focusedItem->animatedClick(m_form, event.stamp);
+            focusedItem->clickFromKeyboard(m_form, event.stamp);
             return;
         }
 

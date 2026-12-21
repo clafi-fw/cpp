@@ -608,7 +608,7 @@ namespace SeeDocs_App::Ui
         // Returns null for a project page or an empty tab.
         [[nodiscard]] SurfacePage* surfacePage();
         void moveToMatch(FindTarget);
-        void updateMatchCount();
+        void updateMatchStatus();
         // Prefer the current match, then the previous control, then the page.
         void restoreFocusAfterSearch();
         // Offer searches followed by matching names. See README
