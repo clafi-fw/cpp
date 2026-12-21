@@ -214,24 +214,25 @@ namespace ClaFi::Controls
         Tooltip::stopAndHide();
     }
 
-    bool SingleLinePrompt::accepts(const std::wstring_view value)
+    bool SingleLinePrompt::isValidSingleLine(const std::wstring_view value)
     {
         return value.find_first_of(L"\r\n\0", 0, 3) == value.npos;
     }
 
-    bool SingleLinePrompt::checkValue(const std::wstring_view value, const std::wstring_view refusal)
+    bool SingleLinePrompt::validateAndShowError(const std::wstring_view value,
+        const std::wstring_view refusal)
     {
-        if (accepts(value))
+        if (isValidSingleLine(value))
         {
             return true;
         }
-        refuseMultiline(refusal);
+        showSingleLineError(refusal);
         return false;
     }
 
-    bool SingleLinePrompt::replaceValue(const std::wstring_view value)
+    bool SingleLinePrompt::tryReplaceValue(const std::wstring_view value)
     {
-        if (!checkValue(value))
+        if (!validateAndShowError(value))
         {
             return false;
         }
@@ -239,7 +240,7 @@ namespace ClaFi::Controls
         return true;
     }
 
-    void SingleLinePrompt::refuseMultiline(const std::wstring_view refusal)
+    void SingleLinePrompt::showSingleLineError(const std::wstring_view refusal)
     {
         setErrorMessage(refusal.empty() ? L"Enter the value on one line." : refusal);
         showErrorMessage();
@@ -255,7 +256,7 @@ namespace ClaFi::Controls
 
     bool SingleLinePrompt::acceptPaste(const Text& value)
     {
-        return checkValue(value.plainText());
+        return validateAndShowError(value.plainText());
     }
 
     void SuggestionPrompt::showAllSuggestions()
@@ -279,32 +280,32 @@ namespace ClaFi::Controls
             && selected.start == text().plainText().size())
             showSuggestions(SuggestionRequest::Typed);
         else
-            m_list.hide();
+            m_suggestionList.hide();
     }
 
     void SuggestionPrompt::focusChanged()
     {
         SingleLinePrompt::focusChanged();
         if (!isFocused())
-            m_list.hide();
+            m_suggestionList.hide();
     }
 
     void SuggestionPrompt::nestedKeyDown(KeyDownEvent& event)
     {
         if (readOnly() == ReadOnly::No)
         {
-            m_list.handleKeyDown(event);
+            m_suggestionList.handleKeyDown(event);
             if (event.handled)
                 return;
             if (event.key == Keys::Down)
             {
                 showAllSuggestions();
-                event.handled = m_list.shown() || consumeDownWhenNoSuggestions();
+                event.handled = m_suggestionList.shown() || consumeDownWhenNoSuggestions();
                 if (event.handled)
                     return;
             }
             else if (event.key == Keys::Return)
-                m_list.hide();
+                m_suggestionList.hide();
         }
         SingleLinePrompt::nestedKeyDown(event);
     }
@@ -312,7 +313,7 @@ namespace ClaFi::Controls
     void SuggestionPrompt::showSuggestions(const SuggestionRequest request)
     {
         PromptSuggestions matches = suggestions(text().plainText(), request);
-        m_list.show(std::move(matches.items), matches.highlightedIndex,
+        m_suggestionList.show(std::move(matches.items), matches.highlightedIndex,
             FormPlacement::BottomLeft, suggestionAnchor());
     }
 
@@ -320,9 +321,9 @@ namespace ClaFi::Controls
     {
         if (readOnly() == ReadOnly::Yes)
             return;
-        if (const auto value = suggestionValue(itemIndex))
+        if (const auto value = suggestionReplacementText(itemIndex))
         {
-            replaceValue(*value);
+            tryReplaceValue(*value);
         }
     }
 
@@ -360,7 +361,7 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::setTarget(const EditTarget& target, const Text& source, AcceptEditFunc accept)
     {
-        m_accept = std::move(accept);
+        m_acceptEditHandler = std::move(accept);
         m_submitUnchanged = target.submitUnchanged;
 
         PromptBox& box = body();
@@ -379,20 +380,20 @@ namespace ClaFi::Controls
             m_suggestionProvider = target.suggestionProvider;
             if (!m_suggestionProvider)
             {
-                m_textItemProvider = std::make_unique<TextItemSuggestionProvider>(
+                m_ownedSuggestionProvider = std::make_unique<TextItemSuggestionProvider>(
                     *target.suggestions);
-                m_suggestionProvider = m_textItemProvider.get();
+                m_suggestionProvider = m_ownedSuggestionProvider.get();
             }
             // The list can fill the screen. Up from the first row returns to the typed text.
-            m_list.emplace(box, [this](const DropListPick& picked) {
+            m_suggestionList.emplace(box, [this](const DropListPick& picked) {
                 applySuggestion(picked.itemIndex);
             }, DropListOptions{
                 .maxVisibleRows = 0.0f,
                 .clearance = 1.0f,
                 .upFromFirst = UpFromFirst::ClearHighlight
             });
-            m_textEdit = box.onTextEdit([this](TextEditEvent&){
-                m_suggestionsRequest.post(form(), [this] { updateSuggestions(); });
+            m_textEditConnection = box.onTextEdit([this](TextEditEvent&){
+                m_suggestionRefreshRequest.post(form(), [this] { updateSuggestions(); });
             });
         }
 
@@ -448,7 +449,7 @@ namespace ClaFi::Controls
         // in, and asking a sink to take its own value back invites a refusal the user cannot
         // answer, since nothing in the box can be corrected. Enter and a click away would then both
         // be vetoed and only Escape would close the reader.
-        if (!m_accept || body().readOnly() == ReadOnly::Yes || !form().popupTarget())
+        if (!m_acceptEditHandler || body().readOnly() == ReadOnly::Yes || !form().popupTarget())
         {
             m_editFinished = true;
             m_result = EditResult::Accepted;
@@ -465,7 +466,7 @@ namespace ClaFi::Controls
 
         AcceptEditEvent event{ body(), body().text() };
         m_submissionAttempted = true;
-        m_accept(event);
+        m_acceptEditHandler(event);
         if (event.refused())
         {
             m_result = EditResult::Refused;
@@ -530,7 +531,7 @@ namespace ClaFi::Controls
     void InPlaceEditRoot::nestedKeyDown(KeyDownEvent& event)
     {
         const bool lineBreak = event.key == Keys::Return && event.modifiers.shift;
-        if (m_list && !lineBreak)
+        if (m_suggestionList && !lineBreak)
         {
             if (isDropdownKey(event))
             {
@@ -539,8 +540,8 @@ namespace ClaFi::Controls
                 return;
             }
             if (event.key == Keys::Escape || event.key == Keys::Tab)
-                m_suggestionsRequest.cancel();
-            m_list->handleKeyDown(event);
+                m_suggestionRefreshRequest.cancel();
+            m_suggestionList->handleKeyDown(event);
             if (event.handled)
                 return;
         }
@@ -595,7 +596,7 @@ namespace ClaFi::Controls
     void InPlaceEditRoot::showAllSuggestions()
     {
         // A pending update would narrow the list just opened in full.
-        m_suggestionsRequest.cancel();
+        m_suggestionRefreshRequest.cancel();
         showSuggestions({});
     }
 
@@ -603,15 +604,15 @@ namespace ClaFi::Controls
     // with what is typed; none current.
     void InPlaceEditRoot::showSuggestions(const std::wstring_view typed)
     {
-        m_list->show(m_suggestionProvider->suggest(typed), std::nullopt,
+        m_suggestionList->show(m_suggestionProvider->suggest(typed), std::nullopt,
             FormPlacement::BottomLeft, body());
     }
 
     void InPlaceEditRoot::hideSuggestions()
     {
-        m_suggestionsRequest.cancel();
-        if (m_list.has_value())
-            m_list->hide();
+        m_suggestionRefreshRequest.cancel();
+        if (m_suggestionList.has_value())
+            m_suggestionList->hide();
     }
 
     // InPlaceEditForm

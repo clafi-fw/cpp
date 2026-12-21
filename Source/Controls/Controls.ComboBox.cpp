@@ -321,7 +321,7 @@ namespace ClaFi::Controls
             }, [this, &option, &values, &contains, multiple, name](ClickEventBase& event) {
                 if (!multiple)
                 {
-                    if (!contains(name) && !m_box.replaceValue(name))
+                    if (!contains(name) && !m_box.tryReplaceValue(name))
                     {
                         return;
                     }
@@ -335,7 +335,7 @@ namespace ClaFi::Controls
                 {
                     proposed.push_back(name);
                 }
-                if (m_box.replaceValue(m_options.list->format(proposed)))
+                if (m_box.tryReplaceValue(m_options.list->format(proposed)))
                 {
                     values = std::move(proposed);
                     option.invalidateState();

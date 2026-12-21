@@ -29,7 +29,7 @@ namespace SeeDocs_App::Ui
     private:
         std::filesystem::path m_baseFolder{};
         std::wstring m_typedPath{};
-        FolderNames m_matchingFolders{};
+        FolderNames m_matchingFolderNames{};
     };
 
     export class FolderBox : public SuggestionPrompt
@@ -43,7 +43,8 @@ namespace SeeDocs_App::Ui
         }
     protected:
         [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
-        [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t itemIndex) override;
+        [[nodiscard]] std::optional<std::wstring> suggestionReplacementText(
+            std::size_t itemIndex) override;
     private:
         FolderSuggestionProvider m_folderSuggestions{};
     };

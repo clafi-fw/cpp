@@ -101,7 +101,7 @@ namespace ClaFi::Controls
     // holds already raises nothing.
     void SearchBox::setSearchText(const std::wstring_view text)
     {
-        if (text == searchText() || !SingleLinePrompt::accepts(text))
+        if (text == searchText() || !SingleLinePrompt::isValidSingleLine(text))
             return;
         m_queryField.replaceAllText(text);
     }

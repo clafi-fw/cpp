@@ -170,7 +170,8 @@ namespace SeeDocs_App::Ui
         protected:
             void textEdited() override;
             [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
-            [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t itemIndex) override;
+            [[nodiscard]] std::optional<std::wstring> suggestionReplacementText(
+                std::size_t itemIndex) override;
             [[nodiscard]] bool consumeDownWhenNoSuggestions() const override { return true; }
         private:
             std::wstring m_key;                    // under the editors' section
@@ -478,7 +479,7 @@ namespace SeeDocs_App::Ui
             return matches;
         }
 
-        std::optional<std::wstring> CommandBox::suggestionValue(const std::size_t itemIndex)
+        std::optional<std::wstring> CommandBox::suggestionReplacementText(const std::size_t itemIndex)
         {
             if (itemIndex >= m_suggestionIndices.size())
                 return std::nullopt;

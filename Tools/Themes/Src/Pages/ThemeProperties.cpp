@@ -307,7 +307,8 @@ namespace Themes_App
         void ThemePropertiesPanel::acceptElementName(RequiredElementItem& item, AcceptEditEvent& event)
         {
             const std::wstring_view name = trimmed(event.text.plainText());
-            if (name.empty() || name.find(L',') != name.npos || !SingleLinePrompt::accepts(name))
+            if (name.empty() || name.find(L',') != name.npos
+                || !SingleLinePrompt::isValidSingleLine(name))
             {
                 event.refuse(L"Enter one element name without commas or line breaks.");
                 return;
@@ -432,7 +433,7 @@ namespace Themes_App
             for (const auto field : *line | std::views::split(L','))
             {
                 const std::wstring_view name = trimmed({ field.begin(), field.end() });
-                if (!name.empty() && SingleLinePrompt::accepts(name) && !hasName(name))
+                if (!name.empty() && SingleLinePrompt::isValidSingleLine(name) && !hasName(name))
                 {
                     added.push_back(&append(name));
                 }

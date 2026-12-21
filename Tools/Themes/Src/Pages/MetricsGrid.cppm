@@ -89,9 +89,9 @@ namespace Themes_App
         using SizeRowEntries = std::vector<SizeRowEntry>;
     private:
         // Whether the cell stands on a size this style states, which Delete puts back.
-        [[nodiscard]] bool canClear() const;
+        [[nodiscard]] bool canClearSelectedOverride() const;
         // Puts the size under the cell back to what the chain gives, and records the step.
-        void clearCurrent();
+        void clearSelectedOverride();
         void addRows();
         // The weights are a fixed list, so the border's is picked from them.
         void addBorderRow();
@@ -101,7 +101,7 @@ namespace Themes_App
         void connectRow(Grids::Row&, SizeRow);
         void writeCell(Grids::GetCellTextEvent&, SizeRow);
         void writeEditorText(Grids::GetCellEditorTextEvent&, SizeRow);
-        void accept(Grids::AcceptCellTextEvent&, SizeRow);
+        void acceptMetricEdit(Grids::AcceptCellTextEvent&, SizeRow);
         void borderThicknessChanged();
         // The refusal for a typed number, empty where it reads as one the row may hold.
         [[nodiscard]] static std::wstring parseMetricValue(SizeRow, std::wstring_view typed,
@@ -110,7 +110,7 @@ namespace Themes_App
         void setMetricValue(SizeRow, const Grids::Column&, float value);
         void sizeEdited(SizeRow);
         // Records the step now; the rows are built again on the next tick.
-        void changed(const Text& stepName);
+        void finishMetricEdit(const Text& stepName);
         // Puts the cell on a size's row, where the grid holds one.
         void selectRow(std::optional<SizeRow>);
         // The style's own statement of a size, the style made where the theme states none.
@@ -119,7 +119,7 @@ namespace Themes_App
         [[nodiscard]] std::optional<float> resolvedCellValue(SizeRow, const Grids::Column&) const;
         [[nodiscard]] FloatPoint pairOf(SizeRow, const ControlMetrics&) const;
         void resolveSizes();
-        [[nodiscard]] const MetricOrigin& sourceOf(SizeRow) const;
+        [[nodiscard]] const MetricOrigin& metricOriginFor(SizeRow) const;
         static void clearMetricOverride(StatedMetrics&, SizeRow);
         [[nodiscard]] std::wstring_view sizeRowLabel(SizeRow) const;
         // The row the cell stands on, none while the cell is on no row of a size.
@@ -132,19 +132,20 @@ namespace Themes_App
         [[nodiscard]] static bool isLength(SizeRow);
     private:
         ThemeStyles* m_styles{}; // the theme's styles, null until bound
-        std::wstring m_style{}; // the name of the style the rows show
+        std::wstring m_styleToken{}; // the name of the style the rows show
         ElementMetricsRule m_metricsRule{};
-        bool m_singleSize{};
-        ControlMetrics m_resolved{};
-        std::array<MetricOrigin, static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1> m_sources{};
-        OnGetStyleName m_styleName{};
+        bool m_squareMinimum{};
+        ControlMetrics m_resolvedMetrics{};
+        std::array<MetricOrigin, static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1>
+            m_metricOrigins{};
+        OnGetStyleName m_getStyleDisplayName{};
         OnMetricsChanged m_onMetricsChanged{};
         std::vector<Grids::RowBase*> m_rows{}; // every row the grid holds outright, groups too
         SizeRowEntries m_sizeRows{}; // every row of a size, the groups' rows too
         ComboBox* m_borderThicknessPicker{};
         bool m_updatingBorderPicker{ false };
         UiTimer m_refreshTimer{}; // builds the rows again outside the pick or the editor that asked
-        std::optional<SizeRow> m_pendingRow{}; // the row the cell goes back to after the rebuild
+        std::optional<SizeRow> m_rowToReselect{}; // the row the cell goes back to after the rebuild
 
         ToolButton& m_clearButton{ addGridDeleteButton(*this) };
 
@@ -199,12 +200,12 @@ namespace Themes_App
     {
         m_refreshTimer.onTick([this](TimerEvent&) {
             refresh();
-            selectRow(m_pendingRow);
+            selectRow(m_rowToReselect);
         });
         // Delete is answered here, so the tool bar's button and the key in the grid reach one
         // handler, and a Delete presented elsewhere on the page never lands on a size.
-        bindAction(*this, StdActions::del, [this] { return canClear(); },
-            [this] { clearCurrent(); });
+        bindAction(*this, StdActions::del, [this] { return canClearSelectedOverride(); },
+            [this] { clearSelectedOverride(); });
         m_grid.onSelectedCellChange(&StdActions::del, &Action::invalidateState);
     }
 }

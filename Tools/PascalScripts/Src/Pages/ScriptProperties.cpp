@@ -331,10 +331,10 @@ namespace PascalScripts_App
             for (const TitleField& field : m_titleFields)
             {
                 const std::wstring_view value = field.box.text().plainText();
-                if (!SingleLinePrompt::accepts(value))
+                if (!SingleLinePrompt::isValidSingleLine(value))
                 {
                     m_titleBlockTab.tab.select();
-                field.box.refuseMultiline();
+                    field.box.showSingleLineError();
                     return std::nullopt;
                 }
             }

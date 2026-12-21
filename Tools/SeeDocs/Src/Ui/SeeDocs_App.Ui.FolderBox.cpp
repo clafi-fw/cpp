@@ -31,47 +31,48 @@ namespace SeeDocs_App::Ui
     namespace
     {
         // What parts the folders of a path on the desktop it runs on.
-        constexpr std::wstring_view k_separators =
+        constexpr std::wstring_view k_pathSeparators =
             std::filesystem::path::preferred_separator == L'\\' ? L"\\/" : L"/";
-        constexpr std::size_t k_listedFolders = 200;   // the most a list holds, the first by name
+        constexpr std::size_t k_maxFolderSuggestions = 200;   // First entries in name order.
         constexpr float k_iconGap = 5.0f;              // between a line's icon and its name
 
         // Where the name of the last folder starts in what is typed: past the last separator.
-        [[nodiscard]] std::size_t leafStart(const std::wstring_view typed)
+        [[nodiscard]] std::size_t folderNameStart(const std::wstring_view typed)
         {
-            const std::size_t separator = typed.find_last_of(k_separators);
+            const std::size_t separator = typed.find_last_of(k_pathSeparators);
             return separator == std::wstring_view::npos ? 0 : separator + 1;
         }
 
         // A folder picked is closed with the separator typed last, or the desktop's own.
-        [[nodiscard]] wchar_t separatorAfter(const std::wstring_view parent)
+        [[nodiscard]] wchar_t completionSeparator(const std::wstring_view parent)
         {
             if (parent.empty())
                 return static_cast<wchar_t>(std::filesystem::path::preferred_separator);
             return parent.back();
         }
 
-        [[nodiscard]] bool isSeparator(const wchar_t value)
+        [[nodiscard]] bool isPathSeparator(const wchar_t value)
         {
-            return k_separators.find(value) != std::wstring_view::npos;
+            return k_pathSeparators.find(value) != std::wstring_view::npos;
         }
 
         // **A server named alone is not listed**: its shares are looked up over the network, which
         // a keystroke does not wait on.
-        [[nodiscard]] bool namesServerOnly(const std::filesystem::path& folder)
+        [[nodiscard]] bool isUncServerRoot(const std::filesystem::path& folder)
         {
             const std::wstring root = folder.root_name().wstring();
-            const bool server = root.size() > 2 && isSeparator(root[0]) && isSeparator(root[1]);
+            const bool server = root.size() > 2
+                && isPathSeparator(root[0]) && isPathSeparator(root[1]);
             return server && !folder.has_relative_path();
         }
 
         // The folders in that folder whose names start with the leaf, case aside, by name. A name
         // starting with a dot is listed only for a leaf that does.
-        [[nodiscard]] FolderNames subfolders(const std::filesystem::path& folder,
+        [[nodiscard]] FolderNames matchingSubfolderNames(const std::filesystem::path& folder,
             const std::wstring_view leaf)
         {
             FolderNames names;
-            const bool dotted = leaf.starts_with(L'.');
+            const bool includeDotFolders = leaf.starts_with(L'.');
             std::error_code error;
             std::filesystem::directory_iterator entry{
                 folder,
@@ -84,14 +85,14 @@ namespace SeeDocs_App::Ui
                 if (!entry->is_directory(entryError))
                     continue;
                 std::wstring name = entry->path().filename().wstring();
-                if (name.starts_with(L'.') && !dotted)
+                if (name.starts_with(L'.') && !includeDotFolders)
                     continue;
                 if (startsWithFolded(name, leaf))
                     names.push_back(std::move(name));
             }
             std::ranges::sort(names, lessFolded);
-            if (names.size() > k_listedFolders)
-                names.resize(k_listedFolders);
+            if (names.size() > k_maxFolderSuggestions)
+                names.resize(k_maxFolderSuggestions);
             return names;
         }
     }
@@ -108,20 +109,20 @@ namespace SeeDocs_App::Ui
     DropListItems FolderSuggestionProvider::suggest(const std::wstring_view typed)
     {
         m_typedPath = typed;
-        const std::size_t start = leafStart(typed);
+        const std::size_t start = folderNameStart(typed);
         std::wstring_view parent = typed.substr(0, start);
         trimLeft(parent);
         const std::wstring_view leaf = typed.substr(start);
-        const std::filesystem::path written{ std::wstring{ parent } };
-        const std::filesystem::path folder = m_baseFolder / written;
-        if ((!written.is_absolute() && m_baseFolder.empty()) || namesServerOnly(folder))
+        const std::filesystem::path typedParentPath{ std::wstring{ parent } };
+        const std::filesystem::path folder = m_baseFolder / typedParentPath;
+        if ((!typedParentPath.is_absolute() && m_baseFolder.empty()) || isUncServerRoot(folder))
         {
-            m_matchingFolders.clear();
+            m_matchingFolderNames.clear();
             return {};
         }
-        m_matchingFolders = subfolders(folder, leaf);
+        m_matchingFolderNames = matchingSubfolderNames(folder, leaf);
         DropListItems items;
-        for (const std::wstring_view name : m_matchingFolders)
+        for (const std::wstring_view name : m_matchingFolderNames)
         {
             DropListItem item;
             item.text << rowIcon(RowIcon::Folder) << Space{ k_iconGap };
@@ -135,12 +136,13 @@ namespace SeeDocs_App::Ui
     // listed in turn.
     std::wstring FolderSuggestionProvider::replacementText(const std::size_t itemIndex)
     {
-        if (itemIndex >= m_matchingFolders.size())
+        if (itemIndex >= m_matchingFolderNames.size())
             return m_typedPath;
-        const std::size_t start = leafStart(m_typedPath);
+        const std::size_t start = folderNameStart(m_typedPath);
         std::wstring completedPath = m_typedPath.substr(0, start);
-        completedPath.append(m_matchingFolders[itemIndex]);
-        completedPath.push_back(separatorAfter(std::wstring_view{ m_typedPath }.substr(0, start)));
+        completedPath.append(m_matchingFolderNames[itemIndex]);
+        completedPath.push_back(
+            completionSeparator(std::wstring_view{ m_typedPath }.substr(0, start)));
         return completedPath;
     }
 
@@ -149,7 +151,7 @@ namespace SeeDocs_App::Ui
         return { m_folderSuggestions.suggest(typed) };
     }
 
-    std::optional<std::wstring> FolderBox::suggestionValue(const std::size_t itemIndex)
+    std::optional<std::wstring> FolderBox::suggestionReplacementText(const std::size_t itemIndex)
     {
         return m_folderSuggestions.replacementText(itemIndex);
     }

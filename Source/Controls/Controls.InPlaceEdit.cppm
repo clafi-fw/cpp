@@ -159,10 +159,11 @@ namespace ClaFi::Controls
         template<typename... Args>
         explicit SingleLinePrompt(const CreateParams& params, Args&&... args);
     public:
-        [[nodiscard]] static bool accepts(std::wstring_view value);
-        [[nodiscard]] bool checkValue(std::wstring_view value, std::wstring_view refusal = {});
-        bool replaceValue(std::wstring_view value);
-        void refuseMultiline(std::wstring_view refusal = {});
+        [[nodiscard]] static bool isValidSingleLine(std::wstring_view value);
+        [[nodiscard]] bool validateAndShowError(std::wstring_view value,
+            std::wstring_view refusal = {});
+        bool tryReplaceValue(std::wstring_view value);
+        void showSingleLineError(std::wstring_view refusal = {});
     protected:
         void charPress(CharPressEvent&) override;
         [[nodiscard]] bool acceptPaste(const Text&) override;
@@ -187,7 +188,8 @@ namespace ClaFi::Controls
         void showAllSuggestions();
     protected:
         [[nodiscard]] virtual PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) = 0;
-        [[nodiscard]] virtual std::optional<std::wstring> suggestionValue(std::size_t itemIndex) = 0;
+        [[nodiscard]] virtual std::optional<std::wstring> suggestionReplacementText(
+            std::size_t itemIndex) = 0;
         // Handle the Down key even when the suggestion list stays closed.
         [[nodiscard]] virtual bool consumeDownWhenNoSuggestions() const { return false; }
         [[nodiscard]] virtual const Control& suggestionAnchor() const;
@@ -198,7 +200,7 @@ namespace ClaFi::Controls
         void showSuggestions(SuggestionRequest);
         void applySuggestion(std::size_t itemIndex);
     private:
-        DropList m_list{
+        DropList m_suggestionList{
             *this,
             [this](const DropListPick& picked) { applySuggestion(picked.itemIndex); },
             DropListOptions{ .upFromFirst = UpFromFirst::ClearHighlight }
@@ -254,7 +256,7 @@ namespace ClaFi::Controls
         // Inserts the replacement and submits it if the provider requests it.
         void applySuggestion(std::size_t itemIndex);
     private:
-        AcceptEditFunc m_accept{};
+        AcceptEditFunc m_acceptEditHandler{};
         // Canceled until something says otherwise: an edit nobody took is an edit that did not
         // happen.
         EditResult m_result{ EditResult::Canceled };
@@ -264,13 +266,13 @@ namespace ClaFi::Controls
         bool m_submissionAttempted{ false };
         bool m_submitUnchanged{ false };
         // What the list is filled from: the target's own, or one made over the items it named.
-        std::unique_ptr<EditSuggestionProvider> m_textItemProvider{};
+        std::unique_ptr<EditSuggestionProvider> m_ownedSuggestionProvider{};
         EditSuggestionProvider* m_suggestionProvider{ nullptr };
         // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
-        std::optional<DropList> m_list{};
+        std::optional<DropList> m_suggestionList{};
         // The list asked for on an edit, answered once the input that made it has been delivered.
-        LayoutRequest m_suggestionsRequest{};
-        ScopedEventConnection m_textEdit{};
+        LayoutRequest m_suggestionRefreshRequest{};
+        ScopedEventConnection m_textEditConnection{};
     };
 
     // A text box in a window of its own, placed over the text it edits. See Controls

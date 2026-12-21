@@ -589,10 +589,13 @@ style the destination box lays its text out in.</p>
 for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
 A key or mouse press clears the message.</p>
 
-<p>For a <code>SingleLinePrompt</code>, use <code>accepts(value)</code> for a silent check or
-<code>checkValue(value)</code> to display a validation error. <code>replaceValue(value)</code> replaces
-the text in one edit. A carriage return, line feed or null character causes it to return false
-and leaves the text, selection and undo history unchanged.</p>
+<p>For a <code>SingleLinePrompt</code>, use <code>isValidSingleLine(value)</code> for a
+silent check or <code>validateAndShowError(value)</code> to display a validation error.
+Call <code>showSingleLineError()</code> to display the error after a separate check.</p>
+
+<p><code>tryReplaceValue(value)</code> replaces the text in one edit. A carriage return,
+line feed or null character causes it to return false and leaves the text, selection and
+undo history unchanged.</p>
 
 <p>Import <code>ClaFi.Core.TextEngine.Searcher</code> to search text directly.
 Use <code>searcher.setQuery(L"red fox", SearchMode::AnyWord)</code> to match either
@@ -1103,7 +1106,7 @@ discarding a provisional value. Refusing Enter keeps the editor open for correct
 <code>items</code> and optionally set <code>highlightedIndex</code>.
 An edit with the caret at the end requests <code>SuggestionRequest::Typed</code>. Down with the
 list closed and a call to <code>showAllSuggestions()</code> request <code>All</code>. Return the
-chosen item's text from <code>suggestionValue(itemIndex)</code>. The prompt uses
+chosen item's text from <code>suggestionReplacementText(itemIndex)</code>. The prompt uses
 <code>TextBox::replaceAllText</code> to replace the value in one undo step.
 Override <code>consumeDownWhenNoSuggestions()</code> to return <code>true</code> if the prompt
 should handle Down even when the list stays closed.</p>

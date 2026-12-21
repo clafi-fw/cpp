@@ -39,11 +39,11 @@ namespace Themes_App
         OnGetStyleName styleName, OnMetricsChanged onMetricsChanged)
     {
         m_styles = &styles;
-        m_style = style;
+        m_styleToken = style;
         m_metricsRule = editorMetricsRule(appContext().elements(), style);
-        m_singleSize = m_metricsRule == ElementMetricsRule::FixedSquare
+        m_squareMinimum = m_metricsRule == ElementMetricsRule::FixedSquare
             || m_metricsRule == ElementMetricsRule::SquareMinimum;
-        m_styleName = std::move(styleName);
+        m_getStyleDisplayName = std::move(styleName);
         m_onMetricsChanged = std::move(onMetricsChanged);
         refresh();
     }
@@ -66,25 +66,26 @@ namespace Themes_App
         form().invalidateAlign();
     }
 
-    bool MetricsGrid::canClear() const
+    bool MetricsGrid::canClearSelectedOverride() const
     {
         const std::optional<SizeRow> row = selectedSizeRow();
         if (!row || !m_styles)
             return false;
-        const MetricOrigin& source = sourceOf(*row);
+        const MetricOrigin& source = metricOriginFor(*row);
         return source.hasStyleValue && source.inheritanceDepth == 0;
     }
 
-    void MetricsGrid::clearCurrent()
+    void MetricsGrid::clearSelectedOverride()
     {
         const std::optional<SizeRow> row = selectedSizeRow();
-        if (!row || !canClear())
+        if (!row || !canClearSelectedOverride())
             return;
         clearMetricOverride(statedMetrics(), *row);
         Text stepName{};
         stepName << L"Clear " << ColoredText{ InkWell::accentInk(), sizeRowLabel(*row) };
-        stepName << L" in " << ColoredText{ InkWell::accentInk(), m_styleName(m_style) };
-        changed(stepName);
+        stepName << L" in "
+            << ColoredText{ InkWell::accentInk(), m_getStyleDisplayName(m_styleToken) };
+        finishMetricEdit(stepName);
     }
 
     // **A size that follows from another has no row**: an indicator and a scroll button are
@@ -98,7 +99,7 @@ namespace Themes_App
         addRow(m_grid, SizeRow::Padding);
         addRow(m_grid, SizeRow::Spacing);
         addRow(m_grid, SizeRow::MinSize);
-        if (!m_singleSize)
+        if (!m_squareMinimum)
             addRow(m_grid, SizeRow::PreferredSize);
         addRow(m_grid, SizeRow::RestInset);
         addRow(m_grid, SizeRow::PressInset);
@@ -129,7 +130,7 @@ namespace Themes_App
             VerticalAlign::Fill,
             makeOnEvent<ComboBox::SelectionChangeEvent>(this, &MetricsGrid::borderThicknessChanged)
         );
-        const Thickness border = m_resolved.border;
+        const Thickness border = m_resolvedMetrics.border;
         const ScopedPushPop<bool> updatingPicker{ m_updatingBorderPicker, true };
         m_borderThicknessPicker->setSelectedItemIndex(static_cast<std::size_t>(border));
     }
@@ -168,7 +169,7 @@ namespace Themes_App
             writeEditorText(event, size);
         });
         row.onAcceptCellText([this, size](Grids::AcceptCellTextEvent& event) {
-            accept(event, size);
+            acceptMetricEdit(event, size);
         });
     }
 
@@ -183,7 +184,7 @@ namespace Themes_App
             text << sizeRowLabel(size);
             return;
         }
-        const MetricOrigin& source = sourceOf(size);
+        const MetricOrigin& source = metricOriginFor(size);
         if (event.column().tag() == SizeColumn::From)
         {
             if (!source.hasStyleValue)
@@ -212,7 +213,7 @@ namespace Themes_App
             event.text = Text{ floatToStr(*number) };
     }
 
-    void MetricsGrid::accept(Grids::AcceptCellTextEvent& event, const SizeRow size)
+    void MetricsGrid::acceptMetricEdit(Grids::AcceptCellTextEvent& event, const SizeRow size)
     {
         event.stopPropagation();
         const std::optional<float> number = resolvedCellValue(size, event.column());
@@ -228,7 +229,7 @@ namespace Themes_App
             return;
         }
         // A typed value is this style's own even where it equals what the chain gave.
-        const MetricOrigin& source = sourceOf(size);
+        const MetricOrigin& source = metricOriginFor(size);
         if (value == *number && source.hasStyleValue && source.inheritanceDepth == 0ull)
             return;
         setMetricValue(size, event.column(), value);
@@ -240,9 +241,9 @@ namespace Themes_App
             return;
         const Thickness thickness =
             static_cast<Thickness>(*m_borderThicknessPicker->selectedItemIndex());
-        const MetricOrigin& source = sourceOf(SizeRow::Border);
+        const MetricOrigin& source = metricOriginFor(SizeRow::Border);
         const bool definedHere = source.hasStyleValue && source.inheritanceDepth == 0ull;
-        if (definedHere && thickness == m_resolved.border)
+        if (definedHere && thickness == m_resolvedMetrics.border)
             return;
         statedMetrics().border = thickness;
         sizeEdited(SizeRow::Border);
@@ -272,7 +273,7 @@ namespace Themes_App
         StatedMetrics& stated = statedMetrics();
         if (isPair(size))
         {
-            FloatPoint pair = pairOf(size, m_resolved);
+            FloatPoint pair = pairOf(size, m_resolvedMetrics);
             if (column.tag() == SizeColumn::Across)
                 pair.x = value;
             else
@@ -339,19 +340,19 @@ namespace Themes_App
     {
         Text stepName{};
         stepName << ColoredText{ InkWell::accentInk(), sizeRowLabel(size) } << L" change in ";
-        stepName << ColoredText{ InkWell::accentInk(), m_styleName(m_style) };
-        changed(stepName);
+        stepName << ColoredText{ InkWell::accentInk(), m_getStyleDisplayName(m_styleToken) };
+        finishMetricEdit(stepName);
     }
 
     // **The rows go on the next tick.** The border's pick and a cell's editor are rows of the
     // grid, and the change arrives through them: a rebuild here would take down the control
     // that is still raising it. The style already holds the change, so the step is recorded now.
-    void MetricsGrid::changed(const Text& stepName)
+    void MetricsGrid::finishMetricEdit(const Text& stepName)
     {
         resolveSizes();
         if (m_onMetricsChanged)
             m_onMetricsChanged(EditPhase::Settled, stepName);
-        m_pendingRow = selectedSizeRow();
+        m_rowToReselect = selectedSizeRow();
         m_refreshTimer.post();
     }
 
@@ -372,9 +373,9 @@ namespace Themes_App
 
     StatedMetrics& MetricsGrid::statedMetrics()
     {
-        if (ControlStyle* stated = m_styles->find(m_style))
+        if (ControlStyle* stated = m_styles->find(m_styleToken))
             return stated->metrics;
-        return m_styles->add(ControlStyle{ .name = m_style }).metrics;
+        return m_styles->add(ControlStyle{ .name = m_styleToken }).metrics;
     }
 
     std::optional<float> MetricsGrid::resolvedCellValue(const SizeRow size,
@@ -382,7 +383,7 @@ namespace Themes_App
     {
         if (!m_styles)
             return std::nullopt;
-        const ControlMetrics& resolved = m_resolved;
+        const ControlMetrics& resolved = m_resolvedMetrics;
         if (isPair(size))
         {
             const FloatPoint pair = pairOf(size, resolved);
@@ -463,20 +464,20 @@ namespace Themes_App
         };
         static_assert(fields.size() == static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1);
         MetricSources sources;
-        m_resolved = resolveControlMetrics(*m_styles, m_style, m_metricsRule, &sources);
+        m_resolvedMetrics = resolveControlMetrics(*m_styles, m_styleToken, m_metricsRule, &sources);
         for (std::size_t index = 0; index < fields.size(); ++index)
         {
             const MetricSource& origin = sources[fields[index]];
-            MetricOrigin& source = m_sources[index];
+            MetricOrigin& source = m_metricOrigins[index];
             source = { .hasStyleValue = origin.style != nullptr, .inheritanceDepth = origin.level };
             if (origin.style && origin.level != 0)
-                source.inheritedStyleName = m_styleName(origin.style->name);
+                source.inheritedStyleName = m_getStyleDisplayName(origin.style->name);
         }
     }
 
-    const MetricsGrid::MetricOrigin& MetricsGrid::sourceOf(const SizeRow size) const
+    const MetricsGrid::MetricOrigin& MetricsGrid::metricOriginFor(const SizeRow size) const
     {
-        return m_sources[static_cast<std::size_t>(size)];
+        return m_metricOrigins[static_cast<std::size_t>(size)];
     }
 
     void MetricsGrid::clearMetricOverride(StatedMetrics& metrics, const SizeRow size)
@@ -543,7 +544,7 @@ namespace Themes_App
             case SizeRow::Spacing:
                 return L"Spacing";
             case SizeRow::MinSize:
-                return m_singleSize ? L"Size" : L"Minimum size";
+                return m_squareMinimum ? L"Size" : L"Minimum size";
             case SizeRow::PreferredSize:
                 return L"Preferred size";
             case SizeRow::RestInset:
@@ -576,7 +577,7 @@ namespace Themes_App
 
     bool MetricsGrid::castsShadow() const
     {
-        for (const ControlStyle* link : m_styles->inheritanceChain(m_style))
+        for (const ControlStyle* link : m_styles->inheritanceChain(m_styleToken))
             if (link->name == BaseElements::AnyWindow)
                 return true;
         return false;
@@ -585,7 +586,7 @@ namespace Themes_App
     bool MetricsGrid::isPair(const SizeRow size) const
     {
         if (size == SizeRow::MinSize)
-            return !m_singleSize;
+            return !m_squareMinimum;
         return size == SizeRow::Padding
             || size == SizeRow::Spacing
             || size == SizeRow::PreferredSize

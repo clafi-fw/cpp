@@ -457,7 +457,7 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view text = m_location.text().plainText();
-            if (!m_location.checkValue(text, L"Enter a single folder location."))
+            if (!m_location.validateAndShowError(text, L"Enter a single folder location."))
             {
                 return;
             }
@@ -470,7 +470,7 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view name = m_name.text().plainText();
-            if (!m_useFolderName && !m_name.checkValue(name, L"Enter a name on one line."))
+            if (!m_useFolderName && !m_name.validateAndShowError(name, L"Enter a name on one line."))
             {
                 return;
             }
@@ -1416,7 +1416,7 @@ namespace ClaFi::Documents
         {
             return Url{};
         }
-        if (!SingleLinePrompt::accepts(address))
+        if (!SingleLinePrompt::isValidSingleLine(address))
         {
             return std::nullopt;
         }
