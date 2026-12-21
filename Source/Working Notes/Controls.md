@@ -123,17 +123,15 @@ stayed put.
 
 ## Menu addColumn
 
-**A page of many short commands stands them side by side** (2026-11-30, for the MillScene
-showcase's Weather effects page: eleven radio lines in one column made a menu taller than the
-screen it hung from). The lines stay lines of the menu - they are placed through the same place(),
-share the menu's metric columns, and are timed for the pointer as any line is. The alternative was
-a caller-built StackPanel of controls standing in the menu as the scene picker does, and that would
-have lost the indicator, icon and caption columns the menu measures.
+**MillScene's Weather effects menu uses several columns** (2026-11-30). A single column
+of eleven radio items made the menu taller than the screen. Each item goes through
+`appendItem()`, shares the menu's column metrics and uses the same hover delay as items
+outside the columns.
 
-**The columns row goes through place()**, so a separator waiting on it lands above it and the item
-count sees it. The row is what stands in the body; the columns are plain StackPanels inside it.
-That is the whole reason invalidateChildrenStates on the body stopped reaching the lines, and why
-the menu answers with invalidateItemStates.
+**The row of columns also goes through `appendItem()`.** A pending separator appears above
+it and the menu counts the row as an item. The body contains the row, which holds a stack
+panel for each column. `invalidateItemStates()` invalidates the children of the body and
+each column so that it reaches the individual items.
 
 ## Menu invalidateItemStates
 

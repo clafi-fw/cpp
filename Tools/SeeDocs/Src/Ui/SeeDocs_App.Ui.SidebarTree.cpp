@@ -134,7 +134,7 @@ namespace SeeDocs_App::Ui
     void SidebarTree::rebuildProject(const ProjectId id, const SidebarItems& sidebar,
         const ContentsTree& contents, const SidebarExpansionState& open)
     {
-        ProjectRows* rows = rowsOf(id);
+        ProjectRows* rows = findProjectRows(id);
         if (!rows)
             return;
         clearRows(*rows);
@@ -146,7 +146,7 @@ namespace SeeDocs_App::Ui
 
     void SidebarTree::renameProject(const ProjectId id, const std::wstring_view name)
     {
-        if (ProjectRows* rows = rowsOf(id))
+        if (ProjectRows* rows = findProjectRows(id))
         {
             ExpanderHeader& header = rows->node->header();
             header.setDisplayText(projectText(*rows->styles, name), TextRefresh::Layout);
@@ -203,24 +203,24 @@ namespace SeeDocs_App::Ui
     void SidebarTree::follow(const ProjectId id, const std::wstring_view item,
         const std::wstring_view folder, const ContentsModule* module, const Type* type)
     {
-        ProjectRows* rows = rowsOf(id);
+        ProjectRows* rows = findProjectRows(id);
         if (!rows)
         {
             followHome(id);
             return;
         }
-        const std::optional<std::size_t> apis = foldersAt(*rows, item);
+        const std::optional<std::size_t> apis = apiItemIndexForPath(*rows, item);
         const std::optional<std::size_t> contents = apis.has_value()
             ? rows->contents->rowOf(folder, module, type)
             : std::nullopt;
         if (contents.has_value())
         {
             ensureContentsRow(*rows, *apis, *contents);
-            const MadeRow& made = rows->items[*apis].made[*contents];
+            const ContentsRowControls& made = rows->items[*apis].contentsRows[*contents];
             showRow(rowOf(made), made.node);
             return;
         }
-        const std::optional<std::size_t> index = itemOf(*rows, item);
+        const std::optional<std::size_t> index = pageItemIndexForPath(*rows, item);
         if (!index.has_value())
         {
             followHome(id);
@@ -241,7 +241,7 @@ namespace SeeDocs_App::Ui
 
     void SidebarTree::followHome(const ProjectId id)
     {
-        if (ProjectRows* rows = rowsOf(id))
+        if (ProjectRows* rows = findProjectRows(id))
             showRow(rows->node->header(), rows->node);
         else
             setCurrentItem(nullptr);
@@ -250,7 +250,7 @@ namespace SeeDocs_App::Ui
     SidebarExpansionState SidebarTree::expansionState(const ProjectId id) const
     {
         SidebarExpansionState open;
-        const ProjectRows* rows = rowsOf(id);
+        const ProjectRows* rows = findProjectRows(id);
         if (!rows)
             return open;
         open.projectExpanded = rows->node->header().expanded();
@@ -263,9 +263,9 @@ namespace SeeDocs_App::Ui
                     continue;
                 open.expandedItemPaths.push_back(item.path);
             }
-            for (std::size_t i = 0; i != item.made.size(); ++i)
+            for (std::size_t i = 0; i != item.contentsRows.size(); ++i)
             {
-                TreeNode* node = item.made[i].node;
+                TreeNode* node = item.contentsRows[i].node;
                 if (!node || !node->header().expanded())
                     continue;
                 if (contents[i].kind == ContentsRowKind::Folder)
@@ -284,13 +284,13 @@ namespace SeeDocs_App::Ui
     // was left when the closed one opens again.
     void SidebarTree::restoreExpansionState(const ProjectId id, const SidebarExpansionState& open)
     {
-        ProjectRows* rows = rowsOf(id);
+        ProjectRows* rows = findProjectRows(id);
         if (!rows)
             return;
         const ScopedPushPop<bool> restoring{ m_restoringExpansion, true };
         for (const std::wstring& path : open.expandedItemPaths)
         {
-            const std::optional<std::size_t> index = itemOf(*rows, path);
+            const std::optional<std::size_t> index = pageItemIndexForPath(*rows, path);
             if (!index.has_value())
                 continue;
             ensureItemRow(*rows, *index);
@@ -312,7 +312,7 @@ namespace SeeDocs_App::Ui
                 if (!contents.has_value())
                     return;
                 ensureContentsRow(*rows, i, *contents);
-                if (TreeNode* node = rows->items[i].made[*contents].node)
+                if (TreeNode* node = rows->items[i].contentsRows[*contents].node)
                     node->header().setExpanded(true);
                 return;
             }
@@ -330,7 +330,7 @@ namespace SeeDocs_App::Ui
     // as anything can ask about it.
     void SidebarTree::nestedContextPopup(ContextPopupEvent& event)
     {
-        m_menuRow = menuRowOf(*event.control);
+        m_menuRow = findEnclosingMenuRow(*event.control);
         TreeView::nestedContextPopup(event);
         m_menuRow.reset();
     }
@@ -394,7 +394,7 @@ namespace SeeDocs_App::Ui
         });
     }
 
-    SidebarTree::ProjectRows* SidebarTree::rowsOf(const ProjectId id) const
+    SidebarTree::ProjectRows* SidebarTree::findProjectRows(const ProjectId id) const
     {
         for (const std::unique_ptr<ProjectRows>& rows : m_projects)
         {
@@ -427,7 +427,7 @@ namespace SeeDocs_App::Ui
         return result;
     }
 
-    std::optional<std::size_t> SidebarTree::itemOf(const ProjectRows& rows,
+    std::optional<std::size_t> SidebarTree::pageItemIndexForPath(const ProjectRows& rows,
         const std::wstring_view path)
     {
         if (path.empty())
@@ -440,7 +440,7 @@ namespace SeeDocs_App::Ui
         return std::nullopt;
     }
 
-    std::wstring_view SidebarTree::foldersPathOf(const ProjectRows& rows, const std::size_t item)
+    std::wstring_view SidebarTree::apiRootPath(const ProjectRows& rows, const std::size_t item)
     {
         const ItemRows& itemRows = rows.items[item];
         if (itemRows.item->subgroup)
@@ -450,13 +450,13 @@ namespace SeeDocs_App::Ui
         return {};
     }
 
-    std::optional<std::size_t> SidebarTree::foldersAt(const ProjectRows& rows,
+    std::optional<std::size_t> SidebarTree::apiItemIndexForPath(const ProjectRows& rows,
         const std::wstring_view path)
     {
         for (std::size_t i = 0; i != rows.items.size(); ++i)
         {
             if (rows.items[i].item->kind == SidebarKind::AllTheApis
-                && foldersPathOf(rows, i) == path)
+                && apiRootPath(rows, i) == path)
             {
                 return i;
             }
@@ -485,9 +485,9 @@ namespace SeeDocs_App::Ui
 
     void SidebarTree::fillProject(ProjectRows& rows)
     {
-        if (rows.filled)
+        if (rows.childrenPopulated)
             return;
-        rows.filled = true;
+        rows.childrenPopulated = true;
         for (std::size_t i = 0; i != rows.items.size(); ++i)
         {
             if (!rows.items[i].parent.has_value())
@@ -498,11 +498,11 @@ namespace SeeDocs_App::Ui
     void SidebarTree::fillItem(ProjectRows& rows, const std::size_t item)
     {
         ItemRows& itemRows = rows.items[item];
-        if (itemRows.filled || !itemRows.node)
+        if (itemRows.childrenPopulated || !itemRows.node)
             return;
         if (itemRows.item->kind == SidebarKind::Category)
         {
-            itemRows.filled = true;
+            itemRows.childrenPopulated = true;
             for (std::size_t i = 0; i != rows.items.size(); ++i)
             {
                 if (rows.items[i].parent == item)
@@ -516,8 +516,8 @@ namespace SeeDocs_App::Ui
     void SidebarTree::fillApiRows(ProjectRows& rows, const std::size_t item, TreeNode& holder)
     {
         ItemRows& itemRows = rows.items[item];
-        itemRows.filled = true;
-        itemRows.made.assign(rows.contents->rows().size(), MadeRow{});
+        itemRows.childrenPopulated = true;
+        itemRows.contentsRows.assign(rows.contents->rows().size(), ContentsRowControls{});
         for (const std::size_t index : rows.contents->top())
             makeContentsRow(rows, item, index, holder);
     }
@@ -525,10 +525,10 @@ namespace SeeDocs_App::Ui
     void SidebarTree::fillContentsRow(ProjectRows& rows, const std::size_t item,
         const std::size_t contents)
     {
-        MadeRow& made = rows.items[item].made[contents];
-        if (made.filled || !made.node)
+        ContentsRowControls& made = rows.items[item].contentsRows[contents];
+        if (made.childrenPopulated || !made.node)
             return;
-        made.filled = true;
+        made.childrenPopulated = true;
         for (const std::size_t child : rows.contents->rows()[contents].children)
             makeContentsRow(rows, item, child, *made.node);
     }
@@ -573,7 +573,7 @@ namespace SeeDocs_App::Ui
         const std::size_t contents, TreeNode& holder)
     {
         const ContentsRow& row = rows.contents->rows()[contents];
-        MadeRow& made = rows.items[item].made[contents];
+        ContentsRowControls& made = rows.items[item].contentsRows[contents];
         const StyleSheet& styles = *rows.styles;
         if (row.kind == ContentsRowKind::Folder)
         {
@@ -619,7 +619,7 @@ namespace SeeDocs_App::Ui
     void SidebarTree::ensureItemRow(ProjectRows& rows, const std::size_t item)
     {
         const ItemRows& itemRows = rows.items[item];
-        if (itemRows.node || itemRows.row || itemRows.divider || itemRows.filled)
+        if (itemRows.node || itemRows.row || itemRows.divider || itemRows.childrenPopulated)
             return;
         if (!itemRows.parent.has_value())
         {
@@ -635,7 +635,7 @@ namespace SeeDocs_App::Ui
     {
         ensureItemRow(rows, item);
         fillItem(rows, item);
-        const MadeRow& made = rows.items[item].made[contents];
+        const ContentsRowControls& made = rows.items[item].contentsRows[contents];
         if (made.node || made.item)
             return;
         const std::optional<std::size_t> parent = rows.contents->rows()[contents].parent;
@@ -651,13 +651,13 @@ namespace SeeDocs_App::Ui
         if (current && rows.node->rows().containsNested(current))
             setCurrentItem(nullptr);
         rows.node->rows().clearControls();
-        rows.filled = false;
+        rows.childrenPopulated = false;
         rows.items.clear();
     }
 
     // Connected after the node is made closed, so only the user's opening and closing - and a
     // follow's - is told.
-    void SidebarTree::connectNode(ProjectRows& rows, TreeNode& node, const Fetch fetch)
+    void SidebarTree::connectNode(ProjectRows& rows, TreeNode& node, const NodeFetchTarget fetch)
     {
         ProjectRows* holder = &rows;
         node.onFetchRows([this, holder, fetch](FetchRowsEvent&) {
@@ -685,7 +685,7 @@ namespace SeeDocs_App::Ui
         const std::size_t contents, const TabDestination destination)
     {
         const ContentsRow& row = rows.contents->rows()[contents];
-        emitEvent<TreePickEvent>(rows.id, RowKind::Contents, foldersPathOf(rows, item),
+        emitEvent<TreePickEvent>(rows.id, RowKind::Contents, apiRootPath(rows, item),
             row.folder, row.module, row.type, destination);
     }
 
@@ -705,17 +705,17 @@ namespace SeeDocs_App::Ui
 
     // A node's header holds its mark and its text but none of the rows under it, so one row at
     // most holds the control.
-    std::optional<SidebarTree::MenuRow> SidebarTree::menuRowOf(const Control& control) const
+    std::optional<SidebarTree::MenuRow> SidebarTree::findEnclosingMenuRow(const Control& control) const
     {
         std::optional<MenuRow> result;
         const auto* row = findAncestor(&control, [&](const Control& part) {
-            result = registeredRow(part);
+            result = menuRowForControl(part);
             return result.has_value();
         });
         return row ? result : std::nullopt;
     }
 
-    std::optional<SidebarTree::MenuRow> SidebarTree::registeredRow(const Control& control) const
+    std::optional<SidebarTree::MenuRow> SidebarTree::menuRowForControl(const Control& control) const
     {
         for (const std::unique_ptr<ProjectRows>& rows : m_projects)
         {
@@ -727,9 +727,9 @@ namespace SeeDocs_App::Ui
                 const Control* row = rowOf(item);
                 if (row == &control)
                     return MenuRow{ .rows = rows.get(), .kind = RowKind::Item, .item = i };
-                for (std::size_t j = 0; j != item.made.size(); ++j)
+                for (std::size_t j = 0; j != item.contentsRows.size(); ++j)
                 {
-                    const MadeRow& made = item.made[j];
+                    const ContentsRowControls& made = item.contentsRows[j];
                     if ((made.item || made.node) && &rowOf(made) == &control)
                     {
                         return MenuRow{
@@ -766,7 +766,7 @@ namespace SeeDocs_App::Ui
     }
 
     // The row a made row is picked by: an item's is the item, a node's is its header.
-    Control& SidebarTree::rowOf(const MadeRow& made)
+    Control& SidebarTree::rowOf(const ContentsRowControls& made)
     {
         if (made.item)
             return *made.item;

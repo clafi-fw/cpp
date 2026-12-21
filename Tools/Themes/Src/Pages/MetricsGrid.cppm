@@ -73,12 +73,12 @@ namespace Themes_App
             ShadowOpacity
         };
         using SizeRows = std::initializer_list<SizeRow>;
-        // Where a size's value comes from: the level up the chain, 0 for the style's own.
-        struct Source
+        // The style that defines a metric. A local value has an inheritance depth of zero.
+        struct MetricOrigin
         {
-            bool stated{};        // some style of the chain states it
-            std::size_t level{};
-            std::wstring name{};
+            bool hasStyleValue{};        // A style in the chain defines the metric.
+            std::size_t inheritanceDepth{};
+            std::wstring inheritedStyleName{};
         };
         // A row of one size, known by the control the grid selects.
         struct SizeRowEntry
@@ -104,10 +104,10 @@ namespace Themes_App
         void accept(Grids::AcceptCellTextEvent&, SizeRow);
         void borderThicknessChanged();
         // The refusal for a typed number, empty where it reads as one the row may hold.
-        [[nodiscard]] static std::wstring readNumber(SizeRow, std::wstring_view typed,
+        [[nodiscard]] static std::wstring parseMetricValue(SizeRow, std::wstring_view typed,
             float& value);
         // Writes a value into the style's own statement of the size, and records the step.
-        void stateNumber(SizeRow, const Grids::Column&, float value);
+        void setMetricValue(SizeRow, const Grids::Column&, float value);
         void sizeEdited(SizeRow);
         // Records the step now; the rows are built again on the next tick.
         void changed(const Text& stepName);
@@ -116,14 +116,14 @@ namespace Themes_App
         // The style's own statement of a size, the style made where the theme states none.
         [[nodiscard]] StatedMetrics& statedMetrics();
         // The number a cell shows, as the chain resolves it; null for a cell holding none.
-        [[nodiscard]] std::optional<float> numberOf(SizeRow, const Grids::Column&) const;
+        [[nodiscard]] std::optional<float> resolvedCellValue(SizeRow, const Grids::Column&) const;
         [[nodiscard]] FloatPoint pairOf(SizeRow, const ControlMetrics&) const;
         void resolveSizes();
-        [[nodiscard]] const Source& sourceOf(SizeRow) const;
-        static void clear(StatedMetrics&, SizeRow);
-        [[nodiscard]] std::wstring_view nameOf(SizeRow) const;
+        [[nodiscard]] const MetricOrigin& sourceOf(SizeRow) const;
+        static void clearMetricOverride(StatedMetrics&, SizeRow);
+        [[nodiscard]] std::wstring_view sizeRowLabel(SizeRow) const;
         // The row the cell stands on, none while the cell is on no row of a size.
-        [[nodiscard]] std::optional<SizeRow> currentRow() const;
+        [[nodiscard]] std::optional<SizeRow> selectedSizeRow() const;
         // Whether the style's chain reaches Any Window, whose sizes a window's shadow is among.
         [[nodiscard]] bool castsShadow() const;
         // Whether a row holds two numbers, across and down, rather than one.
@@ -136,7 +136,7 @@ namespace Themes_App
         ElementMetricsRule m_metricsRule{};
         bool m_singleSize{};
         ControlMetrics m_resolved{};
-        std::array<Source, static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1> m_sources{};
+        std::array<MetricOrigin, static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1> m_sources{};
         OnGetStyleName m_styleName{};
         OnMetricsChanged m_onMetricsChanged{};
         std::vector<Grids::RowBase*> m_rows{}; // every row the grid holds outright, groups too

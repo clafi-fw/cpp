@@ -156,14 +156,14 @@ namespace SeeDocs_App::Ui
         // options and Edit sidebar follow them.
         void adjustContextPopup(AdjustContextPopupEvent&) override;
     private:
-        // The controls a row of the contents is shown by, none until its holder's rows are made.
-        struct MadeRow
+        // A contents row uses either a tree node or a leaf item once its parent opens.
+        struct ContentsRowControls
         {
             TreeNode* node{ nullptr };   // a folder's, or a module's that exports a type
             TreeItem* item{ nullptr };   // a type's, or a module's that exports none
-            bool filled{ false };        // a node's rows are made
+            bool childrenPopulated{ false };
         };
-        using MadeRows = std::vector<MadeRow>;
+        using ContentsRowControlsList = std::vector<ContentsRowControls>;
         // One item of the sidebar: the item, its path, the item it stands in, the controls it is
         // shown by once its holder's rows are made, and under an All the APIs item a made row per
         // row of the contents.
@@ -175,8 +175,8 @@ namespace SeeDocs_App::Ui
             TreeNode* node{ nullptr };     // a category's, or an All the APIs item's in a subgroup
             TreeItem* row{ nullptr };      // a page's
             TreeDivider* divider{ nullptr };
-            bool filled{ false };          // the rows under it are made
-            MadeRows made{};
+            bool childrenPopulated{ false };
+            ContentsRowControlsList contentsRows{};
         };
         using ItemsRows = std::vector<ItemRows>;
         // One project's rows: the heavy line over its node where a project stands above it, the
@@ -189,13 +189,13 @@ namespace SeeDocs_App::Ui
             const StyleSheet* styles{ nullptr };
             TreeDivider* dividerAbove{ nullptr };   // none for the first project
             TreeNode* node{ nullptr };
-            bool filled{ false };   // the node's rows are made
+            bool childrenPopulated{ false };
             ItemsRows items{};
         };
         // Held by pointer: a row's click handler holds its project's rows.
         using Projects = std::vector<std::unique_ptr<ProjectRows>>;
-        // What a node fetches as it opens: the project's items, an item's, or a contents row's.
-        struct Fetch
+        // Identifies the project, sidebar item or contents row whose children a node needs.
+        struct NodeFetchTarget
         {
             std::optional<std::size_t> item{};
             std::optional<std::size_t> contents{};
@@ -210,16 +210,16 @@ namespace SeeDocs_App::Ui
         };
     private:
         void connectActions();   // claims the commands while a menu is up on a row
-        [[nodiscard]] ProjectRows* rowsOf(ProjectId) const;
+        [[nodiscard]] ProjectRows* findProjectRows(ProjectId) const;
         // The sidebar's items in reading order, each knowing the category it stands in.
         [[nodiscard]] static ItemsRows flattenItems(const SidebarItems&);
-        [[nodiscard]] static std::optional<std::size_t> itemOf(const ProjectRows&,
+        [[nodiscard]] static std::optional<std::size_t> pageItemIndexForPath(const ProjectRows&,
             std::wstring_view path);
         // Where the All the APIs item puts the folders: its own path in a subgroup, else its
         // list's.
-        [[nodiscard]] static std::wstring_view foldersPathOf(const ProjectRows&, std::size_t item);
+        [[nodiscard]] static std::wstring_view apiRootPath(const ProjectRows&, std::size_t item);
         // The first All the APIs item that puts the folders at the path.
-        [[nodiscard]] static std::optional<std::size_t> foldersAt(const ProjectRows&,
+        [[nodiscard]] static std::optional<std::size_t> apiItemIndexForPath(const ProjectRows&,
             std::wstring_view path);
         // Where the item stands: its index in each list down from the top.
         [[nodiscard]] static IndexPath indexPathOf(const ProjectRows&, std::size_t item);
@@ -237,19 +237,19 @@ namespace SeeDocs_App::Ui
         void ensureContentsRow(ProjectRows&, std::size_t item, std::size_t contents);
         void clearRows(ProjectRows&);
         // A node the user opens or closes says so, a node opening with no rows asks for them.
-        void connectNode(ProjectRows&, TreeNode&, Fetch);
+        void connectNode(ProjectRows&, TreeNode&, NodeFetchTarget);
         void pickItem(const ProjectRows&, std::size_t item, TabDestination destination);
         void pickContents(const ProjectRows&, std::size_t item, std::size_t contents,
             TabDestination destination);
         void pickHome(ProjectId, TabDestination destination); // the project's own node
         void editSidebar(const MenuRow&);
         // The row the control is or stands in, where it is one a pick opens.
-        [[nodiscard]] std::optional<MenuRow> menuRowOf(const Control&) const;
-        [[nodiscard]] std::optional<MenuRow> registeredRow(const Control&) const;
+        [[nodiscard]] std::optional<MenuRow> findEnclosingMenuRow(const Control&) const;
+        [[nodiscard]] std::optional<MenuRow> menuRowForControl(const Control&) const;
         // An expanded node scrolls into view with its rows.
         void showRow(Control& row, TreeNode* node);
         [[nodiscard]] static Control* rowOf(const ItemRows&);
-        [[nodiscard]] static Control& rowOf(const MadeRow&);
+        [[nodiscard]] static Control& rowOf(const ContentsRowControls&);
         [[nodiscard]] static HeaderText projectText(const StyleSheet&, std::wstring_view name);
         [[nodiscard]] static HeaderText folderText(const StyleSheet&, std::wstring_view folder);
         [[nodiscard]] static Text rowText(const StyleSheet&, const Type&);

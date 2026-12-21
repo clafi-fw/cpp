@@ -124,9 +124,9 @@ namespace ClaFi::Controls
     FloatRect MenuItem::iconRect(const PaintEvent& event) const
     {
         FloatRect bounds = MenuItemBase::iconRect(event);
-        if (const Columns* columns = leadingColumns())
+        if (const ColumnMetrics* columns = leadingColumns())
         {
-            const float left = event.left() + columns->padding
+            const float left = event.left() + columns->maxRowPadding
                 + columns->widthWithSpacing(columns->indicatorWidth)
                 + (columns->iconWidth - bounds.width()) / 2.0f;
             bounds.setTopLeft({ left, bounds.top });
@@ -143,7 +143,7 @@ namespace ClaFi::Controls
     {
         const float contentLeft = event.textBounds.left;
         MenuItemBase::adjustTextRect(event);
-        if (const Columns* columns = leadingColumns())
+        if (const ColumnMetrics* columns = leadingColumns())
             event.textBounds.left = contentLeft + columns->captionInset(event.padding.x);
         event.textBounds.right -= trailingColumnInset(event.padding.x);
     }
@@ -155,8 +155,8 @@ namespace ClaFi::Controls
             return;
 
         FloatRect content = { event.controlBounds(), -event.padding() };
-        if (m_menuColumns)
-            content.right = event.right() - m_menuColumns->padding;
+        if (m_columnMetrics)
+            content.right = event.right() - m_columnMetrics->maxRowPadding;
         content.left = std::max(content.left, content.right - m_trailingWidth);
         if (content.empty())
             return;
@@ -204,7 +204,7 @@ namespace ClaFi::Controls
         if (wordWrap())
         {
             const float trailingInset = trailingColumnInset(event.scaledPaddingX());
-            if (const Columns* columns = leadingColumns())
+            if (const ColumnMetrics* columns = leadingColumns())
             {
                 const float leadingInset = columns->captionInset(event.scaledPaddingX());
                 maxDimensions.x = std::max(maxDimensions.x - leadingInset - trailingInset, 1.0f);
@@ -217,7 +217,7 @@ namespace ClaFi::Controls
 
     void MenuItem::calculateChildren(FormBase& form)
     {
-        if (!m_menuColumns)
+        if (!m_columnMetrics)
             measureTrailingContent(form.context());
         MenuItemBase::calculateChildren(form);
     }
@@ -225,7 +225,7 @@ namespace ClaFi::Controls
     ScaledSize MenuItem::contentAroundText(AlignEvent& event, ScaledSize captionSize) const
     {
         ScaledSize result = MenuItemBase::contentAroundText(event, captionSize);
-        if (const Columns* columns = leadingColumns())
+        if (const ColumnMetrics* columns = leadingColumns())
             result.x = captionSize.x + columns->captionInset(event.scaledPaddingX());
         if (showsCaption())
         {
@@ -238,19 +238,20 @@ namespace ClaFi::Controls
 
     void MenuItem::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& dimensions)
     {
-        if (const Columns* columns = leadingColumns())
-            position.x += columns->padding - event.scaledPaddingX();
+        if (const ColumnMetrics* columns = leadingColumns())
+            position.x += columns->maxRowPadding - event.scaledPaddingX();
         MenuItemBase::alignContent(event, position, dimensions);
     }
 
-    float MenuItem::Columns::widthWithSpacing(float width) const
+    float MenuItem::ColumnMetrics::widthWithSpacing(float width) const
     {
-        return width > 0.0f ? width + spacing : 0.0f;
+        return width > 0.0f ? width + maxColumnSpacing : 0.0f;
     }
 
-    float MenuItem::Columns::captionInset(float rowPadding) const
+    float MenuItem::ColumnMetrics::captionInset(float rowPadding) const
     {
-        return padding - rowPadding + widthWithSpacing(indicatorWidth) + widthWithSpacing(iconWidth);
+        return maxRowPadding - rowPadding
+            + widthWithSpacing(indicatorWidth) + widthWithSpacing(iconWidth);
     }
 
     void MenuItem::measureTrailingContent(const FormContext& context)
@@ -278,43 +279,45 @@ namespace ClaFi::Controls
             m_trailingWidth += context.scale(k_shortcutIconGap);
     }
 
-    const MenuItem::Columns* MenuItem::leadingColumns() const
+    const MenuItem::ColumnMetrics* MenuItem::leadingColumns() const
     {
         return buttonLayout() == ButtonLayout::IconLeft || buttonLayout() == ButtonLayout::TextOnly
-            ? m_menuColumns
+            ? m_columnMetrics
             : nullptr;
     }
 
     float MenuItem::trailingColumnInset(float rowPadding) const
     {
-        const float width = m_menuColumns ? m_menuColumns->trailingWidth : m_trailingWidth;
-        const float rightPadding = m_menuColumns ? m_menuColumns->padding : rowPadding;
+        const float width = m_columnMetrics ? m_columnMetrics->trailingWidth : m_trailingWidth;
+        const float rightPadding = m_columnMetrics ? m_columnMetrics->maxRowPadding : rowPadding;
         const float gap = width > 0.0f ? formContext().scale(k_trailingColumnGap) : 0.0f;
         return width + gap + rightPadding - rowPadding;
     }
 
     void Menu::calculateChildren(FormBase& form)
     {
-        MenuItem::Columns columns;
+        MenuItem::ColumnMetrics columns;
         const FormContext& context = form.context();
         const float indicatorWidth = context.scale(
             context.styleMetrics(context.indices().selectionIndicator).minSize.x);
         std::vector<MenuItem*> lines;
         collectVisibleItems(body(), lines);
-        for (StackPanel* column : m_lineColumns)
+        for (StackPanel* column : m_itemColumns)
         {
             collectVisibleItems(*column, lines);
         }
         for (MenuItem* item : lines)
         {
-            item->m_menuColumns = &m_columns;
+            item->m_columnMetrics = &m_sharedColumnMetrics;
             item->measureTrailingContent(context);
             const ControlMetrics metrics = item->designMetrics(context);
             columns.trailingWidth = std::max(columns.trailingWidth, item->m_trailingWidth);
-            columns.padding = std::max(columns.padding, context.scale(metrics.padding.x));
+            columns.maxRowPadding = std::max(columns.maxRowPadding,
+                context.scale(metrics.padding.x));
             if (item->leadingColumns())
             {
-                columns.spacing = std::max(columns.spacing, context.scale(metrics.spacing.x));
+                columns.maxColumnSpacing = std::max(columns.maxColumnSpacing,
+                    context.scale(metrics.spacing.x));
                 if (item->indicatorVisibility() != IndicatorVisibility::None
                     && item->indicatorPlacement() != IndicatorPlacement::OverlayTopLeft)
                 {
@@ -324,7 +327,7 @@ namespace ClaFi::Controls
                     columns.iconWidth = std::max(columns.iconWidth, context.scale(item->iconSize().x));
             }
         }
-        m_columns = columns;
+        m_sharedColumnMetrics = columns;
         BaseMenuForm::calculateChildren(form);
     }
 
@@ -334,7 +337,7 @@ namespace ClaFi::Controls
     void Menu::invalidateItemStates()
     {
         body().invalidateChildrenStates();
-        for (StackPanel* column : m_lineColumns)
+        for (StackPanel* column : m_itemColumns)
         {
             column->invalidateChildrenStates();
         }

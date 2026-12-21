@@ -74,10 +74,10 @@ namespace ClaFi::Controls
         ScaledSize contentAroundText(AlignEvent&, ScaledSize captionSize) const override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
     private:
-        struct Columns
+        struct ColumnMetrics
         {
-            float padding{};
-            float spacing{};
+            float maxRowPadding{};
+            float maxColumnSpacing{};
             float indicatorWidth{};
             float iconWidth{};
             float trailingWidth{};
@@ -92,10 +92,10 @@ namespace ClaFi::Controls
         };
     private:
         void measureTrailingContent(const FormContext&);
-        [[nodiscard]] const Columns* leadingColumns() const;
+        [[nodiscard]] const ColumnMetrics* leadingColumns() const;
         [[nodiscard]] float trailingColumnInset(float rowPadding) const;
     private:
-        const Columns* m_menuColumns{};
+        const ColumnMetrics* m_columnMetrics{};
         Text m_shortcutText;
         ScaledSize m_shortcutSize{};
         float m_trailingWidth{};
@@ -220,7 +220,7 @@ namespace ClaFi::Controls
         // One place for what every line shares: the separator waiting on it, the count that says
         // the menu has something in it, and the rest the pointer is timed on.
         template<typename Item, typename... Args>
-        Item& place(Args&&...);
+        Item& appendItem(Args&&...);
         // Opens the submenu and any subsequent submenu selected by hovering.
         void openSubmenu(SubmenuItem&);
         // Opens or closes a submenu after the pointer rests on an item.
@@ -231,7 +231,7 @@ namespace ClaFi::Controls
     private:
         // How long the pointer rests on a line before the list under it opens, or the list up
         // beside another line closes: long enough to cross a line on the way somewhere else. A
-        // member, since place is a template the importers instantiate.
+        // member because importers instantiate the appendItem template.
         static constexpr MilliSeconds k_submenuHoverDelay{ 300u };
 
         // The strip is built when something is put in it. A menu with no commands in the strip
@@ -241,19 +241,19 @@ namespace ClaFi::Controls
         std::vector<const Action*> m_commandBarActions;
         std::vector<SubmenuItem*> m_submenuItems;
         // The panel standing the menu's columns side by side, made by the first addColumn.
-        StackPanel* m_columnsPanel{ nullptr };
-        // The columns the menu placed lines in, whose lines share its columns.
-        std::vector<StackPanel*> m_lineColumns;
-        // The column the lines being added stand in; empty outside addColumn.
-        StackPanel* m_placingColumn{ nullptr };
-        MenuItem::Columns m_columns{};
+        StackPanel* m_columnContainer{ nullptr };
+        // Each column uses the same item measurements.
+        std::vector<StackPanel*> m_itemColumns;
+        // Receives new items during addColumn. Null outside the builder.
+        StackPanel* m_columnBeingBuilt{ nullptr };
+        MenuItem::ColumnMetrics m_sharedColumnMetrics{};
         std::size_t m_itemCount{ 0 };
         // A separator waits for an item to follow it, so one asked for at the end never lands.
         bool m_separatorPending{ false };
         bool m_isSubmenu{ false };       // Opened beside an item in another menu.
         bool m_commandRan{ false };   // a command was run from a line, or from a list under one
         SubmenuItem* m_pendingSubmenuItem{ nullptr };   // Opens after the current submenu closes.
-        UiTimer m_hoverTimer{};
+        UiTimer m_submenuHoverTimer{};
     };
 
 
@@ -312,7 +312,7 @@ namespace ClaFi::Controls
         // The window is whatever the items came out as. A menu is never laid out into a size it
         // was given: it has no size until it has been filled.
         setAutoFit(AutoFit::Yes);
-        m_hoverTimer.onTick(this, &Menu::updateSubmenuOnHover);
+        m_submenuHoverTimer.onTick(this, &Menu::updateSubmenuOnHover);
     }
 
     void Menu::addActions(const ActionList& actions)
@@ -330,7 +330,7 @@ namespace ClaFi::Controls
 
     SubmenuItem& Menu::addSubmenu(Action& action)
     {
-        SubmenuItem& item = place<SubmenuItem>(*this, action);
+        SubmenuItem& item = appendItem<SubmenuItem>(*this, action);
         m_submenuItems.push_back(&item);
         return item;
     }
@@ -460,7 +460,7 @@ namespace ClaFi::Controls
     template<typename ...Args>
     MenuItem& Menu::add(Args&&... args)
     {
-        MenuItem& item = place<MenuItem>(std::forward<Args>(args)...);
+        MenuItem& item = appendItem<MenuItem>(std::forward<Args>(args)...);
         // Read once the handlers have run: a click they stopped keeps the menu up, and runs no
         // command - see closeBehindCommand.
         item.onClick([this](ClickEvent& event) {
@@ -473,7 +473,7 @@ namespace ClaFi::Controls
     template<typename... Args>
     SubmenuItem& Menu::addSubmenu(MenuContentBuilder buildSubmenu, Args&&... args)
     {
-        SubmenuItem& item = place<SubmenuItem>(*this, std::move(buildSubmenu),
+        SubmenuItem& item = appendItem<SubmenuItem>(*this, std::move(buildSubmenu),
             std::forward<Args>(args)...);
         m_submenuItems.push_back(&item);
         return item;
@@ -482,7 +482,7 @@ namespace ClaFi::Controls
     template<typename ControlType, typename... Args>
     ControlType& Menu::addControl(Args&&... args)
     {
-        return place<ControlType>(std::forward<Args>(args)...);
+        return appendItem<ControlType>(std::forward<Args>(args)...);
     }
 
     // **The first column opens the row the columns stand in**, and that row stands as a line does:
@@ -490,28 +490,28 @@ namespace ClaFi::Controls
     // Every column after the first stands beside the ones already in the row.
     void Menu::addColumn(MenuContentBuilder buildColumn)
     {
-        if (!m_columnsPanel)
+        if (!m_columnContainer)
         {
-            m_columnsPanel = &place<StackPanel>(
+            m_columnContainer = &appendItem<StackPanel>(
                 Orientation::Horizontal,
                 Spacing{ k_columnGap },
                 HorizontalAlign::Left,
                 VerticalAlign::Top
             );
         }
-        m_placingColumn = &m_columnsPanel->add<StackPanel>(
+        m_columnBeingBuilt = &m_columnContainer->add<StackPanel>(
             Orientation::Vertical,
             VerticalAlign::Top
         );
-        m_lineColumns.push_back(m_placingColumn);
+        m_itemColumns.push_back(m_columnBeingBuilt);
         buildColumn(*this);
-        m_placingColumn = nullptr;
+        m_columnBeingBuilt = nullptr;
     }
 
     template<typename Item, typename... Args>
-    Item& Menu::place(Args&&... args)
+    Item& Menu::appendItem(Args&&... args)
     {
-        StackPanel& panel = m_placingColumn ? *m_placingColumn : body();
+        StackPanel& panel = m_columnBeingBuilt ? *m_columnBeingBuilt : body();
         if (m_separatorPending)
         {
             panel.add<Controls::Divider>(Padding{ 0.0f, 4.0f });
@@ -520,7 +520,7 @@ namespace ClaFi::Controls
         ++m_itemCount;
         Item& item = panel.add<Item>(std::forward<Args>(args)...);
         item.onHoverEnter([this](HoverEnterEvent&) {
-            m_hoverTimer.start(k_submenuHoverDelay);
+            m_submenuHoverTimer.start(k_submenuHoverDelay);
         });
         return item;
     }
