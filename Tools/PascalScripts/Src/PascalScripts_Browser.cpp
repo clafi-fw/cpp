@@ -235,15 +235,15 @@ namespace PascalScripts_App
     {
         if (auto* script = currentDocumentPage())
         {
-            m_searchBox.setResult(&script->scriptMatches());
+            m_searchBox.setMatchStatus(&script->scriptMatches());
         }
         else if (auto* page = resultsPage(); page && page->query() == m_searchBox.searchText())
         {
-            m_searchBox.setResult(page->currentMatchIndex(), page->completedMatchCount());
+            m_searchBox.setMatchStatus(page->currentMatchIndex(), page->completedMatchCount());
         }
         else
         {
-            m_searchBox.setResult(nullptr);
+            m_searchBox.setMatchStatus(nullptr);
         }
     }
 
@@ -377,7 +377,7 @@ namespace PascalScripts_App
         if (!position)
             return;
         m_searchBox.setSearchText(anchor.substr(separator + 1));
-        page.selectMatchAtOffset(*position);
+        page.selectMatchAtOrAfterOffset(*position);
         updateMatchCount();
     }
 }

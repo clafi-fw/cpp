@@ -37,11 +37,11 @@ namespace ClaFi::Tools::WhatsClip
     // **The anchor is the end the caret is not on**, and a bare caret stands at both.
     std::optional<ByteSelection> TextPage::byteSelection() const
     {
-        if (m_byteStarts.empty())
+        if (m_byteOffsets.empty())
             return std::nullopt;
 
         const TextSelection selection = body().selectionEndpoints();
-        return ByteSelection{ m_byteStarts[selection.anchor()], m_byteStarts[selection.caret] };
+        return ByteSelection{ m_byteOffsets[selection.anchor()], m_byteOffsets[selection.caret] };
     }
 
     // **Each end widens away from the other**, so a selected byte is never left out for sitting
@@ -50,7 +50,7 @@ namespace ClaFi::Tools::WhatsClip
     // the nearest end of the text.
     void TextPage::setByteSelection(const ByteSelection& selection)
     {
-        if (m_byteStarts.empty())
+        if (m_byteOffsets.empty())
             return;
 
         const std::size_t anchorTextOffset = selection.anchorBoundary <= selection.caretBoundary
@@ -102,7 +102,7 @@ namespace ClaFi::Tools::WhatsClip
     void TextPage::updateTextPreview()
     {
         m_binaryWarning.setVisible(m_awaitingDecodeConfirmation);
-        m_byteStarts.clear();
+        m_byteOffsets.clear();
         if (m_awaitingDecodeConfirmation)
         {
             showBinaryWarning();
@@ -157,7 +157,7 @@ namespace ClaFi::Tools::WhatsClip
         if (decoded)
         {
             report << decoded->text;
-            m_byteStarts = std::move(decoded->byteStarts);
+            m_byteOffsets = std::move(decoded->byteOffsets);
         }
 
         showText(std::move(report), *m_format);
@@ -168,12 +168,12 @@ namespace ClaFi::Tools::WhatsClip
     // shares its boundary with the character after it, and the place after the break is taken.
     std::size_t TextPage::textOffsetAtOrBeforeByte(const std::size_t byteBoundary) const
     {
-        const ByteStarts::const_iterator firstPast
-            = std::ranges::upper_bound(m_byteStarts, byteBoundary);
-        if (firstPast == m_byteStarts.begin())
+        const ByteOffsets::const_iterator firstPast
+            = std::ranges::upper_bound(m_byteOffsets, byteBoundary);
+        if (firstPast == m_byteOffsets.begin())
             return 0;
 
-        std::size_t position = static_cast<std::size_t>(firstPast - m_byteStarts.begin()) - 1;
+        std::size_t position = static_cast<std::size_t>(firstPast - m_byteOffsets.begin()) - 1;
         if (position != 0 && isHighSurrogate(body().text().plainText()[position - 1]))
             --position;
 
@@ -182,9 +182,10 @@ namespace ClaFi::Tools::WhatsClip
 
     std::size_t TextPage::textOffsetAtOrAfterByte(const std::size_t byteBoundary) const
     {
-        const ByteStarts::const_iterator firstAtOrPast
-            = std::ranges::lower_bound(m_byteStarts, byteBoundary);
-        const std::size_t position = static_cast<std::size_t>(firstAtOrPast - m_byteStarts.begin());
-        return std::min(position, m_byteStarts.size() - 1);
+        const ByteOffsets::const_iterator firstAtOrPast
+            = std::ranges::lower_bound(m_byteOffsets, byteBoundary);
+        const std::size_t position
+            = static_cast<std::size_t>(firstAtOrPast - m_byteOffsets.begin());
+        return std::min(position, m_byteOffsets.size() - 1);
     }
 }

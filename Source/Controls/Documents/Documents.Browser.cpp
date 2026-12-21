@@ -406,7 +406,7 @@ namespace ClaFi::Documents
 
         void StoragePropertiesDialog::nestedKeyDown(KeyDownEvent& event)
         {
-            if (takePromptReturn(event, { &m_name, &m_location }))
+            if (consumePromptReturn(event, { &m_name, &m_location }))
             {
                 accept();
                 return;

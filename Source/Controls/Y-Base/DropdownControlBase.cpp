@@ -49,7 +49,7 @@ namespace ClaFi::Controls
 
     bool DropdownPart::enabled(const bool deep) const
     {
-        if (!m_owner.dropdownActsAlone())
+        if (!m_owner.hasIndependentDropdownAction())
             return Control::enabled(deep);
 
         // Both depths are answered by the state, because it already carries what the strip
@@ -68,7 +68,7 @@ namespace ClaFi::Controls
         ToolButton::getControlState(event);
         // A strip that is half of one command is as available as the control, and the walk that
         // reaches the owner is what says so.
-        if (&event.control != this || !m_owner.dropdownActsAlone())
+        if (&event.control != this || !m_owner.hasIndependentDropdownAction())
             return;
 
         // Otherwise answered here, and the walk ends here, so that it never reaches the owner and
@@ -98,7 +98,7 @@ namespace ClaFi::Controls
         // the command on the button's face, and a strip that acts alone does not stand for
         // that one. Its own factor is the whole answer here, because what the owner stands
         // on is already folded into it.
-        if (m_owner.dropdownActsAlone())
+        if (m_owner.hasIndependentDropdownAction())
             event.dropInheritedEnabled();
     }
 
@@ -125,14 +125,14 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
-    bool DropdownControlBase::canDropDown() const
+    bool DropdownControlBase::canOpenDropdown() const
     {
         return secondaryPart()->visible();
     }
 
-    void DropdownControlBase::dropDown()
+    void DropdownControlBase::openDropdown()
     {
-        if (!canDropDown())
+        if (!canOpenDropdown())
             return;
 
         Control* part = shownSecondaryPart();
@@ -152,14 +152,14 @@ namespace ClaFi::Controls
         Color color = Color::between(
             event.inkRgb(dropdownMarkInk()),
             event.textRgb(InkGrade::Strongest),
-            m_droppedDownFactor
+            m_dropdownOpenFactor
         );
         const DropdownMarkTurn turn = dropdownMarkTurn();
         ChevronPainter::draw(
             event.canvas(),
             event.iconCenter(),
             color,
-            std::lerp(turn.closed, turn.open, m_droppedDownFactor),
+            std::lerp(turn.closed, turn.open, m_dropdownOpenFactor),
             event.scaleFactor()
         );
     }
@@ -276,7 +276,7 @@ namespace ClaFi::Controls
     // A click refused the list goes on up, left alone here.
     void DropdownControlBase::click(ClickEvent& event)
     {
-        if (dropOnPrimaryPress() && canDropDown())
+        if (openDropdownOnPrimaryClick() && canOpenDropdown())
         {
             if (!mayDropPopupImplicitly(event))
                 return;
@@ -302,10 +302,10 @@ namespace ClaFi::Controls
         // ahead of FocusNavigator, or the arrow moves the focus instead.
         // A control with nothing to drop leaves both keys alone, so Alt+Down goes back to being
         // the arrow FocusNavigator reads.
-        if (canDropDown() && isDropdownKey(event))
+        if (canOpenDropdown() && isDropdownKey(event))
         {
             event.handled = true;
-            dropDown();
+            openDropdown();
             return;
         }
         SplitButtonBase::nestedKeyDown(event);
@@ -359,21 +359,21 @@ namespace ClaFi::Controls
 
     void DropdownControlBase::runDropdown(Control& initiator)
     {
-        setDroppedDown(true);
+        setDropdownOpen(true);
         showDropdown(initiator);
-        setDroppedDown(false);
+        setDropdownOpen(false);
     }
 
-    void DropdownControlBase::setDroppedDown(const bool value)
+    void DropdownControlBase::setDropdownOpen(const bool value)
     {
-        if (m_droppedDown == value)
+        if (m_dropdownOpen == value)
             return;
 
-        m_droppedDown = value;
+        m_dropdownOpen = value;
         float target = value ? 1.0f : 0.0f;
-        animate(AnimationSlots::DropdownMark, m_droppedDownFactor, target,
+        animate(AnimationSlots::DropdownMark, m_dropdownOpenFactor, target,
             [this](AnimateParams& params) {
-                m_droppedDownFactor = params.value;
+                m_dropdownOpenFactor = params.value;
                 secondaryPart()->invalidate();
             });
     }

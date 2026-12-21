@@ -154,16 +154,16 @@ namespace Themes_App
         }
     }
 
-    std::wstring_view DesignPage::pickedPage() const
+    std::wstring_view DesignPage::currentPageAnchor() const
     {
-        if (const TreeEntry* entry = pickedEntry())
+        if (const TreeEntry* entry = currentTreeEntry())
             return entry->anchor;
         return {};
     }
 
-    NodePreview DesignPage::pickedPreview() const
+    NodePreview DesignPage::previewForCurrentEntry() const
     {
-        const TreeEntry* entry = pickedEntry();
+        const TreeEntry* entry = currentTreeEntry();
         if (!entry || !entry->elementPage)
             return {};
 
@@ -181,7 +181,7 @@ namespace Themes_App
         return { .page = PreviewPage::StyleStates, .styleName = entry->name };
     }
 
-    void DesignPage::pickPage(const std::wstring_view anchor)
+    void DesignPage::selectPageByAnchor(const std::wstring_view anchor)
     {
         auto found = std::ranges::find(m_entries, anchor, &TreeEntry::anchor);
         if (found == m_entries.end() && !anchor.empty() && !anchor.starts_with(k_stylePrefix))
@@ -197,9 +197,9 @@ namespace Themes_App
 
     void DesignPage::showPlace(const DesignPlace& place)
     {
-        const TreeEntry* before = pickedEntry();
-        pickPage(place.page);
-        const TreeEntry* entry = pickedEntry();
+        const TreeEntry* before = currentTreeEntry();
+        selectPageByAnchor(place.page);
+        const TreeEntry* entry = currentTreeEntry();
         if (!entry)
             return;
         const TakeFocus takeFocus = visible() ? TakeFocus::Yes : TakeFocus::No;
@@ -218,7 +218,7 @@ namespace Themes_App
         m_ruleBase = ruleBase;
         m_onRulesChanged = onRulesChanged;
         m_onFollowElementLink = onFollowElementLink;
-        rebuildTree(std::wstring{ pickedPage() });
+        rebuildTree(std::wstring{ currentPageAnchor() });
     }
 
     void DesignPage::rebuildRules()
@@ -231,7 +231,7 @@ namespace Themes_App
         if (!sameTree || required != m_required)
         {
             m_required = required;
-            rebuildTree(std::wstring{ pickedPage() });
+            rebuildTree(std::wstring{ currentPageAnchor() });
             return;
         }
         for (const TreeEntry& entry : m_entries)
@@ -276,7 +276,7 @@ namespace Themes_App
         });
 
         buildElementsPage();
-        pickPage(k_paletteToken);
+        selectPageByAnchor(k_paletteToken);
     }
 
     void DesignPage::buildElementsPage()
@@ -312,7 +312,7 @@ namespace Themes_App
     {
         {
             const ScopedPushPop<bool> rebuilding{ m_rebuildingTree, true };
-            if (const TreeEntry* entry = pickedEntry(); entry && entry->elementPage)
+            if (const TreeEntry* entry = currentTreeEntry(); entry && entry->elementPage)
             {
                 m_tree.setCurrentItem(nullptr);
                 m_pages.setCurrentItem(m_elementsPage);
@@ -372,7 +372,7 @@ namespace Themes_App
                 bindPage(entry);
             }
         }
-        pickPage(anchor);
+        selectPageByAnchor(anchor);
         if (takeFocus == TakeFocus::Yes)
         {
             m_tree.currentItem()->setFocus();
@@ -521,7 +521,7 @@ namespace Themes_App
         return names;
     }
 
-    const DesignPage::TreeEntry* DesignPage::pickedEntry() const
+    const DesignPage::TreeEntry* DesignPage::currentTreeEntry() const
     {
         const auto found = std::ranges::find(m_entries, m_tree.currentItem(), &TreeEntry::row);
         return found == m_entries.end() ? nullptr : &*found;
@@ -539,7 +539,7 @@ namespace Themes_App
 
     void DesignPage::showPickedPage()
     {
-        if (const TreeEntry* entry = pickedEntry())
+        if (const TreeEntry* entry = currentTreeEntry())
             m_pages.setCurrentItem(entry->page);
     }
 
@@ -559,7 +559,7 @@ namespace Themes_App
         m_theme->styles.add(ControlStyle{ .name = name, .baseStyle = std::move(baseStyle) });
         rebuildTree(styleAnchor(name), TakeFocus::Yes);
         setsChanged(Text{ L"Add element ", ColoredText{ InkWell::accentInk(), name } });
-        if (const TreeEntry* entry = pickedEntry())
+        if (const TreeEntry* entry = currentTreeEntry())
         {
             if (entry->node)
                 static_cast<ElementHeader*>(entry->row)->openEditor();

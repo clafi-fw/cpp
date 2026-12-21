@@ -56,7 +56,7 @@ namespace SeeDocs_App::Ui
         template<typename... Args>
         explicit AddButton(const CreateParams&, SidebarEditor&, Args&&...);
     protected:
-        [[nodiscard]] bool dropOnPrimaryPress() const override { return true; }
+        [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
         void dropdown(DropdownEvent&) override;
     private:
         SidebarEditor& m_editor;

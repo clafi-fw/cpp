@@ -369,9 +369,9 @@ namespace SeeDocs_App::Ui
         std::wstring refusal = sourceRefusal(open.project, open.project.readSource(written), {});
         if (!refusal.empty())
             return refusal;
-        change(open, [written](Project& project) {
+        applyProjectChanges(open, [written](Project& project) {
             project.sources.push_back({ .written = std::wstring{ written } });
-        }, Reread::Sources);
+        }, ProjectRefresh::RescanSources);
         return {};
     }
 
@@ -387,73 +387,73 @@ namespace SeeDocs_App::Ui
         std::wstring refusal = sourceRefusal(open.project, folder, source);
         if (!refusal.empty())
             return refusal;
-        const Reread reread = folder == open.project.readSource(source)
-            ? Reread::Pages
-            : Reread::Sources;
-        change(open, [source, written](Project& project) {
+        const ProjectRefresh refresh = folder == open.project.readSource(source)
+            ? ProjectRefresh::RebuildPages
+            : ProjectRefresh::RescanSources;
+        applyProjectChanges(open, [source, written](Project& project) {
             for (ProjectSource& entry : project.sources)
             {
                 if (entry.written == source)
                     entry.written = written;
             }
-        }, reread);
+        }, refresh);
         return {};
     }
 
     void Workspace::removeSource(OpenProject& open, const std::wstring_view source)
     {
-        change(open, [source](Project& project) {
+        applyProjectChanges(open, [source](Project& project) {
             std::erase_if(project.sources, [source](const ProjectSource& entry) {
                 return entry.written == source;
             });
-        }, Reread::Sources);
+        }, ProjectRefresh::RescanSources);
     }
 
     void Workspace::setSubfolders(OpenProject& open, const std::wstring_view source,
         const bool subfolders)
     {
-        change(open, [source, subfolders](Project& project) {
+        applyProjectChanges(open, [source, subfolders](Project& project) {
             for (ProjectSource& entry : project.sources)
             {
                 if (entry.written == source)
                     entry.subfolders = subfolders;
             }
-        }, Reread::Sources);
+        }, ProjectRefresh::RescanSources);
     }
 
     void Workspace::orderSources(OpenProject& open,
         const std::span<const std::wstring_view> sources)
     {
-        change(open, [sources](Project& project) {
+        applyProjectChanges(open, [sources](Project& project) {
             reorderProjects(project.sources, sources, &ProjectSource::written);
-        }, Reread::Sources);
+        }, ProjectRefresh::RescanSources);
     }
 
     void Workspace::setMode(OpenProject& open, const ScanMode mode)
     {
         if (open.project.mode == mode)
             return;
-        change(open, [mode](Project& project) {
+        applyProjectChanges(open, [mode](Project& project) {
             project.mode = mode;
-        }, Reread::Sources);
+        }, ProjectRefresh::RescanSources);
     }
 
     void Workspace::setHints(OpenProject& open, const HintRules hints)
     {
         if (open.project.hints == hints)
             return;
-        change(open, [hints](Project& project) {
+        applyProjectChanges(open, [hints](Project& project) {
             project.hints = hints;
-        }, Reread::Sources);
+        }, ProjectRefresh::RescanSources);
     }
 
     void Workspace::setEdits(OpenProject& open, const HintEdits edits)
     {
         if (open.project.edits == edits)
             return;
-        change(open, [edits](Project& project) {
+        applyProjectChanges(open, [edits](Project& project) {
             project.edits = edits;
-        }, Reread::Pages);
+        }, ProjectRefresh::RebuildPages);
     }
 
     // A sidebar emptied reads back as the default, so the last item deleted gives way to it.
@@ -618,14 +618,14 @@ namespace SeeDocs_App::Ui
     // asked all the same; what stands afterwards is what was read back. **A change only the pages
     // read is made in place** instead: a project read back brings a new sidebar, and every tree's
     // rows point into the one standing.
-    void Workspace::change(OpenProject& open, const std::function<void(Project&)>& edit,
-        const Reread reread)
+    void Workspace::applyProjectChanges(OpenProject& open,
+        const std::function<void(Project&)>& edit, const ProjectRefresh refresh)
     {
         Project changed = open.project;
         edit(changed);
         if (!saveProperties(changed, m_asker))
             return;
-        if (reread == Reread::Pages)
+        if (refresh == ProjectRefresh::RebuildPages)
         {
             open.project.sources = std::move(changed.sources);
             open.project.edits = changed.edits;

@@ -153,10 +153,10 @@ namespace Themes_App
 
     void ColorHarmonyItem::nestedKeyDown(KeyDownEvent& event)
     {
-        if (event.key == Keys::Return && canDropDown())
+        if (event.key == Keys::Return && canOpenDropdown())
         {
             event.handled = true;
-            dropDown();
+            openDropdown();
             return;
         }
         HarmonyItemClass::nestedKeyDown(event);

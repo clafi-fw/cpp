@@ -81,7 +81,7 @@ namespace ClaFi::Documents
         public:
             using SplitButton::SplitButton;
         protected:
-            [[nodiscard]] bool dropOnPrimaryPress() const override { return true; }
+            [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
         };
     private:
         [[nodiscard]] std::wstring tilePagePath(std::wstring_view fileName) const;

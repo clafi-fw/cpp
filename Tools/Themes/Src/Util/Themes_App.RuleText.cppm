@@ -46,9 +46,8 @@ namespace Themes_App
     // The character a hue operation is marked with: a palette entry's digit, or the mark the
     // value operations give Set for an exact hue.
     export [[nodiscard]] std::wstring_view hueMark(ColorRuleHueOp);
-    // The color a hue rule's blob is filled with: its hue, at the saturation and lightness
-    // every blob is drawn at.
-    export [[nodiscard]] Color hueBlobColor(const ColorRuleHue&, const ThemeColors&);
+    // The swatch uses the rule's hue at a fixed saturation and lightness.
+    export [[nodiscard]] Color hueSwatchColor(const ColorRuleHue&, const ThemeColors&);
     // A value rule as the mark of its operation and its number, or No change in words.
     export void writeValueRule(Text&, const ColorRuleValue&, RuleFace);
     // The value a text typed over a rule value states, or nothing, refused with a reason or not.

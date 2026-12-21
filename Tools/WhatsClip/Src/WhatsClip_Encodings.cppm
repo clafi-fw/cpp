@@ -5,19 +5,19 @@ import ClaFi.StdLib;
 namespace ClaFi::Tools::WhatsClip
 {
     // The byte each unit of a reading starts at, and then the byte the reading ends at.
-    export using ByteStarts = std::vector<std::uint32_t>;
+    export using ByteOffsets = std::vector<std::uint32_t>;
 
     // Bytes read as text. A character's units all start at its first byte; offsets are 32 bits.
     export struct DecodedText
     {
         std::wstring text{};
-        ByteStarts byteStarts{};   // one per unit of the text, then the end of the bytes read
+        ByteOffsets byteOffsets{};   // one per unit of the text, then the end of the bytes read
 
         void reserve(std::size_t units);
         // One unit of the text, out of a character that starts at that byte.
         void appendUnit(wchar_t unit, std::size_t byteStart);
         // Where the reading ends, stated once its last unit is in.
-        void finish(std::size_t byteEnd);
+        void appendEndOffset(std::size_t byteEnd);
     };
 
     // The decoder substitutes replacement characters for invalid input.

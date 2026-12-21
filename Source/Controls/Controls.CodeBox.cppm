@@ -195,7 +195,7 @@ namespace ClaFi::Controls
     private:
         // The language the text is read in from now on: the answer while detecting, else the one
         // stated. Reads the whole text again.
-        void readWhole(std::wstring_view text) const;
+        void rebuildSyntaxState(std::wstring_view text) const;
         void paragraphColors(std::size_t paragraph, std::wstring_view paragraphText,
             std::vector<ColorSpan>& out) const override;
         [[nodiscard]] bool completionShown() const;
@@ -333,7 +333,7 @@ namespace ClaFi::Controls
     {
         m_layout.setColorOverlay(this);
         // The line states stand beside the text from construction on, ahead of the first sync.
-        readWhole(text().plainText());
+        rebuildSyntaxState(text().plainText());
         // The tooltip stands where the window stood when it was placed, and it is the box's alone
         // to take down: the window moving out from under it, or losing the focus, takes it down
         // the way the form takes a popup down.

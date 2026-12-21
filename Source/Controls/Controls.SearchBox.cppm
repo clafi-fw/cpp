@@ -92,11 +92,12 @@ namespace ClaFi::Controls
             SearchResult* active, Control* returnFocus = nullptr) const;
         // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
         void setSearchText(std::wstring_view);
-        // Appends a suffix to the count when no match is selected. See Controls#searchbox-setresult
+        // Labels the count when no match is selected. See Controls#searchbox-setmatchstatus
         void setMatchCountSuffix(std::wstring_view suffix) { m_matchCountSuffix = suffix; }
-        // Shows which found range is selected, and how many were found.
-        void setResult(std::optional<std::size_t> selected, std::size_t count);
-        void setResult(const SearchResult* result);
+        // Shows the selected match and count. See Controls#searchbox-setmatchstatus
+        void setMatchStatus(std::optional<std::size_t> selected, std::size_t count);
+        // Pass null to clear the status. See Controls#searchbox-setmatchstatus
+        void setMatchStatus(const SearchResult* result);
         // Shows the items with an optional initial highlight.
         void showList(DropListItems, std::optional<std::size_t> highlightedIndex);
         [[nodiscard]] std::optional<std::size_t> highlightedListIndex()

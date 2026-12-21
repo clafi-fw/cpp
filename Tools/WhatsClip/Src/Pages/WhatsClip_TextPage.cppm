@@ -35,7 +35,7 @@ namespace ClaFi::Tools::WhatsClip
     private:
         // The text engine lays out the whole preview before its first paint.
         static constexpr std::size_t k_maxDecodeBytes = 4 * 1024 * 1024;
-        static_assert(k_maxDecodeBytes <= std::numeric_limits<ByteStarts::value_type>::max(),
+        static_assert(k_maxDecodeBytes <= std::numeric_limits<ByteOffsets::value_type>::max(),
             "a reading's byte starts must reach every byte read as text");
         // Binary data can decode to a single line with millions of characters.
         static constexpr std::size_t k_binaryWarningThresholdBytes = 64 * 1024;
@@ -45,7 +45,7 @@ namespace ClaFi::Tools::WhatsClip
         std::error_code m_readError{};
         std::size_t m_totalByteCount{ 0 };
         // One byte offset per text unit, plus the offset just past the displayed text.
-        ByteStarts m_byteStarts{};
+        ByteOffsets m_byteOffsets{};
         std::optional<Transfer::Format> m_format{};
         bool m_isLargeBinary{ false };
         bool m_awaitingDecodeConfirmation{ false };

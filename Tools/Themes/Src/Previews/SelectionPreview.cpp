@@ -52,6 +52,6 @@ namespace Themes_App
     void SelectionPreview::searchRequested(const SearchRequest request)
     {
         m_search.handlePhraseSearch(request, m_searcher, m_passage, &m_passageMatches, &m_passage);
-        m_search.setResult(&m_passageMatches);
+        m_search.setMatchStatus(&m_passageMatches);
     }
 }

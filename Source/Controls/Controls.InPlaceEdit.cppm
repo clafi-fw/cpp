@@ -104,7 +104,7 @@ namespace ClaFi::Controls
         // Whether the box may be typed into. **A read-only editor is a reader**: it is how a value
         // too long for the place it is shown in is finally seen whole, selected and copied, and
         // it refuses every change to what it holds. Its text is the one handed in here, so the
-        // sink is never offered it - see InPlaceEditRoot::offerText.
+        // sink is never offered it - see InPlaceEditRoot::trySubmitEdit.
         ReadOnly readOnly{ ReadOnly::No };
         // What the user typed to open the editor. It replaces the value, which opens selected
         // whole, so the keys that asked for the editor are the first keys of the edit.
@@ -121,7 +121,7 @@ namespace ClaFi::Controls
 
     export void styleInputField(RichControl& field);
     // Claim Return without Shift in one of the specified fields.
-    export [[nodiscard]] bool takePromptReturn(KeyDownEvent&,
+    export [[nodiscard]] bool consumePromptReturn(KeyDownEvent&,
         std::initializer_list<const Control*> fields);
 
     // A text box that can refuse the value typed into it and say why. See Controls
@@ -232,13 +232,13 @@ namespace ClaFi::Controls
         // later ending offers the corrected value again. The reason is recorded on the box
         // rather than shown, because only the caller knows whether there is still an editor to
         // show it over.
-        bool offerText();
+        bool trySubmitEdit();
         // Offers the text only if the sink has never been asked. This is for the endings **nobody**
         // drove - a loop that ended underneath the editor - and it is the one place that must
         // not ask again: a sink is not obliged to be idempotent, and a rename that failed the
         // first time would otherwise get a retry the user never asked for, after they had
         // given up.
-        void offerTextIfUnasked();
+        void submitEditIfNotAttempted();
         // Puts the recorded reason on screen. Called by the endings that leave the editor
         // standing, and by no others.
         void showRefusal() { body().showRefusal(); }
@@ -269,7 +269,7 @@ namespace ClaFi::Controls
         // Asked means the sink has answered at least once, either way, which is what stops the
         // tidy-up offer running a sink that has already refused.
         bool m_settled{ false };
-        bool m_asked{ false };
+        bool m_submissionAttempted{ false };
         bool m_offerUnchanged{ false };
         // What the list is filled from: the target's own, or one made over the items it named.
         std::unique_ptr<EditSuggestionProvider> m_textItemProvider{};
@@ -287,10 +287,8 @@ namespace ClaFi::Controls
     public:
         InPlaceEditForm(const EditTarget&, const Text& source, AcceptEditFunc);
         [[nodiscard]] EditResult result() { return content().result(); }
-        // Offers the text to the sink if nothing ever asked it. Called once the window is gone,
-        // so a refusal here only records itself - there is nothing left to show it over. See
-        // InPlaceEdit::run.
-        void offerTextIfUnasked() { content().offerTextIfUnasked(); }
+        // Submits after the editor closes only if no earlier submission was attempted.
+        void submitEditIfNotAttempted() { content().submitEditIfNotAttempted(); }
         // Clicking outside is an ending like any other, so it offers the text - and unlike the
         // window going away, it can be refused. A refused value keeps the editor up with the
         // reason over it, which is what stops an edit being lost to a click.
@@ -523,7 +521,7 @@ namespace ClaFi::Controls
         Text source{};
         getEditorText(source);
         // Naming this control from inside the sink is safe: the editor stops offering the text
-        // once its target is gone - see InPlaceEditRoot::offerText.
+        // once its target is gone - see InPlaceEditRoot::trySubmitEdit.
         WithInPlaceEdit* owner = this;
         ScopedEventConnection gone{ this->onDestroy([&owner](DestroyEvent&) {
             owner = nullptr;

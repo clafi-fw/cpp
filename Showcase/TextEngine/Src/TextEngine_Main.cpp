@@ -218,7 +218,7 @@ namespace TextEngine_App
         if (!m_box)
             return;
         const PageBox* shown = shownPage();
-        m_box->setResult(shown ? shown->found : nullptr);
+        m_box->setMatchStatus(shown ? shown->found : nullptr);
     }
 
     ApplicationProperties textEngineAppParams()

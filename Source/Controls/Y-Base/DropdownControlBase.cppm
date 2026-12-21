@@ -34,13 +34,11 @@ namespace ClaFi::Controls
     /// and there the mark is the last glyph of the run so that the label and the mark center
     /// together as one line.
     ///
-    /// @note **Whose availability the strip reads is the owner's call.** Where the owner says the
-    /// strip acts alone - see dropdownActsAlone - the strip stands for a second command beside
-    /// the button's, a Save that has nothing to write over still has a Save as behind its strip,
-    /// so the button being unavailable does not make the strip so. What the strip inherits even
-    /// then is a genuinely disabled **ancestor**: a page turned off turns off everything standing
-    /// on it. Otherwise, which is the default, the two halves are one command and the strip is
-    /// exactly as available as the control.
+    /// @note **The owner decides whether the strip has its own action.** When
+    /// hasIndependentDropdownAction returns true, the strip can stay available even when
+    /// the primary command is unavailable. For example, Save As can still be available when
+    /// Save has nothing to write. A disabled ancestor disables both commands.
+    /// By default the strip shares the availability of the primary command.
     ///
     /// The class stays complete here rather than moving to the implementation unit: the owner's
     /// constructor is a template and instantiates createSecondaryPart<DropdownPart> at every call
@@ -79,36 +77,21 @@ namespace ClaFi::Controls
         [[nodiscard]] bool textOnDropdown() const { return m_config.textOnDropdown; }
         [[nodiscard]] float dropdownWidth() const { return m_config.dropdownWidth; }
         void setDropdownWidth(const float value);
-        /// Whether the control's popup is up, whichever route opened it.
-        [[nodiscard]] bool droppedDown() const { return m_droppedDown; }
-        /// How far the dropdown mark has turned: 0 with the popup closed, 1 with it open, animated
-        /// between the two. A control painting a mark of its own follows the popup with this rather
-        /// than with a selected state, which a container above it is free to write.
-        [[nodiscard]] float droppedDownFactor() const { return m_droppedDownFactor; }
-        /// Whether the control has a list to drop. A strip that is not shown says there is
-        /// nothing under this control.
-        [[nodiscard]] bool canDropDown() const;
-        /// Opens the dropdown as if the control had been pressed. A control with nothing to drop
-        /// answers nothing.
-        void dropDown();
+        // Whether this control's dropdown is open.
+        [[nodiscard]] bool isDropdownOpen() const { return m_dropdownOpen; }
+        // Animated position of the dropdown mark, from 0 (closed) to 1 (open).
+        [[nodiscard]] float dropdownOpenFactor() const { return m_dropdownOpenFactor; }
+        // Whether the dropdown strip is visible.
+        [[nodiscard]] bool canOpenDropdown() const;
+        // Opens the dropdown if the strip is visible.
+        void openDropdown();
     protected:
         // Runs the popup. The initiator is the part of the control the press landed on.
         virtual void showDropdown(Control& initiator) = 0;
-        // Whether pressing the control outside the strip opens the dropdown too. A combo box says
-        // yes: every part of it opens the same list. A split button says no: its main half is a
-        // separate action.
-        [[nodiscard]] virtual bool dropOnPrimaryPress() const { return false; }
-        // **Whether the strip is a command of its own**, and so stands or falls apart from the
-        // control's own face. A combo box says no - every part of it opens the same list, so a
-        // combo box that cannot be used cannot be dropped either. A split button says yes where
-        // an action stands behind the strip: its face carries one command and its strip another,
-        // and a Save with nothing to write over still has a Save as behind it.
-        //
-        // A strip that acts alone is available whenever it is **shown**. A control that wants it
-        // unavailable hides it, which the base already reads as the strip not being there at all -
-        // see shownSecondaryPart. There is no third answer to give: the state the control reports
-        // is the one an attached action wrote into it, and the strip's command is not that one.
-        [[nodiscard]] virtual bool dropdownActsAlone() const { return false; }
+        // Whether a click on the main face also opens the dropdown.
+        [[nodiscard]] virtual bool openDropdownOnPrimaryClick() const { return false; }
+        // Whether the strip's command can be available independently of the primary command.
+        [[nodiscard]] virtual bool hasIndependentDropdownAction() const { return false; }
         // The control's own text, without the mark. Overridden by a control whose text is not
         // simply the text property - a combo box's is its selected item.
         virtual void adjustMainText(AdjustTextEvent&) const;
@@ -163,15 +146,15 @@ namespace ClaFi::Controls
         // Opens the popup and holds the dropped down state for as long as it is up. showDropdown()
         // runs the popup modally, so it returns once the popup has closed.
         void runDropdown(Control& initiator);
-        void setDroppedDown(const bool value);
+        void setDropdownOpen(const bool value);
     private:
         // Design box the mark is drawn in: the strip's icon size, and the room the mark takes at
         // the end of a ribbon strip's text. The mark itself is smaller than its box.
         inline static constexpr float k_markBox{ 12.0f };
         inline static constexpr float k_markSpacing{ 4.0f };
         Config m_config;
-        bool m_droppedDown{ false };
-        float m_droppedDownFactor{ 0.0f };
+        bool m_dropdownOpen{ false };
+        float m_dropdownOpenFactor{ 0.0f };
     };
 
 

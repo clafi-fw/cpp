@@ -2628,7 +2628,7 @@ namespace ClaFi
         // **The path goes on from what that control answers for**, its focusDelegate: a row whose
         // cell holds the open list is still the row the keys are about, and its cell keeps the
         // ring. Focused alone - the selected look is the opened-on control's own.
-        const bool droppedDown = isDroppedDown();
+        const bool popupOpen = isDroppedDown();
         const bool focused = interactive && isFocused();
         // A focus scope wears the ring as a fallback: while the focus path starts at it, or comes
         // into it from a popup opened on it, with no item of its own below it on the path.
@@ -2646,7 +2646,7 @@ namespace ClaFi
                 || (focused && keyboard && windowFocused),
             .pressed = interactive && isPressed(),
             .focused = focused,
-            .selected = actionState.selected || droppedDown,
+            .selected = actionState.selected || popupOpen,
             .enabled = actionState.enabled,
             .current = focused && ringShown && ringsItself
         };

@@ -203,8 +203,8 @@ namespace ClaFi::Controls
         void setDropdownItemLayout(DropdownItemLayout layout);
         [[nodiscard]] EditorAccess editorAccess() const override { return m_editorAccess; }
     protected:
-        // Whether a press on the face drops the list rather than opening the editor.
-        [[nodiscard]] bool dropOnPrimaryPress() const override;
+        // Whether a click on the face opens the list.
+        [[nodiscard]] bool openDropdownOnPrimaryClick() const override;
         void showDropdown(Control&) override;
         void selectedItemIndexChanged() override;
         void drawItemIcon(DrawItemIconEvent&) const;
@@ -278,8 +278,8 @@ namespace ClaFi::Controls
     public:
         [[nodiscard]] SingleLinePrompt& box() { return m_box; }
         [[nodiscard]] const SingleLinePrompt& box() const { return m_box; }
-    public:
-        void dropDown();
+        // Opens the menu with the current values selected.
+        void openDropdown();
     protected:
         void nestedKeyDown(KeyDownEvent&) override;
     private:

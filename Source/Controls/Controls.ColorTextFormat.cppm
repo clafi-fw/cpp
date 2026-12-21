@@ -43,7 +43,7 @@ namespace ClaFi::Controls
     public:
         void setReadout(Color, ColorTextFormat);
     protected:
-        [[nodiscard]] bool dropOnPrimaryPress() const override { return true; }
+        [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
         void showDropdown(Control&) override;
         void adjustPaint(AdjustPaintEvent&) override;
     private:

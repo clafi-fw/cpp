@@ -134,7 +134,7 @@ namespace MillScene_App
         void paintScene(PaintEvent&);
         void captureOutgoingFrame(PaintEvent&);
         // Whether the scene is drawn at a share below the panel's own pixels this frame.
-        [[nodiscard]] bool sceneDrawsScaled(const Graphics::Canvas&) const;
+        [[nodiscard]] bool usesReducedRenderScale(const Graphics::Canvas&) const;
         // Draws the shown scene into `bounds`, through its own smaller canvas where the render
         // scale names a share below the whole. See Context
         void drawScene(PathArt::Scene&, Graphics::Canvas&, const FloatRect& bounds, Color background,
@@ -376,7 +376,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
 {
     Graphics::Canvas& canvas = event.canvas();
     const FloatRect& sceneRect = event.controlBounds();
-    const bool scaled = sceneDrawsScaled(canvas);
+    const bool scaled = usesReducedRenderScale(canvas);
     const IntSize renderSize = scaled ? sceneRenderSize(sceneRect, appContext().renderScalePercent())
         : sceneRect.dimensions().rounded();
     m_benchmark.setDimensions(scaled ? renderSize.toFloat() : sceneRect.dimensions());
@@ -476,7 +476,7 @@ void MillSceneForm::captureOutgoingFrame(PaintEvent& event)
         background, m_sceneTime, appContext().renderScalePercent());
 }
 
-bool MillSceneForm::sceneDrawsScaled(const Graphics::Canvas& canvas) const
+bool MillSceneForm::usesReducedRenderScale(const Graphics::Canvas& canvas) const
 {
     return appContext().renderScalePercent() < AppContext::k_defaultRenderScalePercent
         && canvas.backend()->type() == Graphics::BackendType::Cpu;
@@ -689,7 +689,7 @@ void MillSceneForm::drawScaledPixels(Graphics::Canvas& canvas,
 PathArt::SceneParams MillSceneForm::sceneParamsFor(const Graphics::Canvas& canvas,
     const FloatRect& bounds) const
 {
-    if (!sceneDrawsScaled(canvas))
+    if (!usesReducedRenderScale(canvas))
     {
         return PathArt::SceneParams::FromCanvas(canvas, bounds);
     }

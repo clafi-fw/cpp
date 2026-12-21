@@ -46,10 +46,8 @@ namespace Themes_App
     // A glyph on a blob: bold, in the surface ink, which reads against the blob.
     export void writeBlobGlyph(Text&, std::wstring_view glyph);
     export void drawBlobGlyph(ControlPaintContext&, const FloatRect&, std::wstring_view glyph);
-    // The blob a hue reads as, drawn behind the run that stands for it - a digit sits on it, and
-    // the custom hue's empty run leaves it bare. A rounded square, the shape the harmony picker
-    // gives its palette map tiles.
-    export void paintHueBlob(PaintEvent&, const FloatRect& bounds, Color);
+    // Draws a rounded swatch behind the hue digit. The custom hue has no digit.
+    export void paintHueSwatch(PaintEvent&, const FloatRect& bounds, Color);
     export [[nodiscard]] inline auto gridTools()
     {
         return ToolsProps{ FocusPolicy::Parent };
@@ -104,7 +102,7 @@ namespace Themes_App
         text << InTextIcon{ k_markH, k_markH, k_markH * 0.85f, ColorSpot::draw, Tag{ color.asUint() } };
     }
 
-    void paintHueBlob(PaintEvent& event, const FloatRect& bounds, Color color)
+    void paintHueSwatch(PaintEvent& event, const FloatRect& bounds, Color color)
     {
         const float radius = bounds.height() * k_blobCornerShare;
         event.canvas().fillRoundedRectangle(bounds, radius, radius,

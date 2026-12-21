@@ -122,7 +122,8 @@ namespace ClaFi::Controls
 
     // **A count taken over a place says so**: none found there is a count like any other, since
     // the search may find more elsewhere.
-    void SearchBox::setResult(const std::optional<std::size_t> selected, const std::size_t count)
+    void SearchBox::setMatchStatus(const std::optional<std::size_t> selected,
+        const std::size_t count)
     {
         const bool hadMatches = m_matchCount > 0;
         m_matchCount = count;
@@ -163,12 +164,12 @@ namespace ClaFi::Controls
         }
     }
 
-    void SearchBox::setResult(const SearchResult* result)
+    void SearchBox::setMatchStatus(const SearchResult* result)
     {
         if (result)
-            setResult(result->currentIndex(), result->count());
+            setMatchStatus(result->currentIndex(), result->count());
         else
-            setResult(std::nullopt, 0);
+            setMatchStatus(std::nullopt, 0);
     }
 
     void SearchBox::showList(DropListItems items, const std::optional<std::size_t> highlightedIndex)

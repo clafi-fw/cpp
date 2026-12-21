@@ -219,7 +219,7 @@ namespace Themes_App
     }
 
     // A palette entry reads the theme's palette; an exact hue is the rule's own.
-    Color hueBlobColor(const ColorRuleHue& rule, const ThemeColors& colors)
+    Color hueSwatchColor(const ColorRuleHue& rule, const ThemeColors& colors)
     {
         const float hue = rule.actualHue(colors, 0.0f);
         const Hsl color = { hue, k_blobSaturation, k_blobLightness };

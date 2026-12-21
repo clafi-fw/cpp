@@ -97,7 +97,7 @@ namespace
         CPINFOEXW info{};
         if (!::GetCPInfoExW(codePage, 0, &info))
         {
-            result.finish(0);
+            result.appendEndOffset(0);
             return result;
         }
 
@@ -110,7 +110,7 @@ namespace
         else
             readDoubleByte(result, info.CodePage, bytes);
 
-        result.finish(bytes.size());
+        result.appendEndOffset(bytes.size());
         return result;
     }
 

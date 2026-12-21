@@ -396,7 +396,8 @@ namespace Themes_App
 
         updateDocumentTheme();
         m_history.record(m_editTheme, phase, stepName,
-            DesignPlace{ .page = std::wstring{ m_design.page.pickedPage() }, .selection = at });
+            DesignPlace{ .page = std::wstring{ m_design.page.currentPageAnchor() },
+                .selection = at });
         // A presenter keeps the answer it was last given until it is told to ask again.
         StdActions::invalidateHistory();
     }
@@ -463,7 +464,7 @@ namespace Themes_App
     // The preview follows every pick, the ones showAnchor makes included.
     void ThemePage::designPagePicked()
     {
-        showPreview(m_design.page.pickedPreview());
+        showPreview(m_design.page.previewForCurrentEntry());
         if (m_showingAnchor || !visible())
         {
             return;
@@ -473,13 +474,13 @@ namespace Themes_App
             ? Browser::HistoryAction::Push
             : Browser::HistoryAction::Replace;
         tab().browserControl().goTo(
-            Url{ tab().pageData()->path(), m_design.page.pickedPage() }, historyAction);
+            Url{ tab().pageData()->path(), m_design.page.currentPageAnchor() }, historyAction);
     }
 
     void ThemePage::showAnchor(const Browser::ShowAnchorEvent& event)
     {
         const ScopedPushPop<bool> showing{ m_showingAnchor, true };
-        m_design.page.pickPage(event.url.fragment());
+        m_design.page.selectPageByAnchor(event.url.fragment());
     }
 
     void ThemePage::followElementLink(LinkClickEvent& event)

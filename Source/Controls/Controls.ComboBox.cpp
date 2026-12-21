@@ -121,7 +121,7 @@ namespace ClaFi::Controls
         emitEvent<DropdownItemLayoutChangeEvent>();
     }
 
-    bool ComboBox::dropOnPrimaryPress() const
+    bool ComboBox::openDropdownOnPrimaryClick() const
     {
         // Where a value is typed on the face, the strip keeps the list. Without a strip the face
         // keeps it, and the editor is the keyboard's.
@@ -156,7 +156,7 @@ namespace ClaFi::Controls
     bool ComboBox::clickOpensEditor() const
     {
         // The first press already: the face holds nothing to pick before it is typed over.
-        return !dropOnPrimaryPress();
+        return !openDropdownOnPrimaryClick();
     }
 
     void ComboBox::getEditorText(Text& text) const
@@ -292,10 +292,10 @@ namespace ClaFi::Controls
         {
             noReach("A dropdown list format needs both parse and format");
         }
-        m_button.onClick(this, &EditableDropdown::dropDown);
+        m_button.onClick(this, &EditableDropdown::openDropdown);
     }
 
-    void EditableDropdown::dropDown()
+    void EditableDropdown::openDropdown()
     {
         const std::wstring& text = m_box.text().plainText();
         const bool multiple = m_options.list.has_value();
@@ -375,7 +375,7 @@ namespace ClaFi::Controls
         if (!event.handled && isDropdownKey(event))
         {
             event.handled = true;
-            dropDown();
+            openDropdown();
             return;
         }
         Panel::nestedKeyDown(event);

@@ -75,7 +75,7 @@ namespace PascalScripts_App
         applyPhraseSearch(m_searcher, query, m_scriptEditor, &m_scriptMatches);
     }
 
-    void ScriptPage::selectMatchAtOffset(const std::size_t offset)
+    void ScriptPage::selectMatchAtOrAfterOffset(const std::size_t offset)
     {
         m_scriptEditor.setCaretPos(offset);
         m_scriptMatches.stepFromControl(m_scriptEditor);

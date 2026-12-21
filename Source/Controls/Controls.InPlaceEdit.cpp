@@ -115,7 +115,7 @@ namespace ClaFi::Controls
         field.setPadding(button.padding);
     }
 
-    bool takePromptReturn(KeyDownEvent& event, std::initializer_list<const Control*> fields)
+    bool consumePromptReturn(KeyDownEvent& event, std::initializer_list<const Control*> fields)
     {
         if (event.handled || event.key != Keys::Return || event.modifiers.shift)
             return false;
@@ -430,7 +430,7 @@ namespace ClaFi::Controls
             box.replaceAllText(target.typed);
     }
 
-    bool InPlaceEditRoot::offerText()
+    bool InPlaceEditRoot::trySubmitEdit()
     {
         if (m_settled)
             return true;
@@ -464,7 +464,7 @@ namespace ClaFi::Controls
         }
 
         AcceptEditEvent event{ body(), body().text() };
-        m_asked = true;
+        m_submissionAttempted = true;
         m_accept(event);
         if (event.refused())
         {
@@ -477,11 +477,11 @@ namespace ClaFi::Controls
         return true;
     }
 
-    void InPlaceEditRoot::offerTextIfUnasked()
+    void InPlaceEditRoot::submitEditIfNotAttempted()
     {
-        if (m_asked)
+        if (m_submissionAttempted)
             return;
-        offerText();
+        trySubmitEdit();
     }
 
     void InPlaceEditRoot::applySuggestion(const std::size_t itemIndex)
@@ -567,7 +567,7 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::acceptText()
     {
-        if (offerText())
+        if (trySubmitEdit())
         {
             form().close();
             return;
@@ -631,7 +631,7 @@ namespace ClaFi::Controls
 
     bool InPlaceEditForm::readyToClose()
     {
-        if (content().offerText())
+        if (content().trySubmitEdit())
             return true;
         // The value is refused, so the click that would have dismissed the editor leaves it
         // standing with the reason over it. This is what makes clicking away as vetoable as
@@ -663,7 +663,7 @@ namespace ClaFi::Controls
         // editor, an owner form that went away. Everything the user actually did - Enter, a
         // click outside, Escape - has already had its answer, and an answer is not asked for
         // again.
-        editor.offerTextIfUnasked();
+        editor.submitEditIfNotAttempted();
         return editor.result();
     }
 }

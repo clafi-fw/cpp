@@ -47,9 +47,9 @@ namespace Themes_App
         template<typename... Args>
         explicit DesignPage(const CreateParams&, Args&&...);
     public:
-        [[nodiscard]] std::wstring_view pickedPage() const;
-        [[nodiscard]] NodePreview pickedPreview() const;
-        void pickPage(std::wstring_view anchor);
+        [[nodiscard]] std::wstring_view currentPageAnchor() const;
+        [[nodiscard]] NodePreview previewForCurrentEntry() const;
+        void selectPageByAnchor(std::wstring_view anchor);
         void showPlace(const DesignPlace&);
         template<typename F>
         EventConnection onPagePick(F&& callback);
@@ -89,7 +89,7 @@ namespace Themes_App
         void bindPage(const TreeEntry&);
         void rebuildPagesBasedOn(std::wstring_view style);
         [[nodiscard]] SetNames styleNames() const;
-        [[nodiscard]] const TreeEntry* pickedEntry() const;
+        [[nodiscard]] const TreeEntry* currentTreeEntry() const;
         [[nodiscard]] const TreeEntry* entryAt(const Control*) const;
         void showPickedPage();
         void addStyle(std::wstring_view baseStyle);

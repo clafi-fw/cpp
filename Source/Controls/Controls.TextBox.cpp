@@ -127,8 +127,8 @@ namespace ClaFi::Controls
         if (!anchor.has_value())
             return false;
 
-        m_backPlaces.push_back(currentPlace());
-        m_forwardPlaces.clear();
+        m_backHistory.push_back(captureJumpHistoryEntry());
+        m_forwardHistory.clear();
         setSelection(anchor->start, anchor->end());
         // The view moves last, once the selection is written - the order nestedKeyDown keeps.
         scrollLineToTop(anchor->start);
@@ -137,22 +137,22 @@ namespace ClaFi::Controls
 
     void TextBox::goBack()
     {
-        if (m_backPlaces.empty())
+        if (m_backHistory.empty())
             return;
-        m_forwardPlaces.push_back(currentPlace());
-        const Place place = m_backPlaces.back();
-        m_backPlaces.pop_back();
-        restorePlace(place);
+        m_forwardHistory.push_back(captureJumpHistoryEntry());
+        const JumpHistoryEntry entry = m_backHistory.back();
+        m_backHistory.pop_back();
+        restoreJumpHistoryEntry(entry);
     }
 
     void TextBox::goForward()
     {
-        if (m_forwardPlaces.empty())
+        if (m_forwardHistory.empty())
             return;
-        m_backPlaces.push_back(currentPlace());
-        const Place place = m_forwardPlaces.back();
-        m_forwardPlaces.pop_back();
-        restorePlace(place);
+        m_backHistory.push_back(captureJumpHistoryEntry());
+        const JumpHistoryEntry entry = m_forwardHistory.back();
+        m_forwardHistory.pop_back();
+        restoreJumpHistoryEntry(entry);
     }
 
     // Read without syncing: the measure that runs ahead of every align has stated the text, and a
@@ -689,7 +689,7 @@ namespace ClaFi::Controls
         out << ColoredText{ InkGrade::Muted, L"Ctrl+click to follow" };
     }
 
-    TextBox::Place TextBox::currentPlace() const
+    TextBox::JumpHistoryEntry TextBox::captureJumpHistoryEntry() const
     {
         // The view a glide is heading for, which is where the box stands once it settles - see
         // posOnNextPage.
@@ -707,12 +707,12 @@ namespace ClaFi::Controls
         };
     }
 
-    void TextBox::restorePlace(const Place& place)
+    void TextBox::restoreJumpHistoryEntry(const JumpHistoryEntry& entry)
     {
-        // A host writing the text leaves the history standing, so a place can name a position
+        // A host writing the text leaves the history standing, so an entry can refer to a position
         // past the end of what the box now holds. A box with no caret placed stays without one.
         const std::size_t size = text().plainText().size();
-        EditSelection selection = place.selection;
+        EditSelection selection = entry.selection;
         if (selection.range.start != k_maxSize)
         {
             const TextRange bounded = selection.range.clampedTo(size);
@@ -723,7 +723,7 @@ namespace ClaFi::Controls
         applySelection(selection);
         m_editProps.targetX.reset();
         caretMoved();
-        scrollLineToTop(std::min(place.viewTop, size));
+        scrollLineToTop(std::min(entry.viewTop, size));
     }
 
     void TextBox::scrollLineToTop(std::size_t pos)
@@ -739,7 +739,7 @@ namespace ClaFi::Controls
         scrollIntoView(FloatRect{ line.left, line.top, line.left, line.top + pageExtent });
     }
 
-    void TextBox::carryPlaces(const TextEdit& edit)
+    void TextBox::adjustJumpHistoryForEdit(const TextEdit& edit)
     {
         // A position in what went collapses onto where it went from, and one after it moves by
         // what the text gained or lost.
@@ -752,26 +752,26 @@ namespace ClaFi::Controls
             return pos - edit.replacedRange.length + edit.insertedLength;
         };
 
-        for (Places* places : { &m_backPlaces, &m_forwardPlaces })
+        for (JumpHistory* history : { &m_backHistory, &m_forwardHistory })
         {
-            for (Place& place : *places)
+            for (JumpHistoryEntry& entry : *history)
             {
-                TextRange& range = place.selection.range;
+                TextRange& range = entry.selection.range;
                 if (range.length != k_maxSize)
                 {
                     const std::size_t rangeEnd = carried(range.end());
                     range.start = carried(range.start);
                     range.length = rangeEnd - range.start;
                 }
-                place.viewTop = carried(place.viewTop);
+                entry.viewTop = carried(entry.viewTop);
             }
         }
     }
 
-    void TextBox::forgetPlaces()
+    void TextBox::clearJumpHistory()
     {
-        m_backPlaces.clear();
-        m_forwardPlaces.clear();
+        m_backHistory.clear();
+        m_forwardHistory.clear();
     }
 
     EditSelection TextBox::currentEditSelection() const
@@ -796,7 +796,7 @@ namespace ClaFi::Controls
         }
         m_pendingEdit.reset();
         if (m_history.lastWalkReplacedText())
-            forgetPlaces();
+            clearJumpHistory();
         textEdited();
     }
 

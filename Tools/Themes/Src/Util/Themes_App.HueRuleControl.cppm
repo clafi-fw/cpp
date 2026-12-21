@@ -55,7 +55,7 @@ namespace Themes_App
     // style the operation combo boxes give their own No change item - which is what makes the
     // two dropdowns read alike. Everything else writes its one character, which the control's
     // text anchors center for it. Every descriptive name is the tooltip's.
-    void writeHueOpContent(Text& text, ColorRuleHueOp value, bool onBlob)
+    void writeHueOpContent(Text& text, ColorRuleHueOp value, bool onSwatch)
     {
         if (!hasHue(value))
         {
@@ -66,10 +66,10 @@ namespace Themes_App
             return;
         }
 
-        // On a blob the glyph is written as every blob's is, at the blob's size. Off one it is
-        // written the way the operation combo boxes write their own - bold, in the spot ink.
+        // Use the swatch's size and ink on a swatch. Otherwise use the same bold glyph
+        // and spot ink as the operation combo boxes.
         // See ThemePage::operationCells.
-        if (onBlob)
+        if (onSwatch)
         {
             writeBlobGlyph(text, hueMark(value));
             return;
@@ -95,7 +95,7 @@ namespace Themes_App
     }
 
     // How an operation shows itself in the popup. Both views carry the radio mark and the glyph
-    // that names the operation; a Tile also carries the blob of its own color, and a Glyph leaves
+    // that names the operation; a Tile also carries the swatch of its own color, and a Glyph leaves
     // that out because whatever stands beside it already states the color.
     enum class HueItemView
     {
@@ -106,7 +106,7 @@ namespace Themes_App
 
     // HueRuleControl
 
-    /// The Hue cell's editor. Its face carries the hue the rule resolves to as a blob, with the
+    /// The Hue cell's editor. Its face carries the hue the rule resolves to as a swatch, with the
     /// palette index written on it where the rule names one; its popup carries the three palette
     /// hues, a slider standing for the custom one, and the Clear command that names none of them
     /// - left out where the rule may not be cleared.
@@ -131,13 +131,13 @@ namespace Themes_App
         [[nodiscard]] ColorRuleHueOp operation() const { return m_rule->operation(); }
         /// The hue an operation stands for. Palette operations read the theme's palette, the exact
         /// one reads what the slider is holding, and No change has no hue at all - which is what
-        /// the blob is omitted on rather than filled with some neutral color.
+        /// the swatch is omitted on rather than filled with some neutral color.
         [[nodiscard]] float hueOf(ColorRuleHueOp) const;
-        // The color an operation's blob is filled with.
-        [[nodiscard]] Color blobColor(ColorRuleHueOp) const;
+        // The color an operation's swatch is filled with.
+        [[nodiscard]] Color swatchColor(ColorRuleHueOp) const;
     protected:
         // Every part of the control opens the same popup, so there is no separate primary action.
-        [[nodiscard]] bool dropOnPrimaryPress() const override { return true; }
+        [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
         void showDropdown(Control&) override;
         void adjustMainText(AdjustTextEvent&) const override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
@@ -255,9 +255,9 @@ namespace Themes_App
         return ColorRuleHue{ value, m_exactColor.hue }.actualHue(*m_colors, 0.0f);
     }
 
-    Color HueRuleControl::blobColor(ColorRuleHueOp value) const
+    Color HueRuleControl::swatchColor(ColorRuleHueOp value) const
     {
-        return hueBlobColor(ColorRuleHue{ value, m_exactColor.hue }, *m_colors);
+        return hueSwatchColor(ColorRuleHue{ value, m_exactColor.hue }, *m_colors);
     }
 
     void HueRuleControl::showDropdown(Control&)
@@ -291,9 +291,10 @@ namespace Themes_App
 
     DrawTextResult HueRuleControl::drawText(PaintEvent& event, const FloatRect& textBounds, const Text& text)
     {
-        // The popup tile's blob, so the face and the tile read as one mark.
+        // The popup tile's swatch, so the face and the tile read as one mark.
         if (bound() and hasHue(operation()))
-            paintHueBlob(event, textBounds.centerRect(event.scaleF(k_blobSize)), blobColor(operation()));
+            paintHueSwatch(event, textBounds.centerRect(event.scaleF(k_blobSize)),
+                swatchColor(operation()));
         return DropdownControlBase::drawText(event, textBounds, {text});
     }
 
@@ -355,10 +356,10 @@ namespace Themes_App
     DrawTextResult HueRuleItem::drawText(PaintEvent& event, const FloatRect& textBounds, const Text& text)
     {
         const HueRuleControl& owner = m_popup.m_owner;
-        // A Glyph item skips the blob and nothing else. It keeps its mark and its glyph, which are
-        // what make it read as one of the four choices rather than as decoration beside a slider.
+        // A Glyph item keeps its selection mark and glyph but omits the swatch.
         if (m_view == HueItemView::Tile and hasHue(m_operation))
-            paintHueBlob(event, textBounds.centerRect(event.scaleF(k_blobSize)), owner.blobColor(m_operation));
+            paintHueSwatch(event, textBounds.centerRect(event.scaleF(k_blobSize)),
+                owner.swatchColor(m_operation));
         return RadioButton::drawText(event, textBounds, text);
     }
 
@@ -425,9 +426,7 @@ namespace Themes_App
 
         // The custom hue stands beside the slider rather than in the tile row above it: the slider
         // is what states the color, so the item that says it is the chosen one belongs next to it.
-        // It is an item like the other three - the same mark, the same glyph, picked and given its
-        // tooltip by the same code - and drops only the blob, which would say what the slider a few
-        // pixels away is already saying.
+        // The slider shows the color, so the adjacent item needs no swatch.
         Panel& sliderRow = static_cast<Panel&>(record(add<Panel>(
             HorizontalAlign::Fill,
             Elements::Button

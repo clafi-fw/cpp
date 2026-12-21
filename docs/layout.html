@@ -1494,6 +1494,12 @@ right by default. Pass <code>SecondaryPartPlacement::Left</code> to put it on th
 <code>DropdownWidth</code> sets the width on either side. With <code>IconTopLeft</code> or
 <code>IconTopCenter</code>, the strip spans the bottom edge and carries the caption.</p>
 
+<p>Call <code>openDropdown()</code> to open the popup. If the strip is hidden,
+<code>canOpenDropdown()</code> returns false and the call has no effect.
+Use <code>isDropdownOpen()</code> to check the popup state. When drawing a custom
+mark, use <code>dropdownOpenFactor()</code> to follow the animation from 0 (closed)
+to 1 (open).</p>
+
 <h3 id="grid-columns">Grid columns</h3>
 
 <p>A grid is the one container whose arrangement is shared between children: every row is cut

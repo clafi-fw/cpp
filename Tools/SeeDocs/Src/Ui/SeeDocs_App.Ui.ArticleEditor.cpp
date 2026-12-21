@@ -94,7 +94,7 @@ namespace SeeDocs_App::Ui
                 m_stylePicked = true;
             });
             m_caretMoveConnection = editor.onCaretMove([this](CaretMoveEvent&) {
-                if (!droppedDown())
+                if (!isDropdownOpen())
                     syncSelectionToEditorStyle();
             });
         }

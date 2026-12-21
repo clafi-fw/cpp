@@ -564,7 +564,7 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             <code>SearchBox</code> to handle the standard Find actions on the host. Find calls
             <code>start()</code>. Find Next and Find Previous use <code>canStep()</code> for their
             enabled state and pass <code>FindTarget::Next</code> or <code>FindTarget::Previous</code>
-            to <code>step</code>. Each call to <code>setResult</code> refreshes both step actions,
+            to <code>step</code>. Each call to <code>setMatchStatus</code> refreshes both step actions,
             even when the new page has the same number of matches.</p>
 
             <p>Call <code>control.bindEnabled(predicate)</code> to supply the enabled state.

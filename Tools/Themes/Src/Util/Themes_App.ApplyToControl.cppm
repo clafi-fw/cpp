@@ -42,7 +42,7 @@ namespace Themes_App
         void setOutput(PaintChannel);
         void toggleInput(RuleClause, RuleInput);
     protected:
-        [[nodiscard]] bool dropOnPrimaryPress() const override { return true; }
+        [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
         void showDropdown(Control&) override;
         void adjustMainText(AdjustTextEvent&) const override;
     private:

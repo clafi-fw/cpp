@@ -63,7 +63,7 @@ namespace ClaFi::Controls
         // The strip is a command of its own where one stands behind it, and then it stands whether
         // or not the face's can be run. A strip handed to OnDropdown drops a list **about** the
         // face's command - the steps behind Undo - so it is half of that command and grays with it.
-        [[nodiscard]] bool dropdownActsAlone() const override
+        [[nodiscard]] bool hasIndependentDropdownAction() const override
         {
             return m_dropdownAction != nullptr;
         }
@@ -111,7 +111,7 @@ namespace ClaFi::Controls
         if (!part)
             return;
         action.attach(*part, PresenterRole::Display);
-        // The strip now acts alone - see dropdownActsAlone - so its availability is asked again.
+        // Recheck availability now that the strip has its own action.
         part->invalidateState();
     }
 

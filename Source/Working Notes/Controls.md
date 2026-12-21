@@ -39,7 +39,7 @@ a bar coming up is read then: one taken down would hand its strip back and ask t
 over. A bar the second reading raises finds the other one up already, so a pass measures the box
 again twice at most, and only where a bar changes.
 
-## InPlaceEditRoot offerText
+## InPlaceEditRoot trySubmitEdit
 
 2026-11-06. Oj, with a recording of the Themes sizes grid: Return opened the editor on a size the
 chain gave, and a second Return with nothing typed stated that size as the style's own. Every

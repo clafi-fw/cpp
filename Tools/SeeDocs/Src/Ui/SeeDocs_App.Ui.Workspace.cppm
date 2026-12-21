@@ -97,11 +97,11 @@ namespace SeeDocs_App::Ui
         // Held by pointer: the browser shows each one by reference.
         using Projects = std::vector<std::unique_ptr<OpenProject>>;
         using StyleSheets = std::vector<std::unique_ptr<StyleSheet>>;
-        // What a change of the project's properties asks for once they are written.
-        enum class Reread
+        // How to refresh the project after saving its properties.
+        enum class ProjectRefresh
         {
-            Sources,   // a scan: what is read has changed
-            Pages      // the pages built again over the surface as it stands
+            RescanSources,   // Scan the sources and rebuild the pages.
+            RebuildPages     // Rebuild the pages from the existing surface.
         };
     private:
         // Shows the project, its database scanned first where it has none or was read otherwise
@@ -120,8 +120,9 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path&,
             Control& askedBy);
         static void refuse(Control& askedBy, std::wstring_view title, const Text& message);
-        // Writes the properties as the edit leaves them, and rereads as asked.
-        void change(OpenProject&, const std::function<void(Project&)>& edit, Reread);
+        // Saves the edited properties and refreshes the project.
+        void applyProjectChanges(OpenProject&, const std::function<void(Project&)>& edit,
+            ProjectRefresh);
         // Scans the project's sources, its database and scan cache written on the writer's thread;
         // the surface the database holds.
         [[nodiscard]] Surface scan(const Project&);

@@ -117,7 +117,7 @@ namespace ClaFi::Tools::WhatsClip
         {
             const std::size_t keptLength = withoutTrailingNuls(decoded.text).size();
             decoded.text.resize(keptLength);
-            decoded.byteStarts.resize(keptLength + 1);
+            decoded.byteOffsets.resize(keptLength + 1);
         }
 
         [[nodiscard]] bool isControlCode(const wchar_t value)
@@ -163,12 +163,12 @@ namespace ClaFi::Tools::WhatsClip
             for (std::size_t unitIndex = 0; unitIndex != decoded.text.size(); ++unitIndex)
             {
                 const wchar_t value = decoded.text[unitIndex];
-                const std::size_t byteStart = decoded.byteStarts[unitIndex];
+                const std::size_t byteStart = decoded.byteOffsets[unitIndex];
                 if (value == L'\0')
                 {
                     result.appendUnit(k_nulStandIn, byteStart);
                     if (stringLength >= k_minStringLength)
-                        result.appendUnit(L'\n', decoded.byteStarts[unitIndex + 1]);
+                        result.appendUnit(L'\n', decoded.byteOffsets[unitIndex + 1]);
                     stringLength = 0;
                 }
                 else
@@ -183,7 +183,7 @@ namespace ClaFi::Tools::WhatsClip
                 }
             }
 
-            result.finish(decoded.byteStarts.back());
+            result.appendEndOffset(decoded.byteOffsets.back());
             return result;
         }
     }
@@ -324,7 +324,7 @@ namespace ClaFi::Tools::WhatsClip
         body().setDetectLanguage(DetectLanguage::Yes);
         body().bindCaretReadout([this](std::wstring reading) {
             writeReadout(Text{ std::move(reading) });
-        }, InitialCaretReadout::Current);
+        }, InitialCaretReadout::Immediately);
     }
 
     void TextPageBase::showText(Text&& value, const Transfer::Format& format)

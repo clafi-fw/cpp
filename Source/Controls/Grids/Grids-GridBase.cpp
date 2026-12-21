@@ -333,7 +333,7 @@ namespace ClaFi::Controls::Grids
 
         // A read-only cell opens the same editor with its box refusing every change, which is how
         // a value too long for its column is read whole and copied out of. The sink is still
-        // handed over: offerText is what declines to run it, in one place for every caller.
+        // handed over: trySubmitEdit is what declines to run it, in one place for every caller.
         const bool readOnly = column->editorAccess() == EditorAccess::ReadOnly;
 
         // The editor is placed over the **text** it replaces, so what it is given is where that

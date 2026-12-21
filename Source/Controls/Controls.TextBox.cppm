@@ -48,8 +48,8 @@ namespace ClaFi::Controls
     // When the caret readout receives its first position.
     export enum class InitialCaretReadout
     {
-        OnMove,
-        Current
+        OnFirstMove,  // Wait for the first caret move.
+        Immediately   // Write the current position when the readout is bound.
     };
 
     // Selection and caret positions bounded by the current text. See Controls
@@ -126,8 +126,10 @@ namespace ClaFi::Controls
         // that was never placed answers the start of the text, which is where ensureCaret puts
         // one.
         [[nodiscard]] TextLineColumn caretLineColumn() const;
+        // Reports the line and column on caret moves and optionally when bound.
         template<typename Write>
-        EventConnection bindCaretReadout(Write write, InitialCaretReadout initial = InitialCaretReadout::OnMove);
+        EventConnection bindCaretReadout(Write write,
+            InitialCaretReadout initial = InitialCaretReadout::OnFirstMove);
         // What is selected, clamped to the text: empty at a bare caret and before one is placed.
         [[nodiscard]] TextRange selection() const;
         // The range and direction without the editor's typing state. See Controls
@@ -168,8 +170,8 @@ namespace ClaFi::Controls
         // Back to where the box stood before the last jump, forward again - Alt+Left and Alt+Right.
         void goBack();
         void goForward();
-        [[nodiscard]] bool canGoBack() const { return !m_backPlaces.empty(); }
-        [[nodiscard]] bool canGoForward() const { return !m_forwardPlaces.empty(); }
+        [[nodiscard]] bool canGoBack() const { return !m_backHistory.empty(); }
+        [[nodiscard]] bool canGoForward() const { return !m_forwardHistory.empty(); }
 
         // A step down is the last line's height, read off the layout the measuring pass left.
         [[nodiscard]] ScrollMetrics scrollMetrics() const override;
@@ -273,12 +275,12 @@ namespace ClaFi::Controls
             FloatRect page;
         };
         // Where the box stands: what is selected, and the position the view shows at its top.
-        struct Place
+        struct JumpHistoryEntry
         {
             EditSelection selection{};
             std::size_t viewTop{ 0 };
         };
-        using Places = std::vector<Place>;
+        using JumpHistory = std::vector<JumpHistoryEntry>;
     private:
         // Answers the framework's edit actions - see the definition for why they are not
         // answered in nestedKeyDown. Defined in TextBox.cpp, which is what keeps the standard
@@ -306,16 +308,15 @@ namespace ClaFi::Controls
         void followLink(const LinkSpan&, InputStamp) override;
         void writeLinkTooltip(AdjustTooltipEvent&) const override;
         void appendLinkTooltip(Text&) const override;
-        [[nodiscard]] Place currentPlace() const;
-        // Puts the selection and the view back where a place names them, both clamped to the text
-        // as it now stands.
-        void restorePlace(const Place&);
+        [[nodiscard]] JumpHistoryEntry captureJumpHistoryEntry() const;
+        // Restores the saved selection and scroll position within the current text.
+        void restoreJumpHistoryEntry(const JumpHistoryEntry&);
         // Scrolls the line holding a position to the top of the view.
         void scrollLineToTop(std::size_t pos);
-        // Moves the places the history names by what an edit made through the box did to the text.
-        void carryPlaces(const TextEdit&);
+        // Adjusts saved selections and scroll positions for an edit made through the box.
+        void adjustJumpHistoryForEdit(const TextEdit&);
         // Drops the history, for a change to the text the box cannot account for.
-        void forgetPlaces();
+        void clearJumpHistory();
         // setSelection for a key, keeping the column a run of vertical presses remembers.
         void setSelectionKeepingColumn(std::size_t otherPos, std::size_t caretPos);
         [[nodiscard]] EditSelection currentEditSelection() const;
@@ -345,8 +346,8 @@ namespace ClaFi::Controls
         std::size_t m_typingStyleAt{};
         UiTimer m_caretTimer;
         // Where the box stood before each jump, newest last, and after each step back.
-        Places m_backPlaces;
-        Places m_forwardPlaces;
+        JumpHistory m_backHistory;
+        JumpHistory m_forwardHistory;
         // Which half of the blink the caret stands in - see paintOwnText for whether it is drawn.
         bool m_caretOn{ true };
         // The edit that produced a text the layout has not been told about yet, recorded by
@@ -434,7 +435,7 @@ namespace ClaFi::Controls
     template<typename Write>
     EventConnection TextBox::bindCaretReadout(Write write, const InitialCaretReadout initial)
     {
-        if (initial == InitialCaretReadout::Current)
+        if (initial == InitialCaretReadout::Immediately)
             write(caretLineColumn().readout());
         return onCaretMove([write = std::move(write)](CaretMoveEvent& event) {
             write(event.sender().caretLineColumn().readout());
@@ -722,7 +723,7 @@ namespace ClaFi::Controls
         m_pendingEdit = m_pendingEdit.has_value()
             ? TextEdit::merged(m_pendingEdit.value(), thisEdit)
             : thisEdit;
-        carryPlaces(thisEdit);
+        adjustJumpHistoryForEdit(thisEdit);
 
         applySelection(m_history.apply(text(), kind, range, inserted, stepName, before, landing));
         textEdited();

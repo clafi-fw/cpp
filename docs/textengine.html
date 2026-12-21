@@ -445,8 +445,8 @@ empty range both start at zero. Select-all ends at the current text length.</p>
 
 <p>Call <code>box.bindCaretReadout(write)</code> on a <code>TextBox</code> to pass
 <code>caretLineColumn().readout()</code> to <code>write</code> as a <code>std::wstring</code>
-on each caret move. The default, <code>InitialCaretReadout::OnMove</code>, leaves layout
-untouched when connecting. Pass <code>InitialCaretReadout::Current</code> as the second
+on each caret move. The default, <code>InitialCaretReadout::OnFirstMove</code>, leaves layout
+untouched when connecting. Pass <code>InitialCaretReadout::Immediately</code> as the second
 argument to read the current position immediately. The method returns an
 <code>EventConnection</code>.</p>
 
@@ -638,10 +638,10 @@ Each search calls <code>step(FindTarget::AtOrAfterSelection)</code> on the activ
 even when the phrase stays the same. This selects the first match starting at or after
 the selection start and wraps to the first match if needed.</p>
 
-<p><code>box.setResult(active)</code> reads the selected index and count.
+<p><code>box.setMatchStatus(active)</code> reads the selected index and count.
 Pass null to clear both or supply the index and count directly for results spanning
 several documents. Call <code>box.setMatchCountSuffix(L"on page")</code> before
-<code>setResult</code> to show <code>7 on page</code> or <code>0 on page</code> when no
+<code>setMatchStatus</code> to show <code>7 on page</code> or <code>0 on page</code> when no
 match is selected. A selected match still shows its position, such as <code>2 of 7</code>.</p>
 
 <p>Call <code>showList(items, highlightedIndex)</code> with <code>DropListItems</code> and
@@ -1088,7 +1088,7 @@ For example, choosing a folder can insert its path and list its subfolders.</p>
 
 <p>Use <code>styleInputField(field)</code> on the prompt or on the panel around it. This applies
 the Section style with the theme's button border, radius and padding. In the dialog's key handler,
-<code>takePromptReturn(event, { &amp;name, &amp;folder })</code> claims an unhandled Return without Shift
+<code>consumePromptReturn(event, { &amp;name, &amp;folder })</code> claims an unhandled Return without Shift
 when either field has focus. Check that the command is enabled and validate the fields before
 closing the dialog.</p>
 

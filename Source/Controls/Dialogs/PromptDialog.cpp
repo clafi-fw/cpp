@@ -68,7 +68,7 @@ namespace ClaFi::Controls
         //
         // The box hands a plain Return up rather than breaking the line - see PromptBox::charPress
         // - and keeps Shift+Return for itself.
-        if (takePromptReturn(event, { &box() }))
+        if (consumePromptReturn(event, { &box() }))
         {
             if (!m_acceptButton.enabled())
             {

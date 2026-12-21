@@ -2493,7 +2493,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::updateMatchCount()
     {
         const SurfacePage* page = surfacePage();
-        m_searchBox.setResult(page ? &page->view().pageMatches() : nullptr);
+        m_searchBox.setMatchStatus(page ? &page->view().pageMatches() : nullptr);
     }
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)

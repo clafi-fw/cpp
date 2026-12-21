@@ -47,7 +47,7 @@ namespace PascalScripts_App
     public:
         void restoreViewState() override;
         void setQuery(std::wstring_view);
-        void selectMatchAtOffset(std::size_t offset);
+        void selectMatchAtOrAfterOffset(std::size_t offset);
         [[nodiscard]] SearchResult& scriptMatches() { return m_scriptMatches; }
         [[nodiscard]] ScriptEditor& editor() { return m_scriptEditor; }
     private:

@@ -19,7 +19,7 @@ namespace ClaFi::Tools::WhatsClip
             const std::size_t byteStart)
         {
             appendCodePoint(decoded.text, codePoint);
-            decoded.byteStarts.resize(decoded.text.size(), static_cast<std::uint32_t>(byteStart));
+            decoded.byteOffsets.resize(decoded.text.size(), static_cast<std::uint32_t>(byteStart));
         }
 
         // A control byte other than the three that text is full of.
@@ -51,18 +51,18 @@ namespace ClaFi::Tools::WhatsClip
     void DecodedText::reserve(const std::size_t units)
     {
         text.reserve(units);
-        byteStarts.reserve(units + 1);
+        byteOffsets.reserve(units + 1);
     }
 
     void DecodedText::appendUnit(const wchar_t unit, const std::size_t byteStart)
     {
         text.push_back(unit);
-        byteStarts.push_back(static_cast<std::uint32_t>(byteStart));
+        byteOffsets.push_back(static_cast<std::uint32_t>(byteStart));
     }
 
-    void DecodedText::finish(const std::size_t byteEnd)
+    void DecodedText::appendEndOffset(const std::size_t byteEnd)
     {
-        byteStarts.push_back(static_cast<std::uint32_t>(byteEnd));
+        byteOffsets.push_back(static_cast<std::uint32_t>(byteEnd));
     }
 
     std::optional<EncodingEntry> detectEncoding(const EncodingList& encodings,
@@ -123,7 +123,7 @@ namespace ClaFi::Tools::WhatsClip
             if (index != bytes.size())
                 appendCharacter(result, k_replacement, index);
 
-            result.finish(bytes.size());
+            result.appendEndOffset(bytes.size());
             return result;
         }
 
@@ -139,7 +139,7 @@ namespace ClaFi::Tools::WhatsClip
                 index += character.length;
             }
 
-            result.finish(bytes.size());
+            result.appendEndOffset(bytes.size());
             return result;
         }
 
@@ -150,7 +150,7 @@ namespace ClaFi::Tools::WhatsClip
             for (std::size_t index = 0; index != bytes.size(); ++index)
                 result.appendUnit(static_cast<wchar_t>(byteAt(bytes, index)), index);
 
-            result.finish(bytes.size());
+            result.appendEndOffset(bytes.size());
             return result;
         }
     }

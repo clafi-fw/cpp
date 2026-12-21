@@ -108,7 +108,7 @@ namespace ClaFi
     // wears are taken from them rather than from the ones this change took down.
     void ThemePicker::documentsFolderChanged()
     {
-        if (droppedDown())
+        if (isDropdownOpen())
         {
             m_themeFoldersChanged = true;
             return;

@@ -157,7 +157,7 @@ namespace SeeDocs_App::Ui
     // Return creates from either box; on an answer it runs that answer, as a click would.
     void NewProjectDialog::nestedKeyDown(KeyDownEvent& event)
     {
-        if (takePromptReturn(event, { &m_name, &m_location }))
+        if (consumePromptReturn(event, { &m_name, &m_location }))
         {
             create();
             return;

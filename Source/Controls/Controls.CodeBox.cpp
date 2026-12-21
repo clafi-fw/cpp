@@ -180,14 +180,14 @@ namespace ClaFi::Controls
     {
         m_language = language;
         m_detectLanguage = DetectLanguage::No;
-        readWhole(text().plainText());
+        rebuildSyntaxState(text().plainText());
         invalidateFormAlign();
     }
 
     void CodeBox::setDetectLanguage(const DetectLanguage value)
     {
         m_detectLanguage = value;
-        readWhole(text().plainText());
+        rebuildSyntaxState(text().plainText());
         invalidateFormAlign();
     }
 
@@ -285,7 +285,7 @@ namespace ClaFi::Controls
         m_blocksStale = true;
         if (!edit)
         {
-            readWhole(text.plainText());
+            rebuildSyntaxState(text.plainText());
             return;
         }
 
@@ -617,7 +617,7 @@ namespace ClaFi::Controls
         hideParameterTooltip();
     }
 
-    void CodeBox::readWhole(const std::wstring_view text) const
+    void CodeBox::rebuildSyntaxState(const std::wstring_view text) const
     {
         m_completionRowsStale = true;
         m_declarationsStale = true;
