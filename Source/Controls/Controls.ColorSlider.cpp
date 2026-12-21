@@ -142,7 +142,7 @@ namespace ClaFi::Controls
         appendValueText(text, phase);
     }
 
-    void ColorSlider::changed(SliderChangeEvent& event)
+    void ColorSlider::positionChanged(SliderChangeEvent& event)
     {
         *m_channelValue = event.newPosition / maxPosition();
         // The display color is what the slider edits; the number the caller owns is what that
@@ -150,7 +150,7 @@ namespace ClaFi::Controls
         if (m_standaloneHue)
             *m_standaloneHue = m_hueDisplayColor.hue;
 
-        Slider::changed(event);
+        Slider::positionChanged(event);
     }
 
     void ColorSlider::sizeChanged()

@@ -104,7 +104,7 @@ namespace ClaFi::Controls
         void adjustNestedControlVisualState(const Control&, VisualState&) const override;
         void inputContextChanged() override;   // re-reads the thumb, whose hot carries the device
         void thumbPressDown() override;
-        void changed(SliderChangeEvent&) override;
+        void positionChanged(SliderChangeEvent&) override;
         void adjustThumbTooltip(AdjustTooltipEvent&) override;
         float stepSize() override { return 1.0f; }
         [[nodiscard]] float buttonSize() const override { return 24.0f; }
@@ -152,7 +152,7 @@ namespace ClaFi::Controls
         float stepSize() override;
         Color thumbColor(PaintEvent&, FloatPoint&) override;
         void paintSlot(PaintEvent&, const FloatRect&, SlotSpan) override;
-        void changed(SliderChangeEvent&) override;
+        void positionChanged(SliderChangeEvent&) override;
         void nestedPressUp(PressUpEvent&) override;
     private:
         // As long as the owner, so a drag moves the value a tenth as far, and never below k_minLength.
@@ -278,7 +278,7 @@ namespace ClaFi::Controls
         {
             // A mode that never ends has no accepting to wait for.
             if (editModeSwitching() == EditModeSwitching::Yes)
-                offsetPositionHeld(steps);
+                stepDuringEdit(steps);
             else
                 offsetPositionBySteps(steps);
             event.handled = true;
@@ -296,7 +296,7 @@ namespace ClaFi::Controls
         if (accepted)
             settle();
         else
-            restorePosition(m_positionAtEntry);
+            restorePositionOnCancel(m_positionAtEntry);
         thumb().invalidateState();
     }
 
@@ -322,10 +322,10 @@ namespace ClaFi::Controls
         showValueTooltip();
     }
 
-    void Slider::changed(SliderChangeEvent& event)
+    void Slider::positionChanged(SliderChangeEvent& event)
     {
         showValueTooltip();
-        EditableSlider::changed(event);
+        EditableSlider::positionChanged(event);
     }
 
     // A slider writing no value leaves the text empty, and the tooltip goes on to ask the
@@ -557,15 +557,15 @@ namespace ClaFi::Controls
     // The hold is taken before the position is passed on, so the owner's settle measures from
     // where it stood. A drag called off puts the owner back on that very value, which the finer
     // range would only come near.
-    void FineSlider::changed(SliderChangeEvent& event)
+    void FineSlider::positionChanged(SliderChangeEvent& event)
     {
         if (positionHeldByPointer())
-            m_owner.takeProxyHold();
+            m_owner.beginProxyHold();
         if (pointerStrayed())
             m_owner.returnToPressPosition();
         else
             m_owner.setRelativePosition(m_span.at(relativePosition()));
-        Slider::changed(event);
+        Slider::positionChanged(event);
     }
 
     // The popup goes when the pointer lets go of the position, and keeps where it was let go.
@@ -576,7 +576,7 @@ namespace ClaFi::Controls
         Slider::nestedPressUp(event);
         if (!held)
             return;
-        m_owner.dropProxyHold();
+        m_owner.endProxyHold();
         form().close();
     }
 

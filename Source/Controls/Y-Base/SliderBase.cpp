@@ -195,7 +195,7 @@ namespace ClaFi::Controls
     // Called off, the drag puts the position back, and the thumb is laid out from it again.
     void SliderBase::Thumb::nestedDrag(DragEvent& event)
     {
-        parent()->m_pointerStrayed = parent()->isPastDragReach(event.currentPos());
+        parent()->m_pointerStrayed = parent()->isOutsideDragBounds(event.currentPos());
         if (parent()->m_pointerStrayed)
         {
             parent()->returnToPressPosition();
@@ -338,23 +338,25 @@ namespace ClaFi::Controls
         offsetPosition(steps * stepSize());
     }
 
-    void SliderBase::offsetPositionHeld(const float steps)
+    void SliderBase::stepDuringEdit(const float steps)
     {
-        if (!m_holdFrom)
-            m_holdFrom = m_position;
-        const ScopedPushPop<bool> movingInHold{ m_movingInHold, true };
+        if (!m_holdStartPosition)
+            m_holdStartPosition = m_position;
+        const ScopedPushPop<bool> movingInHold{ m_preserveHoldOnMove, true };
         offsetPositionBySteps(steps);
     }
 
     // Back where the hold began, the position meets the value the history holds, so the move is
     // held as the steps were. Anywhere else - past a drag in the mode, say - it is an edit.
-    void SliderBase::restorePosition(const float position)
+    void SliderBase::restorePositionOnCancel(const float position)
     {
         {
-            const ScopedPushPop<bool> movingInHold{ m_movingInHold, m_holdFrom == position };
+            const ScopedPushPop<bool> movingInHold{
+                m_preserveHoldOnMove, m_holdStartPosition == position
+            };
             setPosition(position);
         }
-        m_holdFrom.reset();
+        m_holdStartPosition.reset();
     }
 
     void SliderBase::paintButton(ScrollButton& btn, PaintEvent& event)
@@ -366,17 +368,17 @@ namespace ClaFi::Controls
         }
     }
 
-    void SliderBase::changed(SliderChangeEvent& event)
+    void SliderBase::positionChanged(SliderChangeEvent& event)
     {
         emitEvent(event);
     }
 
-    void SliderBase::settled(SliderSettleEvent& event)
+    void SliderBase::positionSettled(SliderSettleEvent& event)
     {
         emitEvent(event);
     }
 
-    void SliderBase::takeProxyHold()
+    void SliderBase::beginProxyHold()
     {
         if (m_heldByProxy)
             return;
@@ -384,7 +386,7 @@ namespace ClaFi::Controls
         m_heldByProxy = true;
     }
 
-    void SliderBase::dropProxyHold()
+    void SliderBase::endProxyHold()
     {
         if (!m_heldByProxy)
             return;
@@ -491,13 +493,13 @@ namespace ClaFi::Controls
 
     void SliderBase::nestedPressDown(PressDownEvent& event)
     {
-        const FloatPoint pt = slotPoint(event.clickPos());
+        const FloatPoint pt = formToSlotPoint(event.clickPos());
         if (!slotArea().contains(pt))
             return;
         beginPointerHold();
         m_slotPressed = true;
 
-        float clickScrollTarget = slotPosition(pt);
+        float clickScrollTarget = positionAtSlotPoint(pt);
         if (glidesToPosition())
             animatePosition(clickScrollTarget);
         else
@@ -525,11 +527,11 @@ namespace ClaFi::Controls
     {
         if (!m_slotPressed)
             return;
-        m_pointerStrayed = isPastDragReach(event.currentPos());
+        m_pointerStrayed = isOutsideDragBounds(event.currentPos());
         if (m_pointerStrayed)
             returnToPressPosition();
         else
-            setPosition(slotPosition(slotPoint(event.currentPos())));
+            setPosition(positionAtSlotPoint(formToSlotPoint(event.currentPos())));
         event.lockHoveredControl();
         event.stopPropagation();
     }
@@ -541,29 +543,29 @@ namespace ClaFi::Controls
 
         // A move outside the hold ends it: a scroll button's step records the held steps with its
         // own, and a setter - an undo landing on a step - puts a recorded value in their place.
-        if (!positionHeldByPointer() && !m_movingInHold)
-            m_holdFrom.reset();
+        if (!positionHeldByPointer() && !m_preserveHoldOnMove)
+            m_holdStartPosition.reset();
         float prevPosition = m_position;
         m_position = value;
         refreshThumbAndButtons();
         if (triggerChange)
         {
             SliderChangeEvent event{ *this, m_position, prevPosition };
-            changed(event);
+            positionChanged(event);
         }
     }
 
     // A hold that ends where it began raises nothing: the history still stands on that value.
     void SliderBase::settle()
     {
-        if (!m_holdFrom)
+        if (!m_holdStartPosition)
             return;
-        const float heldFrom = *m_holdFrom;
-        m_holdFrom.reset();
+        const float heldFrom = *m_holdStartPosition;
+        m_holdStartPosition.reset();
         if (m_position == heldFrom)
             return;
         SliderSettleEvent event{ *this, m_position, heldFrom };
-        settled(event);
+        positionSettled(event);
     }
 
     // A press that hands the drag on - a slot press to the thumb it brought under the pointer -
@@ -573,14 +575,14 @@ namespace ClaFi::Controls
         if (positionHeldByPointer())
             return;
         m_pressPosition = m_position;
-        if (!m_holdFrom)
-            m_holdFrom = m_position;
+        if (!m_holdStartPosition)
+            m_holdStartPosition = m_position;
         m_pointerStrayed = false;
     }
 
     // The control's rect grown by its thickness, with a floor so a thin bar reaches as far as a
     // Windows one.
-    bool SliderBase::isPastDragReach(const FloatPoint pointOnForm) const
+    bool SliderBase::isOutsideDragBounds(const FloatPoint pointOnForm) const
     {
         FloatRect reach = boundsInForm();
         const bool vertical = m_axis == ScrollAxis::Vertical;
@@ -600,12 +602,12 @@ namespace ClaFi::Controls
         return bodyRect();
     }
 
-    FloatPoint SliderBase::slotPoint(FloatPoint pointOnForm) const
+    FloatPoint SliderBase::formToSlotPoint(FloatPoint pointOnForm) const
     {
         return pointOnForm - toForm(scaler().scale(padding()));
     }
 
-    float SliderBase::slotPosition(FloatPoint point) const
+    float SliderBase::positionAtSlotPoint(FloatPoint point) const
     {
         FloatRect area = slotArea();
         bool isReversed = false;
@@ -656,7 +658,7 @@ namespace ClaFi::Controls
         return direction == verticalDirection() ? PanelSlot::Bottom : PanelSlot::Top;
     }
 
-    float SliderBase::calcButtonSize(const Scaler& scaler) const
+    float SliderBase::scaledButtonSize(const Scaler& scaler) const
     {
         return scaler.scale(buttonSize());
     }

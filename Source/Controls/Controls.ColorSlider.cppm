@@ -55,7 +55,7 @@ namespace ClaFi::Controls
         void paintSlot(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) override;
         Color thumbColor(PaintEvent&, FloatPoint&) override;
         void writeValueTooltip(Text& text, EventPhase phase) const override;
-        void changed(SliderChangeEvent& event) override;
+        void positionChanged(SliderChangeEvent& event) override;
         void sizeChanged() override;
     private:
         struct ColorRampCache

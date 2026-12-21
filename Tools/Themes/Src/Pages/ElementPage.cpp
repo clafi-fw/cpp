@@ -248,14 +248,15 @@ namespace Themes_App
         m_deleteStyleButton.invalidateState();
         if (m_binding.styles)
         {
-            m_styleNames = m_binding.styleNames ? m_binding.styleNames() : StyleNames{};
+            m_styleNames = m_binding.styleNamesProvider
+                ? m_binding.styleNamesProvider() : StyleNames{};
             buildHierarchy();
             m_metricsGrid.bind(*m_binding.styles, m_binding.style,
                 [this](const std::wstring_view token) {
                     return styleDisplayName(token);
                 },
                 [this](const EditPhase phase, const Text& stepName) {
-                    rulesChanged(phase, stepName, selection());
+                    notifyRulesChanged(phase, stepName, selection());
                 });
         }
         rebuild();
@@ -264,9 +265,9 @@ namespace Themes_App
     // Structural edits replace the pages. Rule edits preserve the open branches.
     void ElementPage::rebuild()
     {
-        for (Grids::RowContainer* row : m_ruleRows)
+        for (Grids::RowContainer* row : m_localRuleRows)
             row->deleteSelf();
-        m_ruleRows.clear();
+        m_localRuleRows.clear();
         for (Grids::RowExpander* group : m_inheritedRuleGroups)
             group->deleteSelf();
         m_inheritedRuleGroups.clear();
@@ -274,10 +275,10 @@ namespace Themes_App
         if (!m_binding.styles)
             return;
         refreshSurfacePickers();
-        if (const ColorRules* list = rules())
+        if (const ColorRules* list = localRules())
         {
             for (std::size_t i = 0ull; i != list->size(); ++i)
-                addRow(i);
+                addLocalRuleRow(i);
         }
         addInheritedGroups();
         m_metricsGrid.refresh();
@@ -286,10 +287,10 @@ namespace Themes_App
         form().invalidateAlign();
     }
 
-    std::optional<std::size_t> ElementPage::ruleIndex(const Control& row) const
+    std::optional<std::size_t> ElementPage::findLocalRuleIndex(const Control& row) const
     {
         const std::size_t index = row.tag<std::size_t>();
-        if (index < m_ruleRows.size() && m_ruleRows[index] == &row)
+        if (index < m_localRuleRows.size() && m_localRuleRows[index] == &row)
             return index;
         return std::nullopt;
     }
@@ -300,7 +301,7 @@ namespace Themes_App
         const Grids::GridDescriptor& descriptor = m_grid.descriptor();
         if (const Control* row = descriptor.selectedRow())
         {
-            if (const std::optional<std::size_t> index = ruleIndex(*row))
+            if (const std::optional<std::size_t> index = findLocalRuleIndex(*row))
                 result.cell = RuleSelection::Cell{ .rule = *index };
             for (const InheritedRow& inherited : m_inheritedRows)
             {
@@ -334,11 +335,11 @@ namespace Themes_App
                 if (inherited.level == at.cell->level && inherited.rule == at.cell->rule)
                     row = inherited.row;
             }
-            if (!row && !m_ruleRows.empty())
+            if (!row && !m_localRuleRows.empty())
             {
-                const std::size_t last = m_ruleRows.size() - 1ull;
+                const std::size_t last = m_localRuleRows.size() - 1ull;
                 const std::size_t index = at.cell->level == 0ull ? at.cell->rule : last;
-                row = m_ruleRows[std::min(index, last)];
+                row = m_localRuleRows[std::min(index, last)];
             }
             if (row)
             {
@@ -353,8 +354,8 @@ namespace Themes_App
         }
         std::vector<Control*> held{};
         for (const std::size_t index : at.selectedLocalRuleIndices)
-            if (index < m_ruleRows.size())
-                held.push_back(m_ruleRows[index]);
+            if (index < m_localRuleRows.size())
+                held.push_back(m_localRuleRows[index]);
         m_pageBox.body().setSelection(held);
     }
 
@@ -378,7 +379,7 @@ namespace Themes_App
         return m_binding.styles ? m_binding.styles->find(m_binding.style) : nullptr;
     }
 
-    ColorRules* ElementPage::rules() const
+    ColorRules* ElementPage::localRules() const
     {
         ControlStyle* stated = findBoundStyle();
         return stated ? &stated->rules : nullptr;
@@ -393,21 +394,21 @@ namespace Themes_App
 
     void ElementPage::addRule()
     {
-        const PaintChannel output = m_binding.outputs.empty()
+        const PaintChannel output = m_binding.allowedOutputChannels.empty()
             ? PaintChannel::Surface
-            : m_binding.outputs.front();
+            : m_binding.allowedOutputChannels.front();
         ColorRules& list = requireBoundStyle().rules;
         list.push_back(ColorRule{ .output = output });
         // Appending may move the list, and the hue and value editors hold their rules by address.
-        for (Grids::RowContainer* row : m_ruleRows)
-            bindEditors(*row);
+        for (Grids::RowContainer* row : m_localRuleRows)
+            bindRuleEditors(*row);
         const std::size_t index = list.size() - 1ull;
-        addRow(index);
+        addLocalRuleRow(index);
         Text stepName{};
         stepName << L"Add " << ColoredText{ InkWell::accentInk(), L"rule ", list.size() };
         stepName << L" to " << ColoredText{ InkWell::accentInk(), m_name };
         // Made on the new rule, whose leading cell the grid is about to select.
-        rulesChanged(EditPhase::Settled, stepName, RuleSelection{
+        notifyRulesChanged(EditPhase::Settled, stepName, RuleSelection{
             .cell = RuleSelection::Cell{ .rule = index, .column = Tag{ RuleColumn::ApplyTo } },
             .selectedLocalRuleIndices = { index }
         });
@@ -423,7 +424,7 @@ namespace Themes_App
         if (!canDelete())
             return;
         m_pendingRuleDeletion = selection();
-        m_deleteTimer.post();
+        m_ruleDeletionTimer.post();
     }
 
     // Own rules held go, from the last place to the first, so each erase leaves the places still
@@ -441,7 +442,7 @@ namespace Themes_App
             return;
         }
         std::ranges::sort(at.selectedLocalRuleIndices, std::ranges::greater{});
-        ColorRules& list = *rules();
+        ColorRules& list = *localRules();
         for (const std::size_t index : at.selectedLocalRuleIndices)
             list.erase(list.begin() + static_cast<std::ptrdiff_t>(index));
         Text rules{};
@@ -454,7 +455,7 @@ namespace Themes_App
         stepName << L" from " << ColoredText{ InkWell::accentInk(), m_name };
         rebuild();
         select(RuleSelection{ .cell = at.cell }, TakeFocus::Yes);
-        rulesChanged(EditPhase::Settled, stepName, at);
+        notifyRulesChanged(EditPhase::Settled, stepName, at);
     }
 
     void ElementPage::resetRules()
@@ -477,7 +478,7 @@ namespace Themes_App
         select(RuleSelection{ .cell = at.cell }, TakeFocus::Yes);
         Text stepName{};
         stepName << L"Reset " << ColoredText{ InkWell::accentInk(), m_name } << L" to defaults";
-        rulesChanged(EditPhase::Settled, stepName, at);
+        notifyRulesChanged(EditPhase::Settled, stepName, at);
     }
 
     // **The rows stand in their new order and the rules follow them.** Each row's tag still names
@@ -486,31 +487,32 @@ namespace Themes_App
     // among a base's groups, so the rows are built again in order on the next tick.
     void ElementPage::applyRuleRowOrder(const ItemReorderEvent& event)
     {
-        ColorRules& list = *rules();
+        ColorRules& list = *localRules();
         ColorRules moved{};
         moved.reserve(list.size());
         RuleRows rows{};
-        rows.reserve(m_ruleRows.size());
+        rows.reserve(m_localRuleRows.size());
         for (ControlPtr& control : m_grid.controls())
         {
-            if (const std::optional<std::size_t> index = ruleIndex(*control))
+            if (const std::optional<std::size_t> index = findLocalRuleIndex(*control))
             {
                 moved.push_back(list[*index]);
-                rows.push_back(m_ruleRows[*index]);
+                rows.push_back(m_localRuleRows[*index]);
             }
         }
         list = std::move(moved);
-        m_ruleRows = std::move(rows);
-        for (std::size_t i = 0ull; i != m_ruleRows.size(); ++i)
+        m_localRuleRows = std::move(rows);
+        for (std::size_t i = 0ull; i != m_localRuleRows.size(); ++i)
         {
-            m_ruleRows[i]->setTag(Tag{ i });
-            bindEditors(*m_ruleRows[i]);
+            m_localRuleRows[i]->setTag(Tag{ i });
+            bindRuleEditors(*m_localRuleRows[i]);
         }
         Text movedRules{};
         if (event.items.size() == 1ull)
         {
             // The place is read off the rows: the grid counts its header among its children.
-            const std::size_t place = ruleIndex(*event.items.front()).value_or(m_ruleRows.size());
+            const std::size_t place = findLocalRuleIndex(*event.items.front())
+                .value_or(m_localRuleRows.size());
             movedRules << L"rule " << (place + 1);
         }
         else
@@ -519,16 +521,16 @@ namespace Themes_App
         stepName << L"Move " << ColoredText{ InkWell::accentInk(), movedRules };
         stepName << L" in " << ColoredText{ InkWell::accentInk(), m_name };
         m_pendingSelection = selection();
-        rulesChanged(EditPhase::Settled, stepName, m_pendingSelection);
+        notifyRulesChanged(EditPhase::Settled, stepName, m_pendingSelection);
         m_rebuildTimer.post();
     }
 
     // Every cell of a rule's row holds its editor. The row goes after the own rows before it and
     // ahead of the groups of the bases; the header stands first among the grid's children.
-    void ElementPage::addRow(const std::size_t index)
+    void ElementPage::addLocalRuleRow(const std::size_t index)
     {
         Grids::RowContainer& row = m_grid.addControlRow(Tag{ index });
-        m_grid.moveControl(row, m_ruleRows.size() + 1ull);
+        m_grid.moveControl(row, m_localRuleRows.size() + 1ull);
         const ControlMetrics& item = styleMetrics(indices().listItem);
         const Padding padding = item.padding;
         const Spacing spacing = item.spacing;
@@ -558,8 +560,8 @@ namespace Themes_App
             VerticalAlign::Fill,
             HorizontalTextAnchor::Right
         );
-        bindEditors(row);
-        m_ruleRows.push_back(&row);
+        bindRuleEditors(row);
+        m_localRuleRows.push_back(&row);
     }
 
     // The first of the style's own rules, else the first its chain gives it, at its leading cell.
@@ -569,8 +571,8 @@ namespace Themes_App
         if (m_pageBox.body().currentItem())
             return;
         Grids::RowBase* row = nullptr;
-        if (!m_ruleRows.empty())
-            row = m_ruleRows.front();
+        if (!m_localRuleRows.empty())
+            row = m_localRuleRows.front();
         else if (!m_inheritedRows.empty())
             row = m_inheritedRows.front().row;
         if (row)
@@ -579,20 +581,22 @@ namespace Themes_App
 
     // A rule here is a change to a color, so No change and every operation are offered on every
     // row.
-    void ElementPage::bindEditors(Grids::RowContainer& row)
+    void ElementPage::bindRuleEditors(Grids::RowContainer& row)
     {
         const std::size_t index = row.tag<std::size_t>();
-        ColorRules& list = *rules();
+        ColorRules& list = *localRules();
         ColorEffect& effect = list[index].effect;
         row.controlAtColumnAs<ApplyToControl>(column(RuleColumn::ApplyTo))
-            .bind(list, index, m_binding.outputs, m_onCellEdit, ruleStepName(index, L"Apply to"));
+            .bind(list, index, m_binding.allowedOutputChannels, m_onRuleCellEdit,
+                ruleStepName(index, L"Apply to"));
         row.controlAtColumnAs<HueRuleControl>(column(RuleColumn::Hue))
-            .bind(effect.hue, *m_binding.colors, m_onCellEdit, true, ruleStepName(index, L"Hue"));
+            .bind(effect.hue, *m_binding.colors, m_onRuleCellEdit, true,
+                ruleStepName(index, L"Hue"));
         row.controlAtColumnAs<ValueRuleControl>(column(RuleColumn::Saturation)).bind(
             effect.saturation,
             RuleChannel::Saturation,
             makeRuleBaseProvider(index, RuleChannel::Saturation),
-            m_onCellEdit,
+            m_onRuleCellEdit,
             ValueRuleOperations::Any,
             ruleStepName(index, L"Saturation")
         );
@@ -600,7 +604,7 @@ namespace Themes_App
             effect.elevation,
             RuleChannel::Elevation,
             makeRuleBaseProvider(index, RuleChannel::Elevation),
-            m_onCellEdit,
+            m_onRuleCellEdit,
             ValueRuleOperations::Any,
             ruleStepName(index, L"Elevation")
         );
@@ -608,7 +612,7 @@ namespace Themes_App
 
     bool ElementPage::isLocalRuleRow(const Control& row) const
     {
-        return std::ranges::any_of(m_ruleRows, [&row](const Grids::RowContainer* candidate) {
+        return std::ranges::any_of(m_localRuleRows, [&row](const Grids::RowContainer* candidate) {
             return candidate == &row;
         });
     }
@@ -703,7 +707,7 @@ namespace Themes_App
         const RuleSelection at = selection();
         rebuild();
         select(at, TakeFocus::Yes);
-        rulesChanged(EditPhase::Settled, stepName, at);
+        notifyRulesChanged(EditPhase::Settled, stepName, at);
     }
 
     // Asked by the Restore link on the row, so the row is where the step is made - and the rows
@@ -727,7 +731,7 @@ namespace Themes_App
         m_pendingSelection = RuleSelection{
             .cell = RuleSelection::Cell{ .level = level, .rule = rule }
         };
-        rulesChanged(EditPhase::Settled, stepName, m_pendingSelection);
+        notifyRulesChanged(EditPhase::Settled, stepName, m_pendingSelection);
         m_rebuildTimer.post();
     }
 
@@ -790,7 +794,7 @@ namespace Themes_App
         };
     }
 
-    void ElementPage::openDerived(ClickEvent& event, const std::wstring_view name)
+    void ElementPage::openDerivedStyle(ClickEvent& event, const std::wstring_view name)
     {
         if (m_binding.onFollowElementLink)
         {
@@ -849,7 +853,7 @@ namespace Themes_App
         if (stated.backgroundStyle == selectedStyle)
             return;
         stated.backgroundStyle = selectedStyle;
-        rulesChanged(EditPhase::Settled, changeStepName(L"Preview surface"), selection());
+        notifyRulesChanged(EditPhase::Settled, changeStepName(L"Preview surface"), selection());
     }
 
     void ElementPage::seedPigmentChanged()
@@ -864,7 +868,7 @@ namespace Themes_App
         if (stated.seedPigment == selectedPigment)
             return;
         stated.seedPigment = selectedPigment;
-        rulesChanged(EditPhase::Settled, changeStepName(L"Seed"), selection());
+        notifyRulesChanged(EditPhase::Settled, changeStepName(L"Seed"), selection());
     }
 
     Grids::Column& ElementPage::column(const RuleColumn tag)
@@ -875,10 +879,10 @@ namespace Themes_App
     OnGetRuleBase ElementPage::makeRuleBaseProvider(const std::size_t index,
         const RuleChannel channel) const
     {
-        if (!m_binding.ruleBase)
+        if (!m_binding.ruleBaseProvider)
             return {};
         return [this, index, channel]() {
-            return m_binding.ruleBase((*rules())[index], channel);
+            return m_binding.ruleBaseProvider((*localRules())[index], channel);
         };
     }
 
@@ -930,7 +934,7 @@ namespace Themes_App
     }
 
     // An edit can change how wide a cell's text is, and the columns are fitted to their cells.
-    void ElementPage::rulesChanged(const EditPhase phase, const Text& stepName,
+    void ElementPage::notifyRulesChanged(const EditPhase phase, const Text& stepName,
         const RuleSelection& at)
     {
         m_resetButton.invalidateState();

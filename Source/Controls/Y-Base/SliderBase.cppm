@@ -179,7 +179,7 @@ namespace ClaFi::Controls
         // What a change reports to a history: held while the pointer or the edit mode holds it.
         [[nodiscard]] EditPhase editPhase() const
         {
-            return m_holdFrom ? EditPhase::Held : EditPhase::Settled;
+            return m_holdStartPosition ? EditPhase::Held : EditPhase::Settled;
         }
     protected:
         using ContainerBase::add;
@@ -193,17 +193,17 @@ namespace ClaFi::Controls
         [[nodiscard]] bool glidesToPosition() const { return viewMode() == SliderViewMode::ScrollBar; }
         void setAxis(ScrollAxis value) { m_axis = value; }
         void paintButton(ScrollButton&, PaintEvent&);
-        virtual void changed(SliderChangeEvent&);
-        virtual void settled(SliderSettleEvent&);
+        virtual void positionChanged(SliderChangeEvent&);
+        virtual void positionSettled(SliderSettleEvent&);
         // Another slider names this one's position for as long as the pointer holds it, and the
         // settle comes when it lets go - the finer slider does this for the one it came from.
-        void takeProxyHold();
-        void dropProxyHold();
-        void offsetPositionHeld(float steps); // the edit mode's step, held until the settle
+        void beginProxyHold();
+        void endProxyHold();
+        void stepDuringEdit(float steps); // the edit mode's step, held until the settle
         // States the hold as one step: on the pointer's release, or as the edit mode is accepted.
         void settle();
         // The edit mode is rejected. Back where the hold began, the move records nothing.
-        void restorePosition(float position);
+        void restorePositionOnCancel(float position);
         // The pointer holding the position is too far off for its drag to count. See Controls
         [[nodiscard]] bool pointerStrayed() const { return m_pointerStrayed; }
         void returnToPressPosition() { setPosition(m_pressPosition); }
@@ -240,21 +240,21 @@ namespace ClaFi::Controls
         void applyPosition(float value, bool triggerChange);
         // The pointer takes hold of the position where it stands, unless it holds it already.
         void beginPointerHold();
-        [[nodiscard]] bool isPastDragReach(FloatPoint pointOnForm) const; // see pointerStrayed
+        [[nodiscard]] bool isOutsideDragBounds(FloatPoint pointOnForm) const; // see pointerStrayed
         static constexpr float k_reachAcross = 8.0f; // thicknesses a drag reaches to either side
         static constexpr float k_reachAlong = 3.0f;  // thicknesses a drag reaches past either end
         static constexpr float k_minReachThickness = 17.0f; // the least thickness those count
         // The travel the thumb runs along, in this control's own space.
         [[nodiscard]] FloatRect slotArea() const;
         // A point on the form in that same space.
-        [[nodiscard]] FloatPoint slotPoint(FloatPoint pointOnForm) const;
+        [[nodiscard]] FloatPoint formToSlotPoint(FloatPoint pointOnForm) const;
         // The position the slot names at a point in it. The point names where the middle of the
         // thumb goes, so half a thumb comes off each end of the travel, and a point past either
         // end names that end.
-        [[nodiscard]] float slotPosition(FloatPoint point) const;
+        [[nodiscard]] float positionAtSlotPoint(FloatPoint point) const;
         // The bar a button of this direction belongs in.
         [[nodiscard]] PanelSlot barSlotFor(ScrollDirection) const;
-        [[nodiscard]] float calcButtonSize(const Scaler&) const;
+        [[nodiscard]] float scaledButtonSize(const Scaler&) const;
     private:
         SliderViewMode m_viewMode;
         float m_position{ 0.0f };
@@ -274,8 +274,8 @@ namespace ClaFi::Controls
         bool m_heldByProxy{ false }; // another slider is holding the position for this one
         float m_pressPosition{ 0.0f }; // where the pointer last took hold of the position
         // Where the position stood when the hold now on it began - the pointer's or the keys'.
-        std::optional<float> m_holdFrom{};
-        bool m_movingInHold{ false }; // the move under way belongs to the hold, which it keeps
+        std::optional<float> m_holdStartPosition{};
+        bool m_preserveHoldOnMove{ false }; // keep the current hold while moving
         bool m_pointerStrayed{ false };
         FloatRect m_sliderArea{};
         ScrollButton& m_beginButton{ createBar<ScrollButton>(

@@ -97,10 +97,10 @@ namespace Themes_App
         ThemeStyles* styles{};          // the theme's styles
         std::wstring style{};           // the name of the style the page shows
         const ControlStyle* defaults{}; // what a reset puts back, null where there are none
-        PaintChannels outputs{};        // the channels the style's rules may write
+        PaintChannels allowedOutputChannels{};        // the channels the style's rules may write
         const ThemeColors* colors{};    // what the hue editors read the palette from
-        OnGetListRuleBase ruleBase{};
-        OnGetStyleNames styleNames{};
+        OnGetListRuleBase ruleBaseProvider{};
+        OnGetStyleNames styleNamesProvider{};
         OnRulesChanged onRulesChanged{};
         OnElementCommand onAddChild{};
         OnElementCommand onDeleteStyle{};
@@ -146,21 +146,21 @@ namespace Themes_App
         };
         using InheritedRows = std::vector<InheritedRow>;
     private:
-        [[nodiscard]] std::optional<std::size_t> ruleIndex(const Control& row) const;
+        [[nodiscard]] std::optional<std::size_t> findLocalRuleIndex(const Control& row) const;
         // Returns null if the bound style is absent from the theme.
         [[nodiscard]] ControlStyle* findBoundStyle() const;
         // The style's own rules, and nullptr while the theme states no style of that name.
-        [[nodiscard]] ColorRules* rules() const;
+        [[nodiscard]] ColorRules* localRules() const;
         [[nodiscard]] ControlStyle& requireBoundStyle();
         void addRule();
         void queueRuleDeletion();
         void deletePendingRules();
         void resetRules();
         void applyRuleRowOrder(const ItemReorderEvent& event);
-        void addRow(std::size_t index);
+        void addLocalRuleRow(std::size_t index);
         // Puts the page on its first rule while nothing is current, so a show enters it there.
         void selectFirstRule();
-        void bindEditors(Grids::RowContainer&);
+        void bindRuleEditors(Grids::RowContainer&);
         [[nodiscard]] bool isLocalRuleRow(const Control&) const;
         // One expander per base of the chain, the nearest first, holding the base's rules.
         void addInheritedGroups();
@@ -174,7 +174,7 @@ namespace Themes_App
         template<typename Holder>
         void addDerivedRows(Holder&, std::wstring_view base);
         [[nodiscard]] static Text derivedRowText(const ControlStyle&);
-        void openDerived(ClickEvent&, std::wstring_view name);
+        void openDerivedStyle(ClickEvent&, std::wstring_view name);
         void refreshSurfacePickers();
         void backgroundStyleChanged();
         void seedPigmentChanged();
@@ -190,7 +190,7 @@ namespace Themes_App
         // A rule of a base named by its place and the base, as a drop or a restore is recorded.
         [[nodiscard]] Text inheritedRuleName(const StyleChain&, std::size_t level,
             std::size_t rule) const;
-        void rulesChanged(EditPhase, const Text& stepName, const RuleSelection& at);
+        void notifyRulesChanged(EditPhase, const Text& stepName, const RuleSelection& at);
     private:
         static constexpr float k_pagePadding = 12.0f;    // at the sides of the page's parts
         static constexpr float k_headPadding = 12.0f;    // above and below the parts
@@ -199,13 +199,13 @@ namespace Themes_App
         static constexpr float k_toolsSpacing = 4.0f;    // between a tool bar and the grid under it
         const std::wstring m_name; // what the style is called, which every step of it starts with
         PageBinding m_binding{}; // styles null until bound
-        OnRuleChanged m_onCellEdit; // what the cells' editors call, held by address
-        UiTimer m_deleteTimer{}; // deletes on the next tick, outside the event that asked
+        OnRuleChanged m_onRuleCellEdit; // what the cells' editors call, held by address
+        UiTimer m_ruleDeletionTimer{}; // deletes on the next tick, outside the event that asked
         RuleSelection m_pendingRuleDeletion{}; // selection when Delete was pressed
         // Puts the rows in order on the next tick, outside the move that left them out of it.
         UiTimer m_rebuildTimer{};
         RuleSelection m_pendingSelection{}; // what the rows held before they were rebuilt
-        RuleRows m_ruleRows{}; // one per own rule, the header aside
+        RuleRows m_localRuleRows{}; // one per own rule, the header aside
         Groups m_inheritedRuleGroups{}; // one per base of the chain, the nearest first
         std::set<std::wstring> m_collapsedBaseStyles{}; // Survives a grid rebuild.
         InheritedRows m_inheritedRows{}; // Includes excluded rules.
@@ -395,8 +395,8 @@ namespace Themes_App
         :
         Panel{ params, std::forward<Args>(args)... },
         m_name{ title },
-        m_onCellEdit{ [this](const EditPhase phase, const Text& stepName) {
-            rulesChanged(phase, stepName, selection());
+        m_onRuleCellEdit{ [this](const EditPhase phase, const Text& stepName) {
+            notifyRulesChanged(phase, stepName, selection());
         } }
     {
         writePageTitle(m_title.text(), PageKind::Style, title);
@@ -411,7 +411,7 @@ namespace Themes_App
         m_pageBox.body().onCanSelectItem([this](CanSelectItemEvent& event) {
             event.canSelect = isLocalRuleRow(event.item);
         });
-        m_deleteTimer.onTick(this, &ElementPage::deletePendingRules);
+        m_ruleDeletionTimer.onTick(this, &ElementPage::deletePendingRules);
         m_rebuildTimer.onTick([this](TimerEvent&) {
             rebuild();
             select(m_pendingSelection, TakeFocus::Yes);
@@ -471,7 +471,7 @@ namespace Themes_App
         for (const ControlStyle* style : derivedStyles(base, m_binding.style))
         {
             const auto open = [this, name = style->name](ClickEvent& event) {
-                openDerived(event, name);
+                openDerivedStyle(event, name);
             };
             if (derivedStyles(style->name, m_binding.style).empty())
             {

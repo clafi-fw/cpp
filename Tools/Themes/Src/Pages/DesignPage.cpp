@@ -468,12 +468,12 @@ namespace Themes_App
             .styles = &m_theme->styles,
             .style = name,
             .defaults = m_defaultStyles.find(name),
-            .outputs = outputsOf(ElementId{ name }),
+            .allowedOutputChannels = outputsOf(ElementId{ name }),
             .colors = &m_theme->colors,
-            .ruleBase = [this, name](const ColorRule& rule, const RuleChannel channel) {
+            .ruleBaseProvider = [this, name](const ColorRule& rule, const RuleChannel channel) {
                 return m_ruleBase(name, rule, channel);
             },
-            .styleNames = [this]() {
+            .styleNamesProvider = [this]() {
                 return styleNames();
             },
             .onRulesChanged = [this, name](const EditPhase phase, const Text& stepName,

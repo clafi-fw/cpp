@@ -113,9 +113,10 @@ namespace SeeDocs_App::Ui
         template<typename... Args>
         explicit PageHead(const CreateParams&, Args&&...);
     public:
-        [[nodiscard]] TextBox& titleBox() const { return m_title; }
-        [[nodiscard]] StackPanel& commandBar() const { return m_commands; }   // hidden at first
-        [[nodiscard]] StackPanel& titleCommandBar() const { return m_titleCommands; }   // hidden at first
+        [[nodiscard]] TextBox& titleBox() const { return m_titleBox; }
+        // Both command bars start hidden.
+        [[nodiscard]] StackPanel& commandBar() const { return m_commandBar; }
+        [[nodiscard]] StackPanel& titleCommandBar() const { return m_titleCommandBar; }
         void write(const Page&, const StyleSheet&);
         void write(std::optional<RowIcon>, std::wstring_view title);
         void clear();
@@ -130,14 +131,14 @@ namespace SeeDocs_App::Ui
             Padding{ 0.0f },
             Spacing{ k_commandGap }
         ) };
-        TextBox& m_title{ m_titleLine.createBody<TextBox>(ReadOnly::Yes, Padding{ 0.0f }) };
-        StackPanel& m_commands{ m_titleLine.createRightBar<StackPanel>(
+        TextBox& m_titleBox{ m_titleLine.createBody<TextBox>(ReadOnly::Yes, Padding{ 0.0f }) };
+        StackPanel& m_commandBar{ m_titleLine.createRightBar<StackPanel>(
             Orientation::Horizontal,
             Padding{ 0.0f },
             Spacing{ k_commandGap },
             VerticalAlign::Center
         ) };
-        StackPanel& m_titleCommands{ add<StackPanel>(
+        StackPanel& m_titleCommandBar{ add<StackPanel>(
             Orientation::Horizontal,
             Padding{ 0.0f, k_titleCommandsGap },
             Spacing{ k_commandGap }
@@ -165,7 +166,7 @@ namespace SeeDocs_App::Ui
         DECLARE_EVENT(PageAnchorEvent, OnPageAnchor, onPageAnchor)
     public:
         // What the page writes edited words back through. A page with none shows them only.
-        void setWriter(IPageWriter&);
+        void setPageWriter(IPageWriter&);
         // Builds the page's controls, their words set in the sheet's styles; the page is kept for
         // as long as they stand, and the sheet outlives them.
         void show(Page, const StyleSheet&);
@@ -226,8 +227,8 @@ namespace SeeDocs_App::Ui
     private:
         void clear();
         void addHead();
-        void addBases();
-        void addLead();
+        void addBaseClassTree();
+        void addLeadHint();
         void addFacts();
         [[nodiscard]] Expander& addSection(const Section&);
         void addProse(Expander&, const Section&);
@@ -351,12 +352,12 @@ namespace SeeDocs_App::Ui
         static constexpr std::wstring_view k_ownerJoin = L"::";   // between an owner and a name
         static constexpr wchar_t k_ordinalMark = L'.';   // before the number of a repeated name
 
-        Browser::BrowserPage& m_owner;
+        Browser::BrowserPage& m_browserPage;
         Page m_page{};
         const StyleSheet* m_styles{ &StyleSheet::application() };   // what the page is set in
-        IPageWriter* m_writer{ nullptr };
-        std::vector<Control*> m_parts{};   // what the page built, under the head and in it
-        std::vector<Render> m_renders{};   // every box the page writes its words into
+        IPageWriter* m_pageWriter{ nullptr };
+        std::vector<Control*> m_pageControls{};   // what the page built, under the head and in it
+        std::vector<Render> m_renderCallbacks{};   // every box the page writes its words into
         PageFootnotes m_footnotes{};
         TargetsByAnchor m_targetsByAnchor{};
         AnchorsByControl m_anchorsByControl{};
@@ -378,8 +379,10 @@ namespace SeeDocs_App::Ui
 
         std::vector<ScopedEventConnection> m_editorCommandConnections{};
 
-        StackPanel& m_header{ createTopBar<StackPanel>(Orientation::Vertical, Padding{ 0.0f }, Spacing{ 0.0f }) };
-        PageHead& m_head{ m_header.add<PageHead>() };
+        StackPanel& m_headerStack{
+            createTopBar<StackPanel>(Orientation::Vertical, Padding{ 0.0f }, Spacing{ 0.0f })
+        };
+        PageHead& m_pageHead{ m_headerStack.add<PageHead>() };
 
         ScrollBoxWith<SingleSelectionStackView>& m_pageScrollBox{
             createBody<ScrollBoxWith<SingleSelectionStackView>>(
@@ -413,8 +416,8 @@ namespace SeeDocs_App::Ui
             std::forward<Args>(args)...
         }
     {
-        m_commands.hide();
-        m_titleCommands.hide();
+        m_commandBar.hide();
+        m_titleCommandBar.hide();
     }
 
     // PageView
@@ -423,7 +426,7 @@ namespace SeeDocs_App::Ui
     PageView::PageView(const CreateParams& params, Browser::BrowserPage& owner, const Searcher& searcher, Args&&... args)
         :
         Panel{ params, Elements::Page, std::forward<Args>(args)... },
-        m_owner{ owner },
+        m_browserPage{ owner },
         m_pageMatches{ searcher, *this }
     {
         Actions::registerAll();

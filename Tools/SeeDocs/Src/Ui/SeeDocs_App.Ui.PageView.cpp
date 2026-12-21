@@ -456,9 +456,9 @@ namespace SeeDocs_App::Ui
             head << L"   " << StyledText{ TextStyles::SubBody, textOf(page.badges, styles) };
         for (const Runs& line : page.titleLines)
             head << k_endLine << TextIndent{ k_basesIndent } << textOf(line, styles);
-        m_title.text() = head;
+        m_titleBox.text() = head;
         const float titleWordsStart = icon.has_value() ? k_titleIconSize + k_iconGap : 0.0f;
-        m_titleCommands.setPadding(titleWordsStart, k_titleCommandsGap);
+        m_titleCommandBar.setPadding(titleWordsStart, k_titleCommandsGap);
     }
 
     void PageHead::write(const std::optional<RowIcon> icon, const std::wstring_view title)
@@ -466,14 +466,14 @@ namespace SeeDocs_App::Ui
         Text words{};
         writeIcon(words, icon);
         words << title;
-        m_title.text() = Text{ StyledText{ TextStyles::Title, words } };
+        m_titleBox.text() = Text{ StyledText{ TextStyles::Title, words } };
         const float titleWordsStart = icon.has_value() ? k_titleIconSize + k_iconGap : 0.0f;
-        m_titleCommands.setPadding(titleWordsStart, k_titleCommandsGap);
+        m_titleCommandBar.setPadding(titleWordsStart, k_titleCommandsGap);
     }
 
     void PageHead::clear()
     {
-        m_title.text().clear();
+        m_titleBox.text().clear();
     }
 
     void PageHead::writeIcon(Text& head, const std::optional<RowIcon> icon)
@@ -484,9 +484,9 @@ namespace SeeDocs_App::Ui
 
     // PageView
 
-    void PageView::setWriter(IPageWriter& writer)
+    void PageView::setPageWriter(IPageWriter& writer)
     {
-        m_writer = &writer;
+        m_pageWriter = &writer;
     }
 
     void PageView::show(Page page, const StyleSheet& styles)
@@ -495,8 +495,8 @@ namespace SeeDocs_App::Ui
         m_page = std::move(page);
         m_styles = &styles;
         addHead();
-        addBases();
-        addLead();
+        addBaseClassTree();
+        addLeadHint();
         addFacts();
         for (const Section& section : m_page.sections)
         {
@@ -513,7 +513,7 @@ namespace SeeDocs_App::Ui
                     Padding{ 0.0f },
                     Spacing{ 0.0f }
                 );
-                m_parts.push_back(&body);
+                m_pageControls.push_back(&body);
                 addTable(body, section.table);
                 continue;
             }
@@ -537,8 +537,8 @@ namespace SeeDocs_App::Ui
                     break;
             }
         }
-        addCommands(m_head.titleCommandBar(), m_page.titleCommands);
-        addCommands(m_head.commandBar(), m_page.commands);
+        addCommands(m_pageHead.titleCommandBar(), m_page.titleCommands);
+        addCommands(m_pageHead.commandBar(), m_page.commands);
         render();
         invalidateFormAlign();
         m_pageScrollBox.resetScrollPosition();
@@ -550,10 +550,10 @@ namespace SeeDocs_App::Ui
         m_page = {};
         m_page.kind = PageKind::Content;
         m_styles = &styles;
-        m_head.hide();
-        Panel& header = m_header.add<Panel>(Padding{ k_pagePadding, k_headPadding });
-        m_parts.push_back(&header);
-        m_parts.push_back(&addArticleEditor(m_pageScrollBox.body(), header, file, styles));
+        m_pageHead.hide();
+        Panel& header = m_headerStack.add<Panel>(Padding{ k_pagePadding, k_headPadding });
+        m_pageControls.push_back(&header);
+        m_pageControls.push_back(&addArticleEditor(m_pageScrollBox.body(), header, file, styles));
         invalidateFormAlign();
         m_pageScrollBox.resetScrollPosition();
     }
@@ -573,14 +573,14 @@ namespace SeeDocs_App::Ui
     void PageView::showText(const Text& text)
     {
         clear();
-        m_head.clear();
+        m_pageHead.clear();
         m_page = {};
         m_styles = &StyleSheet::application();
-        m_head.hide();
+        m_pageHead.hide();
         TextBox& box = addItemBox<TextBox>(m_pageScrollBox.body(), ReadOnly::Yes,
             EditModeSwitching::Yes);
         box.text() = text;
-        m_parts.push_back(&box);
+        m_pageControls.push_back(&box);
         invalidateFormAlign();
         m_pageScrollBox.resetScrollPosition();
     }
@@ -671,10 +671,10 @@ namespace SeeDocs_App::Ui
     void PageView::clear()
     {
         m_editorCommandConnections.clear();
-        for (Control* part : m_parts)
+        for (Control* part : m_pageControls)
             part->deleteSelf();
-        m_parts.clear();
-        m_renders.clear();
+        m_pageControls.clear();
+        m_renderCallbacks.clear();
         m_footnotes.clear();
         m_targetsByAnchor.clear();
         m_anchorsByControl.clear();
@@ -689,16 +689,16 @@ namespace SeeDocs_App::Ui
 
     void PageView::addHead()
     {
-        m_head.show();
-        m_renders.push_back([this]() {
-            m_head.write(m_page, *m_styles);
+        m_pageHead.show();
+        m_renderCallbacks.push_back([this]() {
+            m_pageHead.write(m_page, *m_styles);
         });
     }
 
     // A class's bases as crumbs, first on the page under the title. **A crumb's page opens once
     // the press has unwound**: the page shown next builds the body again, and the crumb pressed -
     // or the one whose list is still closing - goes with it.
-    void PageView::addBases()
+    void PageView::addBaseClassTree()
     {
         if (m_page.bases.empty())
             return;
@@ -711,15 +711,15 @@ namespace SeeDocs_App::Ui
         tree.onBaseLinkContextPopup([this](LinkContextPopupEvent& event) {
             showLinkMenu(event.sender(), event.target, event.popup);
         });
-        m_parts.push_back(&tree);
-        m_renders.push_back([this, &tree]() {
+        m_pageControls.push_back(&tree);
+        m_renderCallbacks.push_back([this, &tree]() {
             ColorCodes<std::wstring> colors{};
             tree.setBases(baseCrumbs(m_page.bases, *m_styles, colors), *m_styles);
         });
     }
 
     // A page with no hint has no box for one, unless a hint can be typed in there.
-    void PageView::addLead()
+    void PageView::addLeadHint()
     {
         if (m_page.lead.empty() && !canWriteHint(m_page.leadSite))
             return;
@@ -730,9 +730,9 @@ namespace SeeDocs_App::Ui
         );
         connectLinks(box);
         connectHintBox(box, m_page.leadSite);
-        m_parts.push_back(&box);
+        m_pageControls.push_back(&box);
         anchorItem(std::wstring{ k_leadAnchor }, {}, box);
-        m_renders.push_back([this, &box]() {
+        m_renderCallbacks.push_back([this, &box]() {
             box.text() = textOf(m_page.lead, *m_styles);
         });
     }
@@ -814,7 +814,7 @@ namespace SeeDocs_App::Ui
                 connectFullValue(row, fact);
         }
         connectLinks(grid);
-        m_parts.push_back(&grid);
+        m_pageControls.push_back(&grid);
     }
 
     // An expander in the page's look - the section's heading as its label, its count in the
@@ -845,7 +845,7 @@ namespace SeeDocs_App::Ui
                     << std::wstring_view{ section.tooltip }.substr(name.size());
             });
         }
-        m_parts.push_back(&expander);
+        m_pageControls.push_back(&expander);
         anchorItem(wordsOf(section.heading), {}, expander.header());
         return expander;
     }
@@ -908,7 +908,7 @@ namespace SeeDocs_App::Ui
         BranchRow& branchRow = found->second;
         branchRow.control = &row;
         branchRow.node = node;
-        m_owner.identifyHistoryControl(row, branchRow.anchor);
+        m_browserPage.identifyHistoryControl(row, branchRow.anchor);
         m_anchorsByControl.insert_or_assign(&row, branchRow.anchor);
         const TargetsByAnchor::iterator anchored = m_targetsByAnchor.find(branchRow.anchor);
         if (anchored != m_targetsByAnchor.end())
@@ -1067,7 +1067,7 @@ namespace SeeDocs_App::Ui
         {
             TextBox& label = addItemBox<TextBox>(block, ReadOnly::Yes, EditModeSwitching::Yes);
             anchorItem(name, {}, label);
-            m_renders.push_back([this, &label, &section]() {
+            m_renderCallbacks.push_back([this, &label, &section]() {
                 Text text{ *m_styles };
                 writeSignature(text, section.heading, false, SourceLanguage::Cpp);
                 label.text() = text;
@@ -1085,7 +1085,7 @@ namespace SeeDocs_App::Ui
             TextBox& code = addItemBox<TextBox>(entry, ReadOnly::Yes, EditModeSwitching::Yes);
             connectLinks(code);
             anchorItem(name, {}, code);
-            m_renders.push_back([this, &code, &signature]() {
+            m_renderCallbacks.push_back([this, &code, &signature]() {
                 Text text{ *m_styles };
                 writeSignature(text, signature.code, true, signature.language);
                 code.text() = text;
@@ -1096,7 +1096,7 @@ namespace SeeDocs_App::Ui
                 connectLinks(lead);
                 connectHintBox(lead, signature.site);
                 anchorItem(name, {}, lead);
-                m_renders.push_back([this, &lead, &signature]() {
+                m_renderCallbacks.push_back([this, &lead, &signature]() {
                     lead.text() = textOf(signature.lead, *m_styles);
                 });
             }
@@ -1107,7 +1107,7 @@ namespace SeeDocs_App::Ui
                 anchorItem(name, {}, slot.renderedTextBox());
             }
         }
-        m_parts.push_back(&block);
+        m_pageControls.push_back(&block);
     }
 
     void PageView::addCommands(StackPanel& bar, const Commands& commands)
@@ -1117,7 +1117,7 @@ namespace SeeDocs_App::Ui
         {
             Button& button = bar.add<Button>();
             configureCommandButton(button, command);
-            m_parts.push_back(&button);
+            m_pageControls.push_back(&button);
         }
     }
 
@@ -1295,7 +1295,7 @@ namespace SeeDocs_App::Ui
                         };
                     }
                 });
-            if (row.site.has_value() && m_writer)
+            if (row.site.has_value() && m_pageWriter)
             {
                 if (hintColumn != k_noColumn && canWriteHint(row.site))
                 {
@@ -1339,7 +1339,7 @@ namespace SeeDocs_App::Ui
         if (name.empty())
             return;
         const std::wstring anchor = uniqueAnchorName(std::move(name), owner);
-        m_owner.identifyHistoryControl(*item.control, anchor);
+        m_browserPage.identifyHistoryControl(*item.control, anchor);
         m_anchorsByControl.insert_or_assign(item.control, anchor);
         m_targetsByAnchor.insert_or_assign(anchor, item);
     }
@@ -1430,7 +1430,7 @@ namespace SeeDocs_App::Ui
             else if (!event.appContext().openLink(command.link, &event.form, event.stamp))
                 requestLinkNavigation(command.link, button);
         });
-        m_renders.push_back([&button, &command]() {
+        m_renderCallbacks.push_back([&button, &command]() {
             button.text() = Text{ command.text };
             button.tooltipText() = TooltipText{ command.tooltip };
         });
@@ -1507,7 +1507,7 @@ namespace SeeDocs_App::Ui
                 return;
             // A copy: the write refreshes the page, which moves new words into the row.
             const CommentSite site = *row.site;
-            const std::wstring refusal = m_writer->writeHint(site, event.text().plainText());
+            const std::wstring refusal = m_pageWriter->writeHint(site, event.text().plainText());
             if (!refusal.empty())
                 event.refuse(refusal);
         });
@@ -1556,7 +1556,7 @@ namespace SeeDocs_App::Ui
     void PageView::connectHintBox(HintBox& box, const std::optional<CommentSite>& site)
     {
         if (canWriteHint(site))
-            box.bindHintSource(*m_writer, *site);
+            box.bindHintSource(*m_pageWriter, *site);
     }
 
     // Every slot claims Edit footnote for the words it shows, and offers it on the box's menu
@@ -1575,7 +1575,7 @@ namespace SeeDocs_App::Ui
             anchorItem(anchor, {}, renderedTextBox);
         renderedTextBox.onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &Actions::editFootnote)
-                event.claim({ .enabled = m_writer != nullptr });
+                event.claim({ .enabled = m_pageWriter != nullptr });
         });
         renderedTextBox.onActionClick([this, index](ActionClickEvent& event) {
             if (&event.action != &Actions::editFootnote)
@@ -1588,7 +1588,7 @@ namespace SeeDocs_App::Ui
             event.actions.push_back(nullptr);
             event.actions.push_back(&Actions::editFootnote);
         });
-        m_renders.push_back([this, index]() {
+        m_renderCallbacks.push_back([this, index]() {
             const PageFootnote& entry = m_footnotes[index];
             const Excerpt& excerpt = *entry.excerpt;
             Text text{ *m_styles };
@@ -1616,10 +1616,10 @@ namespace SeeDocs_App::Ui
 
     void PageView::editFootnote(const PageFootnote& footnote) const
     {
-        if (!m_writer || footnote.slot->editing())
+        if (!m_pageWriter || footnote.slot->editing())
             return;
-        footnote.slot->beginEditing(*m_writer,
-            m_writer->loadFootnoteDraft(footnote.excerpt->from));
+        footnote.slot->beginEditing(*m_pageWriter,
+            m_pageWriter->loadFootnoteDraft(footnote.excerpt->from));
     }
 
     // **A footnote not written yet stands under the table** only while its editor does: written,
@@ -1645,7 +1645,7 @@ namespace SeeDocs_App::Ui
             return;
         slot->setVisible(true);
         const FootnoteHome& home = group.footnoteHome ? *group.footnoteHome : *m_page.footnoteHome;
-        slot->beginEditing(*m_writer, m_writer->createFootnoteDraft(*row.site, home));
+        slot->beginEditing(*m_pageWriter, m_pageWriter->createFootnoteDraft(*row.site, home));
     }
 
     auto PageView::footnoteOf(const TableRow& row) const -> const PageFootnote*
@@ -1673,7 +1673,7 @@ namespace SeeDocs_App::Ui
     // A comment whose See reaches no section is a reference to mend by hand, not one to add to.
     bool PageView::canAddFootnote(const TableRow& row) const
     {
-        return m_writer && row.site.has_value() && !row.site->comment->reference
+        return m_pageWriter && row.site.has_value() && !row.site->comment->reference
             && m_page.footnoteHome.has_value();
     }
 
@@ -1685,7 +1685,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::render()
     {
-        for (const Render& each : m_renders)
+        for (const Render& each : m_renderCallbacks)
             each();
     }
 
@@ -1753,7 +1753,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::connectHead()
     {
-        connectLinks(m_head.titleBox());
+        connectLinks(m_pageHead.titleBox());
     }
 
     void PageView::requestLinkNavigation(std::wstring target, Control& source) const
@@ -1832,7 +1832,7 @@ namespace SeeDocs_App::Ui
 
     bool PageView::canWriteHint(const std::optional<CommentSite>& site) const
     {
-        return m_writer && site.has_value() && m_writer->canWriteHint(*site);
+        return m_pageWriter && site.has_value() && m_pageWriter->canWriteHint(*site);
     }
 
     std::wstring PageView::footnoteAnchor(const std::size_t index)

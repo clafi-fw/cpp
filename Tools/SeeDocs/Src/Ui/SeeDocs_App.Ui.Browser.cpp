@@ -1090,7 +1090,7 @@ namespace SeeDocs_App::Ui
                 SurfacePage& surfacePage = tab.createPage<SurfacePage>(
                     MinSize{ k_leastPageWidth, 0.0f });
                 if (target.project)
-                    surfacePage.view().setWriter(*target.project);
+                    surfacePage.view().setPageWriter(*target.project);
                 fill(surfacePage, target, data);
             }
         }
