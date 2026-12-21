@@ -47,11 +47,9 @@ namespace ClaFi::Controls::Grids
 
     namespace
     {
-        // A moving cell's text, shaped into a layout that lives for the one call and is never
-        // put in the cache - see MovingText. Wrapped, as the engine's own drawText shapes a
-        // cell; nothing here is editable. The text has to outlive the layout, which names it.
-        void shapeAlone(TextLayout& layout, const FormContext& formContext, const Text& text,
-            const TextFormat& format, MaxSize bounds, EventPhase phase)
+        // The layout borrows the text for this operation. The caller keeps both alive.
+        void prepareUncachedCellLayout(TextLayout& layout, const FormContext& formContext,
+            const Text& text, const TextFormat& format, MaxSize bounds, EventPhase phase)
         {
             layout.setEventPhase(phase);
             layout.setFormat(&format);
@@ -95,10 +93,10 @@ namespace ClaFi::Controls::Grids
         const TextFormat& format = cellTextFormat(column);
         MaxSize maxSize = { static_cast<float>(contentBoundsW), k_maxFloat };
         const std::size_t maxLines = column.maxLines().value;
-        if (column.movingText() == MovingText::Yes)
+        if (column.cellTextLayoutMode() == CellTextLayoutMode::Uncached)
         {
             TextLayout layout;
-            shapeAlone(layout, formContext, cellText, format, maxSize,
+            prepareUncachedCellLayout(layout, formContext, cellText, format, maxSize,
                 EventPhase::Calculate);
             ScaledSize result = layout.calculatedDimensions();
             if (maxLines != 0)
@@ -377,11 +375,11 @@ namespace ClaFi::Controls::Grids
         const TextRange underlinedLink = &column == m_hoveredLink.column
             ? m_hoveredLink.range
             : TextRange{};
-        if (column.movingText() == MovingText::Yes)
+        if (column.cellTextLayoutMode() == CellTextLayoutMode::Uncached)
         {
             TextLayout layout;
-            shapeAlone(layout, paintEvent.formContext(), text, format, textBounds.dimensions(),
-                EventPhase::Paint);
+            prepareUncachedCellLayout(layout, paintEvent.formContext(), text, format,
+                textBounds.dimensions(), EventPhase::Paint);
             layout.setHoveredLink(underlinedLink);
             layout.draw(paintEvent.controlContext(),
                 anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor), nullptr, geometry);
@@ -641,7 +639,7 @@ namespace ClaFi::Controls::Grids
 
     // Selected as a press selects it, the lines a later key move keeps included: at the cell, in
     // the grid's own space.
-    void RowBase::showFound(const std::size_t part, TextRange)
+    void RowBase::showSearchMatch(const std::size_t part, TextRange)
     {
         const Column* column = nullptr;
         FloatRect cellRect;
@@ -727,7 +725,7 @@ namespace ClaFi::Controls::Grids
             return false;
 
         answer.format = cellTextFormat(*hoveredColumn);
-        // A cell's text is broken to its box - see shapeAlone.
+        // A cell's text is broken to its box - see prepareUncachedCellLayout.
         answer.wordWrap = true;
         answer.textAnchor = HorizontalTextAnchor::None;
         // **The window stands on the glyphs, not on the box they were given.** The column's
@@ -1145,7 +1143,7 @@ namespace ClaFi::Controls::Grids
         const Text& text, MaxSize bounds, ScaledSize& drawn)
     {
         const TextFormat& format = cellTextFormat(column);
-        if (column.movingText() == MovingText::No)
+        if (column.cellTextLayoutMode() == CellTextLayoutMode::Cached)
         {
             const TextMeasurement measurement = textEngine().measureWithTrimming(
                 formContext, text, bounds, true, &format);
@@ -1153,11 +1151,9 @@ namespace ClaFi::Controls::Grids
             return measurement.trimmed;
         }
 
-        // A moving cell's layout is never put in the cache, so the block is read off the one
-        // shaped here. Asking the engine to measure it would file a text that changes every
-        // frame - see shapeAlone and MovingText.
+        // Measure trimming directly so transient values stay out of the layout cache.
         TextLayout layout;
-        shapeAlone(layout, formContext, text, format, bounds, EventPhase::Paint);
+        prepareUncachedCellLayout(layout, formContext, text, format, bounds, EventPhase::Paint);
         drawn = layout.calculatedDimensions();
         return layout.isTrimmed();
     }
@@ -1198,11 +1194,11 @@ namespace ClaFi::Controls::Grids
         const TextFormat& format = cellTextFormat(column);
         const MaxSize bounds = textBounds.dimensions();
         const TextAnchor anchor = column.cellTextAnchor();
-        if (column.movingText() == MovingText::No)
+        if (column.cellTextLayoutMode() == CellTextLayoutMode::Cached)
             return textEngine().linkAt(formContext, cellText, textBounds, anchor, point, true, &format);
 
         TextLayout layout;
-        shapeAlone(layout, formContext, cellText, format, bounds, EventPhase::Paint);
+        prepareUncachedCellLayout(layout, formContext, cellText, format, bounds, EventPhase::Paint);
         const FloatPoint origin = anchoredOrigin(textBounds, layout.calculatedDimensions(), anchor);
         const std::optional<LinkHit> hit = layout.linkAt(point - origin);
         if (!hit.has_value())

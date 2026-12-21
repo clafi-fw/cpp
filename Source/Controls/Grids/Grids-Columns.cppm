@@ -59,11 +59,11 @@ namespace ClaFi::Controls::Grids
                  // Falls back to 'Grid' if the cell contains no control.
     };
 
-    // Whether a column's cells say something different from one paint to the next. See Grids
-    export enum class MovingText
+    // How the grid manages text layouts for this column. See Grids
+    export enum class CellTextLayoutMode
     {
-        No,
-        Yes
+        Cached,  // reuse layouts from the text engine's cache
+        Uncached // build a temporary layout for each operation
     };
 
     // A control laid out against a grid's columns.
@@ -119,8 +119,8 @@ namespace ClaFi::Controls::Grids
         DECLARE_PROPERTY(TextAlign, textAlign, TextAlign::Left)
         // Where that text sits down its cell.
         DECLARE_PROPERTY(VerticalTextAnchor, verticalTextAnchor, VerticalTextAnchor::Top)
-        // Whether the column's cells say something different from one paint to the next.
-        DECLARE_PROPERTY(MovingText, movingText, MovingText::No)
+        // Use Uncached for values that change every frame.
+        DECLARE_PROPERTY(CellTextLayoutMode, cellTextLayoutMode, CellTextLayoutMode::Cached)
         // How many lines each of the column's cells shows at most.
         DECLARE_PROPERTY(MaxLines, maxLines, 0)
         DECLARE_PROPERTY(Tag, tag, Tag{}) // whatever the caller hangs on the column
@@ -271,7 +271,7 @@ namespace ClaFi::Controls::Grids
         INIT_PROPERTY(editorAccess),
         INIT_PROPERTY(textAlign),
         INIT_PROPERTY(verticalTextAnchor),
-        INIT_PROPERTY(movingText),
+        INIT_PROPERTY(cellTextLayoutMode),
         INIT_PROPERTY(maxLines),
         // How wide the column is, or its share of the slack under Fill.
         m_designWidth{ READ_PROPERTY(ColumnWidth, 0.0f).value },

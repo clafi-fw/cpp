@@ -32,7 +32,7 @@ namespace ClaFi::Controls
         // The host's keys, asked in edit mode only and ahead of the mode's own answer.
         virtual void editModeKeyDown(KeyDownEvent&) {}
         // The mode has turned on; what Escape puts back is read here.
-        virtual void editModeEntered(EditModeEntry) {}
+        virtual void editModeEntered(EditModeTrigger) {}
         // The mode has turned off; accepted is false for Escape alone.
         virtual void editModeLeft(bool /*accepted*/) {}
         // Whether Return is a line break the host types, which the mode then leaves to it.
@@ -48,7 +48,7 @@ namespace ClaFi::Controls
         void nestedPressDown(PressDownEvent&) override;
         void nestedContextPopup(ContextPopupEvent&) override;
         void focusChanged() override;
-        void enterEditMode(EditModeEntry);   // for a host's handler that turns the mode on itself
+        void enterEditMode(EditModeTrigger trigger);
     private:
         void leaveEditMode(bool accepted);
         void animateEditModeIndicator();
@@ -82,7 +82,7 @@ namespace ClaFi::Controls
     void WithEditMode<HostClass>::setEditMode(const EditMode value)
     {
         if (value == EditMode::Yes)
-            enterEditMode(EditModeEntry::Call);
+            enterEditMode(EditModeTrigger::Programmatic);
         else
             leaveEditMode(true);
     }
@@ -132,7 +132,7 @@ namespace ClaFi::Controls
         {
             if (Shortcut{ Keys::Return }.matches(event))
             {
-                enterEditMode(EditModeEntry::Key);
+                enterEditMode(EditModeTrigger::ReturnKey);
                 m_entryCharPending = true;
                 event.handled = true;
             }
@@ -181,7 +181,7 @@ namespace ClaFi::Controls
     {
         HostClass::nestedPressDown(event);
         if (mousePressEntersEditMode())
-            enterEditMode(EditModeEntry::Press);
+            enterEditMode(EditModeTrigger::PressOrContextMenu);
     }
 
     // A menu on the control is about what the mode shows. A host that answers the request ahead
@@ -189,7 +189,7 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithEditMode<HostClass>::nestedContextPopup(ContextPopupEvent& event)
     {
-        enterEditMode(EditModeEntry::Press);
+        enterEditMode(EditModeTrigger::PressOrContextMenu);
         HostClass::nestedContextPopup(event);
     }
 
@@ -204,14 +204,14 @@ namespace ClaFi::Controls
     }
 
     template <IsControl HostClass>
-    void WithEditMode<HostClass>::enterEditMode(const EditModeEntry entry)
+    void WithEditMode<HostClass>::enterEditMode(const EditModeTrigger trigger)
     {
         if (isInEditMode())
             return;
         m_editMode = EditMode::Yes;
         animateEditModeIndicator();
         HostClass::invalidate();
-        editModeEntered(entry);
+        editModeEntered(trigger);
     }
 
     template <IsControl HostClass>

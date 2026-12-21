@@ -64,13 +64,13 @@ namespace SeeDocs_App::Ui
         NoticeHandle unwritten{};   // the database the pages show could not be written
     };
 
-    // Which tab showing a project puts it in, if any.
-    export enum class HomeTab
+    // What the browser shows when a project opens.
+    export enum class ProjectOpenAction
     {
-        Open,      // a new tab on the project's home, selected
-        Here,      // the tab shown goes on to the project's home
-        Options,   // a new tab on the project's options page, selected
-        None       // the tabs stand as they are, a restored one reaching the project by its url
+        HomeInNewTab,     // open the project home in a new selected tab
+        HomeInCurrentTab, // navigate the current tab to the project home
+        OptionsInNewTab,  // open the project options in a new selected tab
+        KeepTabs          // leave the tabs unchanged during session restoration
     };
 
     // A project opened before and not open now: the name it goes by, and its folder.
@@ -155,10 +155,10 @@ namespace SeeDocs_App::Ui
     export class OpenFolderEvent : public ::ClaFi::Event
     {
     public:
-        OpenFolderEvent(std::filesystem::path, HomeTab);
+        OpenFolderEvent(std::filesystem::path askedFolder, ProjectOpenAction action);
     public:
         const std::filesystem::path folder;   // empty to ask the desktop's dialog for one
-        const HomeTab homeTab;   // where the project's home is shown
+        const ProjectOpenAction openAction;
     };
 
     // The commands the browser answers about the projects it shows.
@@ -266,8 +266,8 @@ namespace SeeDocs_App::Ui
         // segment of its name. The project is held by reference until it is removed, and what its
         // pages edit is written into it - its sources, its footnotes and its database - as its
         // options allow.
-        void addProject(OpenProject&, HomeTab);
-        void showProject(const OpenProject&, HomeTab);   // in the tab the home tab says
+        void addProject(OpenProject& open, ProjectOpenAction openAction);
+        void showProject(const OpenProject& open, ProjectOpenAction openAction);
         // Shows the project again over its surface as it now reads, the tabs standing.
         void rebindProject(OpenProject&);
         // Shows the project's pages again over its properties as they now read, the trees standing.
@@ -300,8 +300,8 @@ namespace SeeDocs_App::Ui
         void followLink(const PageData& from, std::wstring_view target, Control& source);
         bool openPageLink(const Url&);
         static constexpr std::wstring_view k_pageLinkScheme{ L"seedocs" };
-        // Asks for the project a recent row's link names to be opened, its home as the tab says.
-        void openRecent(std::wstring_view target, HomeTab);
+        // Open a project from a link in the recent projects list.
+        void openRecent(std::wstring_view target, ProjectOpenAction openAction);
         // Drops the pages a link names over the owner once the press that asked has unwound -
         // the menu it was asked from gone - the one picked opening as the select says.
         void deferLinkChoices(const PageData& from, std::wstring_view target, Control& owner,
@@ -335,8 +335,8 @@ namespace SeeDocs_App::Ui
         void nestedControlDeleted(Control*) override;
     private:
         struct ShownProject;
-        // A page of the project itself, named by a dot segment after the project's.
-        enum class OwnPage
+        // Project settings pages use a dot-prefixed path segment after the project name.
+        enum class ProjectSettingsPage
         {
             None,
             Options,
@@ -364,9 +364,12 @@ namespace SeeDocs_App::Ui
             std::wstring search{};              // what a search page searches for
             std::optional<ListKind> list{};     // a list of the folder's
             std::size_t depth{ 0 };   // segments of the path
-            OwnPage ownPage{ OwnPage::None };
+            ProjectSettingsPage settingsPage{ ProjectSettingsPage::None };
             bool searching{ false };   // a search page - a folder's, a project's, or the root's
-            [[nodiscard]] bool isOwnPage() const { return ownPage != OwnPage::None; }
+            [[nodiscard]] bool isProjectSettingsPage() const
+            {
+                return settingsPage != ProjectSettingsPage::None;
+            }
             [[nodiscard]] bool isRoot() const { return depth == 0; }
             [[nodiscard]] bool isHome() const { return project && depth == 1; }
             // The item's own page: a category's, a page's, or the All the APIs item's.
@@ -491,7 +494,8 @@ namespace SeeDocs_App::Ui
         // Writes the trees' bar's width into the shown tab's file.
         void storeTreeWidth(float width);
         [[nodiscard]] static std::wstring homePath(const ShownProject&);
-        [[nodiscard]] static std::wstring pathOf(const ShownProject&, OwnPage);
+        [[nodiscard]] static std::wstring pathOf(const ShownProject& project,
+            ProjectSettingsPage settingsPage);
         // The path of a sidebar item, by its names from the top; the home's for none.
         [[nodiscard]] static std::wstring itemPathOf(const ShownProject&,
             std::wstring_view item);
@@ -545,8 +549,9 @@ namespace SeeDocs_App::Ui
         // which lists the projects. Null reaches the root alone.
         [[nodiscard]] static bool reaches(const Target&, const ShownProject*);
         [[nodiscard]] const BrowserPage* selectedTabPage();
-        // The selected tab's page, where it is one of the project's own.
-        [[nodiscard]] const BrowserPage* selectedOwnPage(const ShownProject&);
+        // Returns the selected options or sidebar page for this project, or null.
+        [[nodiscard]] const BrowserPage* selectedProjectSettingsPage(
+            const ShownProject& shown);
         // Drops every page the project reaches but the one kept, and shows the selected tab's
         // again.
         void rebuildPages(const ShownProject*, const BrowserPage* keep);

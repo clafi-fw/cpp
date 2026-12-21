@@ -42,10 +42,9 @@ namespace SeeDocs_App::Ui
         // restored, and the project the folder stated stands for in a new tab where it is not
         // one of them.
         void start(const std::filesystem::path& stated);
-        // Opens the project the folder stands for, its home shown where the home tab says - a
-        // project open already too - and for a folder that stands for none, offers to make one
-        // that reads it. False where nothing was opened.
-        bool openFolder(const std::filesystem::path& folder, HomeTab = HomeTab::Open);
+        // Open the folder's project or offer to create one. Return false if no project opens.
+        bool openFolder(const std::filesystem::path& stated,
+            ProjectOpenAction openAction = ProjectOpenAction::HomeInNewTab);
         // Asks for a project's folder in the desktop's own dialog and opens it.
         void browse();
         // Asks for a new project's name and where to store it in a window of its own, makes it,
@@ -107,12 +106,12 @@ namespace SeeDocs_App::Ui
     private:
         // Shows the project, its database scanned first where it has none or was read otherwise
         // than the project asks.
-        void openProject(Project, HomeTab);
+        void openProject(Project, ProjectOpenAction openAction);
         // The open project kept in the folder.
         [[nodiscard]] OpenProject* openFor(const std::filesystem::path& folder) const;
         void close(OpenProject&);
         // Opens the folder, or one asked for where it is empty, once the asking click has unwound.
-        void openLater(const std::filesystem::path& folder, HomeTab);
+        void openLater(const std::filesystem::path& folder, ProjectOpenAction openAction);
         // Keeps the projects in this order, which the browser shows and the next start reads.
         void orderProjects(std::span<OpenProject* const>);
         // Asks whether to make a project that reads a folder that stands for none.
@@ -152,7 +151,7 @@ namespace SeeDocs_App::Ui
         const OpenProject* m_shown{ nullptr };   // the project the tab shown stands in
         OpenProject* m_closing{ nullptr };       // to close once the click has unwound
         std::optional<std::filesystem::path> m_opening{};   // to open once the click has unwound
-        HomeTab m_openingTab{ HomeTab::Open };   // where its home is shown
+        ProjectOpenAction m_pendingOpenAction{ ProjectOpenAction::HomeInNewTab };
         // A folder stated at start that stands for no project; the offer to make one asks, and
         // asking waits for the window to be up.
         std::filesystem::path m_statedToMake{};

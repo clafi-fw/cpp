@@ -32,12 +32,15 @@ namespace PascalScripts_App
         void search(std::wstring_view query, const Documents::StorageTiles&,
             std::function<void()> selectionChanged);
         void moveToMatch(bool forward);
-        void focusHit();
+        void focusCurrentMatch();
         [[nodiscard]] std::wstring_view query() const { return m_query; }
         [[nodiscard]] std::size_t completedMatchCount() const
             { return m_finished ? m_matches.size() : 0; }
         [[nodiscard]] std::optional<std::size_t> currentMatchIndex() const;
-        [[nodiscard]] float viewPosition() const override { return static_cast<float>(m_currentHitIndex); }
+        [[nodiscard]] float viewPosition() const override
+        {
+            return static_cast<float>(m_currentMatchIndex);
+        }
     protected:
         [[nodiscard]] bool contentReady() const override { return m_finished; }
     private:
@@ -66,12 +69,12 @@ namespace PascalScripts_App
     private:
         void searchBatch();
         void searchFile(std::size_t fileIndex);
-        void collectHits(std::size_t fileIndex, std::wstring_view source, bool inName);
-        void showHits(std::size_t current);
-        void buildHitPage(std::size_t first, std::size_t end);
+        void collectMatches(std::size_t fileIndex, std::wstring_view source, bool inName);
+        void showMatchAt(std::size_t current);
+        void buildMatchPage(std::size_t first, std::size_t end);
         void openMatch(std::size_t index, KeyModifiers);
     private:
-        static constexpr std::size_t k_hitsPerPage = 100;
+        static constexpr std::size_t k_matchesPerPage = 100;
         std::wstring m_query{};
         Searcher m_searcher{};
         std::vector<TextRange> m_matchRanges{};
@@ -79,16 +82,16 @@ namespace PascalScripts_App
         std::unordered_map<const Documents::DocumentsFolder*, FolderMatches> m_folderMatches{};
         std::size_t m_nextFile{};
         std::vector<Match> m_matches{};
-        std::size_t m_currentHitIndex{};
+        std::size_t m_currentMatchIndex{};
         bool m_finished{};
-        std::optional<std::size_t> m_firstHitIndexOnPage{};
+        std::optional<std::size_t> m_firstMatchIndexOnPage{};
         Label& m_status{ toolBar().add<Label>(L"Searching...") };
         Button& m_previous{ toolBar().add<Button>(L"Previous hits") };
         Button& m_next{ toolBar().add<Button>(L"Next hits") };
         ScrollBox& m_resultsScrollBox{ createBody<ScrollBox>(ScrollBars::Vertical) };
         StackPanel& m_resultsPanel{ m_resultsScrollBox.createBody<StackPanel>(
             Orientation::Vertical, Padding{ 12.0f }, NavigationReach::Yes) };
-        std::vector<Grids::Row*> m_hitRows{};
+        std::vector<Grids::Row*> m_matchRows{};
         std::function<void()> m_selectionChanged{};
         UiTimer m_searchTimer{};
     };
@@ -102,16 +105,16 @@ namespace PascalScripts_App
         m_previous.hide();
         m_next.hide();
         m_previous.onClick([this](ClickEvent&) {
-            showHits(*m_firstHitIndexOnPage - 1);
+            showMatchAt(*m_firstMatchIndexOnPage - 1);
         });
         m_next.onClick([this](ClickEvent&) {
-            showHits(*m_firstHitIndexOnPage + k_hitsPerPage);
+            showMatchAt(*m_firstMatchIndexOnPage + k_matchesPerPage);
         });
         onShowAnchor([this](Browser::ShowAnchorEvent& event) {
             if (event.position && *event.position >= 0.0f
                 && *event.position < static_cast<float>(k_maxSize))
             {
-                showHits(static_cast<std::size_t>(*event.position));
+                showMatchAt(static_cast<std::size_t>(*event.position));
             }
         });
     }

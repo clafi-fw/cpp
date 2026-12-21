@@ -1466,9 +1466,9 @@ namespace ClaFi
         // The texts the control shows, as a search reads them.
         virtual void searchTexts(const SearchTextVisitor&);
         // Shows a match a search made current in one of the control's texts.
-        virtual void showFound(std::size_t part, TextRange);
-        // Takes back a match showFound showed, once the search has shown another.
-        virtual void hideFound(std::size_t, TextRange) {}
+        virtual void showSearchMatch(std::size_t part, TextRange);
+        // Clears the previous match display when the search moves to another text.
+        virtual void hideSearchMatch(std::size_t, TextRange) {}
         // How a search reads that child of the control.
         [[nodiscard]] virtual ChildSearch childSearch(const Control&) const
             { return ChildSearch::Searched; }

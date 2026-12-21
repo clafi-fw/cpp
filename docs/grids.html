@@ -483,6 +483,9 @@ The main properties are:</p>
 <tr><td><code>ColumnWidthMode::Fill</code></td><td>Takes a share of the leftover width. With several <code>Fill</code> siblings the <code>float</code> acts as a ratio.</td></tr>
 <tr><td><code>TextAlign::...</code></td><td>Alignment for every cell in the column, the header's included.</td></tr>
 <tr><td><code>TextFormat{ ... }</code></td><td>The format applied to every data cell of the column: a style, a color, an alignment. The header uses the alignment alone. See <a href="#cells">Cells and content</a>.</td></tr>
+<tr><td><code>CellTextLayoutMode</code></td><td>The default, <code>Cached</code>, reuses text layouts.
+Use <code>Uncached</code> for values that change every frame. Read the setting with
+<code>column.cellTextLayoutMode()</code>.</td></tr>
 <tr><td><code>Tag{ ... }</code></td><td>Names the column so a cell can refer to it and <code>columnByTag</code> can find it later. Unique within the grid. Forwarded to the column like any other property.</td></tr>
 </table>
 

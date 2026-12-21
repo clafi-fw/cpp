@@ -258,7 +258,7 @@ namespace ClaFi::Controls
         return checkValue(value.plainText());
     }
 
-    void SuggestionPrompt::dropSuggestions()
+    void SuggestionPrompt::showAllSuggestions()
     {
         if (readOnly() == ReadOnly::No)
             showSuggestions(SuggestionRequest::All);
@@ -298,8 +298,8 @@ namespace ClaFi::Controls
                 return;
             if (event.key == Keys::Down)
             {
-                dropSuggestions();
-                event.handled = m_list.shown() || consumeEmptyDown();
+                showAllSuggestions();
+                event.handled = m_list.shown() || consumeDownWhenNoSuggestions();
                 if (event.handled)
                     return;
             }

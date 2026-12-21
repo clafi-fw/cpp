@@ -152,9 +152,8 @@ namespace ClaFi::Tools::WhatsClip
             });
         }
 
-        // Whether a richer member of the group - one listed before this name - is on the clipboard.
-        // A name the group does not hold answers false: the walk ends without ever meeting it.
-        [[nodiscard]] bool derivedInGroup(const std::span<const std::wstring_view> group,
+        // Formats earlier in the group carry more information than the named format.
+        [[nodiscard]] bool hasRicherFormatInGroup(const std::span<const std::wstring_view> group,
             const std::wstring_view name, const Transfer::FormatList& formats)
         {
             bool richerPresent = false;
@@ -169,9 +168,8 @@ namespace ClaFi::Tools::WhatsClip
             return false;
         }
 
-        // Whether Windows derived this format rather than the source placing it - see k_textGroup.
-        // CF_LOCALE is the companion the system adds beside any text.
-        [[nodiscard]] bool isSynthesized(const Transfer::Format& format,
+        // Infer which formats Windows may have added from the other formats present.
+        [[nodiscard]] bool isLikelySynthesized(const Transfer::Format& format,
             const Transfer::FormatList& formats)
         {
             if (format.kind() != Transfer::Format::Kind::Custom)
@@ -186,9 +184,9 @@ namespace ClaFi::Tools::WhatsClip
             if (name == L"CF_BITMAP")
                 return anyPresent(formats, k_imageFormats);
 
-            return derivedInGroup(k_textGroup, name, formats)
-                || derivedInGroup(k_pictureGroup, name, formats)
-                || derivedInGroup(k_metafileGroup, name, formats);
+            return hasRicherFormatInGroup(k_textGroup, name, formats)
+                || hasRicherFormatInGroup(k_pictureGroup, name, formats)
+                || hasRicherFormatInGroup(k_metafileGroup, name, formats);
         }
 
         template<typename PageClass>
@@ -464,8 +462,9 @@ namespace ClaFi::Tools::WhatsClip
                 continue;
 
             const std::wstring name = displayName(entry.format);
-            const bool derived = isSynthesized(entry.format, formats);
-            entry.tab->setCaption(name, derived ? k_synthesizedNote : std::wstring_view{});
+            const bool likelySynthesized = isLikelySynthesized(entry.format, formats);
+            entry.tab->setCaption(name,
+                likelySynthesized ? k_synthesizedNote : std::wstring_view{});
         }
 
         orderFormatTabs(formats);

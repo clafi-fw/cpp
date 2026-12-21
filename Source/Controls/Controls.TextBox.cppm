@@ -176,9 +176,9 @@ namespace ClaFi::Controls
     protected:
         const EditProps* editProps() const override;
         // Selects the match and brings it into view. See Control-Foundation#searchresult-step
-        void showFound(std::size_t part, TextRange) override;
+        void showSearchMatch(std::size_t part, TextRange) override;
         // Collapses the selection onto the caret, where it still stands on the match.
-        void hideFound(std::size_t part, TextRange) override;
+        void hideSearchMatch(std::size_t part, TextRange) override;
         // The hand over a link the box follows, and the I-beam over the rest of the text. A box
         // that takes no input takes no caret either, so the arrow is the honest answer while it
         // is disabled.
@@ -221,8 +221,8 @@ namespace ClaFi::Controls
         // Keyboard events
         void editModeKeyDown(KeyDownEvent&) override;
         void charPress(CharPressEvent&) override;
-        // A box typed into keeps the text it opened on, and selects it all when a key opened it.
-        void editModeEntered(EditModeEntry) override;
+        // Return selects all text. An editable box also saves the text for Escape.
+        void editModeEntered(EditModeTrigger trigger) override;
         void editModeLeft(bool accepted) override;   // Escape puts that text back
         // The tail every edit shares. The caret is asked for after the pass rather than now: an
         // edit can add or drop a row, and the box's height and the scroll range that follows it

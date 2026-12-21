@@ -433,7 +433,7 @@ namespace ClaFi::Controls
         m_itemPreviewTimer.start(k_itemPreviewDelay);
     }
 
-    void SingleSelectionStackView::syncCurrentItem(const ScrollIntoView scroll)
+    void SingleSelectionStackView::syncCurrentItemToSelection(const ScrollIntoView scroll)
     {
         Control* selectedItem = nullptr;
         for (const ControlPtr& item : controls())
@@ -451,9 +451,9 @@ namespace ClaFi::Controls
     void SingleSelectionStackView::focusChanged()
     {
         StackViewBase::focusChanged();
-        if (followSelection() == FollowSelection::OnFocusLoss && !isFocused())
+        if (currentItemSync() == CurrentItemSync::OnFocusLoss && !isFocused())
         {
-            syncCurrentItem();
+            syncCurrentItemToSelection();
         }
     }
 }

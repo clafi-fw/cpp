@@ -174,7 +174,7 @@ namespace ClaFi::Controls
     // The view moves last, once the selection is written - the order nestedKeyDown keeps. The
     // match is the selection, so the box is in edit mode and the current item wherever that is
     // kept.
-    void TextBox::showFound(std::size_t, const TextRange range)
+    void TextBox::showSearchMatch(std::size_t, const TextRange range)
     {
         setEditMode(EditMode::Yes);
         makeCurrentItem(ScrollIntoView::No);
@@ -182,7 +182,7 @@ namespace ClaFi::Controls
         scrollIntoView();
     }
 
-    void TextBox::hideFound(std::size_t, const TextRange range)
+    void TextBox::hideSearchMatch(std::size_t, const TextRange range)
     {
         if (m_editProps.selRange != range)
             return;
@@ -234,7 +234,7 @@ namespace ClaFi::Controls
     {
         // The menu is about the caret or the selection, which the mode shows - ahead of the link
         // menu below, which answers before the base is reached.
-        enterEditMode(EditModeEntry::Press);
+        enterEditMode(EditModeTrigger::PressOrContextMenu);
         // Outside the selection the click states a new caret, as a left one does. Inside it, the
         // click is aimed at the selection the menu's Copy and Cut act on, and placing a caret
         // there would collapse the range before the menu is even up.
@@ -506,11 +506,11 @@ namespace ClaFi::Controls
 
     // A read-only box has nothing to put back, and a prose box's text is not copied for nothing.
     // A key names no place in the text, so the box opens with the whole of it selected.
-    void TextBox::editModeEntered(const EditModeEntry entry)
+    void TextBox::editModeEntered(const EditModeTrigger trigger)
     {
         if (readOnly() == ReadOnly::No)
             m_textAtEntry = text();
-        if (entry == EditModeEntry::Key)
+        if (trigger == EditModeTrigger::ReturnKey)
             selectAll();
     }
 

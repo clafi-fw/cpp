@@ -896,11 +896,11 @@ A span with equal endpoints contributes that position.</p>
 ) };</pre>
 
             <p>When a setting determines which button is selected, pass
-            <code>FollowSelection::OnFocusLoss</code> to <code>SingleSelectionStackView</code>.
+            <code>CurrentItemSync::OnFocusLoss</code> to <code>SingleSelectionStackView</code>.
             The user can move between choices with the keyboard. When focus leaves the view,
             the first selected child becomes current. If no child is selected, the view clears
-            the current item. The default is <code>FollowSelection::No</code>.</p>
-            <p>Call <code>syncCurrentItem()</code> after changing the setting from code.
+            the current item. The default is <code>CurrentItemSync::Manual</code>.</p>
+            <p>Call <code>syncCurrentItemToSelection()</code> after changing the setting from code.
             Pass <code>ScrollIntoView::Yes</code> to scroll the selected item into view on the next
             layout.</p>
 

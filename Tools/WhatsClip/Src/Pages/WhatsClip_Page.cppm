@@ -162,7 +162,7 @@ namespace ClaFi::Tools::WhatsClip
     public:
         using CodeBox::CodeBox;
         // The decoded text before control characters receive their display marks.
-        std::optional<std::wstring> readText{};
+        std::optional<std::wstring> originalDecodedText{};
     protected:
         [[nodiscard]] std::wstring_view foldingText() const override;
     };

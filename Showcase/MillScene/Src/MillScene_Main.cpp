@@ -395,7 +395,7 @@ namespace MillScene_App
     {
         SingleSelectionStackView& sceneList = column.add<SingleSelectionStackView>(
             Orientation::HorizontalWrap,
-            FollowSelection::OnFocusLoss,
+            CurrentItemSync::OnFocusLoss,
             LaneSize{ k_sceneTilesPerRow },
             ItemSizing::Equal,
             Spacing{ 0.0f },
@@ -461,7 +461,7 @@ namespace MillScene_App
                 });
             }
         }
-        sceneList.syncCurrentItem(ScrollIntoView::Yes);
+        sceneList.syncCurrentItemToSelection(ScrollIntoView::Yes);
     }
 
     void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)

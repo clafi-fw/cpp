@@ -416,14 +416,14 @@ namespace ClaFi
     }
 
     static SingleSelectionStackView& addGraphicsRow(StackPanel& panel, const bool available,
-        const FollowSelection follow = FollowSelection::No)
+        const CurrentItemSync sync = CurrentItemSync::Manual)
     {
         if (available && panel.hasVisibleChild())
         {
             panel.add<Divider>();
         }
         SingleSelectionStackView& row = panel.add<SingleSelectionStackView>(
-            Orientation::Horizontal, Spacing{ k_captionSpacing }, follow);
+            Orientation::Horizontal, Spacing{ k_captionSpacing }, sync);
         row.setVisible(available);
         return row;
     }
@@ -437,8 +437,10 @@ namespace ClaFi
     GraphicsSettings::GraphicsSettings(const CreateParams& params, const GraphicsPreferences preferences,
         AppMenuPage* anchors)
         : StackPanel{ params, Orientation::Vertical, Spacing{ k_rowSpacing / 2.0f }, Padding{ 0.0f } },
-        m_backendRow{ addGraphicsRow(*this, preferences.backend != nullptr, FollowSelection::OnFocusLoss) },
-        m_renderScaleRow{ addGraphicsRow(*this, preferences.renderScale != nullptr, FollowSelection::OnFocusLoss) },
+        m_backendRow{ addGraphicsRow(*this, preferences.backend != nullptr,
+            CurrentItemSync::OnFocusLoss) },
+        m_renderScaleRow{ addGraphicsRow(*this, preferences.renderScale != nullptr,
+            CurrentItemSync::OnFocusLoss) },
         m_frameLimitRow{ addGraphicsRow(*this, preferences.frameLimit != nullptr) },
         m_detectionRow{ addGraphicsRow(*this, appContext().events().hasListeners<DetectGraphicsSettingsEvent>()) }
     {
@@ -502,15 +504,15 @@ namespace ClaFi
             }
             m_backendSwitchConnection = preferences.backend->onChange(
                 [this, usingGpu](Dom::ChangeEvent&) {
-                    m_backendRow.syncCurrentItem();
+                    m_backendRow.syncCurrentItemToSelection();
                     if (m_renderScaleRow.isFocused() && usingGpu())
                     {
                         m_backendRow.currentItem()->setFocus();
                     }
                     m_renderScaleRow.invalidateState();
-                    m_renderScaleRow.syncCurrentItem();
+                    m_renderScaleRow.syncCurrentItemToSelection();
                 });
-            m_backendRow.syncCurrentItem();
+            m_backendRow.syncCurrentItemToSelection();
         }
         if (auto* renderScale = preferences.renderScale)
         {
@@ -544,9 +546,9 @@ namespace ClaFi
                 });
             }
             m_renderScaleConnection = renderScale->onChange([this](Dom::ChangeEvent&) {
-                m_renderScaleRow.syncCurrentItem();
+                m_renderScaleRow.syncCurrentItemToSelection();
             });
-            m_renderScaleRow.syncCurrentItem();
+            m_renderScaleRow.syncCurrentItemToSelection();
             if (anchors)
             {
                 anchors->anchorOption(L"render-scale", m_renderScaleRow);
@@ -647,7 +649,7 @@ namespace ClaFi
             VerticalTextAnchor::Center
         ) },
         m_colorModes{ m_themeRow.add<SingleSelectionStackView>(
-            Orientation::Horizontal, Spacing{ k_captionSpacing }, FollowSelection::OnFocusLoss
+            Orientation::Horizontal, Spacing{ k_captionSpacing }, CurrentItemSync::OnFocusLoss
         ) },
         m_scaleRow{ m_interfaceGroup.add<StackPanel>(
             Orientation::Horizontal,
@@ -710,9 +712,9 @@ namespace ClaFi
         addMode(L"Light", ColorModeSetting::Light, Icons::SunIcon::draw);
         m_colorModeConnection = appContext().colorMode().onChange(
             [this](Dom::ChangeEvent&) {
-                m_colorModes.syncCurrentItem();
+                m_colorModes.syncCurrentItemToSelection();
             });
-        m_colorModes.syncCurrentItem();
+        m_colorModes.syncCurrentItemToSelection();
 
         m_scaleSlider.setMaxPosition(sliderPositionFromScalePercent(AppContext::k_maxScalePercent));
         m_scaleSlider.setPosition(

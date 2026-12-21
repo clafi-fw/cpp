@@ -9,16 +9,18 @@ namespace ClaFiApps
     export class WindowsFrameTimer
     {
     public:
-        enum class Retry
+        // When to fall back to a standard timer if high-resolution timer creation fails.
+        enum class FallbackPolicy
         {
             OnUnsupportedResolution,
             OnAnyFailure
         };
         WindowsFrameTimer();
         ~WindowsFrameTimer();
-        [[nodiscard]] std::error_code open(ClaFi::FormBase&, Retry);
+        [[nodiscard]] std::error_code open(ClaFi::FormBase& form, FallbackPolicy);
         [[nodiscard]] std::error_code arm(std::chrono::steady_clock::duration delay);
-        [[nodiscard]] bool takeFrame();
+        // Returns whether the timer fired and clears the pending signal.
+        [[nodiscard]] bool consumeFrameSignal();
         void cancel();
         void close();
     private:

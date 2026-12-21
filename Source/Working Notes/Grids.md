@@ -43,9 +43,10 @@ Tooltip::hoveredZoneChanged, as TextBox does - see the Controls note. A move tel
 does not: the hover change has told the tooltip already, and telling it again would start a second
 wait for whatever the pointer went to.
 
-## MovingText
+## CellTextLayoutMode
 
-Set per column, because a column is what says where a cell's text comes from.
+The column sets the cache policy because it determines the source of each cell's text.
+RowBase uses prepareUncachedCellLayout for temporary layouts. The text must outlive the layout.
 
 ## GridBase moveCellSelection
 

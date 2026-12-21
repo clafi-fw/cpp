@@ -193,7 +193,7 @@ namespace PascalScripts_App
                     }
                     else if (auto* results = resultsPage())
                     {
-                        results->focusHit();
+                        results->focusCurrentMatch();
                     }
                     else if (auto* page = currentHomePage())
                     {

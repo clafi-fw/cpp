@@ -132,7 +132,7 @@ namespace MillScene_App
     private:
         void detectGraphics(Control& owner);
         void paintScene(PaintEvent&);
-        void keepShownScene(PaintEvent&);
+        void captureOutgoingFrame(PaintEvent&);
         // Whether the scene is drawn at a share below the panel's own pixels this frame.
         [[nodiscard]] bool sceneDrawsScaled(const Graphics::Canvas&) const;
         // Draws the shown scene into `bounds`, through its own smaller canvas where the render
@@ -164,7 +164,7 @@ namespace MillScene_App
         void applyWeather(const PathArt::SceneWeather&);
         void pickWeather(const PathArt::SceneWeather&);
         // The scene the look picker serves: the first that offers looks, none where none does.
-        [[nodiscard]] std::optional<std::size_t> sceneWithLooks();
+        [[nodiscard]] std::optional<std::size_t> firstSceneIndexWithLooks();
         // Previews a look by its SceneLook index.
         void previewLook(std::size_t index);
         void pickLook(std::size_t index);
@@ -247,7 +247,7 @@ namespace MillScene_App
         // The share the last frame was drawn at, so a change starts the readings again.
         int m_renderScalePercent{ AppContext::k_defaultRenderScalePercent };
         // How much of the frame is the shown scene; the kept picture of the one before is the rest.
-        float m_shownSceneShare{ 1.0f };
+        float m_sceneFadeProgress{ 1.0f };
         // When the shown scene began to fade in; empty once it covers the frame.
         std::optional<Diagnostic::TimePoint> m_sceneFadeStart{};
         Diagnostic::TimePoint m_prevRun{Diagnostic::Clock::now() };
@@ -404,7 +404,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     const bool switchesScene = isSignificantPaint && m_displayedSceneIndex != m_requestedSceneIndex;
     if (switchesScene)
     {
-        keepShownScene(event);
+        captureOutgoingFrame(event);
         if (!sceneAt(m_displayedSceneIndex).offersPlaybackResume())
             m_loopTime = m_sceneTime;
         m_displayedSceneIndex = m_requestedSceneIndex;
@@ -435,7 +435,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     if (switchesScene)
     {
         canvas.drawImage(k_outgoingSceneImage, 1.0f);
-        m_shownSceneShare = 0.0f;
+        m_sceneFadeProgress = 0.0f;
         m_sceneFadeStart = Diagnostic::Clock::now();
         return;
     }
@@ -455,21 +455,21 @@ void MillSceneForm::paintScene(PaintEvent& event)
         drawScene(sceneAt(m_displayedSceneIndex), canvas, sceneRect,
             background, m_sceneTime, appContext().renderScalePercent());
     }
-    if (m_shownSceneShare < 1.0f)
-        canvas.drawImage(k_outgoingSceneImage, 1.0f - m_shownSceneShare);
+    if (m_sceneFadeProgress < 1.0f)
+        canvas.drawImage(k_outgoingSceneImage, 1.0f - m_sceneFadeProgress);
 }
 
 // **The picture kept is the frame the panel shows**, drawn again at the time that frame was drawn
 // at. The form's surface goes under it: the mill leaves parts of its frame open and draws on that
 // surface. Mid-fade the frame is a blend, so the shown scene is laid over the picture kept before
 // at the share it has reached - or whole, where a resize has emptied the kept images.
-void MillSceneForm::keepShownScene(PaintEvent& event)
+void MillSceneForm::captureOutgoingFrame(PaintEvent& event)
 {
     Graphics::Canvas& canvas = event.canvas();
-    const float shownSceneShare =
-        canvas.hasImage(k_outgoingSceneImage) ? m_shownSceneShare : 1.0f;
+    const float sceneOpacity =
+        canvas.hasImage(k_outgoingSceneImage) ? m_sceneFadeProgress : 1.0f;
     const Graphics::ScopedCanvasImage picture{ canvas, k_outgoingSceneImage };
-    const Graphics::ScopedCanvasOpacity layer{ canvas, shownSceneShare };
+    const Graphics::ScopedCanvasOpacity layer{ canvas, sceneOpacity };
     const Color background = event.parentEvent()->surfaceRgb();
     canvas.fillRectangle(event.controlBounds(), background);
     drawScene(sceneAt(m_displayedSceneIndex), canvas, event.controlBounds(),
@@ -706,8 +706,8 @@ void MillSceneForm::advanceSceneFade()
         return;
     const float seconds =
         std::chrono::duration<float>(Diagnostic::Clock::now() - *m_sceneFadeStart).count();
-    m_shownSceneShare = smoothStep(0.0f, k_sceneFadeSeconds, seconds);
-    if (m_shownSceneShare >= 1.0f)
+    m_sceneFadeProgress = smoothStep(0.0f, k_sceneFadeSeconds, seconds);
+    if (m_sceneFadeProgress >= 1.0f)
         m_sceneFadeStart.reset();
 }
 
@@ -759,7 +759,7 @@ void MillSceneForm::pickScene(const std::size_t index)
     {
         if (picker)
         {
-            picker->syncCurrentItem(ScrollIntoView::Yes);
+            picker->syncCurrentItemToSelection(ScrollIntoView::Yes);
         }
     }
     if (previousSceneIndex != index && m_sceneOptionsLine)
@@ -811,7 +811,7 @@ void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
     storeWeather();
 }
 
-std::optional<std::size_t> MillSceneForm::sceneWithLooks()
+std::optional<std::size_t> MillSceneForm::firstSceneIndexWithLooks()
 {
     for (std::size_t index = 0; index != sceneCount(); ++index)
     {
@@ -824,7 +824,7 @@ std::optional<std::size_t> MillSceneForm::sceneWithLooks()
 // A different look is a different load, so the readings start again.
 void MillSceneForm::previewLook(const std::size_t index)
 {
-    const std::optional<std::size_t> scene = sceneWithLooks();
+    const std::optional<std::size_t> scene = firstSceneIndexWithLooks();
     const auto look = static_cast<PathArt::SceneLook>(index);
     if (!scene || sceneAt(*scene).look() == look)
         return;
@@ -834,7 +834,7 @@ void MillSceneForm::previewLook(const std::size_t index)
 
 void MillSceneForm::pickLook(const std::size_t index)
 {
-    const std::optional<std::size_t> sceneIndex = sceneWithLooks();
+    const std::optional<std::size_t> sceneIndex = firstSceneIndexWithLooks();
     if (!sceneIndex)
     {
         return;
@@ -921,7 +921,7 @@ void MillSceneForm::storeWeather()
 
 void MillSceneForm::restoreLook()
 {
-    const std::optional<std::size_t> sceneIndex = sceneWithLooks();
+    const std::optional<std::size_t> sceneIndex = firstSceneIndexWithLooks();
     if (!sceneIndex)
     {
         return;
@@ -942,7 +942,7 @@ void MillSceneForm::restoreSceneViews()
 void MillSceneForm::storeSceneViews()
 {
     // Closing can interrupt a hover preview.
-    if (const std::optional<std::size_t> sceneIndex = sceneWithLooks())
+    if (const std::optional<std::size_t> sceneIndex = firstSceneIndexWithLooks())
     {
         sceneAt(*sceneIndex).setLook(m_selectedLook);
     }

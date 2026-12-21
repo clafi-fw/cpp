@@ -607,6 +607,10 @@ searchable text or at the start of that text. <code>currentMatchControl()</code>
 returns the control containing the current match, or null.
 <code>currentRangeIn(control, part)</code> returns an empty range for other texts.</p>
 
+<p>When a match becomes current, the search calls <code>Control::showSearchMatch(part, range)</code>.
+A text box selects the range and a grid row selects the cell. When the search moves to another
+control or text part, it calls <code>hideSearchMatch(part, range)</code> on the previous control.</p>
+
 <p>The search field accepts one line. A multiline paste leaves the query unchanged.
 Press Enter for the next match or Shift+Enter for the previous one. When a result is selected
 in the open list, Enter takes that result.</p>
@@ -1034,6 +1038,11 @@ and copy text. <code>Editable</code> lets the user submit changes. By default,
 <code>WithInPlaceEdit</code> returns <code>Editable</code> when it has an
 <code>AcceptEditEvent</code> listener and <code>None</code> otherwise.</p>
 
+<p>For a control that switches edit mode, <code>editModeEntered</code> receives an
+<code>EditModeTrigger</code>. A text box selects all text on <code>ReturnKey</code> and
+preserves the caret on <code>PressOrContextMenu</code>. Calling <code>setEditMode</code>
+to enter edit mode supplies <code>Programmatic</code>.</p>
+
 <p>Override <code>editorStartKeys()</code> to choose which keys request the editor.
 F2 works in all three settings when access permits it.</p>
 
@@ -1065,9 +1074,11 @@ discarding a provisional value. Refusing Enter keeps the editor open for correct
 <code>PromptSuggestions</code> from <code>suggestions(text, request)</code>. Fill
 <code>items</code> and optionally set <code>highlightedIndex</code>.
 An edit with the caret at the end requests <code>SuggestionRequest::Typed</code>. Down with the
-list closed and a call to <code>dropSuggestions()</code> request <code>All</code>. Return the
+list closed and a call to <code>showAllSuggestions()</code> request <code>All</code>. Return the
 chosen item's text from <code>suggestionValue(itemIndex)</code>. The prompt uses
-<code>TextBox::replaceAllText</code> to replace the value in one undo step.</p>
+<code>TextBox::replaceAllText</code> to replace the value in one undo step.
+Override <code>consumeDownWhenNoSuggestions()</code> to return <code>true</code> if the prompt
+should handle Down even when the list stays closed.</p>
 
 <p id="edit-suggestions">For an in-place editor, assign an <code>EditSuggestionProvider</code> to
 <code>EditTarget::suggestionProvider</code>. Return the available items from

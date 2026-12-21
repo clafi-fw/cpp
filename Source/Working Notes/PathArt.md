@@ -217,7 +217,7 @@ menus, as the theme buttons' does. Its icon is the picked scene's own, drawn by 
 the line's icon rect.
 
 - **One builder for both scene pickers.** addSceneTileList adds tiles to the page and the menu.
-  Both use SingleSelectionStackView::syncCurrentItem to make the selected button current.
+  Both call SingleSelectionStackView::syncCurrentItemToSelection after a selection change.
   While the options menu is open, m_optionsMenuSceneIndex keeps its scene in the preview.
 - **Full screen is the F11 action**, whose state is selected while fullscreen and whose click
   names MillSceneForm's form, as Escape's does: from a menu line the click's form is the menu's.
@@ -259,12 +259,11 @@ Both live would draw two scenes a frame for the length of the fade, about 40 to 
 CPU backend for the Earth and the clockwork, and each scene would need a clock of its own: the cycle
 time is a share of the shown scene's cycle.
 
-- **The still is the frame on the screen.** On the first full paint after the picker asks for
-  another scene, MillSceneForm::keepShownScene draws the panel's frame again into kept image 0: the
-  form's surface, then the shown scene at the time that frame was drawn at. The surface goes in
-  because the mill leaves parts of its frame open and draws on it. In the harness the still matches
-  the frame on the screen bit for bit on the CPU backend, for every scene in createScenes - the
-  Earth with its maps built.
+- **The still captures the current frame.** On the first full paint after a scene change,
+  MillSceneForm::captureOutgoingFrame redraws the outgoing scene into image 0 at the previous
+  frame's time. It draws the form surface first because parts of the mill scene show that
+  surface. In the CPU harness the still matches the displayed frame bit for bit for every
+  scene in createScenes, including Earth with its maps built.
 - **Mid-fade the still is the blend.** A switch while a fade runs lays the scene fading in over the
   still kept before, through an opacity layer at the share it has reached, so one image is enough
   and the screen does not jump: within 1 level in the harness, Bot Talent to Chase broken off 0.43

@@ -147,11 +147,11 @@ namespace Themes_App
         using InheritedRows = std::vector<InheritedRow>;
     private:
         [[nodiscard]] std::optional<std::size_t> ruleIndex(const Control& row) const;
-        // The style, and nullptr while the theme states no style of that name.
-        [[nodiscard]] ControlStyle* shownStyle() const;
+        // Returns null if the bound style is absent from the theme.
+        [[nodiscard]] ControlStyle* findBoundStyle() const;
         // The style's own rules, and nullptr while the theme states no style of that name.
         [[nodiscard]] ColorRules* rules() const;
-        [[nodiscard]] ControlStyle& statedStyle();
+        [[nodiscard]] ControlStyle& requireBoundStyle();
         void addRule();
         void deleteSelectedRules();
         void deletePendingRules();
@@ -161,7 +161,7 @@ namespace Themes_App
         // Puts the page on its first rule while nothing is current, so a show enters it there.
         void selectFirstRule();
         void bindEditors(Grids::RowContainer&);
-        [[nodiscard]] bool isOwnRow(const Control&) const; // one of the style's own rules' rows
+        [[nodiscard]] bool isLocalRuleRow(const Control&) const;
         // One expander per base of the chain, the nearest first, holding the base's rules.
         void addInheritedGroups();
         void addInheritedRow(Grids::GridBase& body, const StyleChain&, std::size_t level,
@@ -405,11 +405,11 @@ namespace Themes_App
         m_grid.connectEvent(this, &ElementPage::applyRuleRowOrder);
         // Only local rules can move. Inherited groups stay below them.
         m_grid.onCanDragItem([this](CanDragItemEvent& event) {
-            if (!isOwnRow(event.item))
+            if (!isLocalRuleRow(event.item))
                 event.canDrag = false;
         });
         m_pageBox.body().onCanSelectItem([this](CanSelectItemEvent& event) {
-            event.canSelect = isOwnRow(event.item);
+            event.canSelect = isLocalRuleRow(event.item);
         });
         m_deleteTimer.onTick(this, &ElementPage::deletePendingRules);
         m_rebuildTimer.onTick([this](TimerEvent&) {
@@ -435,7 +435,7 @@ namespace Themes_App
         m_resetButton.onClick(this, &ElementPage::resetRules);
         // Offered only where a reset would change something.
         m_resetButton.bindEnabled([this]() {
-            const ControlStyle* stated = shownStyle();
+            const ControlStyle* stated = findBoundStyle();
             const ControlStyle* defaults = m_binding.defaults;
             return stated && (defaults
                 ? stated->rules != defaults->rules

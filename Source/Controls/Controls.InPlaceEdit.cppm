@@ -190,11 +190,13 @@ namespace ClaFi::Controls
     public:
         using SingleLinePrompt::SingleLinePrompt;
     public:
-        void dropSuggestions();
+        // Request the full list of suggestions for an editable prompt.
+        void showAllSuggestions();
     protected:
         [[nodiscard]] virtual PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) = 0;
         [[nodiscard]] virtual std::optional<std::wstring> suggestionValue(std::size_t itemIndex) = 0;
-        [[nodiscard]] virtual bool consumeEmptyDown() const { return false; }
+        // Handle the Down key even when the suggestion list stays closed.
+        [[nodiscard]] virtual bool consumeDownWhenNoSuggestions() const { return false; }
         [[nodiscard]] virtual const Control& suggestionAnchor() const;
         void textEdited() override;
         void focusChanged() override;

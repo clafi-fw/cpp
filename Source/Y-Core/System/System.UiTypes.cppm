@@ -833,11 +833,11 @@ namespace ClaFi::Controls
         Yes    // Return enters edit mode and Escape cancels the edit
     };
 
-    // How the control entered edit mode. See Controls-Base
-    export enum class EditModeEntry
+    // What caused the control to enter edit mode. See Controls-Base
+    export enum class EditModeTrigger
     {
-        Key,      // Return
-        Press,    // a press or a context menu request
-        Call      // setEditMode
+        ReturnKey,          // the user pressed Return
+        PressOrContextMenu, // a pointer press or a context menu request
+        Programmatic        // the caller enabled edit mode with setEditMode
     };
 }

@@ -304,7 +304,7 @@ namespace ClaFi
 
         // Update the cache first. Showing a match can move the selection and trigger a refresh.
         const bool revealed = holder.reveal(*m_container);
-        holder.showFound(part, next.range);
+        holder.showSearchMatch(part, next.range);
         // What was hidden, or built since the last layout, is scrolled to once it is laid out.
         if (revealed || !holder.form().contentAligned())
             holder.scrollIntoViewOnAlign();
@@ -312,7 +312,7 @@ namespace ClaFi
             DisplayedMatch{ &holder, part, next.range });
         if (previousMatch && (previousMatch->holder != &holder || previousMatch->part != part))
         {
-            previousMatch->holder->hideFound(previousMatch->part, previousMatch->range);
+            previousMatch->holder->hideSearchMatch(previousMatch->part, previousMatch->range);
             previousMatch->holder->invalidate();
         }
         if (previousControl && previousControl != &holder)

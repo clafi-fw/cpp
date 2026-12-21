@@ -270,9 +270,9 @@ namespace ClaFi::Tools::WhatsClip
     {
         // Read a CR as whitespace. A break inserted after a NUL changes the line offsets.
         const std::wstring_view shown = text().plainText();
-        if (readText && readText->size() == shown.size())
+        if (originalDecodedText && originalDecodedText->size() == shown.size())
         {
-            return *readText;
+            return *originalDecodedText;
         }
         return shown;
     }
@@ -337,14 +337,14 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::showText(Text&& value)
     {
         m_formatName.clear();
-        body().readText.reset();
+        body().originalDecodedText.reset();
         placeText(std::move(value));
     }
 
     std::optional<DecodedText> TextPageBase::decode(const std::string_view bytes,
         const Transfer::Format& format)
     {
-        body().readText.reset();
+        body().originalDecodedText.reset();
         if (bytes.empty())
             return std::nullopt;
 
@@ -361,7 +361,7 @@ namespace ClaFi::Tools::WhatsClip
         if (terminatorWidth == 0)
             cutTrailingNuls(decoded);
         DecodedText marked = withControlsMarked(decoded);
-        body().readText = std::move(decoded.text);
+        body().originalDecodedText = std::move(decoded.text);
         return marked;
     }
 
@@ -413,8 +413,8 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::handleLanguageDetection(DetectLanguageEvent& event)
     {
         // A detector trims the CR a CRLF line ends with, and would not trim its stand-in.
-        const std::wstring_view text = body().readText.has_value()
-            ? std::wstring_view{ body().readText.value() }
+        const std::wstring_view text = body().originalDecodedText.has_value()
+            ? std::wstring_view{ body().originalDecodedText.value() }
             : event.text;
         event.language = m_languagePicker.detect(m_formatName, text);
     }

@@ -144,12 +144,12 @@ namespace SeeDocs_App::Ui
             if (folder->empty())
                 browse();
             else
-                openFolder(*folder, m_openingTab);
+                openFolder(*folder, m_pendingOpenAction);
         });
         m_madeTimer.onTick([this](TimerEvent&) {
             std::optional<Project> made = std::exchange(m_made, std::nullopt);
             if (made)
-                openProject(std::move(*made), HomeTab::Options);
+                openProject(std::move(*made), ProjectOpenAction::OptionsInNewTab);
         });
         // The window title names the project the tab shown stands in.
         m_projectShown = m_browser.onProjectShown([this](ProjectShownEvent& event) {
@@ -163,7 +163,7 @@ namespace SeeDocs_App::Ui
             createNew({}, event.stamp);
         });
         m_openAsked = m_browser.onOpenFolder([this](OpenFolderEvent& event) {
-            openLater(event.folder, event.homeTab);
+            openLater(event.folder, event.openAction);
         });
         m_orderAsked = m_browser.onOrderProjects([this](OrderProjectsEvent& event) {
             orderProjects(event.projects);
@@ -210,7 +210,7 @@ namespace SeeDocs_App::Ui
         {
             std::optional<Project> project = readProject(name);
             if (project && !openFor(project->folder))
-                openProject(std::move(*project), HomeTab::None);
+                openProject(std::move(*project), ProjectOpenAction::KeepTabs);
         }
 
         if (!stated.empty())
@@ -224,7 +224,7 @@ namespace SeeDocs_App::Ui
             }
             else if (!openFor(project->folder))
             {
-                openProject(std::move(*project), HomeTab::Open);
+                openProject(std::move(*project), ProjectOpenAction::HomeInNewTab);
             }
         }
 
@@ -232,7 +232,8 @@ namespace SeeDocs_App::Ui
         writeRecent();
     }
 
-    bool Workspace::openFolder(const std::filesystem::path& stated, const HomeTab homeTab)
+    bool Workspace::openFolder(const std::filesystem::path& stated,
+        const ProjectOpenAction openAction)
     {
         const std::filesystem::path folder = cleanFolder(stated);
         std::error_code error;
@@ -248,7 +249,7 @@ namespace SeeDocs_App::Ui
 
         if (OpenProject* open = openFor(folder))
         {
-            m_browser.showProject(*open, homeTab);
+            m_browser.showProject(*open, openAction);
             remember(open->project);
             return true;
         }
@@ -267,7 +268,7 @@ namespace SeeDocs_App::Ui
             return false;
         }
 
-        openProject(std::move(*project), homeTab);
+        openProject(std::move(*project), openAction);
         return true;
     }
 
@@ -511,7 +512,7 @@ namespace SeeDocs_App::Ui
     // project with no database is scanned first, and so is one whose database was read otherwise
     // than the project now asks; what is shown is always the database, read off the document a
     // fresh scan writes and off the file otherwise, by the one reader.
-    void Workspace::openProject(Project project, const HomeTab homeTab)
+    void Workspace::openProject(Project project, const ProjectOpenAction openAction)
     {
         ScopedWaitCursor wait{};
         m_writer.waitIdle();
@@ -526,7 +527,7 @@ namespace SeeDocs_App::Ui
             std::move(*surface), *m_styles.back()));
         OpenProject& open = *m_projects.back();
         remember(open.project);
-        m_browser.addProject(open, homeTab);
+        m_browser.addProject(open, openAction);
     }
 
     OpenProject* Workspace::openFor(const std::filesystem::path& folder) const
@@ -562,10 +563,11 @@ namespace SeeDocs_App::Ui
 
     // **The page the click was on may be the root**, which a project opened or forgotten builds
     // again, so the folder waits on a timer for the click to unwind.
-    void Workspace::openLater(const std::filesystem::path& folder, const HomeTab homeTab)
+    void Workspace::openLater(const std::filesystem::path& folder,
+        const ProjectOpenAction openAction)
     {
         m_opening = folder;
-        m_openingTab = homeTab;
+        m_pendingOpenAction = openAction;
         m_openTimer.post();
     }
 

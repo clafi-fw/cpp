@@ -171,7 +171,7 @@ namespace SeeDocs_App::Ui
             void textEdited() override;
             [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
             [[nodiscard]] std::optional<std::wstring> suggestionValue(std::size_t itemIndex) override;
-            [[nodiscard]] bool consumeEmptyDown() const override { return true; }
+            [[nodiscard]] bool consumeDownWhenNoSuggestions() const override { return true; }
         private:
             std::wstring m_key;                    // under the editors' section
             Suggestions m_suggestions;
@@ -505,7 +505,7 @@ namespace SeeDocs_App::Ui
                 NavigationReach::No,
                 Button::OnClick{ [&box](ClickEvent&) {
                     box.setFocus();
-                    box.dropSuggestions();
+                    box.showAllSuggestions();
                 } }
             },
             m_box{ box }

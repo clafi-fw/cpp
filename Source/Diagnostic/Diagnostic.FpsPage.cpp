@@ -39,7 +39,7 @@ namespace ClaFi::Diagnostic
     using Grids::Dt::ColumnWidth;
     using Grids::Dt::ColumnWidthMode;
     using Grids::Dt::Header;
-    using Grids::Dt::MovingText;
+    using Grids::Dt::CellTextLayoutMode;
     using Grids::Dt::Row;
     using Grids::Dt::Rows;
     using Grids::GridLines;
@@ -142,7 +142,8 @@ namespace ClaFi::Diagnostic
             makeOnEvent(this, &FpsPage::writeWindowTooltip),
             Columns{
                 Column{ Tag{ WindowColumn::Name }, TextFormat{ InkGrade::Muted } },
-                Column{ Tag{ WindowColumn::Value }, ColumnWidthMode::Fill, MovingText::Yes }
+                Column{ Tag{ WindowColumn::Value }, ColumnWidthMode::Fill,
+                    CellTextLayoutMode::Uncached }
             },
             Rows{
                 windowRow(WindowRow::Role),
@@ -161,16 +162,19 @@ namespace ClaFi::Diagnostic
             Columns{
                 Column{ Tag{ Reading::Stats }, Text{ L"Stats" }, TextAlign::Right,
                     TextFormat{ TextStyles::Code }, ColumnWidthMode::Fixed,
-                    ColumnWidth{ k_statsWidth }, MovingText::Yes },
+                    ColumnWidth{ k_statsWidth }, CellTextLayoutMode::Uncached },
                 Column{ Tag{ Reading::Last }, Text{ L"Last" }, TextAlign::Right,
                     TextFormat{ TextStyles::Code }, ColumnWidthMode::Fixed,
-                    ColumnWidth{ k_readingWidth }, MovingText::Yes, VerticalTextAnchor::Center },
+                    ColumnWidth{ k_readingWidth }, CellTextLayoutMode::Uncached,
+                    VerticalTextAnchor::Center },
                 Column{ Tag{ Reading::Worst }, Text{ L"Worst" }, TextAlign::Right,
                     TextFormat{ TextStyles::Code }, ColumnWidthMode::Fixed,
-                    ColumnWidth{ k_readingWidth }, MovingText::Yes, VerticalTextAnchor::Center },
+                    ColumnWidth{ k_readingWidth }, CellTextLayoutMode::Uncached,
+                    VerticalTextAnchor::Center },
                 Column{ Tag{ Reading::Best }, Text{ L"Best" }, TextAlign::Right,
                     TextFormat{ TextStyles::Code }, ColumnWidthMode::Fixed,
-                    ColumnWidth{ k_readingWidth }, MovingText::Yes, VerticalTextAnchor::Center }
+                    ColumnWidth{ k_readingWidth }, CellTextLayoutMode::Uncached,
+                    VerticalTextAnchor::Center }
             },
             Header{},
             Rows{

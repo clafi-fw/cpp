@@ -168,7 +168,7 @@ namespace ClaFi::PathArt::Controls
     {
         SingleSelectionStackView& looks = add<SingleSelectionStackView>(
             Orientation::Vertical, ItemPreviewMode::CurrentOrHoveredItem,
-            FollowSelection::OnFocusLoss);
+            CurrentItemSync::OnFocusLoss);
         looks.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
             m_bindings.setLook(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
@@ -188,7 +188,7 @@ namespace ClaFi::PathArt::Controls
                 m_bindings.setLook(index, SceneOptionEdit::Pick);
             });
         }
-        looks.syncCurrentItem(ScrollIntoView::Yes);
+        looks.syncCurrentItemToSelection(ScrollIntoView::Yes);
     }
 
     void SceneOptions::buildThemes()
@@ -201,7 +201,7 @@ namespace ClaFi::PathArt::Controls
         };
         SingleSelectionStackView& themes = addSection(L"Theme:").add<SingleSelectionStackView>(
             Orientation::VerticalWrap, LaneSize{ k_themeLaneSize }, VerticalAlign::Top,
-            ItemPreviewMode::CurrentOrHoveredItem, FollowSelection::OnFocusLoss);
+            ItemPreviewMode::CurrentOrHoveredItem, CurrentItemSync::OnFocusLoss);
         column.add<Divider>();
         StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
@@ -234,7 +234,7 @@ namespace ClaFi::PathArt::Controls
                 }
             });
         }
-        themes.syncCurrentItem(ScrollIntoView::Yes);
+        themes.syncCurrentItemToSelection(ScrollIntoView::Yes);
     }
 
     void SceneOptions::buildWeatherControls(StackPanel& row)
@@ -355,7 +355,7 @@ namespace ClaFi::PathArt::Controls
                     }
                 });
             }
-            row.syncCurrentItem();
+            row.syncCurrentItemToSelection();
         };
         const auto addCheckbox = [this](StackPanel& group, const SceneChoice& choice) {
             if (choice.checkboxSwitch)
@@ -367,7 +367,7 @@ namespace ClaFi::PathArt::Controls
             {
                 StackPanel& group = addIconGroup(choices[index].name);
                 addOptions(group.add<SingleSelectionStackView>(
-                    Orientation::Horizontal, Spacing{ 3.0f }, FollowSelection::OnFocusLoss), index);
+                    Orientation::Horizontal, Spacing{ 3.0f }, CurrentItemSync::OnFocusLoss), index);
                 addCheckbox(group, choices[index]);
             }
         }
@@ -391,7 +391,8 @@ namespace ClaFi::PathArt::Controls
             if (!choices[index].isLocalTheme && choices[index].optionIcons.empty())
             {
                 SingleSelectionStackView& row = add<SingleSelectionStackView>(
-                    Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing }, FollowSelection::OnFocusLoss);
+                    Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing },
+                    CurrentItemSync::OnFocusLoss);
                 row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
                 addOptions(row, index);
                 addCheckbox(*this, choices[index]);
@@ -405,7 +406,7 @@ namespace ClaFi::PathArt::Controls
         const SceneChoice& choice = scene.choices()[choiceIndex];
         SingleSelectionStackView& themes = group.add<SingleSelectionStackView>(
             Orientation::Horizontal, Spacing{ 3.0f }, ItemPreviewMode::CurrentOrHoveredItem,
-            FollowSelection::OnFocusLoss);
+            CurrentItemSync::OnFocusLoss);
         // The initial choice can be a theme supplied for this session.
         const auto selectedThemeIndex =
             std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
@@ -443,7 +444,7 @@ namespace ClaFi::PathArt::Controls
                 m_bindings.chooseOption(choiceIndex, optionIndex);
             });
         }
-        themes.syncCurrentItem(ScrollIntoView::Yes);
+        themes.syncCurrentItemToSelection(ScrollIntoView::Yes);
     }
 
 }

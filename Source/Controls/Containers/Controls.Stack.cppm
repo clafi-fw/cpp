@@ -427,11 +427,11 @@ namespace ClaFi::Controls
         Control* m_previewTarget{ nullptr };
     };
 
-    // When to return to the selected item. See Item-Containers#singleselectionstackview
-    export enum class FollowSelection
+    // When to make the selected item current. See Item-Containers#singleselectionstackview
+    export enum class CurrentItemSync
     {
-        No,
-        OnFocusLoss
+        Manual,     // sync only when the caller requests it
+        OnFocusLoss // also sync when focus leaves the view
     };
 
     // A stack view with one current item. See Item-Containers
@@ -442,10 +442,10 @@ namespace ClaFi::Controls
         explicit SingleSelectionStackView(const CreateParams&, Args&&...);
     public:
         // OnFocusLoss makes the selected child current when focus leaves the view.
-        DECLARE_PROPERTY(FollowSelection, followSelection, FollowSelection::No)
+        DECLARE_PROPERTY(CurrentItemSync, currentItemSync, CurrentItemSync::Manual)
     public:
         // Makes the first selected child current and clears the current item if none is selected.
-        void syncCurrentItem(ScrollIntoView = ScrollIntoView::No);
+        void syncCurrentItemToSelection(ScrollIntoView scroll = ScrollIntoView::No);
     protected:
         void focusChanged() override;
     };
@@ -488,7 +488,7 @@ namespace ClaFi::Controls
     SingleSelectionStackView::SingleSelectionStackView(const CreateParams& params, Args&&... args)
         :
         StackViewBase{ params, std::forward<Args>(args)... },
-        INIT_PROPERTY(followSelection)
+        INIT_PROPERTY(currentItemSync)
     {
     }
 

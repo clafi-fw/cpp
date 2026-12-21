@@ -373,20 +373,20 @@ namespace Themes_App
         return false;
     }
 
-    ControlStyle* ElementPage::shownStyle() const
+    ControlStyle* ElementPage::findBoundStyle() const
     {
         return m_binding.styles ? m_binding.styles->find(m_binding.style) : nullptr;
     }
 
     ColorRules* ElementPage::rules() const
     {
-        ControlStyle* stated = shownStyle();
+        ControlStyle* stated = findBoundStyle();
         return stated ? &stated->rules : nullptr;
     }
 
-    ControlStyle& ElementPage::statedStyle()
+    ControlStyle& ElementPage::requireBoundStyle()
     {
-        if (ControlStyle* stated = shownStyle())
+        if (ControlStyle* stated = findBoundStyle())
             return *stated;
         noReach("the element page must be bound to a style in the theme");
     }
@@ -396,7 +396,7 @@ namespace Themes_App
         const PaintChannel output = m_binding.outputs.empty()
             ? PaintChannel::Surface
             : m_binding.outputs.front();
-        ColorRules& list = statedStyle().rules;
+        ColorRules& list = requireBoundStyle().rules;
         list.push_back(ColorRule{ .output = output });
         // Appending may move the list, and the hue and value editors hold their rules by address.
         for (Grids::RowContainer* row : m_ruleRows)
@@ -460,7 +460,7 @@ namespace Themes_App
     void ElementPage::resetRules()
     {
         const RuleSelection at = selection();
-        ControlStyle& stated = statedStyle();
+        ControlStyle& stated = requireBoundStyle();
         if (m_binding.defaults)
         {
             stated.rules = m_binding.defaults->rules;
@@ -606,7 +606,7 @@ namespace Themes_App
         );
     }
 
-    bool ElementPage::isOwnRow(const Control& row) const
+    bool ElementPage::isLocalRuleRow(const Control& row) const
     {
         return std::ranges::any_of(m_ruleRows, [&row](const Grids::RowContainer* candidate) {
             return candidate == &row;
@@ -692,7 +692,7 @@ namespace Themes_App
             .andInputs = excludedRule.andInputs,
             .output = excludedRule.output
         };
-        RuleSelectors& list = statedStyle().ruleExclusions;
+        RuleSelectors& list = requireBoundStyle().ruleExclusions;
         if (std::ranges::find(list, selector) != list.end())
             return;
         list.push_back(selector);
@@ -714,7 +714,7 @@ namespace Themes_App
         if (level >= chain.size() || rule >= chain[level]->rules.size())
             return;
         const ColorRule& restored = chain[level]->rules[rule];
-        RuleSelectors& list = statedStyle().ruleExclusions;
+        RuleSelectors& list = requireBoundStyle().ruleExclusions;
         const std::size_t before = list.size();
         std::erase_if(list, [&restored](const RuleSelector& selector) {
             return selector.matches(restored);
@@ -801,7 +801,7 @@ namespace Themes_App
 
     void ElementPage::refreshSurfacePickers()
     {
-        const ControlStyle* stated = shownStyle();
+        const ControlStyle* stated = findBoundStyle();
         {
             const ScopedPushPop<bool> updatingPickers{ m_updatingPickers, true };
             m_backgroundItems.clear();
@@ -845,7 +845,7 @@ namespace Themes_App
             return;
         const std::wstring& selectedStyle =
             m_backgroundStyleNames[*m_backgroundPicker.selectedItemIndex()];
-        ControlStyle& stated = statedStyle();
+        ControlStyle& stated = requireBoundStyle();
         if (stated.backgroundStyle == selectedStyle)
             return;
         stated.backgroundStyle = selectedStyle;
@@ -860,7 +860,7 @@ namespace Themes_App
         const OptionalPigment selectedPigment = itemIndex == 0ull
             ? OptionalPigment{}
             : OptionalPigment{ static_cast<Pigment>(itemIndex - 1ull) };
-        ControlStyle& stated = statedStyle();
+        ControlStyle& stated = requireBoundStyle();
         if (stated.seedPigment == selectedPigment)
             return;
         stated.seedPigment = selectedPigment;

@@ -2094,7 +2094,7 @@ namespace ClaFi
         visit(0, shown.plainText(), placed ? &edit->selRange : nullptr);
     }
 
-    void Control::showFound(std::size_t, TextRange)
+    void Control::showSearchMatch(std::size_t, TextRange)
     {
         scrollIntoView();
     }

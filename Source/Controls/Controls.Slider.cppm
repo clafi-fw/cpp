@@ -97,7 +97,7 @@ namespace ClaFi::Controls
         
         void nestedKeyDown(KeyDownEvent&) override;
         void editModeKeyDown(KeyDownEvent&) override;
-        void editModeEntered(EditModeEntry) override;   // keeps the position Escape puts back
+        void editModeEntered(EditModeTrigger) override;   // keeps the position Escape puts back
         void editModeLeft(bool accepted) override;
         [[nodiscard]] bool mousePressEntersEditMode() const override { return false; }
         // In edit mode the thumb is current, and hot while the keys are on it. See Controls-Base
@@ -285,7 +285,7 @@ namespace ClaFi::Controls
         }
     }
 
-    void Slider::editModeEntered(EditModeEntry)
+    void Slider::editModeEntered(EditModeTrigger)
     {
         m_positionAtEntry = position();
         thumb().invalidateState();

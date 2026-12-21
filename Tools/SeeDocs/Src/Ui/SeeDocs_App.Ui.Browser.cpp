@@ -307,11 +307,12 @@ namespace SeeDocs_App::Ui
 
     // OpenFolderEvent
 
-    OpenFolderEvent::OpenFolderEvent(std::filesystem::path askedFolder, const HomeTab shownIn)
+    OpenFolderEvent::OpenFolderEvent(std::filesystem::path askedFolder,
+        const ProjectOpenAction action)
         :
         ::ClaFi::Event{},
         folder{ std::move(askedFolder) },
-        homeTab{ shownIn }
+        openAction{ action }
     {
     }
 
@@ -386,7 +387,9 @@ namespace SeeDocs_App::Ui
             const bool here = &event.action == &Browser::Actions::Open;
             if (m_view.linkMenuTarget().starts_with(RootTargets::Recent))
             {
-                browser().openRecent(m_view.linkMenuTarget(), here ? HomeTab::Here : HomeTab::Open);
+                const ProjectOpenAction action = here
+                    ? ProjectOpenAction::HomeInCurrentTab : ProjectOpenAction::HomeInNewTab;
+                browser().openRecent(m_view.linkMenuTarget(), action);
                 return;
             }
             const SelectTab select = here ? SelectTab::Yes : SelectTab::No;
@@ -440,7 +443,7 @@ namespace SeeDocs_App::Ui
         std::size_t resolved = itemDepth + folderDepth;
         if (project)
             ++resolved;
-        if (isOwnPage())
+        if (isProjectSettingsPage())
             ++resolved;
         if (module)
             ++resolved;
@@ -630,7 +633,7 @@ namespace SeeDocs_App::Ui
     // SurfaceBrowser
 
     // The pages a project reaches go, whatever was built on its paths while it was not open.
-    void SurfaceBrowser::addProject(OpenProject& open, const HomeTab homeTab)
+    void SurfaceBrowser::addProject(OpenProject& open, const ProjectOpenAction openAction)
     {
         const ProjectId id = m_nextId;
         ++m_nextId;
@@ -643,26 +646,26 @@ namespace SeeDocs_App::Ui
             addToTree(entry, shown);
         refreshPageTree();
         rebuildPages(&shown, nullptr);
-        showProject(open, homeTab);
+        showProject(open, openAction);
     }
 
-    void SurfaceBrowser::showProject(const OpenProject& open, const HomeTab homeTab)
+    void SurfaceBrowser::showProject(const OpenProject& open, const ProjectOpenAction openAction)
     {
         const ShownProject* shown = projectOf(open);
         if (!shown)
             return;
-        switch (homeTab)
+        switch (openAction)
         {
-            case HomeTab::Open:
+            case ProjectOpenAction::HomeInNewTab:
                 addTab(Url{ homePath(*shown) });
                 break;
-            case HomeTab::Here:
+            case ProjectOpenAction::HomeInCurrentTab:
                 goTo(Url{ homePath(*shown) });
                 break;
-            case HomeTab::Options:
-                addTab(Url{ pathOf(*shown, OwnPage::Options) });
+            case ProjectOpenAction::OptionsInNewTab:
+                addTab(Url{ pathOf(*shown, ProjectSettingsPage::Options) });
                 break;
-            case HomeTab::None:
+            case ProjectOpenAction::KeepTabs:
                 break;
         }
     }
@@ -674,7 +677,7 @@ namespace SeeDocs_App::Ui
     {
         if (ShownProject* shown = rebindTrees(open, &ShownProject::read))
         {
-            rebuildPages(shown, selectedOwnPage(*shown));
+            rebuildPages(shown, selectedProjectSettingsPage(*shown));
         }
     }
 
@@ -685,7 +688,7 @@ namespace SeeDocs_App::Ui
         const ShownProject* shown = projectOf(open);
         if (!shown)
             return;
-        rebuildPages(shown, selectedOwnPage(*shown));
+        rebuildPages(shown, selectedProjectSettingsPage(*shown));
     }
 
     // **The selected tab's sidebar page stands**, being what asked, and reads the items back for
@@ -702,7 +705,7 @@ namespace SeeDocs_App::Ui
         if (const BrowserPage* page = selectedTabPage())
         {
             const Target target = resolve(page->pageData());
-            if (target.project == shown && target.ownPage == OwnPage::Sidebar)
+            if (target.project == shown && target.settingsPage == ProjectSettingsPage::Sidebar)
                 keep = page;
         }
         rebuildPages(shown, keep);
@@ -846,7 +849,7 @@ namespace SeeDocs_App::Ui
     {
         if (target.starts_with(RootTargets::Recent))
         {
-            openRecent(target, HomeTab::Here);
+            openRecent(target, ProjectOpenAction::HomeInCurrentTab);
             return;
         }
         if (hasLinkScheme(target))
@@ -873,10 +876,11 @@ namespace SeeDocs_App::Ui
         return true;
     }
 
-    void SurfaceBrowser::openRecent(const std::wstring_view target, const HomeTab homeTab)
+    void SurfaceBrowser::openRecent(const std::wstring_view target,
+        const ProjectOpenAction openAction)
     {
         const std::filesystem::path folder = target.substr(RootTargets::Recent.size());
-        emitEvent<OpenFolderEvent>(std::filesystem::path{ folder }, homeTab);
+        emitEvent<OpenFolderEvent>(std::filesystem::path{ folder }, openAction);
     }
 
     void SurfaceBrowser::deferLinkChoices(const PageData& from, const std::wstring_view target,
@@ -904,7 +908,7 @@ namespace SeeDocs_App::Ui
         }
         if (target == RootTargets::Open)
         {
-            emitEvent<OpenFolderEvent>(std::filesystem::path{}, HomeTab::Open);
+            emitEvent<OpenFolderEvent>(std::filesystem::path{}, ProjectOpenAction::HomeInNewTab);
             return;
         }
         if (!target.starts_with(ConfigNames::PathSeparator))
@@ -965,9 +969,9 @@ namespace SeeDocs_App::Ui
         const Target target = resolve(pageData);
         pageData.title = titleOf(pageData, target);
         bool hasChildPages = target.isRoot();
-        const bool canListProjectChildren = target.project && !target.isGone() && !target.isOwnPage()
-            && !target.searching && !target.list && target.method.empty()
-            && target.exportName.empty();
+        const bool canListProjectChildren = target.project && !target.isGone()
+            && !target.isProjectSettingsPage() && !target.searching && !target.list
+            && target.method.empty() && target.exportName.empty();
         if (canListProjectChildren && target.isHome())
             hasChildPages = hasSidebarPages(
                 target.project->open.project.sidebar, target.project->contents);
@@ -995,7 +999,7 @@ namespace SeeDocs_App::Ui
             parent.childPageState = ChildPageState::Cached;
             return;
         }
-        if (target.isGone() || target.isOwnPage() || target.searching || target.list)
+        if (target.isGone() || target.isProjectSettingsPage() || target.searching || target.list)
             return;
         const ShownProject& project = *target.project;
         const auto addFolderPages = [this, &parent, &project](const std::wstring_view folder,
@@ -1062,7 +1066,7 @@ namespace SeeDocs_App::Ui
         const BrowserPage* page = tab.browserPage();
         if (!page || &page->pageData() != &data)
         {
-            if (target.ownPage == OwnPage::Sidebar)
+            if (target.settingsPage == ProjectSettingsPage::Sidebar)
             {
                 OpenProject& open = target.project->open;
                 SidebarPage& sidebarPage = tab.createPage<SidebarPage>(
@@ -1072,7 +1076,7 @@ namespace SeeDocs_App::Ui
                 sidebarPage.head().write(iconOf(target), data.title);
                 connectSidebarPage(sidebarPage, *target.project);
             }
-            else if (target.isOwnPage())
+            else if (target.isProjectSettingsPage())
             {
                 ProjectPage& projectPage = tab.createPage<ProjectPage>(
                     MinSize{ k_leastPageWidth, 0.0f });
@@ -1118,7 +1122,7 @@ namespace SeeDocs_App::Ui
         }
         const ProjectId id = target.project->id;
         const bool standsForFolder = target.searching || target.list;
-        if (target.isHome() || target.isOwnPage() || target.isGone())
+        if (target.isHome() || target.isProjectSettingsPage() || target.isGone())
             tree.followHome(id);
         else if (standsForFolder && target.folder.empty() && target.itemPath.empty())
             tree.followHome(id);
@@ -1190,12 +1194,12 @@ namespace SeeDocs_App::Ui
         result.project = project;
         if (segments.size() == 2 && segments[1] == k_optionsSegment)
         {
-            result.ownPage = OwnPage::Options;
+            result.settingsPage = ProjectSettingsPage::Options;
             return result;
         }
         if (segments.size() == 2 && segments[1] == k_sidebarSegment)
         {
-            result.ownPage = OwnPage::Sidebar;
+            result.settingsPage = ProjectSettingsPage::Sidebar;
             return result;
         }
 
@@ -1356,19 +1360,19 @@ namespace SeeDocs_App::Ui
         const ShownProject* project = projectOf(event.project);
         if (!project)
             return;
-        goTo(Url{ pathOf(*project, OwnPage::Sidebar) });
+        goTo(Url{ pathOf(*project, ProjectSettingsPage::Sidebar) });
         BrowserPage* page = currentPage();
         if (!page)
             return;
         const Target target = resolve(page->pageData());
-        if (target.project == project && target.ownPage == OwnPage::Sidebar)
+        if (target.project == project && target.settingsPage == ProjectSettingsPage::Sidebar)
             static_cast<SidebarPage*>(page)->editor().select(event.item);
     }
 
     void SurfaceBrowser::openProjectOptions(const TreeProjectOptionsEvent& event)
     {
         if (const ShownProject* project = projectOf(event.project))
-            goTo(Url{ pathOf(*project, OwnPage::Options) });
+            goTo(Url{ pathOf(*project, ProjectSettingsPage::Options) });
     }
 
     // The tree stands apart from the page a pick's move takes down, so the move needs no wait.
@@ -1478,9 +1482,10 @@ namespace SeeDocs_App::Ui
         return result;
     }
 
-    std::wstring SurfaceBrowser::pathOf(const ShownProject& project, const OwnPage ownPage)
+    std::wstring SurfaceBrowser::pathOf(const ShownProject& project,
+        const ProjectSettingsPage settingsPage)
     {
-        const std::wstring_view segment = ownPage == OwnPage::Sidebar
+        const std::wstring_view segment = settingsPage == ProjectSettingsPage::Sidebar
             ? k_sidebarSegment
             : k_optionsSegment;
         std::wstring result = homePath(project);
@@ -1559,9 +1564,9 @@ namespace SeeDocs_App::Ui
             return data.name;
         if (target.isHome())
             return target.project->open.project.name;
-        if (target.ownPage == OwnPage::Options)
+        if (target.settingsPage == ProjectSettingsPage::Options)
             return std::wstring{ k_optionsTitle };
-        if (target.ownPage == OwnPage::Sidebar)
+        if (target.settingsPage == ProjectSettingsPage::Sidebar)
             return std::wstring{ k_sidebarTitle };
         if (target.list)
             return std::wstring{ listTitle(*target.list) };
@@ -1588,9 +1593,9 @@ namespace SeeDocs_App::Ui
         {
             return std::nullopt;
         }
-        if (target.ownPage == OwnPage::Options)
+        if (target.settingsPage == ProjectSettingsPage::Options)
             return RowIcon::Options;
-        if (target.ownPage == OwnPage::Sidebar)
+        if (target.settingsPage == ProjectSettingsPage::Sidebar)
             return RowIcon::Sidebar;
         if (target.isHome())
             return RowIcon::Project;
@@ -1613,7 +1618,7 @@ namespace SeeDocs_App::Ui
                 return rootPage();
             return searchPageOf(target);
         }
-        if (target.isGone() || target.isOwnPage())
+        if (target.isGone() || target.isProjectSettingsPage())
             return std::nullopt;
         const ShownProject& project = *target.project;
         OpenProject& open = project.open;
@@ -1660,12 +1665,14 @@ namespace SeeDocs_App::Ui
         Page page = itemsPageOf(project, nullptr, {});
         page.titleCommands.push_back({
             .text = std::wstring{ k_optionsCaption },
-            .link = Url::Build(k_pageLinkScheme, pathOf(project, OwnPage::Options)).str(),
+            .link = Url::Build(k_pageLinkScheme,
+                pathOf(project, ProjectSettingsPage::Options)).str(),
             .pageKind = PageKind::Options
         });
         page.titleCommands.push_back({
             .text = std::wstring{ k_sidebarCaption },
-            .link = Url::Build(k_pageLinkScheme, pathOf(project, OwnPage::Sidebar)).str(),
+            .link = Url::Build(k_pageLinkScheme,
+                pathOf(project, ProjectSettingsPage::Sidebar)).str(),
             .pageKind = PageKind::Sidebar
         });
         page.commands.push_back(closeCommand(project, std::wstring{ k_closeProjectCaption }));
@@ -1949,13 +1956,13 @@ namespace SeeDocs_App::Ui
         return tab ? tab->browserPage() : nullptr;
     }
 
-    const BrowserPage* SurfaceBrowser::selectedOwnPage(const ShownProject& shown)
+    const BrowserPage* SurfaceBrowser::selectedProjectSettingsPage(const ShownProject& shown)
     {
         const BrowserPage* page = selectedTabPage();
         if (!page)
             return nullptr;
         const Target target = resolve(page->pageData());
-        return target.project == &shown && target.isOwnPage() ? page : nullptr;
+        return target.project == &shown && target.isProjectSettingsPage() ? page : nullptr;
     }
 
     // The selected tab's page is built again where it stands; any other tab's page is built
@@ -1995,7 +2002,8 @@ namespace SeeDocs_App::Ui
                 rebuildPage(tab);
                 continue;
             }
-            if (target.isOwnPage() || (target.isItem() && target.item->kind == SidebarKind::Content))
+            if (target.isProjectSettingsPage()
+                || (target.isItem() && target.item->kind == SidebarKind::Content))
                 continue;
             SurfacePage& page = static_cast<SurfacePage&>(*standing);
             std::optional<Page> built = pageOf(target);
@@ -2017,7 +2025,7 @@ namespace SeeDocs_App::Ui
             return;
         rebuildPage(*tab);
         const BrowserPage* loaded = tab->browserPage();
-        if (!show || !loaded || resolve(loaded->pageData()).isOwnPage())
+        if (!show || !loaded || resolve(loaded->pageData()).isProjectSettingsPage())
             return;
         const SurfacePage& page = static_cast<const SurfacePage&>(*loaded);
         const std::wstring anchor = page.view().anchorOf(*show);
@@ -2463,7 +2471,7 @@ namespace SeeDocs_App::Ui
     SurfacePage* SurfaceBrowser::surfacePage()
     {
         BrowserPage* page = currentPage();
-        if (!page || resolve(page->pageData()).isOwnPage())
+        if (!page || resolve(page->pageData()).isProjectSettingsPage())
             return nullptr;
         return static_cast<SurfacePage*>(page);
     }
@@ -2744,7 +2752,7 @@ namespace SeeDocs_App::Ui
             emitEvent<RescanProjectEvent>(project->open);
         }
         const BrowserPage* page = currentPage();
-        if (page && resolve(page->pageData()).ownPage == OwnPage::Options)
+        if (page && resolve(page->pageData()).settingsPage == ProjectSettingsPage::Options)
             rebuildCurrentPage();
     }
 

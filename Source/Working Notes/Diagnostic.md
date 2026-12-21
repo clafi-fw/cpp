@@ -33,6 +33,6 @@ the whole frames are the idle thread's work.
 A window that has gone is never reached, because the one pointer kept to it is compared and never
 dereferenced - what the window grid says about it was copied while it was live.
 
-**The numbers are text cells of moving columns** - see Grids::MovingText. Rewritten ten
-times a second, they are shaped past the layout cache, which a text cell of an ordinary
-column would cycle and empty for every other window.
+The diagnostic grids use Grids::CellTextLayoutMode::Uncached for numbers that change ten
+times a second. Each measurement and paint uses a temporary layout so these readings do
+not displace cached text used by other windows.

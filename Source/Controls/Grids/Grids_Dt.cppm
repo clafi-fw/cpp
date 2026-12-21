@@ -32,7 +32,7 @@ namespace ClaFi::Controls::Grids::Dt
     export using Grids::CellHighlightMode;
     export using Grids::ColumnWidth;
     export using Grids::ColumnWidthMode;
-    export using Grids::MovingText;
+    export using Grids::CellTextLayoutMode;
     export using Grids::Collapsible;
 
     // The shared declarative-tree machinery. It needs an alias: `Dt` on its own

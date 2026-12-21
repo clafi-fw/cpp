@@ -78,7 +78,8 @@ namespace ClaFiApps
     WindowsFrameTimer::WindowsFrameTimer() = default;
     WindowsFrameTimer::~WindowsFrameTimer() = default;
 
-    std::error_code WindowsFrameTimer::open(FormBase& form, const Retry retry)
+    std::error_code WindowsFrameTimer::open(FormBase& form,
+        const FallbackPolicy fallbackPolicy)
     {
         close();
         auto state = std::make_unique<State>();
@@ -90,7 +91,7 @@ namespace ClaFiApps
         if (!state->timer)
         {
             const std::error_code error = lastWindowsError();
-            if (retry == Retry::OnAnyFailure)
+            if (fallbackPolicy == FallbackPolicy::OnAnyFailure)
             {
                 state->timer = CreateWaitableTimerW(nullptr, FALSE, nullptr);
             }
@@ -132,7 +133,7 @@ namespace ClaFiApps
         return {};
     }
 
-    bool WindowsFrameTimer::takeFrame()
+    bool WindowsFrameTimer::consumeFrameSignal()
     {
         return m_state && m_state->frameDue.exchange(false);
     }
@@ -211,7 +212,7 @@ namespace ClaFiApps
             reinterpret_cast<DWORD_PTR>(this)))
         {
             // An unavailable frame timer falls back to the UI timer in arm().
-            (void)frameTimer.open(form, WindowsFrameTimer::Retry::OnAnyFailure);
+            (void)frameTimer.open(form, WindowsFrameTimer::FallbackPolicy::OnAnyFailure);
         }
 #endif
         followDisplay();
@@ -239,7 +240,7 @@ namespace ClaFiApps
         }
         // Windows delivers queued input before WM_PAINT. Rearm after drawing so a slow frame
         // leaves its missed deadlines behind when control returns to the message loop.
-        if (msg == WM_PAINT && clock.frameTimer.takeFrame())
+        if (msg == WM_PAINT && clock.frameTimer.consumeFrameSignal())
         {
             clock.tickIfDue();
             const LRESULT result = DefSubclassProc(window, msg, wParam, lParam);
