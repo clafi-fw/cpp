@@ -50,14 +50,14 @@ namespace Themes_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    // A style as the pages name it: the name the theme states it under, and the words it reads by.
-    export struct SetName
+    // A style's token in the theme and the name shown on the page.
+    export struct StyleName
     {
         std::wstring token{};
-        std::wstring name{};
+        std::wstring displayName{};
     };
 
-    export using SetNames = std::vector<SetName>;
+    export using StyleNames = std::vector<StyleName>;
 
     // What an element page holds, by the rules' places since its rows are rebuilt: the selected
     // cell where there is one, and the style's own rules whose rows are held beside it.
@@ -70,7 +70,7 @@ namespace Themes_App
             std::optional<Tag> column{}; // the cell's column, none for a row selected with no cell
         };
         std::optional<Cell> cell{};
-        std::vector<std::size_t> held{};
+        std::vector<std::size_t> selectedLocalRuleIndices{};
     };
 
     // Whether a selection put on from code takes the keyboard with it.
@@ -87,7 +87,7 @@ namespace Themes_App
     // The color a rule of the list is applied to, which its value ramps are drawn from.
     export using OnGetListRuleBase = std::function<RuleBase(const ColorRule&, RuleChannel)>;
     // The theme's styles in tree order.
-    export using OnGetStyleNames = std::function<SetNames()>;
+    export using OnGetStyleNames = std::function<StyleNames()>;
     export using OnElementCommand = std::function<void()>;
     export using OnFollowElementLink = std::function<void(LinkClickEvent&)>;
 
@@ -153,7 +153,7 @@ namespace Themes_App
         [[nodiscard]] ColorRules* rules() const;
         [[nodiscard]] ControlStyle& requireBoundStyle();
         void addRule();
-        void deleteSelectedRules();
+        void queueRuleDeletion();
         void deletePendingRules();
         void resetRules();
         void applyRuleRowOrder(const ItemReorderEvent& event);
@@ -179,9 +179,9 @@ namespace Themes_App
         void backgroundStyleChanged();
         void seedPigmentChanged();
         [[nodiscard]] Grids::Column& column(RuleColumn);
-        [[nodiscard]] OnGetRuleBase ruleBaseOf(std::size_t index, RuleChannel) const;
+        [[nodiscard]] OnGetRuleBase makeRuleBaseProvider(std::size_t index, RuleChannel) const;
         // The words a style reads by, as the tree names it, and its token where the tree does not.
-        [[nodiscard]] std::wstring_view nameOf(std::wstring_view token) const;
+        [[nodiscard]] std::wstring_view styleDisplayName(std::wstring_view token) const;
         void writeElementLink(Text&, std::wstring_view token) const;
         // What a change to one thing of the style is called.
         [[nodiscard]] Text changeStepName(std::wstring_view propertyName) const;
@@ -201,15 +201,15 @@ namespace Themes_App
         PageBinding m_binding{}; // styles null until bound
         OnRuleChanged m_onCellEdit; // what the cells' editors call, held by address
         UiTimer m_deleteTimer{}; // deletes on the next tick, outside the event that asked
-        RuleSelection m_pendingDelete{}; // what Delete was asked on, its rows still to go
+        RuleSelection m_pendingRuleDeletion{}; // selection when Delete was pressed
         // Puts the rows in order on the next tick, outside the move that left them out of it.
         UiTimer m_rebuildTimer{};
         RuleSelection m_pendingSelection{}; // what the rows held before they were rebuilt
         RuleRows m_ruleRows{}; // one per own rule, the header aside
-        Groups m_groups{}; // one per base of the chain, the nearest first
+        Groups m_inheritedRuleGroups{}; // one per base of the chain, the nearest first
         std::set<std::wstring> m_collapsedBaseStyles{}; // Survives a grid rebuild.
         InheritedRows m_inheritedRows{}; // Includes excluded rules.
-        SetNames m_names{};
+        StyleNames m_styleNames{};
         TextItems m_backgroundItems{};
         TextItems m_pigmentItems{};
         std::vector<std::wstring> m_backgroundStyleNames{}; // Indexed by picker item.
@@ -424,7 +424,7 @@ namespace Themes_App
         // Delete is answered on the rules box, so its tool bar's button and the key in the grid
         // reach one handler, and the sizes' Delete never lands on a rule - see MetricsGrid.
         bindAction(m_rulesBox, StdActions::del, [this] { return canDelete(); },
-            [this] { deleteSelectedRules(); });
+            [this] { queueRuleDeletion(); });
         m_bases.onBaseLink([this](LinkClickEvent& event) {
             if (m_binding.onFollowElementLink)
             {

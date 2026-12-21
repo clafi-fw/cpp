@@ -83,7 +83,7 @@ namespace ClaFi::Syntax
             appendClosingTag(group.closingTag, outer.closingTag);
         }
 
-        void groupByOpener(SourceBlocks& blocks, ParentBlocks* parents)
+        void groupByOpener(SourceBlocks& blocks, ParentBlocksByClosingLine* parents)
         {
             if (parents)
             {
@@ -280,7 +280,7 @@ namespace ClaFi::Syntax
         [[nodiscard]] IndentEdit editOf(const IndentLines& lines, const IndentChanges& changes,
             const TextRange selection, const bool caretOnLeft)
         {
-            const std::wstring_view held = lines.heldText();
+            const std::wstring_view held = lines.originalText();
             const std::size_t from = lines.start(changes.front().line);
             std::wstring inserted;
             std::size_t at = from;
@@ -336,7 +336,7 @@ namespace ClaFi::Syntax
             const std::size_t blanks = leadingBlanks(text);
             const LineIndent placed = lineIndent(lines.language(), lines, line, unit.width);
             if (recordIndent(changes, line, std::wstring_view{ text }.substr(0, blanks), placed.column, unit))
-                lines.restate(line, changes.back().indent + text.substr(blanks));
+                lines.overrideLineText(line, changes.back().indent + text.substr(blanks));
             return placed.column;
         }
 
@@ -353,7 +353,7 @@ namespace ClaFi::Syntax
                 const std::size_t belowColumn = indentColumns(text);
                 if (belowColumn != column)
                     return belowColumn > column;
-                return lineIndent(lines.language(), lines, below, width).placesItself;
+                return lineIndent(lines.language(), lines, below, width).firstTokenSetsIndent;
             }
             return false;
         }
@@ -375,23 +375,23 @@ namespace ClaFi::Syntax
 
     std::wstring_view IndentLines::text(const std::size_t line) const
     {
-        const Restated::const_iterator restated = m_restated.find(line);
-        if (restated != m_restated.end())
+        const LineOverrides::const_iterator restated = m_lineOverrides.find(line);
+        if (restated != m_lineOverrides.end())
             return restated->second;
         return m_states.lineText(m_text, line);
     }
 
     const Tokens& IndentLines::tokens(const std::size_t line) const
     {
-        const LineTokens::const_iterator lexed = m_tokens.find(line);
-        if (lexed != m_tokens.end())
+        const LineTokens::const_iterator lexed = m_tokensByLine.find(line);
+        if (lexed != m_tokensByLine.end())
             return lexed->second;
-        Tokens& tokens = m_tokens[line];
+        Tokens& tokens = m_tokensByLine[line];
         m_states.tokensOf(line, text(line), tokens);
         return tokens;
     }
 
-    bool IndentLines::continues(const std::size_t line) const
+    bool IndentLines::continuesLexerMode(const std::size_t line) const
     {
         return m_states.stateOf(line).mode != Mode::Normal;
     }
@@ -420,10 +420,10 @@ namespace ClaFi::Syntax
         return { first, last };
     }
 
-    void IndentLines::restate(const std::size_t line, std::wstring lineText)
+    void IndentLines::overrideLineText(const std::size_t line, std::wstring lineText)
     {
-        m_restated[line] = std::move(lineText);
-        m_tokens.erase(line);
+        m_lineOverrides[line] = std::move(lineText);
+        m_tokensByLine.erase(line);
     }
 
     // Columns and stops
@@ -451,14 +451,14 @@ namespace ClaFi::Syntax
         return blanksBetween(0, columns, unit);
     }
 
-    std::size_t previousStop(const std::size_t column, const std::size_t width)
+    std::size_t previousTabStop(const std::size_t column, const std::size_t width)
     {
         if (width == 0 || column == 0)
             return column;
         return (column - 1) / width * width;
     }
 
-    std::wstring stopInsertion(const std::size_t column, const IndentUnit unit)
+    std::wstring textToNextTabStop(const std::size_t column, const IndentUnit unit)
     {
         return blanksBetween(column, nextTabStop(column, unit.width), unit);
     }
@@ -521,7 +521,7 @@ namespace ClaFi::Syntax
     {
         // Inside a comment or a string the words are not the language's, and the line is where
         // the writer put it.
-        if (lines.continues(line))
+        if (lines.continuesLexerMode(line))
         {
             LineIndent kept;
             if (const std::optional<std::size_t> above = filledLineAbove(lines, line))
@@ -540,14 +540,14 @@ namespace ClaFi::Syntax
         Brackets brackets;
         appendBrackets(lines, line, brackets);
         if (!brackets.empty() && opensBracket(brackets.back().value))
-            result.closer = blockCloserOf(brackets.back().value);
+            result.blockClosingText = blockCloserOf(brackets.back().value);
 
         // A line opening with a closing bracket stands where the line that opened it stands.
         const std::size_t blanks = leadingBlanks(lines.text(line));
         if (!brackets.empty() && brackets.front().index == blanks
             && closesBracket(brackets.front().value))
         {
-            result.placesItself = true;
+            result.firstTokenSetsIndent = true;
             if (const std::optional<std::size_t> opener = openingLine(lines, line, blanks))
                 result.column = indentColumns(lines.text(opener.value()));
             return result;
@@ -588,7 +588,7 @@ namespace ClaFi::Syntax
     }
 
     SourceBlocks sourceBlocks(const Language& language, const SourceLines& lines,
-        ParentBlocks* parents)
+        ParentBlocksByClosingLine* parents)
     {
         SourceBlocks blocks = language.blocks ? language.blocks(lines) : bracketBlocks(lines);
         groupByOpener(blocks, parents);
@@ -614,7 +614,7 @@ namespace ClaFi::Syntax
         }
     }
 
-    std::wstring foldClosingTag(const SourceBlock& block, const ParentBlocks& parents)
+    std::wstring foldClosingTag(const SourceBlock& block, const ParentBlocksByClosingLine& parents)
     {
         std::wstring text = block.closingTag;
         const auto line = parents.find(block.closingLineIndex);
@@ -719,13 +719,13 @@ namespace ClaFi::Syntax
         {
             const LineIndent placed = lineIndent(language, lines, left, width);
             const std::wstring indent = indentText(placed.column, unit);
-            if (placed.placesItself && indent != leftText.substr(0, leftBlanks))
+            if (placed.firstTokenSetsIndent && indent != leftText.substr(0, leftBlanks))
             {
                 leftKept = indent + leftText.substr(leftBlanks, leftEnd - leftBlanks);
                 leftRewritten = true;
             }
         }
-        lines.restate(left, leftKept);
+        lines.overrideLineText(left, leftKept);
         const std::size_t leftColumn = indentColumns(leftKept);
 
         // The line begun: where an empty line after the left one stands, unless what the break
@@ -734,7 +734,7 @@ namespace ClaFi::Syntax
         // it when nothing below closes it yet.
         const std::size_t rightBlanks = leadingBlanks(rightText);
         const std::wstring rightContent = rightText.substr(rightBlanks);
-        lines.restate(line, L"");
+        lines.overrideLineText(line, L"");
         const std::size_t inner = lineIndent(language, lines, line, width).column;
         const std::wstring innerIndent = indentText(inner, unit);
         std::wstring tail;
@@ -744,19 +744,19 @@ namespace ClaFi::Syntax
             tail = innerIndent;
             caretInTail = tail.size();
             const LineIndent opened = lineIndent(language, lines, left, width);
-            if (!opened.closer.empty() && !closedBelow(lines, line, leftColumn, width))
+            if (!opened.blockClosingText.empty() && !closedBelow(lines, line, leftColumn, width))
             {
                 tail.push_back(L'\n');
                 tail.append(indentText(leftColumn, unit));
-                tail.append(opened.closer);
+                tail.append(opened.blockClosingText);
             }
         }
         else
         {
-            lines.restate(line, rightContent);
+            lines.overrideLineText(line, rightContent);
             const LineIndent placed = lineIndent(language, lines, line, width);
             const bool leftOpens = leftEnd != 0 && inner > leftColumn;
-            if (leftOpens && placed.placesItself && placed.column <= leftColumn)
+            if (leftOpens && placed.firstTokenSetsIndent && placed.column <= leftColumn)
             {
                 tail = innerIndent;
                 caretInTail = tail.size();
@@ -776,7 +776,7 @@ namespace ClaFi::Syntax
         const std::size_t caret = from + inserted.size() + 1 + caretInTail;
         inserted.push_back(L'\n');
         inserted.append(tail);
-        if (inserted == lines.heldText().substr(from, to - from))
+        if (inserted == lines.originalText().substr(from, to - from))
             return std::nullopt;
         return IndentEdit{
             .replaced = { from, to - from },
@@ -793,7 +793,7 @@ namespace ClaFi::Syntax
         if (blanks == text.size())
             return std::nullopt;
         const LineIndent placed = lineIndent(lines.language(), lines, line, unit.width);
-        if (!placed.placesItself)
+        if (!placed.firstTokenSetsIndent)
             return std::nullopt;
         IndentChanges changes;
         if (!recordIndent(changes, line, text.substr(0, blanks), placed.column, unit))
@@ -807,7 +807,7 @@ namespace ClaFi::Syntax
     {
         IndentChanges changes;
         shiftLines(lines, { first, last }, unit, changes, [back, unit](const std::size_t column) {
-            return back ? previousStop(column, unit.width) : nextTabStop(column, unit.width);
+            return back ? previousTabStop(column, unit.width) : nextTabStop(column, unit.width);
         });
         if (changes.empty())
             return std::nullopt;
@@ -822,7 +822,7 @@ namespace ClaFi::Syntax
         for (std::size_t line = first; line <= last && line < lines.count(); ++line)
         {
             // A comment or a string running on from the line above is laid out by its writer.
-            if (lines.continues(line))
+            if (lines.continuesLexerMode(line))
                 continue;
             const std::wstring text{ lines.text(line) };
             const std::size_t blanks = leadingBlanks(text);
@@ -831,7 +831,7 @@ namespace ClaFi::Syntax
                 // A line of blanks alone is emptied, which the lines below read no differently.
                 if (blanks)
                 {
-                    lines.restate(line, L"");
+                    lines.overrideLineText(line, L"");
                     changes.push_back({ line, blanks, L"" });
                 }
                 continue;
@@ -852,7 +852,7 @@ namespace ClaFi::Syntax
         if (last == first)
             return std::nullopt;
 
-        const std::wstring_view held = lines.heldText();
+        const std::wstring_view held = lines.originalText();
         const bool startsInBlanks =
             leadingBlanks(lines.text(first)) >= pasted.start - lines.start(first);
         const auto nextFilled = [&](std::size_t line) -> std::optional<std::size_t> {
@@ -909,7 +909,7 @@ namespace ClaFi::Syntax
         if (line[caret - 1] != L' ')
             return std::nullopt;
 
-        const std::size_t target = previousStop(columnAt(line, caret), width);
+        const std::size_t target = previousTabStop(columnAt(line, caret), width);
         std::size_t from = caret;
         while (from != 0 && line[from - 1] == L' ' && columnAt(line, from) > target)
             --from;

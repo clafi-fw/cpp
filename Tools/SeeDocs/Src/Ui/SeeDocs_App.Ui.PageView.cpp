@@ -589,7 +589,8 @@ namespace SeeDocs_App::Ui
     Control& PageView::showAnchor(const std::wstring_view anchor,
         const bool scrollToAnchor)
     {
-        m_shownAnchor = m_anchors.contains(anchor) ? std::wstring{ anchor } : std::wstring{};
+        m_shownAnchor = m_targetsByAnchor.contains(anchor)
+            ? std::wstring{ anchor } : std::wstring{};
         if (anchor.empty())
             return *this;
         for (const PageFootnote& footnote : m_footnotes)
@@ -598,10 +599,10 @@ namespace SeeDocs_App::Ui
             if (displayBox.goToAnchor(anchor))
                 return displayBox;
         }
-        const Anchors::const_iterator found = m_anchors.find(anchor);
-        if (found == m_anchors.end())
+        const TargetsByAnchor::const_iterator found = m_targetsByAnchor.find(anchor);
+        if (found == m_targetsByAnchor.end())
             return *this;
-        const Anchored& named = found->second;
+        const AnchorTarget& named = found->second;
         if (!named.control && named.branch)
             buildBranchRow(*named.branch);
         if (!named.control)
@@ -628,8 +629,8 @@ namespace SeeDocs_App::Ui
 
     Control* PageView::anchorControl() const
     {
-        const auto found = m_anchors.find(m_shownAnchor);
-        return found == m_anchors.end() ? nullptr : found->second.control;
+        const auto found = m_targetsByAnchor.find(m_shownAnchor);
+        return found == m_targetsByAnchor.end() ? nullptr : found->second.control;
     }
 
     // A match whose section was shut since stands hidden, and is passed over.
@@ -675,13 +676,13 @@ namespace SeeDocs_App::Ui
         m_parts.clear();
         m_renders.clear();
         m_footnotes.clear();
-        m_anchors.clear();
-        m_anchorsOf.clear();
+        m_targetsByAnchor.clear();
+        m_anchorsByControl.clear();
         m_branchRows.clear();
         m_firstRow = nullptr;
         m_anchoredRow = nullptr;
         m_shownAnchor.clear();
-        m_newFootnotes.clear();
+        m_draftSlotsByRow.clear();
         m_footnoteCount = 0;
         m_pendingAction = {};
     }
@@ -882,8 +883,8 @@ namespace SeeDocs_App::Ui
             std::wstring name = branch.type ? branch.type->name : std::wstring{};
             if (name.empty())
                 name = wordsOf(branch.text);
-            const std::wstring anchor = freeAnchor(std::move(name), {});
-            m_anchors.insert_or_assign(anchor, Anchored{
+            const std::wstring anchor = uniqueAnchorName(std::move(name), {});
+            m_targetsByAnchor.insert_or_assign(anchor, AnchorTarget{
                 .control = nullptr,
                 .grid = nullptr,
                 .row = nullptr,
@@ -908,9 +909,9 @@ namespace SeeDocs_App::Ui
         branchRow.control = &row;
         branchRow.node = node;
         m_owner.identifyHistoryControl(row, branchRow.anchor);
-        m_anchorsOf.insert_or_assign(&row, branchRow.anchor);
-        const Anchors::iterator anchored = m_anchors.find(branchRow.anchor);
-        if (anchored != m_anchors.end())
+        m_anchorsByControl.insert_or_assign(&row, branchRow.anchor);
+        const TargetsByAnchor::iterator anchored = m_targetsByAnchor.find(branchRow.anchor);
+        if (anchored != m_targetsByAnchor.end())
             anchored->second.control = &row;
     }
 
@@ -1321,37 +1322,38 @@ namespace SeeDocs_App::Ui
     // its table, so no row takes it.
     void PageView::anchorItem(std::wstring name, const std::wstring_view owner, Control& item)
     {
-        anchorAs(std::move(name), owner,
+        registerAnchor(std::move(name), owner,
             { .control = &item, .grid = nullptr, .row = nullptr, .branch = nullptr });
     }
 
     void PageView::anchorRow(std::wstring name, const std::wstring_view owner,
         Grids::GridBase& grid, Grids::Row& row)
     {
-        anchorAs(std::move(name), owner,
+        registerAnchor(std::move(name), owner,
             { .control = &row, .grid = &grid, .row = &row, .branch = nullptr });
     }
 
-    void PageView::anchorAs(std::wstring name, const std::wstring_view owner, const Anchored item)
+    void PageView::registerAnchor(std::wstring name, const std::wstring_view owner,
+        const AnchorTarget item)
     {
         if (name.empty())
             return;
-        const std::wstring anchor = freeAnchor(std::move(name), owner);
+        const std::wstring anchor = uniqueAnchorName(std::move(name), owner);
         m_owner.identifyHistoryControl(*item.control, anchor);
-        m_anchorsOf.insert_or_assign(item.control, anchor);
-        m_anchors.insert_or_assign(anchor, item);
+        m_anchorsByControl.insert_or_assign(item.control, anchor);
+        m_targetsByAnchor.insert_or_assign(anchor, item);
     }
 
-    std::wstring PageView::freeAnchor(std::wstring name, const std::wstring_view owner) const
+    std::wstring PageView::uniqueAnchorName(std::wstring name, const std::wstring_view owner) const
     {
-        if (!m_anchors.contains(name))
+        if (!m_targetsByAnchor.contains(name))
             return name;
         if (!owner.empty())
         {
             std::wstring owned{ owner };
             owned.append(k_ownerJoin);
             owned.append(name);
-            if (!m_anchors.contains(owned))
+            if (!m_targetsByAnchor.contains(owned))
                 return owned;
         }
         for (std::size_t ordinal = 2;; ++ordinal)
@@ -1359,24 +1361,24 @@ namespace SeeDocs_App::Ui
             std::wstring numbered = name;
             numbered.push_back(k_ordinalMark);
             numbered.append(std::to_wstring(ordinal));
-            if (!m_anchors.contains(numbered))
+            if (!m_targetsByAnchor.contains(numbered))
                 return numbered;
         }
     }
 
-    const Control* PageView::selectedAnchored() const
+    const Control* PageView::selectedAnchorControl() const
     {
         const SingleSelectionStackView& host = m_pageScrollBox.body();
         return host.findAncestor(host.currentItem(), [this](const Control& item) {
-            return m_anchorsOf.contains(&item);
+            return m_anchorsByControl.contains(&item);
         });
     }
 
-    void PageView::reportAnchor()
+    void PageView::emitAnchorChange()
     {
         m_shownAnchor.clear();
-        if (const Control* item = selectedAnchored())
-            m_shownAnchor = m_anchorsOf.find(item)->second;
+        if (const Control* item = selectedAnchorControl())
+            m_shownAnchor = m_anchorsByControl.find(item)->second;
         emitEvent<PageAnchorEvent>(std::wstring{ m_shownAnchor });
     }
 
@@ -1628,7 +1630,7 @@ namespace SeeDocs_App::Ui
             return;
         }
         FootnoteSlot* slot;
-        if (const auto found = m_newFootnotes.find(&row); found != m_newFootnotes.end())
+        if (const auto found = m_draftSlotsByRow.find(&row); found != m_draftSlotsByRow.end())
         {
             slot = found->second;
         }
@@ -1636,7 +1638,7 @@ namespace SeeDocs_App::Ui
         {
             slot = &notes.add<FootnoteSlot>(Padding{ k_prosePadding, k_footnotePadding });
             connectLinks(slot->displayBox());
-            m_newFootnotes.emplace(&row, slot);
+            m_draftSlotsByRow.emplace(&row, slot);
         }
         if (slot->editing())
             return;

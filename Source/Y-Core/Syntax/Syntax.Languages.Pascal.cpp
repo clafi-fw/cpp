@@ -1197,7 +1197,7 @@ namespace ClaFi::Syntax
         LineIndent PascalIndent::place(const std::size_t line)
         {
             LineIndent result;
-            result.closer = closerOf(line);
+            result.blockClosingText = closerOf(line);
             const Place first = { line, 0 };
             const std::optional<Place> previous = before(first);
             if (wordsOf(line).empty())
@@ -1209,7 +1209,7 @@ namespace ClaFi::Syntax
             // A closer, or a word standing where its block opens: the opener's line.
             if (isListed(first, k_pascalIndentClosers) || isListed(first, k_pascalIndentMiddles))
             {
-                result.placesItself = true;
+                result.firstTokenSetsIndent = true;
                 const std::optional<Place> opener = openerBefore(first);
                 result.column = opener.has_value() ? columnOf(opener->line) : 0;
                 return result;
@@ -1217,7 +1217,7 @@ namespace ClaFi::Syntax
 
             if (isWord(first, L"else"))
             {
-                result.placesItself = true;
+                result.firstTokenSetsIndent = true;
                 if (previous.has_value() && isMarkAt(previous.value(), L";"))
                 {
                     const std::optional<Place> opener = openerBefore(first);
@@ -1238,7 +1238,7 @@ namespace ClaFi::Syntax
 
             if (isMarkAt(first, L")") || isMarkAt(first, L"]"))
             {
-                result.placesItself = true;
+                result.firstTokenSetsIndent = true;
                 const std::optional<Place> opener = bracketOpener(first);
                 result.column = opener.has_value() ? columnOf(opener->line) : 0;
                 return result;
@@ -1253,7 +1253,7 @@ namespace ClaFi::Syntax
                 return result;
             }
 
-            result.placesItself = true;
+            result.firstTokenSetsIndent = true;
             if (!previous.has_value() || isFilePart(first))
                 return result;
             if (opensRoutine(first))

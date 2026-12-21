@@ -201,7 +201,7 @@ namespace SeeDocs_App::Ui
         };
         // An item an anchor names, the grid it is a row of where it is one, and the branch it
         // stands for where it is a tree's row - built as its node opens, the control null before.
-        struct Anchored
+        struct AnchorTarget
         {
             Control* control{ nullptr };
             Grids::GridBase* grid{ nullptr };
@@ -220,8 +220,8 @@ namespace SeeDocs_App::Ui
         // Writes one box's words out of the page again.
         using Render = std::function<void()>;
         using PageFootnotes = std::vector<PageFootnote>;
-        using Anchors = std::map<std::wstring, Anchored, std::less<>>;
-        using AnchorsOf = std::unordered_map<const Control*, std::wstring>;
+        using TargetsByAnchor = std::map<std::wstring, AnchorTarget, std::less<>>;
+        using AnchorsByControl = std::unordered_map<const Control*, std::wstring>;
         using BranchRows = std::unordered_map<const Branch*, BranchRow>;
     private:
         void clear();
@@ -261,13 +261,14 @@ namespace SeeDocs_App::Ui
         // owner where the page has the name already, and the name numbered after that. See README
         void anchorItem(std::wstring name, std::wstring_view owner, Control& item);
         void anchorRow(std::wstring name, std::wstring_view owner, Grids::GridBase&, Grids::Row&);
-        void anchorAs(std::wstring name, std::wstring_view owner, Anchored);
-        [[nodiscard]] std::wstring freeAnchor(std::wstring name, std::wstring_view owner) const;
+        void registerAnchor(std::wstring name, std::wstring_view owner, AnchorTarget);
+        [[nodiscard]] std::wstring uniqueAnchorName(std::wstring name,
+            std::wstring_view owner) const;
         // The anchored control the selected item is or stands in; null for none. A button in a
         // row's command column is the row's.
-        [[nodiscard]] const Control* selectedAnchored() const;
+        [[nodiscard]] const Control* selectedAnchorControl() const;
         // Raises PageAnchorEvent with the selected item's anchor, empty for none.
-        void reportAnchor();
+        void emitAnchorChange();
         // The button's icon, caption and tooltip are written out of the command; its click follows
         // the command's link where it has one, and raises the command otherwise.
         void configureCommandButton(Button& button, const Command& command);
@@ -357,8 +358,8 @@ namespace SeeDocs_App::Ui
         std::vector<Control*> m_parts{};   // what the page built, under the head and in it
         std::vector<Render> m_renders{};   // every box the page writes its words into
         PageFootnotes m_footnotes{};
-        Anchors m_anchors{};
-        AnchorsOf m_anchorsOf{};
+        TargetsByAnchor m_targetsByAnchor{};
+        AnchorsByControl m_anchorsByControl{};
         BranchRows m_branchRows{};
         Grids::Row* m_firstRow{ nullptr };          // the first row a table of the page holds
         Grids::Row* m_anchoredRow{ nullptr };       // the row the anchor shown selected
@@ -366,7 +367,7 @@ namespace SeeDocs_App::Ui
         // what the tab's url names, and what the position is measured from.
         std::wstring m_shownAnchor{};
         // A footnote not written yet, by the row it is for, while its editor stands.
-        std::map<const TableRow*, FootnoteSlot*> m_newFootnotes{};
+        std::map<const TableRow*, FootnoteSlot*> m_draftSlotsByRow{};
         std::size_t m_footnoteCount{ 0 };   // numbered through the page, so an anchor names one
         
         std::wstring m_linkMenuTarget{};
@@ -434,7 +435,7 @@ namespace SeeDocs_App::Ui
             if (action)
                 action();
         });
-        m_pageScrollBox.body().onCurrentItemChange(this, &PageView::reportAnchor);
+        m_pageScrollBox.body().onCurrentItemChange(this, &PageView::emitAnchorChange);
     }
 
     template<typename Holder>

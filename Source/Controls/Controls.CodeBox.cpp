@@ -1186,7 +1186,7 @@ namespace ClaFi::Controls
             }
         }
 
-        const std::wstring_view plain = lines.heldText();
+        const std::wstring_view plain = lines.originalText();
         std::size_t selectionStart = selection.start;
         std::size_t selectionEnd = selection.end();
         std::size_t replacementStart = std::wstring_view::npos;
@@ -1287,7 +1287,7 @@ namespace ClaFi::Controls
             return;
         }
         const std::size_t column = Syntax::columnAt(lineText, selection.start - lineStart);
-        const std::wstring blanks = Syntax::stopInsertion(column, indentUnitInUse());
+        const std::wstring blanks = Syntax::textToNextTabStop(column, indentUnitInUse());
         applyEdit(range, Text{ blanks }, range.length ? EditKind::Replace : EditKind::Typing);
     }
 

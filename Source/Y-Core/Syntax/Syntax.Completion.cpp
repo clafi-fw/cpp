@@ -558,7 +558,8 @@ namespace ClaFi::Syntax
             return std::nullopt;
         const std::wstring_view text = lines.text(line);
         caret = std::min(caret, text.size());
-        const std::optional<TitleLine> entry = titleLine(text, block.prefix, lines.continues(line));
+        const std::optional<TitleLine> entry = titleLine(text, block.prefix,
+            lines.continuesLexerMode(line));
         if (!entry || caret < block.prefix.size())
         {
             return std::nullopt;
@@ -578,7 +579,8 @@ namespace ClaFi::Syntax
             }
             if (writingKey && other != line)
             {
-                const std::optional<TitleLine> otherEntry = titleLine(words, block.prefix, lines.continues(other));
+                const std::optional<TitleLine> otherEntry = titleLine(words, block.prefix,
+                    lines.continuesLexerMode(other));
                 if (otherEntry && otherEntry->key.length)
                 {
                     excludedNames.push_back(otherEntry->key.viewOf(words));

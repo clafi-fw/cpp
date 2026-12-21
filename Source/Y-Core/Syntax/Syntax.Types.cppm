@@ -143,9 +143,9 @@ namespace ClaFi::Syntax
     // Where a language places one line of a text.
     export struct LineIndent
     {
-        std::size_t column{ 0 };      // where the line stands, worked out from the lines above it
-        bool placesItself{ false };   // its first word decides its column - a closer, an else
-        std::wstring_view closer{};   // what ends the block the line leaves open - empty for none
+        std::size_t column{ 0 };           // indentation in columns
+        bool firstTokenSetsIndent{ false };   // for example, a closing brace or an else
+        std::wstring_view blockClosingText{}; // empty when no closing text is needed
     };
 
     // The lines of a text as a language's indent rule reads them.
@@ -159,8 +159,8 @@ namespace ClaFi::Syntax
         [[nodiscard]] virtual std::wstring_view text(std::size_t line) const = 0;
         // The line's tokens, in its own coordinates.
         [[nodiscard]] virtual const Tokens& tokens(std::size_t line) const = 0;
-        // Whether the line starts inside a comment or a string the line before it left open.
-        [[nodiscard]] virtual bool continues(std::size_t line) const = 0;
+        // Whether the line starts in a lexer mode carried over from the previous line.
+        [[nodiscard]] virtual bool continuesLexerMode(std::size_t line) const = 0;
     };
 
     // A language's reading of where a line stands, a level being `width` columns. See Syntax

@@ -248,11 +248,11 @@ namespace Themes_App
         m_deleteStyleButton.invalidateState();
         if (m_binding.styles)
         {
-            m_names = m_binding.styleNames ? m_binding.styleNames() : SetNames{};
+            m_styleNames = m_binding.styleNames ? m_binding.styleNames() : StyleNames{};
             buildHierarchy();
             m_metricsGrid.bind(*m_binding.styles, m_binding.style,
                 [this](const std::wstring_view token) {
-                    return nameOf(token);
+                    return styleDisplayName(token);
                 },
                 [this](const EditPhase phase, const Text& stepName) {
                     rulesChanged(phase, stepName, selection());
@@ -267,9 +267,9 @@ namespace Themes_App
         for (Grids::RowContainer* row : m_ruleRows)
             row->deleteSelf();
         m_ruleRows.clear();
-        for (Grids::RowExpander* group : m_groups)
+        for (Grids::RowExpander* group : m_inheritedRuleGroups)
             group->deleteSelf();
-        m_groups.clear();
+        m_inheritedRuleGroups.clear();
         m_inheritedRows.clear();
         if (!m_binding.styles)
             return;
@@ -317,7 +317,7 @@ namespace Themes_App
             }
         }
         for (const Control* row : m_pageBox.body().selection())
-            result.held.push_back(row->tag<std::size_t>());
+            result.selectedLocalRuleIndices.push_back(row->tag<std::size_t>());
         return result;
     }
 
@@ -352,7 +352,7 @@ namespace Themes_App
             }
         }
         std::vector<Control*> held{};
-        for (const std::size_t index : at.held)
+        for (const std::size_t index : at.selectedLocalRuleIndices)
             if (index < m_ruleRows.size())
                 held.push_back(m_ruleRows[index]);
         m_pageBox.body().setSelection(held);
@@ -361,7 +361,7 @@ namespace Themes_App
     bool ElementPage::canDelete() const
     {
         const RuleSelection at = selection();
-        if (!at.held.empty())
+        if (!at.selectedLocalRuleIndices.empty())
             return true;
         if (!at.cell || at.cell->level == 0ull)
             return false;
@@ -409,20 +409,20 @@ namespace Themes_App
         // Made on the new rule, whose leading cell the grid is about to select.
         rulesChanged(EditPhase::Settled, stepName, RuleSelection{
             .cell = RuleSelection::Cell{ .rule = index, .column = Tag{ RuleColumn::ApplyTo } },
-            .held = { index }
+            .selectedLocalRuleIndices = { index }
         });
     }
 
     // The Delete key arrives through the grid, whose rows the deletion takes down, so the rules
     // go on the next tick. A second request before it is not taken: the places the first one
     // names have not moved yet.
-    void ElementPage::deleteSelectedRules()
+    void ElementPage::queueRuleDeletion()
     {
-        if (m_pendingDelete.cell || !m_pendingDelete.held.empty())
+        if (m_pendingRuleDeletion.cell || !m_pendingRuleDeletion.selectedLocalRuleIndices.empty())
             return;
         if (!canDelete())
             return;
-        m_pendingDelete = selection();
+        m_pendingRuleDeletion = selection();
         m_deleteTimer.post();
     }
 
@@ -433,22 +433,22 @@ namespace Themes_App
     void ElementPage::deletePendingRules()
     {
         RuleSelection at{};
-        std::swap(at, m_pendingDelete);
-        if (at.held.empty())
+        std::swap(at, m_pendingRuleDeletion);
+        if (at.selectedLocalRuleIndices.empty())
         {
             if (at.cell && at.cell->level != 0ull)
                 excludeInheritedRule(at.cell->level, at.cell->rule);
             return;
         }
-        std::ranges::sort(at.held, std::ranges::greater{});
+        std::ranges::sort(at.selectedLocalRuleIndices, std::ranges::greater{});
         ColorRules& list = *rules();
-        for (const std::size_t index : at.held)
+        for (const std::size_t index : at.selectedLocalRuleIndices)
             list.erase(list.begin() + static_cast<std::ptrdiff_t>(index));
         Text rules{};
-        if (at.held.size() == 1ull)
-            rules << L"rule " << (at.held.front() + 1);
+        if (at.selectedLocalRuleIndices.size() == 1ull)
+            rules << L"rule " << (at.selectedLocalRuleIndices.front() + 1);
         else
-            rules << at.held.size() << L" rules";
+            rules << at.selectedLocalRuleIndices.size() << L" rules";
         Text stepName{};
         stepName << L"Delete " << ColoredText{ InkWell::accentInk(), rules };
         stepName << L" from " << ColoredText{ InkWell::accentInk(), m_name };
@@ -591,7 +591,7 @@ namespace Themes_App
         row.controlAtColumnAs<ValueRuleControl>(column(RuleColumn::Saturation)).bind(
             effect.saturation,
             RuleChannel::Saturation,
-            ruleBaseOf(index, RuleChannel::Saturation),
+            makeRuleBaseProvider(index, RuleChannel::Saturation),
             m_onCellEdit,
             ValueRuleOperations::Any,
             ruleStepName(index, L"Saturation")
@@ -599,7 +599,7 @@ namespace Themes_App
         row.controlAtColumnAs<ValueRuleControl>(column(RuleColumn::Elevation)).bind(
             effect.elevation,
             RuleChannel::Elevation,
-            ruleBaseOf(index, RuleChannel::Elevation),
+            makeRuleBaseProvider(index, RuleChannel::Elevation),
             m_onCellEdit,
             ValueRuleOperations::Any,
             ruleStepName(index, L"Elevation")
@@ -634,7 +634,7 @@ namespace Themes_App
             {
                 group.header().onLinkClick(m_binding.onFollowElementLink);
             }
-            m_groups.push_back(&group);
+            m_inheritedRuleGroups.push_back(&group);
             for (std::size_t rule = 0ull; rule != base.rules.size(); ++rule)
                 addInheritedRow(group.body(), chain, level, rule);
             // Shut again where the user shut it, before the toggles are listened to.
@@ -661,7 +661,7 @@ namespace Themes_App
         {
             state = *exclusionLevel == 0ull
                 ? RuleInclusion::ExcludedHere : RuleInclusion::ExcludedByBase;
-            excludingStyle = nameOf(chain[*exclusionLevel]->name);
+            excludingStyle = styleDisplayName(chain[*exclusionLevel]->name);
         }
         InheritedRuleRow& row = body.add<InheritedRuleRow>(Tag{ rule });
         row.bind(inherited, *m_binding.colors, state, excludingStyle);
@@ -808,14 +808,14 @@ namespace Themes_App
             m_backgroundStyleNames.clear();
             m_backgroundItems.push_back(TextItem{ PlaceholderText{ L"none" } });
             m_backgroundStyleNames.emplace_back();
-            for (const SetName& name : m_names)
+            for (const StyleName& name : m_styleNames)
             {
                 if (name.token == m_binding.style)
                     continue;
                 const StyleChain chain = m_binding.styles->backgroundChain(name.token);
                 if (std::ranges::find(chain, m_binding.style, &ControlStyle::name) == chain.end())
                 {
-                    m_backgroundItems.push_back(TextItem{ Text{ name.name } });
+                    m_backgroundItems.push_back(TextItem{ Text{ name.displayName } });
                     m_backgroundStyleNames.push_back(name.token);
                 }
             }
@@ -872,7 +872,8 @@ namespace Themes_App
         return m_grid.columnByTag(Tag{ tag });
     }
 
-    OnGetRuleBase ElementPage::ruleBaseOf(const std::size_t index, const RuleChannel channel) const
+    OnGetRuleBase ElementPage::makeRuleBaseProvider(const std::size_t index,
+        const RuleChannel channel) const
     {
         if (!m_binding.ruleBase)
             return {};
@@ -881,24 +882,24 @@ namespace Themes_App
         };
     }
 
-    std::wstring_view ElementPage::nameOf(const std::wstring_view token) const
+    std::wstring_view ElementPage::styleDisplayName(const std::wstring_view token) const
     {
-        for (const SetName& name : m_names)
+        for (const StyleName& name : m_styleNames)
             if (name.token == token)
-                return name.name;
+                return name.displayName;
         return token;
     }
 
     void ElementPage::writeElementLink(Text& text, const std::wstring_view token) const
     {
-        const auto found = std::ranges::find(m_names, token, &SetName::token);
-        if (found == m_names.end())
+        const auto found = std::ranges::find(m_styleNames, token, &StyleName::token);
+        if (found == m_styleNames.end())
         {
             text << token;
             return;
         }
         const Url target{ {}, token };
-        text << LinkText{ target.str(), found->name };
+        text << LinkText{ target.str(), found->displayName };
     }
 
     Text ElementPage::changeStepName(const std::wstring_view propertyName) const
@@ -923,7 +924,8 @@ namespace Themes_App
     {
         Text result{};
         result << ColoredText{ InkWell::accentInk(), L"rule ", rule + 1 };
-        result << L" of " << ColoredText{ InkWell::accentInk(), nameOf(chain[level]->name) };
+        result << L" of "
+            << ColoredText{ InkWell::accentInk(), styleDisplayName(chain[level]->name) };
         return result;
     }
 

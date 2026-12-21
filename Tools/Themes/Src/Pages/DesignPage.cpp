@@ -511,13 +511,13 @@ namespace Themes_App
         }
     }
 
-    SetNames DesignPage::styleNames() const
+    StyleNames DesignPage::styleNames() const
     {
-        SetNames names{};
+        StyleNames names{};
         for (const TreeEntry& entry : m_entries)
         {
             if (entry.elementPage)
-                names.push_back({ .token = entry.name, .name = entry.name });
+                names.push_back({ .token = entry.name, .displayName = entry.name });
         }
         return names;
     }

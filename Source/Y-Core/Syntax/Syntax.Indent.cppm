@@ -35,7 +35,7 @@ namespace ClaFi::Syntax
         std::size_t last{};
     };
 
-    // A text's lines over its line states, some restated ahead of an edit.
+    // Source lines with temporary text overrides for computing indentation.
     export class IndentLines : public SourceLines
     {
     public:
@@ -45,27 +45,27 @@ namespace ClaFi::Syntax
         [[nodiscard]] std::size_t count() const override;
         [[nodiscard]] std::wstring_view text(std::size_t line) const override;
         [[nodiscard]] const Tokens& tokens(std::size_t line) const override;
-        [[nodiscard]] bool continues(std::size_t line) const override;
+        [[nodiscard]] bool continuesLexerMode(std::size_t line) const override;
         [[nodiscard]] const Language& language() const;
-        // The text as it stands, the restated lines aside.
-        [[nodiscard]] std::wstring_view heldText() const { return m_text; }
-        // Where the line starts in the text, which a restated line keeps.
+        // The full text before any line overrides.
+        [[nodiscard]] std::wstring_view originalText() const { return m_text; }
+        // The line offset in the original text, even when its text is overridden.
         [[nodiscard]] std::size_t start(std::size_t line) const;
         [[nodiscard]] std::size_t lineAt(std::size_t pos) const;
         // An empty range covers the caret line. An end at column zero skips that line.
         [[nodiscard]] LineInterval coveredLines(TextRange) const;
-        // Reads the line as that text from here on, ahead of the edit that will put it there.
-        void restate(std::size_t line, std::wstring lineText);
+        // Use this text for subsequent reads of the line and discard its cached tokens.
+        void overrideLineText(std::size_t line, std::wstring lineText);
     private:
-        using Restated = std::unordered_map<std::size_t, std::wstring>;
+        using LineOverrides = std::unordered_map<std::size_t, std::wstring>;
         using LineTokens = std::unordered_map<std::size_t, Tokens>;
     private:
         // Not owned, and written through a const reading: the tokens are lexed on demand into
         // the states' own buffers, which is structure, not the lines' state.
         LineStates& m_states;
         std::wstring_view m_text;
-        Restated m_restated{};
-        mutable LineTokens m_tokens{};
+        LineOverrides m_lineOverrides{};
+        mutable LineTokens m_tokensByLine{};
     };
 
     // A tab reaches the next stop or adds a fixed number of columns.
@@ -76,10 +76,10 @@ namespace ClaFi::Syntax
     export [[nodiscard]] std::size_t indentColumns(std::wstring_view line);
     // The blanks that reach that column from the line's start, written the unit's way.
     export [[nodiscard]] std::wstring indentText(std::size_t columns, IndentUnit);
-    // The last stop `width` columns apart before the column, and zero from the first stop in.
-    export [[nodiscard]] std::size_t previousStop(std::size_t column, std::size_t width);
-    // What Tab puts in at a column: the blanks that reach the next stop, the unit's way.
-    export [[nodiscard]] std::wstring stopInsertion(std::size_t column, IndentUnit);
+    // The tab stop before column. A zero width leaves the column unchanged.
+    export [[nodiscard]] std::size_t previousTabStop(std::size_t column, std::size_t width);
+    // Tabs or spaces to reach the next tab stop from this column.
+    export [[nodiscard]] std::wstring textToNextTabStop(std::size_t column, IndentUnit);
     // What a text's own lines say a level is written as - nothing where they say nothing.
     export [[nodiscard]] std::optional<IndentUnit> detectIndentUnit(std::wstring_view text);
 
@@ -91,14 +91,15 @@ namespace ClaFi::Syntax
     export [[nodiscard]] LineIndent bracketIndent(const SourceLines&, std::size_t line,
         std::size_t width);
     // The parent blocks that close on a fold's last line, indexed by that line.
-    export using ParentBlocks = std::unordered_map<std::size_t, SourceBlocks>;
+    export using ParentBlocksByClosingLine = std::unordered_map<std::size_t, SourceBlocks>;
     // At most one fold per opening line, ordered by line. See Syntax#sourceblocks
     export [[nodiscard]] SourceBlocks sourceBlocks(const Language&, const SourceLines&,
-        ParentBlocks* parents = nullptr);
+        ParentBlocksByClosingLine* parents = nullptr);
     // Check the text after a closer, up to the next closer or the line's end. See Syntax#blockreader
     export void keepLineForTrailingText(SourceBlocks&, std::size_t line, std::wstring_view text);
     // The folded block's closing text and the parent closers hidden with it.
-    export [[nodiscard]] std::wstring foldClosingTag(const SourceBlock&, const ParentBlocks&);
+    export [[nodiscard]] std::wstring foldClosingTag(const SourceBlock&,
+        const ParentBlocksByClosingLine&);
     // The reading of a language that states none: a brace or a square bracket closed lower down.
     export [[nodiscard]] SourceBlocks bracketBlocks(const SourceLines&);
     // Whether the line's first word ends at `end`, or its first character is a mark standing

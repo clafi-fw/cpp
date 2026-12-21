@@ -88,7 +88,7 @@ namespace Themes_App
         void addEntry(TreeEntry);
         void bindPage(const TreeEntry&);
         void rebuildPagesBasedOn(std::wstring_view style);
-        [[nodiscard]] SetNames styleNames() const;
+        [[nodiscard]] StyleNames styleNames() const;
         [[nodiscard]] const TreeEntry* currentTreeEntry() const;
         [[nodiscard]] const TreeEntry* entryAt(const Control*) const;
         void showCurrentEntryPage();

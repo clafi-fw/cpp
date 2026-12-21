@@ -910,8 +910,8 @@ A span with equal endpoints contributes that position.</p>
             <p><strong><code>CurrentItemChangeEvent</code> reports every move</strong> and carries the item that
             was current before:</p>
 
-<pre>m_pageBox.<span class="fn">body</span>().<span class="fn">onCurrentItemChange</span>([<span class="kw">this</span>](<span class="tp">CurrentItemChangeEvent</span>&amp;) {
-    <span class="fn">reportAnchor</span>();
+<pre>m_pageScrollBox.<span class="fn">body</span>().<span class="fn">onCurrentItemChange</span>([<span class="kw">this</span>](<span class="tp">CurrentItemChangeEvent</span>&amp;) {
+    <span class="fn">emitAnchorChange</span>();
 });</pre>
 
             <p><strong><code>makeCurrentItem()</code> makes a control current from code</strong>, in the nearest

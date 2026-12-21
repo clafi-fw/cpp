@@ -736,8 +736,8 @@ Folding the array shows <code>[ ... ]</code>.</p>
 The <code>openingTag</code> range spans the opening markers on that line.
 The <code>closingTag</code> string includes the outer block's trailing punctuation.
 Commas between hidden items are omitted. To collect parents that share a closing line,
-declare <code>Syntax::ParentBlocks parents</code> and pass <code>&amp;parents</code> as the
-third argument to <code>Syntax::sourceBlocks</code>.
+declare <code>Syntax::ParentBlocksByClosingLine parents</code> and pass <code>&amp;parents</code>
+as the third argument to <code>Syntax::sourceBlocks</code>.
 <code>Syntax::foldClosingTag(block, parents)</code> returns the text to show beside the
 ellipsis for that block.</p>
 

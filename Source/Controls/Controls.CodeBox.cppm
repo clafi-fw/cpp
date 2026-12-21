@@ -296,7 +296,7 @@ namespace ClaFi::Controls
         // After Escape, the next Tab moves focus. Modifier keys preserve this setting.
         bool m_nextTabMovesFocus{ false };
         mutable Syntax::SourceBlocks m_blocks{};
-        mutable Syntax::ParentBlocks m_parentBlocks{};
+        mutable Syntax::ParentBlocksByClosingLine m_parentBlocks{};
         mutable bool m_blocksStale{ true };
         ScopedEventConnection m_formMoved{};
         ScopedEventConnection m_formFocusChanged{};
