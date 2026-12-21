@@ -119,7 +119,7 @@ namespace SeeDocs_App::Ui
         rows.styles = &styles;
         rows.items = flattenItems(sidebar);
         if (!m_projects.empty())
-            rows.above = &addDivider(Thickness::Heavy);
+            rows.dividerAbove = &addDivider(Thickness::Heavy);
         rows.node = &addNode(projectText(styles, name));
         rows.node->header().setExpanded(false);
         rows.node->header().onClick([this, id](ClickEvent&) {
@@ -132,7 +132,7 @@ namespace SeeDocs_App::Ui
     // **The rows standing were made over the sidebar and the contents before**, which the project
     // has let go of by now, so they are taken down by what was made and not by what those say.
     void SidebarTree::rebuildProject(const ProjectId id, const SidebarItems& sidebar,
-        const ContentsTree& contents, const OpenRows& open)
+        const ContentsTree& contents, const SidebarExpansionState& open)
     {
         ProjectRows* rows = rowsOf(id);
         if (!rows)
@@ -141,7 +141,7 @@ namespace SeeDocs_App::Ui
         rows->sidebar = &sidebar;
         rows->contents = &contents;
         rows->items = flattenItems(sidebar);
-        restoreRows(id, open);
+        restoreExpansionState(id, open);
     }
 
     void SidebarTree::renameProject(const ProjectId id, const std::wstring_view name)
@@ -165,14 +165,14 @@ namespace SeeDocs_App::Ui
             return;
         if ((*found)->node->containsRow(currentItem()))
             setCurrentItem(nullptr);
-        if ((*found)->above)
-            (*found)->above->deleteSelf();
+        if ((*found)->dividerAbove)
+            (*found)->dividerAbove->deleteSelf();
         (*found)->node->deleteSelf();
         m_projects.erase(found);
-        if (!m_projects.empty() && m_projects.front()->above)
+        if (!m_projects.empty() && m_projects.front()->dividerAbove)
         {
-            m_projects.front()->above->deleteSelf();
-            m_projects.front()->above = nullptr;
+            m_projects.front()->dividerAbove->deleteSelf();
+            m_projects.front()->dividerAbove = nullptr;
         }
     }
 
@@ -186,15 +186,15 @@ namespace SeeDocs_App::Ui
         for (std::size_t i = 0ull; i != m_projects.size(); ++i)
         {
             ProjectRows& rows = *m_projects[i];
-            if (i == 0ull && rows.above)
+            if (i == 0ull && rows.dividerAbove)
             {
-                rows.above->deleteSelf();
-                rows.above = nullptr;
+                rows.dividerAbove->deleteSelf();
+                rows.dividerAbove = nullptr;
             }
-            if (i != 0ull && !rows.above)
-                rows.above = &addDivider(Thickness::Heavy);
-            if (rows.above)
-                moveControl(*rows.above, place++);
+            if (i != 0ull && !rows.dividerAbove)
+                rows.dividerAbove = &addDivider(Thickness::Heavy);
+            if (rows.dividerAbove)
+                moveControl(*rows.dividerAbove, place++);
             moveControl(*rows.node, place++);
         }
     }
@@ -247,13 +247,13 @@ namespace SeeDocs_App::Ui
             setCurrentItem(nullptr);
     }
 
-    OpenRows SidebarTree::openRows(const ProjectId id) const
+    SidebarExpansionState SidebarTree::expansionState(const ProjectId id) const
     {
-        OpenRows open;
+        SidebarExpansionState open;
         const ProjectRows* rows = rowsOf(id);
         if (!rows)
             return open;
-        open.home = rows->node->header().expanded();
+        open.projectExpanded = rows->node->header().expanded();
         const ContentsRows& contents = rows->contents->rows();
         for (const ItemRows& item : rows->items)
         {
@@ -261,7 +261,7 @@ namespace SeeDocs_App::Ui
             {
                 if (!item.node->header().expanded())
                     continue;
-                open.items.push_back(item.path);
+                open.expandedItemPaths.push_back(item.path);
             }
             for (std::size_t i = 0; i != item.made.size(); ++i)
             {
@@ -269,10 +269,10 @@ namespace SeeDocs_App::Ui
                 if (!node || !node->header().expanded())
                     continue;
                 if (contents[i].kind == ContentsRowKind::Folder)
-                    open.folders.push_back(joinFolder(item.path, contents[i].folder));
+                    open.expandedFolderPaths.push_back(joinFolder(item.path, contents[i].folder));
                 else
                 {
-                    open.modules.push_back(joinFolder(item.path,
+                    open.expandedModulePaths.push_back(joinFolder(item.path,
                         moduleLink(contents[i].folder, contents[i].module->name)));
                 }
             }
@@ -282,13 +282,13 @@ namespace SeeDocs_App::Ui
 
     // A node open under a closed one is made and opened all the same, so the tree stands as it
     // was left when the closed one opens again.
-    void SidebarTree::restoreRows(const ProjectId id, const OpenRows& open)
+    void SidebarTree::restoreExpansionState(const ProjectId id, const SidebarExpansionState& open)
     {
         ProjectRows* rows = rowsOf(id);
         if (!rows)
             return;
-        const ScopedPushPop<bool> restoring{ m_restoring, true };
-        for (const std::wstring& path : open.items)
+        const ScopedPushPop<bool> restoring{ m_restoringExpansion, true };
+        for (const std::wstring& path : open.expandedItemPaths)
         {
             const std::optional<std::size_t> index = itemOf(*rows, path);
             if (!index.has_value())
@@ -317,13 +317,13 @@ namespace SeeDocs_App::Ui
                 return;
             }
         };
-        for (const std::wstring& key : open.folders)
+        for (const std::wstring& key : open.expandedFolderPaths)
             openContents(key, true);
-        for (const std::wstring& key : open.modules)
+        for (const std::wstring& key : open.expandedModulePaths)
             openContents(key, false);
-        if (open.home)
+        if (open.projectExpanded)
             fillProject(*rows);
-        rows->node->header().setExpanded(open.home);
+        rows->node->header().setExpanded(open.projectExpanded);
     }
 
     // A command taken from the menu runs before the menu returns, so the row is held for as long
@@ -547,7 +547,7 @@ namespace SeeDocs_App::Ui
         switch (sidebarItem.kind)
         {
             case SidebarKind::Divider:
-                itemRows.line = &holder.addDivider();
+                itemRows.divider = &holder.addDivider();
                 return;
             case SidebarKind::Content:
                 itemRows.row = &holder.addItem(itemText(*rows.styles, sidebarItem));
@@ -619,7 +619,7 @@ namespace SeeDocs_App::Ui
     void SidebarTree::ensureItemRow(ProjectRows& rows, const std::size_t item)
     {
         const ItemRows& itemRows = rows.items[item];
-        if (itemRows.node || itemRows.row || itemRows.line || itemRows.filled)
+        if (itemRows.node || itemRows.row || itemRows.divider || itemRows.filled)
             return;
         if (!itemRows.parent.has_value())
         {
@@ -669,7 +669,7 @@ namespace SeeDocs_App::Ui
                 fillProject(*holder);
         });
         node.header().onToggleExpanded([this, holder](ToggleExpandedEvent&) {
-            if (!m_restoring)
+            if (!m_restoringExpansion)
                 emitEvent<TreeToggleEvent>(holder->id);
         });
     }

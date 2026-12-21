@@ -220,11 +220,11 @@ namespace MillScene_App
                 detectGraphics(request.sender());
             });
         connectAppPage(L"Scene", drawSceneIcon, [this](AppMenuPage& page) {
-            buildScenePicker(page);
+            buildScenePickerPage(page);
         });
         Action& fullscreenToggle = connectFullscreen();
         m_scenePanel.onContextPopup([this, &fullscreenToggle](ContextPopupEvent& event) {
-            showSceneMenu(event, fullscreenToggle);
+            showSceneContextMenu(event, fullscreenToggle);
         });
         form().setKeepsScreenOn(true);
         applySceneColors();

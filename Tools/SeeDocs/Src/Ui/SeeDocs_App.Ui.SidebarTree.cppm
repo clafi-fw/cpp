@@ -97,12 +97,12 @@ namespace SeeDocs_App::Ui
 
     // The nodes of a project open in a tree: its own, its sidebar's items by path, and its
     // folders by path and its modules by moduleLink, each under the path of the item it hangs from.
-    export struct OpenRows
+    export struct SidebarExpansionState
     {
-        bool home{ false };
-        std::vector<std::wstring> items{};
-        std::vector<std::wstring> folders{};   // the item's path, a slash, the folder's
-        std::vector<std::wstring> modules{};   // the item's path, a slash, the module's link
+        bool projectExpanded{ false };
+        std::vector<std::wstring> expandedItemPaths{};
+        std::vector<std::wstring> expandedFolderPaths{};   // Item path followed by the folder path.
+        std::vector<std::wstring> expandedModulePaths{};   // Item path followed by the module link.
     };
 
     // **The open projects as a tree**, a node each holding its sidebar's items - a category the
@@ -118,7 +118,7 @@ namespace SeeDocs_App::Ui
     public:
         // Connects a handler raised when a row is clicked, or opened in a new tab from its menu.
         DECLARE_EVENT(TreePickEvent, OnTreePick, onPick)
-        // Connects a handler raised when a node opens or closes, other than by restoreRows.
+        // Reports expansion changes except those made by restoreExpansionState.
         DECLARE_EVENT(TreeToggleEvent, OnTreeToggle, onToggle)
         // Connects a handler raised when Edit sidebar is taken from a row's menu.
         DECLARE_EVENT(TreeEditSidebarEvent, OnTreeEditSideBar, onEditSidebar)
@@ -131,7 +131,8 @@ namespace SeeDocs_App::Ui
             const ContentsTree&, const StyleSheet&);
         // Builds the project's rows again over the sidebar and the contents, the nodes named open -
         // asked of the tree before they changed - open again.
-        void rebuildProject(ProjectId, const SidebarItems&, const ContentsTree&, const OpenRows&);
+        void rebuildProject(ProjectId, const SidebarItems&, const ContentsTree&,
+            const SidebarExpansionState&);
         void renameProject(ProjectId, std::wstring_view name);
         // Takes the project's node out, with every row under it.
         void removeProject(ProjectId);
@@ -144,10 +145,10 @@ namespace SeeDocs_App::Ui
         void follow(ProjectId, std::wstring_view item, std::wstring_view folder,
             const ContentsModule*, const Type*);
         void followHome(ProjectId);   // the project's own node, the same way
-        // The project's nodes standing open, a node folded away under a closed one included.
-        [[nodiscard]] OpenRows openRows(ProjectId) const;
-        // Opens the project's nodes named, each that names a row; raises no toggle.
-        void restoreRows(ProjectId, const OpenRows&);
+        // Includes expanded nodes inside collapsed parents.
+        [[nodiscard]] SidebarExpansionState expansionState(ProjectId) const;
+        // Restores the expanded nodes without raising toggle events.
+        void restoreExpansionState(ProjectId, const SidebarExpansionState&);
     protected:
         // Holds the row the menu is asked for while it runs, so the commands are about that row.
         void nestedContextPopup(ContextPopupEvent&) override;
@@ -173,7 +174,7 @@ namespace SeeDocs_App::Ui
             std::optional<std::size_t> parent{};   // the category it stands in
             TreeNode* node{ nullptr };     // a category's, or an All the APIs item's in a subgroup
             TreeItem* row{ nullptr };      // a page's
-            TreeDivider* line{ nullptr };  // a divider's
+            TreeDivider* divider{ nullptr };
             bool filled{ false };          // the rows under it are made
             MadeRows made{};
         };
@@ -186,7 +187,7 @@ namespace SeeDocs_App::Ui
             const SidebarItems* sidebar{ nullptr };
             const ContentsTree* contents{ nullptr };
             const StyleSheet* styles{ nullptr };
-            TreeDivider* above{ nullptr };   // none for the first project
+            TreeDivider* dividerAbove{ nullptr };   // none for the first project
             TreeNode* node{ nullptr };
             bool filled{ false };   // the node's rows are made
             ItemsRows items{};
@@ -257,7 +258,7 @@ namespace SeeDocs_App::Ui
         static constexpr float k_iconGap = 5.0f;   // between a row's icon and its text
 
         Projects m_projects{};
-        bool m_restoring{ false };   // opening nodes the user did not open
+        bool m_restoringExpansion{ false };   // Suppress toggle events during restoration.
         std::optional<MenuRow> m_menuRow{};   // the row the menu that is up is about
     };
 

@@ -115,30 +115,30 @@ namespace ClaFi::Controls
 
     export class Menu;
 
-    // What makes the list a group line opens, handed the list to add to. See Controls
-    export using MenuListBuilder = std::function<void(Menu& list)>;
+    // Adds content to a submenu or a menu column. See Controls
+    export using MenuContentBuilder = std::function<void(Menu& list)>;
 
     // A menu item that opens a submenu beside the current menu. See Controls
-    export class MenuGroupItem : public MenuItem
+    export class SubmenuItem : public MenuItem
     {
         friend class Menu;
     public:
-        // The line of a command holding commands, whose list holds the command's items.
+        // Builds the submenu from the action's child commands.
         template<typename... Args>
-        MenuGroupItem(const CreateParams&, Menu&, Action&, Args&&...);
-        // A line built from what it is given, whose list the builder makes.
+        SubmenuItem(const CreateParams&, Menu&, Action&, Args&&...);
+        // Calls the builder when the submenu opens.
         template<typename... Args>
-        MenuGroupItem(const CreateParams&, Menu&, MenuListBuilder, Args&&...);
+        SubmenuItem(const CreateParams&, Menu&, MenuContentBuilder, Args&&...);
     public:
-        std::wstring_view diagnosticText() const override { return L"MenuGroupItem"; }
+        std::wstring_view diagnosticText() const override { return L"SubmenuItem"; }
     protected:
         void click(ClickEvent&) override;
-        void nestedKeyDown(KeyDownEvent&) override;   // Right opens the list
+        void nestedKeyDown(KeyDownEvent&) override;   // Right opens the submenu
     private:
-        void buildList(Menu& list) const { m_buildList(list); }
+        void buildSubmenu(Menu& list) const { m_buildSubmenu(list); }
     private:
         Menu& m_menu;
-        MenuListBuilder m_buildList;
+        MenuContentBuilder m_buildSubmenu;
     };
 
     // How the menu shows the selected choice when it opens.
@@ -160,7 +160,7 @@ namespace ClaFi::Controls
     // A popup list of commands, owned by the control it was opened from. See Controls
     export class Menu : public BaseMenuForm
     {
-        friend class MenuGroupItem;
+        friend class SubmenuItem;
     public:
         explicit Menu(Control& owner);
     public:
@@ -178,8 +178,8 @@ namespace ClaFi::Controls
         void addActions(const ActionList&);
         void addSeparator();
         MenuCommand& addToCommandBar(Action&);
-        /// Whether the strip already shows this command.
-        [[nodiscard]] bool onCommandBar(const Action&) const;
+        /// Whether the command bar already contains this action.
+        [[nodiscard]] bool hasCommandBarAction(const Action&) const;
         [[nodiscard]] bool empty() const { return !m_itemCount && m_commandBarActions.empty(); }
         void setPlaceholderText(const Text&);
         int execute();
@@ -204,45 +204,42 @@ namespace ClaFi::Controls
         // its click.
         template<typename... Args>
         MenuItem& add(Args&&...);
-        // A line that opens the command's list beside it. See Controls
-        MenuGroupItem& addGroup(Action&);
-        // A line built from what it is given, opening the list the builder makes. See Controls
+        // Adds a submenu for the action's child commands. See Controls
+        SubmenuItem& addSubmenu(Action&);
+        // Adds a submenu that calls the builder when opened. See Controls
         template<typename... Args>
-        MenuGroupItem& addGroup(MenuListBuilder, Args&&...);
+        SubmenuItem& addSubmenu(MenuContentBuilder, Args&&...);
         // A control of the caller's own, standing in the menu as a line does. See Controls
         template<typename ControlType, typename... Args>
         ControlType& addControl(Args&&...);
         // A column of lines beside the ones added before, built by the builder. See Controls
-        void addColumn(MenuListBuilder);
-        // Every line reads its state again, the columns' lines included. See Controls
-        void invalidateLineStates();
+        void addColumn(MenuContentBuilder);
+        // Refreshes item states in the menu and its columns. See Controls
+        void invalidateItemStates();
     private:
         // One place for what every line shares: the separator waiting on it, the count that says
         // the menu has something in it, and the rest the pointer is timed on.
         template<typename Item, typename... Args>
         Item& place(Args&&...);
-        // Opens the group's list beside it and runs it, then the list of whichever other group
-        // the pointer settled on while that one was up, until none did. A command run in any of
-        // them closes this menu too.
-        void openGroup(MenuGroupItem&);
-        // The pointer has rested on a line: a group's list opens, and another line's closes the
-        // list up beside the group it left.
-        void hoverSettled();
-        [[nodiscard]] MenuGroupItem* groupOf(const Control&) const;
+        // Opens the submenu and any subsequent submenu selected by hovering.
+        void openSubmenu(SubmenuItem&);
+        // Opens or closes a submenu after the pointer rests on an item.
+        void updateSubmenuOnHover();
+        [[nodiscard]] SubmenuItem* submenuItemFor(const Control&) const;
         // The lines standing in the panel, which share the menu's columns.
-        static void collectLines(StackPanel&, std::vector<MenuItem*>&);
+        static void collectVisibleItems(StackPanel&, std::vector<MenuItem*>&);
     private:
         // How long the pointer rests on a line before the list under it opens, or the list up
         // beside another line closes: long enough to cross a line on the way somewhere else. A
         // member, since place is a template the importers instantiate.
-        static constexpr MilliSeconds k_listDelay{ 300u };
+        static constexpr MilliSeconds k_submenuHoverDelay{ 300u };
 
         // The strip is built when something is put in it. A menu with no commands in the strip
         // has no top bar at all, and measures exactly as it did before there was one.
         StackPanel* m_commandBar{ nullptr };
         // Held by address, which is how an action is recognized everywhere else.
         std::vector<const Action*> m_commandBarActions;
-        std::vector<MenuGroupItem*> m_groups;
+        std::vector<SubmenuItem*> m_submenuItems;
         // The panel standing the menu's columns side by side, made by the first addColumn.
         StackPanel* m_columnsPanel{ nullptr };
         // The columns the menu placed lines in, whose lines share its columns.
@@ -253,9 +250,9 @@ namespace ClaFi::Controls
         std::size_t m_itemCount{ 0 };
         // A separator waits for an item to follow it, so one asked for at the end never lands.
         bool m_separatorPending{ false };
-        bool m_isList{ false };       // stands beside a line of another menu
+        bool m_isSubmenu{ false };       // Opened beside an item in another menu.
         bool m_commandRan{ false };   // a command was run from a line, or from a list under one
-        MenuGroupItem* m_pendingGroup{ nullptr };   // whose list opens once the one up has closed
+        SubmenuItem* m_pendingSubmenuItem{ nullptr };   // Opens after the current submenu closes.
         UiTimer m_hoverTimer{};
     };
 
@@ -315,7 +312,7 @@ namespace ClaFi::Controls
         // The window is whatever the items came out as. A menu is never laid out into a size it
         // was given: it has no size until it has been filled.
         setAutoFit(AutoFit::Yes);
-        m_hoverTimer.onTick(this, &Menu::hoverSettled);
+        m_hoverTimer.onTick(this, &Menu::updateSubmenuOnHover);
     }
 
     void Menu::addActions(const ActionList& actions)
@@ -325,16 +322,16 @@ namespace ClaFi::Controls
             if (!action)
                 addSeparator();
             else if (action->opensList())
-                addGroup(*action);
-            else if (!onCommandBar(*action))
+                addSubmenu(*action);
+            else if (!hasCommandBarAction(*action))
                 add(*action);
         }
     }
 
-    MenuGroupItem& Menu::addGroup(Action& action)
+    SubmenuItem& Menu::addSubmenu(Action& action)
     {
-        MenuGroupItem& item = place<MenuGroupItem>(*this, action);
-        m_groups.push_back(&item);
+        SubmenuItem& item = place<SubmenuItem>(*this, action);
+        m_submenuItems.push_back(&item);
         return item;
     }
 
@@ -358,7 +355,7 @@ namespace ClaFi::Controls
         return m_commandBar->add<MenuCommand>(action);
     }
 
-    bool Menu::onCommandBar(const Action& action) const
+    bool Menu::hasCommandBarAction(const Action& action) const
     {
         return std::ranges::find(m_commandBarActions, &action) != m_commandBarActions.end();
     }
@@ -398,7 +395,7 @@ namespace ClaFi::Controls
     {
         if (nothingToShow())
             return 0;
-        m_isList = true;
+        m_isSubmenu = true;
         setPlacement(FormPlacement::Right, line.boundsInForm());
         return BaseMenuForm::execute();
     }
@@ -414,7 +411,7 @@ namespace ClaFi::Controls
     // side, and closes it where the focus has nowhere to go that way.
     void Menu::nestedKeyDown(KeyDownEvent& event)
     {
-        if (m_isList && Shortcut{ Keys::Left }.matches(event))
+        if (m_isSubmenu && Shortcut{ Keys::Left }.matches(event))
         {
             const Control* focusedItem = Input::focusDelegate();
             FocusNavigator focusNavigator{ *this };
@@ -427,32 +424,32 @@ namespace ClaFi::Controls
         BaseMenuForm::nestedKeyDown(event);
     }
 
-    void Menu::hoverSettled()
+    void Menu::updateSubmenuOnHover()
     {
         Control* hovered = Input::hoveredControl();
         if (!hovered || &hovered->form() != this)
             return;
-        MenuGroupItem* group = groupOf(*hovered);
+        SubmenuItem* group = submenuItemFor(*hovered);
         if (const FormBase* list = activePopup())
         {
             const Control* target = list->popupTarget();
-            // Only openGroup can consume a pending group after its list closes.
-            if (!target || !groupOf(*target) || target == group)
+            // Only openSubmenu can open a pending submenu after the current one closes.
+            if (!target || !submenuItemFor(*target) || target == group)
             {
                 return;
             }
-            // Closed here and opened by openGroup, whose loop this close returns into.
-            m_pendingGroup = group;
+            // Closing the popup returns control to the loop in openSubmenu.
+            m_pendingSubmenuItem = group;
             closeActivePopup();
             return;
         }
         if (group)
-            openGroup(*group);
+            openSubmenu(*group);
     }
 
-    MenuGroupItem* Menu::groupOf(const Control& control) const
+    SubmenuItem* Menu::submenuItemFor(const Control& control) const
     {
-        for (MenuGroupItem* group : m_groups)
+        for (SubmenuItem* group : m_submenuItems)
         {
             if (group == &control)
                 return group;
@@ -474,11 +471,11 @@ namespace ClaFi::Controls
     }
 
     template<typename... Args>
-    MenuGroupItem& Menu::addGroup(MenuListBuilder buildList, Args&&... args)
+    SubmenuItem& Menu::addSubmenu(MenuContentBuilder buildSubmenu, Args&&... args)
     {
-        MenuGroupItem& item = place<MenuGroupItem>(*this, std::move(buildList),
+        SubmenuItem& item = place<SubmenuItem>(*this, std::move(buildSubmenu),
             std::forward<Args>(args)...);
-        m_groups.push_back(&item);
+        m_submenuItems.push_back(&item);
         return item;
     }
 
@@ -491,7 +488,7 @@ namespace ClaFi::Controls
     // **The first column opens the row the columns stand in**, and that row stands as a line does:
     // the separator waiting on it lands above it, and the menu counts it among what it has to show.
     // Every column after the first stands beside the ones already in the row.
-    void Menu::addColumn(MenuListBuilder buildColumn)
+    void Menu::addColumn(MenuContentBuilder buildColumn)
     {
         if (!m_columnsPanel)
         {
@@ -523,7 +520,7 @@ namespace ClaFi::Controls
         ++m_itemCount;
         Item& item = panel.add<Item>(std::forward<Args>(args)...);
         item.onHoverEnter([this](HoverEnterEvent&) {
-            m_hoverTimer.start(k_listDelay);
+            m_hoverTimer.start(k_submenuHoverDelay);
         });
         return item;
     }
@@ -574,10 +571,10 @@ namespace ClaFi::Controls
     //-----------------------------------------------------------------------------
 
 
-    // MenuGroupItem
+    // SubmenuItem
 
     template<typename... Args>
-    MenuGroupItem::MenuGroupItem(const CreateParams& params, Menu& menu, Action& action,
+    SubmenuItem::SubmenuItem(const CreateParams& params, Menu& menu, Action& action,
         Args&&... args)
         :
         MenuItem{
@@ -589,15 +586,15 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         m_menu{ menu },
-        m_buildList{ [&action](Menu& list) {
+        m_buildSubmenu{ [&action](Menu& list) {
             list.addActions(action.items());
         } }
     {
     }
 
     template<typename... Args>
-    MenuGroupItem::MenuGroupItem(const CreateParams& params, Menu& menu,
-        MenuListBuilder buildList, Args&&... args)
+    SubmenuItem::SubmenuItem(const CreateParams& params, Menu& menu,
+        MenuContentBuilder buildSubmenu, Args&&... args)
         :
         MenuItem{
             params,
@@ -605,22 +602,22 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         m_menu{ menu },
-        m_buildList{ std::move(buildList) }
+        m_buildSubmenu{ std::move(buildSubmenu) }
     {
     }
 
     // The list opens, and the menu stays: nothing closes behind this press.
-    void MenuGroupItem::click(ClickEvent& event)
+    void SubmenuItem::click(ClickEvent& event)
     {
         Button::click(event);
-        m_menu.openGroup(*this);
+        m_menu.openSubmenu(*this);
     }
 
-    void MenuGroupItem::nestedKeyDown(KeyDownEvent& event)
+    void SubmenuItem::nestedKeyDown(KeyDownEvent& event)
     {
         if (Shortcut{ Keys::Right }.matches(event))
         {
-            m_menu.openGroup(*this);
+            m_menu.openSubmenu(*this);
             event.handled = true;
             return;
         }

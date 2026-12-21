@@ -1416,11 +1416,11 @@ namespace SeeDocs_App::Ui
         const std::wstring folder = shown.open.project.folder.wstring();
         if (const Dom::Section* state = states.childWhere(TreeKeys::Project, folder))
         {
-            OpenRows open{ .home = (*state / TreeKeys::Home).get<bool>() };
-            (*state / TreeKeys::Items).getTo(open.items);
-            (*state / TreeKeys::Folders).getTo(open.folders);
-            (*state / TreeKeys::Modules).getTo(open.modules);
-            entry.tree->restoreRows(shown.id, open);
+            SidebarExpansionState open{ .projectExpanded = (*state / TreeKeys::Home).get<bool>() };
+            (*state / TreeKeys::Items).getTo(open.expandedItemPaths);
+            (*state / TreeKeys::Folders).getTo(open.expandedFolderPaths);
+            (*state / TreeKeys::Modules).getTo(open.expandedModulePaths);
+            entry.tree->restoreExpansionState(shown.id, open);
         }
     }
 
@@ -1431,17 +1431,17 @@ namespace SeeDocs_App::Ui
         const ShownProject* shown = projectOf(id);
         if (!shown)
             return;
-        const OpenRows open = entry.tree->openRows(id);
+        const SidebarExpansionState open = entry.tree->expansionState(id);
         const std::wstring folder = shown->open.project.folder.wstring();
         Dom::Section& config = settings().tabConfig(entry.tab->id());
         TreeEntries& states = (config / k_treeNodeName).as<TreeEntries>();
         Dom::Section* found = states.childWhere(TreeKeys::Project, folder);
         Dom::Section& state = found ? *found : states.add();
         (state / TreeKeys::Project).set(folder);
-        (state / TreeKeys::Home).set(open.home);
-        (state / TreeKeys::Items).set(open.items);
-        (state / TreeKeys::Folders).set(open.folders);
-        (state / TreeKeys::Modules).set(open.modules);
+        (state / TreeKeys::Home).set(open.projectExpanded);
+        (state / TreeKeys::Items).set(open.expandedItemPaths);
+        (state / TreeKeys::Folders).set(open.expandedFolderPaths);
+        (state / TreeKeys::Modules).set(open.expandedModulePaths);
     }
 
     void SurfaceBrowser::showTreeWidth(const BrowserTab& tab)
@@ -1912,11 +1912,11 @@ namespace SeeDocs_App::Ui
         {
             return nullptr;
         }
-        std::vector<OpenRows> opened;
+        std::vector<SidebarExpansionState> opened;
         opened.reserve(m_tabTrees.size());
         for (const TabTree& entry : m_tabTrees)
         {
-            opened.push_back(entry.tree->openRows(shown->id));
+            opened.push_back(entry.tree->expansionState(shown->id));
         }
         clearSearchSuggestions();
         (shown->*read)();

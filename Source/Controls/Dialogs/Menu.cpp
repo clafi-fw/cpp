@@ -86,7 +86,7 @@ namespace ClaFi::Controls
         menu.execute();
     }
 
-    void Menu::openGroup(MenuGroupItem& group)
+    void Menu::openSubmenu(SubmenuItem& group)
     {
         if (activePopup() && activePopup()->popupTarget() == &group)
         {
@@ -97,15 +97,15 @@ namespace ClaFi::Controls
         {
             return;
         }
-        for (MenuGroupItem* next = &group; next;)
+        for (SubmenuItem* next = &group; next;)
         {
-            m_pendingGroup = nullptr;
+            m_pendingSubmenuItem = nullptr;
             if (!visible() || !next->canTakeFocus())
             {
                 return;
             }
             Menu list{ *next };
-            next->buildList(list);
+            next->buildSubmenu(list);
             if (list.nothingToShow() || !next->trySetFocus())
             {
                 return;
@@ -117,7 +117,7 @@ namespace ClaFi::Controls
                 close();
                 return;
             }
-            next = m_pendingGroup;
+            next = m_pendingSubmenuItem;
         }
     }
 
@@ -300,10 +300,10 @@ namespace ClaFi::Controls
         const float indicatorWidth = context.scale(
             context.styleMetrics(context.indices().selectionIndicator).minSize.x);
         std::vector<MenuItem*> lines;
-        collectLines(body(), lines);
+        collectVisibleItems(body(), lines);
         for (StackPanel* column : m_lineColumns)
         {
-            collectLines(*column, lines);
+            collectVisibleItems(*column, lines);
         }
         for (MenuItem* item : lines)
         {
@@ -331,7 +331,7 @@ namespace ClaFi::Controls
     // **A pick that keeps the menu up changes what its lines say**, and a line reads its state
     // again only when it is told: invalidating the body reaches the controls standing directly in
     // it, which is the columns row rather than the lines inside the columns.
-    void Menu::invalidateLineStates()
+    void Menu::invalidateItemStates()
     {
         body().invalidateChildrenStates();
         for (StackPanel* column : m_lineColumns)
@@ -343,7 +343,7 @@ namespace ClaFi::Controls
     // **A line standing in a column is a line like any other**, so the columns a menu shares reach
     // it as they reach the lines standing in the body itself: every line takes its caption's place
     // from the same metrics, read from its own leading edge.
-    void Menu::collectLines(StackPanel& panel, std::vector<MenuItem*>& lines)
+    void Menu::collectVisibleItems(StackPanel& panel, std::vector<MenuItem*>& lines)
     {
         for (const ControlPtr& child : panel.controls())
         {

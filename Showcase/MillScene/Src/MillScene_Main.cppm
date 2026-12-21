@@ -175,7 +175,7 @@ namespace MillScene_App
         [[nodiscard]] bool sceneOffersOptions(std::size_t index);
 
         // The Scene page of the backstage: the tiles a scene is picked on.
-        void buildScenePicker(AppMenuPage&);
+        void buildScenePickerPage(AppMenuPage&);
         // The page closes on a double click. The context menu stays open.
         void addSceneTileList(StackPanel& column, SingleSelectionStackView*& scenePicker,
             bool closesOnDoubleClick);
@@ -199,12 +199,12 @@ namespace MillScene_App
         [[nodiscard]] Action& connectFullscreen();
         // Shows the title bar and the strip under the scene in a window, and neither fullscreen.
         void followFullscreen();
-        // The list of the Scene line on the scene's context menu: a scene picker.
-        void buildSceneList(Menu& list);
+        // Populates the Scene submenu in the context menu.
+        void buildScenePickerSubmenu(Menu& list);
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
-        void buildSceneOptions(Menu&, std::size_t sceneIndex);
+        void populateSceneOptionsMenu(Menu&, std::size_t sceneIndex);
 
-        void showSceneMenu(ContextPopupEvent&, Action& fullscreenToggle);
+        void showSceneContextMenu(ContextPopupEvent&, Action& fullscreenToggle);
 
     private:
         LaunchOptions m_launch;
@@ -225,8 +225,8 @@ namespace MillScene_App
         // The backstage's Scene page, refilled every time that page is built: a pick repaints the
         // button it left as well as the one it took, and the stack is what the preview returns to.
         SingleSelectionStackView* m_pageScenePicker{};
-        SingleSelectionStackView* m_menuScenePicker{}; // the one in the scene's context menu, while it is up
-        MenuGroupItem* m_sceneOptionsItem{};
+        SingleSelectionStackView* m_submenuScenePicker{}; // Set while the submenu is open.
+        SubmenuItem* m_sceneOptionsSubmenuItem{};
         std::optional<std::size_t> m_optionsMenuSceneIndex{};
         // The chart draws the benchmark above; it wears the scene's own colors, which is why it
         // is held rather than added and forgotten.
@@ -755,16 +755,16 @@ void MillSceneForm::pickScene(const std::size_t index)
     previewScene(index);
     storeScene();
 
-    for (SingleSelectionStackView* picker : { m_pageScenePicker, m_menuScenePicker })
+    for (SingleSelectionStackView* picker : { m_pageScenePicker, m_submenuScenePicker })
     {
         if (picker)
         {
             picker->syncCurrentItemToSelection(ScrollIntoView::Yes);
         }
     }
-    if (previousSceneIndex != index && m_sceneOptionsItem)
+    if (previousSceneIndex != index && m_sceneOptionsSubmenuItem)
     {
-        m_sceneOptionsItem->invalidateState(AnimationMode::Off);
+        m_sceneOptionsSubmenuItem->invalidateState(AnimationMode::Off);
     }
 }
 
@@ -877,7 +877,7 @@ bool MillSceneForm::sceneOffersOptions(const std::size_t index)
     return SceneOptions::available(sceneAt(index));
 }
 
-void MillSceneForm::buildScenePicker(AppMenuPage& page)
+void MillSceneForm::buildScenePickerPage(AppMenuPage& page)
 {
     StackPanel& group = page.addGroup(L"Scene");
     addSceneTileList(group, m_pageScenePicker, true);
@@ -1073,10 +1073,10 @@ void MillSceneForm::followFullscreen()
 }
 
 
-void MillSceneForm::buildSceneList(Menu& list)
+void MillSceneForm::buildScenePickerSubmenu(Menu& list)
 {
     StackPanel& column = list.addControl<StackPanel>(Orientation::Vertical);
-    addSceneTileList(column, m_menuScenePicker, false);
+    addSceneTileList(column, m_submenuScenePicker, false);
 }
 
 void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t sceneIndex)
@@ -1084,7 +1084,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
     // Opening the options also selects the scene.
     pickScene(sceneIndex);
     Menu options{ button };
-    buildSceneOptions(options, sceneIndex);
+    populateSceneOptionsMenu(options, sceneIndex);
 
     m_optionsMenuSceneIndex = sceneIndex;
     previewScene(sceneIndex);
@@ -1093,7 +1093,7 @@ void MillSceneForm::showSceneOptionsMenu(SplitButton& button, const std::size_t 
     previewScene(m_selectedSceneIndex);
 }
 
-void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneIndex)
+void MillSceneForm::populateSceneOptionsMenu(Menu& options, const std::size_t sceneIndex)
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
     options.setPadding(8.0f);
@@ -1132,20 +1132,20 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
 
 // **A fullscreen window shows no bar to leave it by**, so the menu holds the full-screen toggle
 // and the application's Exit. It holds both in a window too, where the toggle shows the way in.
-void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenToggle)
+void MillSceneForm::showSceneContextMenu(ContextPopupEvent& event, Action& fullscreenToggle)
 {
     event.stopPropagation();
     Menu menu{ m_scenePanel };
-    menu.addGroup(
+    menu.addSubmenu(
         [this](Menu& list) {
-            buildSceneList(list);
+            buildScenePickerSubmenu(list);
         },
         Text{ L"Scene" },
         MenuItem::OnDrawIcon{ drawSceneIcon }
     );
-    MenuGroupItem& sceneOptions = menu.addGroup(
+    SubmenuItem& sceneOptions = menu.addSubmenu(
         [this](Menu& list) {
-            buildSceneOptions(list, m_selectedSceneIndex);
+            populateSceneOptionsMenu(list, m_selectedSceneIndex);
         },
         Text{ L"Scene options" },
         Control::enabledWhen([this]() {
@@ -1155,10 +1155,10 @@ void MillSceneForm::showSceneMenu(ContextPopupEvent& event, Action& fullscreenTo
             sceneAt(m_selectedSceneIndex).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
-    const ScopedPushPop<MenuGroupItem*> optionsWhileOpen{ m_sceneOptionsItem, &sceneOptions };
+    const ScopedPushPop<SubmenuItem*> optionsWhileOpen{ m_sceneOptionsSubmenuItem, &sceneOptions };
     if (GraphicsSettings::available(appContext()))
     {
-        menu.addGroup([](Menu& list) {
+        menu.addSubmenu([](Menu& list) {
             list.addControl<GraphicsSettings>();
         }, Text{ L"Graphics" });
     }

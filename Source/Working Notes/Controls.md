@@ -108,14 +108,13 @@ had shown a selected command before: the Themes app presents its selected comman
 buttons. A group's line reads as selected while its list is up - Control's visual state counts a
 dropped-down control as selected - so it keeps that surface while the pointer is in the list.
 
-## MenuListBuilder
+## MenuContentBuilder
 
-**The builder is the menu's, not the action's** (2026-11-11, for the MillScene showcase's theme
-picker in a list beside its Theme line). An Action lives in ClaFi.Core.Foundation and cannot name a
-Menu, so a list of controls could not ride an action the way its items do. A group line made from a
-builder carries no action: its words and icon come as a line's from add do, and it is enabled as
-any button is. Menu::openGroup asks every group line for its list the same way - a line made from
-an action builds it from the action's items.
+**The menu owns the builder** (2026-11-11, for the MillScene theme picker). `Action` lives
+in ClaFi.Core.Foundation and cannot refer to `Menu`. A `SubmenuItem` created with a builder
+takes its caption and icon from the arguments to `addSubmenu`. It has no action.
+`Menu::openSubmenu` calls `buildSubmenu` for both kinds of item. An item created from an
+action fills the submenu from that action's child commands.
 
 **Left asks the navigator first.** Menu::nestedKeyDown closed a list on Left before the navigator
 saw the key, which was right for a column of lines and wrong for the picker's lanes, where Left
@@ -134,9 +133,9 @@ have lost the indicator, icon and caption columns the menu measures.
 **The columns row goes through place()**, so a separator waiting on it lands above it and the item
 count sees it. The row is what stands in the body; the columns are plain StackPanels inside it.
 That is the whole reason invalidateChildrenStates on the body stopped reaching the lines, and why
-the menu answers with invalidateLineStates.
+the menu answers with invalidateItemStates.
 
-## Menu invalidateLineStates
+## Menu invalidateItemStates
 
 **Two radio marks came up selected at once** (2026-11-30, on the Weather effects page). A pick that
 keeps the menu up called body().invalidateChildrenStates(), which by then reached the row of

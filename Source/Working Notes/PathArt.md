@@ -191,7 +191,7 @@ only in fullscreen, he picked both, so a window has a context menu now, holding 
 The first delivery listed the themes as 24 actions, one line each, with no preview: an action
 hears no hover. Of the picker's lanes standing in the menu itself and standing beside the Theme
 line, Oj kept the line, which took framework API: a group line whose list the caller builds
-(Menu::addGroup with a MenuListBuilder), a control of the caller's standing in a menu
+(Menu::addSubmenu with a MenuContentBuilder), a control of the caller's standing in a menu
 (Menu::addControl) and a way for it to close the menus behind it (Menu::closeOnCommand).
 
 - **One builder for both pickers.** buildThemeLanes builds the lanes into a column and keeps them
