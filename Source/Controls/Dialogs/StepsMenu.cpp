@@ -29,26 +29,25 @@ namespace ClaFi::Controls
         m_verb{ std::move(verb) }
     {
         setAutoFit(AutoFit::Yes);
-        m_foot.text() = footText();
-        m_foot.onClick([this](ClickEvent&) {
-            take(m_run);
+        m_footerItem.text() = footerText();
+        m_footerItem.onClick([this](ClickEvent&) {
+            setSelectedStepCount(m_highlightedStepCount);
         });
     }
 
-    void StepsMenu::add(const Text& step)
+    void StepsMenu::addStep(const Text& step)
     {
         const std::size_t index = m_items.size();
         MenuItem& item = m_list.add<MenuItem>(
             WordWrap::No,
             step,
             OnClick{ [this, index](ClickEvent&) {
-                take(index + 1ull);
+                setSelectedStepCount(index + 1ull);
             } }
         );
-        // The pointer has left this step for another, which names the run now, or for anything
-        // else, which names none. Input has already moved on, so it says which.
+        // The hover target already identifies the next step, if any.
         item.onHoverLeave([this](HoverLeaveEvent&) {
-            setRun(runOf(Input::hoveredControl()));
+            setHighlightedStepCount(stepCountForItem(Input::hoveredControl()));
         });
         m_items.push_back(&item);
     }
@@ -59,35 +58,34 @@ namespace ClaFi::Controls
             return 0ull;
         placeUnder(control);
         StepsMenuForm::execute();
-        return m_taken;
+        return m_selectedStepCount;
     }
 
-    // Every step down to the one in effect reads as hot, which is what shows the run.
+    // Highlight the steps from the top of the list through the current item.
     void StepsMenu::adjustNestedControlVisualState(const Control& control, VisualState& state) const
     {
-        const std::size_t place = runOf(&control);
-        if (place != 0ull && place <= m_run)
+        const std::size_t place = stepCountForItem(&control);
+        if (place != 0ull && place <= m_highlightedStepCount)
             state.hot = true;
     }
 
-    // A step under the pointer names the run; the pointer arriving from off the steps is what
-    // this hears, the leave of the step before it is what the items hear - see add.
+    // Entering from outside the list does not trigger a previous item's hover leave.
     void StepsMenu::nestedControlHovered(Control* hovered)
     {
         Panel::nestedControlHovered(hovered);
-        if (const std::size_t run = runOf(hovered))
-            setRun(run);
+        if (const std::size_t run = stepCountForItem(hovered))
+            setHighlightedStepCount(run);
     }
 
-    // The arrows walk the steps, and the run follows the one they stand on.
+    // Arrow keys move the highlight with the focus.
     void StepsMenu::nestedControlFocusing(FocusEvent& event)
     {
         Panel::nestedControlFocusing(event);
-        if (const std::size_t run = runOf(event.control))
-            setRun(run);
+        if (const std::size_t run = stepCountForItem(event.control))
+            setHighlightedStepCount(run);
     }
 
-    std::size_t StepsMenu::runOf(const Control* control) const
+    std::size_t StepsMenu::stepCountForItem(const Control* control) const
     {
         for (std::size_t i = 0ull; i != m_items.size(); ++i)
             if (m_items[i] == control)
@@ -95,37 +93,34 @@ namespace ClaFi::Controls
         return 0ull;
     }
 
-    // The lit look is a **state**, reached through invalidateState and animated from there - a
-    // repaint alone draws the factors the item last settled on. The items between the two runs are
-    // the ones whose state moved.
-    void StepsMenu::setRun(const std::size_t value)
+    // Only the steps between the previous and current counts changed state.
+    void StepsMenu::setHighlightedStepCount(const std::size_t value)
     {
-        if (value == m_run)
+        if (value == m_highlightedStepCount)
             return;
-        const std::size_t first = std::min(m_run, value);
-        const std::size_t last = std::max(m_run, value);
-        m_run = value;
+        const std::size_t first = std::min(m_highlightedStepCount, value);
+        const std::size_t last = std::max(m_highlightedStepCount, value);
+        m_highlightedStepCount = value;
         Control::invalidateStates(std::span<Control* const>{ m_items }.subspan(first, last - first));
-        // The foot's words change length with the count.
-        m_foot.setDisplayText(footText(), TextRefresh::Layout);
+        // A different count can change the width of the footer.
+        m_footerItem.setDisplayText(footerText(), TextRefresh::Layout);
     }
 
-    // The item closes the menu behind its click - see MenuItem::nestedClick - so all that is
-    // left to say is the answer.
-    void StepsMenu::take(const std::size_t steps)
+    // MenuItem closes the popup after the click handler records the selection.
+    void StepsMenu::setSelectedStepCount(const std::size_t steps)
     {
-        m_taken = steps;
+        m_selectedStepCount = steps;
     }
 
-    Text StepsMenu::footText() const
+    Text StepsMenu::footerText() const
     {
         Text words;
-        if (m_run == 0ull)
+        if (m_highlightedStepCount == 0ull)
             words << L"Cancel";
         else
         {
-            words << m_verb << L' ' << std::to_wstring(m_run);
-            words << (m_run == 1ull ? L" step" : L" steps");
+            words << m_verb << L' ' << std::to_wstring(m_highlightedStepCount);
+            words << (m_highlightedStepCount == 1ull ? L" step" : L" steps");
         }
         return words;
     }

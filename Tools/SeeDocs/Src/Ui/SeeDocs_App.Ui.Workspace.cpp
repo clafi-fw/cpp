@@ -154,7 +154,7 @@ namespace SeeDocs_App::Ui
         // The window title names the project the tab shown stands in.
         m_projectShown = m_browser.onProjectShown([this](ProjectShownEvent& event) {
             m_currentProject = event.project;
-            writeTitle();
+            updateWindowTitle();
         });
         m_closeAsked = m_browser.onCloseProject([this](CloseProjectEvent& event) {
             closeLater(event.project);
@@ -163,7 +163,7 @@ namespace SeeDocs_App::Ui
             createNew({}, event.stamp);
         });
         m_openAsked = m_browser.onOpenFolder([this](OpenFolderEvent& event) {
-            openLater(event.folder, event.openAction);
+            scheduleProjectOpen(event.folder, event.openAction);
         });
         m_orderAsked = m_browser.onOrderProjects([this](OrderProjectsEvent& event) {
             orderProjects(event.projects);
@@ -186,7 +186,7 @@ namespace SeeDocs_App::Ui
     RecentProjects Workspace::recentProjects() const
     {
         RecentProjects result;
-        for (const std::wstring& name : storedRecent())
+        for (const std::wstring& name : storedRecentProjectFolders())
         {
             if (openFor(name))
                 continue;
@@ -229,7 +229,7 @@ namespace SeeDocs_App::Ui
         }
 
         storeOpen();
-        writeRecent();
+        refreshRecentProjects();
     }
 
     bool Workspace::openFolder(const std::filesystem::path& stated,
@@ -240,24 +240,24 @@ namespace SeeDocs_App::Ui
         if (!std::filesystem::is_directory(folder, error))
         {
             if (!error || error == std::errc::no_such_file_or_directory)
-                forget(folder);
+                removeRecentProject(folder);
             Text message{ operationError(L"Could not open the project folder.", error) };
             writeFolder(message, m_form.appContext(), folder);
-            refuse(m_asker, L"Open project", message);
+            showErrorDialog(m_asker, L"Open project", message);
             return false;
         }
 
         if (OpenProject* open = openFor(folder))
         {
             m_browser.showProject(*open, openAction);
-            remember(open->project);
+            recordOpenedProject(open->project);
             return true;
         }
 
         std::optional<Project> project = readProject(folder, error);
         if (!project && error && error != std::errc::no_such_file_or_directory)
         {
-            refuse(m_asker, L"Open project", Icons::fileErrorText(L"Could not read ",
+            showErrorDialog(m_asker, L"Open project", Icons::fileErrorText(L"Could not read ",
                 m_form.appContext().fileLink(folder / k_projectFileName), error, MessageIcon::None));
             return false;
         }
@@ -348,7 +348,7 @@ namespace SeeDocs_App::Ui
             return false;
         open.project.name = read->name;
         m_browser.renameProject(open);
-        writeTitle();
+        updateWindowTitle();
         return true;
     }
 
@@ -482,7 +482,7 @@ namespace SeeDocs_App::Ui
                         k_endLine, m_form.appContext().fileLink(failure.path1()) };
                     if (!failure.path2().empty())
                         message << k_endLine << m_form.appContext().fileLink(failure.path2());
-                    refuse(m_asker, L"Rename sidebar item", message);
+                    showErrorDialog(m_asker, L"Rename sidebar item", message);
                     if (saveProperties(open.project, m_asker))
                         return;
                 }
@@ -527,7 +527,7 @@ namespace SeeDocs_App::Ui
         m_projects.push_back(std::make_unique<OpenProject>(std::move(project),
             std::move(*surface), *m_styles.back()));
         OpenProject& open = *m_projects.back();
-        remember(open.project);
+        recordOpenedProject(open.project);
         m_browser.addProject(open, openAction);
     }
 
@@ -559,12 +559,12 @@ namespace SeeDocs_App::Ui
             return project.get() == &open;
         });
         storeOpen();
-        writeRecent();
+        refreshRecentProjects();
     }
 
     // **The page the click was on may be the root**, which a project opened or forgotten builds
     // again, so the folder waits on a timer for the click to unwind.
-    void Workspace::openLater(const std::filesystem::path& folder,
+    void Workspace::scheduleProjectOpen(const std::filesystem::path& folder,
         const ProjectOpenAction openAction)
     {
         m_pendingOpenFolder = folder;
@@ -586,7 +586,8 @@ namespace SeeDocs_App::Ui
         return dialog.executeYesNo() == DialogAnswer::Yes;
     }
 
-    void Workspace::refuse(Control& askedBy, const std::wstring_view title, const Text& message)
+    void Workspace::showErrorDialog(Control& askedBy, const std::wstring_view title,
+        const Text& message)
     {
         MessageDialog dialog{ askedBy, title, message, MessageIcon::Error };
         dialog.executeOk();
@@ -597,7 +598,7 @@ namespace SeeDocs_App::Ui
         const std::error_code error = writeProject(project);
         if (!error)
             return true;
-        refuse(askedBy, L"Save project", Icons::fileErrorText(L"Could not write ",
+        showErrorDialog(askedBy, L"Save project", Icons::fileErrorText(L"Could not write ",
             m_form.appContext().fileLink(project.folder / k_projectFileName), error, MessageIcon::None));
         return false;
     }
@@ -609,7 +610,7 @@ namespace SeeDocs_App::Ui
         std::optional<Project> read = readProject(folder, error);
         if (!read)
         {
-            refuse(askedBy, L"Read saved project", Icons::fileErrorText(L"Could not read ",
+            showErrorDialog(askedBy, L"Read saved project", Icons::fileErrorText(L"Could not read ",
                 m_form.appContext().fileLink(folder / k_projectFileName), error, MessageIcon::None));
         }
         return read;
@@ -698,34 +699,34 @@ namespace SeeDocs_App::Ui
         });
     }
 
-    void Workspace::remember(const Project& project)
+    void Workspace::recordOpenedProject(const Project& project)
     {
         const std::wstring folder = project.folder.wstring();
-        Names recent = storedRecent();
+        Names recent = storedRecentProjectFolders();
         std::erase(recent, folder);
         recent.insert(recent.begin(), folder);
         if (recent.size() > k_recentLimit)
             recent.resize(k_recentLimit);
-        storeRecent(recent);
+        storeRecentProjectFolders(recent);
         storeOpen();
-        writeRecent();
+        refreshRecentProjects();
     }
 
-    void Workspace::forget(const std::filesystem::path& folder)
+    void Workspace::removeRecentProject(const std::filesystem::path& folder)
     {
-        Names recent = storedRecent();
+        Names recent = storedRecentProjectFolders();
         if (std::erase(recent, folder.wstring()) == 0)
             return;
-        storeRecent(recent);
-        writeRecent();
+        storeRecentProjectFolders(recent);
+        refreshRecentProjects();
     }
 
-    Workspace::Names Workspace::storedRecent() const
+    Workspace::Names Workspace::storedRecentProjectFolders() const
     {
         return (m_application.config() / k_recentNodeName).get<Names>();
     }
 
-    void Workspace::storeRecent(const Names& names)
+    void Workspace::storeRecentProjectFolders(const Names& names)
     {
         (m_application.config() / k_recentNodeName).set(names);
     }
@@ -761,13 +762,13 @@ namespace SeeDocs_App::Ui
             (m_application.config() / k_locationNodeName).set(location.wstring());
     }
 
-    void Workspace::writeRecent()
+    void Workspace::refreshRecentProjects()
     {
         m_browser.showRecent(recentProjects());
     }
 
     // The browser's own bar carries the application's name; the project shown goes to the window.
-    void Workspace::writeTitle()
+    void Workspace::updateWindowTitle()
     {
         std::wstring title;
         if (m_currentProject)

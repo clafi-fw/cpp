@@ -758,6 +758,10 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             another control to claim. Use <code>canUndo()</code> and <code>canRedo()</code>
             to check availability. Use <code>undoDepth()</code> and <code>redoDepth()</code>
             to count steps.</div>
+            <p>To build a <code>StepsMenu</code>, call <code>addStep()</code> for each step,
+            starting with the next one to undo or redo. Moving the pointer or pressing an arrow
+            key highlights a step and all steps above it. <code>executeUnder(control)</code>
+            returns the number of steps selected, or zero if the user dismisses the menu.</p>
             <p>Call <code>bindEditHistory(owner, provider)</code> to answer
             <code>GetEditHistoryEvent</code> on the owner. The provider returns an
             <code>IEditHistory*</code> or <code>nullptr</code>. Each request calls the provider

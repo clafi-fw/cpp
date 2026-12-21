@@ -34,7 +34,7 @@ namespace ClaFi::Controls
                 history.writeUndoStep(i, step);
             else
                 history.writeRedoStep(i, step);
-            menu.add(step);
+            menu.addStep(step);
         }
 
         const std::size_t taken = menu.executeUnder(editing ? *subject : event.button());

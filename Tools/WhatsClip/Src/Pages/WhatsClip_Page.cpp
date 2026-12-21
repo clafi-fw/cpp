@@ -77,7 +77,7 @@ namespace ClaFi::Tools::WhatsClip
 
         // The offset of the first wide NUL - two zero bytes on an even boundary - or the size
         // where there is none.
-        [[nodiscard]] std::size_t firstWideNul(const std::string_view bytes)
+        [[nodiscard]] std::size_t wideNulByteOffset(const std::string_view bytes)
         {
             std::size_t index = 0;
             while (index + 1 < bytes.size())
@@ -94,13 +94,13 @@ namespace ClaFi::Tools::WhatsClip
         // A format's content, without the slack past its terminator. A width of one ends at the
         // first NUL byte, two at the first wide NUL; a width of zero is a format this viewer
         // cannot place the end of, so its bytes are read whole.
-        [[nodiscard]] std::string_view contentOf(const std::string_view bytes,
+        [[nodiscard]] std::string_view bytesBeforeTerminator(const std::string_view bytes,
             const std::size_t terminatorWidth)
         {
             if (terminatorWidth == 1)
                 return bytes.substr(0, bytes.find('\0'));
             if (terminatorWidth == 2)
-                return bytes.substr(0, firstWideNul(bytes));
+                return bytes.substr(0, wideNulByteOffset(bytes));
 
             return bytes;
         }
@@ -356,7 +356,7 @@ namespace ClaFi::Tools::WhatsClip
         // text; any other is read whole and drops only the run of NULs its tail is padded with,
         // keeping the ones it sets between strings.
         const std::size_t terminatorWidth = terminatorWidthOf(name);
-        const std::string_view content = contentOf(bytes, terminatorWidth);
+        const std::string_view content = bytesBeforeTerminator(bytes, terminatorWidth);
         DecodedText decoded = m_encodingPicker.decode(name, content);
         if (terminatorWidth == 0)
             cutTrailingNuls(decoded);

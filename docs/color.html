@@ -597,7 +597,7 @@ spelling in a document.</p>
 alpha byte. Its title uses <code>Controls::DialogCaption</code>, a label the user can drag to move
 the window. Hue, Saturation, Lightness and Opacity update the preview
 and raise <code>onEdit</code>. Read <code>color()</code> for the current value and
-<code>original()</code> for the supplied pixel. Opacity covers all 256 alpha values. Changing it
+<code>originalColor()</code> for the supplied color. Opacity covers all 256 alpha values. Changing it
 alone preserves the three RGB bytes. The dialog has Copy and Close buttons.</p>
 
 <p><code>Controls::ColorEditor</code> embeds the same swatch, sliders, readouts and Copy button in a
@@ -609,7 +609,11 @@ Read the selected format with <code>colorTextFormat()</code> and change it with
 <code>setColorTextFormat(format)</code>. Subscribe to <code>onColorTextFormatChange</code> on
 the editor or dialog to receive <code>ColorTextFormatChangeEvent</code>.
 Call <code>setColor</code> with a <code>Color</code> or an <code>Hsl</code> to set the
-original and reset the sliders. An HSL input keeps its hue even at zero saturation.</p>
+starting color and reset the sliders. An HSL input keeps its hue even at zero saturation.</p>
+
+<p>On both the dialog and the embedded editor, <code>hasColorEdits()</code> returns true
+while any slider differs from its starting value. Returning all sliders to their starting
+values makes it return false. Changing the copy format leaves the slider values unchanged.</p>
 
 <p>Copy supplies <code>Transfer::ClaFiHsl</code>, plain text in the selected
 <code>Controls::ColorTextFormat</code>, and a 32 by 32 pixel PNG swatch with the displayed alpha.

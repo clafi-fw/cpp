@@ -37,7 +37,7 @@ namespace ClaFi::Controls
 
     export void copyColor(Control& owner, Color, ColorTextFormat, InputStamp);
 
-    // The color dialog controls can also be embedded in a page.
+    // An embedded color preview with sliders and a Copy button. See Controls
     export class ColorEditor : public Panel
     {
     public:
@@ -50,8 +50,8 @@ namespace ClaFi::Controls
         void setColor(Color);
         void setColor(const Hsl&);
         [[nodiscard]] Color color() const { return m_color; }
-        [[nodiscard]] Color original() const { return m_original; }
-        [[nodiscard]] bool edited() const;
+        [[nodiscard]] Color originalColor() const { return m_originalColor; }
+        [[nodiscard]] bool hasColorEdits() const;
         [[nodiscard]] ColorTextFormat colorTextFormat() const { return m_colorTextFormat; }
         void setColorTextFormat(ColorTextFormat);
     private:
@@ -71,17 +71,17 @@ namespace ClaFi::Controls
         {
             TSlider& slider;
             LabelWithTextLayout& value;
-            void writeValue() const;
+            void updateValueLabel() const;
         };
     private:
         template<typename TSlider, typename... Args>
         [[nodiscard]] Row<TSlider> addRow(std::wstring_view name, Args&&...);
         void addCopyBar();
         void updateColorReadout();
-        void setOriginal(Color, const Hsl&);
+        void setOriginalColor(Color, const Hsl&);
         void colorChanged();
-        void copy(InputStamp);
-        void writeValues();
+        void copyCurrentColor(InputStamp);
+        void updateReadouts();
     private:
         static constexpr float k_contentPadding = 12.0f;
         static constexpr float k_rowSpacing = 6.0f;
@@ -94,8 +94,8 @@ namespace ClaFi::Controls
         static constexpr float k_valueWidth = 64.0f;
         static constexpr float k_sliderWidth = 220.0f;
     private:
-        Color m_original{};
-        Hsl m_originalHsl{ m_original };
+        Color m_originalColor{};
+        Hsl m_originalHsl{ m_originalColor };
         Hsl m_editedHsl{ m_originalHsl };
         Color m_color{};
         ColorTextFormat m_colorTextFormat;
@@ -127,9 +127,9 @@ namespace ClaFi::Controls
             return m_editor.onColorTextFormatChange(std::forward<decltype(callback)>(callback));
         }
         [[nodiscard]] Color color() const { return m_editor.color(); }
-        [[nodiscard]] Color original() const { return m_editor.original(); }
-        // Whether any slider stands away from where it was given.
-        [[nodiscard]] bool edited() const { return m_editor.edited(); }
+        [[nodiscard]] Color originalColor() const { return m_editor.originalColor(); }
+        // True if a slider differs from its initial value.
+        [[nodiscard]] bool hasColorEdits() const { return m_editor.hasColorEdits(); }
         // Drops the dialog under its owner and runs it until it is closed.
         void execute();
         [[nodiscard]] std::wstring_view diagnosticText() const override

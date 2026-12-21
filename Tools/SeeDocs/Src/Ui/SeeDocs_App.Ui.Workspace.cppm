@@ -110,8 +110,8 @@ namespace SeeDocs_App::Ui
         // The open project kept in the folder.
         [[nodiscard]] OpenProject* openFor(const std::filesystem::path& folder) const;
         void close(OpenProject&);
-        // Opens the folder, or one asked for where it is empty, once the asking click has unwound.
-        void openLater(const std::filesystem::path& folder, ProjectOpenAction openAction);
+        // Wait for the click handler to return before opening a project or asking for a folder.
+        void scheduleProjectOpen(const std::filesystem::path& folder, ProjectOpenAction openAction);
         // Keeps the projects in this order, which the browser shows and the next start reads.
         void orderProjects(std::span<OpenProject* const>);
         // Asks whether to make a project that reads a folder that stands for none.
@@ -119,7 +119,7 @@ namespace SeeDocs_App::Ui
         bool saveProperties(const Project&, Control& askedBy);
         [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path&,
             Control& askedBy);
-        static void refuse(Control& askedBy, std::wstring_view title, const Text& message);
+        static void showErrorDialog(Control& askedBy, std::wstring_view title, const Text& message);
         // Saves the edited properties and refreshes the project.
         void applyProjectChanges(OpenProject&, const std::function<void(Project&)>& edit,
             ProjectRefresh);
@@ -129,16 +129,16 @@ namespace SeeDocs_App::Ui
         void saveDatabase(OpenProject&);   // as its surface stands, on the writer's thread
         // Puts up a notice where the file is an open project's database, Try again its answer.
         void reportDatabaseWriteFailure(const WriteFailure&);
-        void remember(const Project&);   // first among the recent, and among those open
-        void forget(const std::filesystem::path& folder);
-        [[nodiscard]] Names storedRecent() const;
-        void storeRecent(const Names&);
+        void recordOpenedProject(const Project&);   // Updates both the recent and open project lists.
+        void removeRecentProject(const std::filesystem::path& folder);
+        [[nodiscard]] Names storedRecentProjectFolders() const;
+        void storeRecentProjectFolders(const Names&);
         [[nodiscard]] Names storedOpen() const;
         void storeOpen();   // the projects open as they stand, in the order they were opened
         [[nodiscard]] std::filesystem::path storedLocation() const;
         void storeLocation(const std::filesystem::path&);
-        void writeRecent();   // the projects opened before, for the root to list
-        void writeTitle();
+        void refreshRecentProjects();
+        void updateWindowTitle();
     private:
         WindowApplicationBase& m_application;
         FormBase& m_form;

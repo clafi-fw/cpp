@@ -170,7 +170,7 @@ namespace ClaFi::Controls
         ) },
         // On the bar, in the middle of it, once the color has moved off it - see colorChanged.
         m_originalSample{ m_preview.createBody<Label>(
-            sampleCaption(m_original),
+            sampleCaption(m_originalColor),
             HorizontalAlign::Center,
             VerticalAlign::Center
         ) },
@@ -195,13 +195,14 @@ namespace ClaFi::Controls
         m_colorSliders.onChange(this, &ColorEditor::colorChanged);
         m_opacity.slider.onChange([this](SliderChangeEvent&) {
             const ColorByte alpha = m_opacity.slider.alpha();
-            m_editedHsl.opacity = alpha == m_original.alpha ? m_originalHsl.opacity : alpha / 255.0f;
+            m_editedHsl.opacity = alpha == m_originalColor.alpha
+                ? m_originalHsl.opacity : alpha / 255.0f;
             colorChanged();
         });
         bindAction(*this, StdActions::copy, [] { return true; }, [this](ActionClickEvent& event) {
-            copy(event.stamp);
+            copyCurrentColor(event.stamp);
         });
-        writeValues();
+        updateReadouts();
     }
 
     void ColorEditor::addCopyBar()
@@ -214,7 +215,7 @@ namespace ClaFi::Controls
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
             OnEvent{ [this](ClickEvent& event) {
-                copy(event.stamp);
+                copyCurrentColor(event.stamp);
             } }
         );
         if (m_dialog)
@@ -238,17 +239,17 @@ namespace ClaFi::Controls
 
     void ColorEditor::setColor(const Color color)
     {
-        setOriginal(color, Hsl{ color });
+        setOriginalColor(color, Hsl{ color });
     }
 
     void ColorEditor::setColor(const Hsl& color)
     {
-        setOriginal(color.toColor(), color);
+        setOriginalColor(color.toColor(), color);
     }
 
-    bool ColorEditor::edited() const
+    bool ColorEditor::hasColorEdits() const
     {
-        return m_color.alpha != m_original.alpha || !sameHsl(m_editedHsl, m_originalHsl);
+        return m_color.alpha != m_originalColor.alpha || !sameHsl(m_editedHsl, m_originalHsl);
     }
 
     void ColorEditor::setColorTextFormat(const ColorTextFormat colorFormat)
@@ -284,7 +285,7 @@ namespace ClaFi::Controls
     }
 
     template<typename TSlider>
-    void ColorEditor::Row<TSlider>::writeValue() const
+    void ColorEditor::Row<TSlider>::updateValueLabel() const
     {
         Text reading{};
         slider.writeValue(reading, EventPhase::Paint);
@@ -323,13 +324,13 @@ namespace ClaFi::Controls
         return { slider, value };
     }
 
-    void ColorEditor::setOriginal(const Color color, const Hsl& hsl)
+    void ColorEditor::setOriginalColor(const Color color, const Hsl& hsl)
     {
         if (m_scrollBox)
         {
             m_scrollBox->resetScrollPosition();
         }
-        m_original = color;
+        m_originalColor = color;
         m_color = color;
         m_originalHsl = hsl;
         m_editedHsl = hsl;
@@ -343,17 +344,18 @@ namespace ClaFi::Controls
         m_originalSample.text() = sampleCaption(color);
         m_originalSample.hide();
         m_preview.invalidate();
-        writeValues();
+        updateReadouts();
     }
 
     void ColorEditor::colorChanged()
     {
-        const Color rgb = sameHsl(m_editedHsl, m_originalHsl) ? m_original : m_editedHsl.toColor();
+        const Color rgb = sameHsl(m_editedHsl, m_originalHsl)
+            ? m_originalColor : m_editedHsl.toColor();
         m_color = rgb.withAlpha(m_opacity.slider.alpha());
         m_opacity.slider.invalidate();
-        m_originalSample.setVisible(edited());
+        m_originalSample.setVisible(hasColorEdits());
         m_preview.invalidate();
-        writeValues();
+        updateReadouts();
 
         if (m_dialog)
         {
@@ -361,17 +363,17 @@ namespace ClaFi::Controls
         }
     }
 
-    void ColorEditor::copy(const InputStamp stamp)
+    void ColorEditor::copyCurrentColor(const InputStamp stamp)
     {
         copyColorRepresentations(*this, m_color, m_editedHsl, m_colorTextFormat, stamp);
     }
 
-    void ColorEditor::writeValues()
+    void ColorEditor::updateReadouts()
     {
-        m_hue.writeValue();
-        m_saturation.writeValue();
-        m_lightness.writeValue();
-        m_opacity.writeValue();
+        m_hue.updateValueLabel();
+        m_saturation.updateValueLabel();
+        m_lightness.updateValueLabel();
+        m_opacity.updateValueLabel();
         updateColorReadout();
     }
 

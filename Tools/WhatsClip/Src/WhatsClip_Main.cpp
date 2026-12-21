@@ -393,7 +393,7 @@ namespace ClaFi::Tools::WhatsClip
                 return;
             }
             m_colorEditor.setColorTextFormat(colorFormat);
-            if (m_colorPreviewTab.visible() && m_colorEditor.edited())
+            if (m_colorPreviewTab.visible() && m_colorEditor.hasColorEdits())
             {
                 return;
             }
