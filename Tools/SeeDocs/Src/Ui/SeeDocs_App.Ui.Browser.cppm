@@ -444,14 +444,14 @@ namespace SeeDocs_App::Ui
             std::wstring searchPath{};   // the page a search's line opens
         };
         using SearchSuggestions = std::vector<SearchSuggestion>;
-        // A place the search box's list offers to search: a folder, a project, or the root's.
-        struct SearchPlace
+        // A folder, a project or all projects available for a search.
+        struct SearchScope
         {
             const ShownProject* project{ nullptr };   // null for the root's
             std::wstring folder{};   // empty for the whole project
             std::wstring name{};   // what the search's line calls it
         };
-        using SearchPlaces = std::vector<SearchPlace>;
+        using SearchScopes = std::vector<SearchScope>;
         using ShownProjects = std::vector<const ShownProject*>;
         // A page a link names: its url, and the target it is where it is a module's or a type's.
         struct LinkedPlace
@@ -592,17 +592,17 @@ namespace SeeDocs_App::Ui
         // Search "row" in ClaFi - a search's list line, and the name of its page.
         [[nodiscard]] static std::wstring searchTitle(std::wstring_view typed,
             std::wstring_view place);
-        // What the root's search and Rescan reach: the one project open, all projects, or none.
-        [[nodiscard]] std::wstring rootSearchPlace() const;
-        // Where a search page searches: its folder, its project, or the root's place.
-        [[nodiscard]] std::wstring searchPlaceOf(const Target&) const;
+        // The name of the only open project, "all projects" for several, or empty for none.
+        [[nodiscard]] std::wstring rootSearchScopeName() const;
+        // The folder or project name, or the root search scope name.
+        [[nodiscard]] std::wstring searchScopeName(const Target&) const;
         // A search page's path: the query after its folder's path, its project's, or the root.
         [[nodiscard]] static std::wstring searchPath(const ShownProject*, std::wstring_view folder,
             std::wstring_view query);
         [[nodiscard]] Page searchPageOf(const Target&) const;
         // The box's requests, Ctrl+F putting the focus in it, and F3 and Shift+F3 stepping.
         void connectSearch();
-        void searchRequested(const SearchEvent&);
+        void handleSearchRequest(const SearchEvent&);
         // Update the page highlights and show suggestions while the search box has focus.
         void applySearchQuery();
         // Returns null for a project page or an empty tab.
@@ -614,7 +614,7 @@ namespace SeeDocs_App::Ui
         // Offer searches followed by matching names. See README
         void showSearchSuggestions();
         // List the scopes from narrowest to widest. See README
-        [[nodiscard]] SearchPlaces searchPlaces();
+        [[nodiscard]] SearchScopes availableSearchScopes();
         [[nodiscard]] DropListItem nameSuggestionItem(const SearchSuggestion&, const NameHit&,
             bool showProjectName) const;
         [[nodiscard]] static DropListItem searchScopeItem(std::wstring_view typed,
@@ -642,9 +642,9 @@ namespace SeeDocs_App::Ui
         RecentProjects m_recent{};   // the projects opened before, which the root lists
         ProjectPageBuilder m_projectPageBuilder{};
         SearchSuggestions m_searchSuggestions{};
-        Control* m_focusOrigin{ nullptr };   // what held the focus before the search box took it
+        Control* m_focusBeforeSearch{ nullptr };
         Searcher m_searcher{};   // the box's words, which every page shown bands
-        std::optional<Url> m_searchOpens{};   // what the search opened, which goes on with it
+        std::optional<Url> m_pendingSearchResultUrl{};
         std::optional<PendingLinkChoices> m_pendingLinkChoices{};
         UiTimer m_linkChoiceTimer{};
         UiTimer m_rescanTimer{};

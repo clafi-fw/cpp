@@ -1559,7 +1559,7 @@ namespace SeeDocs_App::Ui
         if (target.isRoot())
             return appContext().appName().plainText();
         if (target.searching)
-            return searchTitle(target.search, searchPlaceOf(target));
+            return searchTitle(target.search, searchScopeName(target));
         if (!target.project)
             return data.name;
         if (target.isHome())
@@ -2364,7 +2364,7 @@ namespace SeeDocs_App::Ui
         return result;
     }
 
-    std::wstring SurfaceBrowser::rootSearchPlace() const
+    std::wstring SurfaceBrowser::rootSearchScopeName() const
     {
         if (m_projects.size() == 1)
             return m_projects.front()->open.project.name;
@@ -2374,10 +2374,10 @@ namespace SeeDocs_App::Ui
     }
 
     // A folder is named as its own crumb is, by its last segment.
-    std::wstring SurfaceBrowser::searchPlaceOf(const Target& target) const
+    std::wstring SurfaceBrowser::searchScopeName(const Target& target) const
     {
         if (!target.project)
-            return rootSearchPlace();
+            return rootSearchScopeName();
         if (!target.folder.empty())
             return folderNameOf(target.folder);
         return target.project->open.project.name;
@@ -2417,7 +2417,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::connectSearch()
     {
         m_searchBox.setMatchCountSuffix(L"on page");
-        m_searchBox.connectEvent(this, &SurfaceBrowser::searchRequested);
+        m_searchBox.connectEvent(this, &SurfaceBrowser::handleSearchRequest);
         m_searchBox.bindFindActions(*this,
             [this]() { m_searchBox.startSearch(); },
             [this]() {
@@ -2429,23 +2429,23 @@ namespace SeeDocs_App::Ui
 
     // Enter, the list taken down, steps through the page's matches; the search's own page is
     // opened from its line of the list.
-    void SurfaceBrowser::searchRequested(const SearchEvent& event)
+    void SurfaceBrowser::handleSearchRequest(const SearchEvent& event)
     {
         switch (event.request)
         {
-            case SearchRequest::Search:
+            case SearchRequest::RunQuery:
                 applySearchQuery();
                 return;
-            case SearchRequest::Next:
+            case SearchRequest::NextMatch:
                 moveToMatch(FindTarget::Next);
                 return;
-            case SearchRequest::Previous:
+            case SearchRequest::PreviousMatch:
                 moveToMatch(FindTarget::Previous);
                 return;
-            case SearchRequest::Pick:
+            case SearchRequest::PickListItem:
                 openSearchSuggestion(event.itemIndex, event.modifiers);
                 return;
-            case SearchRequest::End:
+            case SearchRequest::RestoreFocus:
                 restoreFocusAfterSearch();
                 return;
         }
@@ -2498,9 +2498,9 @@ namespace SeeDocs_App::Ui
 
     void SurfaceBrowser::openLinked(const PageData& from, const Url& url)
     {
-        m_searchOpens.reset();
+        m_pendingSearchResultUrl.reset();
         if (resolve(from).searching)
-            m_searchOpens = url;
+            m_pendingSearchResultUrl = url;
         goToLater(url);
     }
 
@@ -2508,7 +2508,7 @@ namespace SeeDocs_App::Ui
     // is not taken up by the next page shown.
     void SurfaceBrowser::pageArrived(SurfacePage& page, const Control& opening)
     {
-        const std::optional<Url> opened = std::exchange(m_searchOpens, std::nullopt);
+        const std::optional<Url> opened = std::exchange(m_pendingSearchResultUrl, std::nullopt);
         if (opened == page.tab().url())
             page.view().pageMatches().stepFromControl(opening);
         updateMatchStatus();
@@ -2522,7 +2522,7 @@ namespace SeeDocs_App::Ui
         SurfacePage* page = surfacePage();
         if (page && page->view().focusCurrentMatch())
             return;
-        if (m_focusOrigin && m_focusOrigin->trySetFocus())
+        if (m_focusBeforeSearch && m_focusBeforeSearch->trySetFocus())
             return;
         if (page)
             page->view().focusContent();
@@ -2537,15 +2537,15 @@ namespace SeeDocs_App::Ui
             && containsNested(from)
             && !m_searchBox.containsNested(from))
         {
-            m_focusOrigin = from;
+            m_focusBeforeSearch = from;
         }
         BrowserControl::nestedControlFocusing(event);
     }
 
     void SurfaceBrowser::nestedControlDeleted(Control* value)
     {
-        if (value == m_focusOrigin)
-            m_focusOrigin = nullptr;
+        if (value == m_focusBeforeSearch)
+            m_focusBeforeSearch = nullptr;
         if (m_pendingLinkChoices.has_value() && value == m_pendingLinkChoices->owner)
             m_pendingLinkChoices->owner = nullptr;
         BrowserControl::nestedControlDeleted(value);
@@ -2587,7 +2587,7 @@ namespace SeeDocs_App::Ui
 
         const bool showProjectName = projects.size() > 1;
         DropListItems listItems;
-        for (const SearchPlace& place : searchPlaces())
+        for (const SearchScope& place : availableSearchScopes())
         {
             m_searchSuggestions.push_back({
                 .project = nullptr,
@@ -2613,11 +2613,11 @@ namespace SeeDocs_App::Ui
     // **The narrowest place first**: the folder the shown page stands in, its project, then all
     // projects. A place that searches what the one before it does is left out - the home's folder
     // is its project, and one project open is all of them - and the root offers its own search.
-    SurfaceBrowser::SearchPlaces SurfaceBrowser::searchPlaces()
+    SurfaceBrowser::SearchScopes SurfaceBrowser::availableSearchScopes()
     {
         const BrowserPage* page = currentPage();
         const Target target = page ? resolve(page->pageData()) : Target{};
-        SearchPlaces result;
+        SearchScopes result;
         if (target.project)
         {
             if (!target.folder.empty())
@@ -2635,7 +2635,7 @@ namespace SeeDocs_App::Ui
             });
         }
         if (!target.project || m_projects.size() > 1)
-            result.push_back({ .project = nullptr, .folder = {}, .name = rootSearchPlace() });
+            result.push_back({ .project = nullptr, .folder = {}, .name = rootSearchScopeName() });
         return result;
     }
 
@@ -2716,7 +2716,7 @@ namespace SeeDocs_App::Ui
         if (!url.has_value())
             return;
         if (!modifiers.alt)
-            m_searchOpens = *url;
+            m_pendingSearchResultUrl = *url;
         openSearch(*url, modifiers);
     }
 
@@ -2762,7 +2762,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::writeRescanTooltip()
     {
         const ShownProject* shown = m_shownProject ? projectOf(*m_shownProject) : nullptr;
-        const std::wstring place = shown ? shown->open.project.name : rootSearchPlace();
+        const std::wstring place = shown ? shown->open.project.name : rootSearchScopeName();
         Actions::rescan.tooltipText() = place.empty()
             ? TooltipText{}
             : TooltipText{ L"Rescan " + place };

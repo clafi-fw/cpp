@@ -28,25 +28,25 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // What the user asked of a search box.
+    // The action requested by a search box. See Controls#searchbox
     export enum class SearchRequest
     {
-        Search,     // the text in the box changed, emptied included
-        Next,       // Enter
-        Previous,   // Shift+Enter
-        Pick,       // An item chosen from the list with Enter or a click.
-        End         // Escape with the list down: the focus goes back to what was searched
+        RunQuery,       // The query changed, or Down requested the hidden list again.
+        NextMatch,      // Move to the next match.
+        PreviousMatch,  // Move to the previous match.
+        PickListItem,   // Enter or a click chose an item from the list.
+        RestoreFocus    // Escape with the list closed returns focus to the searched content.
     };
 
     export class SearchBox;
 
-    // The user asked a search box for something.
+    // A search request and the input that triggered it. See Controls#searchbox
     export struct SearchEvent : public EventOf<SearchBox>
     {
         SearchEvent(SearchBox&, SearchRequest);
         SearchEvent(SearchBox&, const DropListPick&);
-        SearchRequest request;      // what was asked
-        std::size_t itemIndex{ 0 };   // Zero-based index for SearchRequest::Pick.
+        SearchRequest request;
+        std::size_t itemIndex{ 0 };   // Zero-based index for SearchRequest::PickListItem.
         KeyModifiers modifiers{};   // held with the key or the click that asked
         InputStamp stamp{};         // Input that triggered the pick.
     };
@@ -63,7 +63,7 @@ namespace ClaFi::Controls
         SearchBox& m_box;
     };
 
-    // A box a search is typed into, with how much it found. See Controls
+    // A query field with a match count and navigation buttons. See Controls
     export class SearchBox : public Panel
     {
     public:
@@ -77,17 +77,19 @@ namespace ClaFi::Controls
         // Who closes the results list on a pick or a step. See Controls#searchbox-listdismissal
         DECLARE_PROPERTY(DropListDismissal, listDismissal, DropListDismissal::OnPick)
     public:
-        DECLARE_EVENT(SearchEvent, OnSearch, onSearch) // the user asked the box for something
+        // Reports the requested search action. See Controls#searchbox
+        DECLARE_EVENT(SearchEvent, OnSearch, onSearch)
     public:
         std::wstring_view diagnosticText() const override { return L"SearchBox"; }
-        [[nodiscard]] const std::wstring& searchText() const { return m_field.text().plainText(); }
+        [[nodiscard]] const std::wstring& searchText() const { return m_queryField.text().plainText(); }
         // Routes the standard Find actions through the host until rebinding or destruction.
         void bindFindActions(Control& host, std::function<void()> start,
             std::function<bool()> canStep, std::function<void(FindTarget)> step);
         // Selects and focuses the query, replacing it only for a nonempty single-line seed.
         void startSearch(std::wstring_view text = {});
-        void startSearchFrom(const TextBox* source);
-        // End returns focus to the supplied control, if any.
+        // Uses the selection only if the source has focus. See Controls#searchbox
+        void startSearchFromSelection(const TextBox* source);
+        // Handles a phrase search on the active page. See Controls#searchbox-handlephrasesearch
         void handlePhraseSearch(SearchRequest, Searcher&, Control& repaintScope,
             SearchResult* active, Control* returnFocus = nullptr) const;
         // Edits the query without moving focus. Ignores text containing CR, LF or NUL.
@@ -113,14 +115,14 @@ namespace ClaFi::Controls
         // Enter picks the highlighted item or steps. Escape closes the list, then ends the search.
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        void connectParts();
+        void connectSearchControls();
         void textEdited();
         void requestMatchStep(SearchRequest, KeyModifiers);
         void clearQuery();
         void emitSearchRequest(SearchRequest, KeyModifiers = {});
-        void pick(const DropListPick&);
+        void emitListPick(const DropListPick&);
     private:
-        SearchField& m_field{ createBody<SearchField>(
+        SearchField& m_queryField{ createBody<SearchField>(
             *this,
             PlaceholderText{ L"Search..." },
             Padding{ 6.0f, 4.0f },
@@ -133,13 +135,13 @@ namespace ClaFi::Controls
             Spacing{ 0.0f },
             Padding{ 2.0f, 0.0f }
         ) };
-        LabelWithTextLayout& m_countLabel{ m_tools.add<LabelWithTextLayout>(
+        LabelWithTextLayout& m_matchCountLabel{ m_tools.add<LabelWithTextLayout>(
             WordWrap::No,
             Padding{ 6.0f, 0.0f },
             VerticalAlign::Center,
             VerticalTextAnchor::Center
         ) };
-        ToolButton& m_previous{ m_tools.add<ToolButton>(
+        ToolButton& m_previousMatchButton{ m_tools.add<ToolButton>(
             FixedSize{ 20.0f },
             ButtonLayout::IconOnly,
             IconSize{ 10.0f },
@@ -148,7 +150,7 @@ namespace ClaFi::Controls
             TooltipText{ L"Go to the previous match" },
             L"Previous"
         ) };
-        ToolButton& m_next{ m_tools.add<ToolButton>(
+        ToolButton& m_nextMatchButton{ m_tools.add<ToolButton>(
             FixedSize{ 20.0f },
             ButtonLayout::IconOnly,
             IconSize{ 10.0f },
@@ -157,7 +159,7 @@ namespace ClaFi::Controls
             TooltipText{ L"Go to the next match" },
             L"Next"
         ) };
-        ToolButton& m_clear{ m_tools.add<ToolButton>(
+        ToolButton& m_clearButton{ m_tools.add<ToolButton>(
             FixedSize{ 20.0f },
             ButtonLayout::IconOnly,
             IconSize{ 8.0f },
@@ -167,15 +169,15 @@ namespace ClaFi::Controls
         ) };
         // The field keeps the focus, and Up on the first item clears the highlight.
         DropList m_list{
-            m_field,
-            std::bind_front(&SearchBox::pick, this),
+            m_queryField,
+            std::bind_front(&SearchBox::emitListPick, this),
             DropListOptions{ .keepOpenModifiers = m_listKeepOpenModifiers,
                 .upFromFirst = UpFromFirst::ClearHighlight,
                 .dismissal = m_listDismissal }
         };
         std::wstring m_matchCountSuffix{};
         std::size_t m_matchCount{ 0 };
-        std::vector<ScopedEventConnection> m_findActions{};
+        std::vector<ScopedEventConnection> m_findActionConnections{};
     };
 
 
@@ -208,6 +210,6 @@ namespace ClaFi::Controls
         INIT_PROPERTY(listKeepOpenModifiers),
         INIT_PROPERTY(listDismissal)
     {
-        connectParts();
+        connectSearchControls();
     }
 }

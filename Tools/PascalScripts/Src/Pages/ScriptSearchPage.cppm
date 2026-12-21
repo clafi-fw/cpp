@@ -35,14 +35,14 @@ namespace PascalScripts_App
         void focusCurrentMatch();
         [[nodiscard]] std::wstring_view query() const { return m_query; }
         [[nodiscard]] std::size_t completedMatchCount() const
-            { return m_finished ? m_matches.size() : 0; }
+            { return m_searchFinished ? m_matches.size() : 0; }
         [[nodiscard]] std::optional<std::size_t> currentMatchIndex() const;
         [[nodiscard]] float viewPosition() const override
         {
             return static_cast<float>(m_currentMatchIndex);
         }
     protected:
-        [[nodiscard]] bool contentReady() const override { return m_finished; }
+        [[nodiscard]] bool contentReady() const override { return m_searchFinished; }
     private:
         struct FolderMatches
         {
@@ -80,14 +80,14 @@ namespace PascalScripts_App
         std::vector<TextRange> m_matchRanges{};
         std::vector<ScriptFile> m_files{};
         std::unordered_map<const Documents::DocumentsFolder*, FolderMatches> m_folderMatches{};
-        std::size_t m_nextFile{};
+        std::size_t m_nextFileIndex{};
         std::vector<Match> m_matches{};
         std::size_t m_currentMatchIndex{};
-        bool m_finished{};
+        bool m_searchFinished{};
         std::optional<std::size_t> m_firstMatchIndexOnPage{};
-        Label& m_status{ toolBar().add<Label>(L"Searching...") };
-        Button& m_previous{ toolBar().add<Button>(L"Previous hits") };
-        Button& m_next{ toolBar().add<Button>(L"Next hits") };
+        Label& m_resultsStatusLabel{ toolBar().add<Label>(L"Searching...") };
+        Button& m_previousPageButton{ toolBar().add<Button>(L"Previous hits") };
+        Button& m_nextPageButton{ toolBar().add<Button>(L"Next hits") };
         ScrollBox& m_resultsScrollBox{ createBody<ScrollBox>(ScrollBars::Vertical) };
         StackPanel& m_resultsPanel{ m_resultsScrollBox.createBody<StackPanel>(
             Orientation::Vertical, Padding{ 12.0f }, NavigationReach::Yes) };
@@ -102,12 +102,12 @@ namespace PascalScripts_App
         DocumentsBasePage{ params, std::forward<Args>(args)... }
     {
         setCurrentItem(m_resultsPanel);
-        m_previous.hide();
-        m_next.hide();
-        m_previous.onClick([this](ClickEvent&) {
+        m_previousPageButton.hide();
+        m_nextPageButton.hide();
+        m_previousPageButton.onClick([this](ClickEvent&) {
             showMatchAt(*m_firstMatchIndexOnPage - 1);
         });
-        m_next.onClick([this](ClickEvent&) {
+        m_nextPageButton.onClick([this](ClickEvent&) {
             showMatchAt(*m_firstMatchIndexOnPage + k_matchesPerPage);
         });
         onShowAnchor([this](Browser::ShowAnchorEvent& event) {

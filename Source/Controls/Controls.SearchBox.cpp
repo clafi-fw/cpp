@@ -32,7 +32,7 @@ namespace ClaFi::Controls
     SearchEvent::SearchEvent(SearchBox& box, const DropListPick& picked)
         :
         EventOf<SearchBox>{ box },
-        request{ SearchRequest::Pick },
+        request{ SearchRequest::PickListItem },
         itemIndex{ picked.itemIndex },
         modifiers{ picked.modifiers },
         stamp{ picked.stamp }
@@ -65,11 +65,11 @@ namespace ClaFi::Controls
     {
         if (!text.empty())
             setSearchText(text);
-        m_field.selectAll();
-        m_field.setFocus();
+        m_queryField.selectAll();
+        m_queryField.setFocus();
     }
 
-    void SearchBox::startSearchFrom(const TextBox* source)
+    void SearchBox::startSearchFromSelection(const TextBox* source)
     {
         startSearch(source && source->isFocused() ? source->selectedPlainText() : std::wstring_view{});
     }
@@ -79,19 +79,20 @@ namespace ClaFi::Controls
     {
         switch (request)
         {
-            case SearchRequest::Search:
+            case SearchRequest::RunQuery:
                 applyPhraseSearch(searcher, searchText(), repaintScope, active);
                 break;
-            case SearchRequest::Next:
-            case SearchRequest::Previous:
+            case SearchRequest::NextMatch:
+            case SearchRequest::PreviousMatch:
                 if (active)
-                    active->step(request == SearchRequest::Next ? FindTarget::Next : FindTarget::Previous);
+                    active->step(request == SearchRequest::NextMatch
+                        ? FindTarget::Next : FindTarget::Previous);
                 break;
-            case SearchRequest::End:
+            case SearchRequest::RestoreFocus:
                 if (returnFocus)
                     returnFocus->setFocus();
                 break;
-            case SearchRequest::Pick:
+            case SearchRequest::PickListItem:
                 break;
         }
     }
@@ -102,16 +103,16 @@ namespace ClaFi::Controls
     {
         if (text == searchText() || !SingleLinePrompt::accepts(text))
             return;
-        m_field.replaceAllText(text);
+        m_queryField.replaceAllText(text);
     }
 
     void SearchBox::bindFindActions(Control& host, std::function<void()> start,
         std::function<bool()> canStep, std::function<void(FindTarget)> step)
     {
-        m_findActions.clear();
+        m_findActionConnections.clear();
         const auto keep = [this](ActionBinding binding) {
-            m_findActions.emplace_back(std::move(binding.state));
-            m_findActions.emplace_back(std::move(binding.click));
+            m_findActionConnections.emplace_back(std::move(binding.state));
+            m_findActionConnections.emplace_back(std::move(binding.click));
         };
         keep(bindAction(host, StdActions::find, [] { return true; }, std::move(start)));
         keep(bindAction(host, StdActions::findNext, canStep, [step] { step(FindTarget::Next); }));
@@ -129,7 +130,7 @@ namespace ClaFi::Controls
         m_matchCount = count;
         if (hadMatches != (count > 0))
         {
-            Control::invalidateStates({ &m_previous, &m_next });
+            Control::invalidateStates({ &m_previousMatchButton, &m_nextMatchButton });
         }
 
         Text countLabel{};
@@ -153,12 +154,12 @@ namespace ClaFi::Controls
                     ColoredText{ InkGrade::Muted, countText } };
             }
         }
-        if (countLabel != m_countLabel.text())
+        if (countLabel != m_matchCountLabel.text())
         {
-            m_countLabel.setDisplayText(std::move(countLabel), TextRefresh::Layout);
-            m_countLabel.setVisible(!m_countLabel.text().empty());
+            m_matchCountLabel.setDisplayText(std::move(countLabel), TextRefresh::Layout);
+            m_matchCountLabel.setVisible(!m_matchCountLabel.text().empty());
         }
-        if (!m_findActions.empty())
+        if (!m_findActionConnections.empty())
         {
             StdActions::invalidateFind();
         }
@@ -187,17 +188,17 @@ namespace ClaFi::Controls
             case Keys::Return:
                 event.handled = true;
                 requestMatchStep(event.modifiers.shift
-                    ? SearchRequest::Previous : SearchRequest::Next, event.modifiers);
+                    ? SearchRequest::PreviousMatch : SearchRequest::NextMatch, event.modifiers);
                 return;
             case Keys::Escape:
                 event.handled = true;
-                emitSearchRequest(SearchRequest::End);
+                emitSearchRequest(SearchRequest::RestoreFocus);
                 return;
             case Keys::Down:
                 if (hasListItems())
                 {
                     event.handled = true;
-                    emitSearchRequest(SearchRequest::Search);
+                    emitSearchRequest(SearchRequest::RunQuery);
                     return;
                 }
                 break;
@@ -205,31 +206,31 @@ namespace ClaFi::Controls
         Panel::nestedKeyDown(event);
     }
 
-    void SearchBox::connectParts()
+    void SearchBox::connectSearchControls()
     {
         m_tools.hide();
-        m_countLabel.hide();
-        m_field.onTextEdit(this, &SearchBox::textEdited);
-        m_previous.onClick([this](ClickEvent& event){
-            requestMatchStep(SearchRequest::Previous, event.modifiers);
+        m_matchCountLabel.hide();
+        m_queryField.onTextEdit(this, &SearchBox::textEdited);
+        m_previousMatchButton.onClick([this](ClickEvent& event) {
+            requestMatchStep(SearchRequest::PreviousMatch, event.modifiers);
         });
-        m_next.onClick([this](ClickEvent& event){
-            requestMatchStep(SearchRequest::Next, event.modifiers);
+        m_nextMatchButton.onClick([this](ClickEvent& event) {
+            requestMatchStep(SearchRequest::NextMatch, event.modifiers);
         });
-        m_clear.onClick(this, &SearchBox::clearQuery);
+        m_clearButton.onClick(this, &SearchBox::clearQuery);
         const auto foundAny = [this]() {
             return m_matchCount > 0;
         };
-        m_previous.bindEnabled(foundAny);
-        m_next.bindEnabled(foundAny);
-        m_previous.onGetShortcut(reportShortcut({ Keys::Return, { .shift = true } }));
-        m_next.onGetShortcut(reportShortcut({ Keys::Return }));
+        m_previousMatchButton.bindEnabled(foundAny);
+        m_nextMatchButton.bindEnabled(foundAny);
+        m_previousMatchButton.onGetShortcut(reportShortcut({ Keys::Return, { .shift = true } }));
+        m_nextMatchButton.onGetShortcut(reportShortcut({ Keys::Return }));
     }
 
     void SearchBox::textEdited()
     {
         m_tools.setVisible(!searchText().empty());
-        emitSearchRequest(SearchRequest::Search);
+        emitSearchRequest(SearchRequest::RunQuery);
     }
 
     void SearchBox::requestMatchStep(const SearchRequest value, const KeyModifiers modifiers)
@@ -246,7 +247,7 @@ namespace ClaFi::Controls
     {
         m_list.hide();
         setSearchText({});
-        m_field.setFocus();
+        m_queryField.setFocus();
     }
 
     void SearchBox::emitSearchRequest(const SearchRequest value, const KeyModifiers modifiers)
@@ -256,7 +257,7 @@ namespace ClaFi::Controls
         emitEvent(event);
     }
 
-    void SearchBox::pick(const DropListPick& picked)
+    void SearchBox::emitListPick(const DropListPick& picked)
     {
         emitEvent<SearchEvent>(*this, picked);
     }

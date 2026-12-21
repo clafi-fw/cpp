@@ -234,17 +234,17 @@ namespace PascalScripts_App
     void ScriptSearchPage::searchBatch()
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{ 8 };
-        while (m_nextFile < m_files.size())
+        while (m_nextFileIndex < m_files.size())
         {
-            searchFile(m_nextFile);
-            ++m_nextFile;
-            if (m_nextFile < m_files.size() && std::chrono::steady_clock::now() >= deadline)
+            searchFile(m_nextFileIndex);
+            ++m_nextFileIndex;
+            if (m_nextFileIndex < m_files.size() && std::chrono::steady_clock::now() >= deadline)
             {
                 m_searchTimer.start(MilliSeconds{ 1u });
                 return;
             }
         }
-        m_finished = true;
+        m_searchFinished = true;
         showMatchAt(m_currentMatchIndex);
     }
 
@@ -289,7 +289,7 @@ namespace PascalScripts_App
     void ScriptSearchPage::showMatchAt(const std::size_t current)
     {
         m_currentMatchIndex = current;
-        if (!m_finished)
+        if (!m_searchFinished)
         {
             return;
         }
@@ -315,9 +315,9 @@ namespace PascalScripts_App
             {
                 status << L"No hits";
             }
-            m_status.setDisplayText(std::move(status), TextRefresh::Layout);
-            m_previous.setVisible(first != 0);
-            m_next.setVisible(end < total);
+            m_resultsStatusLabel.setDisplayText(std::move(status), TextRefresh::Layout);
+            m_previousPageButton.setVisible(first != 0);
+            m_nextPageButton.setVisible(end < total);
             m_resultsScrollBox.resetScrollPosition();
         }
         if (total)

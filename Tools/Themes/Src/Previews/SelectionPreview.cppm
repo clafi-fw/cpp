@@ -32,7 +32,7 @@ namespace Themes_App
     private:
         // A tile of the view, its mark showing while the pointer is over it or it is selected.
         static Button& addTile(StackView&, std::wstring_view name);
-        void searchRequested(SearchRequest);
+        void handleSearchRequest(SearchRequest);
     private:
         static constexpr std::wstring_view k_previewSubtitle{
             L"Selection and hover indicators, search result highlighting"
@@ -66,7 +66,7 @@ namespace Themes_App
         Button& m_perchTile{ addTile(m_tiles, L"Perch") };
         Button& m_tenchTile{ addTile(m_tiles, L"Tench") };
 
-        SearchBox& m_search{ add<SearchBox>(
+        SearchBox& m_searchBox{ add<SearchBox>(
             HorizontalAlign::Fill
         ) };
 

@@ -84,8 +84,8 @@ namespace PascalScripts_App
 
     void ScriptsBrowser::showPage(Browser::BrowserTab& tab)
     {
-        m_caretMoved = {};
-        m_anchorShown = {};
+        m_caretMoveConnection = {};
+        m_showAnchorConnection = {};
         m_searchBox.hideList();
         m_suggestionUrls.clear();
         const auto& pageData = *tab.pageData();
@@ -119,9 +119,9 @@ namespace PascalScripts_App
             if (ScriptPage* script = currentDocumentPage())
             {
                 script->setQuery(m_searchBox.searchText());
-                m_caretMoved = script->editor().onCaretMove(this,
+                m_caretMoveConnection = script->editor().onCaretMove(this,
                     &ScriptsBrowser::updateMatchStatus);
-                m_anchorShown = script->onShowAnchor(
+                m_showAnchorConnection = script->onShowAnchor(
                     [this, script](Browser::ShowAnchorEvent& event) {
                         selectMatchFromUrl(*script, event.url);
                     });
@@ -129,7 +129,7 @@ namespace PascalScripts_App
             else if (auto* page = currentHomePage())
             {
                 // Earlier folder searches stored their query as the folder's anchor.
-                m_anchorShown = page->onShowAnchor([this](Browser::ShowAnchorEvent& event) {
+                m_showAnchorConnection = page->onShowAnchor([this](Browser::ShowAnchorEvent& event) {
                     if (!event.url.fragment().empty())
                     {
                         m_searchBox.setSearchText(event.url.fragment());
@@ -140,7 +140,7 @@ namespace PascalScripts_App
         updateMatchStatus();
     }
 
-    ScriptSearchPage* ScriptsBrowser::resultsPage()
+    ScriptSearchPage* ScriptsBrowser::currentSearchResultsPage()
     {
         return taggedPage<ScriptSearchPage>(currentPage(), k_searchPageTag);
     }
@@ -165,17 +165,17 @@ namespace PascalScripts_App
         m_searchBox.onSearch([this](SearchEvent& event) {
             switch (event.request)
             {
-                case SearchRequest::Search:
+                case SearchRequest::RunQuery:
                     applySearchQuery();
                     break;
-                case SearchRequest::Next:
-                case SearchRequest::Previous:
+                case SearchRequest::NextMatch:
+                case SearchRequest::PreviousMatch:
                 {
-                    const ScriptSearchPage* page = resultsPage();
+                    const ScriptSearchPage* page = currentSearchResultsPage();
                     if (currentDocumentPage()
                         || (page && page->query() == m_searchBox.searchText()))
                     {
-                        moveToMatch(event.request == SearchRequest::Next);
+                        moveToMatch(event.request == SearchRequest::NextMatch);
                     }
                     else if (!m_suggestionUrls.empty())
                     {
@@ -183,15 +183,15 @@ namespace PascalScripts_App
                     }
                     break;
                 }
-                case SearchRequest::Pick:
+                case SearchRequest::PickListItem:
                     openSearchSuggestion(event.itemIndex, event.modifiers);
                     break;
-                case SearchRequest::End:
+                case SearchRequest::RestoreFocus:
                     if (ScriptPage* script = currentDocumentPage())
                     {
                         script->editor().setFocus();
                     }
-                    else if (auto* results = resultsPage())
+                    else if (auto* results = currentSearchResultsPage())
                     {
                         results->focusCurrentMatch();
                     }
@@ -205,12 +205,12 @@ namespace PascalScripts_App
         m_searchBox.bindFindActions(*this,
             [this]() {
                 ScriptPage* page = currentDocumentPage();
-                m_searchBox.startSearchFrom(page ? &page->editor() : nullptr);
+                m_searchBox.startSearchFromSelection(page ? &page->editor() : nullptr);
                 showSearchSuggestions();
             },
             [this]() {
                 ScriptPage* script = currentDocumentPage();
-                const ScriptSearchPage* page = resultsPage();
+                const ScriptSearchPage* page = currentSearchResultsPage();
                 return script ? script->scriptMatches().count() != 0
                     : page && page->query() == m_searchBox.searchText()
                         && page->completedMatchCount() != 0;
@@ -237,7 +237,8 @@ namespace PascalScripts_App
         {
             m_searchBox.setMatchStatus(&script->scriptMatches());
         }
-        else if (auto* page = resultsPage(); page && page->query() == m_searchBox.searchText())
+        else if (auto* page = currentSearchResultsPage();
+            page && page->query() == m_searchBox.searchText())
         {
             m_searchBox.setMatchStatus(page->currentMatchIndex(), page->completedMatchCount());
         }
@@ -253,7 +254,8 @@ namespace PascalScripts_App
         {
             script->scriptMatches().step(forward ? FindTarget::Next : FindTarget::Previous);
         }
-        else if (auto* page = resultsPage(); page && page->query() == m_searchBox.searchText())
+        else if (auto* page = currentSearchResultsPage();
+            page && page->query() == m_searchBox.searchText())
         {
             page->moveToMatch(forward);
         }

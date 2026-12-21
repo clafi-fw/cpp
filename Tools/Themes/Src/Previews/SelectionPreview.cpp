@@ -24,10 +24,10 @@ namespace Themes_App
     {
         const std::array<Control*, 1> selectedTiles{ &m_pikeTile };
         m_tiles.setSelection(selectedTiles);
-        m_search.onSearch([this](SearchEvent& event) {
-            searchRequested(event.request);
+        m_searchBox.onSearch([this](SearchEvent& event) {
+            handleSearchRequest(event.request);
         });
-        m_search.setSearchText(L"pike");
+        m_searchBox.setSearchText(L"pike");
     }
 
     // A Button dressed as a document tile is: the view picks the item a press focuses, and a
@@ -49,9 +49,9 @@ namespace Themes_App
         );
     }
 
-    void SelectionPreview::searchRequested(const SearchRequest request)
+    void SelectionPreview::handleSearchRequest(const SearchRequest request)
     {
-        m_search.handlePhraseSearch(request, m_searcher, m_passage, &m_passageMatches, &m_passage);
-        m_search.setMatchStatus(&m_passageMatches);
+        m_searchBox.handlePhraseSearch(request, m_searcher, m_passage, &m_passageMatches, &m_passage);
+        m_searchBox.setMatchStatus(&m_passageMatches);
     }
 }

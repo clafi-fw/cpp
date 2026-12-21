@@ -196,7 +196,7 @@ namespace TextEngine_App
     void MainForm::PageSearch::startSearch()
     {
         const PageBox* shown = shownPage();
-        m_box->startSearchFrom(shown ? shown->box : nullptr);
+        m_box->startSearchFromSelection(shown ? shown->box : nullptr);
     }
 
     void MainForm::PageSearch::requested(const SearchRequest request)

@@ -630,15 +630,22 @@ in the field. <code>setSearchText(text)</code> leaves focus alone. It rejects in
 CR, LF or NUL and clears the query for empty input.</p>
 
 <p><code>TextBox::selectedPlainText()</code> returns a view into the box's plain text.
-Use it before editing the text. <code>box.startSearchFrom(editor)</code> uses that
+Use it before editing the text. <code>box.startSearchFromSelection(editor)</code> uses that
 selection when the editor has focus. A null editor, an unfocused editor or an empty
 or rejected selection keeps the previous query.</p>
 
+<p>Handle <code>onSearch</code> and read <code>SearchEvent::request</code>.
+The box raises <code>SearchRequest::RunQuery</code> when the text changes, including when
+the query becomes empty. Pressing Down with a hidden list that still has items requests
+the same query again.</p>
+
 <p><code>box.handlePhraseSearch(request, searcher, repaintScope, active)</code> handles
-Search, Next and Previous. Pass the current <code>SearchResult*</code>, or null when
-there is no page. To return focus on End, pass a fifth argument pointing to the control
-to focus. The box uses this pointer only for the current request. With the pointer omitted
-or null, the host handles End. The host always handles Pick.</p>
+<code>RunQuery</code>, <code>NextMatch</code> and <code>PreviousMatch</code>.
+Pass the current <code>SearchResult*</code>, or null when there is no page.
+Escape hides the list if it is open. With the list closed, Escape raises
+<code>RestoreFocus</code> and keeps the query. Pass a fifth argument pointing to the
+control to focus for this request, or handle focus in the host. The host always handles
+<code>PickListItem</code>.</p>
 
 <p>To apply a phrase directly, call
 <code>applyPhraseSearch(searcher, query, repaintScope, active)</code>. A changed phrase
@@ -656,7 +663,7 @@ match is selected. A selected match still shows its position, such as <code>2 of
 <p>Call <code>showList(items, highlightedIndex)</code> with <code>DropListItems</code> and
 a zero-based index or <code>std::nullopt</code>. Read <code>highlightedListIndex()</code>
 and call <code>highlightListItem(index)</code> to move the highlight. On
-<code>SearchRequest::Pick</code>, read <code>SearchEvent::itemIndex</code> to identify
+<code>SearchRequest::PickListItem</code>, read <code>SearchEvent::itemIndex</code> to identify
 the item the user chose.</p>
 
 <p>Use <code>listKeepOpenModifiers</code> to keep the list open on a modified pick.

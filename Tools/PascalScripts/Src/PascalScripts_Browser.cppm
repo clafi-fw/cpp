@@ -42,7 +42,7 @@ namespace PascalScripts_App
     private:
         using Base = Documents::DocumentsBrowser<Documents::DocumentsHomePage<>, ScriptPage>;
     private:
-        [[nodiscard]] ScriptSearchPage* resultsPage();
+        [[nodiscard]] ScriptSearchPage* currentSearchResultsPage();
         [[nodiscard]] const Documents::StorageTile* currentStorageTile();
         void connectSearch();
         void applySearchQuery();
@@ -57,8 +57,8 @@ namespace PascalScripts_App
             FormPlacement::BottomRight, KeyModifiers{ .alt = true }
         ) };
         std::vector<Url> m_suggestionUrls{};
-        ScopedEventConnection m_caretMoved{};
-        ScopedEventConnection m_anchorShown{};
+        ScopedEventConnection m_caretMoveConnection{};
+        ScopedEventConnection m_showAnchorConnection{};
     };
 
     template<typename... Args>
