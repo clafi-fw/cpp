@@ -26,7 +26,7 @@ namespace ClaFi::Controls
     ScaledSize TreeItem::calculateContent(AlignEvent& event)
     {
         ScaledSize result = ToolButton::calculateContent(event);
-        result.x += TreeRows::textLead(event.scaler(), m_level);
+        result.x += TreeRows::scaledTextOffset(event.scaler(), m_depth);
         return result;
     }
 
@@ -35,32 +35,32 @@ namespace ClaFi::Controls
     void TreeItem::alignContent(AlignEvent& event, ScaledPosition position,
         ScaledSize& contentSize)
     {
-        const float lead = TreeRows::textLead(event.scaler(), m_level);
+        const float lead = TreeRows::scaledTextOffset(event.scaler(), m_depth);
         contentSize.x = std::max(0.0f, contentSize.x - lead);
         position.x += lead;
         ToolButton::alignContent(event, position, contentSize);
         contentSize.x += lead;
     }
 
-    // A row stating a format of its own is measured whole: m_rowTextHeight is that of body text.
+    // Measure rows with a custom text format separately. The cached height is for body text.
     ScaledSize TreeItem::measureText(AlignEvent& event, ScaledSize maxDimensions,
         const Text& text)
     {
-        if (m_tree.m_rowTextHeight.has_value() && !textFormat())
-            return { 0.0f, *m_tree.m_rowTextHeight };
+        if (m_tree.m_defaultRowTextHeight.has_value() && !textFormat())
+            return { 0.0f, *m_tree.m_defaultRowTextHeight };
         return ToolButton::measureText(event, maxDimensions, text);
     }
 
     FloatRect TreeItem::iconRect(const PaintEvent& event) const
     {
         FloatRect result = ToolButton::iconRect(event);
-        result.offset(TreeRows::textLead(event.scaler(), m_level), 0.0f);
+        result.offset(TreeRows::scaledTextOffset(event.scaler(), m_depth), 0.0f);
         return result;
     }
 
     void TreeItem::adjustTextRect(AdjustTextRectEvent& event) const
     {
-        event.textBounds.left += TreeRows::textLead(event.scaler(), m_level);
+        event.textBounds.left += TreeRows::scaledTextOffset(event.scaler(), m_depth);
         ToolButton::adjustTextRect(event);
     }
 
@@ -87,7 +87,7 @@ namespace ClaFi::Controls
 
     float TreeDivider::indentWidth() const
     {
-        return TreeRows::indent(m_level);
+        return TreeRows::indent(m_depth);
     }
 
     FloatInset TreeDivider::indentedPadding() const
@@ -108,8 +108,8 @@ namespace ClaFi::Controls
         const Text& text)
     {
         const TreeView& tree = parentAs<TreeNode>().m_tree;
-        if (tree.m_rowTextHeight.has_value() && !textFormat())
-            return { 0.0f, *tree.m_rowTextHeight };
+        if (tree.m_defaultRowTextHeight.has_value() && !textFormat())
+            return { 0.0f, *tree.m_defaultRowTextHeight };
         return ExpanderHeader::measureText(event, maxDimensions, text);
     }
 
@@ -152,7 +152,7 @@ namespace ClaFi::Controls
         strip.setPadding(TreeRows::Inset, buttonMetrics.padding.y);
         strip.setSpacing(TreeRows::Gap);
         strip.setMinSize(0.0f, buttonMetrics.minSize.y);
-        strip.setLead(TreeRows::indent(m_level));
+        strip.setLead(TreeRows::indent(m_depth));
         strip.setWordWrap(WordWrap::No);
         ExpanderButton& mark = strip.button();
         mark.setIconSize(IconSize{ TreeRows::MarkSize });
@@ -168,14 +168,14 @@ namespace ClaFi::Controls
     {
         for (std::size_t i = 0; i != m_nodes.size(); ++i)
             m_nodes[i]->header().setExpanded(true);
-        showCurrentRow();
+        scrollCurrentRowIntoView();
     }
 
     void TreeView::collapseAll()
     {
         for (TreeNode* node : m_nodes)
             node->header().setExpanded(false);
-        showCurrentRow();
+        scrollCurrentRowIntoView();
     }
 
     // By index, as expandAll: the current row's own node may fetch nodes as it opens.
@@ -186,12 +186,12 @@ namespace ClaFi::Controls
             TreeNode& node = *m_nodes[i];
             node.header().setExpanded(node.containsRow(currentRow()));
         }
-        showCurrentRow();
+        scrollCurrentRowIntoView();
     }
 
     float TreeView::dropLineInset(const Control& row) const
     {
-        return row.scaledPadding().x + TreeRows::textLead(scaler(), rowLevel(row));
+        return row.scaledPadding().x + TreeRows::scaledTextOffset(scaler(), rowDepth(row));
     }
 
     Control* TreeView::groupEndDropTarget(Control& row, const std::span<Control* const> items)
@@ -250,11 +250,11 @@ namespace ClaFi::Controls
     // widest row. See Controls#tree
     void TreeView::calculateChildren(FormBase& form)
     {
-        m_rowTextHeight.reset();
+        m_defaultRowTextHeight.reset();
         if (isWidthGivenFromOutside() && !isScrolledByParent(ScrollAxis::Horizontal))
         {
             const Text sample{ k_lineHeightSample };
-            m_rowTextHeight = textEngine().measureText(form.context(), sample,
+            m_defaultRowTextHeight = textEngine().measureText(form.context(), sample,
                 { k_maxFloat, k_maxFloat }, false, false).y;
         }
         TreeViewBase::calculateChildren(form);
@@ -279,7 +279,7 @@ namespace ClaFi::Controls
             return;
         ActionList items;
         if (!m_nodes.empty())
-            items = m_expansion.items();
+            items = m_expansionActions.items();
         Menu::executeContext(*event.control, event, items,
             bindEventMethod<AdjustContextPopupEvent>(this, &TreeView::adjustContextPopup),
             { .propagation = ContextPropagation::StopOnMenu });
@@ -308,15 +308,16 @@ namespace ClaFi::Controls
         return {
             .frameRow = &target,
             .slotRow = branch == m_nodes.end() ? &target : *branch,
-            .lineInset = target.scaledPadding().x + TreeRows::textLead(scaler(), rowLevel(target) + 1)
+            .lineInset = target.scaledPadding().x
+                + TreeRows::scaledTextOffset(scaler(), rowDepth(target) + 1)
         };
     }
 
     void TreeView::writeDefaultDropHint(Text& text, const Control& source, const Control& target,
         const DropZone zone) const
     {
-        const std::wstring sourceName = rowName(source);
-        const std::wstring parentName = rowName(dropParentRow(target, zone));
+        const std::wstring sourceName = rowLabelForDropHint(source);
+        const std::wstring parentName = rowLabelForDropHint(dropParentRow(target, zone));
         text << L"Move " << ColoredText{ InkColor::Spot, sourceName }
             << L" to " << ColoredText{ InkColor::Spot, parentName };
     }
@@ -339,7 +340,7 @@ namespace ClaFi::Controls
         return *this;
     }
 
-    std::size_t TreeView::rowLevel(const Control& row) const
+    std::size_t TreeView::rowDepth(const Control& row) const
     {
         std::size_t level = 0;
         for (const Control* part = row.parent(); part && part != this; part = part->parent())
@@ -352,7 +353,7 @@ namespace ClaFi::Controls
         return level;
     }
 
-    std::wstring TreeView::rowName(const Control& row) const
+    std::wstring TreeView::rowLabelForDropHint(const Control& row) const
     {
         if (&row == this)
         {
@@ -371,11 +372,11 @@ namespace ClaFi::Controls
 
     // Claiming says this tree is what the command acts on; what it claims says whether there is
     // anything left for it to move.
-    void TreeView::connectActions()
+    void TreeView::connectExpansionActions()
     {
-        m_expansion.connect(*this, {
-            .canExpand = [this] { return hasNode(false); },
-            .canCollapse = [this] { return hasNode(true); },
+        m_expansionActions.connect(*this, {
+            .canExpand = [this] { return hasNodeWithExpansionState(false); },
+            .canCollapse = [this] { return hasNodeWithExpansionState(true); },
             .expandAll = [this] { expandAll(); },
             .collapseAll = [this] { collapseAll(); },
             .collapseOthers = [this] { collapseOthers(); }
@@ -405,14 +406,14 @@ namespace ClaFi::Controls
         return item && containsNested(item, CheckSelf::No) ? item : nullptr;
     }
 
-    bool TreeView::hasNode(const bool expanded) const
+    bool TreeView::hasNodeWithExpansionState(const bool expanded) const
     {
         return std::ranges::any_of(m_nodes, [expanded](const TreeNode* node) {
             return node->header().expanded() == expanded;
         });
     }
 
-    void TreeView::showCurrentRow()
+    void TreeView::scrollCurrentRowIntoView()
     {
         if (Control* row = currentRow())
             row->scrollIntoViewOnAlign();

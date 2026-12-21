@@ -81,16 +81,16 @@ namespace Themes_App
     private:
         void buildTree();
         void buildElementsPage();
-        [[nodiscard]] bool isRequired(std::wstring_view name) const;
+        [[nodiscard]] bool isRequiredElement(std::wstring_view name) const;
         void rebuildTree(std::wstring anchor, TakeFocus takeFocus = TakeFocus::No);
         void addElementRow(const ControlStyle&, TreeNode& parent, const StylesByBase&,
             ShownElements&, const std::set<std::wstring>& collapsed);
         void addEntry(TreeEntry);
-        void bindPage(const TreeEntry&);
-        void rebuildPagesBasedOn(std::wstring_view style);
-        [[nodiscard]] StyleNames styleNames() const;
+        void bindElementPage(const TreeEntry&);
+        void rebuildDerivedStylePages(std::wstring_view style);
+        [[nodiscard]] StyleNames styleNamesInTreeOrder() const;
         [[nodiscard]] const TreeEntry* currentTreeEntry() const;
-        [[nodiscard]] const TreeEntry* entryAt(const Control*) const;
+        [[nodiscard]] const TreeEntry* findTreeEntryForControl(const Control*) const;
         void showCurrentEntryPage();
         void queueStyleCreation(std::wstring_view baseStyle);
         void createPendingStyle();
@@ -109,11 +109,11 @@ namespace Themes_App
         static constexpr std::wstring_view k_rootStyle = L"AnyElement";
         static constexpr std::size_t k_rootIndex = 1ull;
 
-        std::vector<TreeEntry> m_entries{};
+        std::vector<TreeEntry> m_treeEntries{};
         std::vector<ElementLink> m_styleInheritanceSnapshot{};
         AppTheme* m_theme{};
         RequiredElements m_requiredElements{};
-        OnGetElementRuleBase m_ruleBase{};
+        OnGetElementRuleBase m_ruleBaseProvider{};
         OnRulesChanged m_onRulesChanged{};
         OnFollowElementLink m_onFollowElementLink{};
         const ThemeStyles& m_defaultStyles{ ClaFiApps::articleTheme().styles };
@@ -127,12 +127,14 @@ namespace Themes_App
         DropZone m_pendingDropZone{};
         bool m_rebuildingTree{};
         UiTimer m_styleCreationTimer{};
-        UiTimer m_renameTimer{};
-        UiTimer m_deleteTimer{};
+        UiTimer m_styleRenameTimer{};
+        UiTimer m_styleDeletionTimer{};
         UiTimer m_styleMoveTimer{};
 
-        ScrollBox& m_treeScroll{ createLeftBar<ScrollBox>(ScrollBars::Vertical, Elements::Section) };
-        TreeView& m_tree{ m_treeScroll.createBody<TreeView>(
+        ScrollBox& m_treeScrollBox{
+            createLeftBar<ScrollBox>(ScrollBars::Vertical, Elements::Section)
+        };
+        TreeView& m_tree{ m_treeScrollBox.createBody<TreeView>(
             Padding{ 4.0f }, ItemDragMode::ZoneDrop
         ) };
         PageControl& m_pages{ createBody<PageControl>() };
@@ -158,15 +160,15 @@ namespace Themes_App
         Panel{ params, std::forward<Args>(args)... }
     {
         m_tree.onCanDragItem([this](CanDragItemEvent& event) {
-            const TreeEntry* entry = entryAt(&event.item);
+            const TreeEntry* entry = findTreeEntryForControl(&event.item);
             event.canDrag = entry && entry->elementPage && entry->name != k_rootStyle;
         });
         m_tree.connectEvent(this, &DesignPage::checkStyleDrop);
         m_tree.connectEvent(this, &DesignPage::queueStyleDrop);
         buildTree();
         m_styleCreationTimer.onTick(this, &DesignPage::createPendingStyle);
-        m_renameTimer.onTick(this, &DesignPage::renamePendingStyle);
-        m_deleteTimer.onTick(this, &DesignPage::deletePendingStyle);
+        m_styleRenameTimer.onTick(this, &DesignPage::renamePendingStyle);
+        m_styleDeletionTimer.onTick(this, &DesignPage::deletePendingStyle);
         m_styleMoveTimer.onTick(this, &DesignPage::movePendingStyle);
         setCurrentItem(m_pages);
     }

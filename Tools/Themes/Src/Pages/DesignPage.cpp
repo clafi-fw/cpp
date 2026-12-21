@@ -183,11 +183,11 @@ namespace Themes_App
 
     void DesignPage::selectPageByAnchor(const std::wstring_view anchor)
     {
-        auto found = std::ranges::find(m_entries, anchor, &TreeEntry::anchor);
-        if (found == m_entries.end() && !anchor.empty() && !anchor.starts_with(k_stylePrefix))
-            found = std::ranges::find(m_entries, styleAnchor(anchor), &TreeEntry::anchor);
-        if (found == m_entries.end())
-            found = m_entries.begin() + (anchor.empty() ? 0ull : k_rootIndex);
+        auto found = std::ranges::find(m_treeEntries, anchor, &TreeEntry::anchor);
+        if (found == m_treeEntries.end() && !anchor.empty() && !anchor.starts_with(k_stylePrefix))
+            found = std::ranges::find(m_treeEntries, styleAnchor(anchor), &TreeEntry::anchor);
+        if (found == m_treeEntries.end())
+            found = m_treeEntries.begin() + (anchor.empty() ? 0ull : k_rootIndex);
 
         found->row->reveal(m_tree);
         if (m_tree.currentItem() != found->row)
@@ -215,7 +215,7 @@ namespace Themes_App
         m_styleMoveTimer.stop();
         m_theme = &theme;
         m_requiredElements = theme.properties.requiredElements;
-        m_ruleBase = ruleBase;
+        m_ruleBaseProvider = ruleBase;
         m_onRulesChanged = onRulesChanged;
         m_onFollowElementLink = onFollowElementLink;
         rebuildTree(std::wstring{ currentPageAnchor() });
@@ -234,7 +234,7 @@ namespace Themes_App
             rebuildTree(std::wstring{ currentPageAnchor() });
             return;
         }
-        for (const TreeEntry& entry : m_entries)
+        for (const TreeEntry& entry : m_treeEntries)
         {
             if (entry.elementPage)
                 entry.elementPage->rebuild();
@@ -251,7 +251,7 @@ namespace Themes_App
     {
         constexpr float k_minTreeWidth = 128.0f;
         constexpr float k_minPageWidth = 160.0f;
-        m_treeScroll.setMinSize(MinSize{ k_minTreeWidth, 0.0f });
+        m_treeScrollBox.setMinSize(MinSize{ k_minTreeWidth, 0.0f });
         m_pages.setMinSize(MinSize{ k_minPageWidth, 0.0f });
         createSplitter(PanelSlot::Left);
 
@@ -303,7 +303,7 @@ namespace Themes_App
         );
     }
 
-    bool DesignPage::isRequired(const std::wstring_view name) const
+    bool DesignPage::isRequiredElement(const std::wstring_view name) const
     {
         return std::ranges::find(m_requiredElements, name) != m_requiredElements.end();
     }
@@ -319,7 +319,7 @@ namespace Themes_App
             }
 
             std::set<std::wstring> collapsed{};
-            for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
+            for (const TreeEntry& entry : m_treeEntries | std::views::drop(k_rootIndex + 1ull))
             {
                 if (entry.node && !entry.node->header().expanded())
                 {
@@ -327,9 +327,9 @@ namespace Themes_App
                 }
                 entry.page->deleteSelf();
             }
-            TreeNode& root = *m_entries[k_rootIndex].node;
+            TreeNode& root = *m_treeEntries[k_rootIndex].node;
             root.rows().clearControls();
-            m_entries.resize(k_rootIndex + 1ull);
+            m_treeEntries.resize(k_rootIndex + 1ull);
 
             m_styleInheritanceSnapshot.clear();
             StylesByBase children{};
@@ -368,9 +368,9 @@ namespace Themes_App
                 }
             }
 
-            for (const TreeEntry& entry : m_entries | std::views::drop(k_rootIndex + 1ull))
+            for (const TreeEntry& entry : m_treeEntries | std::views::drop(k_rootIndex + 1ull))
             {
-                bindPage(entry);
+                bindElementPage(entry);
             }
         }
         selectPageByAnchor(anchor);
@@ -401,7 +401,7 @@ namespace Themes_App
             if (event.result == EditResult::Accepted && !m_styleToRename.empty())
             {
                 // Rebuilding the tree removes the row that sent this event.
-                m_renameTimer.post();
+                m_styleRenameTimer.post();
             }
         };
         if (hasChildren)
@@ -411,7 +411,7 @@ namespace Themes_App
             node = &parent.addNode(std::type_identity<ElementHeader>{}, std::move(headerText));
             auto& header = static_cast<ElementHeader&>(node->header());
             header.setStyleName(style.name);
-            if (!isRequired(style.name))
+            if (!isRequiredElement(style.name))
             {
                 header.onAcceptEdit(rename);
                 header.onEditFinished(finishRename);
@@ -423,7 +423,7 @@ namespace Themes_App
             ElementItem& item = parent.addItem(std::type_identity<ElementItem>{},
                 rowText(PageKind::Style, style.name));
             item.setStyleName(style.name);
-            if (!isRequired(style.name))
+            if (!isRequiredElement(style.name))
             {
                 item.onAcceptEdit(rename);
                 item.onEditFinished(finishRename);
@@ -451,14 +451,14 @@ namespace Themes_App
 
     void DesignPage::addEntry(TreeEntry entry)
     {
-        m_entries.push_back(std::move(entry));
+        m_treeEntries.push_back(std::move(entry));
     }
 
-    void DesignPage::bindPage(const TreeEntry& entry)
+    void DesignPage::bindElementPage(const TreeEntry& entry)
     {
         const std::wstring& name = entry.name;
         OnElementCommand remove{};
-        if (!isRequired(name))
+        if (!isRequiredElement(name))
         {
             remove = [this, name]() {
                 queueStyleDeletion(name);
@@ -471,15 +471,15 @@ namespace Themes_App
             .allowedOutputChannels = outputsOf(ElementId{ name }),
             .colors = &m_theme->colors,
             .ruleBaseProvider = [this, name](const ColorRule& rule, const RuleChannel channel) {
-                return m_ruleBase(name, rule, channel);
+                return m_ruleBaseProvider(name, rule, channel);
             },
             .styleNamesProvider = [this]() {
-                return styleNames();
+                return styleNamesInTreeOrder();
             },
             .onRulesChanged = [this, name](const EditPhase phase, const Text& stepName,
                 const RuleSelection& at) {
                 if (phase == EditPhase::Settled)
-                    rebuildPagesBasedOn(name);
+                    rebuildDerivedStylePages(name);
                 if (m_onRulesChanged)
                     m_onRulesChanged(phase, stepName, at);
             },
@@ -491,9 +491,9 @@ namespace Themes_App
         });
     }
 
-    void DesignPage::rebuildPagesBasedOn(const std::wstring_view style)
+    void DesignPage::rebuildDerivedStylePages(const std::wstring_view style)
     {
-        for (const TreeEntry& entry : m_entries)
+        for (const TreeEntry& entry : m_treeEntries)
         {
             if (!entry.elementPage)
                 continue;
@@ -511,10 +511,10 @@ namespace Themes_App
         }
     }
 
-    StyleNames DesignPage::styleNames() const
+    StyleNames DesignPage::styleNamesInTreeOrder() const
     {
         StyleNames names{};
-        for (const TreeEntry& entry : m_entries)
+        for (const TreeEntry& entry : m_treeEntries)
         {
             if (entry.elementPage)
                 names.push_back({ .token = entry.name, .displayName = entry.name });
@@ -524,16 +524,16 @@ namespace Themes_App
 
     const DesignPage::TreeEntry* DesignPage::currentTreeEntry() const
     {
-        const auto found = std::ranges::find(m_entries, m_tree.currentItem(), &TreeEntry::row);
-        return found == m_entries.end() ? nullptr : &*found;
+        const auto found = std::ranges::find(m_treeEntries, m_tree.currentItem(), &TreeEntry::row);
+        return found == m_treeEntries.end() ? nullptr : &*found;
     }
 
-    const DesignPage::TreeEntry* DesignPage::entryAt(const Control* control) const
+    const DesignPage::TreeEntry* DesignPage::findTreeEntryForControl(const Control* control) const
     {
-        auto entry = m_entries.end();
+        auto entry = m_treeEntries.end();
         const auto* row = m_tree.findAncestor(control, [&](const Control& part) {
-            entry = std::ranges::find(m_entries, &part, &TreeEntry::row);
-            return entry != m_entries.end();
+            entry = std::ranges::find(m_treeEntries, &part, &TreeEntry::row);
+            return entry != m_treeEntries.end();
         });
         return row ? &*entry : nullptr;
     }
@@ -593,7 +593,8 @@ namespace Themes_App
     {
         const std::wstring before = std::exchange(m_styleToRename, {});
         const std::wstring after = std::exchange(m_pendingStyleName, {});
-        if (isRequired(before) || !m_theme->styles.find(before) || m_theme->styles.find(after))
+        if (isRequiredElement(before) || !m_theme->styles.find(before)
+            || m_theme->styles.find(after))
         {
             return;
         }
@@ -616,14 +617,14 @@ namespace Themes_App
     void DesignPage::queueStyleDeletion(const std::wstring_view name)
     {
         m_styleToDelete = name;
-        m_deleteTimer.post();
+        m_styleDeletionTimer.post();
     }
 
     void DesignPage::deletePendingStyle()
     {
         const std::wstring name = std::exchange(m_styleToDelete, {});
         const ControlStyle* deleted = m_theme->styles.find(name);
-        if (!deleted || isRequired(name))
+        if (!deleted || isRequiredElement(name))
         {
             return;
         }
@@ -645,15 +646,15 @@ namespace Themes_App
 
     void DesignPage::checkStyleDrop(CanDropItemsEvent& event) const
     {
-        const TreeEntry* source = entryAt(event.items.front());
-        const TreeEntry* target = entryAt(&event.target);
+        const TreeEntry* source = findTreeEntryForControl(event.items.front());
+        const TreeEntry* target = findTreeEntryForControl(&event.target);
         event.allowed = source && target && acceptsStyleDrop(source->name, *target, event.zone);
     }
 
     void DesignPage::queueStyleDrop(const ItemsDropEvent& event)
     {
-        const TreeEntry* source = entryAt(event.items.front());
-        const TreeEntry* target = entryAt(&event.target);
+        const TreeEntry* source = findTreeEntryForControl(event.items.front());
+        const TreeEntry* target = findTreeEntryForControl(&event.target);
         if (source && target)
         {
             m_styleToMove = source->name;
@@ -705,8 +706,8 @@ namespace Themes_App
     {
         const std::wstring name = std::exchange(m_styleToMove, {});
         const std::wstring anchor = std::exchange(m_dropTargetAnchor, {});
-        const auto target = std::ranges::find(m_entries, anchor, &TreeEntry::anchor);
-        if (target == m_entries.end() || !acceptsStyleDrop(name, *target, m_pendingDropZone))
+        const auto target = std::ranges::find(m_treeEntries, anchor, &TreeEntry::anchor);
+        if (target == m_treeEntries.end() || !acceptsStyleDrop(name, *target, m_pendingDropZone))
         {
             return;
         }

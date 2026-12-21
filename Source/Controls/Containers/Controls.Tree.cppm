@@ -47,7 +47,7 @@ namespace ClaFi::Controls
         void adjustTextRect(AdjustTextRectEvent&) const override;
     private:
         TreeView& m_tree;
-        std::size_t m_level;
+        std::size_t m_depth;
     };
 
     // A line between two groups of rows, standing in as far as the rows of its level do.
@@ -66,7 +66,7 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatInset indentedPadding() const;
     private:
         static constexpr float k_verticalPadding{ 4.0f };
-        std::size_t m_level;
+        std::size_t m_depth;
     };
 
     // The header of a tree's node, a row of the tree measured the way its items are.
@@ -125,7 +125,7 @@ namespace ClaFi::Controls
         void layOutHeader(const ControlMetrics& buttonMetrics);
     private:
         TreeView& m_tree;
-        std::size_t m_level;
+        std::size_t m_depth;
         StackPanel& m_rows;
     };
 
@@ -178,26 +178,26 @@ namespace ClaFi::Controls
         void writeDefaultDropHint(Text&, const Control& source, const Control& target,
             DropZone) const override;
         [[nodiscard]] const Control& dropParentRow(const Control& target, DropZone) const;
-        [[nodiscard]] std::size_t rowLevel(const Control& row) const;
-        [[nodiscard]] std::wstring rowName(const Control& row) const;
+        [[nodiscard]] std::size_t rowDepth(const Control& row) const;
+        [[nodiscard]] std::wstring rowLabelForDropHint(const Control& row) const;
         // Builds a node into the rows given and keeps it on the list every bulk operation walks.
         template<typename NodesContainer, typename... Args>
         TreeNode& createNode(NodesContainer&, std::size_t level, Args&&...);
-        void connectActions();
+        void connectExpansionActions();
         // Whether the control stands in this tree, in the rows of a node that does, or is the
         // header of such a node.
         [[nodiscard]] bool isRow(const Control&) const;
         // The current row, kept by this tree or by the container above it; null while elsewhere.
         [[nodiscard]] Control* currentRow();
-        [[nodiscard]] bool hasNode(bool expanded) const;
+        [[nodiscard]] bool hasNodeWithExpansionState(bool expanded) const;
         // Brings the current row back after the nodes have moved.
-        void showCurrentRow();
+        void scrollCurrentRowIntoView();
     private:
         static constexpr std::wstring_view k_lineHeightSample = L"0";
 
         Nodes m_nodes{}; // every node of the tree, each after the one holding it
-        std::optional<float> m_rowTextHeight{}; // set while the width is given from outside
-        StdActions::ExpansionActions m_expansion;
+        std::optional<float> m_defaultRowTextHeight{}; // set while the width is given from outside
+        StdActions::ExpansionActions m_expansionActions;
     };
 
 
@@ -220,7 +220,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         m_tree{ tree },
-        m_level{ level }
+        m_depth{ level }
     {
     }
 
@@ -234,7 +234,7 @@ namespace ClaFi::Controls
             Padding{ TreeRows::Inset, k_verticalPadding },
             std::forward<Args>(args)...
         },
-        m_level{ level }
+        m_depth{ level }
     {
     }
 
@@ -267,7 +267,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         m_tree{ tree },
-        m_level{ level },
+        m_depth{ level },
         m_rows{ createBody<StackPanel>(
             Orientation::Vertical,
             READ_PROPERTY(ItemDragMode, ItemDragMode::None) // drags on child rows
@@ -284,31 +284,31 @@ namespace ClaFi::Controls
     template<typename... Args>
     TreeItem& TreeNode::addItem(Args&&... args)
     {
-        return m_rows.add<TreeItem>(m_tree, m_level + 1, std::forward<Args>(args)...);
+        return m_rows.add<TreeItem>(m_tree, m_depth + 1, std::forward<Args>(args)...);
     }
 
     template<std::derived_from<TreeItem> Row, typename... Args>
     Row& TreeNode::addItem(std::type_identity<Row>, Args&&... args)
     {
-        return m_rows.add<Row>(m_tree, m_level + 1, std::forward<Args>(args)...);
+        return m_rows.add<Row>(m_tree, m_depth + 1, std::forward<Args>(args)...);
     }
 
     template<typename... Args>
     TreeNode& TreeNode::addNode(Args&&... args)
     {
-        return m_tree.createNode(m_rows, m_level + 1, std::forward<Args>(args)...);
+        return m_tree.createNode(m_rows, m_depth + 1, std::forward<Args>(args)...);
     }
 
     template<std::derived_from<TreeNodeHeader> Header, typename... Args>
     TreeNode& TreeNode::addNode(const std::type_identity<Header> header, Args&&... args)
     {
-        return m_tree.createNode(m_rows, m_level + 1, header, std::forward<Args>(args)...);
+        return m_tree.createNode(m_rows, m_depth + 1, header, std::forward<Args>(args)...);
     }
 
     template<typename... Args>
     TreeDivider& TreeNode::addDivider(Args&&... args)
     {
-        return m_rows.add<TreeDivider>(m_level + 1, std::forward<Args>(args)...);
+        return m_rows.add<TreeDivider>(m_depth + 1, std::forward<Args>(args)...);
     }
 
     // Tree
@@ -323,7 +323,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
-        connectActions();
+        connectExpansionActions();
     }
 
     template<typename... Args>

@@ -129,14 +129,14 @@ namespace SeeDocs_App::Ui
         m_browser{ browser },
         m_dialogOwner{ browser.appButton() }
     {
-        m_startTimer.onTick([this](TimerEvent&) {
+        m_startupFolderTimer.onTick([this](TimerEvent&) {
             openFolder(std::exchange(m_pendingStartupFolder, {}));
         });
-        m_closeTimer.onTick([this](TimerEvent&) {
+        m_closeProjectTimer.onTick([this](TimerEvent&) {
             if (OpenProject* closing = std::exchange(m_projectToClose, nullptr))
                 closeProject(*closing);
         });
-        m_openTimer.onTick([this](TimerEvent&) {
+        m_openProjectTimer.onTick([this](TimerEvent&) {
             const std::optional<std::filesystem::path> folder =
                 std::exchange(m_pendingOpenFolder, std::nullopt);
             if (!folder)
@@ -152,32 +152,32 @@ namespace SeeDocs_App::Ui
                 openProject(std::move(*made), ProjectOpenAction::OptionsInNewTab);
         });
         // The window title names the project the tab shown stands in.
-        m_projectShown = m_browser.onProjectShown([this](ProjectShownEvent& event) {
+        m_projectShownConnection = m_browser.onProjectShown([this](ProjectShownEvent& event) {
             m_currentProject = event.project;
             updateWindowTitle();
         });
-        m_closeAsked = m_browser.onCloseProject([this](CloseProjectEvent& event) {
+        m_closeProjectConnection = m_browser.onCloseProject([this](CloseProjectEvent& event) {
             scheduleProjectClose(event.project);
         });
-        m_newAsked = m_browser.onNewProject([this](NewProjectEvent& event) {
+        m_newProjectConnection = m_browser.onNewProject([this](NewProjectEvent& event) {
             showNewProjectDialog({}, event.stamp);
         });
-        m_openAsked = m_browser.onOpenFolder([this](OpenFolderEvent& event) {
+        m_openFolderConnection = m_browser.onOpenFolder([this](OpenFolderEvent& event) {
             scheduleProjectOpen(event.folder, event.openAction);
         });
-        m_orderAsked = m_browser.onOrderProjects([this](OrderProjectsEvent& event) {
+        m_orderProjectsConnection = m_browser.onOrderProjects([this](OrderProjectsEvent& event) {
             orderProjects(event.projects);
         });
-        m_rescanAsked = m_browser.onRescanProject([this](RescanProjectEvent& event) {
+        m_rescanProjectConnection = m_browser.onRescanProject([this](RescanProjectEvent& event) {
             rescanProject(event.project);
         });
-        m_surfaceEdited = m_browser.onSurfaceEdited([this](SurfaceEditedEvent& event) {
+        m_surfaceEditedConnection = m_browser.onSurfaceEdited([this](SurfaceEditedEvent& event) {
             queueDatabaseWrite(event.project);
         });
-        m_sidebarEdited = m_browser.onSidebarEdited([this](SidebarEditedEvent& event) {
+        m_sidebarEditedConnection = m_browser.onSidebarEdited([this](SidebarEditedEvent& event) {
             setSidebar(event.project, std::move(event.items), event.renamedItem);
         });
-        m_writeFailed = m_writer.onWriteFailed([this](WriteFailedEvent& event) {
+        m_writeFailedConnection = m_fileWriter.onWriteFailed([this](WriteFailedEvent& event) {
             reportDatabaseWriteFailure(event.failure);
         });
     }
@@ -220,7 +220,7 @@ namespace SeeDocs_App::Ui
             if (!project)
             {
                 m_pendingStartupFolder = folder;
-                m_startTimer.post();
+                m_startupFolderTimer.post();
             }
             else if (!findOpenProjectByFolder(project->folder))
             {
@@ -498,7 +498,7 @@ namespace SeeDocs_App::Ui
     void Workspace::scheduleProjectClose(OpenProject& open)
     {
         m_projectToClose = &open;
-        m_closeTimer.post();
+        m_closeProjectTimer.post();
     }
 
     Dom::Dt::Section Workspace::createConfigSchema()
@@ -517,7 +517,7 @@ namespace SeeDocs_App::Ui
     void Workspace::openProject(Project project, const ProjectOpenAction openAction)
     {
         ScopedWaitCursor wait{};
-        m_writer.waitUntilIdle();
+        m_fileWriter.waitUntilIdle();
         std::optional<Surface> surface = readDatabase(project.databasePath());
         if (surface && (surface->mode() != project.mode || surface->hintRules() != project.hints))
             surface.reset();
@@ -570,7 +570,7 @@ namespace SeeDocs_App::Ui
     {
         m_pendingOpenFolder = folder;
         m_pendingOpenAction = openAction;
-        m_openTimer.post();
+        m_openProjectTimer.post();
     }
 
     bool Workspace::confirmProjectCreation(const std::filesystem::path& folder)
@@ -647,18 +647,18 @@ namespace SeeDocs_App::Ui
     Surface Workspace::scan(const Project& project)
     {
         const std::wstring build = programStamp();
-        m_writer.waitUntilIdle();
+        m_fileWriter.waitUntilIdle();
         ScanCache cache = build.empty()
             ? ScanCache{}
             : readScanCache(project.scanCachePath(), build);
         const DatabasePtr database = std::make_shared<const Database>(
             scanSources(project.sourceFolders(), project.mode, project.hints, cache));
         Surface surface = database->surface();
-        writeDatabaseLater(m_writer, project, database);
+        writeDatabaseLater(m_fileWriter, project, database);
         if (!build.empty())
         {
             cache.build = build;
-            writeCacheLater(m_writer, project, std::move(cache));
+            writeCacheLater(m_fileWriter, project, std::move(cache));
         }
         return surface;
     }
@@ -666,7 +666,8 @@ namespace SeeDocs_App::Ui
     void Workspace::queueDatabaseWrite(OpenProject& open)
     {
         open.unwritten.withdraw();
-        writeDatabaseLater(m_writer, open.project, std::make_shared<const Database>(open.surface));
+        writeDatabaseLater(m_fileWriter, open.project,
+            std::make_shared<const Database>(open.surface));
     }
 
     // A cache that could not be written costs the next scan its speed, and says nothing.

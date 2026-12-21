@@ -149,25 +149,25 @@ namespace SeeDocs_App::Ui
         // Every project's styles, kept past a close: a text over them can outlive its page.
         StyleSheets m_retainedStyleSheets{};
         Projects m_projects{};
-        FileWriter m_writer{};   // every database and scan cache the projects write
+        FileWriter m_fileWriter{};   // every database and scan cache the projects write
         const OpenProject* m_currentProject{ nullptr };   // the active tab's project
         OpenProject* m_projectToClose{ nullptr };
         std::optional<std::filesystem::path> m_pendingOpenFolder{};
         ProjectOpenAction m_pendingOpenAction{ ProjectOpenAction::HomeInNewTab };
         // Wait for the window to open before offering to create a project in this folder.
         std::filesystem::path m_pendingStartupFolder{};
-        UiTimer m_startTimer{};
-        UiTimer m_closeTimer{};
-        UiTimer m_openTimer{};
-        ScopedEventConnection m_projectShown{};
-        ScopedEventConnection m_closeAsked{};
-        ScopedEventConnection m_newAsked{};
-        ScopedEventConnection m_openAsked{};
-        ScopedEventConnection m_orderAsked{};
-        ScopedEventConnection m_rescanAsked{};
-        ScopedEventConnection m_surfaceEdited{};
-        ScopedEventConnection m_sidebarEdited{};
-        ScopedEventConnection m_writeFailed{};
+        UiTimer m_startupFolderTimer{};
+        UiTimer m_closeProjectTimer{};
+        UiTimer m_openProjectTimer{};
+        ScopedEventConnection m_projectShownConnection{};
+        ScopedEventConnection m_closeProjectConnection{};
+        ScopedEventConnection m_newProjectConnection{};
+        ScopedEventConnection m_openFolderConnection{};
+        ScopedEventConnection m_orderProjectsConnection{};
+        ScopedEventConnection m_rescanProjectConnection{};
+        ScopedEventConnection m_surfaceEditedConnection{};
+        ScopedEventConnection m_sidebarEditedConnection{};
+        ScopedEventConnection m_writeFailedConnection{};
         // A project the new project dialog made, opened once the dialog is down.
         std::optional<Project> m_pendingCreatedProject{};
         UiTimer m_openCreatedProjectTimer{};

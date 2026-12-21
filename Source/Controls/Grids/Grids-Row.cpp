@@ -21,7 +21,7 @@ namespace ClaFi::Controls::Grids
         });
         if (pastFirstColumn)
             return {};
-        return { TreeRows::textLead(scaler(), treeLevel()), 0.0f };
+        return { TreeRows::scaledTextOffset(scaler(), treeLevel()), 0.0f };
     }
 
     void Row::paintSurface(PaintEvent& event)

@@ -29,14 +29,14 @@ namespace ClaFi::Controls
         constexpr float MarkSize = 12.0f;
         constexpr float MarkPadding = 3.0f;
         constexpr float Gap = 4.0f;
-        constexpr float Step = MarkSize + MarkPadding * 2.0f;
+        constexpr float IndentStep = MarkSize + MarkPadding * 2.0f;
 
         [[nodiscard]] constexpr float indent(std::size_t level)
         {
-            return static_cast<float>(level) * Step;
+            return static_cast<float>(level) * IndentStep;
         }
 
-        [[nodiscard]] float textLead(const Scaler&, std::size_t level);
+        [[nodiscard]] float scaledTextOffset(const Scaler&, std::size_t level);
     }
 
     // What an expander draws of itself: a section its style, the other looks nothing - a

@@ -29,7 +29,7 @@ namespace ClaFi::Controls
         });
     }
 
-    float TreeRows::textLead(const Scaler& scaler, const std::size_t level)
+    float TreeRows::scaledTextOffset(const Scaler& scaler, const std::size_t level)
     {
         // Each part rounds to pixels separately when the header lays out its button.
         return scaler.scale(indent(level)) + scaler.scale(MarkSize)
