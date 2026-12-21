@@ -89,13 +89,13 @@ namespace ClaFi::Tools::WhatsClip
         [[nodiscard]] static const StyleSheet& styles();
 
         // The clipboard's answer for one format, into this page.
-        void show(Transfer::Offer&, const Transfer::Format&);
+        void showClipboardFormat(Transfer::Offer&, const Transfer::Format&);
         // What is selected, as the bytes it covers - none on a page that shows no bytes.
         [[nodiscard]] virtual std::optional<ByteSelection> byteSelection() const;
         // Selects what covers those bytes, and brings it into view.
         virtual void setByteSelection(const ByteSelection&) {}
     protected:
-        // What this page makes of the format - see show, which sends the view home after it.
+        // Read the format before showClipboardFormat resets the scroll position.
         virtual void showContent(Transfer::Offer&, const Transfer::Format&) = 0;
         // What the page is showing, or why it is showing nothing.
         void setStatusText(Text&&);
@@ -198,8 +198,8 @@ namespace ClaFi::Tools::WhatsClip
         // The rest of showText, once the name is settled.
         void setTextAndResetCaret(Text&&);
         // What the pick says: Auto has the box ask, a language is stated to it.
-        void languageSelectionChanged();
-        void handleLanguageDetection(DetectLanguageEvent&);
+        void applyLanguageSelection();
+        void detectPreviewLanguage(DetectLanguageEvent&);
         // What the check shows: whether the box breaks its lines.
         // The check was clicked. The box shapes its lines again, and the bars are re-ranged.
         void toggleWordWrap();
@@ -214,7 +214,7 @@ namespace ClaFi::Tools::WhatsClip
     private:
         // The name of the format whose bytes the text is - empty for a standard format, which
         // carries none, and for a text decoded from the bytes rather than read as them.
-        std::wstring m_formatName{};
+        std::wstring m_customFormatName{};
         EncodingPicker& m_encodingPicker;
         LanguagePicker& m_languagePicker;
         void (*m_resolveClipboardCodePages)(Transfer::Offer&) { nullptr };
@@ -229,7 +229,7 @@ namespace ClaFi::Tools::WhatsClip
     // Only text pages use the decoding and highlighting options.
     export struct Representation
     {
-        std::wstring_view name;
+        std::wstring_view tabCaption;
         RepresentationPage& (*createPage)(PageControl&, const TextPageOptions& textOptions);
     };
 

@@ -758,7 +758,7 @@ alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
 <p>Import <code>ClaFi.Core.Syntax.Completion</code> to locate the call at the caret.
-<code>Syntax::completionCall</code> returns a <code>CompletionCall</code> for the innermost
+<code>Syntax::enclosingCallAt</code> returns a <code>CompletionCall</code> for the innermost
 call. Its <code>openingLineIndex</code> identifies the line containing the opening bracket.
 <code>openingBracketOffset</code> is relative to that line. <code>argumentIndex</code> identifies
 the argument at the caret. All three positions start at zero.</p>
@@ -769,8 +769,8 @@ the parameter name ranges in call order. Check that the argument index is in ran
 highlighting a name.</p>
 
 <p>For title block completion, set <code>Syntax::TitleKey::allowsMultipleValues</code> to
-accept comma-separated values. <code>Syntax::completionTitlePlace</code> returns a
-<code>TitlePlace</code> whose <code>excludedNames</code> lists keys on other lines or values
+accept comma-separated values. <code>Syntax::titleCompletionContextAt</code> returns a
+<code>TitleCompletionContext</code> whose <code>excludedNames</code> lists keys on other lines or values
 in other items on the current line. These views refer to the source text.</p>
 
 <p>For Pascal, call <code>Syntax::pascalSignatureGroups(signature, &amp;openingBracketOffset)</code> on a

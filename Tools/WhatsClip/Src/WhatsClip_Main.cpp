@@ -353,7 +353,7 @@ namespace ClaFi::Tools::WhatsClip
         // them where there is no reading to show. Set once, by the constructor.
         Divider* m_previewDivider{ nullptr };
         // Shared by all format views. Each view reads and writes this choice.
-        std::wstring_view m_preferredRepresentation{};
+        std::wstring_view m_preferredRepresentationCaption{};
         // **Scoped**, because the page control outlives this class. A handler left connected to
         // a live control after the object it captured is gone is called with a dangling this.
         ScopedEventConnection m_pageChangeConnection;
@@ -525,7 +525,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         FormatView& view = m_clipboardTabs.pageControl().add<FormatView>();
         // **Before the representations**, which is what opens one of them.
-        view.bindPreferredRepresentation(m_preferredRepresentation);
+        view.bindPreferredRepresentation(m_preferredRepresentationCaption);
         view.setRepresentations(representationsOf(format), m_textOptions);
         ClipboardTab& tab = addClipboardTab(view, displayName(format));
         // The reader copies this name alone; the caption may also carry the synthesized note.
@@ -685,12 +685,12 @@ namespace ClaFi::Tools::WhatsClip
 
         if (preview)
         {
-            preview->page->show(*offer, preview->source->readFormat);
+            preview->page->showClipboardFormat(*offer, preview->source->readFormat);
             preview->loadedForCurrentOffer = true;
             return;
         }
 
-        entry->view->show(*offer, entry->format);
+        entry->view->showClipboardFormat(*offer, entry->format);
         entry->loadedForCurrentOffer = true;
     }
 

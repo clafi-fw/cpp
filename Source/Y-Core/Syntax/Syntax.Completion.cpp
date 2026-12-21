@@ -122,10 +122,10 @@ namespace ClaFi::Syntax
         // follow - a call, an indexed property's element - and anything else only with none,
         // since what indexing it answers is stated nowhere.
         [[nodiscard]] std::wstring_view typeOfLink(const CompletionEntry& entry,
-            const bool bracketed)
+            const bool calledOrIndexed)
         {
             const bool answersType = entry.isRoutine() || entry.kind == CompletionKind::Property;
-            if (bracketed && !answersType)
+            if (calledOrIndexed && !answersType)
                 return {};
             return entry.type;
         }
@@ -198,7 +198,7 @@ namespace ClaFi::Syntax
                     if (!opener)
                         return {};
                     nameEnd = beforeBlanks(line, *opener);
-                    link.bracketed = true;
+                    link.calledOrIndexed = true;
                 }
                 const std::size_t start = identifierStart(line, nameEnd, language);
                 if (start == nameEnd)
@@ -235,14 +235,15 @@ namespace ClaFi::Syntax
             const Declaration* declared =
                 declarationNamed(language, declarations, root.name, caret);
             if (declared)
-                return classNamed(language, entries, typeOfLink(declared->entry, root.bracketed));
+                return classNamed(language, entries,
+                    typeOfLink(declared->entry, root.calledOrIndexed));
             for (const CompletionEntry& entry : entries)
             {
                 if (!completionNamesEqual(language, entry.name, root.name))
                     continue;
                 if (entry.kind == CompletionKind::Class)
                     return &entry;
-                return classNamed(language, entries, typeOfLink(entry, root.bracketed));
+                return classNamed(language, entries, typeOfLink(entry, root.calledOrIndexed));
             }
             return nullptr;
         }
@@ -325,26 +326,26 @@ namespace ClaFi::Syntax
         return enumValue<CompletionKind>(k_kindNames, word, equalFolded);
     }
 
-    std::wstring_view CompletionPlace::typed(const std::wstring_view line) const
+    std::wstring_view CompletionContext::typedPrefix(const std::wstring_view line) const
     {
         return line.substr(wordStart, caret - wordStart);
     }
 
-    CompletionPlace completionPlace(const Language& language, const std::wstring_view line,
+    CompletionContext completionContextAt(const Language& language, const std::wstring_view line,
         std::size_t caret)
     {
         caret = std::min(caret, line.size());
         const std::size_t start = identifierStart(line, caret, language);
-        CompletionPlace place = {
+        CompletionContext place = {
             .wordStart = start,
             .caret = caret,
         };
         const std::optional<std::size_t> dot = memberDotBefore(line, start);
-        place.member = dot && memberSubjectBefore(line, *dot, language);
+        place.isMemberAccess = dot && memberSubjectBefore(line, *dot, language);
         return place;
     }
 
-    bool completionMatches(const Language& language, const std::wstring_view name,
+    bool matchesCompletionPrefix(const Language& language, const std::wstring_view name,
         const std::wstring_view typed)
     {
         return language.ignoreCase ? startsWithFolded(name, typed) : name.starts_with(typed);
@@ -369,9 +370,9 @@ namespace ClaFi::Syntax
     }
 
     CompletionSubject completionSubject(const Language& language, const std::wstring_view line,
-        const Tokens& lineTokens, const CompletionPlace& place)
+        const Tokens& lineTokens, const CompletionContext& place)
     {
-        if (!place.member)
+        if (!place.isMemberAccess)
             return {};
         const std::optional<std::size_t> dot = memberDotBefore(line, place.wordStart);
         if (!dot)
@@ -395,7 +396,7 @@ namespace ClaFi::Syntax
             const CompletionEntry* member =
                 memberNamed(language, lineageOf(language, entries, *current), link.name);
             current = member
-                ? classNamed(language, entries, typeOfLink(*member, link.bracketed))
+                ? classNamed(language, entries, typeOfLink(*member, link.calledOrIndexed))
                 : nullptr;
         }
         if (!current)
@@ -403,7 +404,7 @@ namespace ClaFi::Syntax
         return lineageOf(language, entries, *current);
     }
 
-    std::optional<CompletionCall> completionCall(const Language& language,
+    std::optional<CompletionCall> enclosingCallAt(const Language& language,
         const SourceLines& lines, const std::size_t line, const std::size_t caret)
     {
         if (line >= lines.count())
@@ -473,7 +474,7 @@ namespace ClaFi::Syntax
         }
     }
 
-    const CompletionEntry* completionCallee(const Language& language,
+    const CompletionEntry* resolveCallee(const Language& language,
         const CompletionEntries& entries, const Declarations& declarations,
         const CompletionSubject& callee, const std::size_t caret)
     {
@@ -545,12 +546,12 @@ namespace ClaFi::Syntax
         return entries;
     }
 
-    std::wstring_view TitlePlace::typed(const std::wstring_view line) const
+    std::wstring_view TitleCompletionContext::typedPrefix(const std::wstring_view line) const
     {
         return line.substr(wordStart, caret - wordStart);
     }
 
-    std::optional<TitlePlace> completionTitlePlace(const Language& language,
+    std::optional<TitleCompletionContext> titleCompletionContextAt(const Language& language,
         const TitleBlock& block, const SourceLines& lines, const std::size_t line,
         std::size_t caret)
     {
@@ -589,7 +590,7 @@ namespace ClaFi::Syntax
         }
         if (writingKey)
         {
-            return TitlePlace{
+            return TitleCompletionContext{
                 .wordStart = std::min(entry->key.start, caret),
                 .caret = caret,
                 .excludedNames = std::move(excludedNames),
@@ -628,7 +629,7 @@ namespace ClaFi::Syntax
                 itemStart = itemEnd + 1;
             }
         }
-        return TitlePlace{
+        return TitleCompletionContext{
             .wordStart = pastTitleBlanks(text, valueStart, caret),
             .caret = caret,
             .key = key,

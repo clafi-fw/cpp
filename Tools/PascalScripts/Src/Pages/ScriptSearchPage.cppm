@@ -44,9 +44,9 @@ namespace PascalScripts_App
     protected:
         [[nodiscard]] bool contentReady() const override { return m_searchFinished; }
     private:
-        struct FolderMatches
+        struct FolderMatchSummary
         {
-            std::wstring pagePath;
+            std::wstring historyPagePath;
             std::size_t matchCount{};
         };
         struct ScriptFile
@@ -54,11 +54,11 @@ namespace PascalScripts_App
             Documents::DocumentsFolder* folder;
             std::filesystem::path path;
             std::wstring relativePath;
-            std::wstring contents{};
+            std::wstring matchedScriptText{};
             std::size_t matchCount{};
         };
 
-        struct Match
+        struct MatchLocation
         {
             std::size_t fileIndex;
             TextRange range;
@@ -69,19 +69,20 @@ namespace PascalScripts_App
     private:
         void searchNextBatch();
         void searchFile(std::size_t fileIndex);
-        void collectMatches(std::size_t fileIndex, std::wstring_view source, bool inRelativePath);
-        void showMatchAt(std::size_t matchIndex);
-        void buildMatchPage(std::size_t first, std::size_t end);
+        void appendSourceMatches(std::size_t fileIndex, std::wstring_view source,
+            bool inRelativePath);
+        void selectMatchByIndex(std::size_t matchIndex);
+        void rebuildResultsPage(std::size_t first, std::size_t end);
         void openMatch(std::size_t index, KeyModifiers);
     private:
         static constexpr std::size_t k_matchesPerPage = 100;
         std::wstring m_query{};
         Searcher m_searcher{};
-        std::vector<TextRange> m_matchRanges{};
+        std::vector<TextRange> m_sourceMatchRanges{};
         std::vector<ScriptFile> m_files{};
-        std::unordered_map<const Documents::DocumentsFolder*, FolderMatches> m_folderMatches{};
+        std::unordered_map<const Documents::DocumentsFolder*, FolderMatchSummary> m_folderMatches{};
         std::size_t m_nextFileIndex{};
-        std::vector<Match> m_matches{};
+        std::vector<MatchLocation> m_matches{};
         std::size_t m_currentMatchIndex{};
         bool m_searchFinished{};
         std::optional<std::size_t> m_firstMatchIndexOnPage{};
@@ -91,8 +92,8 @@ namespace PascalScripts_App
         ScrollBox& m_resultsScrollBox{ createBody<ScrollBox>(ScrollBars::Vertical) };
         StackPanel& m_resultsPanel{ m_resultsScrollBox.createBody<StackPanel>(
             Orientation::Vertical, Padding{ 12.0f }, NavigationReach::Yes) };
-        std::vector<Grids::Row*> m_matchRows{};
-        std::function<void()> m_selectionChanged{};
+        std::vector<Grids::Row*> m_pageMatchRows{};
+        std::function<void()> m_onMatchSelectionChange{};
         UiTimer m_searchTimer{};
     };
 
@@ -105,16 +106,16 @@ namespace PascalScripts_App
         m_previousPageButton.hide();
         m_nextPageButton.hide();
         m_previousPageButton.onClick([this](ClickEvent&) {
-            showMatchAt(*m_firstMatchIndexOnPage - 1);
+            selectMatchByIndex(*m_firstMatchIndexOnPage - 1);
         });
         m_nextPageButton.onClick([this](ClickEvent&) {
-            showMatchAt(*m_firstMatchIndexOnPage + k_matchesPerPage);
+            selectMatchByIndex(*m_firstMatchIndexOnPage + k_matchesPerPage);
         });
         onShowAnchor([this](Browser::ShowAnchorEvent& event) {
             if (event.position && *event.position >= 0.0f
                 && *event.position < static_cast<float>(k_maxSize))
             {
-                showMatchAt(static_cast<std::size_t>(*event.position));
+                selectMatchByIndex(static_cast<std::size_t>(*event.position));
             }
         });
     }

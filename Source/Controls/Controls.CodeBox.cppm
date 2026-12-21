@@ -206,7 +206,8 @@ namespace ClaFi::Controls
         // Lists what the caret's place names, or takes the list down. See Controls#completionlist
         void updateCompletion(bool opening);
         // The place the caret names on a line of the title block, where it names one.
-        [[nodiscard]] std::optional<Syntax::TitlePlace> titlePlace(const CaretLine&) const;
+        [[nodiscard]] std::optional<Syntax::TitleCompletionContext> titleCompletionContext(
+            const CaretLine&) const;
         // Shows the rows the place takes under the name being written, or takes the list down.
         void showFilteredCompletions(CompletionScope, const Syntax::CompletionClasses& owners,
             const Syntax::CompletionNames& excludedNames, const CaretLine&, std::size_t wordStart);

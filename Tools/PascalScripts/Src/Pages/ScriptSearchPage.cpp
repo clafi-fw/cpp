@@ -190,12 +190,13 @@ namespace PascalScripts_App
     void ScriptSearchPage::search(const std::wstring_view query,
         const Documents::StorageTiles& storages, std::function<void()> selectionChanged)
     {
-        m_selectionChanged = std::move(selectionChanged);
+        m_onMatchSelectionChange = std::move(selectionChanged);
         m_query = query;
         m_searcher.setQuery(query, SearchMode::Phrase);
         for (const Documents::StorageTile& storage : storages)
         {
-            m_folderMatches[storage.folder].pagePath = Documents::pagePathOfDocument(storage.id);
+            m_folderMatches[storage.folder].historyPagePath =
+                Documents::pagePathOfDocument(storage.id);
             for (const std::filesystem::path& path : storage.folder->filesInTree())
             {
                 const std::wstring relative = path.lexically_relative(storage.folder->directory()).generic_wstring();
@@ -212,15 +213,15 @@ namespace PascalScripts_App
         {
             return;
         }
-        showMatchAt(forward ? (m_currentMatchIndex + 1) % completedMatchCount()
+        selectMatchByIndex(forward ? (m_currentMatchIndex + 1) % completedMatchCount()
             : (m_currentMatchIndex == 0 ? completedMatchCount() - 1 : m_currentMatchIndex - 1));
     }
 
     void ScriptSearchPage::focusCurrentMatch()
     {
-        if (!m_matchRows.empty())
+        if (!m_pageMatchRows.empty())
         {
-            Grids::Row& row = *m_matchRows[m_currentMatchIndex - *m_firstMatchIndexOnPage];
+            Grids::Row& row = *m_pageMatchRows[m_currentMatchIndex - *m_firstMatchIndexOnPage];
             row.reveal(m_resultsScrollBox);
             row.setFocus();
             row.scrollIntoViewOnAlign();
@@ -246,35 +247,35 @@ namespace PascalScripts_App
             }
         }
         m_searchFinished = true;
-        showMatchAt(m_currentMatchIndex);
+        selectMatchByIndex(m_currentMatchIndex);
     }
 
     void ScriptSearchPage::searchFile(const std::size_t fileIndex)
     {
         ScriptFile& file = m_files[fileIndex];
         const std::size_t firstMatch = m_matches.size();
-        collectMatches(fileIndex, file.relativePath, true);
+        appendSourceMatches(fileIndex, file.relativePath, true);
         if (std::optional<std::wstring> script = readScriptText(file.path))
         {
-            collectMatches(fileIndex, *script, false);
-            if (!m_matchRanges.empty())
+            appendSourceMatches(fileIndex, *script, false);
+            if (!m_sourceMatchRanges.empty())
             {
-                file.contents = std::move(*script);
+                file.matchedScriptText = std::move(*script);
             }
         }
         file.matchCount = m_matches.size() - firstMatch;
         m_folderMatches.at(file.folder).matchCount += file.matchCount;
     }
 
-    void ScriptSearchPage::collectMatches(const std::size_t fileIndex,
+    void ScriptSearchPage::appendSourceMatches(const std::size_t fileIndex,
         const std::wstring_view source, const bool inRelativePath)
     {
-        m_searcher.findMatches(source, m_matchRanges);
+        m_searcher.findMatches(source, m_sourceMatchRanges);
         std::wstring_view remaining = source;
         LineViews<wchar_t> line = takeLine(remaining, LineBreaks::LfOnly);
         std::size_t lineNumber = 1;
         std::size_t lineStart = 0;
-        for (const TextRange range : m_matchRanges)
+        for (const TextRange range : m_sourceMatchRanges)
         {
             while (lineStart + line.text.size() < range.start && !line.separator.empty())
             {
@@ -287,7 +288,7 @@ namespace PascalScripts_App
         }
     }
 
-    void ScriptSearchPage::showMatchAt(const std::size_t matchIndex)
+    void ScriptSearchPage::selectMatchByIndex(const std::size_t matchIndex)
     {
         m_currentMatchIndex = matchIndex;
         if (!m_searchFinished)
@@ -302,7 +303,7 @@ namespace PascalScripts_App
         if (m_firstMatchIndexOnPage != first)
         {
             m_firstMatchIndexOnPage = first;
-            buildMatchPage(first, end);
+            rebuildResultsPage(first, end);
             Text status{ BoldText{ pageData().displayTitle() }, L"   " };
             if (total > k_matchesPerPage)
             {
@@ -323,7 +324,7 @@ namespace PascalScripts_App
         }
         if (total)
         {
-            Grids::Row& row = *m_matchRows[m_currentMatchIndex - first];
+            Grids::Row& row = *m_pageMatchRows[m_currentMatchIndex - first];
             row.reveal(m_resultsScrollBox);
             Grids::Grid& grid = row.descriptor().owner();
             if (grid.descriptor().selectedRow() != &row)
@@ -338,12 +339,12 @@ namespace PascalScripts_App
             }
             row.scrollIntoViewOnAlign();
         }
-        m_selectionChanged();
+        m_onMatchSelectionChange();
     }
 
-    void ScriptSearchPage::buildMatchPage(const std::size_t first, const std::size_t end)
+    void ScriptSearchPage::rebuildResultsPage(const std::size_t first, const std::size_t end)
     {
-        m_matchRows.clear();
+        m_pageMatchRows.clear();
         m_resultsPanel.clearControls();
         if (first == end)
         {
@@ -368,7 +369,7 @@ namespace PascalScripts_App
         Grids::RowExpander* fileBranch{};
         for (std::size_t i = first; i < end; ++i)
         {
-            const Match& match = m_matches[i];
+            const MatchLocation& match = m_matches[i];
             const ScriptFile& file = m_files[match.fileIndex];
             if (lastFile != &file)
             {
@@ -376,11 +377,11 @@ namespace PascalScripts_App
                 path = browser.documentPath(*file.folder, file.relativePath);
                 if (!lastFile || lastFile->folder != file.folder)
                 {
-                    const FolderMatches& group = m_folderMatches.at(file.folder);
+                    const FolderMatchSummary& group = m_folderMatches.at(file.folder);
                     folderBranch = &grid.addExpander(
                         matchHeader(file.folder->name(), group.matchCount));
-                    if (!group.pagePath.empty())
-                        identifyHistoryControl(folderBranch->header(), group.pagePath);
+                    if (!group.historyPagePath.empty())
+                        identifyHistoryControl(folderBranch->header(), group.historyPagePath);
                 }
                 fileBranch = &folderBranch->body().addExpander(
                     matchHeader(file.relativePath, file.matchCount));
@@ -389,7 +390,8 @@ namespace PascalScripts_App
                 lastFile = &file;
             }
 
-            const std::wstring_view source = match.lineNumber ? file.contents : file.relativePath;
+            const std::wstring_view source = match.lineNumber
+                ? file.matchedScriptText : file.relativePath;
             const std::size_t lineStart = match.range.start - (match.columnNumber - 1);
             std::wstring_view lineText = source.substr(lineStart, match.lineEndOffset - lineStart);
             if (match.lineNumber)
@@ -412,19 +414,19 @@ namespace PascalScripts_App
                 event.stopPropagation();
                 openMatch(i, event.modifiers);
             });
-            m_matchRows.push_back(&row);
+            m_pageMatchRows.push_back(&row);
         }
         grid.onSelectedCellChange([this, first](Grids::SelectedCellChangeEvent& event) {
-            const auto row = std::ranges::find(m_matchRows,
+            const auto row = std::ranges::find(m_pageMatchRows,
                 event.grid().descriptor().selectedRow());
-            if (row != m_matchRows.end())
+            if (row != m_pageMatchRows.end())
             {
                 const std::size_t index = first
-                    + static_cast<std::size_t>(row - m_matchRows.begin());
+                    + static_cast<std::size_t>(row - m_pageMatchRows.begin());
                 if (m_currentMatchIndex != index)
                 {
                     m_currentMatchIndex = index;
-                    m_selectionChanged();
+                    m_onMatchSelectionChange();
                 }
             }
         });
@@ -432,7 +434,7 @@ namespace PascalScripts_App
 
     void ScriptSearchPage::openMatch(const std::size_t index, const KeyModifiers modifiers)
     {
-        const Match& match = m_matches[index];
+        const MatchLocation& match = m_matches[index];
         const ScriptFile& file = m_files[match.fileIndex];
         Documents::DocumentsBrowserBase& browser = Documents::documentsBrowserOf(*this);
         const std::wstring path = browser.documentPath(*file.folder, file.relativePath);
@@ -443,7 +445,7 @@ namespace PascalScripts_App
                 appContext().fileLink(file.path), error));
             return;
         }
-        showMatchAt(index);
+        selectMatchByIndex(index);
         const Url url{ path, match.lineNumber ? std::format(L"{}:{}", match.range.start, m_query)
             : std::wstring{} };
         browser.openUrl(url, modifiers.alt

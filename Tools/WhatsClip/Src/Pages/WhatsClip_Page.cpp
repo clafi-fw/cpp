@@ -209,7 +209,8 @@ namespace ClaFi::Tools::WhatsClip
     // through here, so one written later is carried by this rather than having to remember it.
     // **The wait shape is set here**, not left to the align pass: the read is a transfer out of
     // another process, and the caret's reading shapes the whole document before this returns.
-    void RepresentationPage::show(Transfer::Offer& offer, const Transfer::Format& format)
+    void RepresentationPage::showClipboardFormat(Transfer::Offer& offer,
+        const Transfer::Format& format)
     {
         const ScopedWaitCursor waitCursor{};
         showContent(offer, format);
@@ -298,7 +299,7 @@ namespace ClaFi::Tools::WhatsClip
             VerticalTextAnchor::Center,
             Elements::Button,
             makeOnEvent<ComboBox::SelectionChangeEvent>(this,
-                &TextPageBase::languageSelectionChanged)
+                &TextPageBase::applyLanguageSelection)
         ) },
         m_resolveClipboardCodePages{ textOptions.resolveClipboardCodePages }
     {
@@ -318,7 +319,7 @@ namespace ClaFi::Tools::WhatsClip
         m_encodingPicker.hide();
         // The connections need no scope: the box and the picks are this page's own and go when
         // it does.
-        body().connectEvent(this, &TextPageBase::handleLanguageDetection);
+        body().connectEvent(this, &TextPageBase::detectPreviewLanguage);
         // Auto from the start. Safe before there is a form: the box holds no text yet, and
         // invalidate is a no-op until it stands in one.
         body().setDetectLanguage(DetectLanguage::Yes);
@@ -330,13 +331,13 @@ namespace ClaFi::Tools::WhatsClip
     void TextPageBase::showText(Text&& value, const Transfer::Format& format)
     {
         // Kept for the box's question, which comes when its layout takes the text and not now.
-        m_formatName = customFormatName(format);
+        m_customFormatName = customFormatName(format);
         setTextAndResetCaret(std::move(value));
     }
 
     void TextPageBase::showText(Text&& value)
     {
-        m_formatName.clear();
+        m_customFormatName.clear();
         body().originalDecodedText.reset();
         setTextAndResetCaret(std::move(value));
     }
@@ -402,7 +403,7 @@ namespace ClaFi::Tools::WhatsClip
         body().setCaretPos(0);
     }
 
-    void TextPageBase::languageSelectionChanged()
+    void TextPageBase::applyLanguageSelection()
     {
         const std::optional<Syntax::Language> manualLanguage = m_languagePicker.manualLanguage();
         if (manualLanguage.has_value())
@@ -411,13 +412,13 @@ namespace ClaFi::Tools::WhatsClip
             body().setDetectLanguage(DetectLanguage::Yes);
     }
 
-    void TextPageBase::handleLanguageDetection(DetectLanguageEvent& event)
+    void TextPageBase::detectPreviewLanguage(DetectLanguageEvent& event)
     {
         // A detector trims the CR a CRLF line ends with, and would not trim its stand-in.
         const std::wstring_view text = body().originalDecodedText.has_value()
             ? std::wstring_view{ body().originalDecodedText.value() }
             : event.text;
-        event.language = m_languagePicker.detect(m_formatName, text);
+        event.language = m_languagePicker.detect(m_customFormatName, text);
     }
 
     void TextPageBase::toggleWordWrap()

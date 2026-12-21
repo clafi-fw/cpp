@@ -27,11 +27,12 @@ namespace ClaFi::Tools::WhatsClip
             RepresentationPage& page = representation.createPage(pageControl(), textOptions);
             // Reached by the keys; a press opens the page and leaves the focus where it was.
             Tab& tab = tabStrip().addTabFor(page,
-                Text{ representation.name },
+                Text{ representation.tabCaption },
                 Padding{ 12.0f, styleMetrics(indices().tab).padding.y },
                 MouseFocus::Keep
             );
-            m_representations.push_back(RepresentationTab{ representation.name, &tab, &page });
+            m_representationTabs.push_back(RepresentationTab{
+                representation.tabCaption, &tab, &page });
         }
 
         selectPreferredRepresentation();
@@ -39,52 +40,53 @@ namespace ClaFi::Tools::WhatsClip
 
     void FormatView::selectPreferredRepresentation()
     {
-        if (m_representations.empty())
+        if (m_representationTabs.empty())
             return;
 
-        for (const RepresentationTab& entry : m_representations)
+        for (const RepresentationTab& entry : m_representationTabs)
         {
-            if (!m_preferredRepresentation || entry.name != *m_preferredRepresentation)
+            if (!m_preferredRepresentationCaption
+                || entry.tabCaption != *m_preferredRepresentationCaption)
                 continue;
 
             entry.tab->select();
             return;
         }
 
-        m_representations.front().tab->select();
+        m_representationTabs.front().tab->select();
     }
 
-    void FormatView::show(Transfer::Offer& offer, const Transfer::Format& format)
+    void FormatView::showClipboardFormat(Transfer::Offer& offer, const Transfer::Format& format)
     {
-        m_format = format;
-        m_loadedPages.clear();
+        m_clipboardFormat = format;
+        m_pagesLoadedForOffer.clear();
 
-        RepresentationPage* page = selectedRepresentation();
+        RepresentationPage* page = selectedRepresentationPage();
         if (!page)
             return;
 
-        page->show(offer, format);
-        m_loadedPages.push_back(page);
+        page->showClipboardFormat(offer, format);
+        m_pagesLoadedForOffer.push_back(page);
     }
 
     void FormatView::loadSelectedPage(const Control* previousPage)
     {
-        if (!m_format)
+        if (!m_clipboardFormat)
             return;
 
-        RepresentationPage* page = selectedRepresentation();
+        RepresentationPage* page = selectedRepresentationPage();
         if (!page)
             return;
 
-        if (std::ranges::find(m_loadedPages, page) == m_loadedPages.end())
+        if (std::ranges::find(m_pagesLoadedForOffer, page) == m_pagesLoadedForOffer.end())
         {
-            // Another clipboard read can invalidate the offer passed to show().
+            // Another clipboard read can invalidate the offer passed to showClipboardFormat().
             Transfer::Offer* offer = formContext().clipboard().offer();
             if (!offer)
                 return;
 
-            page->show(*offer, *m_format);
-            m_loadedPages.push_back(page);
+            page->showClipboardFormat(*offer, *m_clipboardFormat);
+            m_pagesLoadedForOffer.push_back(page);
         }
 
         transferByteSelection(previousPage, *page);
@@ -96,8 +98,8 @@ namespace ClaFi::Tools::WhatsClip
     void FormatView::transferByteSelection(const Control* previousPage,
         RepresentationPage& selectedPage)
     {
-        const auto page = std::ranges::find(m_loadedPages, previousPage);
-        if (page == m_loadedPages.end())
+        const auto page = std::ranges::find(m_pagesLoadedForOffer, previousPage);
+        if (page == m_pagesLoadedForOffer.end())
             return;
         if (const std::optional<ByteSelection> selection = (*page)->byteSelection())
             selectedPage.setByteSelection(*selection);
@@ -109,21 +111,21 @@ namespace ClaFi::Tools::WhatsClip
     // being built, its first page arriving before there is a second to pick between.
     void FormatView::rememberSelectedRepresentation()
     {
-        if (!m_preferredRepresentation || m_representations.size() < 2)
+        if (!m_preferredRepresentationCaption || m_representationTabs.size() < 2)
             return;
 
-        const RepresentationPage* selectedPage = selectedRepresentation();
-        for (const RepresentationTab& entry : m_representations)
+        const RepresentationPage* selectedPage = selectedRepresentationPage();
+        for (const RepresentationTab& entry : m_representationTabs)
         {
             if (entry.page != selectedPage)
                 continue;
 
-            *m_preferredRepresentation = entry.name;
+            *m_preferredRepresentationCaption = entry.tabCaption;
             return;
         }
     }
 
-    RepresentationPage* FormatView::selectedRepresentation()
+    RepresentationPage* FormatView::selectedRepresentationPage()
     {
         return static_cast<RepresentationPage*>(currentPage());
     }

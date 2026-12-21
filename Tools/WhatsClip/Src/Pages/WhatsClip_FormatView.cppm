@@ -30,19 +30,19 @@ namespace ClaFi::Tools::WhatsClip
         // One tab per representation, in the order given, the preferred one open. Called once,
         // when the format is first seen. The lists go to the pages that pick.
         void setRepresentations(const RepresentationList&, const TextPageOptions& textOptions);
-        // The views share a representation name. Bind it before creating the tabs.
+        // The views share a preferred tab caption. Bind it before creating the tabs.
         void bindPreferredRepresentation(std::wstring_view& preferredName)
-            { m_preferredRepresentation = &preferredName; }
+            { m_preferredRepresentationCaption = &preferredName; }
         // Fall back to the first representation if the preferred one is unavailable.
         void selectPreferredRepresentation();
         // Load the selected page now and the others when the user selects them.
-        void show(Transfer::Offer&, const Transfer::Format&);
+        void showClipboardFormat(Transfer::Offer&, const Transfer::Format&);
     private:
         // A representation as this view holds it: the word on its tab, the tab, and the page it
         // opens.
         struct RepresentationTab
         {
-            std::wstring_view name;
+            std::wstring_view tabCaption;
             Tab* tab;
             RepresentationPage* page;
         };
@@ -58,15 +58,15 @@ namespace ClaFi::Tools::WhatsClip
         void rememberSelectedRepresentation();
         // Every page in this control was put there by setRepresentations, so the only thing the
         // page control can be showing is one of them.
-        [[nodiscard]] RepresentationPage* selectedRepresentation();
+        [[nodiscard]] RepresentationPage* selectedRepresentationPage();
     private:
         // Filled once, by setRepresentations.
-        RepresentationTabList m_representations{};
+        RepresentationTabList m_representationTabs{};
         // Owned by whoever owns the views, and null until it says so.
-        std::wstring_view* m_preferredRepresentation{ nullptr };
+        std::wstring_view* m_preferredRepresentationCaption{ nullptr };
         // Tab selection can change before the first offer arrives.
-        std::optional<Transfer::Format> m_format{};
-        PageList m_loadedPages{}; // Cleared on each new offer.
+        std::optional<Transfer::Format> m_clipboardFormat{};
+        PageList m_pagesLoadedForOffer{}; // Cleared on each new offer.
     };
 
 

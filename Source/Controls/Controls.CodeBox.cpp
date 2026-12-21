@@ -699,7 +699,8 @@ namespace ClaFi::Controls
 
         const CaretLine line = caretLine();
         // A title block's line lists its keys and values, typed or not. See Syntax#titleblock
-        if (const std::optional<Syntax::TitlePlace> title = titlePlace(line))
+        if (const std::optional<Syntax::TitleCompletionContext> title =
+            titleCompletionContext(line))
         {
             const Syntax::CompletionClasses owners = { title->key ? &title->key->entry : nullptr };
             showFilteredCompletions(CompletionScope::Title, owners, title->excludedNames,
@@ -713,13 +714,13 @@ namespace ClaFi::Controls
         }
 
         const Syntax::Language& language = m_lines.language();
-        const Syntax::CompletionPlace place =
-            Syntax::completionPlace(language, line.text, line.caret);
-        const std::wstring_view typed = place.typed(line.text);
+        const Syntax::CompletionContext place =
+            Syntax::completionContextAt(language, line.text, line.caret);
+        const std::wstring_view typed = place.typedPrefix(line.text);
         m_lines.tokensOf(line.index, line.text, m_tokens);
         // An explicit request or a member access allows an empty prefix. Comments and
         // strings still suppress completion.
-        const bool canShowCompletions = (explicitRequest || place.member || !typed.empty())
+        const bool canShowCompletions = (explicitRequest || place.isMemberAccess || !typed.empty())
             && !Syntax::completionBlocked(m_tokens, line.caret);
         if (!canShowCompletions)
         {
@@ -734,7 +735,7 @@ namespace ClaFi::Controls
         // After a dot, the members of the subject's classes - and no list where they are not
         // known. See Syntax#completionmemberclasses
         Syntax::CompletionClasses classes;
-        if (place.member)
+        if (place.isMemberAccess)
         {
             classes = Syntax::completionMemberClasses(language, *m_completion, m_declarations,
                 Syntax::completionSubject(language, line.text, m_tokens, place),
@@ -745,17 +746,18 @@ namespace ClaFi::Controls
                 return;
             }
         }
-        const CompletionScope scope = place.member
+        const CompletionScope scope = place.isMemberAccess
             ? CompletionScope::Member
             : CompletionScope::Global;
         showFilteredCompletions(scope, classes, {}, line, place.wordStart);
     }
 
-    std::optional<Syntax::TitlePlace> CodeBox::titlePlace(const CaretLine& line) const
+    std::optional<Syntax::TitleCompletionContext> CodeBox::titleCompletionContext(
+        const CaretLine& line) const
     {
         if (!m_titleBlock)
             return std::nullopt;
-        return Syntax::completionTitlePlace(m_lines.language(), *m_titleBlock, sourceLines(),
+        return Syntax::titleCompletionContextAt(m_lines.language(), *m_titleBlock, sourceLines(),
             line.index, line.caret);
     }
 
@@ -904,7 +906,8 @@ namespace ClaFi::Controls
                     pickRank = *rank;
                 }
             }
-            if (pick.has_value() && Syntax::completionMatches(language, items[*pick].name, typed))
+            if (pick.has_value()
+                && Syntax::matchesCompletionPrefix(language, items[*pick].name, typed))
                 m_filteredCompletionIndices.push_back(*pick);
             at = end;
         }
@@ -989,7 +992,8 @@ namespace ClaFi::Controls
         bool valueFollows = false;
         if (title)
         {
-            const std::optional<Syntax::TitlePlace> place = titlePlace(line);
+            const std::optional<Syntax::TitleCompletionContext> place =
+                titleCompletionContext(line);
             if (!place)
             {
                 hideCompletion();
@@ -1013,8 +1017,8 @@ namespace ClaFi::Controls
         }
         else
         {
-            const Syntax::CompletionPlace place =
-                Syntax::completionPlace(m_lines.language(), line.text, line.caret);
+            const Syntax::CompletionContext place =
+                Syntax::completionContextAt(m_lines.language(), line.text, line.caret);
             wordStart = place.wordStart;
         }
         hideCompletion();
@@ -1063,7 +1067,7 @@ namespace ClaFi::Controls
             return;
         }
         const std::optional<Syntax::CompletionCall> call =
-            Syntax::completionCall(language, lines, line.index, line.caret);
+            Syntax::enclosingCallAt(language, lines, line.index, line.caret);
         if (!call)
         {
             hideParameterTooltip();
@@ -1073,7 +1077,7 @@ namespace ClaFi::Controls
         if (!isParameterTooltipVisible())
             refreshDeclarationsIfNeeded();
         const std::size_t caret = line.start + line.caret;
-        const Syntax::CompletionEntry* entry = Syntax::completionCallee(language, *m_completion,
+        const Syntax::CompletionEntry* entry = Syntax::resolveCallee(language, *m_completion,
             m_declarations, call->callee, caret);
         if (!entry)
         {

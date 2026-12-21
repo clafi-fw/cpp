@@ -13,21 +13,21 @@ namespace ClaFi::Syntax
     // The kind a word names, in any case, or nothing for a word that names none.
     export [[nodiscard]] std::optional<CompletionKind> completionKindOf(std::wstring_view word);
 
-    // Where a completion on a line would go.
-    export struct CompletionPlace
+    // The prefix range and member access state at the caret.
+    export struct CompletionContext
     {
-        std::size_t wordStart{ 0 };   // where the name the caret ends starts - the caret with none
+        std::size_t wordStart{ 0 };   // start of the prefix, or the caret for an empty prefix
         std::size_t caret{ 0 };
-        bool member{ false };         // a member access dot precedes the name
+        bool isMemberAccess{ false }; // a member access dot precedes the name
         // The name as typed so far, which may be empty.
-        [[nodiscard]] std::wstring_view typed(std::wstring_view line) const;
+        [[nodiscard]] std::wstring_view typedPrefix(std::wstring_view line) const;
     };
 
-    // The place a caret on a line names.
-    export [[nodiscard]] CompletionPlace completionPlace(const Language&, std::wstring_view line,
-        std::size_t caret);
+    // Find the completion prefix and check for member access.
+    export [[nodiscard]] CompletionContext completionContextAt(const Language&,
+        std::wstring_view line, std::size_t caret);
     // Whether a name begins with what was typed, in the language's case rule.
-    export [[nodiscard]] bool completionMatches(const Language&, std::wstring_view name,
+    export [[nodiscard]] bool matchesCompletionPrefix(const Language&, std::wstring_view name,
         std::wstring_view typed);
     // Whether one name lists before another, in the language's case rule.
     export [[nodiscard]] bool completionNameLess(const Language&, std::wstring_view left,
@@ -39,11 +39,11 @@ namespace ClaFi::Syntax
     // where nothing is completed.
     export [[nodiscard]] bool completionBlocked(const Tokens& lineTokens, std::size_t caret);
 
-    // A link of a member's subject: a name, and whether brackets follow it.
+    // One name in a chain of member accesses.
     export struct CompletionLink
     {
         std::wstring_view name;
-        bool bracketed{ false };   // a call's or an index's brackets stand between it and its dot
+        bool calledOrIndexed{ false };   // a call or index follows the name
     };
 
     export using CompletionSubject = std::vector<CompletionLink>;
@@ -51,7 +51,7 @@ namespace ClaFi::Syntax
 
     // What the name before a member's dot is read through, root first.
     export [[nodiscard]] CompletionSubject completionSubject(const Language&,
-        std::wstring_view line, const Tokens& lineTokens, const CompletionPlace&);
+        std::wstring_view line, const Tokens& lineTokens, const CompletionContext&);
     // The subject's class and its parents - none where its type is not known.
     export [[nodiscard]] CompletionClasses completionMemberClasses(const Language&,
         const CompletionEntries&, const Declarations&, const CompletionSubject&,
@@ -68,11 +68,11 @@ namespace ClaFi::Syntax
 
     // The innermost call the caret stands in, or nothing where it stands in none: the walk back
     // from the caret, over the lines above, to the bracket left open.
-    export [[nodiscard]] std::optional<CompletionCall> completionCall(const Language&,
+    export [[nodiscard]] std::optional<CompletionCall> enclosingCallAt(const Language&,
         const SourceLines&, std::size_t line, std::size_t caret);
     // The entry a call is to - a routine the text declares, in force at the caret, else one the
     // host offers, a member through its subject's classes - or null where none is known.
-    export [[nodiscard]] const CompletionEntry* completionCallee(const Language&,
+    export [[nodiscard]] const CompletionEntry* resolveCallee(const Language&,
         const CompletionEntries&, const Declarations&, const CompletionSubject& callee,
         std::size_t caret);
 
@@ -93,8 +93,8 @@ namespace ClaFi::Syntax
     export [[nodiscard]] std::vector<TitleEntry> titleEntries(const Language&,
         std::wstring_view source, std::wstring_view prefix);
 
-    // Where a completion on a line of a text's title block would go.
-    export struct TitlePlace
+    // The key or value being completed in a title block.
+    export struct TitleCompletionContext
     {
         std::size_t wordStart{ 0 };       // where the key or the value being written starts
         std::size_t caret{ 0 };
@@ -102,10 +102,11 @@ namespace ClaFi::Syntax
         // Keys on other lines or values in other items of the current list.
         CompletionNames excludedNames;
         // The key or the value as typed so far, which may be empty.
-        [[nodiscard]] std::wstring_view typed(std::wstring_view line) const;
+        [[nodiscard]] std::wstring_view typedPrefix(std::wstring_view line) const;
     };
 
-    // The place a caret on a title block's line names, if it names one.
-    export [[nodiscard]] std::optional<TitlePlace> completionTitlePlace(const Language&,
-        const TitleBlock&, const SourceLines&, std::size_t line, std::size_t caret);
+    // Return the completion context for a title key or value at the caret.
+    export [[nodiscard]] std::optional<TitleCompletionContext> titleCompletionContextAt(
+        const Language&, const TitleBlock&, const SourceLines&, std::size_t line,
+        std::size_t caret);
 }
