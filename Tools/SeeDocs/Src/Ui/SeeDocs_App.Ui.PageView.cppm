@@ -310,7 +310,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] static bool hasCommands(const TableGroup&);
         // Whether a row of the group has a hint the writer writes.
         [[nodiscard]] bool writesHints(const TableGroup&) const;
-        [[nodiscard]] bool writesHint(const std::optional<CommentSite>&) const;
+        [[nodiscard]] bool canWriteHint(const std::optional<CommentSite>&) const;
         [[nodiscard]] static std::wstring footnoteAnchor(std::size_t index);
         // A group's label, led by the mark of the page it opens where it opens one.
         static void writeLabel(Text&, const TableGroup&);

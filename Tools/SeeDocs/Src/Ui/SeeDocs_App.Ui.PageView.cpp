@@ -595,9 +595,9 @@ namespace SeeDocs_App::Ui
             return *this;
         for (const PageFootnote& footnote : m_footnotes)
         {
-            TextBox& displayBox = footnote.slot->displayBox();
-            if (displayBox.goToAnchor(anchor))
-                return displayBox;
+            TextBox& renderedTextBox = footnote.slot->renderedTextBox();
+            if (renderedTextBox.goToAnchor(anchor))
+                return renderedTextBox;
         }
         const TargetsByAnchor::const_iterator found = m_targetsByAnchor.find(anchor);
         if (found == m_targetsByAnchor.end())
@@ -721,7 +721,7 @@ namespace SeeDocs_App::Ui
     // A page with no hint has no box for one, unless a hint can be typed in there.
     void PageView::addLead()
     {
-        if (m_page.lead.empty() && !writesHint(m_page.leadSite))
+        if (m_page.lead.empty() && !canWriteHint(m_page.leadSite))
             return;
         HintBox& box = addItemBox<HintBox>(
             m_pageScrollBox.body(),
@@ -859,7 +859,7 @@ namespace SeeDocs_App::Ui
         );
         FootnoteSlot& slot = addFootnoteSlot(body, { .excerpt = &section.excerpt },
             Padding{ k_prosePadding });
-        anchorItem(wordsOf(section.heading), {}, slot.displayBox());
+        anchorItem(wordsOf(section.heading), {}, slot.renderedTextBox());
     }
 
     void PageView::addTree(Expander& expander, const Branches& branches, const bool nodesOpen)
@@ -1090,7 +1090,7 @@ namespace SeeDocs_App::Ui
                 writeSignature(text, signature.code, true, signature.language);
                 code.text() = text;
             });
-            if (!signature.lead.empty() || writesHint(signature.site))
+            if (!signature.lead.empty() || canWriteHint(signature.site))
             {
                 HintBox& lead = addItemBox<HintBox>(entry, noHintText(*m_styles));
                 connectLinks(lead);
@@ -1104,7 +1104,7 @@ namespace SeeDocs_App::Ui
             {
                 FootnoteSlot& slot = addFootnoteSlot(entry, { .excerpt = &*signature.excerpt },
                     Padding{ 0.0f });
-                anchorItem(name, {}, slot.displayBox());
+                anchorItem(name, {}, slot.renderedTextBox());
             }
         }
         m_parts.push_back(&block);
@@ -1254,7 +1254,7 @@ namespace SeeDocs_App::Ui
                 });
             }
             // An empty hint cell that a hint can be typed in shows the placeholder.
-            const TagValue placeholderColumn = writesHint(row.site) ? hintColumn : k_noColumn;
+            const TagValue placeholderColumn = canWriteHint(row.site) ? hintColumn : k_noColumn;
             gridRow.onGetCellText(
                 [this, &row, anchor, spanColumn, placeholderColumn](
                     Grids::GetCellTextEvent& event) {
@@ -1297,7 +1297,7 @@ namespace SeeDocs_App::Ui
                 });
             if (row.site.has_value() && m_writer)
             {
-                if (hintColumn != k_noColumn && writesHint(row.site))
+                if (hintColumn != k_noColumn && canWriteHint(row.site))
                 {
                     const TagValue editedColumn = spanColumn == k_noColumn
                         ? hintColumn
@@ -1555,7 +1555,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::connectHintBox(HintBox& box, const std::optional<CommentSite>& site)
     {
-        if (writesHint(site))
+        if (canWriteHint(site))
             box.bindHintSource(*m_writer, *site);
     }
 
@@ -1569,22 +1569,22 @@ namespace SeeDocs_App::Ui
         const std::size_t index = m_footnotes.size();
         const std::wstring anchor = footnote.anchor;
         m_footnotes.push_back(std::move(footnote));
-        TextBox& displayBox = slot.displayBox();
-        connectLinks(displayBox);
+        TextBox& renderedTextBox = slot.renderedTextBox();
+        connectLinks(renderedTextBox);
         if (!anchor.empty())
-            anchorItem(anchor, {}, displayBox);
-        displayBox.onGetActionState([this](GetActionStateEvent& event) {
+            anchorItem(anchor, {}, renderedTextBox);
+        renderedTextBox.onGetActionState([this](GetActionStateEvent& event) {
             if (&event.action == &Actions::editFootnote)
                 event.claim({ .enabled = m_writer != nullptr });
         });
-        displayBox.onActionClick([this, index](ActionClickEvent& event) {
+        renderedTextBox.onActionClick([this, index](ActionClickEvent& event) {
             if (&event.action != &Actions::editFootnote)
                 return;
             deferAction([this, index]() {
                 editFootnote(m_footnotes[index]);
             });
         });
-        displayBox.onAdjustContextPopup([](AdjustContextPopupEvent& event) {
+        renderedTextBox.onAdjustContextPopup([](AdjustContextPopupEvent& event) {
             event.actions.push_back(nullptr);
             event.actions.push_back(&Actions::editFootnote);
         });
@@ -1609,7 +1609,7 @@ namespace SeeDocs_App::Ui
             {
                 writeBlocks(text, excerpt.blocks);
             }
-            entry.slot->displayBox().text() = text;
+            entry.slot->renderedTextBox().text() = text;
         });
         return slot;
     }
@@ -1618,7 +1618,8 @@ namespace SeeDocs_App::Ui
     {
         if (!m_writer || footnote.slot->editing())
             return;
-        footnote.slot->edit(*m_writer, m_writer->draftFootnote(footnote.excerpt->from));
+        footnote.slot->beginEditing(*m_writer,
+            m_writer->loadFootnoteDraft(footnote.excerpt->from));
     }
 
     // **A footnote not written yet stands under the table** only while its editor does: written,
@@ -1637,14 +1638,14 @@ namespace SeeDocs_App::Ui
         else
         {
             slot = &notes.add<FootnoteSlot>(Padding{ k_prosePadding, k_footnotePadding });
-            connectLinks(slot->displayBox());
+            connectLinks(slot->renderedTextBox());
             m_draftSlotsByRow.emplace(&row, slot);
         }
         if (slot->editing())
             return;
         slot->setVisible(true);
         const FootnoteHome& home = group.footnoteHome ? *group.footnoteHome : *m_page.footnoteHome;
-        slot->edit(*m_writer, m_writer->draftFootnote(*row.site, home));
+        slot->beginEditing(*m_writer, m_writer->createFootnoteDraft(*row.site, home));
     }
 
     auto PageView::footnoteOf(const TableRow& row) const -> const PageFootnote*
@@ -1822,16 +1823,16 @@ namespace SeeDocs_App::Ui
     bool PageView::writesHints(const TableGroup& group) const
     {
         const bool inRows = std::ranges::any_of(group.rows, [this](const TableRow& row) {
-            return writesHint(row.site);
+            return canWriteHint(row.site);
         });
         return inRows || std::ranges::any_of(group.groups, [this](const TableGroup& nested) {
             return writesHints(nested);
         });
     }
 
-    bool PageView::writesHint(const std::optional<CommentSite>& site) const
+    bool PageView::canWriteHint(const std::optional<CommentSite>& site) const
     {
-        return m_writer && site.has_value() && m_writer->writesHint(*site);
+        return m_writer && site.has_value() && m_writer->canWriteHint(*site);
     }
 
     std::wstring PageView::footnoteAnchor(const std::size_t index)

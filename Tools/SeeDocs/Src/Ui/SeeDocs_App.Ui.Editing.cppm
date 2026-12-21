@@ -40,7 +40,7 @@ namespace SeeDocs_App::Ui
     export struct FootnoteDraft
     {
         std::wstring text;   // one line per paragraph
-        std::filesystem::path file;
+        std::filesystem::path notePath;
         std::wstring sectionDescription;
         Reference reference;
         std::optional<NewFootnote> newFootnote{};
@@ -52,15 +52,15 @@ namespace SeeDocs_App::Ui
     {
     public:
         virtual ~IPageWriter() = default;
-        // Whether a hint edited where it stands is written into the comment the site names.
-        [[nodiscard]] virtual bool writesHint(const CommentSite&) const = 0;
+        // True if the project can write a hint at this comment site.
+        [[nodiscard]] virtual bool canWriteHint(const CommentSite&) const = 0;
         // Writes the hint into the comment the site names; the reason where it was refused.
         [[nodiscard]] virtual std::wstring writeHint(const CommentSite&,
             std::wstring_view hint) = 0;
-        // The footnote's words as its note holds them.
-        [[nodiscard]] virtual FootnoteDraft draftFootnote(const Reference&) = 0;
-        // A footnote for the declaration, empty, placed where the page's new footnotes go.
-        [[nodiscard]] virtual FootnoteDraft draftFootnote(const CommentSite&,
+        // Read the existing section from the note.
+        [[nodiscard]] virtual FootnoteDraft loadFootnoteDraft(const Reference&) = 0;
+        // Prepare an empty draft and choose where to insert the new section.
+        [[nodiscard]] virtual FootnoteDraft createFootnoteDraft(const CommentSite&,
             const FootnoteHome&) = 0;
         // Writes the words into the draft's note; the reason where they were refused.
         [[nodiscard]] virtual std::wstring writeFootnote(const FootnoteDraft&,
@@ -102,14 +102,14 @@ namespace SeeDocs_App::Ui
         template<typename... Args>
         explicit FootnoteSlot(const CreateParams&, Args&&...);
     public:
-        [[nodiscard]] TextBox& displayBox() const { return m_displayBox; }
+        [[nodiscard]] TextBox& renderedTextBox() const { return m_renderedTextBox; }
         [[nodiscard]] bool editing() const { return m_editing; }
         // Opens the editor on the draft in place of the words shown, or says why it cannot.
-        void edit(IPageWriter&, FootnoteDraft);
+        void beginEditing(IPageWriter&, FootnoteDraft);
     protected:
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        void buildEditor();
+        void ensureEditor();
         void finishEditing(bool write);
         void showEditError(std::wstring_view reason);
     private:
@@ -117,11 +117,11 @@ namespace SeeDocs_App::Ui
         static constexpr float k_editorPadding = 8.0f;
         static constexpr float k_barSpacing = 8.0f;
 
-        IPageWriter* m_writer{ nullptr };
+        IPageWriter* m_pageWriter{ nullptr };
         FootnoteDraft m_draft{};
         bool m_editing{ false };
         // At a list item's padding and radius, as the page's other boxes are.
-        TextBox& m_displayBox{ add<TextBox>(
+        TextBox& m_renderedTextBox{ add<TextBox>(
             ReadOnly::Yes,
             EditModeSwitching::Yes,
             Radius{ styleMetrics(indices().listItem).radius },

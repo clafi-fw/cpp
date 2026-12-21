@@ -36,8 +36,8 @@ namespace Themes_App
         const OnSelectPaletteMap& onSelectPaletteMap;
     };
 
-    using HarmonyItemClass = SplitButton;
-    export class ColorHarmonyItem : public HarmonyItemClass
+    using ColorHarmonyItemBase = SplitButton;
+    export class ColorHarmonyItem : public ColorHarmonyItemBase
     {
     public:
         template <typename... Args>
@@ -49,30 +49,30 @@ namespace Themes_App
         void dropdown(DropdownEvent&) override;
         void drawIcon(DrawIconEvent&) override;
     private:
-        class DropDownMenu : public StackPanel
+        class PaletteMapGrid : public StackPanel
         {
         public:
-            DropDownMenu(const CreateParams&, const ColorHarmonyItem&);
+            PaletteMapGrid(const CreateParams&, const ColorHarmonyItem&);
         protected:
             void nestedClick(NestedClickEvent&) override;
             void nestedDoubleClick(NestedDoubleClickEvent& event) override { event.closeForm(); }
         private:
-            const ColorHarmonyItem& m_owner;
-            ColorHarmony& m_harmony{ m_owner.m_harmony };
+            const ColorHarmonyItem& m_harmonyItem;
+            ColorHarmony& m_harmony{ m_harmonyItem.m_harmony };
         };
-        class DropDownPanel : public Panel
+        class PaletteMapPopup : public Panel
         {
         public:
-            DropDownPanel(const CreateParams&, const ColorHarmonyItem&);
+            PaletteMapPopup(const CreateParams&, const ColorHarmonyItem&);
         private:
             const ColorHarmonyItem& m_harmonyItem;
             Controls::Divider& m_separator{ createTopBar<Controls::Divider>(
                 Padding{ 0.0f, 4.0f }
             ) };
-            DropDownMenu& itemsView = createBody<DropDownMenu>(m_harmonyItem);
+            PaletteMapGrid& m_mapGrid = createBody<PaletteMapGrid>(m_harmonyItem);
         };
     private:
-        void mapSelected() const;
+        void notifyPaletteMapSelected() const;
     private:
         ColorHarmony& m_harmony;
         const OnSelectPaletteMap& m_onSelectPaletteMap{};
@@ -82,9 +82,10 @@ namespace Themes_App
     //----------------------------------------------------------------------------
 
 
-    // ColorHarmonyItem::DropDownMenu
+    // ColorHarmonyItem::PaletteMapGrid
 
-    ColorHarmonyItem::DropDownMenu::DropDownMenu(const CreateParams& params, const ColorHarmonyItem& item)
+    ColorHarmonyItem::PaletteMapGrid::PaletteMapGrid(const CreateParams& params,
+        const ColorHarmonyItem& item)
         :
         StackPanel{
             params,
@@ -92,11 +93,11 @@ namespace Themes_App
             FocusPolicy::Own,
             LaneSize{ 3 }
         },
-        m_owner{ item }
+        m_harmonyItem{ item }
     {
         for (std::size_t i = 0ull; i != m_harmony.maps().size(); ++i)
         {
-            RadioButton& subItem = add<RadioButton>(
+            RadioButton& mapButton = add<RadioButton>(
                 Tag{ i },
                 Elements::ToolButton,
                 ShowSelectionOnSurface::Yes,
@@ -108,25 +109,23 @@ namespace Themes_App
                 } }
             );
             if (m_harmony.selectedMap() == &m_harmony.maps()[i])
-                subItem.makeCurrentItem();
+                mapButton.makeCurrentItem();
         }
     }
 
-    void ColorHarmonyItem::DropDownMenu::nestedClick(NestedClickEvent& event)
+    void ColorHarmonyItem::PaletteMapGrid::nestedClick(NestedClickEvent& event)
     {
         StackPanel::nestedClick(event);
-        std::size_t tagValue = event.clickedControl.tag<std::size_t>();
-        m_harmony.selectMap(m_harmony.maps()[tagValue]);
-        m_owner.mapSelected();
+        std::size_t mapIndex = event.clickedControl.tag<std::size_t>();
+        m_harmony.selectMap(m_harmony.maps()[mapIndex]);
+        m_harmonyItem.notifyPaletteMapSelected();
     }
-
-    // ColorHarmonyItem::DropDownPanel
 
     // ColorHarmonyItem
     template<typename ...Args>
     ColorHarmonyItem::ColorHarmonyItem(const CreateParams& params, Args&&... args)
         :
-        HarmonyItemClass{ params,
+        ColorHarmonyItemBase{ params,
             ButtonLayout::IconOnly,
             IconSize{ 32.f, 32.0f },
             Elements::Button,
@@ -159,13 +158,13 @@ namespace Themes_App
             openDropdown();
             return;
         }
-        HarmonyItemClass::nestedKeyDown(event);
+        ColorHarmonyItemBase::nestedKeyDown(event);
     }
 
     void ColorHarmonyItem::dropdown(DropdownEvent& event)
     {
         makeCurrentItem();
-        event.executeDropdown<DropDownPanel>(*this);
+        event.executeDropdown<PaletteMapPopup>(*this);
     }
 
     void ColorHarmonyItem::drawIcon(DrawIconEvent& event)
@@ -173,7 +172,8 @@ namespace Themes_App
         drawPaletteMap(event, m_harmony, *m_harmony.selectedMap(), static_cast<std::size_t>(m_harmony.kind()));
     }
 
-    ColorHarmonyItem::DropDownPanel::DropDownPanel(const CreateParams& params, const ColorHarmonyItem& harmonyItem)
+    ColorHarmonyItem::PaletteMapPopup::PaletteMapPopup(const CreateParams& params,
+        const ColorHarmonyItem& harmonyItem)
         :
         Panel{
             params,
@@ -187,7 +187,7 @@ namespace Themes_App
         text() << ColoredText{ InkGrade::Muted, harmonyItem.harmony().name() };
     }
 
-    void ColorHarmonyItem::mapSelected() const
+    void ColorHarmonyItem::notifyPaletteMapSelected() const
     {
         invalidate();
         if (m_onSelectPaletteMap)

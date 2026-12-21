@@ -417,11 +417,11 @@ namespace SeeDocs_App::Ui
             void noteGone(const std::filesystem::path&, std::error_code);
             // Whether the hint can be written: the project edits hints directly, and its surface
             // was read by the rules it asks.
-            [[nodiscard]] bool writesHint(const CommentSite&) const override;
+            [[nodiscard]] bool canWriteHint(const CommentSite&) const override;
             [[nodiscard]] std::wstring writeHint(const CommentSite&,
                 std::wstring_view hint) override;
-            [[nodiscard]] FootnoteDraft draftFootnote(const Reference&) override;
-            [[nodiscard]] FootnoteDraft draftFootnote(const CommentSite&,
+            [[nodiscard]] FootnoteDraft loadFootnoteDraft(const Reference&) override;
+            [[nodiscard]] FootnoteDraft createFootnoteDraft(const CommentSite&,
                 const FootnoteHome&) override;
             [[nodiscard]] std::wstring writeFootnote(const FootnoteDraft&,
                 std::wstring_view text) override;

@@ -542,7 +542,7 @@ namespace SeeDocs_App::Ui
 
     // The writer puts words where the project's rules read them from; a surface read by other
     // rules than the project now asks is written into by nothing until it is scanned again.
-    bool SurfaceBrowser::ShownProject::writesHint(const CommentSite& site) const
+    bool SurfaceBrowser::ShownProject::canWriteHint(const CommentSite& site) const
     {
         const Surface& surface = open.surface;
         if (!open.project.writesHints() || surface.hintRules() != open.project.hints)
@@ -556,7 +556,7 @@ namespace SeeDocs_App::Ui
         // Unchanged words are no edit, so the database and the page stay as they are.
         if (!changesHint(site, hint))
             return {};
-        if (!writesHint(site))
+        if (!canWriteHint(site))
             return L"The project does not write hints into its sources.";
         const Refusal refusal = SeeDocs_App::writeHint(open.surface, open.project.sourceRoots(),
             site, hint);
@@ -569,11 +569,11 @@ namespace SeeDocs_App::Ui
 
     // The editor's bar names the note and the section, and how many comments reach it - or that
     // none does, the section being the type's by its name.
-    FootnoteDraft SurfaceBrowser::ShownProject::draftFootnote(const Reference& reference)
+    FootnoteDraft SurfaceBrowser::ShownProject::loadFootnoteDraft(const Reference& reference)
     {
         FootnoteDraft draft;
         draft.reference = reference;
-        draft.file = open.notes.folder() / (reference.note + std::wstring{ k_noteExtension });
+        draft.notePath = open.notes.folder() / (reference.note + std::wstring{ k_noteExtension });
         std::error_code error;
         const NoteSection* section = open.notes.section(reference.note, reference.anchor, error);
         if (!section)
@@ -595,12 +595,12 @@ namespace SeeDocs_App::Ui
         return draft;
     }
 
-    FootnoteDraft SurfaceBrowser::ShownProject::draftFootnote(const CommentSite& site,
+    FootnoteDraft SurfaceBrowser::ShownProject::createFootnoteDraft(const CommentSite& site,
         const FootnoteHome& home)
     {
         FootnoteDraft draft;
         if (!home.note.empty())
-            draft.file = open.notes.folder() / (home.note + std::wstring{ k_noteExtension });
+            draft.notePath = open.notes.folder() / (home.note + std::wstring{ k_noteExtension });
         std::optional<NewFootnote> newFootnote = placeFootnote(open.notes, site,
             home.note, home.after, home.owner, draft.openError);
         if (!newFootnote)

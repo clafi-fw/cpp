@@ -156,29 +156,32 @@ namespace ClaFi::Controls
         m_scrollBox{ dialog ? nullptr : &createBody<ScrollBox>(
             ScrollBars::Both, Spacing{ 4.0f }, Padding{ 4.0f }
         ) },
-        m_column{ m_scrollBox
+        m_contentColumn{ m_scrollBox
             ? m_scrollBox->createBody<StackPanel>(
                 Elements::TextBox, WordWrap::No, Padding{ k_contentPadding },
                 Orientation::Vertical, Spacing{ k_rowSpacing })
             : createBody<Panel>(
                 Elements::Page, Radius{ 0.0f }, Padding{ k_contentPadding }
             ).createBody<StackPanel>(Orientation::Vertical, Spacing{ k_rowSpacing }) },
-        m_preview{ m_column.add<Preview>(
-            m_color,
+        m_preview{ m_contentColumn.add<Preview>(
+            m_editedColor,
             FixedHeight{ k_previewHeight, k_previewWidth },
             Padding{ k_barInset }
         ) },
-        // On the bar, in the middle of it, once the color has moved off it - see colorChanged.
-        m_originalSample{ m_preview.createBody<Label>(
+        // Show the original color on the preview bar while the sliders differ from it.
+        m_originalColorLabel{ m_preview.createBody<Label>(
             sampleCaption(m_originalColor),
             HorizontalAlign::Center,
             VerticalAlign::Center
         ) },
-        m_hue{ addRow<ColorSlider>(L"Hue", EditedColor{ m_editedHsl }, HslChannel::Hue) },
-        m_saturation{ addRow<ColorSlider>(L"Saturation", EditedColor{ m_editedHsl }, HslChannel::Saturation) },
-        m_lightness{ addRow<ColorSlider>(L"Lightness", EditedColor{ m_editedHsl }, HslChannel::Lightness) },
-        m_opacity{ addRow<OpacitySlider>(L"Opacity", m_color) },
-        m_colorSliders{ &m_hue.slider, &m_saturation.slider, &m_lightness.slider }
+        m_hueRow{ addSliderRow<ColorSlider>(
+            L"Hue", EditedColor{ m_editedHsl }, HslChannel::Hue) },
+        m_saturationRow{ addSliderRow<ColorSlider>(
+            L"Saturation", EditedColor{ m_editedHsl }, HslChannel::Saturation) },
+        m_lightnessRow{ addSliderRow<ColorSlider>(
+            L"Lightness", EditedColor{ m_editedHsl }, HslChannel::Lightness) },
+        m_opacityRow{ addSliderRow<OpacitySlider>(L"Opacity", m_editedColor) },
+        m_hslSliders{ &m_hueRow.slider, &m_saturationRow.slider, &m_lightnessRow.slider }
     {
         addCopyBar();
         if (m_dialog)
@@ -191,13 +194,13 @@ namespace ClaFi::Controls
             createTopBar<Label>(Elements::SectionHeader, Radius{ 0.0f },
                 k_dialogBarPadding, Text{ title });
         }
-        m_originalSample.hide();
-        m_colorSliders.onChange(this, &ColorEditor::colorChanged);
-        m_opacity.slider.onChange([this](SliderChangeEvent&) {
-            const ColorByte alpha = m_opacity.slider.alpha();
+        m_originalColorLabel.hide();
+        m_hslSliders.onChange(this, &ColorEditor::applySliderValues);
+        m_opacityRow.slider.onChange([this](SliderChangeEvent&) {
+            const ColorByte alpha = m_opacityRow.slider.alpha();
             m_editedHsl.opacity = alpha == m_originalColor.alpha
                 ? m_originalHsl.opacity : alpha / 255.0f;
-            colorChanged();
+            applySliderValues();
         });
         bindAction(*this, StdActions::copy, [] { return true; }, [this](ActionClickEvent& event) {
             copyCurrentColor(event.stamp);
@@ -231,7 +234,7 @@ namespace ClaFi::Controls
         }
         else
         {
-            m_formatPicker = &answers.add<ColorTextFormatPicker>(m_color, m_colorTextFormat,
+            m_formatPicker = &answers.add<ColorTextFormatPicker>(m_editedColor, m_colorTextFormat,
                 [this](const ColorTextFormat colorFormat) { setColorTextFormat(colorFormat); });
             copyButton.setMinSize(m_formatPicker->minSize());
         }
@@ -239,17 +242,17 @@ namespace ClaFi::Controls
 
     void ColorEditor::setColor(const Color color)
     {
-        setOriginalColor(color, Hsl{ color });
+        resetToColor(color, Hsl{ color });
     }
 
     void ColorEditor::setColor(const Hsl& color)
     {
-        setOriginalColor(color.toColor(), color);
+        resetToColor(color.toColor(), color);
     }
 
     bool ColorEditor::hasColorEdits() const
     {
-        return m_color.alpha != m_originalColor.alpha || !sameHsl(m_editedHsl, m_originalHsl);
+        return m_editedColor.alpha != m_originalColor.alpha || !sameHsl(m_editedHsl, m_originalHsl);
     }
 
     void ColorEditor::setColorTextFormat(const ColorTextFormat colorFormat)
@@ -259,7 +262,7 @@ namespace ClaFi::Controls
             return;
         }
         m_colorTextFormat = colorFormat;
-        updateColorReadout();
+        updateFormatPickerReadout();
         emitEvent<ColorTextFormatChangeEvent>(*this);
     }
 
@@ -285,17 +288,18 @@ namespace ClaFi::Controls
     }
 
     template<typename TSlider>
-    void ColorEditor::Row<TSlider>::updateValueLabel() const
+    void ColorEditor::SliderRow<TSlider>::updateValueLabel() const
     {
         Text reading{};
         slider.appendValueText(reading, EventPhase::Paint);
-        value.setDisplayText(std::move(reading), TextRefresh::Paint);
+        valueLabel.setDisplayText(std::move(reading), TextRefresh::Paint);
     }
 
     template<typename TSlider, typename... Args>
-    ColorEditor::Row<TSlider> ColorEditor::addRow(const std::wstring_view name, Args&&... args)
+    ColorEditor::SliderRow<TSlider> ColorEditor::addSliderRow(
+        const std::wstring_view name, Args&&... args)
     {
-        Panel& row = m_column.add<Panel>(
+        Panel& row = m_contentColumn.add<Panel>(
             Padding{ 0.0f },
             Spacing{ k_cellSpacing }
         );
@@ -309,7 +313,7 @@ namespace ClaFi::Controls
             VerticalTextAnchor::Center
         );
         // **The reading owns its layout**: it is a different text on every move of the slider.
-        auto& value = labels.add<LabelWithTextLayout>(
+        auto& valueLabel = labels.add<LabelWithTextLayout>(
             FixedWidth{ k_valueWidth },
             WordWrap::No,
             HorizontalTextAnchor::Right,
@@ -321,39 +325,40 @@ namespace ClaFi::Controls
             MinSize{ k_sliderWidth, 0.0f },
             SliderButtonMark::PlusMinus
         );
-        return { slider, value };
+        return { slider, valueLabel };
     }
 
-    void ColorEditor::setOriginalColor(const Color color, const Hsl& hsl)
+    void ColorEditor::resetToColor(const Color color, const Hsl& hsl)
     {
         if (m_scrollBox)
         {
             m_scrollBox->resetScrollPosition();
         }
         m_originalColor = color;
-        m_color = color;
+        m_editedColor = color;
         m_originalHsl = hsl;
         m_editedHsl = hsl;
-        for (ColorSlider* slider : { &m_hue.slider, &m_saturation.slider, &m_lightness.slider })
+        for (ColorSlider* slider : {
+            &m_hueRow.slider, &m_saturationRow.slider, &m_lightnessRow.slider })
         {
             slider->syncFromChannel();
             slider->invalidateColorRamps();
         }
-        m_opacity.slider.setPosition(color.alpha, false);
-        m_opacity.slider.invalidate();
-        m_originalSample.text() = sampleCaption(color);
-        m_originalSample.hide();
+        m_opacityRow.slider.setPosition(color.alpha, false);
+        m_opacityRow.slider.invalidate();
+        m_originalColorLabel.text() = sampleCaption(color);
+        m_originalColorLabel.hide();
         m_preview.invalidate();
         updateReadouts();
     }
 
-    void ColorEditor::colorChanged()
+    void ColorEditor::applySliderValues()
     {
         const Color rgb = sameHsl(m_editedHsl, m_originalHsl)
             ? m_originalColor : m_editedHsl.toColor();
-        m_color = rgb.withAlpha(m_opacity.slider.alpha());
-        m_opacity.slider.invalidate();
-        m_originalSample.setVisible(hasColorEdits());
+        m_editedColor = rgb.withAlpha(m_opacityRow.slider.alpha());
+        m_opacityRow.slider.invalidate();
+        m_originalColorLabel.setVisible(hasColorEdits());
         m_preview.invalidate();
         updateReadouts();
 
@@ -365,23 +370,23 @@ namespace ClaFi::Controls
 
     void ColorEditor::copyCurrentColor(const InputStamp stamp)
     {
-        copyColorRepresentations(*this, m_color, m_editedHsl, m_colorTextFormat, stamp);
+        copyColorRepresentations(*this, m_editedColor, m_editedHsl, m_colorTextFormat, stamp);
     }
 
     void ColorEditor::updateReadouts()
     {
-        m_hue.updateValueLabel();
-        m_saturation.updateValueLabel();
-        m_lightness.updateValueLabel();
-        m_opacity.updateValueLabel();
-        updateColorReadout();
+        m_hueRow.updateValueLabel();
+        m_saturationRow.updateValueLabel();
+        m_lightnessRow.updateValueLabel();
+        m_opacityRow.updateValueLabel();
+        updateFormatPickerReadout();
     }
 
-    void ColorEditor::updateColorReadout()
+    void ColorEditor::updateFormatPickerReadout()
     {
         if (m_formatPicker)
         {
-            m_formatPicker->setReadout(m_color, m_colorTextFormat);
+            m_formatPicker->setReadout(m_editedColor, m_colorTextFormat);
         }
     }
 

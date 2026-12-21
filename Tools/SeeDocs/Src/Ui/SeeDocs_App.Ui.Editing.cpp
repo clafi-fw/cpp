@@ -90,11 +90,11 @@ namespace SeeDocs_App::Ui
 
     // FootnoteSlot
 
-    void FootnoteSlot::edit(IPageWriter& writer, FootnoteDraft draft)
+    void FootnoteSlot::beginEditing(IPageWriter& writer, FootnoteDraft draft)
     {
-        m_writer = &writer;
+        m_pageWriter = &writer;
         m_draft = std::move(draft);
-        buildEditor();
+        ensureEditor();
         const bool cannotOpen = !m_draft.openError.empty();
         m_markdownBox->text() = Text{ m_draft.text };
         m_markdownBox->setVisible(!cannotOpen);
@@ -106,11 +106,11 @@ namespace SeeDocs_App::Ui
         else
         {
             m_statusLabel->text() = Text{
-                appContext().fileLink(m_draft.file, m_draft.file.filename().wstring()),
+                appContext().fileLink(m_draft.notePath, m_draft.notePath.filename().wstring()),
                 ColoredText{ InkGrade::Muted, m_draft.sectionDescription }
             };
         }
-        m_displayBox.setVisible(false);
+        m_renderedTextBox.setVisible(false);
         m_editorPanel->setVisible(true);
         m_editing = true;
         if (cannotOpen)
@@ -140,9 +140,8 @@ namespace SeeDocs_App::Ui
         StackPanel::nestedKeyDown(event);
     }
 
-    // The editor is made the first time the footnote is edited and kept: a page holds many
-    // footnotes, and most are never opened.
-    void FootnoteSlot::buildEditor()
+    // Create the controls on first use and reuse them for later edits.
+    void FootnoteSlot::ensureEditor()
     {
         if (m_editorPanel)
             return;
@@ -178,7 +177,7 @@ namespace SeeDocs_App::Ui
     {
         if (write && m_markdownBox->visible())
         {
-            const std::wstring refusal = m_writer->writeFootnote(m_draft,
+            const std::wstring refusal = m_pageWriter->writeFootnote(m_draft,
                 m_markdownBox->text().plainText());
             if (!refusal.empty())
             {
@@ -193,8 +192,8 @@ namespace SeeDocs_App::Ui
             setVisible(false);
             return;
         }
-        m_displayBox.setVisible(true);
-        m_displayBox.setFocus();
+        m_renderedTextBox.setVisible(true);
+        m_renderedTextBox.setFocus();
         invalidateFormAlign();
     }
 
@@ -204,8 +203,8 @@ namespace SeeDocs_App::Ui
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
         } };
-        if (!m_draft.file.empty())
-            m_statusLabel->text() << k_endLine << appContext().fileLink(m_draft.file);
+        if (!m_draft.notePath.empty())
+            m_statusLabel->text() << k_endLine << appContext().fileLink(m_draft.notePath);
         invalidateFormAlign();
     }
 }

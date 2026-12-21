@@ -49,7 +49,7 @@ namespace ClaFi::Controls
     public:
         void setColor(Color);
         void setColor(const Hsl&);
-        [[nodiscard]] Color color() const { return m_color; }
+        [[nodiscard]] Color color() const { return m_editedColor; }
         [[nodiscard]] Color originalColor() const { return m_originalColor; }
         [[nodiscard]] bool hasColorEdits() const;
         [[nodiscard]] ColorTextFormat colorTextFormat() const { return m_colorTextFormat; }
@@ -67,19 +67,19 @@ namespace ClaFi::Controls
         };
         class OpacitySlider;
         template<typename TSlider>
-        struct Row
+        struct SliderRow
         {
             TSlider& slider;
-            LabelWithTextLayout& value;
+            LabelWithTextLayout& valueLabel;
             void updateValueLabel() const;
         };
     private:
         template<typename TSlider, typename... Args>
-        [[nodiscard]] Row<TSlider> addRow(std::wstring_view name, Args&&...);
+        [[nodiscard]] SliderRow<TSlider> addSliderRow(std::wstring_view name, Args&&...);
         void addCopyBar();
-        void updateColorReadout();
-        void setOriginalColor(Color, const Hsl&);
-        void colorChanged();
+        void updateFormatPickerReadout();
+        void resetToColor(Color, const Hsl&);
+        void applySliderValues();
         void copyCurrentColor(InputStamp);
         void updateReadouts();
     private:
@@ -97,18 +97,18 @@ namespace ClaFi::Controls
         Color m_originalColor{};
         Hsl m_originalHsl{ m_originalColor };
         Hsl m_editedHsl{ m_originalHsl };
-        Color m_color{};
+        Color m_editedColor{};
         ColorTextFormat m_colorTextFormat;
         ColorEditDialog* m_dialog;
         ScrollBox* m_scrollBox;
-        StackPanel& m_column;
+        StackPanel& m_contentColumn;
         Preview& m_preview;
-        Label& m_originalSample;
-        Row<ColorSlider> m_hue;
-        Row<ColorSlider> m_saturation;
-        Row<ColorSlider> m_lightness;
-        Row<OpacitySlider> m_opacity;
-        ColorSliderGroup m_colorSliders;
+        Label& m_originalColorLabel;
+        SliderRow<ColorSlider> m_hueRow;
+        SliderRow<ColorSlider> m_saturationRow;
+        SliderRow<ColorSlider> m_lightnessRow;
+        SliderRow<OpacitySlider> m_opacityRow;
+        ColorSliderGroup m_hslSliders;
         ColorTextFormatPicker* m_formatPicker{ nullptr };
     };
 
