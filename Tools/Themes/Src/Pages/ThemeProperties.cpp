@@ -370,7 +370,8 @@ namespace Themes_App
             bind(StdActions::rename, [this] { return !m_readOnly && m_list.selection().singleItem(); }, defer);
             bind(StdActions::paste, [this] {
                 const Transfer::FormatList formats{ Transfer::PlainText::format() };
-                return !m_readOnly && formContext().clipboard().accepts(formats).has_value();
+                return !m_readOnly
+                    && formContext().clipboard().findFormatMatch(formats).has_value();
             }, [this] { paste(); });
         }
 

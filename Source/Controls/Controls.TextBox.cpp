@@ -605,7 +605,8 @@ namespace ClaFi::Controls
             copySelectedText(event.stamp);
         });
         bindAction(*this, StdActions::paste, [this] {
-            return m_readOnly == ReadOnly::No && formContext().clipboard().accepts(pasteFormats()).has_value();
+            return m_readOnly == ReadOnly::No
+                && formContext().clipboard().findFormatMatch(pasteFormats()).has_value();
         }, [this] { pasteClipboardText(); });
         bindAction(*this, StdActions::del, canRemove, [this] { deleteSelectedText(); });
         bindAction(*this, StdActions::selectAll, hasText, [this] { selectAll(); });

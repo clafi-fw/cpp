@@ -2334,7 +2334,8 @@ namespace ClaFi::Documents
         Transfer::Clipboard& clipboard = formContext().clipboard();
         clipboard.set(std::move(source), stamp);
         m_cutGeneration = clipboard.generation();
-        m_cutFiles = cut && clipboard.accepts({ Transfer::FileList::format() }) ? std::move(paths) : FilePaths{};
+        m_cutFiles = cut && clipboard.findFormatMatch({ Transfer::FileList::format() })
+            ? std::move(paths) : FilePaths{};
         refreshCutItems();
         StdActions::paste.invalidateState();
     }

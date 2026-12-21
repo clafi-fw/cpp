@@ -310,7 +310,8 @@ namespace ClaFi::Documents
             if (!m_storageTiles)
             {
                 event.claim({ .enabled = storageFolder().canWrite()
-                    && formContext().clipboard().accepts({ Transfer::FileList::format() }).has_value() });
+                    && formContext().clipboard().findFormatMatch(
+                        { Transfer::FileList::format() }).has_value() });
             }
         }, [this](ActionClickEvent& event) {
             if (!m_storageTiles)

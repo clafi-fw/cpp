@@ -45,10 +45,8 @@ namespace ClaFi::Transfer
         // an address; a freed offer's address is handed to the next one, so two packages can
         // share one across a real change.
         [[nodiscard]] std::uint64_t generation();
-        // Whether the clipboard answers any of these, directly or by one conversion. Asked
-        // whenever a paste action is polled for its state, which is far more often than anything
-        // pastes, so it reads advertised names and never content.
-        [[nodiscard]] std::optional<Match> accepts(const FormatList& accepted);
+        // Match clipboard formats without reading the data. See Transfer#formatmatch
+        [[nodiscard]] std::optional<FormatMatch> findFormatMatch(const FormatList& accepted);
         // Drops the outgoing package. Called from the platform's half when the selection is taken
         // elsewhere.
         void release();
@@ -79,12 +77,12 @@ namespace ClaFi::Transfer
             [[nodiscard]] std::string readBytes(const Format&) override;
         private:
             // The framework format a platform name in the list stands for, if it stands for one.
-            [[nodiscard]] static std::optional<StandardFormat> standardBehind(const Format&);
-            // The platform's names, held so they can be handed out by reference.
-            [[nodiscard]] const Format& nameOf(StandardFormat) const;
+            [[nodiscard]] static std::optional<StandardFormat> standardFormatFor(const Format&);
+            // Keep platform formats alive for callers that hold references.
+            [[nodiscard]] const Format& cachedPlatformFormat(StandardFormat) const;
         private:
             Clipboard& m_owner;
-            mutable std::map<StandardFormat, Format> m_names{};
+            mutable std::map<StandardFormat, Format> m_platformFormats{};
         };
 
         using NativePtr = std::unique_ptr<NativeClipboard>;
@@ -96,7 +94,7 @@ namespace ClaFi::Transfer
         // NativeClipboard.
         void holdSource(Source&&);
         [[nodiscard]] Source* heldSource();
-        [[nodiscard]] std::optional<std::string> heldBytes(const Format&);
+        [[nodiscard]] std::optional<std::string> encodeSourceBytes(const Format&);
         void dropSource();
         void holdOffer(std::unique_ptr<Offer>);
         [[nodiscard]] Offer* heldOffer();
@@ -106,7 +104,7 @@ namespace ClaFi::Transfer
         // Wayland
         // - the write that answers the read happens on the event loop the read is blocking - and
         // is pointless on either platform, the content being in hand and in its richest form.
-        [[nodiscard]] Offer* ownSelectionOffer();
+        [[nodiscard]] Offer* localSourceOffer();
         // **The selection moved on**, said by the platform's half when it notices.
         void clipboardChanged();
         // Whatever the platform needs in order to notice at all - a handler on the data device

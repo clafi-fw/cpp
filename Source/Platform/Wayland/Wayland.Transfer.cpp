@@ -280,7 +280,7 @@ namespace ClaFi::Transfer
             m_readError.clear();
             if (format.kind() != Format::Kind::Standard)
             {
-                return readCustomBytes(format);
+                return readCustomPayload(format);
             }
 
             const Format* served = platformFormat(format.standard());
@@ -446,7 +446,7 @@ namespace ClaFi::Transfer
         // **This process's own selection is read without the compositor.** The write that answers a
         // receive happens on the event loop, so a read going out and back would be waiting on
         // the loop it is blocking.
-        if (Offer* own = ownSelectionOffer())
+        if (Offer* own = localSourceOffer())
             return own;
 
         DisplayManager& display = m_native->display();
@@ -500,7 +500,7 @@ namespace ClaFi::Transfer
 
     std::string NativeClipboard::bytesFor(const Format& format)
     {
-        return owner.heldBytes(format).value_or(std::string{});
+        return owner.encodeSourceBytes(format).value_or(std::string{});
     }
 
     void NativeClipboard::send(const char* mimeName, const std::int32_t fd)

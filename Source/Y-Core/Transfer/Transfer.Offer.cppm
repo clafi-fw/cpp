@@ -6,11 +6,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
 {
-    // **Which format to ask for**, and what it becomes once read.
-    export struct Match
+    // The formats to read and deliver for a transfer. See Transfer#formatmatch
+    export struct FormatMatch
     {
-        Format offered;
-        Format accepted;
+        Format sourceFormat;   // The format passed to Offer::read.
+        Format targetFormat;   // The format the receiver requested.
     };
 
     // What arrives from outside: the formats advertised, and a way to ask for one. See Transfer
@@ -20,7 +20,7 @@ namespace ClaFi::Transfer
         virtual ~Offer() = default;
         [[nodiscard]] std::error_code readError() const { return m_readError; }
     protected:
-        [[nodiscard]] Payload readCustomBytes(const Format&);
+        [[nodiscard]] Payload readCustomPayload(const Format&);
     protected:
         std::error_code m_readError{};
     public:
@@ -68,15 +68,10 @@ namespace ClaFi::Transfer
         // handle formats at all answers zero throughout, which is the default here.
         [[nodiscard]] virtual std::uint64_t readHandle(const Format&) { return 0; }
 
-        // The first accepted format this offer answers - a framework format through the platform
-        // format serving it, any other directly or by one conversion. Walked in the target's
-        // preference order, and a direct answer wins over a converted one for the same format.
-        // Nothing where the two sets meet nowhere, which is what a paste action reads for its
-        // state.
-        [[nodiscard]] std::optional<Match> match(const FormatList& accepted) const;
-        // Reads what the match names and converts it to the accepted format. Empty where the read
-        // answered nothing.
-        [[nodiscard]] Payload take(const Match&);
+        // Find the first supported format in preference order. See Transfer#formatmatch
+        [[nodiscard]] std::optional<FormatMatch> findFormatMatch(const FormatList& accepted) const;
+        // Read the source and convert it to the target format if needed.
+        [[nodiscard]] Payload take(const FormatMatch&);
     };
 
     export template<IsTransferFormat F>
@@ -88,7 +83,7 @@ namespace ClaFi::Transfer
     template<IsTransferFormat F>
         std::optional<typename F::Content> take(Offer& offer)
     {
-        const std::optional<Match> found = offer.match(FormatList{ F::format() });
+        const std::optional<FormatMatch> found = offer.findFormatMatch(FormatList{ F::format() });
         if (!found)
             return std::nullopt;
 

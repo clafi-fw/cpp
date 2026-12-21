@@ -22,13 +22,13 @@ namespace ClaFi::Transfer
         return m_generation;
     }
 
-    std::optional<Match> Clipboard::accepts(const FormatList& accepted)
+    std::optional<FormatMatch> Clipboard::findFormatMatch(const FormatList& accepted)
     {
         Offer* current = offer();
         if (!current)
             return std::nullopt;
 
-        return current->match(accepted);
+        return current->findFormatMatch(accepted);
     }
 
     EventDispatcher& Clipboard::events()
@@ -63,7 +63,7 @@ namespace ClaFi::Transfer
         for (const Format& format : source->advertisedFormats())
         {
             const Format listed = format.kind() == Format::Kind::Standard
-                ? nameOf(format.standard())
+                ? cachedPlatformFormat(format.standard())
                 : format;
             if (!findFormat(result, listed))
                 result.push_back(listed);
@@ -83,7 +83,7 @@ namespace ClaFi::Transfer
         if (!source || !source->provides(Format::Of(standard)))
             return nullptr;
 
-        return &nameOf(standard);
+        return &cachedPlatformFormat(standard);
     }
 
     Payload Clipboard::SourceOffer::read(const Format& format)
@@ -109,7 +109,7 @@ namespace ClaFi::Transfer
 
         // A platform name is answered as the bytes it would carry, the way the other offers
         // answer a name nothing here decodes.
-        if (standardBehind(format))
+        if (standardFormatFor(format))
             return Payload{ readBytes(format) };
 
         const Payload* content = source->content(format);
@@ -130,12 +130,12 @@ namespace ClaFi::Transfer
         {
             return readBytes(Png::format());
         }
-        const std::optional<StandardFormat> standard = standardBehind(format);
+        const std::optional<StandardFormat> standard = standardFormatFor(format);
         const Format held = standard ? Format::Of(*standard) : format;
-        return m_owner.heldBytes(held).value_or(std::string{});
+        return m_owner.encodeSourceBytes(held).value_or(std::string{});
     }
 
-    std::optional<StandardFormat> Clipboard::SourceOffer::standardBehind(const Format& format)
+    std::optional<StandardFormat> Clipboard::SourceOffer::standardFormatFor(const Format& format)
     {
         if (format.kind() != Format::Kind::Custom)
             return std::nullopt;
@@ -149,13 +149,13 @@ namespace ClaFi::Transfer
         return std::nullopt;
     }
 
-    const Format& Clipboard::SourceOffer::nameOf(const StandardFormat standard) const
+    const Format& Clipboard::SourceOffer::cachedPlatformFormat(const StandardFormat standard) const
     {
-        const auto found = m_names.find(standard);
-        if (found != m_names.end())
+        const auto found = m_platformFormats.find(standard);
+        if (found != m_platformFormats.end())
             return found->second;
 
-        return m_names.emplace(standard, platformFormatOf(standard)).first->second;
+        return m_platformFormats.emplace(standard, platformFormatOf(standard)).first->second;
     }
 
     void Clipboard::holdSource(Source&& source)
@@ -169,7 +169,7 @@ namespace ClaFi::Transfer
         return m_source.get();
     }
 
-    std::optional<std::string> Clipboard::heldBytes(const Format& format)
+    std::optional<std::string> Clipboard::encodeSourceBytes(const Format& format)
     {
         const Payload* content = m_source ? m_source->content(format) : nullptr;
         if (!content)
@@ -224,7 +224,7 @@ namespace ClaFi::Transfer
         ++m_generation;
     }
 
-    Offer* Clipboard::ownSelectionOffer()
+    Offer* Clipboard::localSourceOffer()
     {
         return m_source ? &m_sourceOffer : nullptr;
     }

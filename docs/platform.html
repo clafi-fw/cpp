@@ -1238,7 +1238,15 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             difference.</p>
             <p><code>Transfer::findFormat(formats, format)</code> returns the first exact match, or null. Passing a
             name instead searches custom formats with that spelling and case. The pointer is valid
-            while the list remains alive and unchanged. Use <code>Offer::match</code> to include conversions.</p>
+            while the list remains alive and unchanged.</p>
+
+            <p>Pass accepted formats in preference order to <code>Offer::findFormatMatch</code> or
+            <code>Clipboard::findFormatMatch</code>. Both return a <code>Transfer::FormatMatch</code>
+            or <code>std::nullopt</code> without reading the content. For each requested format,
+            a direct match takes priority over a single registered conversion.</p>
+
+            <p>Pass the match to <code>Offer::take</code> to read <code>sourceFormat</code> and
+            convert the payload to <code>targetFormat</code> if the formats differ.</p>
 
             <p><code>Transfer::preferredFormat(formats, spellings)</code> searches custom formats
             in spelling preference order. It accepts UTF-8 or wide spellings and ignores ASCII

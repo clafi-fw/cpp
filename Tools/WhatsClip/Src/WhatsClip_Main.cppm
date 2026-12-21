@@ -43,6 +43,6 @@ namespace ClaFi::Tools::WhatsClip
         DialogTitle& m_titleBar;
         AppButton& m_appButton;
         std::unique_ptr<ClipboardViewer> m_clipboardViewer{};
-        ScopedEventConnection m_clipboardChanged{};
+        ScopedEventConnection m_clipboardChangeConnection{};
     };
 }

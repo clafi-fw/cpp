@@ -7,13 +7,13 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Transfer
 {
-    Payload Offer::readCustomBytes(const Format& format)
+    Payload Offer::readCustomPayload(const Format& format)
     {
         const std::string bytes = readBytes(format);
         return bytes.empty() ? Payload{} : fromBytes(format, bytes);
     }
 
-    std::optional<Match> Offer::match(const FormatList& accepted) const
+    std::optional<FormatMatch> Offer::findFormatMatch(const FormatList& accepted) const
     {
         const FormatList advertised = advertisedFormats();
         const ConversionTable& table = ConversionTable::instance();
@@ -23,28 +23,29 @@ namespace ClaFi::Transfer
                 ? platformFormat(wanted.standard()) != nullptr
                 : findFormat(advertised, wanted) != nullptr;
             if (served)
-                return Match{ wanted, wanted };
+                return FormatMatch{ wanted, wanted };
 
             for (const Format& offered : advertised)
             {
                 if (table.has(offered, wanted))
-                    return Match{ offered, wanted };
+                    return FormatMatch{ offered, wanted };
             }
         }
 
         return std::nullopt;
     }
 
-    Payload Offer::take(const Match& match)
+    Payload Offer::take(const FormatMatch& match)
     {
-        Payload payload = read(match.offered);
+        Payload payload = read(match.sourceFormat);
         if (!payload.has_value())
             return {};
 
-        if (match.offered == match.accepted)
+        if (match.sourceFormat == match.targetFormat)
             return payload;
 
-        const Converter converter = ConversionTable::instance().find(match.offered, match.accepted);
+        const Converter converter = ConversionTable::instance().find(
+            match.sourceFormat, match.targetFormat);
         if (!converter)
             return {};
 

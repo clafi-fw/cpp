@@ -116,7 +116,7 @@ namespace SeeDocs_App::Ui
 
         void ArticleStylePicker::syncSelectionToEditorStyle()
         {
-            const std::wstring name = m_editor.currentStyle();
+            const std::wstring name = m_editor.currentStyleName();
             // A mixed selection has no current style. Its placeholder gives the hover preview
             // an item to return to when the pointer leaves the list.
             const bool hasPlaceholder = !m_styleChoices.empty() &&
@@ -162,18 +162,18 @@ namespace SeeDocs_App::Ui
         protected:
             void focusChanged() override;
         private:
-            void connectSave(Control&);
+            void bindSaveAction(Control&);
             void save();
             void exportHtml();
-            void report(std::wstring_view operation, const std::filesystem::path&,
+            void showFileStatus(std::wstring_view operation, const std::filesystem::path&,
                 std::wstring_view reason);
         private:
             std::filesystem::path m_file;
-            FileBytes m_loadedBytes{};
+            FileBytes m_baselineFileBytes{};
             TextItems m_styleChoices{};
             ArticleEditor* m_editor{};
-            LabelWithTextLayout* m_status{};
-            bool m_edited{ false };
+            LabelWithTextLayout* m_statusLabel{};
+            bool m_hasUnsavedEdits{ false };
         };
 
         ArticlePage::ArticlePage(const CreateParams& params, Panel& header,
@@ -184,24 +184,24 @@ namespace SeeDocs_App::Ui
         {
             try
             {
-                m_loadedBytes = bytesOf(file);
+                m_baselineFileBytes = bytesOf(file);
                 const std::optional<Text> article = Articles::readProse(file, styles);
                 m_editor = &add<ArticleEditor>(article ? *article : Text{ styles });
             }
             catch (const std::system_error& error)
             {
                 header.hide();
-                report(L"Could not open ", file, errorDescription(error.code()));
+                showFileStatus(L"Could not open ", file, errorDescription(error.code()));
                 return;
             }
             catch (const std::exception& error)
             {
                 header.hide();
-                report(L"Could not open ", file, fromUtf8(error.what()));
+                showFileStatus(L"Could not open ", file, fromUtf8(error.what()));
                 return;
             }
             m_editor->onTextEdit([this](TextEditEvent&) {
-                m_edited = true;
+                m_hasUnsavedEdits = true;
             });
             StackPanel& toolbar = header.createBody<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });
@@ -221,8 +221,8 @@ namespace SeeDocs_App::Ui
             StdActions::bindHistoryActions(toolbar, [this] { return m_editor; }, m_editor);
             StackPanel& files = header.createRightBar<StackPanel>(
                 Orientation::Horizontal, Padding{ 0.0f }, Spacing{ 4.0f });
-            connectSave(*this);
-            connectSave(header);
+            bindSaveAction(*this);
+            bindSaveAction(header);
             files.add<ToolButton>(StdActions::save, L"Save article");
             files.add<ToolButton>(L"Export HTML", EndIcon::OpensWindow,
             makeOnEvent<ClickEvent>(this, &ArticlePage::exportHtml));
@@ -231,12 +231,12 @@ namespace SeeDocs_App::Ui
         void ArticlePage::focusChanged()
         {
             StackPanel::focusChanged();
-            if (!isFocused() && m_edited)
+            if (!isFocused() && m_hasUnsavedEdits)
                 save();
         }
 
         // The header and the editor live in separate branches of the page.
-        void ArticlePage::connectSave(Control& target)
+        void ArticlePage::bindSaveAction(Control& target)
         {
             bindAction(target, StdActions::save, [] { return true; }, [this] { save(); });
         }
@@ -245,7 +245,7 @@ namespace SeeDocs_App::Ui
         {
             FileBytes written;
             const std::wstring reason = FileWriter::writeNow(m_file, [&](const auto& temporary) {
-                if (bytesOf(m_file) != m_loadedBytes)
+                if (bytesOf(m_file) != m_baselineFileBytes)
                 {
                     throw std::runtime_error{ "The article changed on disk. Reopen the page to edit the saved version." };
                 }
@@ -255,12 +255,12 @@ namespace SeeDocs_App::Ui
             });
             if (!reason.empty())
             {
-                report(L"Could not save ", m_file, reason);
+                showFileStatus(L"Could not save ", m_file, reason);
                 return;
             }
-            m_edited = false;
-            m_loadedBytes = std::move(written);
-            report(L"Saved ", m_file, {});
+            m_hasUnsavedEdits = false;
+            m_baselineFileBytes = std::move(written);
+            showFileStatus(L"Saved ", m_file, {});
         }
 
         void ArticlePage::exportHtml()
@@ -276,7 +276,7 @@ namespace SeeDocs_App::Ui
             foldCase(extension);
             if (extension != L".html" && extension != L".htm")
             {
-                report(L"Could not export to ", *path, L"Choose an .html or .htm file.");
+                showFileStatus(L"Could not export to ", *path, L"Choose an .html or .htm file.");
                 return;
             }
             const std::string html = Articles::proseHtml(m_editor->text(), m_file.stem().wstring());
@@ -284,18 +284,19 @@ namespace SeeDocs_App::Ui
                 writeFileBytesOrThrow(temporary, html, std::ios::binary | std::ios::out);
                 return true;
             });
-            report(reason.empty() ? L"Exported to " : L"Could not export to ", *path, reason);
+            showFileStatus(reason.empty() ? L"Exported to " : L"Could not export to ",
+                *path, reason);
         }
 
-        void ArticlePage::report(const std::wstring_view operation,
+        void ArticlePage::showFileStatus(const std::wstring_view operation,
             const std::filesystem::path& file, const std::wstring_view reason)
         {
-            if (!m_status)
+            if (!m_statusLabel)
             {
-                m_status = &add<LabelWithTextLayout>(WordWrap::Yes);
+                m_statusLabel = &add<LabelWithTextLayout>(WordWrap::Yes);
             }
             const Text link = appContext().fileLink(file);
-            m_status->text() = reason.empty()
+            m_statusLabel->text() = reason.empty()
                 ? Text{ operation, link }
                 : Icons::fileErrorText(operation, link, {}, MessageIcon::Error, reason);
             invalidateFormAlign();
@@ -310,17 +311,17 @@ namespace SeeDocs_App::Ui
         text() = article;
     }
 
-    TextRange ArticleEditor::formatRange() const
+    TextRange ArticleEditor::styleQueryRange() const
     {
         const TextRange range = selection();
         return range.length ? range : text().formattingRangeAt(range.start);
     }
 
     template<typename Value>
-    void ArticleEditor::toggle(std::optional<Value> TextStyle::* field, const Value enabled,
-        const Value normal, const std::wstring_view stepName)
+    void ArticleEditor::toggleStyleField(std::optional<Value> TextStyle::* field,
+        const Value enabled, const Value normal, const std::wstring_view stepName)
     {
-        const TextRange range = formatRange();
+        const TextRange range = styleQueryRange();
         const TextLayer& typing = typingStyle();
         const TextStyle* base = text().styles().find(typing.style);
         const Value* pending = typing.fields.stated(field);
@@ -343,26 +344,28 @@ namespace SeeDocs_App::Ui
         }
         TextLayer change;
         change.fields.*field = active ? normal : enabled;
-        format(change, Text{ stepName });
+        applyFormatting(change, Text{ stepName });
     }
 
     void ArticleEditor::toggleBold()
     {
-        toggle(&TextStyle::fontWeight, FontWeight::Bold, FontWeight::Normal, L"Toggle bold");
+        toggleStyleField(&TextStyle::fontWeight, FontWeight::Bold, FontWeight::Normal,
+            L"Toggle bold");
     }
 
     void ArticleEditor::toggleItalic()
     {
-        toggle(&TextStyle::fontStyle, FontStyle::Italic, FontStyle::Normal, L"Toggle italic");
+        toggleStyleField(&TextStyle::fontStyle, FontStyle::Italic, FontStyle::Normal,
+            L"Toggle italic");
     }
 
-    std::wstring ArticleEditor::currentStyle() const
+    std::wstring ArticleEditor::currentStyleName() const
     {
         if (!typingStyle().style.empty())
         {
             return typingStyle().style;
         }
-        const TextRange range = formatRange();
+        const TextRange range = styleQueryRange();
         if (!range.length)
             return std::wstring{ TextStyles::Body };
         std::wstring_view name;
@@ -383,10 +386,10 @@ namespace SeeDocs_App::Ui
     void ArticleEditor::previewStyle(const std::wstring_view name)
     {
         const TextRange range = selection();
-        m_preview.emplace(text());
+        m_stylePreviewText.emplace(text());
         if (range.length)
         {
-            m_preview->formatRange(range, TextLayer{ .style = std::wstring{ name } });
+            m_stylePreviewText->formatRange(range, TextLayer{ .style = std::wstring{ name } });
         }
         else
         {
@@ -394,37 +397,37 @@ namespace SeeDocs_App::Ui
             const TextLayer typing = text().formattedLayer(typingStyle(),
                 TextLayer{ .style = std::wstring{ name } });
             const Text sample{ text().styles(), ScopedText<const std::wstring_view&>{ typing, name } };
-            m_preview->replaceText(range, sample);
+            m_stylePreviewText->replaceText(range, sample);
         }
         invalidateFormAlign();
     }
 
     void ArticleEditor::clearStylePreview()
     {
-        if (!m_preview)
+        if (!m_stylePreviewText)
             return;
-        m_preview.reset();
+        m_stylePreviewText.reset();
         invalidateFormAlign();
     }
 
     void ArticleEditor::adjustText(AdjustTextEvent& event) const
     {
-        if (m_preview)
-            event.contribute(*m_preview);
+        if (m_stylePreviewText)
+            event.contribute(*m_stylePreviewText);
         else
             TextBox::adjustText(event);
     }
 
     void ArticleEditor::applyStyle(const std::wstring_view name)
     {
-        if (text().styles().find(name) && currentStyle() != name)
+        if (text().styles().find(name) && currentStyleName() != name)
         {
             const Text stepName{ L"Apply style ", ColoredText{ InkWell::accentInk(), name } };
-            format(TextLayer{ .style = std::wstring{ name } }, stepName);
+            applyFormatting(TextLayer{ .style = std::wstring{ name } }, stepName);
         }
     }
 
-    void ArticleEditor::format(const TextLayer& change, const Text& stepName)
+    void ArticleEditor::applyFormatting(const TextLayer& change, const Text& stepName)
     {
         trySetFocus();
         formatSelection(change, stepName);

@@ -846,7 +846,7 @@ namespace ClaFi::Transfer
                 if (clipFormatFor(format) == CF_BITMAP)
                     return readBitmapPicture(format);
 
-                return readCustomBytes(format);
+                return readCustomPayload(format);
             }
 
             const Format* served = platformFormat(format.standard());
@@ -1084,7 +1084,7 @@ namespace ClaFi::Transfer
         if (!m_native->retryPending)
             m_native->refreshOffer();
 
-        if (Offer* own = ownSelectionOffer())
+        if (Offer* own = localSourceOffer())
             return own;
 
         return heldOffer();
@@ -1122,7 +1122,7 @@ namespace ClaFi::Transfer
 
     std::string NativeClipboard::bytesFor(const Format& format)
     {
-        std::optional<std::string> payload = owner.heldBytes(format);
+        std::optional<std::string> payload = owner.encodeSourceBytes(format);
         if (!payload)
         {
             return {};
@@ -1158,7 +1158,7 @@ namespace ClaFi::Transfer
             owner.release();
         }
 
-        if (owner.ownSelectionOffer())
+        if (owner.localSourceOffer())
             return true;
 
         if (sequence == offerSequence && owner.heldOffer())

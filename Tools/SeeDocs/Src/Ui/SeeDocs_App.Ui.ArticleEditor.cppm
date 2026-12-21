@@ -21,7 +21,7 @@ namespace SeeDocs_App::Ui
         std::wstring_view diagnosticText() const override { return L"ArticleEditor"; }
         void toggleBold();
         void toggleItalic();
-        [[nodiscard]] std::wstring currentStyle() const;
+        [[nodiscard]] std::wstring currentStyleName() const;
         void previewStyle(std::wstring_view name);
         void clearStylePreview();
         void applyStyle(std::wstring_view name);
@@ -31,12 +31,12 @@ namespace SeeDocs_App::Ui
         void textEdited() override;
     private:
         template<typename Value>
-        void toggle(std::optional<Value> ClaFi::TextStyle::*, Value enabled, Value normal,
+        void toggleStyleField(std::optional<Value> ClaFi::TextStyle::*, Value enabled, Value normal,
             std::wstring_view stepName);
-        [[nodiscard]] ClaFi::TextRange formatRange() const;
-        void format(const ClaFi::TextLayer&, const ClaFi::Text& stepName);
+        [[nodiscard]] ClaFi::TextRange styleQueryRange() const;
+        void applyFormatting(const ClaFi::TextLayer&, const ClaFi::Text& stepName);
     private:
-        std::optional<ClaFi::Text> m_preview{};
+        std::optional<ClaFi::Text> m_stylePreviewText{};
     };
 
     export ClaFi::Controls::StackPanel& addArticleEditor(ClaFi::Controls::SingleSelectionStackView&,
