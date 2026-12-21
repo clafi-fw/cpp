@@ -26,7 +26,7 @@ namespace ClaFi::Controls
         return m_pointerInGutter ? CursorShape::Arrow : TextBox::cursor();
     }
 
-    void FoldingTextBox::resetFolds() const
+    void FoldingTextBox::clearCollapsedBlocks() const
     {
         if (!m_collapsedBlocks.empty())
         {
@@ -45,16 +45,17 @@ namespace ClaFi::Controls
 
         // An edit that touches a collapsed block opens it. Later blocks move with their lines.
         std::erase_if(m_collapsedBlocks, [&](const FoldBlock& block){
-            return firstEditedLine < block.hiddenLines().end() && lastEditedLine >= block.opener;
+            return firstEditedLine < block.hiddenLines().end()
+                && lastEditedLine >= block.openingLineIndex;
         });
         for (FoldBlock& block : m_collapsedBlocks)
         {
-            if (block.opener > lastEditedLine)
+            if (block.openingLineIndex > lastEditedLine)
             {
-                block.opener = static_cast<std::size_t>(
-                    static_cast<std::ptrdiff_t>(block.opener) + lineDelta);
-                block.closer = static_cast<std::size_t>(
-                    static_cast<std::ptrdiff_t>(block.closer) + lineDelta);
+                block.openingLineIndex = static_cast<std::size_t>(
+                    static_cast<std::ptrdiff_t>(block.openingLineIndex) + lineDelta);
+                block.closingLineIndex = static_cast<std::size_t>(
+                    static_cast<std::ptrdiff_t>(block.closingLineIndex) + lineDelta);
             }
         }
 
@@ -62,8 +63,8 @@ namespace ClaFi::Controls
         {
             const FoldBlocks& blocks = foldBlocks();
             std::erase_if(m_collapsedBlocks, [&](const FoldBlock& block){
-                const auto first = std::ranges::lower_bound(blocks, block.opener, {},
-                    &FoldBlock::opener);
+                const auto first = std::ranges::lower_bound(blocks, block.openingLineIndex, {},
+                    &FoldBlock::openingLineIndex);
                 return first == blocks.end() || *first != block;
             });
         }
@@ -72,8 +73,9 @@ namespace ClaFi::Controls
 
     bool FoldingTextBox::isLineHidden(const std::size_t line) const
     {
-        const auto after = std::ranges::upper_bound(m_hiddenLines, line, {}, &TextRange::start);
-        return after != m_hiddenLines.begin() && line < std::prev(after)->end();
+        const auto after = std::ranges::upper_bound(m_hiddenLineRanges, line, {},
+            &TextRange::start);
+        return after != m_hiddenLineRanges.begin() && line < std::prev(after)->end();
     }
 
     void FoldingTextBox::collapseBlocks(const std::optional<std::size_t> lineToKeepOpen)
@@ -82,13 +84,13 @@ namespace ClaFi::Controls
         std::size_t previousOpener = k_maxSize;
         for (const FoldBlock& block : foldBlocks())
         {
-            if (block.opener == previousOpener)
+            if (block.openingLineIndex == previousOpener)
             {
                 continue;
             }
 
-            previousOpener = block.opener;
-            if (lineToKeepOpen && block.opener <= *lineToKeepOpen
+            previousOpener = block.openingLineIndex;
+            if (lineToKeepOpen && block.openingLineIndex <= *lineToKeepOpen
                 && *lineToKeepOpen < block.hiddenLines().end())
             {
                 continue;
@@ -101,7 +103,7 @@ namespace ClaFi::Controls
 
     void FoldingTextBox::caretMoved()
     {
-        revealCaretBlock();
+        expandBlocksHidingCaret();
         TextBox::caretMoved();
     }
 
@@ -151,8 +153,8 @@ namespace ClaFi::Controls
 
     void FoldingTextBox::nestedPressDown(PressDownEvent& event)
     {
-        m_gutterPressed = gutterBounds().contains(event.clickPos());
-        if (!m_gutterPressed)
+        m_pressStartedInGutter = gutterBounds().contains(event.clickPos());
+        if (!m_pressStartedInGutter)
         {
             TextBox::nestedPressDown(event);
             return;
@@ -161,13 +163,13 @@ namespace ClaFi::Controls
         event.stopPropagation();
         if (const FoldBlock* block = blockAtGutterPoint(event.clickPos()))
         {
-            toggleBlock(*block);
+            toggleBlockFold(*block);
         }
     }
 
     void FoldingTextBox::nestedPressUp(PressUpEvent& event)
     {
-        if (!std::exchange(m_gutterPressed, false))
+        if (!std::exchange(m_pressStartedInGutter, false))
         {
             TextBox::nestedPressUp(event);
             return;
@@ -195,7 +197,7 @@ namespace ClaFi::Controls
 
     void FoldingTextBox::nestedDrag(DragEvent& event)
     {
-        if (m_gutterPressed)
+        if (m_pressStartedInGutter)
         {
             event.stopPropagation();
         }
@@ -251,7 +253,7 @@ namespace ClaFi::Controls
         if (!wordWrap() && !m_collapsedBlocks.empty())
         {
             event.textBounds.right = std::max(event.textBounds.left,
-                event.textBounds.right - foldMarkerWidth(event.formContext()));
+                event.textBounds.right - maxFoldMarkerWidth(event.formContext()));
         }
     }
 
@@ -274,7 +276,7 @@ namespace ClaFi::Controls
         size.x += gutterWidth;
         if (!wordWrap() && !m_collapsedBlocks.empty())
         {
-            size.x += foldMarkerWidth(event.formContext());
+            size.x += maxFoldMarkerWidth(event.formContext());
         }
         return size;
     }
@@ -306,8 +308,8 @@ namespace ClaFi::Controls
             .canExpand = [this] { return !m_collapsedBlocks.empty(); },
             .canCollapse = [this] {
                 return std::ranges::any_of(foldBlocks(), [this](const FoldBlock& block) {
-                    return !std::ranges::binary_search(m_collapsedBlocks, block.opener, {},
-                        &FoldBlock::opener);
+                    return !std::ranges::binary_search(m_collapsedBlocks,
+                        block.openingLineIndex, {}, &FoldBlock::openingLineIndex);
                 });
             },
             .expandAll = [this] {
@@ -335,13 +337,13 @@ namespace ClaFi::Controls
     }
 
     std::optional<std::size_t> FoldingTextBox::lineAtGutterPoint(const FloatPoint point,
-        const bool firstRowOnly)
+        const bool firstVisualRowOnly)
     {
         const FloatRect bounds = textBounds(formContext(), boundsInForm());
         const auto [layout, origin] = positionedLayout(formContext(), bounds);
         const float y = point.y - origin.y;
         const std::size_t line = layout.paragraphIndexAtY(y);
-        const FloatRect row = layout.getCaretRect(firstRowOnly
+        const FloatRect row = layout.getCaretRect(firstVisualRowOnly
             ? CaretHit{ layout.paragraphRange(line).start, false }
             : layout.caretPos({ 0.0f, y }));
         if (point.y >= origin.y + row.top && point.y < origin.y + row.bottom)
@@ -361,8 +363,8 @@ namespace ClaFi::Controls
 
         const FoldBlocks& blocks = foldBlocks();
         const auto block = std::ranges::lower_bound(blocks, *line, {},
-            &FoldBlock::opener);
-        return block != blocks.end() && block->opener == *line ? &*block : nullptr;
+            &FoldBlock::openingLineIndex);
+        return block != blocks.end() && block->openingLineIndex == *line ? &*block : nullptr;
     }
 
     void FoldingTextBox::paintGutter(PaintEvent& event, TextLayout& layout, const FloatPoint origin,
@@ -389,11 +391,12 @@ namespace ClaFi::Controls
         const std::size_t lastLine = layout.paragraphIndexAtY(visible.bottom - origin.y);
         const FoldBlocks& blocks = foldBlocks();
         const auto first = std::ranges::lower_bound(blocks, firstLine, {},
-            &FoldBlock::opener);
+            &FoldBlock::openingLineIndex);
         std::size_t drawnLine = k_maxSize;
-        for (auto block = first; block != blocks.end() && block->opener <= lastLine; ++block)
+        for (auto block = first; block != blocks.end() && block->openingLineIndex <= lastLine;
+            ++block)
         {
-            const std::size_t line = block->opener;
+            const std::size_t line = block->openingLineIndex;
             if (line == drawnLine || isLineHidden(line))
             {
                 continue;
@@ -403,7 +406,7 @@ namespace ClaFi::Controls
             const FloatRect row = layout.getCaretRect({ layout.paragraphRange(line).start, false });
             const float centerY = origin.y + row.centerY();
             const bool collapsed = std::ranges::binary_search(m_collapsedBlocks, line, {},
-                &FoldBlock::opener);
+                &FoldBlock::openingLineIndex);
             ChevronPainter::draw(canvas, { centerX, centerY }, ink, collapsed ? -0.25f : 0.0f,
                 event.scaleFactor());
         }
@@ -420,10 +423,10 @@ namespace ClaFi::Controls
             false, false, textFormat()).x);
     }
 
-    float FoldingTextBox::foldMarkerWidth(const FormContext& context) const
+    float FoldingTextBox::maxFoldMarkerWidth(const FormContext& context) const
     {
         float widest = 0.0f;
-        for (const auto& [name, tag] : m_closingTags)
+        for (const auto& [name, tag] : m_closingTagCache)
         {
             widest = std::max(widest, closingTagWidth(context, tag));
         }
@@ -433,7 +436,7 @@ namespace ClaFi::Controls
     FoldingTextBox::FoldMarker FoldingTextBox::foldMarker(TextLayout& layout,
         const FloatPoint origin, const FoldBlock& block) const
     {
-        const TextRange range = layout.paragraphRange(block.opener);
+        const TextRange range = layout.paragraphRange(block.openingLineIndex);
         const std::wstring_view plain = text().plainText();
         const std::wstring_view openingText = range.viewOf(plain);
         const std::size_t length = rightTrimmedView(openingText, L" \t\r").size();
@@ -448,8 +451,8 @@ namespace ClaFi::Controls
         }
 
         float tagWidth = 0.0f;
-        const auto tag = m_tagsByOpener.find(block.opener);
-        if (tag != m_tagsByOpener.end())
+        const auto tag = m_closingTagsByOpeningLine.find(block.openingLineIndex);
+        if (tag != m_closingTagsByOpeningLine.end())
         {
             const float width = closingTagWidth(context, *tag->second);
             const float tagRight = firstDotX + 3.0f * dotStep + width;
@@ -489,8 +492,9 @@ namespace ClaFi::Controls
         const auto [layout, origin] = positionedLayout(formContext(), bounds);
         const std::size_t line = layout.paragraphIndexAtY(point.y - origin.y);
         const auto block = std::ranges::lower_bound(m_collapsedBlocks, line, {},
-            &FoldBlock::opener);
-        if (block == m_collapsedBlocks.end() || block->opener != line || isLineHidden(line))
+            &FoldBlock::openingLineIndex);
+        if (block == m_collapsedBlocks.end() || block->openingLineIndex != line
+            || isLineHidden(line))
         {
             return {};
         }
@@ -511,7 +515,7 @@ namespace ClaFi::Controls
         const std::size_t firstLine = layout.paragraphIndexAtY(clip.top - origin.y);
         const std::size_t lastLine = layout.paragraphIndexAtY(clip.bottom - origin.y);
         const auto first = std::ranges::lower_bound(m_collapsedBlocks, firstLine, {},
-            &FoldBlock::opener);
+            &FoldBlock::openingLineIndex);
 
         const Color ink = event.textRgb(InkGrade::Muted);
         ControlPaintContext context = event.controlContext();
@@ -519,10 +523,10 @@ namespace ClaFi::Controls
         context.currentMatch = {};
         const float dotStep = event.scale(k_dotStep);
         const float dotRadius = event.scaleF(1.0f);
-        for (auto block = first; block != m_collapsedBlocks.end() && block->opener <= lastLine;
-            ++block)
+        for (auto block = first;
+            block != m_collapsedBlocks.end() && block->openingLineIndex <= lastLine; ++block)
         {
-            if (isLineHidden(block->opener))
+            if (isLineHidden(block->openingLineIndex))
             {
                 continue;
             }
@@ -543,7 +547,7 @@ namespace ClaFi::Controls
             }
             if (marker.tagWidth > 0.0f)
             {
-                const Text& tag = *m_tagsByOpener.at(block->opener);
+                const Text& tag = *m_closingTagsByOpeningLine.at(block->openingLineIndex);
                 const FloatRect bounds = FloatRect::FromDimensions({ dot.x, marker.bounds.top },
                     { marker.tagWidth, marker.bounds.height() });
                 textEngine().drawText(context, bounds, tag,
@@ -563,36 +567,37 @@ namespace ClaFi::Controls
                 Tooltip::stopAndHide();
             }
         }
-        m_hiddenLines.clear();
-        m_tagsByOpener.clear();
-        m_closingTags.clear();
+        m_hiddenLineRanges.clear();
+        m_closingTagsByOpeningLine.clear();
+        m_closingTagCache.clear();
         for (const FoldBlock& block : m_collapsedBlocks)
         {
             const TextRange hidden = block.hiddenLines();
-            if (!m_hiddenLines.empty() && m_hiddenLines.back().end() > block.opener)
+            if (!m_hiddenLineRanges.empty()
+                && m_hiddenLineRanges.back().end() > block.openingLineIndex)
             {
-                TextRange& last = m_hiddenLines.back();
+                TextRange& last = m_hiddenLineRanges.back();
                 last = last.covering(hidden);
             }
             else
             {
-                m_hiddenLines.push_back(hidden);
+                m_hiddenLineRanges.push_back(hidden);
                 const std::wstring text = foldClosingTag(block);
                 if (!text.empty())
                 {
-                    const auto tag = m_closingTags.try_emplace(text, text).first;
-                    m_tagsByOpener.emplace(block.opener, &tag->second);
+                    const auto tag = m_closingTagCache.try_emplace(text, text).first;
+                    m_closingTagsByOpeningLine.emplace(block.openingLineIndex, &tag->second);
                 }
             }
         }
-        m_layout.setHiddenParagraphs(m_hiddenLines);
+        m_layout.setHiddenParagraphs(m_hiddenLineRanges);
     }
 
-    void FoldingTextBox::toggleBlock(const FoldBlock& block)
+    void FoldingTextBox::toggleBlockFold(const FoldBlock& block)
     {
-        const auto at = std::ranges::lower_bound(m_collapsedBlocks, block.opener, {},
-            &FoldBlock::opener);
-        if (at != m_collapsedBlocks.end() && at->opener == block.opener)
+        const auto at = std::ranges::lower_bound(m_collapsedBlocks, block.openingLineIndex, {},
+            &FoldBlock::openingLineIndex);
+        if (at != m_collapsedBlocks.end() && at->openingLineIndex == block.openingLineIndex)
         {
             m_collapsedBlocks.erase(at);
         }
@@ -615,7 +620,7 @@ namespace ClaFi::Controls
                 });
             if (block != m_collapsedBlocks.end())
             {
-                setCaretPos(m_layout.paragraphRange(block->opener).end());
+                setCaretPos(m_layout.paragraphRange(block->openingLineIndex).end());
                 scrollIntoViewOnAlign();
             }
         }
@@ -624,7 +629,7 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
-    void FoldingTextBox::revealCaretBlock()
+    void FoldingTextBox::expandBlocksHidingCaret()
     {
         const EditProps* edit = editProps();
         if (m_collapsedBlocks.empty() || !edit || !edit->hasCaret()

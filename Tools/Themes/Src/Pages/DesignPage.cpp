@@ -214,7 +214,7 @@ namespace Themes_App
     {
         m_styleMoveTimer.stop();
         m_theme = &theme;
-        m_required = theme.properties.requiredElements;
+        m_requiredElements = theme.properties.requiredElements;
         m_ruleBase = ruleBase;
         m_onRulesChanged = onRulesChanged;
         m_onFollowElementLink = onFollowElementLink;
@@ -223,14 +223,14 @@ namespace Themes_App
 
     void DesignPage::rebuildRules()
     {
-        const bool sameTree = std::ranges::equal(m_links, m_theme->styles.list,
+        const bool sameTree = std::ranges::equal(m_styleInheritanceSnapshot, m_theme->styles.list,
             [](const ElementLink& link, const ControlStyle& style) {
                 return link.name == style.name && link.baseStyle == style.baseStyle;
             });
         const RequiredElements& required = m_theme->properties.requiredElements;
-        if (!sameTree || required != m_required)
+        if (!sameTree || required != m_requiredElements)
         {
-            m_required = required;
+            m_requiredElements = required;
             rebuildTree(std::wstring{ currentPageAnchor() });
             return;
         }
@@ -294,7 +294,7 @@ namespace Themes_App
             L"Add root element"
         );
         addButton.onClick([this](ClickEvent&) {
-            addStyle({});
+            queueStyleCreation({});
         });
 
         header.add<Label>(
@@ -305,7 +305,7 @@ namespace Themes_App
 
     bool DesignPage::isRequired(const std::wstring_view name) const
     {
-        return std::ranges::find(m_required, name) != m_required.end();
+        return std::ranges::find(m_requiredElements, name) != m_requiredElements.end();
     }
 
     void DesignPage::rebuildTree(std::wstring anchor, const TakeFocus takeFocus)
@@ -331,12 +331,13 @@ namespace Themes_App
             root.rows().clearControls();
             m_entries.resize(k_rootIndex + 1ull);
 
-            m_links.clear();
-            Children children{};
+            m_styleInheritanceSnapshot.clear();
+            StylesByBase children{};
             ShownElements names{};
             for (const ControlStyle& style : m_theme->styles.list)
             {
-                m_links.push_back({ .name = style.name, .baseStyle = style.baseStyle });
+                m_styleInheritanceSnapshot.push_back({
+                    .name = style.name, .baseStyle = style.baseStyle });
                 if (!style.name.empty())
                 {
                     names.insert(style.name);
@@ -381,7 +382,7 @@ namespace Themes_App
     }
 
     void DesignPage::addElementRow(const ControlStyle& style, TreeNode& parent,
-        const Children& children, ShownElements& shown, const std::set<std::wstring>& collapsed)
+        const StylesByBase& children, ShownElements& shown, const std::set<std::wstring>& collapsed)
     {
         if (!shown.insert(style.name).second)
             return;
@@ -394,7 +395,7 @@ namespace Themes_App
         RichControl* row = nullptr;
         TreeNode* node = nullptr;
         const auto rename = [this, name = style.name](AcceptEditEvent& event) {
-            renameStyle(name, event);
+            prepareStyleRename(name, event);
         };
         const auto finishRename = [this](EditFinishedEvent& event) {
             if (event.result == EditResult::Accepted && !m_styleToRename.empty())
@@ -460,7 +461,7 @@ namespace Themes_App
         if (!isRequired(name))
         {
             remove = [this, name]() {
-                deleteStyle(name);
+                queueStyleDeletion(name);
             };
         }
         entry.elementPage->bind(PageBinding{
@@ -483,7 +484,7 @@ namespace Themes_App
                     m_onRulesChanged(phase, stepName, at);
             },
             .onAddChild = [this, name]() {
-                addStyle(name);
+                queueStyleCreation(name);
             },
             .onDeleteStyle = std::move(remove),
             .onFollowElementLink = m_onFollowElementLink
@@ -543,13 +544,13 @@ namespace Themes_App
             m_pages.setCurrentItem(entry->page);
     }
 
-    void DesignPage::addStyle(const std::wstring_view baseStyle)
+    void DesignPage::queueStyleCreation(const std::wstring_view baseStyle)
     {
         m_newStyleBase = baseStyle;
-        m_nameTimer.post();
+        m_styleCreationTimer.post();
     }
 
-    void DesignPage::nameAddedStyle()
+    void DesignPage::createPendingStyle()
     {
         std::wstring baseStyle = std::exchange(m_newStyleBase, {});
         if (!baseStyle.empty() && !m_theme->styles.find(baseStyle))
@@ -558,7 +559,7 @@ namespace Themes_App
         const std::wstring name = newElementName(m_theme->styles);
         m_theme->styles.add(ControlStyle{ .name = name, .baseStyle = std::move(baseStyle) });
         rebuildTree(styleAnchor(name), TakeFocus::Yes);
-        setsChanged(Text{ L"Add element ", ColoredText{ InkWell::accentInk(), name } });
+        notifyStyleTreeChanged(Text{ L"Add element ", ColoredText{ InkWell::accentInk(), name } });
         if (const TreeEntry* entry = currentTreeEntry())
         {
             if (entry->node)
@@ -568,7 +569,7 @@ namespace Themes_App
         }
     }
 
-    void DesignPage::renameStyle(const std::wstring_view name, AcceptEditEvent& event)
+    void DesignPage::prepareStyleRename(const std::wstring_view name, AcceptEditEvent& event)
     {
         std::wstring_view typed = event.text.plainText();
         trim(typed);
@@ -585,13 +586,13 @@ namespace Themes_App
             return;
         }
         m_styleToRename = name;
-        m_newName = typed;
+        m_pendingStyleName = typed;
     }
 
     void DesignPage::renamePendingStyle()
     {
         const std::wstring before = std::exchange(m_styleToRename, {});
-        const std::wstring after = std::exchange(m_newName, {});
+        const std::wstring after = std::exchange(m_pendingStyleName, {});
         if (isRequired(before) || !m_theme->styles.find(before) || m_theme->styles.find(after))
         {
             return;
@@ -606,13 +607,13 @@ namespace Themes_App
                 style.backgroundStyle = after;
         }
         rebuildTree(styleAnchor(after), TakeFocus::Yes);
-        setsChanged(Text{
+        notifyStyleTreeChanged(Text{
             L"Rename element ", ColoredText{ InkWell::accentInk(), before },
             L" to ", ColoredText{ InkWell::accentInk(), after }
         });
     }
 
-    void DesignPage::deleteStyle(const std::wstring_view name)
+    void DesignPage::queueStyleDeletion(const std::wstring_view name)
     {
         m_styleToDelete = name;
         m_deleteTimer.post();
@@ -638,7 +639,8 @@ namespace Themes_App
         }
         m_theme->styles.remove(name);
         rebuildTree(parent.empty() ? std::wstring{ k_elementsAnchor } : styleAnchor(parent), TakeFocus::Yes);
-        setsChanged(Text{ L"Delete element ", ColoredText{ InkWell::accentInk(), name } });
+        notifyStyleTreeChanged(Text{
+            L"Delete element ", ColoredText{ InkWell::accentInk(), name } });
     }
 
     void DesignPage::checkStyleDrop(CanDropItemsEvent& event) const
@@ -740,10 +742,10 @@ namespace Themes_App
             stepName << relation << ColoredText{ InkWell::accentInk(), target->name };
         }
         rebuildTree(styleAnchor(name), TakeFocus::Yes);
-        setsChanged(stepName);
+        notifyStyleTreeChanged(stepName);
     }
 
-    void DesignPage::setsChanged(const Text& stepName)
+    void DesignPage::notifyStyleTreeChanged(const Text& stepName)
     {
         if (m_onRulesChanged)
             m_onRulesChanged(EditPhase::Settled, stepName, RuleSelection{});

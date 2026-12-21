@@ -35,7 +35,7 @@ namespace SeeDocs_App::Ui
         Workspace(const Workspace&) = delete;
         Workspace& operator=(const Workspace&) = delete;
     public:
-        [[nodiscard]] bool anyOpen() const { return !m_projects.empty(); }
+        [[nodiscard]] bool hasOpenProjects() const { return !m_projects.empty(); }
         // The projects opened before, most recent first, the ones open left out.
         [[nodiscard]] RecentProjects recentProjects() const;
         // Opens the projects left open last time, the tabs on them standing as they were
@@ -78,7 +78,7 @@ namespace SeeDocs_App::Ui
         void setSidebar(OpenProject&, SidebarItems, const std::optional<IndexPath>& renamedItem);
         // Closes the project and every tab on it once the click that asked has unwound - the
         // page it was pressed on may be one of those going. What the browser's pages ask for.
-        void closeLater(OpenProject&);
+        void scheduleProjectClose(OpenProject&);
     public:
         // What the config keeps the open projects' folders under, in the order they were opened.
         static constexpr std::wstring_view k_openNodeName = L"OpenProjects";
@@ -108,7 +108,8 @@ namespace SeeDocs_App::Ui
         // than the project asks.
         void openProject(Project, ProjectOpenAction openAction);
         // The open project kept in the folder.
-        [[nodiscard]] OpenProject* openFor(const std::filesystem::path& folder) const;
+        [[nodiscard]] OpenProject* findOpenProjectByFolder(
+            const std::filesystem::path& folder) const;
         void close(OpenProject&);
         // Wait for the click handler to return before opening a project or asking for a folder.
         void scheduleProjectOpen(const std::filesystem::path& folder, ProjectOpenAction openAction);
@@ -126,17 +127,17 @@ namespace SeeDocs_App::Ui
         // Scans the project's sources, its database and scan cache written on the writer's thread;
         // the surface the database holds.
         [[nodiscard]] Surface scan(const Project&);
-        void saveDatabase(OpenProject&);   // as its surface stands, on the writer's thread
+        void queueDatabaseWrite(OpenProject&);   // as its surface stands, on the writer's thread
         // Puts up a notice where the file is an open project's database, Try again its answer.
         void reportDatabaseWriteFailure(const WriteFailure&);
         void recordOpenedProject(const Project&);   // Updates both the recent and open project lists.
         void removeRecentProject(const std::filesystem::path& folder);
         [[nodiscard]] Names storedRecentProjectFolders() const;
         void storeRecentProjectFolders(const Names&);
-        [[nodiscard]] Names storedOpen() const;
-        void storeOpen();   // the projects open as they stand, in the order they were opened
-        [[nodiscard]] std::filesystem::path storedLocation() const;
-        void storeLocation(const std::filesystem::path&);
+        [[nodiscard]] Names storedOpenProjectFolders() const;
+        void storeOpenProjectFolders();   // in the order the projects were opened
+        [[nodiscard]] std::filesystem::path defaultProjectParentFolder() const;
+        void storeProjectParentFolder(const std::filesystem::path&);
         void refreshRecentProjects();
         void updateWindowTitle();
     private:
@@ -144,9 +145,9 @@ namespace SeeDocs_App::Ui
         FormBase& m_form;
         SurfaceBrowser& m_browser;
         // The app button owns questions and errors raised outside an editor.
-        Control& m_asker;
+        Control& m_dialogOwner;
         // Every project's styles, kept past a close: a text over them can outlive its page.
-        StyleSheets m_styles{};
+        StyleSheets m_retainedStyleSheets{};
         Projects m_projects{};
         FileWriter m_writer{};   // every database and scan cache the projects write
         const OpenProject* m_currentProject{ nullptr };   // the active tab's project

@@ -39,7 +39,7 @@ namespace SeeDocs_App::Ui
         void addProjectGroup(AppMenuPage& page, Workspace& workspace)
         {
             StackPanel& group = page.addGroup(L"Project");
-            if (!workspace.anyOpen())
+            if (!workspace.hasOpenProjects())
                 group.add<Label>(Text{ L"No project is open" }, TextFormat{ InkGrade::Muted });
             // **The menu closes before the dialog opens**: the menu is a popup, and a popup goes
             // down when a dialog takes the focus - see Platform::pickFolder.

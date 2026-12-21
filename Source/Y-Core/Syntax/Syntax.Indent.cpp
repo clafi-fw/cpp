@@ -70,7 +70,7 @@ namespace ClaFi::Syntax
 
         void appendOuterBlock(SourceBlock& group, const SourceBlock& outer)
         {
-            group.closer = outer.closer;
+            group.closingLineIndex = outer.closingLineIndex;
             if (group.openingTag.length == 0)
             {
                 group.openingTag = outer.openingTag;
@@ -95,13 +95,13 @@ namespace ClaFi::Syntax
             }
             // Read children before parents, including within a single opening line.
             std::ranges::sort(blocks, [](const SourceBlock& left, const SourceBlock& right){
-                if (left.opener != right.opener)
+                if (left.openingLineIndex != right.openingLineIndex)
                 {
-                    return left.opener > right.opener;
+                    return left.openingLineIndex > right.openingLineIndex;
                 }
-                if (left.closer != right.closer)
+                if (left.closingLineIndex != right.closingLineIndex)
                 {
-                    return left.closer < right.closer;
+                    return left.closingLineIndex < right.closingLineIndex;
                 }
                 return left.openingTag.start > right.openingTag.start;
             });
@@ -113,13 +113,13 @@ namespace ClaFi::Syntax
             {
                 const auto after = std::find_if(std::next(first), blocks.end(),
                     [first](const SourceBlock& block){
-                        return block.opener != first->opener;
+                        return block.openingLineIndex != first->openingLineIndex;
                     });
                 const SourceBlock& outer = *std::prev(after);
-                const std::size_t closer = outer.closer;
-                openingLines.insert(first->opener);
+                const std::size_t closer = outer.closingLineIndex;
+                openingLines.insert(first->openingLineIndex);
                 const bool keepClosingLine = outer.keepClosingLine || openingLines.contains(closer);
-                if (keepClosingLine && closer == first->opener + 1)
+                if (keepClosingLine && closer == first->openingLineIndex + 1)
                 {
                     // Both lines stay visible, so this block has nothing to fold.
                     first = after;
@@ -129,11 +129,11 @@ namespace ClaFi::Syntax
                 for (auto next = first; next != after; ++next)
                 {
                     // Keep the original closers, since blocks opened together can end apart.
-                    if (parents && hiddenClosingLines.contains(next->closer))
+                    if (parents && hiddenClosingLines.contains(next->closingLineIndex))
                     {
-                        (*parents)[next->closer].push_back(*next);
+                        (*parents)[next->closingLineIndex].push_back(*next);
                     }
-                    if (keepClosingLine && next->closer == closer)
+                    if (keepClosingLine && next->closingLineIndex == closer)
                     {
                         next->closingTag.clear();
                     }
@@ -598,7 +598,7 @@ namespace ClaFi::Syntax
     void keepLineForTrailingText(SourceBlocks& blocks, const std::size_t line,
         const std::wstring_view text)
     {
-        if (blocks.empty() || blocks.back().closer != line
+        if (blocks.empty() || blocks.back().closingLineIndex != line
             || leftTrimmedView(text, L" \t\r\n\v\f").empty())
         {
             return;
@@ -606,7 +606,7 @@ namespace ClaFi::Syntax
         // Readers append blocks in closing order. A later closer still encloses this text.
         for (auto block = blocks.rbegin(); block != blocks.rend(); ++block)
         {
-            if (block->closer != line || block->keepClosingLine)
+            if (block->closingLineIndex != line || block->keepClosingLine)
             {
                 break;
             }
@@ -617,12 +617,12 @@ namespace ClaFi::Syntax
     std::wstring foldClosingTag(const SourceBlock& block, const ParentBlocks& parents)
     {
         std::wstring text = block.closingTag;
-        const auto line = parents.find(block.closer);
+        const auto line = parents.find(block.closingLineIndex);
         if (line != parents.end())
         {
             for (const SourceBlock& parent : line->second)
             {
-                if (parent.opener < block.opener)
+                if (parent.openingLineIndex < block.openingLineIndex)
                 {
                     appendClosingTag(text, parent.closingTag);
                 }
@@ -673,8 +673,8 @@ namespace ClaFi::Syntax
                     ++closingEnd;
                 }
                 blocks.push_back({
-                    .opener = opener.line,
-                    .closer = line,
+                    .openingLineIndex = opener.line,
+                    .closingLineIndex = line,
                     .openingTag = { opener.index, 1 },
                     .closingTag = std::wstring{ text.substr(start, closingEnd - start) },
                 });

@@ -537,7 +537,7 @@ namespace ClaFi::Controls
             for (std::size_t index = 0; index != m_blocks.size(); ++index)
             {
                 const Syntax::SourceBlock& block = m_blocks[index];
-                if (block.opener < caretLine && caretLine < block.closer)
+                if (block.openingLineIndex < caretLine && caretLine < block.closingLineIndex)
                 {
                     caretBlock = index;
                 }
@@ -552,9 +552,9 @@ namespace ClaFi::Controls
         for (std::size_t index = 0; index != m_blocks.size(); ++index)
         {
             const Syntax::SourceBlock& block = m_blocks[index];
-            if (block.closer <= firstShown || block.opener >= lastShown
-                || isLineHidden(block.opener) || isLineHidden(block.opener + 1)
-                || isLineHidden(block.closer))
+            if (block.closingLineIndex <= firstShown || block.openingLineIndex >= lastShown
+                || isLineHidden(block.openingLineIndex) || isLineHidden(block.openingLineIndex + 1)
+                || isLineHidden(block.closingLineIndex))
             {
                 continue;
             }
@@ -562,10 +562,10 @@ namespace ClaFi::Controls
             // At the opener line's first character, over the lines between the opener and the
             // closer that are blank or start right of it - not a middle word standing at the
             // block's own column, a private or an except.
-            const std::wstring_view openerText = lines.text(block.opener);
+            const std::wstring_view openerText = lines.text(block.openingLineIndex);
             const std::size_t column = Syntax::indentColumns(openerText);
             const CaretHit openerHit = {
-                m_lines.lineStart(block.opener) + ClaFi::leadingBlanks(openerText),
+                m_lines.lineStart(block.openingLineIndex) + ClaFi::leadingBlanks(openerText),
                 false,
             };
             const float x = std::floor(origin.x + layout.getCaretRect(openerHit).left) + 0.5f;
@@ -576,8 +576,8 @@ namespace ClaFi::Controls
                     || Syntax::indentColumns(lineText) > column;
             };
 
-            std::size_t line = std::max(block.opener + 1, firstShown);
-            const std::size_t end = std::min(block.closer, lastShown + 1);
+            std::size_t line = std::max(block.openingLineIndex + 1, firstShown);
+            const std::size_t end = std::min(block.closingLineIndex, lastShown + 1);
             while (line < end)
             {
                 if (!crosses(line))
@@ -617,7 +617,7 @@ namespace ClaFi::Controls
         m_completionItemsStale = true;
         m_declarationsStale = true;
         m_blocksStale = true;
-        resetFolds();
+        clearCollapsedBlocks();
         m_detectedIndent.reset();
         if (m_detectIndent == DetectIndent::Yes)
             m_detectedIndent = Syntax::detectIndentUnit(text);

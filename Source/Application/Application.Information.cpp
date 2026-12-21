@@ -299,8 +299,8 @@ namespace ClaFi
                     text << L", " << name;
                 }
                 blocks.push_back({
-                    .opener = opener,
-                    .closer = opener + 1,
+                    .openingLineIndex = opener,
+                    .closingLineIndex = opener + 1,
                 });
             }
             nextParagraph(k_paragraphGap) << builtWithClaFi();

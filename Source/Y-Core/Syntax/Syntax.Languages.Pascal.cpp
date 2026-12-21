@@ -1315,8 +1315,8 @@ namespace ClaFi::Syntax
                             ++closingEnd;
                         }
                         result.push_back({
-                            .opener = opener.line,
-                            .closer = line,
+                            .openingLineIndex = opener.line,
+                            .closingLineIndex = line,
                             .openingTag = { opening.start, opening.text.size() },
                             .closingTag = std::wstring{
                                 text.substr(word.start, closingEnd - word.start) },

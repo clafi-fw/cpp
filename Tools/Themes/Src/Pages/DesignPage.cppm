@@ -76,14 +76,14 @@ namespace Themes_App
             std::wstring baseStyle{};
         };
 
-        using Children = std::map<std::wstring_view, std::vector<const ControlStyle*>>;
+        using StylesByBase = std::map<std::wstring_view, std::vector<const ControlStyle*>>;
         using ShownElements = std::set<std::wstring_view>;
     private:
         void buildTree();
         void buildElementsPage();
         [[nodiscard]] bool isRequired(std::wstring_view name) const;
         void rebuildTree(std::wstring anchor, TakeFocus takeFocus = TakeFocus::No);
-        void addElementRow(const ControlStyle&, TreeNode& parent, const Children&,
+        void addElementRow(const ControlStyle&, TreeNode& parent, const StylesByBase&,
             ShownElements&, const std::set<std::wstring>& collapsed);
         void addEntry(TreeEntry);
         void bindPage(const TreeEntry&);
@@ -92,11 +92,11 @@ namespace Themes_App
         [[nodiscard]] const TreeEntry* currentTreeEntry() const;
         [[nodiscard]] const TreeEntry* entryAt(const Control*) const;
         void showCurrentEntryPage();
-        void addStyle(std::wstring_view baseStyle);
-        void nameAddedStyle();
-        void renameStyle(std::wstring_view name, AcceptEditEvent&);
+        void queueStyleCreation(std::wstring_view baseStyle);
+        void createPendingStyle();
+        void prepareStyleRename(std::wstring_view name, AcceptEditEvent&);
         void renamePendingStyle();
-        void deleteStyle(std::wstring_view name);
+        void queueStyleDeletion(std::wstring_view name);
         void deletePendingStyle();
         void checkStyleDrop(CanDropItemsEvent& event) const;
         void queueStyleDrop(const ItemsDropEvent& event);
@@ -104,15 +104,15 @@ namespace Themes_App
             DropZone zone) const;
         [[nodiscard]] bool canMoveStyle(std::wstring_view name, std::wstring_view baseStyle) const;
         void movePendingStyle();
-        void setsChanged(const Text&);
+        void notifyStyleTreeChanged(const Text&);
     private:
         static constexpr std::wstring_view k_rootStyle = L"AnyElement";
         static constexpr std::size_t k_rootIndex = 1ull;
 
         std::vector<TreeEntry> m_entries{};
-        std::vector<ElementLink> m_links{};
+        std::vector<ElementLink> m_styleInheritanceSnapshot{};
         AppTheme* m_theme{};
-        RequiredElements m_required{};
+        RequiredElements m_requiredElements{};
         OnGetElementRuleBase m_ruleBase{};
         OnRulesChanged m_onRulesChanged{};
         OnFollowElementLink m_onFollowElementLink{};
@@ -120,13 +120,13 @@ namespace Themes_App
 
         std::wstring m_newStyleBase{};
         std::wstring m_styleToRename{};
-        std::wstring m_newName{};
+        std::wstring m_pendingStyleName{};
         std::wstring m_styleToDelete{};
         std::wstring m_styleToMove{};
         std::wstring m_dropTargetAnchor{};
         DropZone m_pendingDropZone{};
         bool m_rebuildingTree{};
-        UiTimer m_nameTimer{};
+        UiTimer m_styleCreationTimer{};
         UiTimer m_renameTimer{};
         UiTimer m_deleteTimer{};
         UiTimer m_styleMoveTimer{};
@@ -164,7 +164,7 @@ namespace Themes_App
         m_tree.connectEvent(this, &DesignPage::checkStyleDrop);
         m_tree.connectEvent(this, &DesignPage::queueStyleDrop);
         buildTree();
-        m_nameTimer.onTick(this, &DesignPage::nameAddedStyle);
+        m_styleCreationTimer.onTick(this, &DesignPage::createPendingStyle);
         m_renameTimer.onTick(this, &DesignPage::renamePendingStyle);
         m_deleteTimer.onTick(this, &DesignPage::deletePendingStyle);
         m_styleMoveTimer.onTick(this, &DesignPage::movePendingStyle);

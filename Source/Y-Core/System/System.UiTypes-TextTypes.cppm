@@ -217,14 +217,15 @@ namespace ClaFi{
     // Zero-based paragraph indices. A fold keeps its opening paragraph visible.
     export struct FoldBlock
     {
-        std::size_t opener{ 0 };
-        std::size_t closer{ 0 };
-        TextRange openingTag{};     // within the opener, part of the hover target
+        std::size_t openingLineIndex{ 0 };
+        std::size_t closingLineIndex{ 0 };
+        TextRange openingTag{};     // within the opening line, part of the hover target
         std::wstring closingTag{};   // shown after the ellipsis when folded
         bool keepClosingLine{ false };
         [[nodiscard]] TextRange hiddenLines() const
         {
-            return { opener + 1, closer - opener - (keepClosingLine ? 1 : 0) };
+            return { openingLineIndex + 1,
+                closingLineIndex - openingLineIndex - (keepClosingLine ? 1 : 0) };
         }
         bool operator==(const FoldBlock&) const = default;
     };

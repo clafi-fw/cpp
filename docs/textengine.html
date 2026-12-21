@@ -853,14 +853,15 @@ Set <code>closingTag</code> to draw text after the ellipsis. Override
 <code>foldClosingTag</code> to build that text when a collapsed block's marker is visible.
 To include the opening tag in the hover area, set <code>openingTag</code> to its range within
 the opening paragraph. Both fields default to empty.
-Sort by <code>opener</code>, with the largest <code>closer</code> first for a shared opener.</li>
+Sort by <code>openingLineIndex</code>. For blocks that start on the same line,
+put the largest <code>closingLineIndex</code> first.</li>
 <li>Call <code>collapseBlocks()</code> after setting the text and blocks to start folded.
 Pass a paragraph index to keep its enclosing blocks open.</li>
 </ol>
 
 <p>For editable text, override <code>layoutTextChanged(const Text&amp;, const TextEdit*) const</code>
 to update the block list when the layout receives the text. If the edit pointer is null,
-rebuild the list and call <code>resetFolds()</code>.</p>
+rebuild the list and call <code>clearCollapsedBlocks()</code>.</p>
 
 <p>For an incremental edit, call
 <code>adjustFoldsForEdit(firstEditedLine, lastEditedLine, lineDelta)</code> with the first and

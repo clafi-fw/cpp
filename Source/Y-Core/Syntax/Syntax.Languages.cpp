@@ -908,8 +908,8 @@ namespace ClaFi::Syntax
                     text.substr(closingEnd, tag.range.start - closingEnd));
                 closingEnd = token.range.end();
                 blocks.push_back({
-                    .opener = opener.line,
-                    .closer = line,
+                    .openingLineIndex = opener.line,
+                    .closingLineIndex = line,
                     .openingTag = opener.range,
                     .closingTag = std::format(L"</{}>", tag.name),
                 });

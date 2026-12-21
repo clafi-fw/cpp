@@ -127,7 +127,7 @@ namespace SeeDocs_App::Ui
         m_application{ application },
         m_form{ form },
         m_browser{ browser },
-        m_asker{ browser.appButton() }
+        m_dialogOwner{ browser.appButton() }
     {
         m_startTimer.onTick([this](TimerEvent&) {
             openFolder(std::exchange(m_pendingStartupFolder, {}));
@@ -157,7 +157,7 @@ namespace SeeDocs_App::Ui
             updateWindowTitle();
         });
         m_closeAsked = m_browser.onCloseProject([this](CloseProjectEvent& event) {
-            closeLater(event.project);
+            scheduleProjectClose(event.project);
         });
         m_newAsked = m_browser.onNewProject([this](NewProjectEvent& event) {
             createNew({}, event.stamp);
@@ -172,7 +172,7 @@ namespace SeeDocs_App::Ui
             rescan(event.project);
         });
         m_surfaceEdited = m_browser.onSurfaceEdited([this](SurfaceEditedEvent& event) {
-            saveDatabase(event.project);
+            queueDatabaseWrite(event.project);
         });
         m_sidebarEdited = m_browser.onSidebarEdited([this](SidebarEditedEvent& event) {
             setSidebar(event.project, std::move(event.items), event.renamedItem);
@@ -188,7 +188,7 @@ namespace SeeDocs_App::Ui
         RecentProjects result;
         for (const std::wstring& name : storedRecentProjectFolders())
         {
-            if (openFor(name))
+            if (findOpenProjectByFolder(name))
                 continue;
             const std::filesystem::path folder = name;
             const std::optional<Project> project = readProject(folder);
@@ -206,10 +206,10 @@ namespace SeeDocs_App::Ui
     // Nothing is guessed from where SeeDocs stands: the project is the user's to name.
     void Workspace::start(const std::filesystem::path& stated)
     {
-        for (const std::wstring& name : storedOpen())
+        for (const std::wstring& name : storedOpenProjectFolders())
         {
             std::optional<Project> project = readProject(name);
-            if (project && !openFor(project->folder))
+            if (project && !findOpenProjectByFolder(project->folder))
                 openProject(std::move(*project), ProjectOpenAction::KeepTabs);
         }
 
@@ -222,13 +222,13 @@ namespace SeeDocs_App::Ui
                 m_pendingStartupFolder = folder;
                 m_startTimer.post();
             }
-            else if (!openFor(project->folder))
+            else if (!findOpenProjectByFolder(project->folder))
             {
                 openProject(std::move(*project), ProjectOpenAction::HomeInNewTab);
             }
         }
 
-        storeOpen();
+        storeOpenProjectFolders();
         refreshRecentProjects();
     }
 
@@ -243,11 +243,11 @@ namespace SeeDocs_App::Ui
                 removeRecentProject(folder);
             Text message{ operationError(L"Could not open the project folder.", error) };
             writeFolder(message, m_form.appContext(), folder);
-            showErrorDialog(m_asker, L"Open project", message);
+            showErrorDialog(m_dialogOwner, L"Open project", message);
             return false;
         }
 
-        if (OpenProject* open = openFor(folder))
+        if (OpenProject* open = findOpenProjectByFolder(folder))
         {
             m_browser.showProject(*open, openAction);
             recordOpenedProject(open->project);
@@ -257,7 +257,7 @@ namespace SeeDocs_App::Ui
         std::optional<Project> project = readProject(folder, error);
         if (!project && error && error != std::errc::no_such_file_or_directory)
         {
-            showErrorDialog(m_asker, L"Open project", Icons::fileErrorText(L"Could not read ",
+            showErrorDialog(m_dialogOwner, L"Open project", Icons::fileErrorText(L"Could not read ",
                 m_form.appContext().fileLink(folder / k_projectFileName), error, MessageIcon::None));
             return false;
         }
@@ -307,7 +307,7 @@ namespace SeeDocs_App::Ui
             : cleanFolder(source).filename().wstring();
         m_newProjectDialog = std::make_unique<NewProjectDialog>(
             m_form,
-            storedLocation(),
+            defaultProjectParentFolder(),
             name,
             [this, source](const std::filesystem::path& folder, const std::wstring_view stated) {
                 std::error_code error;
@@ -321,7 +321,7 @@ namespace SeeDocs_App::Ui
         );
         NewProjectDialog& dialog = *m_newProjectDialog;
         dialog.onClose([this, &dialog](FormCloseEvent&) {
-            storeLocation(dialog.parentFolder());
+            storeProjectParentFolder(dialog.parentFolder());
         });
         dialog.showOrActivate(stamp);
     }
@@ -462,7 +462,7 @@ namespace SeeDocs_App::Ui
     {
         Project changed = open.project;
         changed.sidebar = std::move(items);
-        if (!saveProperties(changed, m_asker))
+        if (!saveProperties(changed, m_dialogOwner))
             return;
         if (renamedItem)
         {
@@ -482,19 +482,19 @@ namespace SeeDocs_App::Ui
                         k_endLine, m_form.appContext().fileLink(failure.path1()) };
                     if (!failure.path2().empty())
                         message << k_endLine << m_form.appContext().fileLink(failure.path2());
-                    showErrorDialog(m_asker, L"Rename sidebar item", message);
-                    if (saveProperties(open.project, m_asker))
+                    showErrorDialog(m_dialogOwner, L"Rename sidebar item", message);
+                    if (saveProperties(open.project, m_dialogOwner))
                         return;
                 }
             }
         }
-        if (std::optional<Project> read = readSavedProperties(changed.folder, m_asker))
+        if (std::optional<Project> read = readSavedProperties(changed.folder, m_dialogOwner))
             changed = std::move(*read);
         open.project = std::move(changed);
         m_browser.rebindSidebar(open);
     }
 
-    void Workspace::closeLater(OpenProject& open)
+    void Workspace::scheduleProjectClose(OpenProject& open)
     {
         m_projectToClose = &open;
         m_closeTimer.post();
@@ -523,15 +523,15 @@ namespace SeeDocs_App::Ui
         if (!surface)
             surface = scan(project);
 
-        m_styles.push_back(std::make_unique<StyleSheet>(&StyleSheet::application()));
+        m_retainedStyleSheets.push_back(std::make_unique<StyleSheet>(&StyleSheet::application()));
         m_projects.push_back(std::make_unique<OpenProject>(std::move(project),
-            std::move(*surface), *m_styles.back()));
+            std::move(*surface), *m_retainedStyleSheets.back()));
         OpenProject& open = *m_projects.back();
         recordOpenedProject(open.project);
         m_browser.addProject(open, openAction);
     }
 
-    OpenProject* Workspace::openFor(const std::filesystem::path& folder) const
+    OpenProject* Workspace::findOpenProjectByFolder(const std::filesystem::path& folder) const
     {
         const std::filesystem::path projectFolder = cleanFolder(folder);
         for (const std::unique_ptr<OpenProject>& open : m_projects)
@@ -547,7 +547,7 @@ namespace SeeDocs_App::Ui
         reorderProjects(m_projects, order, [](const std::unique_ptr<OpenProject>& project) {
             return project.get();
         });
-        storeOpen();
+        storeOpenProjectFolders();
         m_browser.orderProjects(order);
     }
 
@@ -558,7 +558,7 @@ namespace SeeDocs_App::Ui
         std::erase_if(m_projects, [&open](const std::unique_ptr<OpenProject>& project) {
             return project.get() == &open;
         });
-        storeOpen();
+        storeOpenProjectFolders();
         refreshRecentProjects();
     }
 
@@ -582,7 +582,7 @@ namespace SeeDocs_App::Ui
             L"stored in a folder of its own, wherever you choose, and the sources are left as "
             L"they are.";
 
-        MessageDialog dialog{ m_asker, L"New project", message, MessageIcon::Question };
+        MessageDialog dialog{ m_dialogOwner, L"New project", message, MessageIcon::Question };
         return dialog.executeYesNo() == DialogAnswer::Yes;
     }
 
@@ -625,7 +625,7 @@ namespace SeeDocs_App::Ui
     {
         Project changed = open.project;
         edit(changed);
-        if (!saveProperties(changed, m_asker))
+        if (!saveProperties(changed, m_dialogOwner))
             return;
         if (refresh == ProjectRefresh::RebuildPages)
         {
@@ -634,7 +634,7 @@ namespace SeeDocs_App::Ui
             m_browser.rebuildProjectPages(open);
             return;
         }
-        if (std::optional<Project> read = readSavedProperties(open.project.folder, m_asker))
+        if (std::optional<Project> read = readSavedProperties(open.project.folder, m_dialogOwner))
             open.project = std::move(*read);
         else
             open.project = std::move(changed);
@@ -662,7 +662,7 @@ namespace SeeDocs_App::Ui
         return surface;
     }
 
-    void Workspace::saveDatabase(OpenProject& open)
+    void Workspace::queueDatabaseWrite(OpenProject& open)
     {
         open.unwritten.withdraw();
         writeDatabaseLater(m_writer, open.project, std::make_shared<const Database>(open.surface));
@@ -692,7 +692,7 @@ namespace SeeDocs_App::Ui
                 NoticeAnswer{
                     .caption = L"Try again",
                     .run = [this, &open](ClickEvent&) {
-                        saveDatabase(open);
+                        queueDatabaseWrite(open);
                     }
                 }
             }
@@ -708,7 +708,7 @@ namespace SeeDocs_App::Ui
         if (recent.size() > k_recentLimit)
             recent.resize(k_recentLimit);
         storeRecentProjectFolders(recent);
-        storeOpen();
+        storeOpenProjectFolders();
         refreshRecentProjects();
     }
 
@@ -731,12 +731,12 @@ namespace SeeDocs_App::Ui
         (m_application.config() / k_recentNodeName).set(names);
     }
 
-    Workspace::Names Workspace::storedOpen() const
+    Workspace::Names Workspace::storedOpenProjectFolders() const
     {
         return (m_application.config() / k_openNodeName).get<Names>();
     }
 
-    void Workspace::storeOpen()
+    void Workspace::storeOpenProjectFolders()
     {
         FoldersNode& node = (m_application.config() / k_openNodeName).as<FoldersNode>();
         node.set(m_projects | std::views::transform([](const std::unique_ptr<OpenProject>& open) {
@@ -744,7 +744,7 @@ namespace SeeDocs_App::Ui
         }));
     }
 
-    std::filesystem::path Workspace::storedLocation() const
+    std::filesystem::path Workspace::defaultProjectParentFolder() const
     {
         const std::wstring stored =
             (m_application.config() / k_locationNodeName).get<std::wstring>();
@@ -756,7 +756,7 @@ namespace SeeDocs_App::Ui
         return cleanFolder(std::filesystem::path{ documents } / k_defaultLocation);
     }
 
-    void Workspace::storeLocation(const std::filesystem::path& location)
+    void Workspace::storeProjectParentFolder(const std::filesystem::path& location)
     {
         if (!location.empty())
             (m_application.config() / k_locationNodeName).set(location.wstring());

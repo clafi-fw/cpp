@@ -28,13 +28,13 @@ namespace ClaFi::Controls
     protected:
         template<typename... Args>
         explicit FoldingTextBox(const CreateParams&, GutterStyle, Args&&...);
-        // Order blocks by opener, with the outermost block first for a shared opener.
+        // Order blocks by opening line, outermost first when the opening line is shared.
         [[nodiscard]] virtual const FoldBlocks& foldBlocks() const = 0;
         // Called only for a collapsed block whose opening line is visible.
         [[nodiscard]] virtual std::wstring foldClosingTag(const FoldBlock&) const;
         virtual void paintBehindText(PaintEvent&, TextLayout&, FloatPoint) {}
         virtual void foldsChanged() {}
-        void resetFolds() const;
+        void clearCollapsedBlocks() const;
         void adjustFoldsForEdit(std::size_t firstEditedLine, std::size_t lastEditedLine,
             std::ptrdiff_t lineDelta) const;
         [[nodiscard]] bool isLineHidden(std::size_t line) const;
@@ -64,30 +64,31 @@ namespace ClaFi::Controls
     private:
         void connectFoldActions();
         [[nodiscard]] FloatRect gutterBounds() const;
-        [[nodiscard]] std::optional<std::size_t> lineAtGutterPoint(FloatPoint, bool firstRowOnly);
+        [[nodiscard]] std::optional<std::size_t> lineAtGutterPoint(FloatPoint,
+            bool firstVisualRowOnly);
         [[nodiscard]] const FoldBlock* blockAtGutterPoint(FloatPoint);
         void paintGutter(PaintEvent&, TextLayout&, FloatPoint origin, const FloatRect& gutter);
         [[nodiscard]] float closingTagWidth(const FormContext&, const Text&) const;
-        [[nodiscard]] float foldMarkerWidth(const FormContext&) const;
+        [[nodiscard]] float maxFoldMarkerWidth(const FormContext&) const;
         [[nodiscard]] FoldMarker foldMarker(TextLayout&, FloatPoint origin, const FoldBlock&) const;
         [[nodiscard]] FoldMarker foldMarkerAt(FloatPoint) const;
         void paintFoldMarkers(PaintEvent&, TextLayout&, FloatPoint origin) const;
         void updateHiddenLines() const;
-        void toggleBlock(const FoldBlock&);
+        void toggleBlockFold(const FoldBlock&);
         void applyFoldChange();
-        void revealCaretBlock();
+        void expandBlocksHidingCaret();
     private:
         static constexpr float k_gutterWidth{ 20.0f };
         static constexpr float k_dotGap{ 5.0f };
         static constexpr float k_dotStep{ 4.0f };
         const GutterStyle m_gutterStyle;
         mutable FoldBlocks m_collapsedBlocks{};
-        mutable std::map<std::wstring, Text> m_closingTags{};
-        mutable std::unordered_map<std::size_t, const Text*> m_tagsByOpener{};
-        mutable std::vector<TextRange> m_hiddenLines{};
+        mutable std::map<std::wstring, Text> m_closingTagCache{};
+        mutable std::unordered_map<std::size_t, const Text*> m_closingTagsByOpeningLine{};
+        mutable std::vector<TextRange> m_hiddenLineRanges{};
         mutable FoldMarker m_hoveredFoldMarker{};
         bool m_pointerInGutter{ false };
-        bool m_gutterPressed{ false };
+        bool m_pressStartedInGutter{ false };
         std::optional<std::size_t> m_gutterMenuLine{};
         StdActions::ExpansionActions m_foldActions;
     };
