@@ -153,8 +153,8 @@ namespace ClaFi::Controls::Grids
         float finalWidth() const { return m_finalWidth; }
         [[nodiscard]] float left() const { return m_left; }
         // IFittable
-        FitData fitData() const override { return { m_calculatedWidth }; }
-        void takeOffWidth(float value) override;
+        WidthMetrics widthMetrics() const override { return { m_calculatedWidth }; }
+        void reduceWidthBy(float value) override;
         // IFittableList
         void traverseFittables(const FittableFunc) override;
     private:

@@ -1565,6 +1565,12 @@ resolves its own width:</p>
 down - never below a column's own minimum. Narrowing a grid therefore shortens the long
 columns and leaves the short ones alone.</p>
 
+<p>Columns, tabs and breadcrumb items implement <code>IFittable</code>.
+Their <code>widthMetrics()</code> method returns <code>WidthMetrics</code> with the current
+<code>width</code> and the minimum <code>minWidth</code>. To free space,
+<code>IFittableList::shrinkBy()</code> calls <code>reduceWidthBy(amount)</code> on each
+item that needs to shrink. The amount is the width to subtract.</p>
+
 <div class="info">
 The grid's arrangement, blueprint, cells, and their controls are covered by the
 <a href="grids.html">Grid manual</a>. This manual covers the grid from the outside: a control

@@ -115,8 +115,8 @@ namespace ClaFi::Controls
         EditSuggestionProvider* suggestionProvider{ nullptr };
         // What the covered text is laid out over, or none. The editor lays its own out the same.
         const TextFormat* textFormat{ nullptr };
-        // Offer the initial value even without typing, for example when naming a new item.
-        bool offerUnchanged{ false };
+        // Submit the initial value even without typing, for example when naming a new item.
+        bool submitUnchanged{ false };
     };
 
     export void styleInputField(RichControl& field);
@@ -133,30 +133,23 @@ namespace ClaFi::Controls
         // box was given rather than assembled from paddings, so an inset added anywhere between
         // the box's edge and its text is already counted.
         [[nodiscard]] FloatPoint textOriginInForm() const;
-        // Records why the value was not taken. Recorded apart from being shown because the two
-        // have different audiences: an ending that closes the window records a reason nobody
-        // will ever see, and asking the sink twice to get one is not free.
-        void setRefusal(std::wstring_view);
-        // Puts the recorded reason on screen under the box at once, without waiting to be
-        // hovered for. Nothing to show is not an error.
-        void showRefusal();
+        // Stores the message for the tooltip. Pass an empty string to clear it.
+        void setErrorMessage(std::wstring_view);
+        // Shows the stored error below the box if there is one.
+        void showErrorMessage();
     protected:
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void nestedKeyDown(KeyDownEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         void charPress(CharPressEvent&) override;
     private:
-        void clearRefusal();
+        void clearErrorMessage();
     private:
-        // Whether the line break of the press being answered belongs in the text. **The character
-        // of a press is queued before the press is answered**, so a Return the form takes for
-        // itself would still break the line here. The press settles this and the character reads
-        // it: Shift+Return is the box's, a plain Return is the form's.
-        bool m_takeLineBreak{ false };
-        bool m_sawPress{ false }; // whether a key press has reached the box yet
-        // Empty while nothing has been refused. It is the whole of that state - what is shown,
-        // and whether anything is.
-        std::wstring m_refusal{};
+        // Shift+Return allows the queued line break through. Return submits the form.
+        bool m_acceptNextLineBreak{ false };
+        // Ignore characters queued by the key that opened the editor.
+        bool m_receivedKeyDown{ false };
+        std::wstring m_errorMessage{};
     };
 
     // A one-line field. See Controls
@@ -241,7 +234,7 @@ namespace ClaFi::Controls
         void submitEditIfNotAttempted();
         // Puts the recorded reason on screen. Called by the endings that leave the editor
         // standing, and by no others.
-        void showRefusal() { body().showRefusal(); }
+        void showErrorMessage() { body().showErrorMessage(); }
     protected:
         [[nodiscard]] FloatPoint textOrigin() const override;
         void adjustNestedControlVisualState(const Control&, VisualState&) const override;
@@ -265,12 +258,11 @@ namespace ClaFi::Controls
         // Canceled until something says otherwise: an edit nobody took is an edit that did not
         // happen.
         EditResult m_result{ EditResult::Canceled };
-        // Two separate facts. Settled means the edit is over - taken, or abandoned on Escape.
-        // Asked means the sink has answered at least once, either way, which is what stops the
-        // tidy-up offer running a sink that has already refused.
-        bool m_settled{ false };
+        // An accepted or canceled edit is finished. A rejected edit can still be corrected.
+        bool m_editFinished{ false };
+        // Prevent a second submission during cleanup, even after a rejection.
         bool m_submissionAttempted{ false };
-        bool m_offerUnchanged{ false };
+        bool m_submitUnchanged{ false };
         // What the list is filled from: the target's own, or one made over the items it named.
         std::unique_ptr<EditSuggestionProvider> m_textItemProvider{};
         EditSuggestionProvider* m_suggestionProvider{ nullptr };
@@ -376,8 +368,8 @@ namespace ClaFi::Controls
         /// up. The default raises AcceptEditEvent; a control that takes the value itself answers
         /// here instead.
         virtual void acceptEditorText(AcceptEditEvent&);
-        // Whether to offer the initial value when the user has made no edits.
-        [[nodiscard]] virtual bool offerUnchangedText() const { return false; }
+        // Whether to submit the initial value when the user has made no edits.
+        [[nodiscard]] virtual bool shouldSubmitUnchangedText() const { return false; }
         /// How far the editor may grow, measured on the **text** rather than on the window. The
         /// default is this control's own text rect width and no limit in height - floor and
         /// ceiling one number - which is what keeps a caption that **wraps** wrapped: the rect the
@@ -514,7 +506,7 @@ namespace ClaFi::Controls
             .typed = typed,
             .suggestions = editorSuggestions(),
             .textFormat = this->textFormat(),
-            .offerUnchanged = offerUnchangedText()
+            .submitUnchanged = shouldSubmitUnchangedText()
         };
         // The call below runs a message loop and returns only once the editor is gone, so a local
         // outlives every read of it.

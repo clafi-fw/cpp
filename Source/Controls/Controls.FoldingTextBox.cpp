@@ -108,10 +108,10 @@ namespace ClaFi::Controls
     void FoldingTextBox::mouseMove(MouseMoveEvent& event)
     {
         m_pointerInGutter = gutterBounds().contains(event.posOnForm);
-        const TextRange previous = m_pointedFold.hiddenLines;
-        m_pointedFold = m_pointerInGutter ? FoldMarker{} : foldMarkerAt(event.posOnForm);
+        const TextRange previous = m_hoveredFoldMarker.hiddenLines;
+        m_hoveredFoldMarker = m_pointerInGutter ? FoldMarker{} : foldMarkerAt(event.posOnForm);
         TextBox::mouseMove(event);
-        if (previous != m_pointedFold.hiddenLines)
+        if (previous != m_hoveredFoldMarker.hiddenLines)
         {
             Tooltip::hoveredZoneChanged();
         }
@@ -120,13 +120,13 @@ namespace ClaFi::Controls
     void FoldingTextBox::hoverLeave()
     {
         m_pointerInGutter = false;
-        m_pointedFold = {};
+        m_hoveredFoldMarker = {};
         TextBox::hoverLeave();
     }
 
     void FoldingTextBox::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        const TextRange lines = m_pointedFold.hiddenLines;
+        const TextRange lines = m_hoveredFoldMarker.hiddenLines;
         if (!lines.length)
         {
             TextBox::nestedAdjustTooltip(event);
@@ -136,7 +136,7 @@ namespace ClaFi::Controls
         const std::size_t start = m_layout.paragraphRange(lines.start).start;
         const std::size_t end = m_layout.paragraphRange(lines.last()).end();
         const Text preview = text().selectedText({ start, end - start });
-        event.anchorRect = m_pointedFold.bounds;
+        event.anchorRect = m_hoveredFoldMarker.bounds;
         event.placement = FormPlacement::BottomLeft;
         const TextFormat* format = textFormat();
         if (format && !format->style().empty())
@@ -220,7 +220,7 @@ namespace ClaFi::Controls
         }
 
         const std::optional<std::size_t> line = lineAtGutterPoint(*event.mousePos, false);
-        ActionList actions = m_expansion.items();
+        ActionList actions = m_foldActions.items();
         std::optional<ScopedPushPop<std::optional<std::size_t>>> activeLine;
         Menu::executeContext(*this, event, actions, [&](AdjustContextPopupEvent& request) {
             TextBox::adjustContextPopup(request);
@@ -302,7 +302,7 @@ namespace ClaFi::Controls
 
     void FoldingTextBox::connectFoldActions()
     {
-        m_expansion.connect(*this, {
+        m_foldActions.connect(*this, {
             .canExpand = [this] { return !m_collapsedBlocks.empty(); },
             .canCollapse = [this] {
                 return std::ranges::any_of(foldBlocks(), [this](const FoldBlock& block) {
@@ -555,9 +555,9 @@ namespace ClaFi::Controls
 
     void FoldingTextBox::updateHiddenLines() const
     {
-        if (m_pointedFold.hiddenLines.length)
+        if (m_hoveredFoldMarker.hiddenLines.length)
         {
-            m_pointedFold = {};
+            m_hoveredFoldMarker = {};
             if (Tooltip::control() == this)
             {
                 Tooltip::stopAndHide();

@@ -221,7 +221,7 @@ namespace SeeDocs_App::Ui
     std::wstring NewProjectDialog::projectValidationError(const std::wstring_view name,
         const std::filesystem::path& folder) const
     {
-        if (std::wstring reason = ClaFi::portableFilenameRefusal(name); !reason.empty())
+        if (std::wstring reason = ClaFi::portableFilenameError(name); !reason.empty())
         {
             return reason;
         }

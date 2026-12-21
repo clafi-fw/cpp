@@ -4,7 +4,8 @@ import ClaFi.StdLib;
 
 namespace ClaFi
 {
-    export struct FitData
+    // Current and minimum widths used when fitting items into the available space.
+    export struct WidthMetrics
     {
         float width;
         float minWidth{ 0.0f };
@@ -14,18 +15,16 @@ namespace ClaFi
     {
     public:
         virtual ~IFittable() {}
-        virtual FitData fitData() const = 0;
-        // Takes `value` off this element and off every container above it.
-        // shrinkBy() charges the leaf only and relies on that propagation, so an
-        // implementation that stops at itself leaves its ancestors overstated.
-        virtual void takeOffWidth(float value) = 0;
+        virtual WidthMetrics widthMetrics() const = 0;
+        // Reduces the item's width by the given amount and updates any affected containers.
+        virtual void reduceWidthBy(float value) = 0;
     };
 
     export class IFittableListBase
     {
     public:
         virtual ~IFittableListBase() {}
-        virtual FitData fitData() const = 0;
+        virtual WidthMetrics widthMetrics() const = 0;
     };
 
     export class IFittableList : public IFittableListBase

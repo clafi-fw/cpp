@@ -235,8 +235,8 @@ namespace PascalScripts_App
             }
             if (!editor.text().plainText().starts_with(m_liveHeader))
             {
-                box.setRefusal(L"The title block changed. Reopen Properties to edit it.");
-                box.showRefusal();
+                box.setErrorMessage(L"The title block changed. Reopen Properties to edit it.");
+                box.showErrorMessage();
                 return;
             }
             // A typing run in the field is one undo step in the script as well.

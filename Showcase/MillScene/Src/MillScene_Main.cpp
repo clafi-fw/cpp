@@ -165,7 +165,7 @@ namespace MillScene_App
             sceneAt(m_displayedSceneIndex).animationTick();
         });
         m_scenePanel.onPaint([this](PaintEvent& event) {
-            if (m_detecting && !m_paintTimer.active())
+            if (m_detectingGraphics && !m_paintTimer.active())
             {
                 Graphics::Canvas& canvas = event.canvas();
                 if (m_capturePausedScene || !canvas.hasImage(k_pausedSceneImage))
@@ -215,7 +215,7 @@ namespace MillScene_App
         // Written as the window closes, while every scene still stands.
         form().onClose(this, &MillSceneForm::storeSceneViews);
 
-        m_detectionConnection = appContext().events().connect(
+        m_graphicsDetectionConnection = appContext().events().connect(
             [this](DetectGraphicsSettingsEvent& request) {
                 detectGraphics(request.sender());
             });
@@ -236,9 +236,9 @@ namespace MillScene_App
 
     void MillSceneForm::detectGraphics(Control& owner)
     {
-        if (m_detecting)
+        if (m_detectingGraphics)
             return;
-        const ScopedPushPop<bool> detecting{ m_detecting, true };
+        const ScopedPushPop<bool> detectingGraphics{ m_detectingGraphics, true };
         m_paintTimer.stop();
         m_capturePausedScene = true;
         m_scenePanel.invalidate();

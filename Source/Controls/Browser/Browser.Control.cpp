@@ -1353,7 +1353,7 @@ namespace ClaFi::Browser
         else if (&closingTab == currentTab())
         {
             // The tab opened in its place widens to an open tab's minimum.
-            width += std::max(closingTab.fitData().minWidth - (*next)->scaledWidth(), 0.0f);
+            width += std::max(closingTab.widthMetrics().minWidth - (*next)->scaledWidth(), 0.0f);
         }
         m_heldTabsWidth = width;
     }

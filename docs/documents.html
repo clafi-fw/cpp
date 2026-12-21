@@ -738,7 +738,7 @@ The browser adds a number if the filename is taken.</p>
 Rename or Save As. The default implementation rejects an empty stem and checks the full name
 with the document extension. Use <code>event.refuse(message)</code> to reject a stem in an
 override. Check for an existing file separately.</p>
-<p>For a proposed file or folder name, call <code>portableFilenameRefusal(name)</code> from
+<p>For a proposed file or folder name, call <code>portableFilenameError(name)</code> from
 <code>ClaFi.Core.System.Utils</code> with one component including its extension. An empty result
 means the name passes. The check rejects separators, control characters, empty names, dot
 entries, characters forbidden on Windows, trailing dots or spaces and reserved device names

@@ -217,7 +217,7 @@ namespace ClaFi::Documents
 
     bool DocumentsFolder::createSubfolder(const std::wstring_view name, std::error_code& error)
     {
-        if (!portableFilenameRefusal(name).empty())
+        if (!portableFilenameError(name).empty())
         {
             error = std::make_error_code(std::errc::invalid_argument);
             return false;
@@ -234,7 +234,7 @@ namespace ClaFi::Documents
         {
             return {};
         }
-        if (const std::wstring refusal = portableFilenameRefusal(name); !refusal.empty())
+        if (const std::wstring refusal = portableFilenameError(name); !refusal.empty())
         {
             event.refuse(refusal);
             return {};
@@ -438,7 +438,7 @@ namespace ClaFi::Documents
             && !documentTemplate->defaultFileStem.empty()
             ? std::wstring_view{ documentTemplate->defaultFileStem }
             : m_kind.defaultFileStem;
-        if (stem.empty() || !portableFilenameRefusal(fileNameOf(stem)).empty())
+        if (stem.empty() || !portableFilenameError(fileNameOf(stem)).empty())
         {
             error = std::make_error_code(std::errc::invalid_argument);
             return {};
@@ -547,7 +547,7 @@ namespace ClaFi::Documents
                 .append(L" needs a name."));
             return;
         }
-        if (const std::wstring refusal = portableFilenameRefusal(fileNameOf(stem)); !refusal.empty())
+        if (const std::wstring refusal = portableFilenameError(fileNameOf(stem)); !refusal.empty())
         {
             event.refuse(refusal);
         }

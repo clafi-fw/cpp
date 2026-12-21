@@ -23,7 +23,8 @@ namespace SeeDocs_App
         }
 
         // A name no item of the list goes by: the kind's, numbered where that is taken.
-        [[nodiscard]] std::wstring newName(const SidebarKind kind, const SidebarItems& siblings)
+        [[nodiscard]] std::wstring uniqueSidebarItemName(const SidebarKind kind,
+            const SidebarItems& siblings)
         {
             std::wstring_view base;
             switch (kind)
@@ -41,7 +42,8 @@ namespace SeeDocs_App
                     return {};
             }
             std::wstring result{ base };
-            for (std::size_t number = 2; !refusalOf(result, siblings, nullptr).empty(); ++number)
+            for (std::size_t number = 2; !sidebarItemNameError(result, siblings, nullptr).empty();
+                ++number)
                 result = std::wstring{ base } + L" " + std::to_wstring(number);
             return result;
         }
@@ -131,7 +133,7 @@ namespace SeeDocs_App
         SidebarItems& list = listAt(items, at);
         list.insert(list.begin() + static_cast<std::ptrdiff_t>(at.back()), SidebarItem{
             .kind = kind,
-            .name = newName(kind, list)
+            .name = uniqueSidebarItemName(kind, list)
         });
     }
 
@@ -161,13 +163,13 @@ namespace SeeDocs_App
         if (kind == SidebarKind::Divider)
             item.name.clear();
         else if (wasDivider)
-            item.name = newName(kind, list);
+            item.name = uniqueSidebarItemName(kind, list);
     }
 
-    std::wstring refusalOf(const std::wstring_view name, const SidebarItems& siblings,
+    std::wstring sidebarItemNameError(const std::wstring_view name, const SidebarItems& siblings,
         const SidebarItem* self)
     {
-        if (std::wstring reason = ClaFi::portableFilenameRefusal(name); !reason.empty())
+        if (std::wstring reason = ClaFi::portableFilenameError(name); !reason.empty())
         {
             return reason;
         }
@@ -208,7 +210,7 @@ namespace SeeDocs_App
         return true;
     }
 
-    IndexPath afterReorder(IndexPath path, const IndexPath& under,
+    IndexPath pathAfterReorder(IndexPath path, const IndexPath& under,
         const std::span<const std::size_t> order)
     {
         const bool inList = path.size() > under.size()

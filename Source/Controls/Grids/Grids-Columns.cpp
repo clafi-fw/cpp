@@ -47,7 +47,7 @@ namespace ClaFi::Controls::Grids
     // the animation controller. Cell highlights are animated per cell by GridDescriptor, which
     // is the only way to express "this cell" rather than "this row" times "this column".
 
-    void Column::takeOffWidth(float value)
+    void Column::reduceWidthBy(float value)
     {
         value = std::min(value, m_calculatedWidth);   // never remove more than a leaf has
         Column* column = this;

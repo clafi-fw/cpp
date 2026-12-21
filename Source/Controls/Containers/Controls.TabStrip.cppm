@@ -64,8 +64,8 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"Tab"; }
         // IFittable
-        FitData fitData() const override;
-        void takeOffWidth(float value) override;
+        WidthMetrics widthMetrics() const override;
+        void reduceWidthBy(float value) override;
         //
         void setPage(RichControl* page);
         void setPage(RichControl& page) { setPage(&page); }
@@ -129,7 +129,7 @@ namespace ClaFi::Controls
         DECLARE_PROPERTY(TabViewMode, tabViewMode, TabViewMode::Tab) // tabs or tool buttons
     public:
         std::wstring_view diagnosticText() const override { return L"TabStripBase"; }
-        FitData fitData() const override { return { scaledWidth() }; }
+        WidthMetrics widthMetrics() const override { return { scaledWidth() }; }
         void traverseFittables(const FittableFunc func) override;
         template<typename...Args>
         Tab& addTab(Args&&... args) { return add<Tab>(std::forward<Args>(args)...); }
@@ -212,7 +212,7 @@ namespace ClaFi::Controls
         tabCreated(params.parent);
     }
 
-    FitData Tab::fitData() const
+    WidthMetrics Tab::widthMetrics() const
     {
         return {
             scaledWidth(),
@@ -220,7 +220,7 @@ namespace ClaFi::Controls
         };
     }
 
-    void Tab::takeOffWidth(float value)
+    void Tab::reduceWidthBy(float value)
     {
         setScaledWidth(scaledWidth() - value);
         Control& strip = parent();

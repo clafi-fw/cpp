@@ -245,7 +245,7 @@ namespace ClaFi
         });
     }
 
-    std::wstring portableFilenameRefusal(const std::wstring_view name)
+    std::wstring portableFilenameError(const std::wstring_view name)
     {
         if (name.empty())
         {

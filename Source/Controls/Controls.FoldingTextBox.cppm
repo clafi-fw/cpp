@@ -85,11 +85,11 @@ namespace ClaFi::Controls
         mutable std::map<std::wstring, Text> m_closingTags{};
         mutable std::unordered_map<std::size_t, const Text*> m_tagsByOpener{};
         mutable std::vector<TextRange> m_hiddenLines{};
-        mutable FoldMarker m_pointedFold{};
+        mutable FoldMarker m_hoveredFoldMarker{};
         bool m_pointerInGutter{ false };
         bool m_gutterPressed{ false };
         std::optional<std::size_t> m_gutterMenuLine{};
-        StdActions::ExpansionActions m_expansion;
+        StdActions::ExpansionActions m_foldActions;
     };
 
 

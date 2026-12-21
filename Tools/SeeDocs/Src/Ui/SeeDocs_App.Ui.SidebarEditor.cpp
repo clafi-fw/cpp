@@ -411,7 +411,7 @@ namespace SeeDocs_App::Ui
         SidebarItems items = m_items;
         SidebarItems& list = listAt(items, path);
         SidebarItem& item = list[path.back()];
-        const std::wstring refusal = refusalOf(name, list, &item);
+        const std::wstring refusal = sidebarItemNameError(name, list, &item);
         if (!refusal.empty())
         {
             event.refuse(refusal);
@@ -450,7 +450,7 @@ namespace SeeDocs_App::Ui
         if (!reorder(items, parentPath, originalIndices))
             return;
         if (const Row* selected = selectedRow())
-            m_select = afterReorder(selected->path, parentPath, originalIndices);
+            m_select = pathAfterReorder(selected->path, parentPath, originalIndices);
         edit(std::move(items), true);
     }
 

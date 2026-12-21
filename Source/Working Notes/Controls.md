@@ -52,7 +52,7 @@ chosen over comparing the text against the one handed in, which would have read 
 as the same as one never typed. A sink that wants a retyped value to count still gets it.
 
 When adding a required element, Themes supplies a unique initial name. Enter accepts that name
-and Escape drops the pending entry. EditTarget::offerUnchanged lets the editor distinguish those
+and Escape drops the pending entry. EditTarget::submitUnchanged lets the editor distinguish those
 two endings for a new item. Existing values keep the default behavior.
 
 ## SuggestionList

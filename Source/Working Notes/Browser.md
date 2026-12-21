@@ -11,7 +11,7 @@ Taking the shortfall in Stack would reach every Horizontal and Vertical stack in
 that clip today would shrink instead. Oj chose the bar alone on 2026-10-14, and widest first over
 keeping the current page whole or folding the leading crumbs into an overflow crumb.
 
-BreadcrumbItem::takeOffWidth charges the crumb alone. The IFittable contract asks for the
+BreadcrumbItem::reduceWidthBy charges the crumb alone. The IFittable contract asks for the
 containers above to be charged as well, which matters where their width is read after the fit. The
 bar's width is the one its slot hands it, and alignSingleRow reports the content from where the
 crumbs end.
@@ -39,7 +39,7 @@ closeTab carried.
   bit, and the hold takes nothing off. A subtraction can leave a stray ULP, which would shave the
   widest tab and align the title a second time on every pass.
 - **Closing the open tab** keeps room for the tab opened in its place to grow to an open tab's
-  minimum, the 48.8 of Tab::fitData - Chrome's next-active width. Without it every other tab of a
+  minimum, the 48.8 of Tab::widthMetrics - Chrome's next-active width. Without it every other tab of a
   strip that narrow shrinks a little on each such close.
 - **The release listens to nestedControlHovered, never to hoverLeave.** The title's drag room
   answers HTCAPTION on Windows, so a pointer moving onto it ends the client area's TrackMouseEvent

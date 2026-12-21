@@ -116,9 +116,9 @@ namespace ClaFi::Browser
         std::wstring_view diagnosticText() const override { return L"BreadcrumbItem"; }
         // The last breadcrumb has no next page. The others mark it in their menus.
         void bindPage(PageData* page, const PageData* nextPageOnPath);
-        [[nodiscard]] FitData fitData() const override;
+        [[nodiscard]] WidthMetrics widthMetrics() const override;
         // Off the crumb alone - the bar's width is its slot's, whatever its crumbs come to.
-        void takeOffWidth(float value) override;
+        void reduceWidthBy(float value) override;
     protected:
         void adjustMainText(AdjustTextEvent&) const override;
         void getEditorText(Text&) const override;
@@ -199,7 +199,7 @@ namespace ClaFi::Browser
         // own state.
         [[nodiscard]] bool canRenamePage(PageData&) const;
         void renamePage(PageData&, AcceptEditEvent&);
-        [[nodiscard]] FitData fitData() const override { return { scaledWidth() }; }
+        [[nodiscard]] WidthMetrics widthMetrics() const override { return { scaledWidth() }; }
         void traverseFittables(const FittableFunc) override;
     };
 
@@ -254,7 +254,7 @@ namespace ClaFi::Browser
         invalidateState();
     }
 
-    FitData BreadcrumbItem::fitData() const
+    WidthMetrics BreadcrumbItem::widthMetrics() const
     {
         return {
             .width = scaledWidth(),
@@ -262,7 +262,7 @@ namespace ClaFi::Browser
         };
     }
 
-    void BreadcrumbItem::takeOffWidth(const float value)
+    void BreadcrumbItem::reduceWidthBy(const float value)
     {
         setScaledWidth(scaledWidth() - value);
     }

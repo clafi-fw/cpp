@@ -444,7 +444,7 @@ namespace ClaFi::Documents
             const auto picked = browseFolder(L"Select storage folder", start);
             if (picked)
             {
-                m_location.setRefusal({});
+                m_location.setErrorMessage({});
                 m_location.setDisplayText(Text{ picked->wstring() }, TextRefresh::Layout);
                 locationChanged();
             }
@@ -465,8 +465,8 @@ namespace ClaFi::Documents
             const std::wstring error = m_validate(path);
             if (!error.empty())
             {
-                m_location.setRefusal(error);
-                m_location.showRefusal();
+                m_location.setErrorMessage(error);
+                m_location.showErrorMessage();
                 return;
             }
             const std::wstring_view name = m_name.text().plainText();
@@ -2446,7 +2446,7 @@ namespace ClaFi::Documents
             PromptDialog prompt{ create, L"New folder", L"New folder" };
             prompt.onAccept([&](AcceptEditEvent& event) {
                 const std::wstring& name = event.text.plainText();
-                if (const std::wstring refusal = portableFilenameRefusal(name); !refusal.empty())
+                if (const std::wstring refusal = portableFilenameError(name); !refusal.empty())
                 {
                     event.refuse(refusal);
                     return;

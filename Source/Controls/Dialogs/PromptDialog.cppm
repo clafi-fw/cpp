@@ -41,12 +41,9 @@ namespace ClaFi::Controls
         [[nodiscard]] Button& acceptButton() { return m_acceptButton; }
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        // Offers the text and answers whether it was taken. A refusal does not settle anything:
-        // it leaves a value still to be corrected or abandoned, which is what the window is still
-        // standing for. askedBy is the control the commit came from - the answer pressed, or the
-        // box a Return was pressed in - and it is what a handler's own question stands on.
-        [[nodiscard]] bool offerText(Control& askedBy);
-        Button& buildAnswers();
+        // Returns true if the handler accepts the text. The sender is the button or text box.
+        [[nodiscard]] bool trySubmitText(Control& askedBy);
+        Button& addDialogButtons();
     private:
         Button& m_acceptButton;
         bool m_accepted{ false };

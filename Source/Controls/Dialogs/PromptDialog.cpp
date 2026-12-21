@@ -35,7 +35,7 @@ namespace ClaFi::Controls
         // The value is what the user is being asked to change, so it goes in as the plain run
         // of characters it is: nothing about it is marked, and the box is about to be typed in.
         MessageBoxBase{ owner, title, Text{ value }, iconPainter },
-        m_acceptButton{ buildAnswers() }
+        m_acceptButton{ addDialogButtons() }
     {
         styleInputField(box());
 
@@ -76,24 +76,24 @@ namespace ClaFi::Controls
             }
             // No answer was pressed, so the box is what asked - which is also where the value a
             // handler may have a question about was typed.
-            if (offerText(box()))
+            if (trySubmitText(box()))
             {
                 close();
                 return;
             }
-            box().showRefusal();
+            box().showErrorMessage();
             return;
         }
         MessageBoxBase::nestedKeyDown(event);
     }
 
-    bool PromptDialog::offerText(Control& askedBy)
+    bool PromptDialog::trySubmitText(Control& askedBy)
     {
         AcceptEditEvent event{ askedBy, box().text() };
         emitEvent(event);
         // Recorded whichever way it went, so a reason left over from the last attempt is not the
         // one shown for this one.
-        box().setRefusal(event.reason());
+        box().setErrorMessage(event.reason());
         if (event.refused())
             return false;
 
@@ -101,17 +101,17 @@ namespace ClaFi::Controls
         return true;
     }
 
-    Button& PromptDialog::buildAnswers()
+    Button& PromptDialog::addDialogButtons()
     {
         Button& accept = addAnswer(DialogAnswer::Ok, [this](ClickEvent& event) {
             // The answer that was pressed is what asked, so a handler with a question of its own
             // hangs it there - on top of this dialog, at the button the user just pressed.
-            if (offerText(*event.control))
+            if (trySubmitText(*event.control))
             {
                 event.closeForm();
                 return;
             }
-            box().showRefusal();
+            box().showErrorMessage();
         });
         addAnswer(DialogAnswer::Cancel, [](ClickEvent& event) {
             event.closeForm();

@@ -1889,7 +1889,7 @@ namespace SeeDocs_App::Ui
             SidebarNames names{ segments.begin() + 1, segments.end() };
             for (const std::wstring& name : names)
             {
-                const std::wstring refusal = refusalOf(name, {}, nullptr);
+                const std::wstring refusal = sidebarItemNameError(name, {}, nullptr);
                 if (!refusal.empty())
                 {
                     view.showText(Text{ Icons::messageText(MessageIcon::Error,

@@ -262,8 +262,8 @@ namespace MillScene_App
             Padding{ k_scenePadding }
         ) };
         ClaFiApps::PlaybackClock m_paintTimer;
-        ScopedEventConnection m_detectionConnection{};
-        bool m_detecting{};
+        ScopedEventConnection m_graphicsDetectionConnection{};
+        bool m_detectingGraphics{};
         bool m_capturePausedScene{};
         Color m_sceneBackground{};
 

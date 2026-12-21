@@ -585,8 +585,12 @@ style the destination box lays its text out in.</p>
 
 <h3 id="search-results">Search Results</h3>
 
+<p>Use <code>PromptBox::setErrorMessage(message)</code> to store a validation message
+for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
+A key or mouse press clears the message.</p>
+
 <p>For a <code>SingleLinePrompt</code>, use <code>accepts(value)</code> for a silent check or
-<code>checkValue(value)</code> to display a refusal. <code>replaceValue(value)</code> replaces
+<code>checkValue(value)</code> to display a validation error. <code>replaceValue(value)</code> replaces
 the text in one edit. A carriage return, line feed or null character causes it to return false
 and leaves the text, selection and undo history unchanged.</p>
 
@@ -1070,8 +1074,8 @@ focus before the press.</p>
 
 <p>By default, an in-place editor skips the acceptance callback if the user leaves the text
 untouched. To let the user accept a generated name without typing, set
-<code>EditTarget::offerUnchanged</code> to <code>true</code>. A <code>WithInPlaceEdit</code>
-control can override <code>offerUnchangedText()</code> to return <code>true</code>.
+<code>EditTarget::submitUnchanged</code> to <code>true</code>. A <code>WithInPlaceEdit</code>
+control can override <code>shouldSubmitUnchangedText()</code> to return <code>true</code>.
 Escape still cancels the edit.</p>
 
 <p>Use <code>onAcceptEdit</code> to validate the text and <code>onEditFinished</code> to

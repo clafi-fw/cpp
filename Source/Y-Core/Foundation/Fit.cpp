@@ -6,27 +6,27 @@ namespace ClaFi
 {
     namespace
     {
-        using FitDataList = std::vector<FitData>;
+        using WidthMetricsList = std::vector<WidthMetrics>;
 
-        [[nodiscard]] float leveledWidth(const FitData& data, const float level)
+        [[nodiscard]] float leveledWidth(const WidthMetrics& data, const float level)
         {
             return std::clamp(level, std::min(data.minWidth, data.width), data.width);
         }
 
-        [[nodiscard]] float leveledTotal(const FitDataList& fits, const float level)
+        [[nodiscard]] float leveledTotal(const WidthMetricsList& fits, const float level)
         {
             float result = 0.0f;
-            for (const FitData& data : fits)
+            for (const WidthMetrics& data : fits)
                 result += leveledWidth(data, level);
             return result;
         }
 
         // The total is linear between neighboring breaks, so the level is solved for on the one
         // stretch that crosses the target, with no comparing of widths for equality.
-        [[nodiscard]] float levelFor(const FitDataList& fits, const float target)
+        [[nodiscard]] float levelFor(const WidthMetricsList& fits, const float target)
         {
             std::vector<float> breaks;
-            for (const FitData& data : fits)
+            for (const WidthMetrics& data : fits)
             {
                 breaks.push_back(std::min(data.minWidth, data.width));
                 breaks.push_back(data.width);
@@ -54,20 +54,20 @@ namespace ClaFi
     void IFittableList::shrinkBy(const float width)
     {
         std::vector<IFittable*> fittables;
-        FitDataList fits;
+        WidthMetricsList fits;
         traverseFittables([&fittables, &fits](IFittable& fittable){
             fittables.push_back(&fittable);
-            fits.push_back(fittable.fitData());
+            fits.push_back(fittable.widthMetrics());
         });
         float total = 0.0f;
-        for (const FitData& data : fits)
+        for (const WidthMetrics& data : fits)
             total += data.width;
         const float level = levelFor(fits, total - width);
         for (std::size_t i = 0; i != fits.size(); ++i)
         {
             const float excess = fits[i].width - leveledWidth(fits[i], level);
             if (excess > 0.0f)
-                fittables[i]->takeOffWidth(excess);
+                fittables[i]->reduceWidthBy(excess);
         }
     }
 }

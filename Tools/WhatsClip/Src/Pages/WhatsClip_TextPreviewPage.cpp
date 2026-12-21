@@ -23,10 +23,8 @@ namespace ClaFi::Tools::WhatsClip
 
     namespace
     {
-        // **The styles copies carried, over the application's sheet**, which every rich text shown
-        // is built over. Built on first use and kept for the process, so a style keeps its address
-        // while any text drawn from it lives.
-        [[nodiscard]] StyleSheet& carriedStyles()
+        // The sheet outlives each preview so the styles referenced by its text remain valid.
+        [[nodiscard]] StyleSheet& previewStyleSheet()
         {
             static StyleSheet sheet{ &StyleSheet::application() };
             return sheet;
@@ -50,21 +48,21 @@ namespace ClaFi::Tools::WhatsClip
     // control it was copied from - none where that control had none.
     void TextPreviewPage::showContent(Transfer::Offer& offer, const Transfer::Format& format)
     {
-        std::optional<Text> taken;
+        std::optional<Text> importedText;
         std::size_t importedStyleCount = 0;
         TextFormat shownFormat = m_defaultTextFormat;
         Transfer::Payload payload{};
         std::error_code error;
         if (format == Transfer::ClaFiText::format())
         {
-            const std::optional<StyleSheet> carried =
+            const std::optional<StyleSheet> importedStyles =
                 Transfer::take<Transfer::ClaFiStyleSheet>(offer);
-            if (carried.has_value())
+            if (importedStyles.has_value())
             {
-                importedStyleCount = carried->namedStyleCount();
-                carriedStyles().replaceNamedStylesFrom(carried.value());
+                importedStyleCount = importedStyles->namedStyleCount();
+                previewStyleSheet().replaceNamedStylesFrom(importedStyles.value());
             }
-            taken = Transfer::takeText(offer, &carriedStyles(), carried);
+            importedText = Transfer::takeText(offer, &previewStyleSheet(), importedStyles);
             error = offer.readError();
             const std::optional<TextFormat> copiedFormat =
                 Transfer::take<Transfer::ClaFiTextFormat>(offer);
@@ -75,13 +73,15 @@ namespace ClaFi::Tools::WhatsClip
             payload = offer.read(format);
             error = offer.readError();
         }
-        const Text* marked = taken.has_value() ? &taken.value() : std::any_cast<Text>(&payload);
+        const Text* richText = importedText.has_value()
+            ? &importedText.value() : std::any_cast<Text>(&payload);
         const std::wstring* plain = std::any_cast<std::wstring>(&payload);
 
         Text status{};
-        if (marked)
+        if (richText)
         {
-            status << std::format(L"{} characters, {} runs", marked->plainText().size(), marked->runCount());
+            status << std::format(L"{} characters, {} runs", richText->plainText().size(),
+                richText->runCount());
             if (importedStyleCount)
                 status << std::format(L", {} carried {}", importedStyleCount,
                     importedStyleCount == 1 ? L"style" : L"styles");
@@ -97,10 +97,10 @@ namespace ClaFi::Tools::WhatsClip
 
         writeStatus(std::move(status));
 
-        // A copy keeps the sheet the text was taken over.
+        // Copying the rich text preserves its reference to the preview style sheet.
         Text report{};
-        if (marked)
-            report = *marked;
+        if (richText)
+            report = *richText;
         else if (plain)
             report << *plain;
 

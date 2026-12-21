@@ -539,8 +539,8 @@ namespace ClaFi
     export [[nodiscard]] bool isBlankLine(std::wstring_view line);
     export [[nodiscard]] bool hasForbiddenFilenameCharacter(std::wstring_view name);
     export [[nodiscard]] bool hasControlCharacter(std::wstring_view text);
-    // Empty for a portable file or folder name. Checks a single component, including any extension.
-    export [[nodiscard]] std::wstring portableFilenameRefusal(std::wstring_view name);
+    // Returns an empty string for a valid name. See Documents#portablefilenameerror
+    export [[nodiscard]] std::wstring portableFilenameError(std::wstring_view name);
     export void uppercaseFirst(std::wstring& text);
     export void lowercaseFirst(std::wstring& text);
     export [[nodiscard]] std::wstring capitalized(std::wstring_view words);

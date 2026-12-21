@@ -74,13 +74,13 @@ namespace SeeDocs_App
     // Why the name cannot be the item's; empty where it can. A name is a segment of the item's url
     // and the name of its article's file or folder, so a file can take it on every desktop, and it
     // tells the item from the others beside it, letter case aside. See README#names-and-files
-    export [[nodiscard]] std::wstring refusalOf(std::wstring_view name,
+    export [[nodiscard]] std::wstring sidebarItemNameError(std::wstring_view name,
         const SidebarItems& siblings, const SidebarItem* self);
     // Puts the items under the path in the order of their indexes as they stand - each named
     // once - and answers whether the order did so.
     export [[nodiscard]] bool reorder(SidebarItems&, const IndexPath& under,
         std::span<const std::size_t> order);
     // Where the path leads once the items under the other path stand in the order.
-    export [[nodiscard]] IndexPath afterReorder(IndexPath path, const IndexPath& under,
+    export [[nodiscard]] IndexPath pathAfterReorder(IndexPath path, const IndexPath& under,
         std::span<const std::size_t> order);
 }

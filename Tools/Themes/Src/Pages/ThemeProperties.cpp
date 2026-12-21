@@ -95,7 +95,7 @@ namespace Themes_App
             bool isNewElement{};
         protected:
             [[nodiscard]] EditorAccess editorAccess() const override;
-            [[nodiscard]] bool offerUnchangedText() const override { return isNewElement; }
+            [[nodiscard]] bool shouldSubmitUnchangedText() const override { return isNewElement; }
             [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         };
 
