@@ -3133,13 +3133,13 @@ namespace SeeDocs_App
         for (const ContentsFolder& folder : folders)
         {
             if (!folder.path.empty())
-                addFolder(folder.path);
+                ensureFolderRow(folder.path);
         }
         for (const ContentsFolder& folder : folders)
         {
             const std::optional<std::size_t> parent = folder.path.empty()
                 ? std::nullopt
-                : folderRow(folder.path);
+                : findFolderRowIndex(folder.path);
             for (const ContentsModule& module : folder.modules)
             {
                 const std::size_t moduleIndex = addRow({
@@ -3148,9 +3148,10 @@ namespace SeeDocs_App
                     .module = &module,
                     .parent = parent
                 });
-                m_named.emplace(&module, moduleIndex);
-                m_modules.emplace(moduleLink(folder.path, module.name), moduleIndex);
-                const auto [named, first] = m_moduleNames.try_emplace(module.name, moduleIndex);
+                m_rowsByObject.emplace(&module, moduleIndex);
+                m_moduleRowsByLink.emplace(moduleLink(folder.path, module.name), moduleIndex);
+                const auto [named, first] =
+                    m_moduleRowsByName.try_emplace(module.name, moduleIndex);
                 if (!first)
                     named->second.reset();
                 for (const Type* type : module.types)
@@ -3162,13 +3163,13 @@ namespace SeeDocs_App
                         .type = type,
                         .parent = moduleIndex
                     });
-                    m_named.emplace(type, typeIndex);
+                    m_rowsByObject.emplace(type, typeIndex);
                 }
             }
         }
     }
 
-    std::optional<std::size_t> ContentsTree::rowOf(const std::wstring_view folder,
+    std::optional<std::size_t> ContentsTree::findRowIndex(const std::wstring_view folder,
         const ContentsModule* module, const Type* type) const
     {
         const void* named = type;
@@ -3176,46 +3177,47 @@ namespace SeeDocs_App
             named = module;
         if (named)
         {
-            const auto found = m_named.find(named);
-            if (found == m_named.end())
+            const auto found = m_rowsByObject.find(named);
+            if (found == m_rowsByObject.end())
                 return std::nullopt;
             return found->second;
         }
         if (folder.empty())
             return std::nullopt;
-        return folderRow(folder);
+        return findFolderRowIndex(folder);
     }
 
-    std::optional<std::size_t> ContentsTree::folderRow(const std::wstring_view path) const
+    std::optional<std::size_t> ContentsTree::findFolderRowIndex(const std::wstring_view path) const
     {
-        const auto found = m_folders.find(std::wstring{ path });
-        if (found == m_folders.end())
+        const auto found = m_folderRowsByPath.find(std::wstring{ path });
+        if (found == m_folderRowsByPath.end())
             return std::nullopt;
         return found->second;
     }
 
     // A tab's file may keep a module by its name alone, which names it only where no other module
     // goes by the name.
-    std::optional<std::size_t> ContentsTree::moduleRow(const std::wstring_view spelling) const
+    std::optional<std::size_t> ContentsTree::findModuleRowIndex(
+        const std::wstring_view spelling) const
     {
-        const auto linked = m_modules.find(std::wstring{ spelling });
-        if (linked != m_modules.end())
+        const auto linked = m_moduleRowsByLink.find(std::wstring{ spelling });
+        if (linked != m_moduleRowsByLink.end())
             return linked->second;
-        const auto named = m_moduleNames.find(spelling);
-        if (named == m_moduleNames.end())
+        const auto named = m_moduleRowsByName.find(spelling);
+        if (named == m_moduleRowsByName.end())
             return std::nullopt;
         return named->second;
     }
 
-    std::size_t ContentsTree::addFolder(const std::wstring_view path)
+    std::size_t ContentsTree::ensureFolderRow(const std::wstring_view path)
     {
-        if (const std::optional<std::size_t> found = folderRow(path))
+        if (const std::optional<std::size_t> found = findFolderRowIndex(path))
             return *found;
         const std::size_t slash = path.rfind(k_folderSeparator);
         const std::optional<std::size_t> parent = slash == std::wstring_view::npos
             ? std::nullopt
-            : std::optional<std::size_t>{ addFolder(path.substr(0, slash)) };
-        const auto added = m_folders.emplace(std::wstring{ path }, m_rows.size()).first;
+            : std::optional<std::size_t>{ ensureFolderRow(path.substr(0, slash)) };
+        const auto added = m_folderRowsByPath.emplace(std::wstring{ path }, m_rows.size()).first;
         return addRow({
             .kind = ContentsRowKind::Folder,
             .folder = added->first,
@@ -3229,7 +3231,7 @@ namespace SeeDocs_App
         if (row.parent)
             m_rows[*row.parent].children.push_back(index);
         else
-            m_top.push_back(index);
+            m_rootRowIndexes.push_back(index);
         m_rows.push_back(std::move(row));
         return index;
     }

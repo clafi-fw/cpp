@@ -160,8 +160,8 @@ namespace ClaFi::Documents
         };
     private:
         void setDropTarget(Control*);
-        void fileDrag(FileDragEvent&);
-        [[nodiscard]] bool openAt(const std::filesystem::path&) const;
+        void handleFileDrag(FileDragEvent&);
+        [[nodiscard]] bool hasOpenTabAtOrBelow(const std::filesystem::path&) const;
         [[nodiscard]] bool canMoveFrom(const std::filesystem::path&) const;
         [[nodiscard]] std::filesystem::path dropFolder(Control* hit, FileDragEvent&, bool desktop);
         [[nodiscard]] bool canDropMove(const FileDragEvent&, const std::filesystem::path&) const;
@@ -222,20 +222,20 @@ namespace ClaFi::Documents
         StorageTiles m_storageTiles{};
         std::wstring m_storageToSelect{};
         Control* m_dropTarget{};
-        ScopedEventConnection m_targetGone{};
-        ScopedEventConnection m_fileDrag{};
-        std::wstring m_desktopSourceName{};
-        Text m_desktopHint{};
-        FloatPoint m_hintPosition{};
-        UiTimer m_expandTimer{};
-        UiTimer m_storageRefresh{};
-        FolderTree* m_tree{};
+        ScopedEventConnection m_dropTargetDestroyConnection{};
+        ScopedEventConnection m_fileDragConnection{};
+        std::wstring m_dragSourceName{};
+        Text m_dragHint{};
+        FloatPoint m_dragHintPosition{};
+        UiTimer m_dropTargetExpandTimer{};
+        UiTimer m_storageRefreshTimer{};
+        FolderTree* m_folderTree{};
         Control* m_foldersButton{};
         bool m_showFolderTree{ true };
-        ScopedEventConnection m_clipboardChanged{};
-        FilePaths m_transferSelection{};
+        ScopedEventConnection m_clipboardChangeConnection{};
+        FilePaths m_pendingTransferSelection{};
         FilePaths m_cutFiles{};
-        std::uint64_t m_cutGeneration{};
+        std::uint64_t m_cutClipboardGeneration{};
     };
 
     export [[nodiscard]] DocumentsBrowserBase& documentsBrowserOf(DocumentsBasePage& page);

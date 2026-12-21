@@ -404,27 +404,28 @@ namespace SeeDocs_App
         ContentsTree& operator=(ContentsTree&&) = default;
     public:
         [[nodiscard]] const ContentsRows& rows() const { return m_rows; }
-        [[nodiscard]] const RowIndexes& top() const { return m_top; }   // the rows at the root
+        [[nodiscard]] const RowIndexes& rootRowIndexes() const { return m_rootRowIndexes; }
         [[nodiscard]] bool empty() const { return m_rows.empty(); }
-        // The row of the nearest one named: the type, else the module, else the folder - the
-        // root's empty folder names none.
-        [[nodiscard]] std::optional<std::size_t> rowOf(std::wstring_view folder,
+        // Use the most specific key supplied. A type takes precedence over a module or folder.
+        [[nodiscard]] std::optional<std::size_t> findRowIndex(std::wstring_view folder,
             const ContentsModule*, const Type*) const;
-        [[nodiscard]] std::optional<std::size_t> folderRow(std::wstring_view path) const;
-        // The row of the module a link names, else of the one module going by the name.
-        [[nodiscard]] std::optional<std::size_t> moduleRow(std::wstring_view spelling) const;
+        [[nodiscard]] std::optional<std::size_t> findFolderRowIndex(std::wstring_view path) const;
+        // Resolve a module link or an unambiguous module name.
+        [[nodiscard]] std::optional<std::size_t> findModuleRowIndex(
+            std::wstring_view spelling) const;
     private:
-        // The folder's row, made with every folder above it that is not there yet.
-        std::size_t addFolder(std::wstring_view path);
+        // Create any missing ancestor rows before adding the folder.
+        std::size_t ensureFolderRow(std::wstring_view path);
         std::size_t addRow(ContentsRow);
     private:
         ContentsRows m_rows{};
-        RowIndexes m_top{};
-        std::unordered_map<std::wstring, std::size_t> m_folders{};   // its keys are what rows view
-        std::unordered_map<const void*, std::size_t> m_named{};      // a module's or a type's
-        std::unordered_map<std::wstring, std::size_t> m_modules{};   // by the module's link
-        // By the module's name, none for a name modules in several folders go by.
-        std::unordered_map<std::wstring_view, std::optional<std::size_t>> m_moduleNames{};
+        RowIndexes m_rootRowIndexes{};
+        // Folder rows hold views into the path keys.
+        std::unordered_map<std::wstring, std::size_t> m_folderRowsByPath{};
+        std::unordered_map<const void*, std::size_t> m_rowsByObject{};   // module or type pointer
+        std::unordered_map<std::wstring, std::size_t> m_moduleRowsByLink{};
+        // A name shared by multiple modules maps to std::nullopt.
+        std::unordered_map<std::wstring_view, std::optional<std::size_t>> m_moduleRowsByName{};
     };
 
     // The last folder of a path - the folder's own name; the root's is empty.

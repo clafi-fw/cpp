@@ -211,7 +211,7 @@ namespace SeeDocs_App::Ui
         }
         const std::optional<std::size_t> apis = apiItemIndexForPath(*rows, item);
         const std::optional<std::size_t> contents = apis.has_value()
-            ? rows->contents->rowOf(folder, module, type)
+            ? rows->contents->findRowIndex(folder, module, type)
             : std::nullopt;
         if (contents.has_value())
         {
@@ -307,8 +307,8 @@ namespace SeeDocs_App::Ui
                 if (!rest.has_value())
                     continue;
                 const std::optional<std::size_t> contents = isFolder
-                    ? rows->contents->folderRow(*rest)
-                    : rows->contents->moduleRow(*rest);
+                    ? rows->contents->findFolderRowIndex(*rest)
+                    : rows->contents->findModuleRowIndex(*rest);
                 if (!contents.has_value())
                     return;
                 ensureContentsRow(*rows, i, *contents);
@@ -519,7 +519,7 @@ namespace SeeDocs_App::Ui
         ItemRows& itemRows = rows.items[item];
         itemRows.childrenPopulated = true;
         itemRows.contentsRows.assign(rows.contents->rows().size(), ContentsRowControls{});
-        for (const std::size_t index : rows.contents->top())
+        for (const std::size_t index : rows.contents->rootRowIndexes())
             makeContentsRow(rows, item, index, holder);
     }
 

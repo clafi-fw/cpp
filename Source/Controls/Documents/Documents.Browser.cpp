@@ -1146,11 +1146,11 @@ namespace ClaFi::Documents
     {
         // The pages go while the browser still stands: a page reaches the tab it was built on
         // from its own destructor.
-        m_expandTimer.stop();
-        m_targetGone = {};
-        m_fileDrag = {};
-        m_clipboardChanged = {};
-        m_tree = nullptr;
+        m_dropTargetExpandTimer.stop();
+        m_dropTargetDestroyConnection = {};
+        m_fileDragConnection = {};
+        m_clipboardChangeConnection = {};
+        m_folderTree = nullptr;
         clearControls();
     }
 
@@ -1253,16 +1253,17 @@ namespace ClaFi::Documents
         updateStorageAccess();
         collectStorageTiles();
         createExplorer(config);
-        m_storageRefresh.onTick(this, &DocumentsBrowserBase::refreshStoragePages);
+        m_storageRefreshTimer.onTick(this, &DocumentsBrowserBase::refreshStoragePages);
         BrowserControl::initialize(settings);
-        m_expandTimer.onTick([this](TimerEvent&) {
-            m_tree->expand(m_dropTarget);
+        m_dropTargetExpandTimer.onTick([this](TimerEvent&) {
+            m_folderTree->expand(m_dropTarget);
         });
-        m_fileDrag = form().connectEvent(this, &DocumentsBrowserBase::fileDrag);
+        m_fileDragConnection = form().connectEvent(this, &DocumentsBrowserBase::handleFileDrag);
         form().window().enableFileDrops();
-        m_clipboardChanged = formContext().clipboard().events()
+        m_clipboardChangeConnection = formContext().clipboard().events()
             .connect([this](Transfer::ClipboardChangeEvent&) {
-                if (!m_cutFiles.empty() && formContext().clipboard().generation() != m_cutGeneration)
+                if (!m_cutFiles.empty()
+                    && formContext().clipboard().generation() != m_cutClipboardGeneration)
                 {
                     m_cutFiles.clear();
                     refreshCutItems();
@@ -1609,12 +1610,12 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::pathChanged(const PageData* page)
     {
-        if (m_tree)
+        if (m_folderTree)
         {
             const bool inFolder = page && (isHomePage(*page) || isFolderPage(*page));
             m_foldersButton->setVisible(inFolder);
             leftBar()->setVisible(inFolder && m_showFolderTree);
-            m_tree->follow(inFolder ? page : nullptr);
+            m_folderTree->follow(inFolder ? page : nullptr);
         }
     }
 
@@ -1622,7 +1623,7 @@ namespace ClaFi::Documents
     {
         if (Shortcut{ Keys::Escape }.matches(event) && !m_cutFiles.empty())
         {
-            if (formContext().clipboard().generation() == m_cutGeneration)
+            if (formContext().clipboard().generation() == m_cutClipboardGeneration)
             {
                 setFileClipboard({}, false, event.stamp);
                 event.handled = true;
@@ -1661,13 +1662,13 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        if (m_desktopHint.empty())
+        if (m_dragHint.empty())
         {
             BrowserControl::nestedAdjustTooltip(event);
             return;
         }
-        event.text = m_desktopHint;
-        event.placeDragHint(m_hintPosition, FormPlacement::BottomLeft);
+        event.text = m_dragHint;
+        event.placeDragHint(m_dragHintPosition, FormPlacement::BottomLeft);
     }
 
     DocumentPropertiesPanel& DocumentsBrowserBase::createDocumentPropertiesPanel(Panel& parent)
@@ -1989,7 +1990,7 @@ namespace ClaFi::Documents
         return result;
     }
 
-    bool DocumentsBrowserBase::openAt(const Path& path) const
+    bool DocumentsBrowserBase::hasOpenTabAtOrBelow(const Path& path) const
     {
         for (const BrowserTab& tab : tabs())
         {
@@ -2030,32 +2031,32 @@ namespace ClaFi::Documents
         {
             return;
         }
-        m_expandTimer.stop();
-        m_targetGone = {};
+        m_dropTargetExpandTimer.stop();
+        m_dropTargetDestroyConnection = {};
         m_dropTarget = target;
         if (target)
         {
-            m_targetGone = target->onDestroy([this](DestroyEvent&) {
-                m_expandTimer.stop();
+            m_dropTargetDestroyConnection = target->onDestroy([this](DestroyEvent&) {
+                m_dropTargetExpandTimer.stop();
                 m_dropTarget = nullptr;
                 invalidate();
             });
-            if (m_tree->containsNested(target))
+            if (m_folderTree->containsNested(target))
             {
-                m_expandTimer.start(MilliSeconds{ 500u });
+                m_dropTargetExpandTimer.start(MilliSeconds{ 500u });
             }
         }
         invalidate();
     }
 
-    void DocumentsBrowserBase::fileDrag(FileDragEvent& event)
+    void DocumentsBrowserBase::handleFileDrag(FileDragEvent& event)
     {
         if (event.phase != FileDragPhase::Over)
         {
-            m_desktopSourceName.clear();
-            if (!m_desktopHint.empty())
+            m_dragSourceName.clear();
+            if (!m_dragHint.empty())
             {
-                m_desktopHint.clear();
+                m_dragHint.clear();
                 if (Tooltip::control() == this)
                 {
                     Tooltip::stopAndHide();
@@ -2076,24 +2077,25 @@ namespace ClaFi::Documents
             }
             return;
         }
-        if (!event.ask && m_desktopSourceName.empty() && !event.files.empty())
+        if (!event.ask && m_dragSourceName.empty() && !event.files.empty())
         {
-            m_desktopSourceName = dragSourceName(event.files);
+            m_dragSourceName = dragSourceName(event.files);
         }
         if (event.nativeHint)
         {
             if (!directory.empty())
             {
-                *event.nativeHint = dropInstruction(event, m_desktopSourceName) + dropTargetName(directory);
+                *event.nativeHint = dropInstruction(event, m_dragSourceName)
+                    + dropTargetName(directory);
             }
             return;
         }
-        const bool start = m_desktopHint.empty();
-        m_desktopHint = dropHint(event, m_desktopSourceName, directory);
-        m_hintPosition = event.position;
+        const bool start = m_dragHint.empty();
+        m_dragHint = dropHint(event, m_dragSourceName, directory);
+        m_dragHintPosition = event.position;
         if (event.image.empty())
         {
-            m_hintPosition.y += scaler().scale(24.0f);
+            m_dragHintPosition.y += scaler().scale(24.0f);
         }
         else if (start || Tooltip::control() != this)
         {
@@ -2188,7 +2190,7 @@ namespace ClaFi::Documents
         }
         if (event.ask)
         {
-            m_expandTimer.stop();
+            m_dropTargetExpandTimer.stop();
             Menu menu{ *this };
             const Text source = documentInQuestionText(dragSourceName(event.files));
             const Text target = documentInQuestionText(dropTargetName(directory));
@@ -2247,9 +2249,9 @@ namespace ClaFi::Documents
         }
         Control* target{};
         const PageData* page{};
-        if (m_tree->containsNested(hit))
+        if (m_folderTree->containsNested(hit))
         {
-            const std::wstring path = m_tree->rowPath(hit, target);
+            const std::wstring path = m_folderTree->rowPath(hit, target);
             page = path.empty() ? nullptr : findOrCreatePageData(path);
         }
         else if (crumbs().containsNested(hit))
@@ -2333,7 +2335,7 @@ namespace ClaFi::Documents
         }
         Transfer::Clipboard& clipboard = formContext().clipboard();
         clipboard.set(std::move(source), stamp);
-        m_cutGeneration = clipboard.generation();
+        m_cutClipboardGeneration = clipboard.generation();
         m_cutFiles = cut && clipboard.findFormatMatch({ Transfer::FileList::format() })
             ? std::move(paths) : FilePaths{};
         refreshCutItems();
@@ -2380,7 +2382,7 @@ namespace ClaFi::Documents
                 L"Could not read the file list from the clipboard.", offer->readError()));
             return;
         }
-        if (files->cut && (generation != m_cutGeneration || m_cutFiles.empty())
+        if (files->cut && (generation != m_cutClipboardGeneration || m_cutFiles.empty())
             && !confirmExternalMove(owner, files->paths, directory))
         {
             return;
@@ -2573,7 +2575,7 @@ namespace ClaFi::Documents
             {
                 PageData* previous = parent->findChild(name);
                 const bool canReplace = !planned(target) && existing.type() == status.type()
-                    && canMoveFrom(target) && !openAt(target)
+                    && canMoveFrom(target) && !hasOpenTabAtOrBelow(target)
                     && (!previous || !isPageInUse(*previous))
                     && std::ranges::none_of(sources, [&](const Path& path) {
                         return FileOperations::containsPath(target, path);
@@ -2628,7 +2630,7 @@ namespace ClaFi::Documents
             }
             PageData* previous = parent->findChild(target.filename().wstring());
             if ((previous && isPageInUse(*previous)) || !canMoveFrom(target)
-                || openAt(target))
+                || hasOpenTabAtOrBelow(target))
             {
                 report(target, {}, L"The destination is open or protected.");
                 continue;
@@ -2768,7 +2770,7 @@ namespace ClaFi::Documents
                 return item.get() == previous;
             });
         }
-        m_tree->disconnect();
+        m_folderTree->disconnect();
         const StorageEntry* from = storageEntry(sourcePage.topLevelPage().name);
         const StorageEntry* to = storageLocation(destination).entry;
         if (from && to)
@@ -2799,7 +2801,7 @@ namespace ClaFi::Documents
         {
             return;
         }
-        m_transferSelection = targets;
+        m_pendingTransferSelection = targets;
         for (BrowserTab& tab : tabs())
         {
             DocumentsHomePageBase* page = homePageOf(tab.browserPage());
@@ -2808,7 +2810,7 @@ namespace ClaFi::Documents
                 continue;
             }
             page->selectFiles(targets);
-            m_transferSelection.clear();
+            m_pendingTransferSelection.clear();
         }
     }
 
@@ -2817,7 +2819,7 @@ namespace ClaFi::Documents
         ScrollBox& sidebar = createLeftBar<FolderSidebar>(
             Elements::Page, ScrollBars::Both, MinSize{ 100.0f, 0.0f }, PreferredSize{ k_defaultWidth, 0.0f }
         );
-        m_tree = &sidebar.createBody<FolderTree>(*this);
+        m_folderTree = &sidebar.createBody<FolderTree>(*this);
         pageControl().setMinSize(MinSize{ 300.0f, 0.0f });
         createSplitter(PanelSlot::Left);
         if (config.child(k_sidebarWidth))
@@ -2844,7 +2846,7 @@ namespace ClaFi::Documents
                 (config / k_sidebarVisible).set(m_showFolderTree);
             }
             folders.invalidateState();
-            m_tree->rebuild();
+            m_folderTree->rebuild();
         }, { .propagation = StatePropagation::Stop });
         ToolButton& refresh = navigationBar().add<ToolButton>(
             IconSize{ 18.0f }, ButtonLayout::IconOnly, Button::OnDrawIcon{ Icons::RefreshIcon::draw },
@@ -2899,7 +2901,7 @@ namespace ClaFi::Documents
                 child->refresh();
             }
         }
-        m_tree->rebuild();
+        m_folderTree->rebuild();
     }
 
     DocumentsFolder* DocumentsBrowserBase::folderAt(const StorageEntry& entry,
@@ -2945,7 +2947,7 @@ namespace ClaFi::Documents
             {
                 if (FileOperations::containsPath(target, folder->directory()) && target != path
                     && std::ranges::any_of(folder->listeners(), [this](const auto* listener) {
-                        return listener != m_tree;
+                        return listener != m_folderTree;
                     }))
                 {
                     event.refuse(L"Close the tabs at that address before reusing its name.");
@@ -2962,7 +2964,7 @@ namespace ClaFi::Documents
         }
         // The next path change reconnects the tree. Release its references before replacing
         // cached folders from an earlier visit to the destination.
-        m_tree->disconnect();
+        m_folderTree->disconnect();
         for (const StorageEntry& entry : m_storages)
         {
             std::erase_if(entry.subfolders, [&target](const auto& item) {
@@ -3165,7 +3167,7 @@ namespace ClaFi::Documents
                 page->rebuildStorageTiles(page == currentPage() ? m_storageToSelect : L"");
             }
         }
-        m_tree->rebuild();
+        m_folderTree->rebuild();
         m_storageToSelect.clear();
         Action::invalidateAll({ StdActions::save, StdActions::saveAs, StdActions::rename, StdActions::del });
     }
@@ -3195,7 +3197,7 @@ namespace ClaFi::Documents
         collectStorageTiles();
         storeStorages(settings().appConfig());
         m_storageToSelect = selection;
-        m_storageRefresh.post();
+        m_storageRefreshTimer.post();
     }
 
     std::wstring DocumentsBrowserBase::storagePathError(std::filesystem::path& path,

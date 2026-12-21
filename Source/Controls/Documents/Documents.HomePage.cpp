@@ -191,7 +191,7 @@ namespace ClaFi::Documents
         m_drag.modifiers = event.modifiers;
         m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
         m_handoffTimer.stop();
-        browser.m_expandTimer.stop();
+        browser.m_dropTargetExpandTimer.stop();
         if (m_dropFolder.empty())
         {
             resetDrag();
@@ -387,11 +387,12 @@ namespace ClaFi::Documents
         for (DocumentTile* tile : m_tiles->tiles())
             identifyHistoryControl(*tile, std::wstring{ tile->fileName() });
         DocumentsBrowserBase& browser = documentsBrowserOf(*this);
-        if (!browser.m_transferSelection.empty()
-            && browser.m_transferSelection.front().parent_path() == storageFolder().directory())
+        if (!browser.m_pendingTransferSelection.empty()
+            && browser.m_pendingTransferSelection.front().parent_path()
+                == storageFolder().directory())
         {
-            selectFiles(browser.m_transferSelection);
-            browser.m_transferSelection.clear();
+            selectFiles(browser.m_pendingTransferSelection);
+            browser.m_pendingTransferSelection.clear();
         }
         if (!m_fileNameToRename.empty())
             renameAfterAlign(m_fileNameToRename);
@@ -618,7 +619,7 @@ namespace ClaFi::Documents
         FileDragEvent drag = std::exchange(m_drag, {});
         const InputStamp stamp = m_dragStamp;
         drag.canMove = std::ranges::all_of(drag.files, [&](const std::filesystem::path& path) {
-            return browser.canMoveFrom(path) && !browser.openAt(path);
+            return browser.canMoveFrom(path) && !browser.hasOpenTabAtOrBelow(path);
         });
         FormBase& owner = form();
         // The tile can consume the release before the page receives it.

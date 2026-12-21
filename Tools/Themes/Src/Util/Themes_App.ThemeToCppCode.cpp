@@ -89,7 +89,7 @@ namespace Themes_App
             L"        using namespace ClaFi;\n"
             L"        AppTheme theme{};\n"
             L"\n");
-        result.append(CppCodeGenerator{ theme }.text());
+        result.append(CppCodeGenerator{ theme }.takeCode());
         return result.append(L"\n        return theme;\n    }\n}\n");
     }
 
@@ -128,20 +128,20 @@ namespace Themes_App
         :
         m_theme{ theme }
     {
-        build();
+        writeThemeAssignments();
     }
 
     CppCodeGenerator& CppCodeGenerator::write(std::wstring_view value)
     {
-        m_text += value;
-        m_column += value.size();
+        m_code += value;
+        m_outputColumn += value.size();
         return *this;
     }
 
     CppCodeGenerator& CppCodeGenerator::newLine()
     {
-        m_text += L'\n';
-        m_column = 0ull;
+        m_code += L'\n';
+        m_outputColumn = 0ull;
         return *this;
     }
 
@@ -150,11 +150,11 @@ namespace Themes_App
         return write(k_spaces.substr(0ull, level * k_indentWidth));
     }
 
-    CppCodeGenerator& CppCodeGenerator::padTo(std::size_t column)
+    CppCodeGenerator& CppCodeGenerator::padToColumn(std::size_t column)
     {
-        if (m_column >= column)
+        if (m_outputColumn >= column)
             return write(L" ");
-        return write(k_spaces.substr(0ull, column - m_column));
+        return write(k_spaces.substr(0ull, column - m_outputColumn));
     }
 
     CppCodeGenerator& CppCodeGenerator::enumValue(std::wstring_view enumName, std::wstring_view value)
@@ -162,7 +162,7 @@ namespace Themes_App
         return write(enumName).write(L"::").write(value);
     }
 
-    CppCodeGenerator& CppCodeGenerator::number(float value)
+    CppCodeGenerator& CppCodeGenerator::floatLiteral(float value)
     {
         std::wstring text = floatToStr(value);
         // A float literal needs a decimal point or an exponent before its suffix, and the
@@ -173,7 +173,7 @@ namespace Themes_App
         return write(text);
     }
 
-    CppCodeGenerator& CppCodeGenerator::closeLine()
+    CppCodeGenerator& CppCodeGenerator::endStatement()
     {
         return write(L";").newLine();
     }
@@ -199,10 +199,10 @@ namespace Themes_App
         if (ColorRuleValue{ value.operation(), literal } != value)
         {
             write(L"ColorRuleValue::FromNormalized(").colorRuleOp(value.operation());
-            return write(L", ").number(value.normalizedValue()).write(L")");
+            return write(L", ").floatLiteral(value.normalizedValue()).write(L")");
         }
         write(L"{ ").colorRuleOp(value.operation());
-        write(L", ").number(literal);
+        write(L", ").floatLiteral(literal);
         return write(L" }");
     }
 
@@ -214,7 +214,7 @@ namespace Themes_App
         // The exact value is read only by ExactValue, and carrying it under any other operation
         // keeps the generated rule identical to the one on screen.
         if (value.exactValue() != 0.0f)
-            write(L", ").number(value.exactValue());
+            write(L", ").floatLiteral(value.exactValue());
         return write(L" }");
     }
 
@@ -227,12 +227,12 @@ namespace Themes_App
         if (value.hue != ColorRuleHue{})
         {
             indent(level + 1ull).colorRuleHue(value.hue).write(L",");
-            padTo(markerColumn).write(L"// H").newLine();
+            padToColumn(markerColumn).write(L"// H").newLine();
         }
         indent(level + 1ull).colorRuleValue(value.saturation).write(L",");
-        padTo(markerColumn).write(L"// S").newLine();
+        padToColumn(markerColumn).write(L"// S").newLine();
         indent(level + 1ull).colorRuleValue(value.elevation);
-        padTo(markerColumn).write(L"// E").newLine();
+        padToColumn(markerColumn).write(L"// E").newLine();
         return indent(level).write(L"}");
     }
 
@@ -250,7 +250,7 @@ namespace Themes_App
         return write(L" }");
     }
 
-    CppCodeGenerator& CppCodeGenerator::fieldEnd(std::size_t fieldsLeft)
+    CppCodeGenerator& CppCodeGenerator::endInitializerField(std::size_t fieldsLeft)
     {
         if (fieldsLeft != 0ull)
             write(L",");
@@ -273,24 +273,26 @@ namespace Themes_App
         if (statesInputs)
         {
             --fieldsLeft;
-            indent(level + 1ull).ruleInputs(L"inputs", rule.inputs).fieldEnd(fieldsLeft);
+            indent(level + 1ull).ruleInputs(L"inputs", rule.inputs)
+                .endInitializerField(fieldsLeft);
         }
         if (statesAndInputs)
         {
             --fieldsLeft;
-            indent(level + 1ull).ruleInputs(L"andInputs", rule.andInputs).fieldEnd(fieldsLeft);
+            indent(level + 1ull).ruleInputs(L"andInputs", rule.andInputs)
+                .endInitializerField(fieldsLeft);
         }
         if (statesOutput)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".output = ");
-            enumValue(L"PaintChannel", enumName(rule.output)).fieldEnd(fieldsLeft);
+            enumValue(L"PaintChannel", enumName(rule.output)).endInitializerField(fieldsLeft);
         }
         if (statesEffect)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".effect");
-            colorEffect(rule.effect, level + 1ull, markerColumn).fieldEnd(fieldsLeft);
+            colorEffect(rule.effect, level + 1ull, markerColumn).endInitializerField(fieldsLeft);
         }
         return indent(level).write(L"}");
     }
@@ -320,13 +322,13 @@ namespace Themes_App
     {
         colorsMemberName(name).write(L" = ColorEffect");
         colorEffect(effect, 0ull, k_channelColumn);
-        closeLine().newLine();
+        endStatement().newLine();
     }
 
     void CppCodeGenerator::floatMember(const std::wstring_view name, const float value)
     {
-        colorsMemberName(name).write(L" = ").number(value);
-        closeLine().newLine();
+        colorsMemberName(name).write(L" = ").floatLiteral(value);
+        endStatement().newLine();
     }
 
     void CppCodeGenerator::paletteMembers()
@@ -336,7 +338,7 @@ namespace Themes_App
         const std::wstring_view harmonyName = enumName(colors.harmonyKind);
         colorsMemberName(L"harmonyKind").write(L" = ");
         enumValue(L"ColorHarmonyKind", harmonyName);
-        closeLine().newLine();
+        endStatement().newLine();
         paletteHuesMember();
     }
 
@@ -346,14 +348,14 @@ namespace Themes_App
         colorsMemberName(L"paletteHues").write(L" = {").newLine();
         for (std::size_t i = 0ull; i != colors.paletteHues.size(); ++i)
         {
-            indent(1ull).number(colors.paletteHues[i]);
+            indent(1ull).floatLiteral(colors.paletteHues[i]);
             if (i + 1ull != colors.paletteHues.size())
             {
                 write(L",");
             }
             newLine();
         }
-        write(L"}").closeLine().newLine();
+        write(L"}").endStatement().newLine();
     }
 
     CppCodeGenerator& CppCodeGenerator::ruleSelector(const RuleSelector& selector)
@@ -386,14 +388,14 @@ namespace Themes_App
         const std::wstring_view typeName, const FloatPoint& value)
     {
         write(L".").write(designator).write(L" = ").write(typeName).write(L"{ ");
-        number(value.x).write(L", ").number(value.y);
+        floatLiteral(value.x).write(L", ").floatLiteral(value.y);
         return write(L" }");
     }
 
     CppCodeGenerator& CppCodeGenerator::statedSize(const std::wstring_view designator,
         const float value)
     {
-        return write(L".").write(designator).write(L" = ").number(value);
+        return write(L".").write(designator).write(L" = ").floatLiteral(value);
     }
 
     // The designators stand in StatedMetrics declaration order, which is what a designated
@@ -499,47 +501,47 @@ namespace Themes_App
         write(L"ControlStyle{").newLine();
         --fieldsLeft;
         indent(level + 1ull).write(L".name = ").write(wideLiteral(style.name));
-        fieldEnd(fieldsLeft);
+        endInitializerField(fieldsLeft);
         if (hasBaseStyle)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".baseStyle = ").write(wideLiteral(style.baseStyle));
-            fieldEnd(fieldsLeft);
+            endInitializerField(fieldsLeft);
         }
         if (hasBackgroundStyle)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".backgroundStyle = ")
                 .write(wideLiteral(style.backgroundStyle));
-            fieldEnd(fieldsLeft);
+            endInitializerField(fieldsLeft);
         }
         if (hasSeedPigment)
         {
             --fieldsLeft;
             const std::wstring_view pigmentName = enumName(k_pigmentKeys, *style.seedPigment);
             indent(level + 1ull).write(L".seedPigment = ").enumValue(L"Pigment", pigmentName);
-            fieldEnd(fieldsLeft);
+            endInitializerField(fieldsLeft);
         }
         if (hasRules)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".rules = ");
             colorRules(style.rules, level + 1ull, ruleMarkerColumn(level + 2ull));
-            fieldEnd(fieldsLeft);
+            endInitializerField(fieldsLeft);
         }
         if (hasRuleExclusions)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".ruleExclusions = ");
             ruleSelectors(style.ruleExclusions, level + 1ull);
-            fieldEnd(fieldsLeft);
+            endInitializerField(fieldsLeft);
         }
         if (hasMetrics)
         {
             --fieldsLeft;
             indent(level + 1ull).write(L".metrics = ");
             statedMetrics(style.metrics, level + 1ull);
-            fieldEnd(fieldsLeft);
+            endInitializerField(fieldsLeft);
         }
         return indent(level).write(L"}");
     }
@@ -549,7 +551,7 @@ namespace Themes_App
         const ControlStyleList& list = m_theme.styles.list;
         if (list.empty())
         {
-            write(L"theme.styles.list = {}").closeLine();
+            write(L"theme.styles.list = {}").endStatement();
             return;
         }
         write(L"theme.styles.list = {").newLine();
@@ -560,10 +562,10 @@ namespace Themes_App
                 write(L",");
             newLine();
         }
-        write(L"}").closeLine();
+        write(L"}").endStatement();
     }
 
-    void CppCodeGenerator::build()
+    void CppCodeGenerator::writeThemeAssignments()
     {
         write(L"theme.properties.requiredElements = {");
         for (const std::wstring& name : m_theme.properties.requiredElements)
@@ -574,7 +576,7 @@ namespace Themes_App
         {
             newLine();
         }
-        write(L"}").closeLine();
+        write(L"}").endStatement();
         paletteMembers();
         floatMember(L"darkModeFloor", m_theme.colors.darkModeFloor);
         colorMember(L"accent", m_theme.colors.accent);
@@ -582,15 +584,16 @@ namespace Themes_App
         themeStyles();
         constexpr std::wstring_view indent{ L"        " };
         std::wstring indented;
-        forEachLine(std::wstring_view{ m_text }, [&](const std::wstring_view line, std::wstring_view) {
-            if (!line.empty())
-            {
-                indented.append(indent);
-                indented.append(line);
-            }
-            indented.push_back(L'\n');
-        }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
-        m_text = std::move(indented);
+        forEachLine(std::wstring_view{ m_code },
+            [&](const std::wstring_view line, std::wstring_view) {
+                if (!line.empty())
+                {
+                    indented.append(indent);
+                    indented.append(line);
+                }
+                indented.push_back(L'\n');
+            }, FinalEmptyLine::Keep, LineBreaks::LfOnly);
+        m_code = std::move(indented);
     }
 
 }

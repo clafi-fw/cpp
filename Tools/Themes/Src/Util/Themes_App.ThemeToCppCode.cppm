@@ -40,17 +40,17 @@ namespace Themes_App
     public:
         explicit CppCodeGenerator(const AppTheme&);
     public:
-        [[nodiscard]] std::wstring text() && { return std::move(m_text); }
+        [[nodiscard]] std::wstring takeCode() && { return std::move(m_code); }
     private:
-        // build helpers
+        // C++ formatting
         CppCodeGenerator& write(std::wstring_view);
         CppCodeGenerator& newLine();
         CppCodeGenerator& indent(std::size_t level);
         // Spaces up to a column, or one space when the line already reaches past it.
-        CppCodeGenerator& padTo(std::size_t column);
+        CppCodeGenerator& padToColumn(std::size_t column);
         CppCodeGenerator& enumValue(std::wstring_view enumName, std::wstring_view value);
-        CppCodeGenerator& number(float);
-        CppCodeGenerator& closeLine();
+        CppCodeGenerator& floatLiteral(float);
+        CppCodeGenerator& endStatement();
         //
         // ColorTheme specific helpers
         CppCodeGenerator& colorRuleOp(ColorRuleOp);
@@ -67,7 +67,7 @@ namespace Themes_App
         // One designator of a set of inputs, the inputs named in RuleInput order.
         CppCodeGenerator& ruleInputs(std::wstring_view designator, const RuleInputs&);
         // Ends a designator's line, with a comma while more follow.
-        CppCodeGenerator& fieldEnd(std::size_t fieldsLeft);
+        CppCodeGenerator& endInitializerField(std::size_t fieldsLeft);
         // The braces of one rule, stating only what differs from a plain ColorRule{}.
         CppCodeGenerator& colorRule(const ColorRule&, std::size_t level, std::size_t markerColumn);
         CppCodeGenerator& colorRules(const ColorRules&, std::size_t level,
@@ -91,7 +91,7 @@ namespace Themes_App
         void paletteMembers();
         void paletteHuesMember();
         void themeStyles();
-        void build();
+        void writeThemeAssignments();
     private:
         // The column a channel marker starts at. The block is shown in a monospaced style, so
         // one column puts every marker of a rule under the one above it.
@@ -107,8 +107,8 @@ namespace Themes_App
         static constexpr std::wstring_view k_spaces{
             L"                                                                " };
         const AppTheme& m_theme;
-        std::wstring m_text{};
-        std::size_t m_column{ 0ull };
+        std::wstring m_code{};
+        std::size_t m_outputColumn{ 0ull };
     };
 
 }
