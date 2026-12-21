@@ -32,11 +32,11 @@ namespace
     using namespace ClaFi::Tools::WhatsClip;
 
     // Each clipboard offer can use different code pages for ANSI and OEM text.
-    UINT s_ansiCodePage{ CP_ACP };
-    UINT s_oemCodePage{ CP_OEMCP };
+    UINT s_clipboardAnsiCodePage{ CP_ACP };
+    UINT s_clipboardOemCodePage{ CP_OEMCP };
 
     // The block a single-byte code page reads the bytes it leaves unassigned into.
-    [[nodiscard]] bool isPrivateUse(const wchar_t value)
+    [[nodiscard]] bool isPrivateUseCodeUnit(const wchar_t value)
     {
         return inRange(value, L'\xE000', L'\xF8FF');
     }
@@ -47,7 +47,8 @@ namespace
     // **A byte a single-byte code page leaves unassigned reads as the replacement character**, as
     // the Encodings contract has it. Windows reads one as a private-use character - 0xFF in 1253 is
     // U+F8FB, by Microsoft's own table - which no font draws.
-    void readSingleByte(DecodedText& decoded, const UINT codePage, const std::string_view bytes)
+    void decodeSingleByteText(DecodedText& decoded, const UINT codePage,
+        const std::string_view bytes)
     {
         const int size = static_cast<int>(bytes.size());
         std::wstring units(bytes.size(), L'\0');
@@ -56,7 +57,7 @@ namespace
         for (int index = 0; index < length; ++index)
         {
             const wchar_t unit = units[static_cast<std::size_t>(index)];
-            decoded.appendCodeUnit(isPrivateUse(unit) ? L'\uFFFD' : unit,
+            decoded.appendCodeUnit(isPrivateUseCodeUnit(unit) ? L'\uFFFD' : unit,
                 static_cast<std::size_t>(index));
         }
     }
@@ -64,7 +65,8 @@ namespace
     // **A character at a time**: a lead byte and the byte after it are one character, any other
     // byte is one of its own, and the code page's own table says which bytes lead. Read whole, the
     // bytes would leave no trace of which of them each character came from.
-    void readDoubleByte(DecodedText& decoded, const UINT codePage, const std::string_view bytes)
+    void decodeDoubleByteText(DecodedText& decoded, const UINT codePage,
+        const std::string_view bytes)
     {
         std::size_t index = 0;
         while (index != bytes.size())
@@ -91,7 +93,7 @@ namespace
     //
     // **The system's own code page can be UTF-8**, a Windows setting, and is read as such. Every
     // other code page a locale names is single-byte or double-byte.
-    [[nodiscard]] DecodedText fromCodePage(const UINT codePage, const std::string_view bytes)
+    [[nodiscard]] DecodedText decodeWithCodePage(const UINT codePage, const std::string_view bytes)
     {
         DecodedText result{};
         CPINFOEXW info{};
@@ -106,9 +108,9 @@ namespace
 
         result.reserve(bytes.size());
         if (info.MaxCharSize == 1)
-            readSingleByte(result, info.CodePage, bytes);
+            decodeSingleByteText(result, info.CodePage, bytes);
         else
-            readDoubleByte(result, info.CodePage, bytes);
+            decodeDoubleByteText(result, info.CodePage, bytes);
 
         result.appendFinalByteOffset(bytes.size());
         return result;
@@ -117,20 +119,20 @@ namespace
     // One fixed code page's reading, a function of its own so the entry that names it carries no
     // state - it is picked by hand for a format known to hold text in that code page.
     template<UINT CodePage>
-    [[nodiscard]] DecodedText fromFixedCodePage(const std::string_view bytes)
+    [[nodiscard]] DecodedText decodeWithFixedCodePage(const std::string_view bytes)
     {
-        return fromCodePage(CodePage, bytes);
+        return decodeWithCodePage(CodePage, bytes);
     }
 
     // The clipboard's ANSI and OEM readings, in the code page CF_LOCALE named.
-    [[nodiscard]] DecodedText fromAnsi(const std::string_view bytes)
+    [[nodiscard]] DecodedText decodeClipboardAnsi(const std::string_view bytes)
     {
-        return fromCodePage(s_ansiCodePage, bytes);
+        return decodeWithCodePage(s_clipboardAnsiCodePage, bytes);
     }
 
-    [[nodiscard]] DecodedText fromOem(const std::string_view bytes)
+    [[nodiscard]] DecodedText decodeClipboardOem(const std::string_view bytes)
     {
-        return fromCodePage(s_oemCodePage, bytes);
+        return decodeWithCodePage(s_clipboardOemCodePage, bytes);
     }
 
     // CF_TEXT is ANSI text and CF_OEMTEXT is OEM text by their platform definition, so their
@@ -147,7 +149,7 @@ namespace
 
     // The code page a locale names for one kind of text, or the fallback where it names none - a
     // Unicode-only locale answers zero.
-    [[nodiscard]] UINT codePageOf(const LCID locale, const LCTYPE kind, const UINT fallback)
+    [[nodiscard]] UINT localeCodePage(const LCID locale, const LCTYPE kind, const UINT fallback)
     {
         wchar_t digits[8]{};
         const int written = ::GetLocaleInfoW(locale, kind, digits,
@@ -162,8 +164,8 @@ namespace
     // An absent or incomplete CF_LOCALE leaves both code pages at their system defaults.
     void resolveClipboardCodePages(Transfer::Offer& offer)
     {
-        s_ansiCodePage = CP_ACP;
-        s_oemCodePage = CP_OEMCP;
+        s_clipboardAnsiCodePage = CP_ACP;
+        s_clipboardOemCodePage = CP_OEMCP;
 
         const Transfer::FormatList formats = offer.advertisedFormats();
         const Transfer::Format* format = Transfer::findFormat(formats, L"CF_LOCALE");
@@ -176,8 +178,8 @@ namespace
 
         LCID locale{ 0 };
         std::memcpy(&locale, bytes.data(), sizeof(locale));
-        s_ansiCodePage = codePageOf(locale, LOCALE_IDEFAULTANSICODEPAGE, CP_ACP);
-        s_oemCodePage = codePageOf(locale, LOCALE_IDEFAULTCODEPAGE, CP_OEMCP);
+        s_clipboardAnsiCodePage = localeCodePage(locale, LOCALE_IDEFAULTANSICODEPAGE, CP_ACP);
+        s_clipboardOemCodePage = localeCodePage(locale, LOCALE_IDEFAULTCODEPAGE, CP_OEMCP);
     }
 
     // Check CF_TEXT and CF_OEMTEXT before UTF-8 so their locale selects the code page.
@@ -186,23 +188,23 @@ namespace
     {
         return {
             { L"UTF-16 LE", &Decode::utf16Le, &MatchesEncoding::utf16Le },
-            { L"ANSI", &fromAnsi, &matchesAnsiFormat },
-            { L"OEM", &fromOem, &matchesOemFormat },
+            { L"ANSI", &decodeClipboardAnsi, &matchesAnsiFormat },
+            { L"OEM", &decodeClipboardOem, &matchesOemFormat },
             { L"UTF-8", &Decode::utf8, &MatchesEncoding::utf8 },
-            { L"1252 Western", &fromFixedCodePage<1252>, nullptr },
-            { L"1250 Central", &fromFixedCodePage<1250>, nullptr },
-            { L"1251 Cyrillic", &fromFixedCodePage<1251>, nullptr },
-            { L"1253 Greek", &fromFixedCodePage<1253>, nullptr },
-            { L"1254 Turkish", &fromFixedCodePage<1254>, nullptr },
-            { L"1255 Hebrew", &fromFixedCodePage<1255>, nullptr },
-            { L"1256 Arabic", &fromFixedCodePage<1256>, nullptr },
-            { L"Shift-JIS", &fromFixedCodePage<932>, nullptr },
-            { L"GBK", &fromFixedCodePage<936>, nullptr },
-            { L"EUC-KR", &fromFixedCodePage<949>, nullptr },
-            { L"Big5", &fromFixedCodePage<950>, nullptr },
-            { L"OEM 866", &fromFixedCodePage<866>, nullptr },
-            { L"OEM 850", &fromFixedCodePage<850>, nullptr },
-            { L"OEM 437", &fromFixedCodePage<437>, nullptr },
+            { L"1252 Western", &decodeWithFixedCodePage<1252>, nullptr },
+            { L"1250 Central", &decodeWithFixedCodePage<1250>, nullptr },
+            { L"1251 Cyrillic", &decodeWithFixedCodePage<1251>, nullptr },
+            { L"1253 Greek", &decodeWithFixedCodePage<1253>, nullptr },
+            { L"1254 Turkish", &decodeWithFixedCodePage<1254>, nullptr },
+            { L"1255 Hebrew", &decodeWithFixedCodePage<1255>, nullptr },
+            { L"1256 Arabic", &decodeWithFixedCodePage<1256>, nullptr },
+            { L"Shift-JIS", &decodeWithFixedCodePage<932>, nullptr },
+            { L"GBK", &decodeWithFixedCodePage<936>, nullptr },
+            { L"EUC-KR", &decodeWithFixedCodePage<949>, nullptr },
+            { L"Big5", &decodeWithFixedCodePage<950>, nullptr },
+            { L"OEM 866", &decodeWithFixedCodePage<866>, nullptr },
+            { L"OEM 850", &decodeWithFixedCodePage<850>, nullptr },
+            { L"OEM 437", &decodeWithFixedCodePage<437>, nullptr },
             { L"Latin-1", &Decode::latin1, &MatchesEncoding::anyBytes },
         };
     }

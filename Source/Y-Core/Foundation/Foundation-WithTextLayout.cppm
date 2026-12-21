@@ -103,7 +103,7 @@ namespace ClaFi
         [[nodiscard]] virtual float lineBreakWidth() const;
         void setBalancedWrapStart(std::size_t);
         // Tells the layout the control's text at its present revision - the whole of it.
-        virtual void takeText() const;
+        virtual void syncLayoutText() const;
         void mouseMove(MouseMoveEvent&) override;
         void hoverLeave() override;
         void click(ClickEvent&) override;
@@ -129,41 +129,41 @@ namespace ClaFi
         // measured again whenever the align pass grants it a box, and a box granted the same one
         // twice is owed the same answer rather than a second shaping - so the question is what is
         // compared, and nothing here is read from the layout.
-        struct Measurement
+        struct TextMeasureKey
         {
-            TextStamp text{};
+            TextStamp textStamp{};
             ScaledSize maxDimensions{ 0.0f, 0.0f };
             ScaleFactor scaleFactor{ 0.0f };
             float breakWidth{ 0.0f };
-            bool wrap{ false };
+            bool wordWrap{ false };
             std::optional<std::size_t> balancedWrapStart{};
             CellFallback cellFallback{ CellFallback::Native };
             bool editable{ false };
             std::uint64_t layoutGeneration{ 0 };
             std::size_t paragraphVisibilityRevision{ 0 };
-            bool operator==(const Measurement&) const = default;
+            bool operator==(const TextMeasureKey&) const = default;
         };
         struct PointedLink
         {
             TextRange range{};
             std::wstring target{};
-            std::size_t pos{ 0 };
+            std::size_t textPosition{ 0 };
         };
     private:
         // The text the layout draws: the control's own, or the answer a gather composed around it.
-        [[nodiscard]] const ControlText& layoutSource() const;
+        [[nodiscard]] const ControlText& layoutTextSource() const;
         // What a gather answered: the control's own text, or a composed one kept beside it.
-        void takeAnswer(const Text& answer);
-        void hoverLink(TextRange);
-        void pointAtLink(const std::optional<LinkHit>&);
-        [[nodiscard]] FloatRect pointedLinkLine() const;
+        void selectLayoutTextSource(const Text& answer);
+        void setHoveredLinkRange(TextRange);
+        void updateLinkUnderPointer(const std::optional<LinkHit>&);
+        [[nodiscard]] FloatRect pointedLinkBoundsInForm() const;
     private:
-        mutable TextStamp m_layoutStamp{}; // the revision of the source the layout holds
+        mutable TextStamp m_layoutTextStamp{}; // the revision of the source the layout holds
         // An answer composed around the control's text - a parent's or a handler's words - kept
         // apart from the text, which stays whatever its owner wrote. See Control-Foundation
-        ControlText m_composedAnswer{};
-        bool m_answerComposed{ false }; // whether the layout draws m_composedAnswer
-        Measurement m_measurement{};
+        ControlText m_composedText{};
+        bool m_usesComposedText{ false }; // whether the layout draws m_composedText
+        TextMeasureKey m_lastMeasureKey{};
         ScaledSize m_measuredTextSize{};
         TextFormat m_measuredFormat{}; // what the last measurement was laid out over
         // The engine generation the layout was built at. invalidateLayouts drops the cache and
@@ -224,13 +224,13 @@ namespace ClaFi
         ScaledSize maxDimensions, const Text& answer)
     {
         // Ahead of the stamp, which is the source's once the answer is taken.
-        takeAnswer(answer);
-        const Measurement measurement{
-            .text = layoutSource().stamp(),
+        selectLayoutTextSource(answer);
+        const TextMeasureKey measurement{
+            .textStamp = layoutTextSource().stamp(),
             .maxDimensions = maxDimensions,
             .scaleFactor = event.scaleFactor(),
             .breakWidth = this->lineBreakWidth(),
-            .wrap = this->wordWrap(),
+            .wordWrap = this->wordWrap(),
             .balancedWrapStart = m_balancedWrapStart,
             .cellFallback = m_cellFallback,
             .editable = this->editProps() != nullptr,
@@ -238,7 +238,7 @@ namespace ClaFi
             .paragraphVisibilityRevision = m_layout.paragraphVisibilityRevision(),
         };
         const TextFormat* format = this->textFormat();
-        if (measurement == m_measurement && m_measuredFormat.matches(format))
+        if (measurement == m_lastMeasureKey && m_measuredFormat.matches(format))
             return m_measuredTextSize;
 
         // Only the size reaches the layout, so the rect is built at the origin - see syncedLayout,
@@ -247,7 +247,7 @@ namespace ClaFi
             event.formContext(),
             FloatRect::FromSize(maxDimensions)
         ).calculatedDimensions();
-        m_measurement = measurement;
+        m_lastMeasureKey = measurement;
         if (!m_measuredFormat.matches(format))
             m_measuredFormat = format ? *format : TextFormat{};
         return m_measuredTextSize;
@@ -260,14 +260,14 @@ namespace ClaFi
         // The stamp says whether the source was written since the layout took it, without reading
         // it. Compared rather than taken every time: setText invalidates, so a control measured
         // four times in one pass would rebuild four times.
-        const TextStamp stamp = layoutSource().stamp();
-        if (stamp != m_layoutStamp)
+        const TextStamp stamp = layoutTextSource().stamp();
+        if (stamp != m_layoutTextStamp)
         {
-            if (m_answerComposed)
-                m_layout.setText(m_composedAnswer);
+            if (m_usesComposedText)
+                m_layout.setText(m_composedText);
             else
-                takeText();
-            m_layoutStamp = stamp;
+                syncLayoutText();
+            m_layoutTextStamp = stamp;
         }
         if (m_layoutGeneration != Control::textEngine().layoutGeneration())
         {
@@ -295,7 +295,7 @@ namespace ClaFi
     TextLayout& WithTextLayout<HostClass>::syncedLayout(const FormContext& formContext,
         const FloatRect& textBounds, const Text& answer)
     {
-        takeAnswer(answer);
+        selectLayoutTextSource(answer);
         return syncedLayout(formContext, textBounds);
     }
 
@@ -311,7 +311,7 @@ namespace ClaFi
     auto WithTextLayout<HostClass>::positionedLayout(const FormContext& context,
         const FloatRect& bounds, const Text& answer) -> PositionedLayout
     {
-        takeAnswer(answer);
+        selectLayoutTextSource(answer);
         return positionedLayout(context, bounds);
     }
 
@@ -328,7 +328,7 @@ namespace ClaFi
     }
 
     template <IsRichControl HostClass>
-    void WithTextLayout<HostClass>::takeText() const
+    void WithTextLayout<HostClass>::syncLayoutText() const
     {
         m_layout.setText(this->text());
     }
@@ -338,8 +338,9 @@ namespace ClaFi
     {
         HostClass::mouseMove(event);
         const std::optional<LinkHit> hit = linkAt(event.posOnForm);
-        pointAtLink(hit);
-        hoverLink(hit && followsLinks(Platform::keyModifiers()) ? hit->link.range : TextRange{});
+        updateLinkUnderPointer(hit);
+        setHoveredLinkRange(hit && followsLinks(Platform::keyModifiers())
+            ? hit->link.range : TextRange{});
     }
 
     template <IsRichControl HostClass>
@@ -374,7 +375,7 @@ namespace ClaFi
         }
 
         GetLinkTooltipEvent linkEvent{ *this, m_pointedLink.target, m_pointedLink.range, event,
-            pointedLinkLine() };
+            pointedLinkBoundsInForm() };
         this->emitEvent(linkEvent);
         if (event.text.empty())
         {
@@ -474,33 +475,33 @@ namespace ClaFi
     void WithTextLayout<HostClass>::clearLinkHover()
     {
         m_pointedLink = {};
-        hoverLink({});
+        setHoveredLinkRange({});
     }
 
     template <IsRichControl HostClass>
-    const ControlText& WithTextLayout<HostClass>::layoutSource() const
+    const ControlText& WithTextLayout<HostClass>::layoutTextSource() const
     {
-        return m_answerComposed ? m_composedAnswer : this->text();
+        return m_usesComposedText ? m_composedText : this->text();
     }
 
     // Compared first: a composed answer has no stamp of its own, and one saying what the kept copy
     // already says would move its stamp on for nothing.
     template <IsRichControl HostClass>
-    void WithTextLayout<HostClass>::takeAnswer(const Text& answer)
+    void WithTextLayout<HostClass>::selectLayoutTextSource(const Text& answer)
     {
         const Text& own = this->text();
         if (&answer == &own)
         {
-            m_answerComposed = false;
+            m_usesComposedText = false;
             return;
         }
-        if (!m_answerComposed || m_composedAnswer != answer)
-            m_composedAnswer = answer;
-        m_answerComposed = true;
+        if (!m_usesComposedText || m_composedText != answer)
+            m_composedText = answer;
+        m_usesComposedText = true;
     }
 
     template <IsRichControl HostClass>
-    void WithTextLayout<HostClass>::hoverLink(const TextRange link)
+    void WithTextLayout<HostClass>::setHoveredLinkRange(const TextRange link)
     {
         if (link == m_layout.hoveredLink())
             return;
@@ -509,11 +510,11 @@ namespace ClaFi
     }
 
     template <IsRichControl HostClass>
-    void WithTextLayout<HostClass>::pointAtLink(const std::optional<LinkHit>& hit)
+    void WithTextLayout<HostClass>::updateLinkUnderPointer(const std::optional<LinkHit>& hit)
     {
         const TextRange range = hit ? hit->link.range : TextRange{};
         if (hit)
-            m_pointedLink.pos = hit->pos;
+            m_pointedLink.textPosition = hit->pos;
         const std::wstring_view target = hit ? hit->link.value : std::wstring_view{};
         if (range == m_pointedLink.range && target == m_pointedLink.target)
             return;
@@ -524,12 +525,12 @@ namespace ClaFi
     }
 
     template <IsRichControl HostClass>
-    FloatRect WithTextLayout<HostClass>::pointedLinkLine() const
+    FloatRect WithTextLayout<HostClass>::pointedLinkBoundsInForm() const
     {
         const FormContext& context = this->formContext();
         const FloatRect bounds = this->textBounds(context, this->boundsInForm());
         const auto [layout, origin] = positionedLayout(context, bounds);
-        const auto glyph = layout.rangeRects({ m_pointedLink.pos, 1 });
+        const auto glyph = layout.rangeRects({ m_pointedLink.textPosition, 1 });
         if (glyph.empty())
         {
             return {};

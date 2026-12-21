@@ -206,7 +206,7 @@ namespace ClaFi::Controls
         // What the layout is told when the box's text has moved. An edit reaches a paragraph or
         // two, and the rest of the document keeps the shaping it has - which is what the base's
         // answer, stating the whole text, cannot do.
-        void takeText() const override;
+        void syncLayoutText() const override;
         // Called after layout receives the text. A null edit means a full update.
         virtual void layoutTextChanged(const Text&, const TextEdit*) const {}
         void focusChanged() override;
@@ -565,7 +565,7 @@ namespace ClaFi::Controls
     // stood, and a text rewritten whole since, such as by an undo handled before the paint the key
     // asked for, is another text. The lengths agreeing is what says the two are one story; where
     // they do not, the whole text is stated and nothing is assumed.
-    void TextBox::takeText() const
+    void TextBox::syncLayoutText() const
     {
         const Text& text = this->text();
         bool incremental = false;

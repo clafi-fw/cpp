@@ -465,7 +465,7 @@ the mistake: RichControl::adjustText names the text as the first contribution of
 whatever a gather had added - a handler's words, an end icon - was named back in and added again,
 one copy per gather, shaped whole each time. The FPS page's footer grew that way for as long as the
 page was up, and the frame rate it reported fell as 1/t with the pointer still. The mixin now keeps
-`m_composedAnswer`, a ControlText of its own, and points the layout at it while the gather composed
+`m_composedText`, a ControlText of its own, and points the layout at it while the gather composed
 something; a stamp carries its object's id, so the two sources are told apart with no flag read at
 sync. The words stay the owner's, which is also what let the Action write a presenter's words into
 its text instead of answering every gather with a handler, and what readmits an EndIcon on a host.

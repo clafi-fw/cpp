@@ -1270,7 +1270,7 @@ position from being read off one build and drawn on another:</p>
 <pre><code><span class="tp">TextLayout</span>&amp; <span class="fn">syncedLayout</span>(<span class="kw">const</span> <span class="tp">FormContext</span>&amp;, <span class="kw">const</span> <span class="tp">FloatRect</span>&amp; textBounds) <span class="kw">const</span>;
 <span class="tp">TextLayout</span>&amp; <span class="fn">syncedLayout</span>(<span class="kw">const</span> <span class="tp">FormContext</span>&amp;, <span class="kw">const</span> <span class="tp">FloatRect</span>&amp; textBounds, <span class="kw">const</span> <span class="tp">Text</span>&amp; answer);
 
-<span class="kw">virtual</span> <span class="kw">void</span> <span class="fn">takeText</span>() <span class="kw">const</span>;</code></pre>
+<span class="kw">virtual</span> <span class="kw">void</span> <span class="fn">syncLayoutText</span>() <span class="kw">const</span>;</code></pre>
 
 <p><code>syncedLayout(context, textBounds)</code> uses the layout's current text source.
 When painting with a gathered answer, pass it as the third argument. The layout checks
@@ -1290,9 +1290,10 @@ the two differ.</p>
 so an unchanged format invalidates nothing, and a measurement from an earlier call is returned again
 only while the format matches the one it was made with.</p>
 
-<p><code>takeText</code> states the <em>whole</em> of a text that the layout has not been told
-about; this is the call for a text rewritten from nothing. A host that tracks what changed
-overrides it and reports the change instead - see <a href="#editing">Editing a layout in place</a>.</p>
+<p><code>syncLayoutText()</code> updates the layout when the control's text changes.
+The default implementation supplies the entire text. <code>TextBox</code> applies a pending
+edit when it can and falls back to the full text otherwise.
+See <a href="#editing">Editing a layout in place</a>.</p>
 
 <h4 id="own-layout-positions">Positions on a held layout</h4>
 
