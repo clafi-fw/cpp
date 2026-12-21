@@ -611,10 +611,18 @@ the third argument to distinguish a word prefix from other substrings.</p>
 
 <p>Use <code>SearchResult</code> from <code>ClaFi.Core.Foundation</code> to navigate
 matches in a container. Keep the searcher alive while the result uses it.
-<code>stepFromControl(control)</code> starts at the selection in the control's first
+<code>matchCount()</code> returns the total. <code>currentMatchIndex()</code> returns
+the zero-based index in reading order, or an empty optional if there is no current match.</p>
+
+<p><code>moveToMatch(target)</code> wraps at either end and returns false if there are no matches.
+<code>moveToMatchFrom(control)</code> starts at the selection in the control's first
 searchable text or at the start of that text. <code>currentMatchControl()</code>
 returns the control containing the current match, or null.
-<code>currentRangeIn(control, part)</code> returns an empty range for other texts.</p>
+<code>currentMatchRangeIn(control, part)</code> returns an empty range for other texts.</p>
+
+<p>If text changes without a layout request, call <code>invalidateFound()</code> on the
+control. It calls <code>invalidateMatches()</code> on the nearest result, which refreshes
+the matches on the next access.</p>
 
 <p>When a match becomes current, the search calls <code>Control::showSearchMatch(part, range)</code>.
 A text box selects the range and a grid row selects the cell. When the search moves to another
@@ -650,7 +658,7 @@ control to focus for this request, or handle focus in the host. The host always 
 <p>To apply a phrase directly, call
 <code>applyPhraseSearch(searcher, query, repaintScope, active)</code>. A changed phrase
 invalidates the supplied control. Include every page that displays the highlights.
-Each search calls <code>step(FindTarget::AtOrAfterSelection)</code> on the active result,
+Each search calls <code>moveToMatch(FindTarget::AtOrAfterSelection)</code> on the active result,
 even when the phrase stays the same. This selects the first match starting at or after
 the selection start and wraps to the first match if needed.</p>
 

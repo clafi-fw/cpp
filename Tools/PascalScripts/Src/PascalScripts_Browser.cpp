@@ -211,7 +211,7 @@ namespace PascalScripts_App
             [this]() {
                 ScriptPage* script = currentDocumentPage();
                 const ScriptSearchPage* page = currentSearchResultsPage();
-                return script ? script->scriptMatches().count() != 0
+                return script ? script->scriptMatches().matchCount() != 0
                     : page && page->query() == m_searchBox.searchText()
                         && page->completedMatchCount() != 0;
             },
@@ -252,7 +252,7 @@ namespace PascalScripts_App
     {
         if (auto* script = currentDocumentPage())
         {
-            script->scriptMatches().step(forward ? FindTarget::Next : FindTarget::Previous);
+            script->scriptMatches().moveToMatch(forward ? FindTarget::Next : FindTarget::Previous);
         }
         else if (auto* page = currentSearchResultsPage();
             page && page->query() == m_searchBox.searchText())

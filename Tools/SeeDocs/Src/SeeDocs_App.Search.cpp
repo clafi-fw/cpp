@@ -58,7 +58,7 @@ namespace SeeDocs_App
             std::wstring name;
         };
 
-        [[nodiscard]] std::optional<QueryParts> partsOf(const std::wstring_view query)
+        [[nodiscard]] std::optional<QueryParts> splitOwnerAndName(const std::wstring_view query)
         {
             std::size_t cut = query.rfind(k_scope);
             std::size_t width = k_scope.size();
@@ -77,7 +77,7 @@ namespace SeeDocs_App
         }
 
         // In the folder or one under it - a folder is not in itself; the empty folder holds all.
-        [[nodiscard]] bool standsIn(const NamedEntry& entry, const std::wstring_view folder)
+        [[nodiscard]] bool isInSearchFolder(const NamedEntry& entry, const std::wstring_view folder)
         {
             if (folder.empty())
                 return true;
@@ -87,7 +87,7 @@ namespace SeeDocs_App
             return standsUnder(path, folder);
         }
 
-        [[nodiscard]] std::wstring citeKey(const std::wstring_view note,
+        [[nodiscard]] std::wstring footnoteReferenceKey(const std::wstring_view note,
             const std::wstring_view anchor)
         {
             std::wstring result{ note };
@@ -126,7 +126,7 @@ namespace SeeDocs_App
             }
         }
 
-        [[nodiscard]] std::wstring readWords(const Runs& runs)
+        [[nodiscard]] std::wstring plainTextFromRuns(const Runs& runs)
         {
             std::wstring words;
             for (const Run& run : runs)
@@ -176,10 +176,10 @@ namespace SeeDocs_App
         }
 
         // A child heading starts its own search result.
-        [[nodiscard]] std::optional<Runs> wordsOf(const NoteSection& section,
+        [[nodiscard]] std::optional<Runs> matchingNoteExcerpt(const NoteSection& section,
             const Searcher& searcher)
         {
-            const bool headingHolds = firstMatch(readWords(noteRunsOf(section.heading)),
+            const bool headingMatches = firstMatch(plainTextFromRuns(noteRunsOf(section.heading)),
                 searcher).has_value();
             Runs first;
             for (const NoteBlock& block : noteBlocks(section.lines))
@@ -189,13 +189,13 @@ namespace SeeDocs_App
                 if (block.kind == NoteBlockKind::Blank)
                     continue;
                 const Runs runs = noteRunsOf(block);
-                const std::wstring words = readWords(runs);
+                const std::wstring words = plainTextFromRuns(runs);
                 if (const std::optional<TextRange> match = firstMatch(words, searcher))
                     return sentenceAt(runs, words, *match);
-                if (headingHolds && first.empty())
+                if (headingMatches && first.empty())
                     first = sentenceAt(runs, words, { 0, 0 });
             }
-            if (headingHolds)
+            if (headingMatches)
                 return first;
             return std::nullopt;
         }
@@ -373,11 +373,11 @@ namespace SeeDocs_App
             {
                 if (!entry.comment || named.contains(&entry))
                     continue;
-                if (!standsIn(entry, project.folder))
+                if (!isInSearchFolder(entry, project.folder))
                     continue;
                 const Lines lines = splitLines(entry.comment->text, LineBreaks::LfOnly);
                 if (!std::ranges::any_of(noteBlocks(lines), [&](const NoteBlock& block) {
-                    return firstMatch(readWords(noteRunsOf(block)), searcher).has_value();
+                    return firstMatch(plainTextFromRuns(noteRunsOf(block)), searcher).has_value();
                 }))
                 {
                     continue;
@@ -408,13 +408,13 @@ namespace SeeDocs_App
                 {
                     // A section stands where its declaration does, and one with none in the
                     // project alone.
-                    const NamedEntry* owner = project.index->ownerOf(note->stem, noteSection);
+                    const NamedEntry* owner = project.index->footnoteOwner(note->stem, noteSection);
                     const bool searched = owner
-                        ? standsIn(*owner, project.folder)
+                        ? isInSearchFolder(*owner, project.folder)
                         : project.folder.empty();
                     if (!searched)
                         continue;
-                    const std::optional<Runs> words = wordsOf(noteSection, searcher);
+                    const std::optional<Runs> words = matchingNoteExcerpt(noteSection, searcher);
                     if (!words.has_value())
                         continue;
                     Runs where = { muted(note->stem + std::wstring{ k_noteJoin }), Run{
@@ -494,14 +494,14 @@ namespace SeeDocs_App
         markDuplicateNames();
     }
 
-    NameHits SearchIndex::find(const std::wstring_view query, const std::size_t limit) const
+    NameHits SearchIndex::findNames(const std::wstring_view query, const std::size_t limit) const
     {
         const std::wstring_view typed = trimmed(query);
         Searcher whole;
         whole.setQuery(typed, SearchMode::Phrase);
         if (whole.empty())
             return {};
-        const std::optional<QueryParts> parts = partsOf(typed);
+        const std::optional<QueryParts> parts = splitOwnerAndName(typed);
         Searcher ownerPart;
         Searcher namePart;
         // **A member a type's page lists is the type's to find**: one of a base the first part
@@ -629,14 +629,14 @@ namespace SeeDocs_App
         return result;
     }
 
-    const NamedEntry* SearchIndex::ownerOf(const std::wstring_view note,
+    const NamedEntry* SearchIndex::footnoteOwner(const std::wstring_view note,
         const NoteSection& section) const
     {
         const SectionOwners::const_iterator named = m_ownersByHeading.find(section.heading);
         if (named != m_ownersByHeading.end())
             return &m_entries[named->second];
         const SectionOwners::const_iterator cited = m_ownersByReference.find(
-            citeKey(note, section.anchor));
+            footnoteReferenceKey(note, section.anchor));
         if (cited != m_ownersByReference.end())
             return &m_entries[cited->second];
         return nullptr;
@@ -823,12 +823,12 @@ namespace SeeDocs_App
 
     void SearchIndex::add(NamedEntry entry)
     {
-        addOwner(entry, m_entries.size());
+        indexFootnoteOwner(entry, m_entries.size());
         m_entries.push_back(std::move(entry));
     }
 
     // Event footnotes use the event type name even when the row displays its alias.
-    void SearchIndex::addOwner(const NamedEntry& entry, const std::size_t index)
+    void SearchIndex::indexFootnoteOwner(const NamedEntry& entry, const std::size_t index)
     {
         if (!entry.comment)
             return;
@@ -841,7 +841,7 @@ namespace SeeDocs_App
             const std::wstring anchor = reference->anchor.empty()
                 ? slug(citedName)
                 : reference->anchor;
-            m_ownersByReference.try_emplace(citeKey(reference->note, anchor), index);
+            m_ownersByReference.try_emplace(footnoteReferenceKey(reference->note, anchor), index);
         }
         const bool isMember = entry.type && entry.kind != NameKind::Type;
         const std::wstring heading = isMember
@@ -933,9 +933,9 @@ namespace SeeDocs_App
         for (std::size_t i = 0; i != count && !whole.empty(); ++i)
         {
             const SearchedProject& project = projects[i];
-            NameHits hits = project.index->find(typed);
+            NameHits hits = project.index->findNames(typed);
             std::erase_if(hits, [&project](const NameHit& hit) {
-                return !standsIn(*hit.entry, project.folder);
+                return !isInSearchFolder(*hit.entry, project.folder);
             });
             gatherNames(sections, project, i, hits, resolveLink);
             gatherHints(hints, project, i, hits, whole, resolveLink);
@@ -959,10 +959,10 @@ namespace SeeDocs_App
     }
 
     // **A word a part**: a query cut at :: reads as its two parts, as a query cut at a space does.
-    std::wstring searchedWords(const std::wstring_view query)
+    std::wstring highlightQuery(const std::wstring_view query)
     {
         const std::wstring_view typed = trimmed(query);
-        const std::optional<QueryParts> parts = partsOf(typed);
+        const std::optional<QueryParts> parts = splitOwnerAndName(typed);
         return parts.has_value() ? parts->owner + L' ' + parts->name : std::wstring{ typed };
     }
 }

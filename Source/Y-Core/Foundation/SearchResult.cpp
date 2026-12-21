@@ -34,7 +34,7 @@ namespace ClaFi
         :
         m_searcher{ &searcher },
         m_container{ &container },
-        m_containerGone{ container.onDestroy([this](DestroyEvent&) {
+        m_containerDestroyConnection{ container.onDestroy([this](DestroyEvent&) {
             m_container = nullptr;
         }) }
     {
@@ -58,15 +58,15 @@ namespace ClaFi
             m_container->invalidate();
     }
 
-    std::size_t SearchResult::count() const
+    std::size_t SearchResult::matchCount() const
     {
-        refresh();
+        refreshMatchCache();
         return m_matchCache.matchCount;
     }
 
-    std::optional<std::size_t> SearchResult::currentIndex() const
+    std::optional<std::size_t> SearchResult::currentMatchIndex() const
     {
-        refresh();
+        refreshMatchCache();
         if (!m_matchCache.current)
             return std::nullopt;
         std::size_t result = m_matchCache.current->matchIndex;
@@ -76,34 +76,34 @@ namespace ClaFi
     }
 
     // Painting asks about every text. Skip the refresh for texts outside the search position.
-    TextRange SearchResult::currentRangeIn(const Control& holder, const std::size_t part) const
+    TextRange SearchResult::currentMatchRangeIn(const Control& holder, const std::size_t part) const
     {
         const std::optional<SearchPosition>& position = m_matchCache.position;
         if (!position || position->holder != &holder || position->part != part)
             return {};
-        refresh();
+        refreshMatchCache();
         return m_matchCache.current ? m_matchCache.current->range : TextRange{};
     }
 
     Control* SearchResult::currentMatchControl() const
     {
-        refresh();
+        refreshMatchCache();
         return m_matchCache.current
             ? m_matchCache.texts[m_matchCache.current->textIndex].holder
             : nullptr;
     }
 
-    bool SearchResult::step(const FindTarget target)
+    bool SearchResult::moveToMatch(const FindTarget target)
     {
-        refresh();
+        refreshMatchCache();
         if (m_matchCache.matchCount == 0)
             return false;
-        return showMatch(targetMatch(target));
+        return showMatch(findTargetMatch(target));
     }
 
-    bool SearchResult::stepFromControl(const Control& from)
+    bool SearchResult::moveToMatchFrom(const Control& from)
     {
-        refresh();
+        refreshMatchCache();
         if (m_matchCache.matchCount == 0)
             return false;
         std::optional<SearchPosition> startPosition;
@@ -125,10 +125,10 @@ namespace ClaFi
         m_matchCache.position = startPosition;
         m_matchCache.positionOrder = positionOrder;
         m_matchCache.current.reset();
-        return showMatch(targetMatch(FindTarget::AtOrAfterSelection));
+        return showMatch(findTargetMatch(FindTarget::AtOrAfterSelection));
     }
 
-    void SearchResult::invalidate()
+    void SearchResult::invalidateMatches()
     {
         m_matchCache.stale = true;
     }
@@ -145,7 +145,7 @@ namespace ClaFi
 
     // Follow the selection in the same text. If that text disappears, use the first
     // selection in reading order.
-    void SearchResult::refresh() const
+    void SearchResult::refreshMatchCache() const
     {
         MatchCache& cache = m_matchCache;
         if (!cache.stale && cache.revision == m_searcher->revision())
@@ -237,7 +237,7 @@ namespace ClaFi
 
     // Locate the starting text in reading order, then choose a match within it. A text
     // without matches falls between two entries, with wrapping at either end of the list.
-    SearchResult::CurrentMatch SearchResult::targetMatch(const FindTarget target) const
+    SearchResult::CurrentMatch SearchResult::findTargetMatch(const FindTarget target) const
     {
         const MatchCache& cache = m_matchCache;
         const std::size_t lastTextIndex = cache.texts.size() - 1;
@@ -327,6 +327,6 @@ namespace ClaFi
         if (searcher.setQuery(query, SearchMode::Phrase))
             repaintScope.invalidate();
         if (active)
-            active->step(FindTarget::AtOrAfterSelection);
+            active->moveToMatch(FindTarget::AtOrAfterSelection);
     }
 }

@@ -365,7 +365,7 @@ namespace ClaFi
 
     TextRange PaintEvent::currentFoundIn(const Control& holder, const std::size_t part) const
     {
-        return m_searchResult ? m_searchResult->currentRangeIn(holder, part) : TextRange{};
+        return m_searchResult ? m_searchResult->currentMatchRangeIn(holder, part) : TextRange{};
     }
 
     float PaintEvent::disabledAmount() const

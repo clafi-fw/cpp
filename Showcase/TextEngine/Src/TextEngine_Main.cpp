@@ -125,65 +125,65 @@ namespace TextEngine_App
         // Takes the box's requests, the page control's switches and the keys under the root.
         void attach(Control& root, SearchBox&, PageControl& pages);
         // The box is where Ctrl+F takes a selection from and where Escape goes back to.
-        void addPage(Control& page, TextBox& box);
+        void addPage(Control& page, TextBox& textBox);
     private:
-        struct PageBox
+        struct PageSearchTarget
         {
             const Control* page{ nullptr };
-            TextBox* box{ nullptr };
-            SearchResult* found{ nullptr };
-            ScopedEventConnection caretMoved{};
+            TextBox* textBox{ nullptr };
+            SearchResult* matches{ nullptr };
+            ScopedEventConnection caretMoveConnection{};
         };
     private:
-        [[nodiscard]] const PageBox* shownPage() const;
+        [[nodiscard]] const PageSearchTarget* currentSearchTarget() const;
         void startSearch();
-        void requested(SearchRequest);
-        void step(FindTarget);
-        void writeResult();
+        void handleSearchRequest(SearchRequest);
+        void moveToMatch(FindTarget);
+        void updateMatchStatus();
     private:
         Searcher m_searcher{};
-        std::deque<SearchResult> m_found{};   // one per page, each staying where it was made
-        SearchBox* m_box{ nullptr };
+        std::deque<SearchResult> m_pageResults{};   // one per page, each staying where it was made
+        SearchBox* m_searchBox{ nullptr };
         PageControl* m_pages{ nullptr };
-        std::vector<PageBox> m_pageBoxes{};
-        ScopedEventConnection m_searchRequested{};
-        ScopedEventConnection m_pageChanged{};
+        std::vector<PageSearchTarget> m_searchTargets{};
+        ScopedEventConnection m_searchConnection{};
+        ScopedEventConnection m_pageChangeConnection{};
     };
 
     void MainForm::PageSearch::attach(Control& root, SearchBox& box, PageControl& pages)
     {
-        m_box = &box;
+        m_searchBox = &box;
         m_pages = &pages;
-        m_searchRequested = box.onSearch([this](SearchEvent& event) {
-            requested(event.request);
+        m_searchConnection = box.onSearch([this](SearchEvent& event) {
+            handleSearchRequest(event.request);
         });
         // Another page holds another text, so the count is read again.
-        m_pageChanged = pages.onCurrentItemChange(this, &PageSearch::writeResult);
+        m_pageChangeConnection = pages.onCurrentItemChange(this, &PageSearch::updateMatchStatus);
         box.bindFindActions(root,
             [this]() { startSearch(); },
             [this]() {
-                const PageBox* shown = shownPage();
-                return shown && shown->found->count() != 0;
+                const PageSearchTarget* shown = currentSearchTarget();
+                return shown && shown->matches->matchCount() != 0;
             },
-            [this](FindTarget target) { step(target); });
+            [this](FindTarget target) { moveToMatch(target); });
     }
 
     // The count follows the caret, wherever a step lands it or a click puts it.
-    void MainForm::PageSearch::addPage(Control& page, TextBox& box)
+    void MainForm::PageSearch::addPage(Control& page, TextBox& textBox)
     {
-        SearchResult& found = m_found.emplace_back(m_searcher, page);
-        m_pageBoxes.push_back({
+        SearchResult& matches = m_pageResults.emplace_back(m_searcher, page);
+        m_searchTargets.push_back({
             .page = &page,
-            .box = &box,
-            .found = &found,
-            .caretMoved = box.onCaretMove(this, &PageSearch::writeResult)
+            .textBox = &textBox,
+            .matches = &matches,
+            .caretMoveConnection = textBox.onCaretMove(this, &PageSearch::updateMatchStatus)
         });
     }
 
-    auto MainForm::PageSearch::shownPage() const -> const PageBox*
+    auto MainForm::PageSearch::currentSearchTarget() const -> const PageSearchTarget*
     {
         const Control* shown = m_pages ? m_pages->currentItem() : nullptr;
-        for (const PageBox& pageBox : m_pageBoxes)
+        for (const PageSearchTarget& pageBox : m_searchTargets)
         {
             if (pageBox.page == shown)
                 return &pageBox;
@@ -195,30 +195,30 @@ namespace TextEngine_App
     // selection is one line - a longer one is not a search.
     void MainForm::PageSearch::startSearch()
     {
-        const PageBox* shown = shownPage();
-        m_box->startSearchFromSelection(shown ? shown->box : nullptr);
+        const PageSearchTarget* shown = currentSearchTarget();
+        m_searchBox->startSearchFromSelection(shown ? shown->textBox : nullptr);
     }
 
-    void MainForm::PageSearch::requested(const SearchRequest request)
+    void MainForm::PageSearch::handleSearchRequest(const SearchRequest request)
     {
-        const PageBox* shown = shownPage();
-        m_box->handlePhraseSearch(request, m_searcher, *m_pages,
-            shown ? shown->found : nullptr, shown ? shown->box : nullptr);
-        writeResult();
+        const PageSearchTarget* shown = currentSearchTarget();
+        m_searchBox->handlePhraseSearch(request, m_searcher, *m_pages,
+            shown ? shown->matches : nullptr, shown ? shown->textBox : nullptr);
+        updateMatchStatus();
     }
 
-    void MainForm::PageSearch::step(const FindTarget target)
+    void MainForm::PageSearch::moveToMatch(const FindTarget target)
     {
-        if (const PageBox* shown = shownPage())
-            shown->found->step(target);
+        if (const PageSearchTarget* shown = currentSearchTarget())
+            shown->matches->moveToMatch(target);
     }
 
-    void MainForm::PageSearch::writeResult()
+    void MainForm::PageSearch::updateMatchStatus()
     {
-        if (!m_box)
+        if (!m_searchBox)
             return;
-        const PageBox* shown = shownPage();
-        m_box->setMatchStatus(shown ? shown->found : nullptr);
+        const PageSearchTarget* shown = currentSearchTarget();
+        m_searchBox->setMatchStatus(shown ? shown->matches : nullptr);
     }
 
     ApplicationProperties textEngineAppParams()

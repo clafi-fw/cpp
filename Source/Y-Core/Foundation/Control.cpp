@@ -950,7 +950,7 @@ namespace ClaFi
         {
             if (SearchResult* result = control->searchResult())
             {
-                result->invalidate();
+                result->invalidateMatches();
                 return;
             }
         }

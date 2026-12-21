@@ -2422,7 +2422,7 @@ namespace SeeDocs_App::Ui
             [this]() { m_searchBox.startSearch(); },
             [this]() {
                 const SurfacePage* page = surfacePage();
-                return page && page->view().pageMatches().count() != 0;
+                return page && page->view().pageMatches().matchCount() != 0;
             },
             [this](FindTarget target) { moveToMatch(target); });
     }
@@ -2455,7 +2455,7 @@ namespace SeeDocs_App::Ui
     // either case, but only open the list when the search box has focus.
     void SurfaceBrowser::applySearchQuery()
     {
-        const std::wstring query = searchedWords(m_searchBox.searchText());
+        const std::wstring query = highlightQuery(m_searchBox.searchText());
         if (m_searcher.setQuery(query, SearchMode::AnyWord))
         {
             if (BrowserPage* page = currentPage())
@@ -2483,7 +2483,7 @@ namespace SeeDocs_App::Ui
         if (!page)
             return;
         const bool fromPage = page->containsNested(Input::focusHolder());
-        page->view().pageMatches().step(target);
+        page->view().pageMatches().moveToMatch(target);
         if (fromPage)
             page->view().focusCurrentMatch();
         updateMatchStatus();
@@ -2510,7 +2510,7 @@ namespace SeeDocs_App::Ui
     {
         const std::optional<Url> opened = std::exchange(m_pendingSearchResultUrl, std::nullopt);
         if (opened == page.tab().url())
-            page.view().pageMatches().stepFromControl(opening);
+            page.view().pageMatches().moveToMatchFrom(opening);
         updateMatchStatus();
     }
 
@@ -2576,7 +2576,7 @@ namespace SeeDocs_App::Ui
         std::vector<Found> found;
         for (const ShownProject* project : projects)
         {
-            for (const NameHit& hit : project->index.find(typed, k_maxNameSuggestions))
+            for (const NameHit& hit : project->index.findNames(typed, k_maxNameSuggestions))
                 found.push_back({ .hit = hit, .project = project });
         }
         std::ranges::stable_sort(found, [](const Found& left, const Found& right) {

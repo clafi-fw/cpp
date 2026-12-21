@@ -177,7 +177,7 @@ namespace ClaFi::Controls
         [[nodiscard]] ScrollMetrics scrollMetrics() const override;
     protected:
         const EditProps* editProps() const override;
-        // Selects the match and brings it into view. See Control-Foundation#searchresult-step
+        // Selects and scrolls to the match. See Control-Foundation#searchresult-movetomatch
         void showSearchMatch(std::size_t part, TextRange) override;
         // Collapses the selection onto the caret, where it still stands on the match.
         void hideSearchMatch(std::size_t part, TextRange) override;

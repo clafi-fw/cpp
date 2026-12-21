@@ -85,7 +85,7 @@ namespace ClaFi::Controls
             case SearchRequest::NextMatch:
             case SearchRequest::PreviousMatch:
                 if (active)
-                    active->step(request == SearchRequest::NextMatch
+                    active->moveToMatch(request == SearchRequest::NextMatch
                         ? FindTarget::Next : FindTarget::Previous);
                 break;
             case SearchRequest::RestoreFocus:
@@ -168,7 +168,7 @@ namespace ClaFi::Controls
     void SearchBox::setMatchStatus(const SearchResult* result)
     {
         if (result)
-            setMatchStatus(result->currentIndex(), result->count());
+            setMatchStatus(result->currentMatchIndex(), result->matchCount());
         else
             setMatchStatus(std::nullopt, 0);
     }

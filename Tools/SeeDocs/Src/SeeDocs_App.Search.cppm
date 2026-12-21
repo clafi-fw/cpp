@@ -73,16 +73,17 @@ namespace SeeDocs_App
     public:
         [[nodiscard]] const NamedEntries& entries() const { return m_entries; }
         // The names holding the query, best first, as many as the limit takes. See README
-        [[nodiscard]] NameHits find(std::wstring_view query,
+        [[nodiscard]] NameHits findNames(std::wstring_view query,
             std::size_t limit = ClaFi::k_maxSize) const;
         // The declaration the section's heading names, else the first whose See reaches it.
-        [[nodiscard]] const NamedEntry* ownerOf(std::wstring_view note, const NoteSection&) const;
+        [[nodiscard]] const NamedEntry* footnoteOwner(std::wstring_view note,
+            const NoteSection&) const;
     private:
         void addFolders(const ContentsFolders&);
         void addModule(const Surface&, const ContentsFolder&, const ContentsModule&);
         void addType(const Surface&, const ContentsFolder&, const ContentsModule&, const Type&);
         void add(NamedEntry);
-        void addOwner(const NamedEntry&, std::size_t index);
+        void indexFootnoteOwner(const NamedEntry&, std::size_t index);
         void markDuplicateNames();
         // Exact matches for the owner in a two-part query, including their base types.
         [[nodiscard]] std::unordered_set<const Type*> matchingTypesAndBases(
@@ -117,5 +118,5 @@ namespace SeeDocs_App
         const SearchLinkResolver& resolveLink);
 
     // The words a page bands for a query: its two parts where it has two, else the query whole.
-    export [[nodiscard]] std::wstring searchedWords(std::wstring_view query);
+    export [[nodiscard]] std::wstring highlightQuery(std::wstring_view query);
 }

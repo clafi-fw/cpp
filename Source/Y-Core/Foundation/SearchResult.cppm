@@ -32,18 +32,18 @@ namespace ClaFi
     public:
         void setSearcher(const Searcher&);
         [[nodiscard]] const Searcher& searcher() const { return *m_searcher; }
-        [[nodiscard]] std::size_t count() const;
+        [[nodiscard]] std::size_t matchCount() const;
         // Zero-based index in reading order, or empty when no match is current.
-        [[nodiscard]] std::optional<std::size_t> currentIndex() const;
+        [[nodiscard]] std::optional<std::size_t> currentMatchIndex() const;
         // Returns an empty range unless the current match is in this part of the control.
-        [[nodiscard]] TextRange currentRangeIn(const Control& holder, std::size_t part) const;
+        [[nodiscard]] TextRange currentMatchRangeIn(const Control& holder, std::size_t part) const;
         // Returns null when no match is current.
         [[nodiscard]] Control* currentMatchControl() const;
-        // Shows the requested match, wrapping at either end. Returns false if there are no matches.
-        bool step(FindTarget);
-        // Starts at the selection or start of the first searchable text in the control.
-        bool stepFromControl(const Control& from);
-        void invalidate();   // Refresh the matches on the next access.
+        // Wraps. Returns false if no match exists. See Control-Foundation#searchresult-movetomatch
+        bool moveToMatch(FindTarget);
+        // Starts in the control's first text. See Control-Foundation#searchresult-movetomatchfrom
+        bool moveToMatchFrom(const Control& from);
+        void invalidateMatches();   // Refresh the matches on the next access.
         void controlDeleted(const Control&);
     private:
         // Reading order includes texts without matches.
@@ -88,10 +88,10 @@ namespace ClaFi
         using TextVisitor = std::function<void(Control& holder, std::size_t part,
             std::wstring_view, const TextRange* selection)>;
     private:
-        void refresh() const;
+        void refreshMatchCache() const;
         void visitSearchableTexts(Control&, const TextVisitor&) const;
         void collectMatchRanges(const MatchingText& text) const;
-        [[nodiscard]] CurrentMatch targetMatch(FindTarget) const;
+        [[nodiscard]] CurrentMatch findTargetMatch(FindTarget) const;
         bool showMatch(CurrentMatch next);
     private:
         const Searcher* m_searcher;
@@ -99,7 +99,7 @@ namespace ClaFi
         mutable MatchCache m_matchCache{};
         std::optional<DisplayedMatch> m_displayedMatch{};
         mutable std::vector<TextRange> m_matchRanges{};   // Reused for each text.
-        ScopedEventConnection m_containerGone;
+        ScopedEventConnection m_containerDestroyConnection;
     };
 
     export void applyPhraseSearch(Searcher&, std::wstring_view query, Control& repaintScope,
