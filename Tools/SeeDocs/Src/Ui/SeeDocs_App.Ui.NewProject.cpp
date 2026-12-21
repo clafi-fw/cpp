@@ -38,16 +38,6 @@ namespace SeeDocs_App::Ui
         constexpr std::wstring_view k_pickTitle = L"Where to store the project";
         constexpr std::wstring_view k_title = L"New project";
         constexpr std::wstring_view k_titleSeparator = L" - ";
-
-        // The box one line is typed into, in the field that gives it a surface of its own.
-        template<typename Box>
-        [[nodiscard]] Box& addBox(Panel& field)
-        {
-            return field.createBody<Box>(
-                Padding{ 0.0f },
-                VerticalTextAnchor::Center
-            );
-        }
     }
 
     // NewProjectDialog
@@ -85,14 +75,11 @@ namespace SeeDocs_App::Ui
         ) },
         m_nameGroup{ addGroup(m_column) },
         m_nameCaption{ m_nameGroup.add<Label>(Text{ L"Project name" }) },
-        m_projectNamePanel{ m_nameGroup.add<Panel>() },
-        m_projectNameInput{ addBox<SingleLinePrompt>(m_projectNamePanel) },
+        m_projectNameInput{ m_nameGroup.add<SingleLinePrompt>(VerticalTextAnchor::Center) },
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },
-        m_parentFolderPanel{ m_locationRow.createBody<Panel>() },
-        // Lists from a root only: the project's place is a path from one.
-        m_parentFolderInput{ addBox<FolderBox>(m_parentFolderPanel) },
+        m_parentFolderInput{ m_locationRow.createBody<FolderBox>(VerticalTextAnchor::Center) },
         m_folderGroup{ addGroup(m_column) },
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }
@@ -117,8 +104,8 @@ namespace SeeDocs_App::Ui
         windowTitle.append(k_titleSeparator);
         windowTitle.append(appContext().appName().plainText());
         setWindowTitle(windowTitle);
-        styleInputField(m_projectNamePanel);
-        styleInputField(m_parentFolderPanel);
+        styleInputField(m_projectNameInput);
+        styleInputField(m_parentFolderInput);
         m_locationRow.createRightBar<Button>(
             L"Browse",
             EndIcon::OpensWindow,

@@ -45,6 +45,8 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
         [[nodiscard]] std::optional<std::wstring> suggestionReplacementText(
             std::size_t itemIndex) override;
+        // Use the field's bounds even when the row also contains a Browse button.
+        [[nodiscard]] const Control& suggestionAnchor() const override { return *this; }
     private:
         FolderSuggestionProvider m_folderSuggestions{};
     };
