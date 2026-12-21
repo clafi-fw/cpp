@@ -823,9 +823,12 @@ each LF, including a final LF. Offsets count carriage returns and start from
 <p><code>Syntax::Declaration::inForceAt(caret)</code> includes both ends of a
 declaration's scope. An ordinary text range excludes its end.</p>
 <p>In <code>ClaFi.Core.System.Utils</code>, <code>isHorizontalBlank</code> accepts a space
-or tab and <code>leadingBlanks</code> counts them at the start of a line.
+or tab and <code>countLeadingBlanks</code> counts them at the start of a line.
 <code>isBlankLine(line)</code> accepts an empty line or a line containing only spaces and tabs.
 <code>leftTrimmedView(text, characters)</code> skips only the characters in the supplied set.
+<code>trimAndCollapseWhitespace(text)</code> trims both ends and replaces each run of spaces,
+tabs and line breaks with one space. Pass a second argument to specify the characters to trim
+and collapse.
 <code>uppercaseFirst</code> and <code>lowercaseFirst</code> change the first character in
 place. <code>capitalized</code> returns a copy. All three accept an empty string.</p>
 <p><code>hasForbiddenFilenameCharacter(name)</code> tests for

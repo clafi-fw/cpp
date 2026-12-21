@@ -50,13 +50,13 @@ namespace ClaFi
         }
     }
 
-    bool equalAsciiFolded(const std::string_view left, const std::string_view right)
+    bool equalIgnoringAsciiCase(const std::string_view left, const std::string_view right)
     {
         return std::ranges::equal(left, right, std::ranges::equal_to{},
             lowerAscii<char>, lowerAscii<char>);
     }
 
-    bool equalAsciiFolded(const std::wstring_view left, const std::wstring_view right)
+    bool equalIgnoringAsciiCase(const std::wstring_view left, const std::wstring_view right)
     {
         return std::ranges::equal(left, right, std::ranges::equal_to{},
             lowerAscii<wchar_t>, lowerAscii<wchar_t>);
@@ -220,7 +220,7 @@ namespace ClaFi
             text.remove_prefix(1);
     }
 
-    std::size_t leadingBlanks(const std::wstring_view line)
+    std::size_t countLeadingBlanks(const std::wstring_view line)
     {
         std::size_t count = 0;
         while (count < line.size() && isHorizontalBlank(line[count]))
@@ -230,7 +230,7 @@ namespace ClaFi
 
     bool isBlankLine(const std::wstring_view line)
     {
-        return leadingBlanks(line) == line.size();
+        return countLeadingBlanks(line) == line.size();
     }
 
     bool hasForbiddenFilenameCharacter(const std::wstring_view name)
@@ -269,7 +269,7 @@ namespace ClaFi
         }
         const std::wstring_view stem = rightTrimmedView(name.substr(0, name.find(L'.')), L" ");
         if (std::ranges::any_of(k_deviceNames, [stem](const std::wstring_view device) {
-            return equalFolded(stem, device);
+            return equalIgnoringCase(stem, device);
         }))
         {
             return std::format(L"Windows reserves the name {} for a device.", stem);
@@ -519,7 +519,8 @@ namespace ClaFi
         }
     }
 
-    std::wstring foldWhitespace(const std::wstring_view text, const std::wstring_view blanks)
+    std::wstring trimAndCollapseWhitespace(const std::wstring_view text,
+        const std::wstring_view blanks)
     {
         std::wstring result;
         bool blank = false;
@@ -559,29 +560,29 @@ namespace ClaFi
         return result;
     }
 
-    bool equalFolded(const std::wstring_view left, const std::wstring_view right)
+    bool equalIgnoringCase(const std::wstring_view left, const std::wstring_view right)
     {
         return std::ranges::equal(left, right, std::ranges::equal_to{}, lowerUnit, lowerUnit);
     }
 
-    bool lessFolded(const std::wstring_view left, const std::wstring_view right)
+    bool lessIgnoringCase(const std::wstring_view left, const std::wstring_view right)
     {
         return std::ranges::lexicographical_compare(left, right, std::ranges::less{},
             lowerUnit, lowerUnit);
     }
 
-    bool startsWithFolded(const std::wstring_view name, const std::wstring_view typed)
+    bool startsWithIgnoringCase(const std::wstring_view name, const std::wstring_view typed)
     {
-        return equalFolded(name.substr(0, typed.size()), typed);
+        return equalIgnoringCase(name.substr(0, typed.size()), typed);
     }
 
-    bool endsWithFolded(const std::wstring_view text, const std::wstring_view suffix)
+    bool endsWithIgnoringCase(const std::wstring_view text, const std::wstring_view suffix)
     {
         return text.size() >= suffix.size()
-            && equalFolded(text.substr(text.size() - suffix.size()), suffix);
+            && equalIgnoringCase(text.substr(text.size() - suffix.size()), suffix);
     }
 
-    std::wstring utcSpelling(const std::chrono::sys_seconds moment)
+    std::wstring formatUtcTimestamp(const std::chrono::sys_seconds moment)
     {
         const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(moment);
         const std::chrono::year_month_day date{ day };
@@ -595,7 +596,7 @@ namespace ClaFi
             time.seconds().count());
     }
 
-    std::optional<std::chrono::sys_seconds> parseUtcSpelling(const std::wstring_view spelling)
+    std::optional<std::chrono::sys_seconds> parseUtcTimestamp(const std::wstring_view spelling)
     {
         constexpr std::wstring_view k_shape = L"0000-00-00T00:00:00Z";
         if (spelling.size() != k_shape.size())
@@ -627,7 +628,7 @@ namespace ClaFi
     }
 
     // A count of a unit, plural where it is not one, and how long ago.
-    static std::wstring countAgo(const std::int64_t count, const std::wstring_view unit)
+    static std::wstring formatUnitsAgo(const std::int64_t count, const std::wstring_view unit)
     {
         std::wstring spelling = std::format(L"{} {}", count, unit);
         if (count != 1)
@@ -637,7 +638,7 @@ namespace ClaFi
     }
 
     // A moment ahead of now - the clock was set back since - reads as just now.
-    std::wstring ageSpelling(const std::chrono::sys_seconds moment,
+    std::wstring formatTimeAgo(const std::chrono::sys_seconds moment,
         const std::chrono::sys_seconds now)
     {
         const std::chrono::minutes minutes =
@@ -645,11 +646,11 @@ namespace ClaFi
         if (minutes < std::chrono::minutes{ 1 })
             return L"just now";
         if (minutes < std::chrono::hours{ 1 })
-            return countAgo(minutes.count(), L"minute");
+            return formatUnitsAgo(minutes.count(), L"minute");
         const std::chrono::hours hours = std::chrono::floor<std::chrono::hours>(minutes);
         if (hours < std::chrono::days{ 1 })
-            return countAgo(hours.count(), L"hour");
-        return countAgo(std::chrono::floor<std::chrono::days>(hours).count(), L"day");
+            return formatUnitsAgo(hours.count(), L"hour");
+        return formatUnitsAgo(std::chrono::floor<std::chrono::days>(hours).count(), L"day");
     }
 
     //-------------------------------------------------------------------------

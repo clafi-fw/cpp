@@ -99,7 +99,7 @@ namespace SeeDocs_App
 
         [[nodiscard]] std::wstring indentText(const std::wstring_view line)
         {
-            return std::wstring{ line.substr(0, ClaFi::leadingBlanks(line)) };
+            return std::wstring{ line.substr(0, ClaFi::countLeadingBlanks(line)) };
         }
 
         [[nodiscard]] std::wstring withoutTrailingBlanks(std::wstring_view text)
@@ -544,7 +544,7 @@ namespace SeeDocs_App
                 while (end <= last && lines[end].kind == LineKind::CommentOnly)
                     ++end;
                 const FoundComment run = cutFound(file, CommentPlace::Body, at, end,
-                    ClaFi::leadingBlanks(file.lines[at].text), SourceLanguage::Pascal, format);
+                    ClaFi::countLeadingBlanks(file.lines[at].text), SourceLanguage::Pascal, format);
                 found.lines.insert(found.lines.end(), run.lines.begin(), run.lines.end());
                 at = end;
             }
@@ -628,7 +628,7 @@ namespace SeeDocs_App
                 if (first != end)
                 {
                     above = cutFound(file, CommentPlace::Above, first, end,
-                        ClaFi::leadingBlanks(file.lines[first].text), language, rules.format);
+                        ClaFi::countLeadingBlanks(file.lines[first].text), language, rules.format);
                 }
             }
             const auto says = [](const std::optional<FoundComment>& comment) {
@@ -667,12 +667,12 @@ namespace SeeDocs_App
             {
                 read.reference = cutReference(read.text, name);
                 if (read.reference)
-                    read.see = foldWhitespace(std::wstring_view{ comment.words }.substr(
+                    read.see = trimAndCollapseWhitespace(std::wstring_view{ comment.words }.substr(
                         read.text.size()), L" \t\n");
             }
             const std::wstring_view bare = bareName(name);
             const bool label = language == SourceLanguage::Pascal
-                ? equalFolded(read.text, bare)
+                ? equalIgnoringCase(read.text, bare)
                 : read.text == bare;
             if (label)
                 read.text.clear();
@@ -689,7 +689,8 @@ namespace SeeDocs_App
                 const bool flows = block.kind == NoteBlockKind::Paragraph
                     || block.kind == NoteBlockKind::Bullet;
                 if (block.kind != NoteBlockKind::Blank)
-                    result.push_back(flows ? foldWhitespace(block.flowed, L" \t\n") : block.flowed);
+                    result.push_back(flows
+                        ? trimAndCollapseWhitespace(block.flowed, L" \t\n") : block.flowed);
             }
             return result;
         }
@@ -744,7 +745,7 @@ namespace SeeDocs_App
         // The marks a lead opens a comment with past its indent; none for a line inside a block.
         [[nodiscard]] std::optional<CommentMarks> leadMarks(const std::wstring_view lead)
         {
-            return commentMarksAt(lead, ClaFi::leadingBlanks(lead));
+            return commentMarksAt(lead, ClaFi::countLeadingBlanks(lead));
         }
 
         [[nodiscard]] bool hasHintText(const CommentLine& line)

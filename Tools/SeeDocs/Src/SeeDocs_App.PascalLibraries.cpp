@@ -199,12 +199,12 @@ namespace SeeDocs_App
     bool isFireMonkeyUnit(const std::wstring_view unit)
     {
         return unit.size() > k_fireMonkeyPrefix.size()
-            && ClaFi::startsWithFolded(unit, k_fireMonkeyPrefix);
+            && ClaFi::startsWithIgnoringCase(unit, k_fireMonkeyPrefix);
     }
 
     bool isControlRoot(const std::wstring_view name)
     {
-        return ClaFi::equalFolded(name, k_controlRoot);
+        return ClaFi::equalIgnoringCase(name, k_controlRoot);
     }
 
     bool isLibraryControl(const std::wstring_view name, const ClassLibrary library)

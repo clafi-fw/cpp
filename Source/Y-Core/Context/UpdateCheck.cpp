@@ -146,7 +146,7 @@ namespace ClaFi
         UpdateHistory history;
         if (!m_historyPath.empty() && history.read(m_historyPath))
         {
-            const OptionalCheckTime answeredAt = parseUtcSpelling(history.answeredAt.get());
+            const OptionalCheckTime answeredAt = parseUtcTimestamp(history.answeredAt.get());
             if (answeredAt && answeredAt > m_lastSuccessfulCheckAt)
                 applyCheckResult(*answeredAt, history.newestVersion.get());
         }
@@ -182,10 +182,11 @@ namespace ClaFi
             // Reserve before the fetch. Other processes and interrupted requests share the interval.
             const FileLock lock = lockHistory(m_historyPath);
             UpdateHistory history;
-            if (!lock || !history.read(m_historyPath) || recent(parseUtcSpelling(history.attemptedAt.get()))
-                || recent(parseUtcSpelling(history.answeredAt.get())))
+            if (!lock || !history.read(m_historyPath)
+                || recent(parseUtcTimestamp(history.attemptedAt.get()))
+                || recent(parseUtcTimestamp(history.answeredAt.get())))
                 return;
-            history.attemptedAt.set(utcSpelling(attemptedAt));
+            history.attemptedAt.set(formatUtcTimestamp(attemptedAt));
             if (!history.write(m_historyPath))
                 return;
         }
@@ -249,9 +250,10 @@ namespace ClaFi
         {
             const FileLock lock = lockHistory(m_historyPath);
             UpdateHistory history;
-            if (lock && history.read(m_historyPath) && parseUtcSpelling(history.answeredAt.get()) <= answeredAt)
+            if (lock && history.read(m_historyPath)
+                && parseUtcTimestamp(history.answeredAt.get()) <= answeredAt)
             {
-                history.answeredAt.set(utcSpelling(answeredAt));
+                history.answeredAt.set(formatUtcTimestamp(answeredAt));
                 history.newestVersion.set(std::wstring{ newestVersion });
                 (void)history.write(m_historyPath);
             }
@@ -263,7 +265,7 @@ namespace ClaFi
             (*m_configSection / RecordNodes::AnsweredAt).as<RecordNode>();
         RecordNode& newestVersionNode =
             (*m_configSection / RecordNodes::NewestVersion).as<RecordNode>();
-        answeredAtNode.set(utcSpelling(answeredAt));
+        answeredAtNode.set(formatUtcTimestamp(answeredAt));
         newestVersionNode.set(std::wstring{ newestVersion });
     }
 
@@ -273,7 +275,7 @@ namespace ClaFi
             (*m_configSection / RecordNodes::AnsweredAt).as<RecordNode>();
         const RecordNode& newestVersionNode =
             (*m_configSection / RecordNodes::NewestVersion).as<RecordNode>();
-        const OptionalCheckTime moment = parseUtcSpelling(answeredAtNode.get());
+        const OptionalCheckTime moment = parseUtcTimestamp(answeredAtNode.get());
         if (!moment || moment <= m_lastSuccessfulCheckAt)
             return;
         applyCheckResult(moment.value(), newestVersionNode.get());

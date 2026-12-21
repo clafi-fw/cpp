@@ -317,8 +317,9 @@ namespace ClaFi
         return enumValue<Enum>(detail::k_enumNames<Enum>, name);
     }
 
-    export [[nodiscard]] bool equalAsciiFolded(std::string_view left, std::string_view right);
-    export [[nodiscard]] bool equalAsciiFolded(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] bool equalIgnoringAsciiCase(std::string_view left, std::string_view right);
+    export [[nodiscard]] bool equalIgnoringAsciiCase(std::wstring_view left,
+        std::wstring_view right);
     export [[nodiscard]] wchar_t lowerUnit(wchar_t value);
     export [[nodiscard]] std::wstring lowered(std::wstring_view text);
 
@@ -463,8 +464,8 @@ namespace ClaFi
         const std::function<bool(const std::filesystem::path&)>& write);
 
     // UTC to the second, as 2026-10-04T09:20:34Z.
-    export [[nodiscard]] std::wstring utcSpelling(std::chrono::sys_seconds moment);
-    export [[nodiscard]] std::optional<std::chrono::sys_seconds> parseUtcSpelling(
+    export [[nodiscard]] std::wstring formatUtcTimestamp(std::chrono::sys_seconds moment);
+    export [[nodiscard]] std::optional<std::chrono::sys_seconds> parseUtcTimestamp(
         std::wstring_view spelling);
 
     export void writeZerosIntoBinaryStream(std::ofstream& outFile, std::size_t count);
@@ -535,7 +536,7 @@ namespace ClaFi
     {
         return value == L' ' || value == L'\t';
     }
-    export [[nodiscard]] std::size_t leadingBlanks(std::wstring_view line);
+    export [[nodiscard]] std::size_t countLeadingBlanks(std::wstring_view line);
     export [[nodiscard]] bool isBlankLine(std::wstring_view line);
     export [[nodiscard]] bool hasForbiddenFilenameCharacter(std::wstring_view name);
     export [[nodiscard]] bool hasControlCharacter(std::wstring_view text);
@@ -556,17 +557,19 @@ namespace ClaFi
     export [[nodiscard]] std::wstring_view leftTrimmedView(std::wstring_view text, std::wstring_view blanks);
     export [[nodiscard]] std::wstring_view rightTrimmedView(std::wstring_view text, std::wstring_view blanks);
     // Trim the ends and replace each run of the given characters with one space.
-    export [[nodiscard]] std::wstring foldWhitespace(std::wstring_view text,
+    export [[nodiscard]] std::wstring trimAndCollapseWhitespace(std::wstring_view text,
         std::wstring_view blanks = L" \t\r\n");
     // Lowers the text's case in the user's locale, a unit for a unit, so a place in it stays put.
     export void foldCase(std::wstring& text);
     // Compare code units using std::towlower in the current C locale.
-    export [[nodiscard]] bool equalFolded(std::wstring_view left, std::wstring_view right);
-    export [[nodiscard]] bool lessFolded(std::wstring_view left, std::wstring_view right);
-    export [[nodiscard]] bool startsWithFolded(std::wstring_view name, std::wstring_view typed);
-    export [[nodiscard]] bool endsWithFolded(std::wstring_view text, std::wstring_view suffix);
+    export [[nodiscard]] bool equalIgnoringCase(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] bool lessIgnoringCase(std::wstring_view left, std::wstring_view right);
+    export [[nodiscard]] bool startsWithIgnoringCase(std::wstring_view name,
+        std::wstring_view typed);
+    export [[nodiscard]] bool endsWithIgnoringCase(std::wstring_view text,
+        std::wstring_view suffix);
     // How long ago a moment was, in words - just now, 5 minutes ago, 3 days ago.
-    export [[nodiscard]] std::wstring ageSpelling(std::chrono::sys_seconds moment,
+    export [[nodiscard]] std::wstring formatTimeAgo(std::chrono::sys_seconds moment,
         std::chrono::sys_seconds now);
     // Runs `job` for every index below `count`, spread over the processor's cores. See UI-Types
     export void spreadOverCores(int count, const std::function<void(int)>& job);

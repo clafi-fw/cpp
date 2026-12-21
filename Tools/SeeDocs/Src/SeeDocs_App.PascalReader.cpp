@@ -190,7 +190,7 @@ namespace SeeDocs_App
         {
             constexpr std::wstring_view opener = L"defined(";
             const bool tests = condition.size() > opener.size()
-                && startsWithFolded(condition, opener)
+                && startsWithIgnoringCase(condition, opener)
                 && condition.ends_with(L')');
             if (!tests)
                 return {};
@@ -209,7 +209,7 @@ namespace SeeDocs_App
             std::size_t at = text.find(L'$');
             while (at != std::wstring_view::npos)
             {
-                if (startsWithFolded(text.substr(at + 1), word))
+                if (startsWithIgnoringCase(text.substr(at + 1), word))
                     return true;
                 at = text.find(L'$', at + 1);
             }
@@ -549,7 +549,8 @@ namespace SeeDocs_App
 
         bool UnitReader::isWord(const Token* token, const std::wstring_view word) const
         {
-            return token && token->type == TokenType::Name && equalFolded(tokenText(*token), word);
+            return token && token->type == TokenType::Name
+                && equalIgnoringCase(tokenText(*token), word);
         }
 
         bool UnitReader::isMark(const Token* token, const std::wstring_view mark) const
@@ -608,7 +609,7 @@ namespace SeeDocs_App
                 }, [this](Comment& result, std::size_t i) {
                     result.above.push_back(withoutSeparators(commentWords(m_text.line(i))));
                 });
-            if (equalFolded(comment.text, name))
+            if (equalIgnoringCase(comment.text, name))
                 comment.text.clear();
             return comment;
         }
@@ -1261,11 +1262,11 @@ namespace SeeDocs_App
                 const std::wstring value = end > first
                     ? declarationTextBetween(first, end - 1)
                     : std::wstring{};
-                if (equalFolded(word, L"read"))
+                if (equalIgnoringCase(word, L"read"))
                     property.target = value;
-                else if (equalFolded(word, L"write"))
+                else if (equalIgnoringCase(word, L"write"))
                     property.setter = value;
-                else if (equalFolded(word, L"default"))
+                else if (equalIgnoringCase(word, L"default"))
                     property.defaultValue = value;
             }
             if (isMark(peek(), L";"))
@@ -1385,7 +1386,7 @@ namespace SeeDocs_App
                 std::vector<std::wstring_view> run;
                 for (; at < beforeLine && m_text.lineKind(at) == LineKind::CommentOnly; ++at)
                     run.push_back(m_text.line(at));
-                const CommentLines cut = cutComment(run, ClaFi::leadingBlanks(run.front()),
+                const CommentLines cut = cutComment(run, ClaFi::countLeadingBlanks(run.front()),
                     SourceLanguage::Pascal, m_rules.format);
                 lines.insert(lines.end(), cut.begin(), cut.end());
             }
@@ -1408,7 +1409,7 @@ namespace SeeDocs_App
                 FreeFunctions& functions = m_surface.functions();
                 for (std::size_t i = m_firstUnitFunctionIndex; i < functions.size(); ++i)
                 {
-                    if (equalFolded(functions[i].function.name, name))
+                    if (equalIgnoringCase(functions[i].function.name, name))
                         candidates.push_back(&functions[i].function);
                 }
             }
@@ -1424,11 +1425,11 @@ namespace SeeDocs_App
                 Types& types = m_surface.types();
                 for (std::size_t i = m_firstUnitTypeIndex; i < types.size(); ++i)
                 {
-                    if (!equalFolded(types[i].name, owner))
+                    if (!equalIgnoringCase(types[i].name, owner))
                         continue;
                     for (Function& function : types[i].functions)
                     {
-                        if (equalFolded(function.name, name))
+                        if (equalIgnoringCase(function.name, name))
                             candidates.push_back(&function);
                     }
                     break;
@@ -1761,7 +1762,7 @@ namespace SeeDocs_App
                     return false;
                 for (const Property& property : base->properties)
                 {
-                    if (!property.type.empty() && equalFolded(property.name, name))
+                    if (!property.type.empty() && equalIgnoringCase(property.name, name))
                     {
                         result = Redeclared{
                             .type = property.type,

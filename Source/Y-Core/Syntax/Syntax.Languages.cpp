@@ -98,7 +98,7 @@ namespace ClaFi::Syntax
     {
         for (const std::wstring_view word : lowerWords)
         {
-            if (!startsWithFolded(text, word))
+            if (!startsWithIgnoringCase(text, word))
                 continue;
             if (text.size() == word.size())
                 return true;
@@ -197,7 +197,7 @@ namespace ClaFi::Syntax
             if (!isListed(k_cppConditionWords, word) || !closesLikeSource(code))
                 return false;
 
-            const std::size_t open = word.size() + leadingBlanks(code.substr(word.size()));
+            const std::size_t open = word.size() + countLeadingBlanks(code.substr(word.size()));
             const std::size_t close = pastClosingBracket(code, open);
             if (close == std::wstring_view::npos)
                 return false;
@@ -817,7 +817,7 @@ namespace ClaFi::Syntax
     Claim xmlDetector(const std::wstring_view text)
     {
         const std::wstring_view body = trimmed(text);
-        if (body.starts_with(L"<?xml") || startsWithFolded(body, L"<!doctype"))
+        if (body.starts_with(L"<?xml") || startsWithIgnoringCase(body, L"<!doctype"))
             return Claim::Certain;
 
         // A tag or a comment: the bracket, a name character or the bang, and a close somewhere

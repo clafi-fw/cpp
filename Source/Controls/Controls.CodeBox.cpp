@@ -565,7 +565,7 @@ namespace ClaFi::Controls
             const std::wstring_view openerText = lines.text(block.openingLineIndex);
             const std::size_t column = Syntax::indentColumns(openerText);
             const CaretHit openerHit = {
-                m_lines.lineStart(block.openingLineIndex) + ClaFi::leadingBlanks(openerText),
+                m_lines.lineStart(block.openingLineIndex) + ClaFi::countLeadingBlanks(openerText),
                 false,
             };
             const float x = std::floor(origin.x + layout.getCaretRect(openerHit).left) + 0.5f;
@@ -1200,7 +1200,7 @@ namespace ClaFi::Controls
         for (std::size_t line = first; line <= last; ++line)
         {
             const std::wstring_view lineText = lines.text(line);
-            const std::size_t blanks = ClaFi::leadingBlanks(lineText);
+            const std::size_t blanks = ClaFi::countLeadingBlanks(lineText);
             if (blanks == lineText.size())
                 continue;
 

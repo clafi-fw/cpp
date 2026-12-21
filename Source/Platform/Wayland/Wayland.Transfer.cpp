@@ -168,7 +168,7 @@ namespace ClaFi::Transfer
             {
                 for (const std::string& candidate : mimeNamesFor(known))
                 {
-                    if (equalAsciiFolded(candidate, mimeName))
+                    if (equalIgnoringAsciiCase(candidate, mimeName))
                         return known;
                 }
             }
@@ -188,7 +188,7 @@ namespace ClaFi::Transfer
             {
                 for (const std::string& candidate : mimeNamesFor(Format::Of(standard)))
                 {
-                    if (equalAsciiFolded(candidate, mimeName))
+                    if (equalIgnoringAsciiCase(candidate, mimeName))
                         return Format::Of(standard);
                 }
             }
@@ -298,13 +298,14 @@ namespace ClaFi::Transfer
                 case StandardFormat::Files:
                 {
                     const Format cut = KdeCut::format();
-                    auto files = readFileUris(bytes, equalAsciiFolded(toUtf8(served->name()), k_gnomeMime),
+                    auto files = readFileUris(bytes,
+                        equalIgnoringAsciiCase(toUtf8(served->name()), k_gnomeMime),
                         findFormat(m_formats, cut) && readBytes(cut) == "1");
                     return files ? Payload{ std::move(*files) } : Payload{};
                 }
                 case StandardFormat::Picture:
                 {
-                    const bool png = equalAsciiFolded(toUtf8(served->name()), k_pngMime);
+                    const bool png = equalIgnoringAsciiCase(toUtf8(served->name()), k_pngMime);
                     std::optional<Graphics::Bitmap> picture = png
                         ? Graphics::decodePng(bytes)
                         : Graphics::decodeBmpFile(bytes);

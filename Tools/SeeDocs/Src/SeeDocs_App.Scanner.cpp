@@ -354,7 +354,7 @@ namespace SeeDocs_App
                 }
                 if (macro->takesArguments)
                 {
-                    const std::size_t open = end + ClaFi::leadingBlanks(text.substr(end));
+                    const std::size_t open = end + ClaFi::countLeadingBlanks(text.substr(end));
                     if (open == text.size() || text[open] != L'(')
                     {
                         result.append(word, i, origin);
@@ -537,7 +537,8 @@ namespace SeeDocs_App
             if (state.mode == Syntax::Mode::Normal && trimmed(line).starts_with(L'#'))
             {
                 readDirective(index, state, strings);
-                addSourceToken(m_tokens, TokenType::Directive, index, ClaFi::leadingBlanks(line), line.size());
+                addSourceToken(m_tokens, TokenType::Directive, index,
+                    ClaFi::countLeadingBlanks(line), line.size());
                 m_directiveContinues = continuesDirective(line);
                 return;
             }
@@ -2916,7 +2917,7 @@ namespace SeeDocs_App
                 list = &m_pascalUnits;
                 role = FileRole::PascalUnit;
             }
-            else if (equalFolded(k_pascalInclude, extension))
+            else if (equalIgnoringCase(k_pascalInclude, extension))
             {
                 list = &m_pascalIncludes;
                 role = FileRole::PascalInclude;

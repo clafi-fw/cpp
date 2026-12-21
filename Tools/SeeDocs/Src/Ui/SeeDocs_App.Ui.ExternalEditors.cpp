@@ -234,10 +234,10 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] bool matchesSuggestionPrefix(const EditorCommandSuggestion& suggestion,
             const std::wstring_view typed)
         {
-            if (startsWithFolded(suggestion.commandTemplate, typed))
+            if (startsWithIgnoringCase(suggestion.commandTemplate, typed))
                 return true;
             std::wstring_view name = suggestion.editorName;
-            while (!startsWithFolded(name, typed))
+            while (!startsWithIgnoringCase(name, typed))
             {
                 const std::size_t space = name.find(L' ');
                 if (space == std::wstring_view::npos)

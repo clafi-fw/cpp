@@ -277,7 +277,7 @@ namespace ClaFi::Syntax
     // is what lets the bisection read it with either.
     bool isListedNoCase(const Words words, const std::wstring_view word)
     {
-        return std::ranges::binary_search(words, word, lessFolded);
+        return std::ranges::binary_search(words, word, lessIgnoringCase);
     }
 
     bool isListed(const Language& language, const Words words, const std::wstring_view word)
@@ -398,7 +398,7 @@ namespace ClaFi::Syntax
 
     std::size_t Scan::pastBlanks(const std::size_t from) const
     {
-        return from < line.size() ? from + leadingBlanks(line.substr(from)) : from;
+        return from < line.size() ? from + countLeadingBlanks(line.substr(from)) : from;
     }
 
     void Scan::emit(const std::size_t start, const std::size_t end, const TokenKind kind)

@@ -154,9 +154,9 @@ namespace MillScene_App
             PreferredSize{ 840.0f, 680.0f }
         },
         m_launchOptions{ std::move(launch) },
-        m_paintTimer{ params.form,
+        m_playbackClock{ params.form,
             [this] {
-                writeMetrics();
+                updateMetricsReadout();
                 m_scenePanel.invalidate();
             }
         }
@@ -165,17 +165,17 @@ namespace MillScene_App
             sceneAt(m_displayedSceneIndex).animationTick();
         });
         m_scenePanel.onPaint([this](PaintEvent& event) {
-            if (m_detectingGraphics && !m_paintTimer.active())
+            if (m_detectingGraphics && !m_playbackClock.active())
             {
                 Graphics::Canvas& canvas = event.canvas();
-                if (m_capturePausedScene || !canvas.hasImage(k_pausedSceneImage))
+                if (m_pausedFrameCapturePending || !canvas.hasImage(k_pausedFrameImageId))
                 {
-                    m_capturePausedScene = false;
-                    const Graphics::ScopedCanvasImage frame{ canvas, k_pausedSceneImage };
+                    m_pausedFrameCapturePending = false;
+                    const Graphics::ScopedCanvasImage frame{ canvas, k_pausedFrameImageId };
                     canvas.fillRectangle(event.controlBounds(), event.parentEvent()->surfaceRgb());
                     paintScene(event);
                 }
-                canvas.drawImage(k_pausedSceneImage, 1.0f);
+                canvas.drawImage(k_pausedFrameImageId, 1.0f);
                 return;
             }
             // Leave room for the checkbox and both insets in the upper half of a short window.
@@ -192,7 +192,7 @@ namespace MillScene_App
             }
             paintScene(event);
         });
-        m_readoutBlock.connectEvent(this, &MillSceneForm::writeMetricsTooltip);
+        m_readoutBlock.connectEvent(this, &MillSceneForm::buildMetricsTooltip);
 
         appContext().addInformation(
             L"The Earth scene is an artistic interpretation and is not meant to be geographically accurate.");
@@ -217,7 +217,7 @@ namespace MillScene_App
 
         m_graphicsDetectionConnection = appContext().events().connect(
             [this](DetectGraphicsSettingsEvent& request) {
-                detectGraphics(request.sender());
+                detectGraphicsSettings(request.sender());
             });
         connectAppPage(L"Scene", drawSceneIcon, [this](AppMenuPage& page) {
             buildScenePickerPage(page);
@@ -230,17 +230,17 @@ namespace MillScene_App
         applySceneColors();
 
         // The readout has its lines before the first layout, so the first frame moves nothing.
-        writeMetrics();
-        m_paintTimer.start();
+        updateMetricsReadout();
+        m_playbackClock.start();
     }
 
-    void MillSceneForm::detectGraphics(Control& owner)
+    void MillSceneForm::detectGraphicsSettings(Control& owner)
     {
         if (m_detectingGraphics)
             return;
         const ScopedPushPop<bool> detectingGraphics{ m_detectingGraphics, true };
-        m_paintTimer.stop();
-        m_capturePausedScene = true;
+        m_playbackClock.stop();
+        m_pausedFrameCapturePending = true;
         m_scenePanel.invalidate();
         update();
         PathArt::Scene& scene = sceneAt(m_displayedSceneIndex);
@@ -264,7 +264,7 @@ namespace MillScene_App
             m_lastSceneParams = {};
             m_lastCycleUpdate = Diagnostic::Clock::now();
             m_fpsBenchmark.reset();
-            m_paintTimer.start();
+            m_playbackClock.start();
             form().invalidate();
             update();
         };
@@ -464,7 +464,7 @@ namespace MillScene_App
         sceneList.syncCurrentItemToSelection(ScrollIntoView::Yes);
     }
 
-    void MillSceneForm::writeMetricsTooltip(AdjustTooltipEvent& event)
+    void MillSceneForm::buildMetricsTooltip(AdjustTooltipEvent& event)
     {
         event.placement = FormPlacement::BottomLeft;
         const InTextIcon bullet{ 0.0f, 18.0f, [](DrawIconEvent& icon) {

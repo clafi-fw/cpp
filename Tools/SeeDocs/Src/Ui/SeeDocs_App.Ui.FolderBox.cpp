@@ -87,10 +87,10 @@ namespace SeeDocs_App::Ui
                 std::wstring name = entry->path().filename().wstring();
                 if (name.starts_with(L'.') && !includeDotFolders)
                     continue;
-                if (startsWithFolded(name, leaf))
+                if (startsWithIgnoringCase(name, leaf))
                     names.push_back(std::move(name));
             }
-            std::ranges::sort(names, lessFolded);
+            std::ranges::sort(names, lessIgnoringCase);
             if (names.size() > k_maxFolderSuggestions)
                 names.resize(k_maxFolderSuggestions);
             return names;

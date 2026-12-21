@@ -584,7 +584,7 @@
             <p>To use a separate table of labels, pass it first to <code>enumName(labels, value)</code>
             or <code>enumValue&lt;Weight&gt;(labels, word)</code>. Keep the label text alive while
             using the returned view. Lookup compares names exactly by default.
-            Pass <code>equalFolded</code> as the third argument to <code>enumValue</code>
+            Pass <code>equalIgnoringCase</code> as the third argument to <code>enumValue</code>
             to ignore case.</p>
 
             <h3 id="serializer-imports">Where a Serializer Must Be Imported</h3>
@@ -1189,9 +1189,13 @@ FileFormat::Json{}.loadSequenceFromStream(records, stream);</code></pre>
             for horizontal blanks only.</p>
 
             <p>For syntax defined in ASCII, use <code>asciiLetter</code>, <code>asciiDigit</code>,
-            <code>lowerAscii</code> and <code>equalAsciiFolded</code> on byte or wide text.
-            <code>hexDigit</code> gives a digit's value or -1. For a wide string that follows
-            the case rule of <code>equalFolded</code>, take a copy with <code>lowered</code>.</p>
+            <code>lowerAscii</code> and <code>equalIgnoringAsciiCase</code> on byte or wide text.
+            <code>hexDigit</code> gives a digit's value or -1.</p>
+
+            <p>For wide strings, <code>equalIgnoringCase</code>, <code>lessIgnoringCase</code>,
+            <code>startsWithIgnoringCase</code> and <code>endsWithIgnoringCase</code> compare
+            characters using <code>std::towlower</code> in the current C locale.
+            <code>lowered</code> returns a lowercase copy using the same rule.</p>
 
             <p>Import <code>ClaFi.Core.System.Utils</code> for
             <code>writeHexDigits(value, digits, letterCase, output)</code>. Choose

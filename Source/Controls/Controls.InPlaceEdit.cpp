@@ -60,7 +60,7 @@ namespace ClaFi::Controls
             DropListItems items;
             for (std::size_t i = 0; i != m_names.size(); ++i)
             {
-                if (!startsWithFolded(m_names[i], typed))
+                if (!startsWithIgnoringCase(m_names[i], typed))
                     continue;
                 const TextItem& item = m_items[i];
                 Text text;

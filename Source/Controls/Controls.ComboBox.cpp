@@ -261,7 +261,7 @@ namespace ClaFi::Controls
         for (std::size_t i = 0; i != items().size(); ++i)
         {
             const std::wstring name = itemInputText(items()[i]);
-            if (!startsWithFolded(name, typed))
+            if (!startsWithIgnoringCase(name, typed))
                 continue;
             if (name.size() == typed.size())
                 return i;

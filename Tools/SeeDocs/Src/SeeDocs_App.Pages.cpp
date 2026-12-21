@@ -163,8 +163,8 @@ namespace SeeDocs_App
             {
                 const std::wstring_view leftFolder = left.substr(0, left.find(L'/'));
                 const std::wstring_view rightFolder = right.substr(0, right.find(L'/'));
-                if (!ClaFi::equalFolded(leftFolder, rightFolder))
-                    return ClaFi::lessFolded(leftFolder, rightFolder);
+                if (!ClaFi::equalIgnoringCase(leftFolder, rightFolder))
+                    return ClaFi::lessIgnoringCase(leftFolder, rightFolder);
                 left.remove_prefix(std::min(left.size(), leftFolder.size() + 1));
                 right.remove_prefix(std::min(right.size(), rightFolder.size() + 1));
             }
@@ -201,7 +201,7 @@ namespace SeeDocs_App
             const std::size_t rightRank = kindRank(right.kind);
             if (leftRank != rightRank)
                 return leftRank < rightRank;
-            return ClaFi::lessFolded(left.name, right.name);
+            return ClaFi::lessIgnoringCase(left.name, right.name);
         }
 
         [[nodiscard]] std::wstring countOf(const std::size_t value, const std::wstring_view noun)
@@ -2480,8 +2480,8 @@ namespace SeeDocs_App
         // list holds more than once stand together, and namesakes in the order their folders read.
         [[nodiscard]] bool listsTypeBefore(const Type& left, const Type& right)
         {
-            if (!ClaFi::equalFolded(left.name, right.name))
-                return ClaFi::lessFolded(left.name, right.name);
+            if (!ClaFi::equalIgnoringCase(left.name, right.name))
+                return ClaFi::lessIgnoringCase(left.name, right.name);
             if (left.name != right.name)
                 return left.name < right.name;
             if (left.qualifiedName != right.qualifiedName)
@@ -2631,8 +2631,8 @@ namespace SeeDocs_App
                 const HeldFunction& right) {
                 const std::wstring_view leftName = left.function->name();
                 const std::wstring_view rightName = right.function->name();
-                if (!ClaFi::equalFolded(leftName, rightName))
-                    return ClaFi::lessFolded(leftName, rightName);
+                if (!ClaFi::equalIgnoringCase(leftName, rightName))
+                    return ClaFi::lessIgnoringCase(leftName, rightName);
                 if (key(left) != key(right))
                     return key(left) < key(right);
                 return listsBefore(left.module->folder, right.module->folder);
@@ -2681,8 +2681,8 @@ namespace SeeDocs_App
             std::ranges::sort(modules, [](const HeldModule& left, const HeldModule& right) {
                 const std::wstring_view leftName = left.module->shownName;
                 const std::wstring_view rightName = right.module->shownName;
-                if (!ClaFi::equalFolded(leftName, rightName))
-                    return ClaFi::lessFolded(leftName, rightName);
+                if (!ClaFi::equalIgnoringCase(leftName, rightName))
+                    return ClaFi::lessIgnoringCase(leftName, rightName);
                 return std::tie(leftName, left.folder) < std::tie(rightName, right.folder);
             });
             TableRows rows;
@@ -2711,8 +2711,8 @@ namespace SeeDocs_App
                 const std::wstring_view right) {
                 const std::wstring leftName = folderNameOf(left);
                 const std::wstring rightName = folderNameOf(right);
-                if (!ClaFi::equalFolded(leftName, rightName))
-                    return ClaFi::lessFolded(leftName, rightName);
+                if (!ClaFi::equalIgnoringCase(leftName, rightName))
+                    return ClaFi::lessIgnoringCase(leftName, rightName);
                 return listsBefore(left, right);
             });
             TableRows rows;
@@ -3114,7 +3114,7 @@ namespace SeeDocs_App
             }
             std::ranges::sort(folder.modules,
                 [](const ContentsModule& left, const ContentsModule& right) {
-                    return ClaFi::lessFolded(left.shownName, right.shownName);
+                    return ClaFi::lessIgnoringCase(left.shownName, right.shownName);
                 });
             folders.push_back(std::move(folder));
         }

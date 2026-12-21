@@ -225,7 +225,7 @@ namespace ClaFi::Syntax
         // Whether the word spells the lower-case one, in any case.
         [[nodiscard]] bool spells(const PascalWord& word, const std::wstring_view lower)
         {
-            return equalFolded(word.text, lower);
+            return equalIgnoringCase(word.text, lower);
         }
 
         [[nodiscard]] bool isMark(const PascalWord& word)
@@ -655,7 +655,7 @@ namespace ClaFi::Syntax
                     for (const TextRange name : group.names)
                     {
                         declare(name.viewOf(m_text), CompletionKind::Variable,
-                            foldWhitespace(group.range.viewOf(m_text)), type, depth + 1);
+                            trimAndCollapseWhitespace(group.range.viewOf(m_text)), type, depth + 1);
                     }
                 }
             }
@@ -1012,7 +1012,8 @@ namespace ClaFi::Syntax
             {
                 --i;
                 const CompletionEntry& entry = m_out[i].entry;
-                if (entry.isRoutine() && m_out[i].depth == depth && equalFolded(entry.name, name))
+                if (entry.isRoutine() && m_out[i].depth == depth
+                    && equalIgnoringCase(entry.name, name))
                     return std::nullopt;
             }
             declare(name, kind, {}, {}, depth);
@@ -1036,7 +1037,7 @@ namespace ClaFi::Syntax
         {
             const std::size_t start = m_words[from].start;
             const std::size_t end = atEnd() ? m_text.size() : std::max(start, current().start);
-            return foldWhitespace(m_text.substr(start, end - start));
+            return trimAndCollapseWhitespace(m_text.substr(start, end - start));
         }
 
 
@@ -1861,7 +1862,7 @@ namespace ClaFi::Syntax
     {
         const std::wstring text = codeOnly(Languages::Pascal, source);
         const PascalSigns signs = readPascalSigns(text);
-        const bool closesProgram = signs.block && endsWithFolded(trimmed(text), L"end.");
+        const bool closesProgram = signs.block && endsWithIgnoringCase(trimmed(text), L"end.");
         if (signs.header || signs.directive || closesProgram)
             return Claim::Certain;
 

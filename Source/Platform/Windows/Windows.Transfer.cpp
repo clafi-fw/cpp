@@ -277,7 +277,8 @@ namespace ClaFi::Transfer
 
         [[nodiscard]] bool isPngName(const std::wstring_view name)
         {
-            return equalAsciiFolded(name, k_pngName) || equalAsciiFolded(name, k_pngMimeName);
+            return equalIgnoringAsciiCase(name, k_pngName)
+                || equalIgnoringAsciiCase(name, k_pngMimeName);
         }
 
         // **A format whose clipboard entry is a handle and not bytes**: a GDI bitmap, a palette, an
@@ -365,7 +366,7 @@ namespace ClaFi::Transfer
             {
                 if (known.kind() != Format::Kind::Custom)
                     continue;
-                if (equalAsciiFolded(known.name(), name))
+                if (equalIgnoringAsciiCase(known.name(), name))
                     return known;
             }
 
@@ -414,7 +415,7 @@ namespace ClaFi::Transfer
                 case Format::Kind::Custom:
                     for (const PredefinedFormat& predefined : k_predefinedFormats)
                     {
-                        if (equalAsciiFolded(predefined.name, format.name()))
+                        if (equalIgnoringAsciiCase(predefined.name, format.name()))
                             return predefined.clipFormat;
                     }
 

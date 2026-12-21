@@ -147,7 +147,7 @@ namespace SeeDocs_App::Ui
                 return Text{ L"Last scan: not recorded" };
             const std::chrono::sys_seconds now =
                 std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-            return Text{ L"Last scan: " + ageSpelling(*scanned, now) };
+            return Text{ L"Last scan: " + formatTimeAgo(*scanned, now) };
         }
 
         // The syntax's examples in the spot ink, the words round them plain.

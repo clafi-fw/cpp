@@ -432,13 +432,13 @@ namespace SeeDocs_App::Ui
         if (!project)
             return false;
         if (!item)
-            return project->apisPath.empty() || listsFolders(project->open.project.sidebar);
+            return project->apiRootPath.empty() || listsFolders(project->open.project.sidebar);
         if (item->kind == SidebarKind::AllTheApis)
             return true;
         return item->kind == SidebarKind::Category && listsFolders(item->items);
     }
 
-    bool SurfaceBrowser::Target::isGone() const
+    bool SurfaceBrowser::Target::hasUnresolvedSegments() const
     {
         std::size_t resolved = itemDepth + folderDepth;
         if (project)
@@ -456,9 +456,9 @@ namespace SeeDocs_App::Ui
         return depth > resolved;
     }
 
-    // SurfaceBrowser::ShownProject
+    // SurfaceBrowser::BrowserProject
 
-    SurfaceBrowser::ShownProject::ShownProject(SurfaceBrowser& shownBy, OpenProject& opened,
+    SurfaceBrowser::BrowserProject::BrowserProject(SurfaceBrowser& shownBy, OpenProject& opened,
         const ProjectId given)
         :
         browser{ shownBy },
@@ -467,14 +467,14 @@ namespace SeeDocs_App::Ui
     {
     }
 
-    void SurfaceBrowser::ShownProject::read()
+    void SurfaceBrowser::BrowserProject::rebuildContentsAndIndexes()
     {
-        readSidebar();
+        updateApiRootPath();
         contents = contentsOf(open.surface);
         contentsTree = ContentsTree{ contents };
         index = SearchIndex{ open.surface, contents };
         targets.clear();
-        namesakes.clear();
+        typesByQualifiedName.clear();
         folders.clear();
         for (const ContentsFolder& folder : contents)
         {
@@ -501,20 +501,21 @@ namespace SeeDocs_App::Ui
                         .type = type
                     };
                     targets.try_emplace(typeLink(*type), typeTarget);
-                    namesakes[type->qualifiedName].push_back(typeTarget);
+                    typesByQualifiedName[type->qualifiedName].push_back(typeTarget);
                 }
             }
         }
     }
 
-    void SurfaceBrowser::ShownProject::readSidebar()
+    void SurfaceBrowser::BrowserProject::updateApiRootPath()
     {
-        apisPath = apisPathOf(open.project.sidebar, {}).value_or(std::wstring{});
+        apiRootPath = apisPathOf(open.project.sidebar, {}).value_or(std::wstring{});
     }
 
     // **A scan is how the pages catch up with the disk**, so Rescan is the answer. The notice goes
     // with the project, which is all the answer could act on.
-    void SurfaceBrowser::ShownProject::noteGone(const std::filesystem::path& path, const std::error_code error)
+    void SurfaceBrowser::BrowserProject::showSourceUnavailableNotice(
+        const std::filesystem::path& path, const std::error_code error)
     {
         Text message{};
         if (path.empty())
@@ -525,7 +526,7 @@ namespace SeeDocs_App::Ui
                 error, MessageIcon::None);
         }
         message << L" Rescan the project to bring its pages up to date.";
-        goneSource = notices().post(Notice{
+        sourceUnavailableNotice = notices().post(Notice{
             .icon = path.empty() ? MessageIcon::Warning : MessageIcon::Error,
             .title = std::wstring{ k_openInEditorCaption },
             .message = std::move(message),
@@ -542,7 +543,7 @@ namespace SeeDocs_App::Ui
 
     // The writer puts words where the project's rules read them from; a surface read by other
     // rules than the project now asks is written into by nothing until it is scanned again.
-    bool SurfaceBrowser::ShownProject::canWriteHint(const CommentSite& site) const
+    bool SurfaceBrowser::BrowserProject::canWriteHint(const CommentSite& site) const
     {
         const Surface& surface = open.surface;
         if (!open.project.writesHints() || surface.hintRules() != open.project.hints)
@@ -550,7 +551,7 @@ namespace SeeDocs_App::Ui
         return site.place.file < surface.files().size();
     }
 
-    std::wstring SurfaceBrowser::ShownProject::writeHint(const CommentSite& site,
+    std::wstring SurfaceBrowser::BrowserProject::writeHint(const CommentSite& site,
         const std::wstring_view hint)
     {
         // Unchanged words are no edit, so the database and the page stay as they are.
@@ -569,7 +570,7 @@ namespace SeeDocs_App::Ui
 
     // The editor's bar names the note and the section, and how many comments reach it - or that
     // none does, the section being the type's by its name.
-    FootnoteDraft SurfaceBrowser::ShownProject::loadFootnoteDraft(const Reference& reference)
+    FootnoteDraft SurfaceBrowser::BrowserProject::loadFootnoteDraft(const Reference& reference)
     {
         FootnoteDraft draft;
         draft.reference = reference;
@@ -596,7 +597,7 @@ namespace SeeDocs_App::Ui
         return draft;
     }
 
-    FootnoteDraft SurfaceBrowser::ShownProject::createFootnoteDraft(const CommentSite& site,
+    FootnoteDraft SurfaceBrowser::BrowserProject::createFootnoteDraft(const CommentSite& site,
         const FootnoteHome& home)
     {
         FootnoteDraft draft;
@@ -613,7 +614,7 @@ namespace SeeDocs_App::Ui
         return draft;
     }
 
-    std::wstring SurfaceBrowser::ShownProject::writeFootnote(const FootnoteDraft& draft,
+    std::wstring SurfaceBrowser::BrowserProject::writeFootnote(const FootnoteDraft& draft,
         const std::wstring_view text)
     {
         if (draft.newFootnote)
@@ -638,10 +639,10 @@ namespace SeeDocs_App::Ui
     {
         const ProjectId id = m_nextId;
         ++m_nextId;
-        std::unique_ptr<ShownProject> made = std::make_unique<ShownProject>(*this, open, id);
-        ShownProject& shown = *made;
-        shown.segment = segmentFor(open.project.name, nullptr);
-        shown.read();
+        std::unique_ptr<BrowserProject> made = std::make_unique<BrowserProject>(*this, open, id);
+        BrowserProject& shown = *made;
+        shown.urlSegment = uniqueProjectUrlSegment(open.project.name, nullptr);
+        shown.rebuildContentsAndIndexes();
         m_projects.push_back(std::move(made));
         for (const TabTree& entry : m_tabTrees)
             addToTree(entry, shown);
@@ -652,7 +653,7 @@ namespace SeeDocs_App::Ui
 
     void SurfaceBrowser::showProject(const OpenProject& open, const ProjectOpenAction openAction)
     {
-        const ShownProject* shown = projectOf(open);
+        const BrowserProject* shown = findBrowserProject(open);
         if (!shown)
             return;
         switch (openAction)
@@ -676,7 +677,7 @@ namespace SeeDocs_App::Ui
     // surface. Each tree's open nodes are asked for before the contents they were made over go.
     void SurfaceBrowser::rebindProject(OpenProject& open)
     {
-        if (ShownProject* shown = rebindTrees(open, &ShownProject::read))
+        if (BrowserProject* shown = rebindTrees(open, &BrowserProject::rebuildContentsAndIndexes))
         {
             rebuildPages(shown, selectedProjectSettingsPage(*shown));
         }
@@ -686,7 +687,7 @@ namespace SeeDocs_App::Ui
     // and the sidebar stand too, so the trees, the contents and the search index are left alone.
     void SurfaceBrowser::rebuildProjectPages(const OpenProject& open)
     {
-        const ShownProject* shown = projectOf(open);
+        const BrowserProject* shown = findBrowserProject(open);
         if (!shown)
             return;
         rebuildPages(shown, selectedProjectSettingsPage(*shown));
@@ -697,7 +698,7 @@ namespace SeeDocs_App::Ui
     // them from - are built again, as are every tree's nodes, the ones open standing open.
     void SurfaceBrowser::rebindSidebar(OpenProject& open)
     {
-        ShownProject* shown = rebindTrees(open, &ShownProject::readSidebar);
+        BrowserProject* shown = rebindTrees(open, &BrowserProject::updateApiRootPath);
         if (!shown)
         {
             return;
@@ -716,14 +717,14 @@ namespace SeeDocs_App::Ui
     // the new path - see BrowserControl::renamePageData - so the pages standing keep their place.
     void SurfaceBrowser::renameProject(OpenProject& open)
     {
-        ShownProject* shown = projectOf(open);
+        BrowserProject* shown = findBrowserProject(open);
         if (!shown)
             return;
-        const std::wstring segment = segmentFor(open.project.name, shown);
-        if (segment != shown->segment)
+        const std::wstring segment = uniqueProjectUrlSegment(open.project.name, shown);
+        if (segment != shown->urlSegment)
         {
-            PageData* page = homePageData().findChild(shown->segment);
-            shown->segment = segment;
+            PageData* page = homePageData().findChild(shown->urlSegment);
+            shown->urlSegment = segment;
             if (page)
                 renamePageData(*page, segment);
         }
@@ -753,12 +754,12 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::removeProject(OpenProject& open)
     {
         const Projects::iterator found = std::ranges::find_if(m_projects,
-            [&open](const std::unique_ptr<ShownProject>& shown) {
+            [&open](const std::unique_ptr<BrowserProject>& shown) {
                 return &shown->open == &open;
             });
         if (found == m_projects.end())
             return;
-        const ShownProject* removed = found->get();
+        const BrowserProject* removed = found->get();
         std::vector<BrowserTab*> closing;
         BrowserTab* survivor = nullptr;
         const BrowserTab* selected = currentTab();
@@ -796,12 +797,12 @@ namespace SeeDocs_App::Ui
     // the carry that asked is still unwinding on it. Every other root page is built again.
     void SurfaceBrowser::orderProjects(const std::span<OpenProject* const> order)
     {
-        reorderProjects(m_projects, order, [](const std::unique_ptr<ShownProject>& shown) {
+        reorderProjects(m_projects, order, [](const std::unique_ptr<BrowserProject>& shown) {
             return &shown->open;
         });
         std::vector<ProjectId> ids{};
         ids.reserve(m_projects.size());
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
             ids.push_back(shown->id);
         for (const TabTree& entry : m_tabTrees)
             entry.tree->orderProjects(ids);
@@ -871,7 +872,7 @@ namespace SeeDocs_App::Ui
         if (!page)
             return false;
         PageData* destination = findOrCreatePageData(path);
-        if (!destination || resolve(*destination).isGone())
+        if (!destination || resolve(*destination).hasUnresolvedSegments())
             return false;
         openLinked(page->pageData(), Url{ path, url.fragment() });
         return true;
@@ -914,7 +915,7 @@ namespace SeeDocs_App::Ui
         }
         if (!target.starts_with(ConfigNames::PathSeparator))
             return;
-        ShownProject* shown = projectOf(target.substr(1));
+        BrowserProject* shown = findBrowserProject(target.substr(1));
         if (!shown)
             return;
         emitEvent<CloseProjectEvent>(shown->open);
@@ -928,7 +929,8 @@ namespace SeeDocs_App::Ui
             const std::optional<Url> url = Url::Parse(target);
             if (!url || url->scheme() != k_pageLinkScheme || !url->path().starts_with(L'/'))
                 continue;
-            if (ShownProject* shown = projectOf(std::wstring_view{ url->path() }.substr(1)))
+            if (BrowserProject* shown =
+                findBrowserProject(std::wstring_view{ url->path() }.substr(1)))
                 projects.push_back(&shown->open);
         }
         if (projects.empty())
@@ -941,20 +943,20 @@ namespace SeeDocs_App::Ui
     // what the last scan read, so a file gone since is said to be gone before anything runs.
     void SurfaceBrowser::openSource(const PageData& from, const SourcePlace& source)
     {
-        ShownProject* shown = resolve(from).project;
+        BrowserProject* shown = resolve(from).project;
         if (!shown)
             return;
         const SourceFile& file = shown->open.surface.files()[source.place.file];
         const std::optional<std::filesystem::path> path = sourcePath(shown->open.project.sourceRoots(), file);
         if (!path)
         {
-            shown->noteGone({}, {});
+            shown->showSourceUnavailableNotice({}, {});
             return;
         }
         std::error_code error{};
         if (!std::filesystem::is_regular_file(*path, error))
         {
-            shown->noteGone(*path, error);
+            shown->showSourceUnavailableNotice(*path, error);
             return;
         }
         m_editorLauncher.open(source.language, *path, source.place.line);
@@ -970,7 +972,7 @@ namespace SeeDocs_App::Ui
         const Target target = resolve(pageData);
         pageData.title = titleOf(pageData, target);
         bool hasChildPages = target.isRoot();
-        const bool canListProjectChildren = target.project && !target.isGone()
+        const bool canListProjectChildren = target.project && !target.hasUnresolvedSegments()
             && !target.isProjectSettingsPage() && !target.searching && !target.list
             && target.method.empty() && target.exportName.empty();
         if (canListProjectChildren && target.isHome())
@@ -995,14 +997,15 @@ namespace SeeDocs_App::Ui
         const Target target = resolve(parent);
         if (target.isRoot())
         {
-            for (const std::unique_ptr<ShownProject>& shown : m_projects)
-                ensureChildPage(parent, shown->segment);
+            for (const std::unique_ptr<BrowserProject>& shown : m_projects)
+                ensureChildPage(parent, shown->urlSegment);
             parent.childPageState = ChildPageState::Cached;
             return;
         }
-        if (target.isGone() || target.isProjectSettingsPage() || target.searching || target.list)
+        if (target.hasUnresolvedSegments() || target.isProjectSettingsPage()
+            || target.searching || target.list)
             return;
-        const ShownProject& project = *target.project;
+        const BrowserProject& project = *target.project;
         const auto addFolderPages = [this, &parent, &project](const std::wstring_view folder,
             const ContentsFolder* contents) {
             for (const std::wstring& name : subfolderNames(project, folder))
@@ -1095,15 +1098,15 @@ namespace SeeDocs_App::Ui
             }
         }
 
-        TabTree& tabTree = treeOf(tab);
+        TabTree& tabTree = getOrCreateTabTree(tab);
         m_trees.setCurrentItem(tabTree.box);
         showTreeWidth(tab);
         followPage(*tabTree.tree, target);
 
         const OpenProject* shown = target.project ? &target.project->open : nullptr;
-        if (shown != m_shownProject)
+        if (shown != m_activeTabProject)
         {
-            m_shownProject = shown;
+            m_activeTabProject = shown;
             emitEvent<ProjectShownEvent>(shown);
             writeRescanTooltip();
         }
@@ -1123,7 +1126,7 @@ namespace SeeDocs_App::Ui
         }
         const ProjectId id = target.project->id;
         const bool standsForFolder = target.searching || target.list;
-        if (target.isHome() || target.isProjectSettingsPage() || target.isGone())
+        if (target.isHome() || target.isProjectSettingsPage() || target.hasUnresolvedSegments())
             tree.selectProjectHomeRow(id);
         else if (standsForFolder && target.folder.empty() && target.itemPath.empty())
             tree.selectProjectHomeRow(id);
@@ -1135,7 +1138,7 @@ namespace SeeDocs_App::Ui
 
     // The editor's say goes to whoever owns the project as a browser event, answered before the
     // editor goes on to read the items back.
-    void SurfaceBrowser::connectSidebarPage(SidebarPage& page, ShownProject& shown)
+    void SurfaceBrowser::connectSidebarPage(SidebarPage& page, BrowserProject& shown)
     {
         SidebarEditor& editor = page.editor();
         editor.addCommands(page.head().titleCommandBar());
@@ -1189,7 +1192,7 @@ namespace SeeDocs_App::Ui
                 SegmentEncoding::SeparatorsOnly);
             return result;
         }
-        ShownProject* project = projectOf(segments.front());
+        BrowserProject* project = findBrowserProject(segments.front());
         if (!project)
             return result;
         result.project = project;
@@ -1280,19 +1283,20 @@ namespace SeeDocs_App::Ui
         return result;
     }
 
-    SurfaceBrowser::ShownProject* SurfaceBrowser::projectOf(const std::wstring_view segment) const
+    SurfaceBrowser::BrowserProject* SurfaceBrowser::findBrowserProject(
+        const std::wstring_view segment) const
     {
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
         {
-            if (shown->segment == segment)
+            if (shown->urlSegment == segment)
                 return shown.get();
         }
         return nullptr;
     }
 
-    SurfaceBrowser::ShownProject* SurfaceBrowser::projectOf(const ProjectId id) const
+    SurfaceBrowser::BrowserProject* SurfaceBrowser::findBrowserProject(const ProjectId id) const
     {
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
         {
             if (shown->id == id)
                 return shown.get();
@@ -1300,9 +1304,10 @@ namespace SeeDocs_App::Ui
         return nullptr;
     }
 
-    SurfaceBrowser::ShownProject* SurfaceBrowser::projectOf(const OpenProject& open) const
+    SurfaceBrowser::BrowserProject* SurfaceBrowser::findBrowserProject(
+        const OpenProject& open) const
     {
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
         {
             if (&shown->open == &open)
                 return shown.get();
@@ -1312,8 +1317,8 @@ namespace SeeDocs_App::Ui
 
     // A slash would split the segment in two. A project whose own segment is asked for again
     // keeps it where its name still gives it, so a project is never renumbered against itself.
-    std::wstring SurfaceBrowser::segmentFor(const std::wstring_view name,
-        const ShownProject* self) const
+    std::wstring SurfaceBrowser::uniqueProjectUrlSegment(const std::wstring_view name,
+        const BrowserProject* self) const
     {
         std::wstring base{ name };
         std::ranges::replace(base, ConfigNames::PathSeparator, k_segmentSlash);
@@ -1323,8 +1328,8 @@ namespace SeeDocs_App::Ui
         for (std::size_t number = 2; ; ++number)
         {
             const bool taken = std::ranges::any_of(m_projects,
-                [self, &result](const std::unique_ptr<ShownProject>& shown) {
-                    return shown.get() != self && shown->segment == result;
+                [self, &result](const std::unique_ptr<BrowserProject>& shown) {
+                    return shown.get() != self && shown->urlSegment == result;
                 });
             if (!taken)
                 return result;
@@ -1332,9 +1337,9 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    void SurfaceBrowser::openPicked(const TreePickEvent& event)
+    void SurfaceBrowser::openSelectedTreeItem(const TreePickEvent& event)
     {
-        const ShownProject* project = projectOf(event.project);
+        const BrowserProject* project = findBrowserProject(event.project);
         if (!project)
             return;
         std::wstring path;
@@ -1358,7 +1363,7 @@ namespace SeeDocs_App::Ui
     // The move is done once goTo returns, unless the page shown refused to be left.
     void SurfaceBrowser::editSidebar(const TreeEditSidebarEvent& event)
     {
-        const ShownProject* project = projectOf(event.project);
+        const BrowserProject* project = findBrowserProject(event.project);
         if (!project)
             return;
         goTo(Url{ pathOf(*project, ProjectSettingsPage::Sidebar) });
@@ -1372,12 +1377,12 @@ namespace SeeDocs_App::Ui
 
     void SurfaceBrowser::openProjectOptions(const TreeProjectOptionsEvent& event)
     {
-        if (const ShownProject* project = projectOf(event.project))
+        if (const BrowserProject* project = findBrowserProject(event.project))
             goTo(Url{ pathOf(*project, ProjectSettingsPage::Options) });
     }
 
     // The tree stands apart from the page a pick's move takes down, so the move needs no wait.
-    SurfaceBrowser::TabTree& SurfaceBrowser::treeOf(const BrowserTab& tab)
+    SurfaceBrowser::TabTree& SurfaceBrowser::getOrCreateTabTree(const BrowserTab& tab)
     {
         for (TabTree& entry : m_tabTrees)
         {
@@ -1391,7 +1396,7 @@ namespace SeeDocs_App::Ui
         SidebarTree& tree = box.createBody<SidebarTree>(Padding{ 4.0f });
         m_tabTrees.push_back({ .tab = &tab, .box = &box, .tree = &tree });
         const std::size_t index = m_tabTrees.size() - 1;
-        tree.connectEvent(this, &SurfaceBrowser::openPicked);
+        tree.connectEvent(this, &SurfaceBrowser::openSelectedTreeItem);
         tree.connectEvent(this, &SurfaceBrowser::editSidebar);
         tree.connectEvent(this, &SurfaceBrowser::openProjectOptions);
         const BrowserTab* owner = &tab;
@@ -1402,13 +1407,13 @@ namespace SeeDocs_App::Ui
                     storeTreeState(entry, event.project);
             }
         });
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
             addToTree(m_tabTrees[index], *shown);
         return m_tabTrees[index];
     }
 
     // A project the tab's file says nothing of comes in closed.
-    void SurfaceBrowser::addToTree(const TabTree& entry, const ShownProject& shown)
+    void SurfaceBrowser::addToTree(const TabTree& entry, const BrowserProject& shown)
     {
         entry.tree->addProject(shown.id, shown.open.project.name, shown.open.project.sidebar,
             shown.contentsTree, shown.open.styles);
@@ -1429,7 +1434,7 @@ namespace SeeDocs_App::Ui
     // comes back as the tab left it.
     void SurfaceBrowser::storeTreeState(const TabTree& entry, const ProjectId id)
     {
-        const ShownProject* shown = projectOf(id);
+        const BrowserProject* shown = findBrowserProject(id);
         if (!shown)
             return;
         const SidebarExpansionState open = entry.tree->expansionState(id);
@@ -1476,14 +1481,14 @@ namespace SeeDocs_App::Ui
         };
     }
 
-    std::wstring SurfaceBrowser::homePath(const ShownProject& project)
+    std::wstring SurfaceBrowser::homePath(const BrowserProject& project)
     {
         std::wstring result;
-        result.append(1, ConfigNames::PathSeparator).append(project.segment);
+        result.append(1, ConfigNames::PathSeparator).append(project.urlSegment);
         return result;
     }
 
-    std::wstring SurfaceBrowser::pathOf(const ShownProject& project,
+    std::wstring SurfaceBrowser::pathOf(const BrowserProject& project,
         const ProjectSettingsPage settingsPage)
     {
         const std::wstring_view segment = settingsPage == ProjectSettingsPage::Sidebar
@@ -1495,7 +1500,7 @@ namespace SeeDocs_App::Ui
     }
 
     // An item's path spells its names with the url's own separator, as a folder's does.
-    std::wstring SurfaceBrowser::itemPathOf(const ShownProject& project,
+    std::wstring SurfaceBrowser::itemPathOf(const BrowserProject& project,
         const std::wstring_view item)
     {
         std::wstring result = homePath(project);
@@ -1504,15 +1509,15 @@ namespace SeeDocs_App::Ui
         return result;
     }
 
-    std::wstring SurfaceBrowser::pathOf(const ShownProject& project,
+    std::wstring SurfaceBrowser::pathOf(const BrowserProject& project,
         const std::wstring_view folder, const ContentsModule* module, const Type* type,
         const std::wstring_view member)
     {
-        return pathUnder(project, project.apisPath, folder, module, type, member);
+        return pathUnder(project, project.apiRootPath, folder, module, type, member);
     }
 
     // A folder's path spells its folders with the url's own separator.
-    std::wstring SurfaceBrowser::pathUnder(const ShownProject& project,
+    std::wstring SurfaceBrowser::pathUnder(const BrowserProject& project,
         const std::wstring_view item, const std::wstring_view folder,
         const ContentsModule* module, const Type* type, const std::wstring_view member)
     {
@@ -1531,7 +1536,7 @@ namespace SeeDocs_App::Ui
 
     // The folders directly under one are read off the path of every folder with modules, in
     // the order the folders read, each once.
-    std::vector<std::wstring> SurfaceBrowser::subfolderNames(const ShownProject& project,
+    std::vector<std::wstring> SurfaceBrowser::subfolderNames(const BrowserProject& project,
         const std::wstring_view folder)
     {
         std::vector<std::wstring> result;
@@ -1589,8 +1594,8 @@ namespace SeeDocs_App::Ui
             return RowIcon::Home;
         if (target.searching)
             return RowIcon::Search;
-        if (!target.project || target.isGone() || target.list || !target.method.empty()
-            || !target.exportName.empty())
+        if (!target.project || target.hasUnresolvedSegments() || target.list
+            || !target.method.empty() || !target.exportName.empty())
         {
             return std::nullopt;
         }
@@ -1619,9 +1624,9 @@ namespace SeeDocs_App::Ui
                 return rootPage();
             return searchPageOf(target);
         }
-        if (target.isGone() || target.isProjectSettingsPage())
+        if (target.hasUnresolvedSegments() || target.isProjectSettingsPage())
             return std::nullopt;
-        const ShownProject& project = *target.project;
+        const BrowserProject& project = *target.project;
         OpenProject& open = project.open;
         if (target.list)
         {
@@ -1661,7 +1666,7 @@ namespace SeeDocs_App::Ui
         return methodPage(open.surface, open.notes, *target.type, target.method, roots);
     }
 
-    Page SurfaceBrowser::homePageOf(const ShownProject& project)
+    Page SurfaceBrowser::homePageOf(const BrowserProject& project)
     {
         Page page = itemsPageOf(project, nullptr, {});
         page.titleCommands.push_back({
@@ -1683,7 +1688,7 @@ namespace SeeDocs_App::Ui
     // **A divider parts the list into tables**, each standing on the page bare; a row wears the
     // mark of its item's kind and links to the item's page by path. An All the APIs item without
     // a subgroup puts what its page would say in its place.
-    Page SurfaceBrowser::itemsPageOf(const ShownProject& project, const SidebarItem* category,
+    Page SurfaceBrowser::itemsPageOf(const BrowserProject& project, const SidebarItem* category,
         const std::wstring_view itemPath)
     {
         const SidebarItems& items = category ? category->items : project.open.project.sidebar;
@@ -1754,7 +1759,7 @@ namespace SeeDocs_App::Ui
         return page;
     }
 
-    Page SurfaceBrowser::apisPageOf(const ShownProject& project, const SidebarItem& item)
+    Page SurfaceBrowser::apisPageOf(const BrowserProject& project, const SidebarItem& item)
     {
         OpenProject& open = project.open;
         Page page = homePage(open.surface, open.notes, project.contents, item.name);
@@ -1767,7 +1772,7 @@ namespace SeeDocs_App::Ui
 
     // The holdings and the words for a project with nothing to document go to the head, the
     // folders and the root's modules where the page stands so far.
-    void SurfaceBrowser::addApisContents(Page& page, const ShownProject& project)
+    void SurfaceBrowser::addApisContents(Page& page, const BrowserProject& project)
     {
         OpenProject& open = project.open;
         Page apis = homePage(open.surface, open.notes, project.contents, {});
@@ -1817,7 +1822,7 @@ namespace SeeDocs_App::Ui
     Section SurfaceBrowser::projectsSection() const
     {
         TableGroup projects;
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
         {
             TableRow row;
             row.pageKind = PageKind::Project;
@@ -1857,7 +1862,7 @@ namespace SeeDocs_App::Ui
     }
 
     // The command is about the project's home path, which answerCommand reads the project off.
-    Command SurfaceBrowser::closeCommand(const ShownProject& project, std::wstring text)
+    Command SurfaceBrowser::closeCommand(const BrowserProject& project, std::wstring text)
     {
         return {
             .text = std::move(text),
@@ -1879,7 +1884,7 @@ namespace SeeDocs_App::Ui
             view.show(searchPageOf(target), stylesOf(target));
             return;
         }
-        if (target.isGone())
+        if (target.hasUnresolvedSegments())
         {
             view.showText(goneWords(data));
             return;
@@ -1905,10 +1910,10 @@ namespace SeeDocs_App::Ui
             view.show(std::move(*built), stylesOf(target));
     }
 
-    SurfaceBrowser::ShownProject* SurfaceBrowser::rebindTrees(OpenProject& open,
-        void (ShownProject::*read)())
+    SurfaceBrowser::BrowserProject* SurfaceBrowser::rebindTrees(OpenProject& open,
+        void (BrowserProject::*read)())
     {
-        ShownProject* shown = projectOf(open);
+        BrowserProject* shown = findBrowserProject(open);
         if (!shown)
         {
             return nullptr;
@@ -1944,7 +1949,7 @@ namespace SeeDocs_App::Ui
     }
 
     // The root's search reads every project, as the root lists them.
-    bool SurfaceBrowser::reaches(const Target& target, const ShownProject* project)
+    bool SurfaceBrowser::reaches(const Target& target, const BrowserProject* project)
     {
         if (target.isRoot() || (target.searching && !target.project))
             return true;
@@ -1957,7 +1962,7 @@ namespace SeeDocs_App::Ui
         return tab ? tab->browserPage() : nullptr;
     }
 
-    const BrowserPage* SurfaceBrowser::selectedProjectSettingsPage(const ShownProject& shown)
+    const BrowserPage* SurfaceBrowser::selectedProjectSettingsPage(const BrowserProject& shown)
     {
         const BrowserPage* page = selectedTabPage();
         if (!page)
@@ -1971,7 +1976,7 @@ namespace SeeDocs_App::Ui
     //
     // **A page a project reaches was built since the project was added** - adding one drops every
     // page on its paths - so the target a standing page resolves to says which kind of page it is.
-    void SurfaceBrowser::rebuildPages(const ShownProject* project, const BrowserPage* keep)
+    void SurfaceBrowser::rebuildPages(const BrowserProject* project, const BrowserPage* keep)
     {
         for (BrowserTab& tab : tabs())
         {
@@ -1987,7 +1992,7 @@ namespace SeeDocs_App::Ui
     // unwound, where the words changed what the page is made of: a footnote added. Any other
     // tab's page the project reaches goes, and is built when its tab is selected. A page of the
     // project itself takes no words from the files, and stands as it is.
-    void SurfaceBrowser::refreshPages(const ShownProject& project,
+    void SurfaceBrowser::refreshPages(const BrowserProject& project,
         std::optional<Reference> show)
     {
         for (BrowserTab& tab : tabs())
@@ -2042,7 +2047,7 @@ namespace SeeDocs_App::Ui
     Text SurfaceBrowser::goneWords(const PageData& data) const
     {
         const Target target = resolve(data);
-        const ShownProject* project = target.project;
+        const BrowserProject* project = target.project;
         Text text{ stylesOf(target) };
         text << StyledText{ TextStyles::Title, L"No such page" };
         text << k_endLine << k_endLine;
@@ -2135,7 +2140,7 @@ namespace SeeDocs_App::Ui
     }
 
     // Read from no page, a name alone names every namesake going by it.
-    std::optional<Url> SurfaceBrowser::urlIn(const ShownProject& project,
+    std::optional<Url> SurfaceBrowser::urlIn(const BrowserProject& project,
         const std::wstring_view target) const
     {
         const LinkedPlaces places = placesIn(project, target, Target{});
@@ -2168,7 +2173,7 @@ namespace SeeDocs_App::Ui
     // namesake going by it, narrowed by the page it is read from. A member that has no page of its
     // own is a row of its type's page, which the anchor names. A list stands under its folder's
     // path, the root's under the home's.
-    SurfaceBrowser::LinkedPlaces SurfaceBrowser::placesIn(const ShownProject& project,
+    SurfaceBrowser::LinkedPlaces SurfaceBrowser::placesIn(const BrowserProject& project,
         const std::wstring_view target, const Target& from) const
     {
         if (const std::optional<ListLink> list = readListLink(target))
@@ -2187,8 +2192,9 @@ namespace SeeDocs_App::Ui
         if (found != project.targets.end())
             return { { .url = pageOfTarget(found->second), .target = &found->second } };
         LinkedPlaces result;
-        const Namesakes::const_iterator named = project.namesakes.find(std::wstring{ target });
-        if (named != project.namesakes.end())
+        const Namesakes::const_iterator named =
+            project.typesByQualifiedName.find(std::wstring{ target });
+        if (named != project.typesByQualifiedName.end())
         {
             for (const Target* each : narrowed(named->second, from))
                 result.push_back({ .url = pageOfTarget(*each), .target = each });
@@ -2213,10 +2219,11 @@ namespace SeeDocs_App::Ui
         TargetList owners;
         const std::wstring ownerSpelling{ link->type };
         const Targets::const_iterator exact = project.targets.find(ownerSpelling);
-        const Namesakes::const_iterator ownerNamesakes = project.namesakes.find(ownerSpelling);
+        const Namesakes::const_iterator ownerNamesakes =
+            project.typesByQualifiedName.find(ownerSpelling);
         if (exact != project.targets.end())
             owners.push_back(&exact->second);
-        else if (ownerNamesakes != project.namesakes.end())
+        else if (ownerNamesakes != project.typesByQualifiedName.end())
             owners = narrowed(ownerNamesakes->second, from);
         for (const Target* owner : owners)
         {
@@ -2265,7 +2272,7 @@ namespace SeeDocs_App::Ui
     void SurfaceBrowser::showLinkChoices(const PageData& from, const LinkedPlaces& places,
         Control& owner, const SelectTab select)
     {
-        const ShownProject* project = resolve(from).project;
+        const BrowserProject* project = resolve(from).project;
         if (!project)
             return;
         Menu menu{ owner };
@@ -2313,23 +2320,23 @@ namespace SeeDocs_App::Ui
             showLinkChoices(*request->from, places, *request->owner, request->select);
     }
 
-    SurfaceBrowser::ShownProjects SurfaceBrowser::searchedProjects() const
+    SurfaceBrowser::SearchProjectList SurfaceBrowser::projectsInSearchScope() const
     {
-        ShownProjects result;
-        if (m_shownProject)
+        SearchProjectList result;
+        if (m_activeTabProject)
         {
-            if (const ShownProject* shown = projectOf(*m_shownProject))
+            if (const BrowserProject* shown = findBrowserProject(*m_activeTabProject))
             {
                 result.push_back(shown);
                 return result;
             }
         }
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
             result.push_back(shown.get());
         return result;
     }
 
-    std::wstring SurfaceBrowser::searchPath(const ShownProject* project,
+    std::wstring SurfaceBrowser::searchPath(const BrowserProject* project,
         const std::wstring_view folder, const std::wstring_view query)
     {
         std::wstring result = project
@@ -2341,15 +2348,16 @@ namespace SeeDocs_App::Ui
         return result;
     }
 
-    SurfaceBrowser::ShownProjects SurfaceBrowser::searchedProjects(const Target& target) const
+    SurfaceBrowser::SearchProjectList SurfaceBrowser::projectsInSearchScope(
+        const Target& target) const
     {
-        ShownProjects result;
+        SearchProjectList result;
         if (target.project)
         {
             result.push_back(target.project);
             return result;
         }
-        for (const std::unique_ptr<ShownProject>& shown : m_projects)
+        for (const std::unique_ptr<BrowserProject>& shown : m_projects)
             result.push_back(shown.get());
         return result;
     }
@@ -2388,9 +2396,9 @@ namespace SeeDocs_App::Ui
     // which names the project each row stands in.
     Page SurfaceBrowser::searchPageOf(const Target& target) const
     {
-        const ShownProjects projects = searchedProjects(target);
+        const SearchProjectList projects = projectsInSearchScope(target);
         SearchedProjects searched;
-        for (const ShownProject* project : projects)
+        for (const BrowserProject* project : projects)
         {
             searched.push_back({
                 .name = project->open.project.name,
@@ -2570,12 +2578,12 @@ namespace SeeDocs_App::Ui
         struct Found
         {
             NameHit hit;
-            const ShownProject* project{ nullptr };
+            const BrowserProject* project{ nullptr };
         };
 
-        const ShownProjects projects = searchedProjects();
+        const SearchProjectList projects = projectsInSearchScope();
         std::vector<Found> found;
-        for (const ShownProject* project : projects)
+        for (const BrowserProject* project : projects)
         {
             for (const NameHit& hit : project->index.findNames(typed, k_maxNameSuggestions))
                 found.push_back({ .hit = hit, .project = project });
@@ -2748,7 +2756,7 @@ namespace SeeDocs_App::Ui
     // built again.
     void SurfaceBrowser::rescanShown()
     {
-        for (const ShownProject* project : searchedProjects())
+        for (const BrowserProject* project : projectsInSearchScope())
         {
             emitEvent<RescanProjectEvent>(project->open);
         }
@@ -2762,7 +2770,8 @@ namespace SeeDocs_App::Ui
     // open, and the action puts the key after them.
     void SurfaceBrowser::writeRescanTooltip()
     {
-        const ShownProject* shown = m_shownProject ? projectOf(*m_shownProject) : nullptr;
+        const BrowserProject* shown =
+            m_activeTabProject ? findBrowserProject(*m_activeTabProject) : nullptr;
         const std::wstring place = shown ? shown->open.project.name : rootSearchScopeName();
         Actions::rescan.tooltipText() = place.empty()
             ? TooltipText{}

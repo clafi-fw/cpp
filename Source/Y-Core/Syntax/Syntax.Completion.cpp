@@ -323,7 +323,7 @@ namespace ClaFi::Syntax
 
     std::optional<CompletionKind> completionKindOf(const std::wstring_view word)
     {
-        return enumValue<CompletionKind>(k_kindNames, word, equalFolded);
+        return enumValue<CompletionKind>(k_kindNames, word, equalIgnoringCase);
     }
 
     std::wstring_view CompletionContext::typedPrefix(const std::wstring_view line) const
@@ -348,19 +348,19 @@ namespace ClaFi::Syntax
     bool matchesCompletionPrefix(const Language& language, const std::wstring_view name,
         const std::wstring_view typed)
     {
-        return language.ignoreCase ? startsWithFolded(name, typed) : name.starts_with(typed);
+        return language.ignoreCase ? startsWithIgnoringCase(name, typed) : name.starts_with(typed);
     }
 
     bool completionNameLess(const Language& language, const std::wstring_view left,
         const std::wstring_view right)
     {
-        return language.ignoreCase ? lessFolded(left, right) : left < right;
+        return language.ignoreCase ? lessIgnoringCase(left, right) : left < right;
     }
 
     bool completionNamesEqual(const Language& language, const std::wstring_view left,
         const std::wstring_view right)
     {
-        return language.ignoreCase ? equalFolded(left, right) : left == right;
+        return language.ignoreCase ? equalIgnoringCase(left, right) : left == right;
     }
 
     bool completionBlocked(const Tokens& lineTokens, const std::size_t caret)

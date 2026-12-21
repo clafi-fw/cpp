@@ -889,7 +889,7 @@ namespace SeeDocs_App
         [[nodiscard]] Surface surfaceOf(const Dom::Section& root)
         {
             Surface surface;
-            surface.setScanned(parseUtcSpelling(root.valueOr<std::wstring>(Keys::Scanned)));
+            surface.setScanned(parseUtcTimestamp(root.valueOr<std::wstring>(Keys::Scanned)));
             const ScanSettings settings = readScanSettings(root);
             surface.setMode(settings.mode);
             surface.setHintRules(settings.hints);
@@ -972,7 +972,7 @@ namespace SeeDocs_App
 
         Entry root{ orders.root };
         const auto& scanned = surface.scanned();
-        root.setText(Keys::Scanned, scanned ? utcSpelling(*scanned) : L"");
+        root.setText(Keys::Scanned, scanned ? formatUtcTimestamp(*scanned) : L"");
         if (surface.mode() != ScanMode::AnyCppAndDelphi)
             root.setText(ScanKeys::ReadAs, scanModeName(surface.mode()));
         if (surface.hintRules().format != HintFormat::AnyComment)

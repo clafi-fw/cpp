@@ -91,7 +91,7 @@ namespace MillScene_App
     // lands its last step rather than writing a half-worn blend.
     constexpr std::chrono::milliseconds k_themeCrossfade{ 600 };
     constexpr int k_outgoingSceneImage{ 0 }; // the kept image the scene being left fades out of
-    constexpr int k_pausedSceneImage{ 1 };
+    constexpr int k_pausedFrameImageId{ 1 };
 
     constexpr std::wstring_view k_linkScheme{ L"millscene" };
 
@@ -126,11 +126,11 @@ namespace MillScene_App
         // Draw time and frame rate over the span the chart shows
         struct RecentFrameMetrics
         {
-            double drawMs{ 0.0 };
+            double averagePaintTimeMs{ 0.0 };
             double fps{ 0.0 };
         };
     private:
-        void detectGraphics(Control& owner);
+        void detectGraphicsSettings(Control& owner);
         void paintScene(PaintEvent&);
         void captureOutgoingFrame(PaintEvent&);
         // Whether the scene is drawn at a share below the panel's own pixels this frame.
@@ -148,7 +148,7 @@ namespace MillScene_App
         [[nodiscard]] PathArt::SceneParams sceneParamsFor(const Graphics::Canvas&,
             const FloatRect& bounds) const;
         void advanceSceneFade();
-        void advanceCycleTime();
+        void advanceSceneTime();
         // The picker's scenes: the mill at 0, then the others in their order.
         [[nodiscard]] PathArt::Scene& sceneAt(std::size_t index);
         [[nodiscard]] std::size_t sceneCount() const;
@@ -189,16 +189,16 @@ namespace MillScene_App
         void storeSceneViews();
         void storeSceneView(const PathArt::Scene&);
 
-        void traceMetrics();
-        // The readings, written ahead of every frame. See writeMetricsTooltip
-        void writeMetrics();
+        void logFrameMetrics();
+        // Refreshes the performance readout before each frame.
+        void updateMetricsReadout();
         [[nodiscard]] RecentFrameMetrics recentFrameMetrics() const;
-        void writeMetricsTooltip(AdjustTooltipEvent&);
+        void buildMetricsTooltip(AdjustTooltipEvent&);
 
         // The ways in and out of full screen, the bars following; answers the full-screen toggle.
         [[nodiscard]] Action& connectFullscreen();
         // Shows the title bar and the strip under the scene in a window, and neither fullscreen.
-        void followFullscreen();
+        void updateFullscreenLayout();
         // Populates the Scene submenu in the context menu.
         void buildScenePickerSubmenu(Menu& list);
         void showSceneOptionsMenu(SplitButton& button, std::size_t sceneIndex);
@@ -228,9 +228,7 @@ namespace MillScene_App
         SingleSelectionStackView* m_submenuScenePicker{}; // Set while the submenu is open.
         SubmenuItem* m_sceneOptionsSubmenuItem{};
         std::optional<std::size_t> m_optionsMenuSceneIndex{};
-        // The chart draws the benchmark above; it wears the scene's own colors, which is why it
-        // is held rather than added and forgotten.
-        // When the readings last went to stderr. See traceMetrics.
+        // Limit frame metrics on stderr to one line per second.
         Diagnostic::TimePoint m_lastMetricsTrace{ Diagnostic::Clock::now() };
 
         Diagnostic::FpsBenchmark m_fpsBenchmark{};
@@ -261,10 +259,10 @@ namespace MillScene_App
             MouseFocus::Self,
             Padding{ k_scenePadding }
         ) };
-        ClaFiApps::PlaybackClock m_paintTimer;
+        ClaFiApps::PlaybackClock m_playbackClock;
         ScopedEventConnection m_graphicsDetectionConnection{};
         bool m_detectingGraphics{};
-        bool m_capturePausedScene{};
+        bool m_pausedFrameCapturePending{};
         Color m_sceneBackground{};
 
         StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
@@ -415,7 +413,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     }
     advanceSceneFade();
 
-    advanceCycleTime();
+    advanceSceneTime();
     m_scenePanel.showScene(sceneAt(m_displayedSceneIndex), sceneRect,
         scaled ? FloatRect::FromSize(renderSize.toFloat()) : sceneRect);
     m_scenePanel.advanceView();
@@ -447,7 +445,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
             drawScene(sceneAt(m_displayedSceneIndex), event.canvas(), event.controlBounds(),
                 background, m_sceneTime, appContext().renderScalePercent());
             });
-        traceMetrics();
+        logFrameMetrics();
     }
     else
     {
@@ -710,7 +708,7 @@ void MillSceneForm::advanceSceneFade()
         m_sceneFadeStart.reset();
 }
 
-void MillSceneForm::advanceCycleTime()
+void MillSceneForm::advanceSceneTime()
 {
     if (m_fpsBenchmark.buckets().empty())
         return;
@@ -718,11 +716,11 @@ void MillSceneForm::advanceCycleTime()
     using namespace std::chrono;
     const seconds cycleDuration = sceneAt(m_displayedSceneIndex).cycleDuration();
 
-    const Diagnostic::TimePoint newRun = Diagnostic::Clock::now();
-    const Diagnostic::Clock::duration sincePreviousRun = newRun - m_lastCycleUpdate;
-    m_lastCycleUpdate = newRun;
+    const Diagnostic::TimePoint now = Diagnostic::Clock::now();
+    const Diagnostic::Clock::duration elapsedSinceLastUpdate = now - m_lastCycleUpdate;
+    m_lastCycleUpdate = now;
     // The step is a ratio of the time a full cycle of the scene takes.
-    const float elapsedCycles = static_cast<float>(sincePreviousRun.count())
+    const float elapsedCycles = static_cast<float>(elapsedSinceLastUpdate.count())
         / duration_cast<Diagnostic::Clock::duration>(cycleDuration).count();
 
     m_sceneTime.advanceCycles(elapsedCycles);
@@ -958,7 +956,7 @@ void MillSceneForm::storeSceneView(const PathArt::Scene& scene)
     scene.storePlaybackIn(views);
 }
 
-void MillSceneForm::traceMetrics()
+void MillSceneForm::logFrameMetrics()
 {
 #pragma warning(push)
 #pragma warning(disable : 4996) // 'getenv': the **crt's** alternative is Windows-only
@@ -977,16 +975,17 @@ void MillSceneForm::traceMetrics()
     std::fprintf(stderr,
         "[fps] %.0fx%.0f  draw %6.2f ms (%5.1f fps)  frame %6.2f ms (%5.1f fps)  cpu %5.1f%%\n",
         m_fpsBenchmark.dimensions().x, m_fpsBenchmark.dimensions().y,
-        readings.drawMs, readings.drawMs > 0.0 ? 1000.0 / readings.drawMs : 0.0,
+        readings.averagePaintTimeMs,
+        readings.averagePaintTimeMs > 0.0 ? 1000.0 / readings.averagePaintTimeMs : 0.0,
         readings.fps > 0.0 ? 1000.0 / readings.fps : 0.0, readings.fps,
         m_fpsBenchmark.cpuUsage().lastValue());
 }
 
-void MillSceneForm::writeMetrics()
+void MillSceneForm::updateMetricsReadout()
 {
-    double cpuVal = m_fpsBenchmark.cpuUsage().lastValue();
-    if (cpuVal > 10000.0)
-        cpuVal = 0.0;
+    double cpuUsagePercent = m_fpsBenchmark.cpuUsage().lastValue();
+    if (cpuUsagePercent > 10000.0)
+        cpuUsagePercent = 0.0;
 
     const RecentFrameMetrics readings = recentFrameMetrics();
 
@@ -998,12 +997,13 @@ void MillSceneForm::writeMetrics()
     lines << ColoredText{ muted, L"x" };
     lines << ColoredText{ ink, std::format(L"{:.0f} ", m_fpsBenchmark.dimensions().y) };
     lines << ColoredText{ muted, L"pix\u202F", Space{ 0.0f } } << k_endLine;
-    lines << ColoredText{ ink, std::format(L"{:.2f} ", cpuVal) };
+    lines << ColoredText{ ink, std::format(L"{:.2f} ", cpuUsagePercent) };
     lines << ColoredText{ muted, L"CPU\u202F", Space{ 0.0f } } << k_endLine;
-    lines << ColoredText{ ink, std::format(L"{:.2f} ", readings.drawMs) };
+    lines << ColoredText{ ink, std::format(L"{:.2f} ", readings.averagePaintTimeMs) };
     lines << ColoredText{ muted, L"ms\u202F\u202F", Space{ 0.0f } } << k_endLine;
     lines << ColoredText{ ink,
-        std::format(L"{:.0f} ", readings.drawMs > 0.0 ? 1000.0 / readings.drawMs : 0.0) };
+        std::format(L"{:.0f} ",
+            readings.averagePaintTimeMs > 0.0 ? 1000.0 / readings.averagePaintTimeMs : 0.0) };
     lines << ColoredText{ muted, L"draw" } << k_endLine;
     lines << ColoredText{ ink, std::format(L"{:.0f} ", readings.fps) };
     lines << ColoredText{ muted, L"FPS\u202F", Space{ 0.0f } } << k_endLine;
@@ -1017,7 +1017,7 @@ MillSceneForm::RecentFrameMetrics MillSceneForm::recentFrameMetrics() const
     const Diagnostic::FpsBenchmark::Recent recent =
         m_fpsBenchmark.recent(Diagnostic::FpsBenchmark::k_historySpan, Diagnostic::Clock::now());
     RecentFrameMetrics result;
-    result.drawMs = recent.wholePaintMs;
+    result.averagePaintTimeMs = recent.wholePaintMs;
     result.fps = recent.fps;
     return result;
 }
@@ -1041,7 +1041,7 @@ Action& MillSceneForm::connectFullscreen()
         } }
     );
     form().onFullscreenChange([this, &fullscreenToggle, fullscreenCaption](FormFullscreenChangeEvent&) {
-        followFullscreen();
+        updateFullscreenLayout();
         fullscreenToggle.text() = fullscreenCaption();
         fullscreenToggle.invalidateText();
     });
@@ -1065,7 +1065,7 @@ Action& MillSceneForm::connectFullscreen()
     return fullscreenToggle;
 }
 
-void MillSceneForm::followFullscreen()
+void MillSceneForm::updateFullscreenLayout()
 {
     const bool inWindow = !form().isFullscreen();
     m_titleBar.setVisible(inWindow);

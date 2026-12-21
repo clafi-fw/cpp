@@ -71,7 +71,7 @@ namespace ClaFi::Transfer
                 for (const Format& listed : formats)
                 {
                     if (listed.kind() == Format::Kind::Custom
-                        && equalAsciiFolded(name(listed.name()), spelling))
+                        && equalIgnoringAsciiCase(name(listed.name()), spelling))
                     {
                         return &listed;
                     }

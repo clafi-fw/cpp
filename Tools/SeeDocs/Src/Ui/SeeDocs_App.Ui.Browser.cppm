@@ -334,7 +334,7 @@ namespace SeeDocs_App::Ui
         // Forgets a focus origin being deleted, and the owner of a pending link menu.
         void nestedControlDeleted(Control*) override;
     private:
-        struct ShownProject;
+        struct BrowserProject;
         // Project settings pages use a dot-prefixed path segment after the project name.
         enum class ProjectSettingsPage
         {
@@ -350,7 +350,7 @@ namespace SeeDocs_App::Ui
         // answers for makes the path one no project open carries.
         struct Target
         {
-            ShownProject* project{ nullptr };   // null for the root, and for no project open
+            BrowserProject* project{ nullptr };   // null for the root, and for no project open
             const SidebarItem* item{ nullptr }; // the item the path names, or stands under
             std::wstring itemPath{};            // the item's names from the top, a slash between
             std::size_t itemDepth{ 0 };         // how many segments past the project's are items
@@ -380,7 +380,7 @@ namespace SeeDocs_App::Ui
             // Whether the folders stand where the path does: under an All the APIs item, in the
             // list one without a subgroup stands in, or under the home of a sidebar with none.
             [[nodiscard]] bool holdsFolders() const;
-            [[nodiscard]] bool isGone() const;
+            [[nodiscard]] bool hasUnresolvedSegments() const;
         };
         // The folder, module and type a link names, keyed by the link - a folder by its path,
         // whether or not it holds modules, a module by moduleLink and a type by typeLink.
@@ -391,30 +391,27 @@ namespace SeeDocs_App::Ui
         // Every folder on the way to one with modules, keyed by its path, with the modules
         // the folder holds - null for one that only holds other folders.
         using Folders = std::unordered_map<std::wstring, const ContentsFolder*>;
-        // A project shown: what the workspace opened, the segment its urls start with, and what
-        // its surface lists, read for the trees and the paths. Its pages' edits go through it.
-        struct ShownProject : public IPageWriter
+        // Each open project has its own URL segment, contents tree and search index.
+        struct BrowserProject : public IPageWriter
         {
-            ShownProject(SurfaceBrowser&, OpenProject&, ProjectId);
+            BrowserProject(SurfaceBrowser&, OpenProject&, ProjectId);
             SurfaceBrowser& browser;
             OpenProject& open;
             ProjectId id;
-            std::wstring segment{};
-            // Where the sidebar's first All the APIs item puts the folders - its own path in a
-            // subgroup, else its list's; empty where it has none, the folders then unlisted.
-            std::wstring apisPath{};
+            std::wstring urlSegment{};
+            // Path where the sidebar lists the API folders. Empty for the project root.
+            std::wstring apiRootPath{};
             ContentsFolders contents{};
             ContentsTree contentsTree{};   // over the contents, which every tab's tree reads
             SearchIndex index{};   // over the contents, which a search reads
             Targets targets{};
-            Namesakes namesakes{};
+            Namesakes typesByQualifiedName{};
             Folders folders{};
-            NoticeHandle goneSource{};   // a source a page names that is not where it was read
-            // Reads the contents, the targets and the folders off the surface as it now reads.
-            void read();
-            void readSidebar();   // where the folders stand, off the sidebar as it now reads
-            // Puts up a notice that the source is gone, Rescan its answer. See README
-            void noteGone(const std::filesystem::path&, std::error_code);
+            NoticeHandle sourceUnavailableNotice{};
+            void rebuildContentsAndIndexes();
+            void updateApiRootPath();
+            // Offers to rescan the project when a source file cannot be opened.
+            void showSourceUnavailableNotice(const std::filesystem::path&, std::error_code);
             // Whether the hint can be written: the project edits hints directly, and its surface
             // was read by the rules it asks.
             [[nodiscard]] bool canWriteHint(const CommentSite&) const override;
@@ -427,7 +424,7 @@ namespace SeeDocs_App::Ui
                 std::wstring_view text) override;
         };
         // Held by pointer: a page writes through its project, and the tree's picks name it.
-        using Projects = std::vector<std::unique_ptr<ShownProject>>;
+        using Projects = std::vector<std::unique_ptr<BrowserProject>>;
         // A tab's tree, in the box that scrolls it.
         struct TabTree
         {
@@ -439,7 +436,7 @@ namespace SeeDocs_App::Ui
         // A line of the search box's list: a name and the project it stands in, or a search.
         struct SearchSuggestion
         {
-            const ShownProject* project{ nullptr };   // null for a search
+            const BrowserProject* project{ nullptr };   // null for a search
             const NamedEntry* entry{ nullptr };
             std::wstring searchPath{};   // the page a search's line opens
         };
@@ -447,12 +444,12 @@ namespace SeeDocs_App::Ui
         // A folder, a project or all projects available for a search.
         struct SearchScope
         {
-            const ShownProject* project{ nullptr };   // null for the root's
+            const BrowserProject* project{ nullptr };   // null for the root's
             std::wstring folder{};   // empty for the whole project
             std::wstring name{};   // what the search's line calls it
         };
         using SearchScopes = std::vector<SearchScope>;
-        using ShownProjects = std::vector<const ShownProject*>;
+        using SearchProjectList = std::vector<const BrowserProject*>;
         // A page a link names: its url, and the target it is where it is a module's or a type's.
         struct LinkedPlace
         {
@@ -472,40 +469,40 @@ namespace SeeDocs_App::Ui
         };
     private:
         [[nodiscard]] Target resolve(const PageData&) const;
-        [[nodiscard]] ShownProject* projectOf(std::wstring_view segment) const;
-        [[nodiscard]] ShownProject* projectOf(ProjectId) const;
-        [[nodiscard]] ShownProject* projectOf(const OpenProject&) const;
+        [[nodiscard]] BrowserProject* findBrowserProject(std::wstring_view segment) const;
+        [[nodiscard]] BrowserProject* findBrowserProject(ProjectId) const;
+        [[nodiscard]] BrowserProject* findBrowserProject(const OpenProject&) const;
         // The segment a project's urls start with: its name, a slash in it written as a hyphen,
         // and a number after it where another project open goes by the same.
-        [[nodiscard]] std::wstring segmentFor(std::wstring_view name,
-            const ShownProject* self) const;
-        void openPicked(const TreePickEvent&);
+        [[nodiscard]] std::wstring uniqueProjectUrlSegment(std::wstring_view name,
+            const BrowserProject* self) const;
+        void openSelectedTreeItem(const TreePickEvent&);
         // Shows the project's sidebar page in the tab shown, the row's item selected in it.
         void editSidebar(const TreeEditSidebarEvent&);
         void openProjectOptions(const TreeProjectOptionsEvent&);   // in the tab shown
         // The tab's tree, made with a node per project where the tab has none yet.
-        [[nodiscard]] TabTree& treeOf(const BrowserTab&);
+        [[nodiscard]] TabTree& getOrCreateTabTree(const BrowserTab&);
         // Adds the project's node to the tab's tree, open as the tab last left it.
-        void addToTree(const TabTree&, const ShownProject&);
+        void addToTree(const TabTree&, const BrowserProject&);
         // Writes the project's nodes open in the tab's tree into the tab's file.
         void storeTreeState(const TabTree&, ProjectId);
         // Shows the trees' bar at the width the tab's file keeps, or where it starts without one.
         void showTreeWidth(const BrowserTab&);
         // Writes the trees' bar's width into the shown tab's file.
         void storeTreeWidth(float width);
-        [[nodiscard]] static std::wstring homePath(const ShownProject&);
-        [[nodiscard]] static std::wstring pathOf(const ShownProject& project,
+        [[nodiscard]] static std::wstring homePath(const BrowserProject&);
+        [[nodiscard]] static std::wstring pathOf(const BrowserProject& project,
             ProjectSettingsPage settingsPage);
         // The path of a sidebar item, by its names from the top; the home's for none.
-        [[nodiscard]] static std::wstring itemPathOf(const ShownProject&,
+        [[nodiscard]] static std::wstring itemPathOf(const BrowserProject&,
             std::wstring_view item);
         // The path of the nearest thing named in the project, under its All the APIs item, down
         // to the member where one is given - a method of the type, or a function or a constant
         // of the module where there is no type.
-        [[nodiscard]] static std::wstring pathOf(const ShownProject&, std::wstring_view folder,
+        [[nodiscard]] static std::wstring pathOf(const BrowserProject&, std::wstring_view folder,
             const ContentsModule*, const Type*, std::wstring_view member = {});
         // The same under the item the path names, which another All the APIs item may be.
-        [[nodiscard]] static std::wstring pathUnder(const ShownProject&, std::wstring_view item,
+        [[nodiscard]] static std::wstring pathUnder(const BrowserProject&, std::wstring_view item,
             std::wstring_view folder, const ContentsModule*, const Type*,
             std::wstring_view member = {});
         // The tab's tree follows the page: the item's row, the folder's, the module's or the
@@ -513,9 +510,9 @@ namespace SeeDocs_App::Ui
         void followPage(SidebarTree&, const Target&);
         // Puts Add and Delete into the page's head and hands what the editor says on to whoever
         // owns the project.
-        void connectSidebarPage(SidebarPage&, ShownProject&);
+        void connectSidebarPage(SidebarPage&, BrowserProject&);
         // The names of the folders directly under this one, in reading order.
-        [[nodiscard]] static std::vector<std::wstring> subfolderNames(const ShownProject&,
+        [[nodiscard]] static std::vector<std::wstring> subfolderNames(const BrowserProject&,
             std::wstring_view folder);
         [[nodiscard]] std::wstring titleOf(const PageData&, const Target&) const;
         [[nodiscard]] static std::optional<RowIcon> iconOf(const Target&);
@@ -524,40 +521,40 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::optional<Page> pageOf(const Target&) const;
         // The project's home: its sidebar's items, Project options and Edit sidebar in a row
         // under its title, Close project beside it.
-        [[nodiscard]] static Page homePageOf(const ShownProject&);
+        [[nodiscard]] static Page homePageOf(const BrowserProject&);
         // The items under the category, or the sidebar's top ones for none, each linked to its
         // page, a divider parting the tables.
-        [[nodiscard]] static Page itemsPageOf(const ShownProject&, const SidebarItem* category,
+        [[nodiscard]] static Page itemsPageOf(const BrowserProject&, const SidebarItem* category,
             std::wstring_view itemPath);
         // The All the APIs item's page: what the home said of the folders before the sidebar.
-        [[nodiscard]] static Page apisPageOf(const ShownProject&, const SidebarItem&);
+        [[nodiscard]] static Page apisPageOf(const BrowserProject&, const SidebarItem&);
         // What the All the APIs page says, put on the page that lists the item without a subgroup.
-        static void addApisContents(Page&, const ShownProject&);
+        static void addApisContents(Page&, const BrowserProject&);
         // The root's: Create and Open in a row under the title, the open projects, the recent ones.
         [[nodiscard]] Page rootPage() const;
         [[nodiscard]] Section projectsSection() const;   // each linked to its home, with Close
         [[nodiscard]] Section recentSection() const;   // each linked to its project
-        [[nodiscard]] static Command closeCommand(const ShownProject&, std::wstring text);
+        [[nodiscard]] static Command closeCommand(const BrowserProject&, std::wstring text);
         // Fills a page with what the target names: the root's own page on the root, the words of
         // a page no project carries, and else the page the surface gives.
         void fill(SurfacePage&, const Target&, const PageData&) const;
-        [[nodiscard]] ShownProject* rebindTrees(OpenProject&, void (ShownProject::*read)());
+        [[nodiscard]] BrowserProject* rebindTrees(OpenProject&, void (BrowserProject::*read)());
         // Puts the title and the list of every page data, the icon of every tab and Rescan's
         // tooltip right for the projects shown.
         void refreshPageTree();
         // Whether a change to the project reaches the page: one in the project, or the root,
         // which lists the projects. Null reaches the root alone.
-        [[nodiscard]] static bool reaches(const Target&, const ShownProject*);
+        [[nodiscard]] static bool reaches(const Target&, const BrowserProject*);
         [[nodiscard]] const BrowserPage* selectedTabPage();
         // Returns the selected options or sidebar page for this project, or null.
         [[nodiscard]] const BrowserPage* selectedProjectSettingsPage(
-            const ShownProject& shown);
+            const BrowserProject& shown);
         // Drops every page the project reaches but the one kept, and shows the selected tab's
         // again.
-        void rebuildPages(const ShownProject*, const BrowserPage* keep);
+        void rebuildPages(const BrowserProject*, const BrowserPage* keep);
         // Gives every page the project reaches the words as the files now hold them, the
         // footnote named shown once its page is built again.
-        void refreshPages(const ShownProject&, std::optional<Reference> show);
+        void refreshPages(const BrowserProject&, std::optional<Reference> show);
         // Builds the selected tab's page again, then shows the footnote waiting to be shown.
         void rebuildCurrentPage();
         // What the target's page is set in: its project's styles, else the application's.
@@ -571,13 +568,13 @@ namespace SeeDocs_App::Ui
         // Whether a row of the type's page is named so: a property, an event, a field or a member.
         [[nodiscard]] static bool hasRow(const Type&, std::wstring_view name);
         // The url a link of the project's pages names; nothing where it names none, or several.
-        [[nodiscard]] std::optional<Url> urlIn(const ShownProject&,
+        [[nodiscard]] std::optional<Url> urlIn(const BrowserProject&,
             std::wstring_view target) const;
         // The pages a link on the page names: none, the one, or namesakes to pick from.
         [[nodiscard]] LinkedPlaces placesOf(std::wstring_view target, const PageData& from) const;
         // The pages a link of the project's pages names, read from the page the target stands
         // for. See README#namesakes
-        [[nodiscard]] LinkedPlaces placesIn(const ShownProject&, std::wstring_view target,
+        [[nodiscard]] LinkedPlaces placesIn(const BrowserProject&, std::wstring_view target,
             const Target& from) const;
         // The namesakes a page names its link by: the one in its own module, else in its folder,
         // else all of them.
@@ -586,9 +583,9 @@ namespace SeeDocs_App::Ui
         void showLinkChoices(const PageData& from, const LinkedPlaces&, Control& owner, SelectTab);
         void showPendingLinkChoices();   // where its owner still stands
         // What a search or Rescan reaches: the shown tab's project, or all of them from the root.
-        [[nodiscard]] ShownProjects searchedProjects() const;
+        [[nodiscard]] SearchProjectList projectsInSearchScope() const;
         // The projects a search page searches: its own, or all from the root.
-        [[nodiscard]] ShownProjects searchedProjects(const Target&) const;
+        [[nodiscard]] SearchProjectList projectsInSearchScope(const Target&) const;
         // Search "row" in ClaFi - a search's list line, and the name of its page.
         [[nodiscard]] static std::wstring searchTitle(std::wstring_view typed,
             std::wstring_view place);
@@ -597,8 +594,8 @@ namespace SeeDocs_App::Ui
         // The folder or project name, or the root search scope name.
         [[nodiscard]] std::wstring searchScopeName(const Target&) const;
         // A search page's path: the query after its folder's path, its project's, or the root.
-        [[nodiscard]] static std::wstring searchPath(const ShownProject*, std::wstring_view folder,
-            std::wstring_view query);
+        [[nodiscard]] static std::wstring searchPath(const BrowserProject*,
+            std::wstring_view folder, std::wstring_view query);
         [[nodiscard]] Page searchPageOf(const Target&) const;
         // The box's requests, Ctrl+F putting the focus in it, and F3 and Shift+F3 stepping.
         void connectSearch();
@@ -636,7 +633,7 @@ namespace SeeDocs_App::Ui
 
         Projects m_projects{};
         ProjectId m_nextId{ 0 };
-        const OpenProject* m_shownProject{ nullptr };   // the selected tab's, as last told
+        const OpenProject* m_activeTabProject{ nullptr };
         UiTimer m_rebuildTimer{};
         std::optional<Reference> m_rebuildFootnote{};   // to show once the page stands again
         RecentProjects m_recent{};   // the projects opened before, which the root lists

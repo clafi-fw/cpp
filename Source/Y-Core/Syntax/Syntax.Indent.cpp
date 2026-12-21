@@ -319,7 +319,7 @@ namespace ClaFi::Syntax
             for (std::size_t line = range.first; line <= range.last && line < lines.count(); ++line)
             {
                 const std::wstring_view text = lines.text(line);
-                const std::size_t blanks = leadingBlanks(text);
+                const std::size_t blanks = countLeadingBlanks(text);
                 if (blanks == text.size())
                     continue;
                 const std::size_t target = targetColumn(columnAt(text, blanks));
@@ -333,7 +333,7 @@ namespace ClaFi::Syntax
             IndentChanges& changes)
         {
             const std::wstring text{ lines.text(line) };
-            const std::size_t blanks = leadingBlanks(text);
+            const std::size_t blanks = countLeadingBlanks(text);
             const LineIndent placed = lineIndent(lines.language(), lines, line, unit.width);
             if (recordIndent(changes, line, std::wstring_view{ text }.substr(0, blanks), placed.column, unit))
                 lines.overrideLineText(line, changes.back().indent + text.substr(blanks));
@@ -443,7 +443,7 @@ namespace ClaFi::Syntax
 
     std::size_t indentColumns(const std::wstring_view line)
     {
-        return columnAt(line, leadingBlanks(line));
+        return columnAt(line, countLeadingBlanks(line));
     }
 
     std::wstring indentText(const std::size_t columns, const IndentUnit unit)
@@ -543,7 +543,7 @@ namespace ClaFi::Syntax
             result.blockClosingText = blockCloserOf(brackets.back().value);
 
         // A line opening with a closing bracket stands where the line that opened it stands.
-        const std::size_t blanks = leadingBlanks(lines.text(line));
+        const std::size_t blanks = countLeadingBlanks(lines.text(line));
         if (!brackets.empty() && brackets.front().index == blanks
             && closesBracket(brackets.front().value))
         {
@@ -687,7 +687,7 @@ namespace ClaFi::Syntax
     bool firstWordEndsAt(const Language& language, const std::wstring_view line,
         const std::size_t end)
     {
-        const std::size_t start = leadingBlanks(line);
+        const std::size_t start = countLeadingBlanks(line);
         if (start >= end || end > line.size())
             return false;
         const std::size_t past = endOfIdentifier(line, start, language);
@@ -712,7 +712,7 @@ namespace ClaFi::Syntax
         // The line left loses its trailing blanks, and all of them where it holds nothing else.
         // A first word it ends with has just been finished, and places the line.
         const std::size_t leftEnd = rightTrimmedView(leftText, L" \t").size();
-        const std::size_t leftBlanks = leadingBlanks(leftText);
+        const std::size_t leftBlanks = countLeadingBlanks(leftText);
         std::wstring leftKept = leftText.substr(0, leftEnd);
         bool leftRewritten = false;
         if (leftEnd != 0 && firstWordEndsAt(language, leftText, leftText.size()))
@@ -732,7 +732,7 @@ namespace ClaFi::Syntax
         // carried down places itself. A closer carried down from under its opener keeps an
         // empty line between the two, and an opener left at the end of its line is closed below
         // it when nothing below closes it yet.
-        const std::size_t rightBlanks = leadingBlanks(rightText);
+        const std::size_t rightBlanks = countLeadingBlanks(rightText);
         const std::wstring rightContent = rightText.substr(rightBlanks);
         lines.overrideLineText(line, L"");
         const std::size_t inner = lineIndent(language, lines, line, width).column;
@@ -789,7 +789,7 @@ namespace ClaFi::Syntax
         const IndentUnit unit, const std::size_t caret)
     {
         const std::wstring_view text = lines.text(line);
-        const std::size_t blanks = leadingBlanks(text);
+        const std::size_t blanks = countLeadingBlanks(text);
         if (blanks == text.size())
             return std::nullopt;
         const LineIndent placed = lineIndent(lines.language(), lines, line, unit.width);
@@ -825,7 +825,7 @@ namespace ClaFi::Syntax
             if (lines.continuesLexerMode(line))
                 continue;
             const std::wstring text{ lines.text(line) };
-            const std::size_t blanks = leadingBlanks(text);
+            const std::size_t blanks = countLeadingBlanks(text);
             if (blanks == text.size())
             {
                 // A line of blanks alone is emptied, which the lines below read no differently.
@@ -854,7 +854,7 @@ namespace ClaFi::Syntax
 
         const std::wstring_view held = lines.originalText();
         const bool startsInBlanks =
-            leadingBlanks(lines.text(first)) >= pasted.start - lines.start(first);
+            countLeadingBlanks(lines.text(first)) >= pasted.start - lines.start(first);
         const auto nextFilled = [&](std::size_t line) -> std::optional<std::size_t> {
             while (line <= last && isBlankLine(lines.text(line)))
                 ++line;
@@ -904,7 +904,7 @@ namespace ClaFi::Syntax
     std::optional<TextRange> unindentRange(const std::wstring_view line, const std::size_t caret,
         const std::size_t width)
     {
-        if (caret == 0 || caret > line.size() || leadingBlanks(line) < caret)
+        if (caret == 0 || caret > line.size() || countLeadingBlanks(line) < caret)
             return std::nullopt;
         if (line[caret - 1] != L' ')
             return std::nullopt;
@@ -918,7 +918,7 @@ namespace ClaFi::Syntax
 
     std::size_t homeIndex(const std::wstring_view line, const std::size_t caret)
     {
-        const std::size_t textStart = leadingBlanks(line);
+        const std::size_t textStart = countLeadingBlanks(line);
         return caret == textStart ? 0 : textStart;
     }
 }

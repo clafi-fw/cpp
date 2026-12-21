@@ -778,9 +778,12 @@
             <code>UpdateSource::historyFile</code> names the history file in the same folder.</p>
 
             <p>The history file stores UTC timestamps to the second. Import
-            <code>ClaFi.Core.System.Utils</code> for <code>utcSpelling</code> and
-            <code>parseUtcSpelling</code>. The parser accepts dates and times in the form
-            <code>2026-10-04T09:20:34Z</code> and returns an empty optional for invalid input.</p>
+            <code>ClaFi.Core.System.Utils</code> for <code>formatUtcTimestamp</code> and
+            <code>parseUtcTimestamp</code>. The parser accepts dates and times in the form
+            <code>2026-10-04T09:20:34Z</code> and returns an empty optional for invalid input.
+            <code>formatTimeAgo(moment, now)</code> reports the elapsed time in whole minutes,
+            hours or days. It returns <code>just now</code> for a time less than a minute ago
+            or in the future.</p>
             <p><code>replaceFile(destination, temporary, write)</code> calls <code>write</code> with the
             temporary path. Choose a separate file beside the destination. Return true after closing
             the file to rename it over the destination. A false return cancels the replacement.

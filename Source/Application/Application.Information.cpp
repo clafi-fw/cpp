@@ -257,7 +257,7 @@ namespace ClaFi
         Text lastCheckAgeText(const UpdateCheck& updates, const std::chrono::sys_seconds now)
         {
             const UpdateCheck::OptionalCheckTime answeredAt = updates.lastSuccessfulCheckAt();
-            std::wstring age = answeredAt ? ageSpelling(*answeredAt, now) : L"Never";
+            std::wstring age = answeredAt ? formatTimeAgo(*answeredAt, now) : L"Never";
             uppercaseFirst(age);
             return Text{ StyledText{ TextStyles::SubBody, L"Last checked: ", age } };
         }

@@ -135,7 +135,7 @@ namespace SeeDocs_App
     [[nodiscard]] std::wstring writtenDeclaration(ReadLine readLine, const std::size_t firstLine,
         const std::size_t lastLine, const std::size_t start, const std::size_t end)
     {
-        const std::size_t indent = ClaFi::leadingBlanks(readLine(firstLine));
+        const std::size_t indent = ClaFi::countLeadingBlanks(readLine(firstLine));
         std::wstring result;
         for (std::size_t line = firstLine; line <= lastLine; ++line)
         {
@@ -146,7 +146,7 @@ namespace SeeDocs_App
                 piece.remove_prefix(start);
             else
             {
-                piece.remove_prefix(ClaFi::leadingBlanks(piece.substr(0, indent)));
+                piece.remove_prefix(ClaFi::countLeadingBlanks(piece.substr(0, indent)));
                 result += L'\n';
             }
             result += ClaFi::rightTrimmedView(piece, L" \t");
@@ -273,8 +273,8 @@ namespace SeeDocs_App
             }
             if (first != end)
             {
-                comment.text = commentWords(source, first, end, ClaFi::leadingBlanks(source.line(first)),
-                    language, rules.format);
+                comment.text = commentWords(source, first, end,
+                    ClaFi::countLeadingBlanks(source.line(first)), language, rules.format);
             }
         }
         if (comment.text.empty())
