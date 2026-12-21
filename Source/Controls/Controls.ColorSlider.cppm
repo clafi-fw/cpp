@@ -39,10 +39,12 @@ namespace ClaFi::Controls
     public:
         // The current value of the HSL channel this slider edits. See Controls#colorslider
         [[nodiscard]] float channelValue() const { return *m_channelValue; }
-        void invalidateSlot();
+        // Rebuild both ramps on their next paint. See Controls#colorslider
+        void invalidateColorRamps();
         // Reads the channel into the thumb and notch. See Controls#colorslider
         void syncFromChannel(bool notify = false);
-        void writeValue(Text& text, EventPhase phase) const;
+        // Append the hue in degrees or the channel percentage. See Controls#colorslider
+        void appendValueText(Text& text, EventPhase phase) const;
         void setChannel(HslChannel value);
         void setEditedColor(Hsl& value);
         // A slider over a bare hue rather than over a color. What it edits is one number, so the
@@ -56,8 +58,7 @@ namespace ClaFi::Controls
         void changed(SliderChangeEvent& event) override;
         void sizeChanged() override;
     private:
-        // A slot bitmap and what it was written for.
-        struct SlotSpectrum
+        struct ColorRampCache
         {
             Graphics::Bitmap bitmap{};
             bool valid{ false };
@@ -67,27 +68,25 @@ namespace ClaFi::Controls
     private:
         [[nodiscard]] float& channelValueIn(Hsl& color) const;
         void bindChannelValue();
-        void rebuildSlotBitmap(Graphics::Bitmap& bitmap, IntSize bitmapSize, SlotSpan span,
+        void rebuildRampBitmap(Graphics::Bitmap& bitmap, IntSize bitmapSize, SlotSpan span,
             const PaintEvent& event);
         void paintNotch(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) const;
     private:
-        inline static Hsl s_nullColor{ 0.6f, 0.5f, 0.5f };
+        inline static Hsl s_fallbackColor{ 0.6f, 0.5f, 0.5f };
         // The notch marking the value the slider was given, in design units.
         static constexpr float k_notchHalfWidth = 3.0f;
         static constexpr float k_notchHeight = 3.0f;
         static constexpr float k_notchGap = 1.0f;
         std::function<void(Hsl&)> m_adjustSlotColor;
-        SlotSpectrum m_slot{};       // the slider's own slot, over the whole range
-        SlotSpectrum m_spanSlot{};   // a slot over part of the range, drawn for a finer slider
-        Hsl* m_editedColor{ &s_nullColor };
-        // Set by setEditedHue: the number the caller owns, and the color this shows it as. The
-        // pair below is what m_editedColor points at while a hue is bound, so everything the
-        // slider draws goes on working from a whole color.
-        float* m_boundHue{ nullptr };
-        Hsl m_displayColor{};
+        ColorRampCache m_fullRangeRamp{};
+        ColorRampCache m_fineAdjustRamp{};
+        Hsl* m_editedColor{ &s_fallbackColor };
+        // For a standalone hue, m_editedColor points to m_hueDisplayColor.
+        float* m_standaloneHue{ nullptr };
+        Hsl m_hueDisplayColor{};
         HslChannel m_channel{};
         float* m_channelValue{ nullptr };
-        float m_notchValue{};
+        float m_referenceValue{};
     };
 
     // Updates the other sliders when one color channel changes. See Controls#colorslidergroup

@@ -16,24 +16,24 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    void ColorSlider::invalidateSlot()
+    void ColorSlider::invalidateColorRamps()
     {
-        m_slot.valid = false;
-        m_spanSlot.valid = false;
+        m_fullRangeRamp.valid = false;
+        m_fineAdjustRamp.valid = false;
         invalidate();
     }
 
     void ColorSlider::syncFromChannel(const bool notify)
     {
         // A standalone hue lives outside the color used to draw the ramp.
-        if (m_boundHue)
-            m_displayColor.hue = *m_boundHue;
+        if (m_standaloneHue)
+            m_hueDisplayColor.hue = *m_standaloneHue;
 
         setPosition(std::round(channelValue() * maxPosition()), notify);
-        m_notchValue = *m_channelValue;
+        m_referenceValue = *m_channelValue;
     }
 
-    void ColorSlider::writeValue(Text& text, EventPhase phase) const
+    void ColorSlider::appendValueText(Text& text, EventPhase phase) const
     {
         const bool measuring = phase == EventPhase::Calculate;
         switch (m_channel)
@@ -70,10 +70,10 @@ namespace ClaFi::Controls
 
     void ColorSlider::setEditedHue(float& value)
     {
-        m_boundHue = &value;
-        m_displayColor = paletteDisplayColor(value);
+        m_standaloneHue = &value;
+        m_hueDisplayColor = paletteDisplayColor(value);
         setChannel(HslChannel::Hue);
-        setEditedColor(m_displayColor);
+        setEditedColor(m_hueDisplayColor);
     }
 
     // The paint mode sets the minimum HSL lightness of the ramp. A theme transition or a change
@@ -86,7 +86,7 @@ namespace ClaFi::Controls
         // keeps the pixel that a fractional top and a fractional bottom both touch.
         const IntRect bitmapRect = slotRect.inflated(-radius, 0.0f).roundedOut();
         const IntSize bitmapSize = bitmapRect.dimensions();
-        SlotSpectrum& spectrum = span == SlotSpan{} ? m_slot : m_spanSlot;
+        ColorRampCache& spectrum = span == SlotSpan{} ? m_fullRangeRamp : m_fineAdjustRamp;
         if (!spectrum.valid
             || spectrum.lightness != event.lightness()
             || spectrum.span != span
@@ -95,7 +95,7 @@ namespace ClaFi::Controls
             spectrum.valid = true;
             spectrum.lightness = event.lightness();
             spectrum.span = span;
-            rebuildSlotBitmap(spectrum.bitmap, bitmapSize, span, event);
+            rebuildRampBitmap(spectrum.bitmap, bitmapSize, span, event);
         }
         Graphics::Bitmap& bitmap = spectrum.bitmap;
         if (bitmap.empty())
@@ -139,7 +139,7 @@ namespace ClaFi::Controls
 
     void ColorSlider::writeValueTooltip(Text& text, EventPhase phase) const
     {
-        writeValue(text, phase);
+        appendValueText(text, phase);
     }
 
     void ColorSlider::changed(SliderChangeEvent& event)
@@ -147,8 +147,8 @@ namespace ClaFi::Controls
         *m_channelValue = event.newPosition / maxPosition();
         // The display color is what the slider edits; the number the caller owns is what that
         // edit means, so it is written through here rather than left to be collected.
-        if (m_boundHue)
-            *m_boundHue = m_displayColor.hue;
+        if (m_standaloneHue)
+            *m_standaloneHue = m_hueDisplayColor.hue;
 
         Slider::changed(event);
     }
@@ -156,7 +156,7 @@ namespace ClaFi::Controls
     void ColorSlider::sizeChanged()
     {
         Slider::sizeChanged();
-        invalidateSlot();
+        invalidateColorRamps();
     }
 
     float& ColorSlider::channelValueIn(Hsl& color) const
@@ -169,10 +169,10 @@ namespace ClaFi::Controls
     {
         m_channelValue = &channelValueIn(*m_editedColor);
         syncFromChannel();
-        invalidateSlot();
+        invalidateColorRamps();
     }
 
-    void ColorSlider::rebuildSlotBitmap(Graphics::Bitmap& bitmap, IntSize bitmapSize,
+    void ColorSlider::rebuildRampBitmap(Graphics::Bitmap& bitmap, IntSize bitmapSize,
         SlotSpan span, const PaintEvent& event)
     {
         bitmap.resize(bitmapSize);
@@ -203,9 +203,8 @@ namespace ClaFi::Controls
             // replacing it - a plausible dim spectrum on a dark form, and every channel clipped
             // to white on a light one.
             //
-            // The amount is stated rather than taken from the event: this bitmap is written once
-            // and kept until invalidateSlot(), so it takes where the fade settles and not where
-            // it is passing through.
+            // The bitmap can outlast the fade. Cache the final color so the ramp does
+            // not keep an intermediate shade until the next invalidateColorRamps().
             columnColor = event.disabledFormOf(columnColor,
                 (1.0f - static_cast<float>(sliderEnabled)) * event.disabledBlendAmount());
             for (int y = 0; y < bitmapSize.y; ++y)
@@ -220,7 +219,7 @@ namespace ClaFi::Controls
     // the thumb leaves above it. A slot over a span the value lies outside has nothing to mark.
     void ColorSlider::paintNotch(PaintEvent& event, const FloatRect& slotRect, SlotSpan span) const
     {
-        const float fraction = span.fractionOf(m_notchValue);
+        const float fraction = span.fractionOf(m_referenceValue);
         if (!inRange(fraction, 0.0f, 1.0f))
             return;
         const float x = fraction * slotRect.width() + slotRect.left;
@@ -247,7 +246,7 @@ namespace ClaFi::Controls
                 {
                     if (otherSlider == slider)
                         continue;
-                    otherSlider->invalidateSlot();
+                    otherSlider->invalidateColorRamps();
                     if (otherSlider->channelValue() == slider->channelValue())
                         otherSlider->syncFromChannel();
                 }

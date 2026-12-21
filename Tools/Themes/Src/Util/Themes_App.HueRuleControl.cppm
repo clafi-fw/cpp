@@ -126,13 +126,13 @@ namespace Themes_App
         // Takes the rule by address, the palette, what to call and what to call the edit by.
         void bind(ColorRuleHue&, const ThemeColors&, const OnHueRuleChanged&, bool canClear,
             Text stepName);
-        [[nodiscard]] bool bound() const { return m_rule; }
+        [[nodiscard]] bool isBound() const { return m_rule; }
         [[nodiscard]] bool canClear() const { return m_canClear; }
         [[nodiscard]] ColorRuleHueOp operation() const { return m_rule->operation(); }
         /// The hue an operation stands for. Palette operations read the theme's palette, the exact
         /// one reads what the slider is holding, and No change has no hue at all - which is what
         /// the swatch is omitted on rather than filled with some neutral color.
-        [[nodiscard]] float hueOf(ColorRuleHueOp) const;
+        [[nodiscard]] float resolveHue(ColorRuleHueOp) const;
         // The color an operation's swatch is filled with.
         [[nodiscard]] Color swatchColor(ColorRuleHueOp) const;
     protected:
@@ -144,17 +144,17 @@ namespace Themes_App
         DrawTextResult drawText(PaintEvent&, const FloatRect& textBounds, const Text&) override;
     private:
         void setOperation(ColorRuleHueOp);
-        void exactHueChanged(EditPhase);
-        void changed(EditPhase);
+        void applyExactHue(EditPhase);
+        void notifyRuleChange(EditPhase);
     private:
         ColorRuleHue* m_rule{};
         bool m_canClear{ true };
-        const ThemeColors* m_colors{};
-        const OnHueRuleChanged* m_onChanged{};
+        const ThemeColors* m_themeColors{};
+        const OnHueRuleChanged* m_onHueRuleChanged{};
         Text m_stepName{};
         // What the popup's slider edits. ColorSlider tracks an Hsl and a hue rule holds a bare
         // float, so the color lives here and its hue is written back to the rule on every change.
-        Hsl m_exactColor{ 0.0f, k_blobSaturation, k_blobLightness };
+        Hsl m_sliderColor{ 0.0f, k_blobSaturation, k_blobLightness };
     };
 
     // HueRuleItem
@@ -210,13 +210,13 @@ namespace Themes_App
     public:
         HueRulePopup(const CreateParams&, HueRuleControl&);
     private:
-        Control& record(Control&);
-        void pick(ColorRuleHueOp);
+        Control& registerStateControl(Control&);
+        void selectOperation(ColorRuleHueOp);
         // The head line: which operation the rule names and the hue it stands for.
         void writeSummary(Text&, EventPhase) const;
     private:
         HueRuleControl& m_owner;
-        std::vector<Control*> m_stateItems{};
+        std::vector<Control*> m_stateControls{};
         Label* m_summary{};
         HueSlider* m_slider{};
     };
@@ -243,30 +243,30 @@ namespace Themes_App
     {
         m_rule = &rule;
         m_canClear = canClear;
-        m_colors = &colors;
-        m_onChanged = &onChanged;
+        m_themeColors = &colors;
+        m_onHueRuleChanged = &onChanged;
         m_stepName = std::move(stepName);
-        m_exactColor.hue = rule.exactValue();
+        m_sliderColor.hue = rule.exactValue();
         invalidate();
     }
 
-    float HueRuleControl::hueOf(ColorRuleHueOp value) const
+    float HueRuleControl::resolveHue(ColorRuleHueOp value) const
     {
-        return ColorRuleHue{ value, m_exactColor.hue }.actualHue(*m_colors, 0.0f);
+        return ColorRuleHue{ value, m_sliderColor.hue }.actualHue(*m_themeColors, 0.0f);
     }
 
     Color HueRuleControl::swatchColor(ColorRuleHueOp value) const
     {
-        return hueSwatchColor(ColorRuleHue{ value, m_exactColor.hue }, *m_colors);
+        return hueSwatchColor(ColorRuleHue{ value, m_sliderColor.hue }, *m_themeColors);
     }
 
     void HueRuleControl::showDropdown(Control&)
     {
-        if (!bound())
+        if (!isBound())
             return;
         // The slider edits this color in place, so it starts from what the rule holds rather than
         // from wherever the last popup left it.
-        m_exactColor.hue = m_rule->exactValue();
+        m_sliderColor.hue = m_rule->exactValue();
         dropPopup<HueRulePopup>(form(), *this);
     }
 
@@ -274,7 +274,7 @@ namespace Themes_App
     // operation each row holds, and holds it while one changes.
     void HueRuleControl::adjustMainText(AdjustTextEvent& event) const
     {
-        if (!bound())
+        if (!isBound())
             return;
         const ColorRuleHueOp shown = event.phase() == EventPhase::Calculate
             ? ColorRuleHueOp::NoChange
@@ -284,7 +284,7 @@ namespace Themes_App
 
     void HueRuleControl::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        if (bound())
+        if (isBound())
             event.text << enumName(k_hueOpNames, operation());
         DropdownControlBase::nestedAdjustTooltip(event);
     }
@@ -292,7 +292,7 @@ namespace Themes_App
     DrawTextResult HueRuleControl::drawText(PaintEvent& event, const FloatRect& textBounds, const Text& text)
     {
         // The popup tile's swatch, so the face and the tile read as one mark.
-        if (bound() and hasHue(operation()))
+        if (isBound() and hasHue(operation()))
             paintHueSwatch(event, textBounds.centerRect(event.scaleF(k_blobSize)),
                 swatchColor(operation()));
         return DropdownControlBase::drawText(event, textBounds, {text});
@@ -303,20 +303,20 @@ namespace Themes_App
         if (operation() == value)
             return;
         m_rule->setOperation(value);
-        changed(EditPhase::Settled);
+        notifyRuleChange(EditPhase::Settled);
     }
 
-    void HueRuleControl::exactHueChanged(const EditPhase phase)
+    void HueRuleControl::applyExactHue(const EditPhase phase)
     {
-        m_rule->setExactValue(m_exactColor.hue);
-        changed(phase);
+        m_rule->setExactValue(m_sliderColor.hue);
+        notifyRuleChange(phase);
     }
 
-    void HueRuleControl::changed(const EditPhase phase)
+    void HueRuleControl::notifyRuleChange(const EditPhase phase)
     {
         invalidate();
-        if (m_onChanged and *m_onChanged)
-            (*m_onChanged)(phase, m_stepName);
+        if (m_onHueRuleChanged and *m_onHueRuleChanged)
+            (*m_onHueRuleChanged)(phase, m_stepName);
     }
 
     // HueRuleItem
@@ -338,7 +338,7 @@ namespace Themes_App
         ButtonBase::bindChoice([this]() {
             return m_popup.m_owner.operation() == m_operation;
         }, [this]() {
-            m_popup.pick(m_operation);
+            m_popup.selectOperation(m_operation);
         }, { .propagation = StatePropagation::Stop });
     }
 
@@ -376,7 +376,7 @@ namespace Themes_App
     void HueSlider::thumbPressDown()
     {
         ColorSlider::thumbPressDown();
-        m_popup.pick(ColorRuleHueOp::ExactValue);
+        m_popup.selectOperation(ColorRuleHueOp::ExactValue);
     }
 
     // HueRulePopup
@@ -388,7 +388,7 @@ namespace Themes_App
     {
         bindAction(*this, StdActions::clear, [this] {
             return m_owner.canClear() and hasHue(m_owner.operation());
-        }, [this] { pick(ColorRuleHueOp::NoChange); });
+        }, [this] { selectOperation(ColorRuleHueOp::NoChange); });
 
         add<Controls::LabeledDivider>(
             L"Palette hues",
@@ -411,7 +411,7 @@ namespace Themes_App
         const auto addTile = [this, &tileRow](const ColorRuleHueOp operation) {
             HueRuleItem& tile = tileRow.add<HueRuleItem>(*this, operation, HueItemView::Tile,
                 k_harmonyItemSize, HorizontalTextAnchor::Center, VerticalTextAnchor::Center);
-            record(tile);
+            registerStateControl(tile);
             if (m_owner.operation() == operation)
                 tile.makeCurrentItem();
         };
@@ -427,11 +427,11 @@ namespace Themes_App
         // The custom hue stands beside the slider rather than in the tile row above it: the slider
         // is what states the color, so the item that says it is the chosen one belongs next to it.
         // The slider shows the color, so the adjacent item needs no swatch.
-        Panel& sliderRow = static_cast<Panel&>(record(add<Panel>(
+        Panel& sliderRow = static_cast<Panel&>(registerStateControl(add<Panel>(
             HorizontalAlign::Fill,
             Elements::Button
             ) ) );
-        Control& exactMark = record(sliderRow.createLeftBar<HueRuleItem>(
+        Control& exactMark = registerStateControl(sliderRow.createLeftBar<HueRuleItem>(
             *this,
             ColorRuleHueOp::ExactValue,
             HueItemView::Glyph,
@@ -443,7 +443,7 @@ namespace Themes_App
         if (m_owner.operation() == ColorRuleHueOp::ExactValue)
             exactMark.makeCurrentItem();
         m_slider = &sliderRow.createBody<HueSlider>(*this,
-            EditedColor{ m_owner.m_exactColor },
+            EditedColor{ m_owner.m_sliderColor },
             HslChannel::Hue,
             ScrollButtons::No,
             HorizontalAlign::Fill,
@@ -457,38 +457,38 @@ namespace Themes_App
         // than having to name the custom hue first and then say which. A press that never moves
         // the thumb says the same thing and reaches HueSlider::thumbPressDown instead.
         m_slider->onChange([this, &exactMark](SliderChangeEvent&) {
-            // Guarded, because pick() asks every item for its state. A drag reports continuously,
-            // and only its first report changes the operation.
+            // selectOperation() refreshes every item. Only the first change in a drag
+            // needs to switch the operation.
             if (m_owner.operation() != ColorRuleHueOp::ExactValue)
-                pick(ColorRuleHueOp::ExactValue);
+                selectOperation(ColorRuleHueOp::ExactValue);
             exactMark.invalidate();
-            m_owner.exactHueChanged(m_slider->editPhase());
+            m_owner.applyExactHue(m_slider->editPhase());
             if (m_summary)
                 m_summary->invalidate();
             });
         // The hue the pointer let go of is the one it stated - said once more, settled.
         m_slider->onSettle([this](SliderSettleEvent&) {
-            m_owner.exactHueChanged(EditPhase::Settled);
+            m_owner.applyExactHue(EditPhase::Settled);
             });
 
         addCommands(m_owner.canClear(), [this]() {
-            pick(ColorRuleHueOp::NoChange);
+            selectOperation(ColorRuleHueOp::NoChange);
         });
     }
 
-    Control& HueRulePopup::record(Control& item)
+    Control& HueRulePopup::registerStateControl(Control& item)
     {
-        m_stateItems.push_back(&item);
+        m_stateControls.push_back(&item);
         return item;
     }
 
-    void HueRulePopup::pick(ColorRuleHueOp value)
+    void HueRulePopup::selectOperation(ColorRuleHueOp value)
     {
         m_owner.setOperation(value);
         // The popup stays up for a pick made on the slider or on Clear, so the item that lost the
         // mark is still on screen and has to be asked for its state again - a repaint alone reads
         // the state already recorded.
-        Control::invalidateStates(m_stateItems);
+        Control::invalidateStates(m_stateControls);
         if (m_summary)
             m_summary->invalidate();
         // Clear is available exactly while there is something to clear, and that has just moved.
@@ -520,7 +520,7 @@ namespace Themes_App
         // The operation names the line and the hue is what the line is about, so the name is
         // written in the gray the page gives its own field labels and the value in the ordinary
         // ink - the reading order the grid's own rows are laid out in.
-        const int degrees = roundedHueDegreeOf(m_owner.hueOf(operation));
+        const int degrees = roundedHueDegreeOf(m_owner.resolveHue(operation));
         const std::wstring_view operationName = enumName(k_hueOpNames, operation);
         text << ColoredText{ InkGrade::Muted, operationName, L": " };
         text << degrees << L' ' << k_degreeSign;

@@ -100,7 +100,7 @@ namespace ClaFi::Controls
         }
     public:
         [[nodiscard]] ColorByte alpha() const;
-        void writeValue(Text&, EventPhase) const;
+        void appendValueText(Text&, EventPhase) const;
     protected:
         void writeValueTooltip(Text&, EventPhase) const override;
         void paintSlot(PaintEvent&, const FloatRect&, SlotSpan) override;
@@ -114,7 +114,7 @@ namespace ClaFi::Controls
         return static_cast<ColorByte>(std::round(position()));
     }
 
-    void ColorEditor::OpacitySlider::writeValue(Text& text, const EventPhase phase) const
+    void ColorEditor::OpacitySlider::appendValueText(Text& text, const EventPhase phase) const
     {
         const float percent = phase == EventPhase::Calculate ? 100.0f : alpha() * 100.0f / 255.0f;
         text << std::format(L"{:.2f}%", percent);
@@ -122,7 +122,7 @@ namespace ClaFi::Controls
 
     void ColorEditor::OpacitySlider::writeValueTooltip(Text& text, const EventPhase phase) const
     {
-        writeValue(text, phase);
+        appendValueText(text, phase);
     }
 
     void ColorEditor::OpacitySlider::paintSlot(PaintEvent& event, const FloatRect& slotRect,
@@ -288,7 +288,7 @@ namespace ClaFi::Controls
     void ColorEditor::Row<TSlider>::updateValueLabel() const
     {
         Text reading{};
-        slider.writeValue(reading, EventPhase::Paint);
+        slider.appendValueText(reading, EventPhase::Paint);
         value.setDisplayText(std::move(reading), TextRefresh::Paint);
     }
 
@@ -337,7 +337,7 @@ namespace ClaFi::Controls
         for (ColorSlider* slider : { &m_hue.slider, &m_saturation.slider, &m_lightness.slider })
         {
             slider->syncFromChannel();
-            slider->invalidateSlot();
+            slider->invalidateColorRamps();
         }
         m_opacity.slider.setPosition(color.alpha, false);
         m_opacity.slider.invalidate();
