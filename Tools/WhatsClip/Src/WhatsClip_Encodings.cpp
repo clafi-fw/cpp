@@ -7,15 +7,16 @@ namespace ClaFi::Tools::WhatsClip
 {
     namespace
     {
-        constexpr char32_t k_replacement = 0xFFFD;
+        constexpr char32_t k_replacementCharacter = 0xFFFD;
         constexpr std::string_view k_utf16LeBom{ "\xFF\xFE" };
 
-        [[nodiscard]] unsigned char byteAt(const std::string_view bytes, const std::size_t index)
+        [[nodiscard]] unsigned char unsignedByteAt(const std::string_view bytes,
+            const std::size_t index)
         {
             return static_cast<unsigned char>(bytes[index]);
         }
 
-        void appendCharacter(DecodedText& decoded, const char32_t codePoint,
+        void appendDecodedCodePoint(DecodedText& decoded, const char32_t codePoint,
             const std::size_t byteStart)
         {
             appendCodePoint(decoded.text, codePoint);
@@ -23,7 +24,7 @@ namespace ClaFi::Tools::WhatsClip
         }
 
         // A control byte other than the three that text is full of.
-        [[nodiscard]] bool isControl(const unsigned char value)
+        [[nodiscard]] bool isControlHighByte(const unsigned char value)
         {
             return value < 0x20 && value != '\t' && value != '\n' && value != '\r';
         }
@@ -32,7 +33,7 @@ namespace ClaFi::Tools::WhatsClip
         // script has 00 or 04 there, and a byte string that is not UTF-16 has control bytes
         // almost nowhere - tabs and line ends excepted, which is why those do not count. More
         // than half, strictly: a short ASCII string ending in its NUL has one in every two.
-        [[nodiscard]] bool looksUtf16Le(const std::string_view bytes)
+        [[nodiscard]] bool hasUtf16LeBytePattern(const std::string_view bytes)
         {
             if (bytes.size() < 2 || bytes.size() % 2 != 0)
                 return false;
@@ -40,7 +41,7 @@ namespace ClaFi::Tools::WhatsClip
             std::size_t controlHighByteCount = 0;
             for (std::size_t index = 1; index < bytes.size(); index += 2)
             {
-                if (isControl(byteAt(bytes, index)))
+                if (isControlHighByte(unsignedByteAt(bytes, index)))
                     ++controlHighByteCount;
             }
 
@@ -54,13 +55,13 @@ namespace ClaFi::Tools::WhatsClip
         byteOffsets.reserve(units + 1);
     }
 
-    void DecodedText::appendUnit(const wchar_t unit, const std::size_t byteStart)
+    void DecodedText::appendCodeUnit(const wchar_t unit, const std::size_t byteStart)
     {
         text.push_back(unit);
         byteOffsets.push_back(static_cast<std::uint32_t>(byteStart));
     }
 
-    void DecodedText::appendEndOffset(const std::size_t byteEnd)
+    void DecodedText::appendFinalByteOffset(const std::size_t byteEnd)
     {
         byteOffsets.push_back(static_cast<std::uint32_t>(byteEnd));
     }
@@ -85,7 +86,7 @@ namespace ClaFi::Tools::WhatsClip
             // UniformResourceLocatorW - and nothing else names a format that way.
             return bytes.starts_with(k_utf16LeBom)
                 || formatName.ends_with(L'W')
-                || looksUtf16Le(bytes);
+                || hasUtf16LeBytePattern(bytes);
         }
 
         bool utf8(std::wstring_view, const std::string_view bytes)
@@ -108,7 +109,8 @@ namespace ClaFi::Tools::WhatsClip
             DecodedText result{};
             result.reserve(bytes.size() / 2);
             const auto unitAt = [bytes](const std::size_t offset) {
-                const int unit = byteAt(bytes, offset) | (byteAt(bytes, offset + 1) << 8);
+                const int unit = unsignedByteAt(bytes, offset)
+                    | (unsignedByteAt(bytes, offset + 1) << 8);
                 return static_cast<char16_t>(unit);
             };
             std::size_t index = bytes.starts_with(k_utf16LeBom) ? k_utf16LeBom.size() : 0;
@@ -116,14 +118,14 @@ namespace ClaFi::Tools::WhatsClip
             {
                 const char16_t second = bytes.size() - index >= 4 ? unitAt(index + 2) : 0;
                 const WideCharacter character = readUtf16Character(unitAt(index), second);
-                appendCharacter(result, character.codePoint, index);
+                appendDecodedCodePoint(result, character.codePoint, index);
                 index += character.length * 2;
             }
 
             if (index != bytes.size())
-                appendCharacter(result, k_replacement, index);
+                appendDecodedCodePoint(result, k_replacementCharacter, index);
 
-            result.appendEndOffset(bytes.size());
+            result.appendFinalByteOffset(bytes.size());
             return result;
         }
 
@@ -135,11 +137,12 @@ namespace ClaFi::Tools::WhatsClip
             while (index != bytes.size())
             {
                 const Utf8Character character = readUtf8Character(bytes.substr(index));
-                appendCharacter(result, character.codePoint.value_or(k_replacement), index);
+                appendDecodedCodePoint(result,
+                    character.codePoint.value_or(k_replacementCharacter), index);
                 index += character.length;
             }
 
-            result.appendEndOffset(bytes.size());
+            result.appendFinalByteOffset(bytes.size());
             return result;
         }
 
@@ -148,9 +151,9 @@ namespace ClaFi::Tools::WhatsClip
             DecodedText result{};
             result.reserve(bytes.size());
             for (std::size_t index = 0; index != bytes.size(); ++index)
-                result.appendUnit(static_cast<wchar_t>(byteAt(bytes, index)), index);
+                result.appendCodeUnit(static_cast<wchar_t>(unsignedByteAt(bytes, index)), index);
 
-            result.appendEndOffset(bytes.size());
+            result.appendFinalByteOffset(bytes.size());
             return result;
         }
     }

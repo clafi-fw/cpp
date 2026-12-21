@@ -164,7 +164,7 @@ namespace ClaFi::Transfer
         // this framework's alone, so a name that merely looks like one of ours is not one.
         [[nodiscard]] Format formatForMimeName(const std::string& mimeName)
         {
-            for (const Format& known : ByteCodecTable::instance().knownFormats())
+            for (const Format& known : ByteCodecTable::instance().registeredFormats())
             {
                 for (const std::string& candidate : mimeNamesFor(known))
                 {

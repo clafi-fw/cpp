@@ -854,7 +854,7 @@ corresponding inset.</p>
 <span class="cm">// a paste</span>
 <span class="kw">if</span> (<span class="tp">Transfer</span>::<span class="tp">Offer</span>* offer = <span class="fn">formContext</span>().<span class="fn">clipboard</span>().<span class="fn">offer</span>())
 {
-    <span class="kw">if</span> (<span class="kw">const</span> <span class="tp">std</span>::<span class="tp">optional</span>&lt;<span class="tp">std</span>::<span class="tp">wstring</span>&gt; text = <span class="tp">Transfer</span>::<span class="fn">take</span>&lt;<span class="tp">Transfer</span>::<span class="tp">PlainText</span>&gt;(*offer))
+    <span class="kw">if</span> (<span class="kw">const</span> <span class="tp">std</span>::<span class="tp">optional</span>&lt;<span class="tp">std</span>::<span class="tp">wstring</span>&gt; text = <span class="tp">Transfer</span>::<span class="fn">readContent</span>&lt;<span class="tp">Transfer</span>::<span class="tp">PlainText</span>&gt;(*offer))
         <span class="fn">insert</span>(*text);
 }
 
@@ -889,7 +889,7 @@ formContext().clipboard().set(std::move(source), stamp);
 
 if (Transfer::Offer* offer = formContext().clipboard().offer())
 {
-    if (const auto files = Transfer::take&lt;Transfer::FileList&gt;(*offer))
+    if (const auto files = Transfer::readContent&lt;Transfer::FileList&gt;(*offer))
     {
         pasteFiles(files-&gt;paths, files-&gt;cut);
     }
@@ -931,7 +931,7 @@ if (Transfer::Offer* offer = formContext().clipboard().offer())
             <p>The <code>ClaFi.StdActions.Transfer</code> module supplies two named color formats.
             Use <code>source.add&lt;Transfer::ClaFiRgb&gt;(color)</code> for a <code>Color</code> or
             <code>source.add&lt;Transfer::ClaFiHsl&gt;(hsl)</code> for an <code>Hsl</code>.
-            <code>Transfer::take</code> reads either type and returns an empty optional if its
+            <code>Transfer::readContent</code> reads either type and returns an empty optional if its
             payload is invalid. A named format's <code>fromBytes</code> can return its content type
             directly or return <code>std::optional&lt;Content&gt;</code> to reject malformed bytes.</p>
             <p>Both formats use the framework's <a href="dom.html#serializer-imports">DOM serializers</a>
@@ -1245,7 +1245,7 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             or <code>std::nullopt</code> without reading the content. For each requested format,
             a direct match takes priority over a single registered conversion.</p>
 
-            <p>Pass the match to <code>Offer::take</code> to read <code>sourceFormat</code> and
+            <p>Pass the match to <code>Offer::readMatchedPayload</code> to read <code>sourceFormat</code> and
             convert the payload to <code>targetFormat</code> if the formats differ.</p>
 
             <p><code>Transfer::preferredFormat(formats, spellings)</code> searches custom formats

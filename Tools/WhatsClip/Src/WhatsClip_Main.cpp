@@ -545,13 +545,13 @@ namespace ClaFi::Tools::WhatsClip
 
         if (offer)
         {
-            if (const std::optional<Hsl> hsl = Transfer::take<Transfer::ClaFiHsl>(*offer))
+            if (const std::optional<Hsl> hsl = Transfer::readContent<Transfer::ClaFiHsl>(*offer))
             {
                 m_colorEditor.setColor(*hsl);
                 showSource(Transfer::ClaFiHsl::format());
                 return;
             }
-            if (const std::optional<Color> rgb = Transfer::take<Transfer::ClaFiRgb>(*offer))
+            if (const std::optional<Color> rgb = Transfer::readContent<Transfer::ClaFiRgb>(*offer))
             {
                 m_colorEditor.setColor(*rgb);
                 showSource(Transfer::ClaFiRgb::format());

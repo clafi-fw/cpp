@@ -15,9 +15,9 @@ namespace ClaFi::Tools::WhatsClip
 
         void reserve(std::size_t units);
         // One unit of the text, out of a character that starts at that byte.
-        void appendUnit(wchar_t unit, std::size_t byteStart);
+        void appendCodeUnit(wchar_t unit, std::size_t byteStart);
         // Where the reading ends, stated once its last unit is in.
-        void appendEndOffset(std::size_t byteEnd);
+        void appendFinalByteOffset(std::size_t byteEnd);
     };
 
     // The decoder substitutes replacement characters for invalid input.

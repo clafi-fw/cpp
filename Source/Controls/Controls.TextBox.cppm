@@ -477,10 +477,11 @@ namespace ClaFi::Controls
 
         // Walked in the order pasteFormats states. Each asks for nothing unless the clipboard can
         // answer it, so at most one of them reads.
-        std::optional<Text> pasted = Transfer::takeText(*offer, text().styles().parent());
+        std::optional<Text> pasted = Transfer::readStyledText(*offer, text().styles().parent());
         if (!pasted.has_value())
         {
-            const std::optional<std::wstring> plain = Transfer::take<Transfer::PlainText>(*offer);
+            const std::optional<std::wstring> plain =
+                Transfer::readContent<Transfer::PlainText>(*offer);
             if (plain.has_value())
                 pasted = Text{ plain.value() };
         }

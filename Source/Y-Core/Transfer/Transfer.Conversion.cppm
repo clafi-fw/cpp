@@ -33,12 +33,12 @@ namespace ClaFi::Transfer
         [[nodiscard]] Converter find(const Format& from, const Format& to) const;
         [[nodiscard]] bool has(const Format& from, const Format& to) const;
         // Everything one step from this format, in registration order.
-        [[nodiscard]] FormatList reachableFrom(const Format&) const;
+        [[nodiscard]] FormatList directTargetFormats(const Format&) const;
     private:
         struct Entry
         {
-            Format from;
-            Format to;
+            Format sourceFormat;
+            Format targetFormat;
             Converter converter;
         };
 

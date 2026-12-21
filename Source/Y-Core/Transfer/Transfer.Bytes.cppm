@@ -32,7 +32,7 @@ namespace ClaFi::Transfer
         // Returns null for an unregistered format. See Transfer#bytecodectable
         [[nodiscard]] const ByteCodec* find(const Format&) const;
         // Lists formats in registration order.
-        [[nodiscard]] FormatList knownFormats() const;
+        [[nodiscard]] FormatList registeredFormats() const;
     private:
         struct Entry
         {

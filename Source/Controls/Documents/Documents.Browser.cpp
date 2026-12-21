@@ -2375,7 +2375,8 @@ namespace ClaFi::Documents
         {
             return;
         }
-        std::optional<Transfer::FileSelection> files = Transfer::take<Transfer::FileList>(*offer);
+        std::optional<Transfer::FileSelection> files =
+            Transfer::readContent<Transfer::FileList>(*offer);
         if (!files)
         {
             ContextMessage::show(*this, Icons::systemErrorText(

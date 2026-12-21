@@ -20,7 +20,7 @@ namespace ClaFi::Transfer
     {
         for (const Entry& entry : m_entries)
         {
-            if (entry.from == from && entry.to == to)
+            if (entry.sourceFormat == from && entry.targetFormat == to)
                 return entry.converter;
         }
 
@@ -32,13 +32,13 @@ namespace ClaFi::Transfer
         return find(from, to) != nullptr;
     }
 
-    FormatList ConversionTable::reachableFrom(const Format& from) const
+    FormatList ConversionTable::directTargetFormats(const Format& from) const
     {
         FormatList result{};
         for (const Entry& entry : m_entries)
         {
-            if (entry.from == from)
-                result.push_back(entry.to);
+            if (entry.sourceFormat == from)
+                result.push_back(entry.targetFormat);
         }
 
         return result;

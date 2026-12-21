@@ -46,7 +46,7 @@ namespace ClaFi::Transfer
         return nullptr;
     }
 
-    FormatList ByteCodecTable::knownFormats() const
+    FormatList ByteCodecTable::registeredFormats() const
     {
         FormatList result{};
         result.reserve(m_entries.size());

@@ -71,23 +71,23 @@ namespace ClaFi::Transfer
         // Find the first supported format in preference order. See Transfer#formatmatch
         [[nodiscard]] std::optional<FormatMatch> findFormatMatch(const FormatList& accepted) const;
         // Read the source and convert it to the target format if needed.
-        [[nodiscard]] Payload take(const FormatMatch&);
+        [[nodiscard]] Payload readMatchedPayload(const FormatMatch&);
     };
 
     export template<IsTransferFormat F>
-        [[nodiscard]] std::optional<typename F::Content> take(Offer&);
+        [[nodiscard]] std::optional<typename F::Content> readContent(Offer&);
 }
 
 namespace ClaFi::Transfer
 {
     template<IsTransferFormat F>
-        std::optional<typename F::Content> take(Offer& offer)
+        std::optional<typename F::Content> readContent(Offer& offer)
     {
         const std::optional<FormatMatch> found = offer.findFormatMatch(FormatList{ F::format() });
         if (!found)
             return std::nullopt;
 
-        const Payload payload = offer.take(*found);
+        const Payload payload = offer.readMatchedPayload(*found);
         if (!payload.has_value())
             return std::nullopt;
 

@@ -183,7 +183,7 @@ apart while every run states the same; the layout cache confirms a hit with this
 application asks, which can be after the sheet the text was copied from has gone. addText puts the
 text into one over the framework's sheet, so every style beyond the framework's becomes one of the
 package text's own and nothing points into the source sheet. The same styles go beside it as a
-ClaFi.StyleSheet. takeText reads the text through the carried sheet and puts it into a text over
+ClaFi.StyleSheet. readStyledText reads the text through the carried sheet and puts it into a text over
 the stated one, where each base is found by name - the stated sheet's where it has the name, the
 text's own copy where it lacks it. A sheet's restatement of a framework name is not carried, nor
 is an application's Body: the target finds those names in its own sheet, as the paste did before

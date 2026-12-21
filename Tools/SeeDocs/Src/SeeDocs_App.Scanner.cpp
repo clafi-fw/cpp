@@ -2812,38 +2812,37 @@ namespace SeeDocs_App
             PascalInclude
         };
 
-        struct TreeFile
+        struct ScanFile
         {
             std::filesystem::path path;
             FileRole role{ FileRole::Module };
-            std::size_t root{ 0 };   // the folder of sources it was found in, by its index
+            std::size_t sourceRootIndex{ 0 };
             std::optional<FileStamp> stamp;
         };
 
-        using TreeFiles = std::vector<TreeFile>;
+        using ScanFileList = std::vector<ScanFile>;
 
-        // The files a read takes, as one folder of sources gives them, sorted into lists by role.
-        class FileGathering
+        // Collects unique files from source folders and groups them by scan order.
+        class SourceFileCollector
         {
         public:
-            explicit FileGathering(ScanMode);
-            // Takes the folder's files, and with its subfolders, theirs; a file taken from a
-            // folder before is not taken again.
-            void take(const SourceFolder&, std::size_t root);
-            [[nodiscard]] TreeFiles files();
+            explicit SourceFileCollector(ScanMode);
+            // Include subfolders when requested and skip paths already collected.
+            void collectFolder(const SourceFolder&, std::size_t root);
+            [[nodiscard]] ScanFileList takeFilesInScanOrder();
         private:
-            void takeFile(const std::filesystem::directory_entry&, std::size_t root);
-            [[nodiscard]] static bool readsBefore(const TreeFile&, const TreeFile&);
+            void considerFile(const std::filesystem::directory_entry&, std::size_t root);
+            [[nodiscard]] static bool precedesInScanOrder(const ScanFile&, const ScanFile&);
         private:
             ScanMode m_mode;
-            TreeFiles m_first{};
-            TreeFiles m_second{};
-            TreeFiles m_units{};
-            TreeFiles m_includes{};
-            std::set<std::filesystem::path> m_taken{};
+            ScanFileList m_moduleInterfaces{};
+            ScanFileList m_headersOrImplementations{};
+            ScanFileList m_pascalUnits{};
+            ScanFileList m_pascalIncludes{};
+            std::set<std::filesystem::path> m_seenPaths{};
         };
 
-        FileGathering::FileGathering(const ScanMode mode)
+        SourceFileCollector::SourceFileCollector(const ScanMode mode)
             :
             m_mode{ mode }
         {
@@ -2851,7 +2850,7 @@ namespace SeeDocs_App
 
         // A folder whose name starts with a dot - .git, .vs - is left out with everything under it,
         // which is what the recursion has to be told before the step that would enter it.
-        void FileGathering::take(const SourceFolder& folder, const std::size_t root)
+        void SourceFileCollector::collectFolder(const SourceFolder& folder, const std::size_t root)
         {
             std::error_code error;
             if (!folder.subfolders)
@@ -2860,7 +2859,7 @@ namespace SeeDocs_App
                     std::filesystem::directory_iterator{ folder.path, error })
                 {
                     if (entry.is_regular_file(error))
-                        takeFile(entry, root);
+                        considerFile(entry, root);
                 }
                 return;
             }
@@ -2880,7 +2879,7 @@ namespace SeeDocs_App
                 }
                 else if (entry.is_regular_file(error))
                 {
-                    takeFile(entry, root);
+                    considerFile(entry, root);
                 }
                 walk.increment(error);
                 if (error)
@@ -2889,40 +2888,40 @@ namespace SeeDocs_App
         }
 
         // The stamp comes with the listing - on Windows the entry holds it already.
-        void FileGathering::takeFile(const std::filesystem::directory_entry& entry,
+        void SourceFileCollector::considerFile(const std::filesystem::directory_entry& entry,
             const std::size_t root)
         {
             const std::filesystem::path& path = entry.path();
-            TreeFiles* list = nullptr;
+            ScanFileList* list = nullptr;
             FileRole role = FileRole::Module;
             const std::wstring extension = path.extension().wstring();
             if (m_mode == ScanMode::ClaFiModules)
             {
                 if (extension == k_interfaceExtension)
-                    list = &m_first;
+                    list = &m_moduleInterfaces;
                 else if (extension == k_implementationExtension)
-                    list = &m_second;
+                    list = &m_headersOrImplementations;
             }
             else if (Syntax::isListedNoCase(k_moduleExtensions, extension))
             {
-                list = &m_first;
+                list = &m_moduleInterfaces;
             }
             else if (Syntax::isListedNoCase(k_headerExtensions, extension))
             {
-                list = &m_second;
+                list = &m_headersOrImplementations;
                 role = FileRole::Header;
             }
             else if (Syntax::isListedNoCase(k_pascalExtensions, extension))
             {
-                list = &m_units;
+                list = &m_pascalUnits;
                 role = FileRole::PascalUnit;
             }
             else if (equalFolded(k_pascalInclude, extension))
             {
-                list = &m_includes;
+                list = &m_pascalIncludes;
                 role = FileRole::PascalInclude;
             }
-            if (!list || !m_taken.insert(path.lexically_normal()).second)
+            if (!list || !m_seenPaths.insert(path.lexically_normal()).second)
                 return;
             std::optional<FileStamp> stamp;
             std::error_code sizeError;
@@ -2936,39 +2935,43 @@ namespace SeeDocs_App
                     .written = static_cast<std::int64_t>(written.time_since_epoch().count())
                 };
             }
-            list->push_back({ .path = path, .role = role, .root = root, .stamp = stamp });
+            list->push_back({
+                .path = path, .role = role, .sourceRootIndex = root, .stamp = stamp
+            });
         }
 
-        // What a read takes, in reading order. ClaFi modules: every module interface, then every
-        // implementation unit. Any C++ and Delphi: every module interface, every header, every
-        // Delphi unit, then every Delphi include file. Each by its folder's place, then by path.
-        TreeFiles FileGathering::files()
+        // Move the files out in scan order and reset the collector. Module interfaces come
+        // first, then implementation files or headers, Pascal units and Pascal include files.
+        // Sort each group by source folder and then by path.
+        ScanFileList SourceFileCollector::takeFilesInScanOrder()
         {
-            TreeFiles result;
-            for (TreeFiles* list : { &m_first, &m_second, &m_units, &m_includes })
+            ScanFileList result;
+            for (ScanFileList* list : { &m_moduleInterfaces, &m_headersOrImplementations,
+                &m_pascalUnits, &m_pascalIncludes })
             {
-                std::ranges::sort(*list, readsBefore);
+                std::ranges::sort(*list, precedesInScanOrder);
                 result.insert(result.end(), std::make_move_iterator(list->begin()),
                     std::make_move_iterator(list->end()));
                 list->clear();
             }
-            m_taken.clear();
+            m_seenPaths.clear();
             return result;
         }
 
-        bool FileGathering::readsBefore(const TreeFile& left, const TreeFile& right)
+        bool SourceFileCollector::precedesInScanOrder(const ScanFile& left, const ScanFile& right)
         {
-            if (left.root != right.root)
-                return left.root < right.root;
+            if (left.sourceRootIndex != right.sourceRootIndex)
+                return left.sourceRootIndex < right.sourceRootIndex;
             return left.path < right.path;
         }
 
-        [[nodiscard]] TreeFiles filesOf(const SourceFolders& sources, const ScanMode mode)
+        [[nodiscard]] ScanFileList collectScanFiles(const SourceFolders& sources,
+            const ScanMode mode)
         {
-            FileGathering gathering{ mode };
+            SourceFileCollector gathering{ mode };
             for (std::size_t root = 0; root != sources.size(); ++root)
-                gathering.take(sources[root], root);
-            return gathering.files();
+                gathering.collectFolder(sources[root], root);
+            return gathering.takeFilesInScanOrder();
         }
 
         // Where a file stands in the surface: its record's index, and the folder it is read as.
@@ -2981,13 +2984,13 @@ namespace SeeDocs_App
         // The file's record in the surface, and the folder it stands in, as a path under its
         // source's root - so that folders of one name under two sources are one.
         [[nodiscard]] FilePlace addSourceFile(Surface& surface, const SourceFolders& sources,
-            const TreeFile& file)
+            const ScanFile& file)
         {
-            const std::filesystem::path& root = sources[file.root].path;
+            const std::filesystem::path& root = sources[file.sourceRootIndex].path;
             SourceFile record;
             record.path = file.path;
             record.relative = posixRelative(file.path, root);
-            record.root = file.root;
+            record.root = file.sourceRootIndex;
             std::wstring folder = posixRelative(file.path.parent_path(), root);
             if (folder == L".")
                 folder.clear();
@@ -2996,34 +2999,35 @@ namespace SeeDocs_App
 
         using PathKey = std::filesystem::path::string_type;
 
-        [[nodiscard]] PathKey keyOf(const std::filesystem::path& path)
+        [[nodiscard]] PathKey normalizedPathKey(const std::filesystem::path& path)
         {
             return path.lexically_normal().native();
         }
 
-        // The files the scan before read, and those this one keeps. See README#scan-cache
-        class CacheUse
+        // Reuses unchanged files and stages the next scan cache. See README#scan-cache
+        class ScanCacheUpdate
         {
         public:
-            CacheUse(ScanCache*, ScanMode, HintRules);
-            [[nodiscard]] bool keeps() const { return m_cache != nullptr; }
-            // The file as the scan before read it, where its stamp is the same; null otherwise.
-            [[nodiscard]] CachedFile* unchanged(const TreeFile&);
-            [[nodiscard]] const CachedFiles& previous() const { return m_previous; }
+            ScanCacheUpdate(ScanCache*, ScanMode, HintRules);
+            [[nodiscard]] bool isEnabled() const { return m_cache != nullptr; }
+            // Returns the cached file if its stamp matches.
+            [[nodiscard]] CachedFile* findUnchangedFile(const ScanFile&);
+            [[nodiscard]] const CachedFiles& previousFiles() const { return m_previous; }
             [[nodiscard]] const PascalSymbols& previousSymbols() const { return m_previousSymbols; }
-            void keep(CachedFile);
-            void finish(PascalSymbols);   // leaves the files kept, in the order kept, in the cache
+            void stageFile(CachedFile);
+            void commit(PascalSymbols);   // stores the staged files in scan order
         private:
             ScanCache* m_cache;
             ScanMode m_mode;
             HintRules m_rules;
             CachedFiles m_previous;
             PascalSymbols m_previousSymbols;
-            std::unordered_map<PathKey, std::size_t> m_byPath;
-            CachedFiles m_kept;
+            std::unordered_map<PathKey, std::size_t> m_previousIndexByPath;
+            CachedFiles m_stagedFiles;
         };
 
-        CacheUse::CacheUse(ScanCache* cache, const ScanMode mode, const HintRules rules)
+        ScanCacheUpdate::ScanCacheUpdate(ScanCache* cache, const ScanMode mode,
+            const HintRules rules)
             :
             m_cache{ cache },
             m_mode{ mode },
@@ -3034,40 +3038,40 @@ namespace SeeDocs_App
             m_previous = std::move(m_cache->files);
             m_previousSymbols = std::move(m_cache->symbols);
             for (std::size_t i = 0; i != m_previous.size(); ++i)
-                m_byPath.emplace(keyOf(m_previous[i].path), i);
+                m_previousIndexByPath.emplace(normalizedPathKey(m_previous[i].path), i);
         }
 
-        CachedFile* CacheUse::unchanged(const TreeFile& file)
+        CachedFile* ScanCacheUpdate::findUnchangedFile(const ScanFile& file)
         {
             if (!file.stamp)
                 return nullptr;
-            const auto found = m_byPath.find(keyOf(file.path));
-            if (found == m_byPath.end())
+            const auto found = m_previousIndexByPath.find(normalizedPathKey(file.path));
+            if (found == m_previousIndexByPath.end())
                 return nullptr;
             CachedFile& cached = m_previous[found->second];
             return cached.stamp == *file.stamp ? &cached : nullptr;
         }
 
-        void CacheUse::keep(CachedFile file)
+        void ScanCacheUpdate::stageFile(CachedFile file)
         {
             if (m_cache)
-                m_kept.push_back(std::move(file));
+                m_stagedFiles.push_back(std::move(file));
         }
 
-        void CacheUse::finish(PascalSymbols symbols)
+        void ScanCacheUpdate::commit(PascalSymbols symbols)
         {
             if (!m_cache)
                 return;
             m_cache->mode = m_mode;
             m_cache->hints = m_rules;
             m_cache->symbols = std::move(symbols);
-            m_cache->files = std::move(m_kept);
+            m_cache->files = std::move(m_stagedFiles);
         }
 
         // Reads the file into the surface, and answers what the scan after it takes of the file.
         [[nodiscard]] CachedFile readSource(Surface& surface, const FilePlace& place,
-            const TreeFile& file, const SourceText& source, const ScanMode mode,
-            const HintRules rules, const CacheUse& cache)
+            const ScanFile& file, const SourceText& source, const ScanMode mode,
+            const HintRules rules, const ScanCacheUpdate& cache)
         {
             const bool header = file.role == FileRole::Header;
             const RecordCounts counts = surface.recordCounts();
@@ -3076,7 +3080,7 @@ namespace SeeDocs_App
                 surface, place.file, source, place.folder, mode, rules, header, trace
             };
             reader.read();
-            if (!cache.keeps())
+            if (!cache.isEnabled())
                 return {};
             return {
                 .path = file.path,
@@ -3151,19 +3155,20 @@ namespace SeeDocs_App
 
         // A file that cannot be read is left out.
         void readClaFiModules(Surface& surface, const SourceFolders& sources,
-            const TreeFiles& files, const HintRules rules, CacheUse& cache, StepClock& clock)
+            const ScanFileList& files, const HintRules rules, ScanCacheUpdate& cache,
+            StepClock& clock)
         {
-            for (const TreeFile& file : files)
+            for (const ScanFile& file : files)
             {
                 std::optional<FilePlace> place;
-                if (CachedFile* cached = cache.unchanged(file))
+                if (CachedFile* cached = cache.findUnchangedFile(file))
                 {
                     place = addSourceFile(surface, sources, file);
                     const bool taken = takeCached(surface, *cached, place->file);
                     clock.lap(Steps::TakeCached);
                     if (taken)
                     {
-                        cache.keep(std::move(*cached));
+                        cache.stageFile(std::move(*cached));
                         continue;
                     }
                 }
@@ -3175,13 +3180,13 @@ namespace SeeDocs_App
                 clock.lap(Steps::LexSources);
                 if (!place)
                     place = addSourceFile(surface, sources, file);
-                cache.keep(readSource(surface, *place, file, source, ScanMode::ClaFiModules,
+                cache.stageFile(readSource(surface, *place, file, source, ScanMode::ClaFiModules,
                     rules, cache));
                 clock.lap(Steps::ReadSources);
             }
         }
 
-        [[nodiscard]] bool isPascal(const TreeFile& file)
+        [[nodiscard]] bool isPascal(const ScanFile& file)
         {
             return file.role == FileRole::PascalUnit || file.role == FileRole::PascalInclude;
         }
@@ -3204,8 +3209,8 @@ namespace SeeDocs_App
         // are read on every thread the hardware has, each into a surface of its own, and taken
         // into the one surface in file order, so its records stand as one thread would put them.
         [[nodiscard]] PascalSymbols readAnyCppAndDelphi(Surface& surface,
-            const SourceFolders& sources, const TreeFiles& files, const HintRules rules,
-            CacheUse& cache, StepClock& clock)
+            const SourceFolders& sources, const ScanFileList& files, const HintRules rules,
+            ScanCacheUpdate& cache, StepClock& clock)
         {
             const std::size_t count = files.size();
             if (!std::in_range<int>(count))
@@ -3213,7 +3218,7 @@ namespace SeeDocs_App
             const int jobs = static_cast<int>(count);
             CachedPointers cached(count);
             for (std::size_t i = 0; i != count; ++i)
-                cached[i] = cache.unchanged(files[i]);
+                cached[i] = cache.findUnchangedFile(files[i]);
             Texts texts(count);
             const auto readTexts = [&]() {
                 spreadOverCores(jobs, [&](const std::size_t i) {
@@ -3241,7 +3246,7 @@ namespace SeeDocs_App
                     given[i] = macros.endFile();
                 }
             }
-            if (!sameMacros(macros, cache.previous()))
+            if (!sameMacros(macros, cache.previousFiles()))
             {
                 for (std::size_t i = 0; i != count; ++i)
                 {
@@ -3257,13 +3262,13 @@ namespace SeeDocs_App
             for (std::size_t i = 0; i != count; ++i)
             {
                 if (cached[i])
-                    unchangedPaths.insert(keyOf(files[i].path));
+                    unchangedPaths.insert(normalizedPathKey(files[i].path));
                 else if (isPascal(files[i]) && texts[i] && definesSymbols(*texts[i]))
                     regather = true;
             }
-            for (const CachedFile& file : cache.previous())
+            for (const CachedFile& file : cache.previousFiles())
             {
-                if (file.definesSymbols && !unchangedPaths.contains(keyOf(file.path)))
+                if (file.definesSymbols && !unchangedPaths.contains(normalizedPathKey(file.path)))
                     regather = true;
             }
             PascalSymbols symbols = cache.previousSymbols();
@@ -3310,16 +3315,16 @@ namespace SeeDocs_App
 
             for (std::size_t i = 0; i != count; ++i)
             {
-                const TreeFile& file = files[i];
+                const ScanFile& file = files[i];
                 if (file.role == FileRole::PascalInclude)
                 {
                     if (cached[i])
                     {
-                        cache.keep(std::move(*cached[i]));
+                        cache.stageFile(std::move(*cached[i]));
                     }
                     else if (texts[i])
                     {
-                        cache.keep({
+                        cache.stageFile({
                             .path = file.path,
                             .stamp = file.stamp.value_or(FileStamp{}),
                             .definesSymbols = definesSymbols(*texts[i])
@@ -3334,18 +3339,19 @@ namespace SeeDocs_App
                     if (cached[i])
                     {
                         surface.addRecords(cached[i]->records, places[i]->file);
-                        cache.keep(std::move(*cached[i]));
+                        cache.stageFile(std::move(*cached[i]));
                         clock.lap(Steps::TakeCached);
                         continue;
                     }
                     CachedFile read{
                         .path = file.path,
                         .stamp = file.stamp.value_or(FileStamp{}),
-                        .records = cache.keeps() ? fragments[i].recordsSince({}) : FileRecords{},
+                        .records = cache.isEnabled()
+                            ? fragments[i].recordsSince({}) : FileRecords{},
                         .definesSymbols = definesSymbols(*texts[i])
                     };
                     surface.append(std::move(fragments[i]));
-                    cache.keep(std::move(read));
+                    cache.stageFile(std::move(read));
                     clock.lap(Steps::MergeUnits);
                     continue;
                 }
@@ -3355,7 +3361,7 @@ namespace SeeDocs_App
                     clock.lap(Steps::TakeCached);
                     if (taken)
                     {
-                        cache.keep(std::move(*cached[i]));
+                        cache.stageFile(std::move(*cached[i]));
                         continue;
                     }
                     if (!texts[i])
@@ -3368,7 +3374,7 @@ namespace SeeDocs_App
                 CachedFile read = readSource(surface, *places[i], file, source,
                     ScanMode::AnyCppAndDelphi, rules, cache);
                 read.macros = std::move(given[i]);
-                cache.keep(std::move(read));
+                cache.stageFile(std::move(read));
                 clock.lap(Steps::ReadSources);
             }
             surface.encloseIncludes();
@@ -3389,15 +3395,15 @@ namespace SeeDocs_App
             Surface surface;
             surface.setMode(mode);
             surface.setHintRules(rules);
-            const TreeFiles files = filesOf(sources, mode);
+            const ScanFileList files = collectScanFiles(sources, mode);
             clock.lap(Steps::ListFiles);
-            CacheUse use{ cache, mode, rules };
+            ScanCacheUpdate use{ cache, mode, rules };
             PascalSymbols symbols;
             if (mode == ScanMode::AnyCppAndDelphi)
                 symbols = readAnyCppAndDelphi(surface, sources, files, rules, use, clock);
             else
                 readClaFiModules(surface, sources, files, rules, use, clock);
-            use.finish(std::move(symbols));
+            use.commit(std::move(symbols));
             surface.resolveAll();
             clock.lap(Steps::ResolveAll);
             surface.setScanned(std::chrono::floor<std::chrono::seconds>(

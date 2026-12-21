@@ -56,7 +56,7 @@ namespace
         for (int index = 0; index < length; ++index)
         {
             const wchar_t unit = units[static_cast<std::size_t>(index)];
-            decoded.appendUnit(isPrivateUse(unit) ? L'\uFFFD' : unit,
+            decoded.appendCodeUnit(isPrivateUse(unit) ? L'\uFFFD' : unit,
                 static_cast<std::size_t>(index));
         }
     }
@@ -78,9 +78,9 @@ namespace
             const int written = ::MultiByteToWideChar(codePage, 0, bytes.data() + index,
                 static_cast<int>(length), units, static_cast<int>(std::size(units)));
             if (written <= 0)
-                decoded.appendUnit(L'\uFFFD', index);
+                decoded.appendCodeUnit(L'\uFFFD', index);
             for (int unitIndex = 0; unitIndex < written; ++unitIndex)
-                decoded.appendUnit(units[unitIndex], index);
+                decoded.appendCodeUnit(units[unitIndex], index);
 
             index += length;
         }
@@ -97,7 +97,7 @@ namespace
         CPINFOEXW info{};
         if (!::GetCPInfoExW(codePage, 0, &info))
         {
-            result.appendEndOffset(0);
+            result.appendFinalByteOffset(0);
             return result;
         }
 
@@ -110,7 +110,7 @@ namespace
         else
             readDoubleByte(result, info.CodePage, bytes);
 
-        result.appendEndOffset(bytes.size());
+        result.appendFinalByteOffset(bytes.size());
         return result;
     }
 

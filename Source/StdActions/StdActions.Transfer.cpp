@@ -160,20 +160,20 @@ namespace ClaFi::Transfer
 
     // **The text is read through the carried sheet, then put in a text over the sheet stated**:
     // a style named in both is the stated sheet's, and one it lacks comes as one of the text's
-    // own. See StdActions#taketext
-    std::optional<Text> takeText(Offer& offer, const StyleSheet* sheet)
+    // own. See StdActions#readstyledtext
+    std::optional<Text> readStyledText(Offer& offer, const StyleSheet* sheet)
     {
-        return takeText(offer, sheet, take<ClaFiStyleSheet>(offer));
+        return readStyledText(offer, sheet, readContent<ClaFiStyleSheet>(offer));
     }
 
-    std::optional<Text> takeText(Offer& offer, const StyleSheet* sheet,
+    std::optional<Text> readStyledText(Offer& offer, const StyleSheet* sheet,
         const std::optional<StyleSheet>& carried)
     {
         const StyleSheet& stated = sheet ? *sheet : StyleSheet::application();
         std::optional<Text> text;
         {
             const StyleSheet::ReadingScope scope{ carried.has_value() ? &carried.value() : &stated };
-            text = take<ClaFiText>(offer);
+            text = readContent<ClaFiText>(offer);
         }
         if (!text.has_value())
             return std::nullopt;

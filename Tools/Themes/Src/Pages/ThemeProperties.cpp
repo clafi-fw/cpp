@@ -425,7 +425,8 @@ namespace Themes_App
             {
                 return;
             }
-            const std::optional<std::wstring> line = Transfer::take<Transfer::PlainText>(*offer);
+            const std::optional<std::wstring> line =
+                Transfer::readContent<Transfer::PlainText>(*offer);
             if (!line)
             {
                 return;

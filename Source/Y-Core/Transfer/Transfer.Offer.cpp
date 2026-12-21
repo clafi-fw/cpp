@@ -35,7 +35,7 @@ namespace ClaFi::Transfer
         return std::nullopt;
     }
 
-    Payload Offer::take(const FormatMatch& match)
+    Payload Offer::readMatchedPayload(const FormatMatch& match)
     {
         Payload payload = read(match.sourceFormat);
         if (!payload.has_value())

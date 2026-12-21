@@ -24,7 +24,7 @@ namespace ClaFi::Transfer
         const ConversionTable& table = ConversionTable::instance();
         for (const FormatEntryPtr& entry : m_nativeEntries)
         {
-            for (const Format& reachable : table.reachableFrom(entry->format))
+            for (const Format& reachable : table.directTargetFormats(entry->format))
             {
                 if (!findFormat(result, reachable))
                     result.push_back(reachable);

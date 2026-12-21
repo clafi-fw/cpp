@@ -568,13 +568,13 @@ characters:</p>
 </table>
 
 <p><code>Transfer::addText(source, text, format)</code> places those formats on a source, and
-<code>Transfer::takeText(offer, sheet)</code> reads the text back over the given sheet, or over the
+<code>Transfer::readStyledText(offer, sheet)</code> reads the text back over the given sheet, or over the
 application's sheet when none is given: a style whose name the sheet holds is taken from the sheet,
 and one the sheet lacks is stored as a style in the text, so the text draws as it was copied. A
 paste tries <code>ClaFiText</code> first and plain text after it; this order alone determines whether
 formatting survives a paste.</p>
 <p>If you already read the carried style sheet, pass that optional result as the third
-argument to <code>takeText</code>. An empty optional uses the destination sheet for decoding.
+argument to <code>readStyledText</code>. An empty optional uses the destination sheet for decoding.
 The two-argument call reads the carried sheet once. Both calls copy the decoded text
 to the destination sheet.</p>
 

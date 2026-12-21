@@ -56,16 +56,16 @@ namespace ClaFi::Tools::WhatsClip
         if (format == Transfer::ClaFiText::format())
         {
             const std::optional<StyleSheet> importedStyles =
-                Transfer::take<Transfer::ClaFiStyleSheet>(offer);
+                Transfer::readContent<Transfer::ClaFiStyleSheet>(offer);
             if (importedStyles.has_value())
             {
                 importedStyleCount = importedStyles->namedStyleCount();
                 previewStyleSheet().replaceNamedStylesFrom(importedStyles.value());
             }
-            importedText = Transfer::takeText(offer, &previewStyleSheet(), importedStyles);
+            importedText = Transfer::readStyledText(offer, &previewStyleSheet(), importedStyles);
             error = offer.readError();
             const std::optional<TextFormat> copiedFormat =
-                Transfer::take<Transfer::ClaFiTextFormat>(offer);
+                Transfer::readContent<Transfer::ClaFiTextFormat>(offer);
             shownFormat = copiedFormat.value_or(TextFormat{});
         }
         else

@@ -166,24 +166,24 @@ namespace ClaFi::Tools::WhatsClip
                 const std::size_t byteStart = decoded.byteOffsets[unitIndex];
                 if (value == L'\0')
                 {
-                    result.appendUnit(k_nulStandIn, byteStart);
+                    result.appendCodeUnit(k_nulStandIn, byteStart);
                     if (stringLength >= k_minStringLength)
-                        result.appendUnit(L'\n', decoded.byteOffsets[unitIndex + 1]);
+                        result.appendCodeUnit(L'\n', decoded.byteOffsets[unitIndex + 1]);
                     stringLength = 0;
                 }
                 else
                 {
                     if (isMarkedControl(value))
-                        result.appendUnit(k_controlStandIn, byteStart);
+                        result.appendCodeUnit(k_controlStandIn, byteStart);
                     else if (value == L'\uFFFD')
-                        result.appendUnit(k_noCharacterStandIn, byteStart);
+                        result.appendCodeUnit(k_noCharacterStandIn, byteStart);
                     else
-                        result.appendUnit(value, byteStart);
+                        result.appendCodeUnit(value, byteStart);
                     stringLength = isStringCharacter(value) ? stringLength + 1 : 0;
                 }
             }
 
-            result.appendEndOffset(decoded.byteOffsets.back());
+            result.appendFinalByteOffset(decoded.byteOffsets.back());
             return result;
         }
     }

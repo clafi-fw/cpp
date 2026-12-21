@@ -361,7 +361,7 @@ namespace ClaFi::Transfer
         // application declared rather than trusted as it arrives.
         [[nodiscard]] Format declaredOrNamed(std::wstring name)
         {
-            for (const Format& known : ByteCodecTable::instance().knownFormats())
+            for (const Format& known : ByteCodecTable::instance().registeredFormats())
             {
                 if (known.kind() != Format::Kind::Custom)
                     continue;
