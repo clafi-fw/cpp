@@ -755,7 +755,7 @@ namespace SeeDocs_App
 
         addEntry({
             .kind = NameKind::Type,
-            .kindLabel = type.isControl ? k_controlWord : kindWord(type.kind),
+            .kindLabel = type.isControl ? k_controlWord : typeKindName(type.kind),
             .name = type.name,
             .alternateNames = {},
             .owner = std::wstring{ type.enclosingScope() },

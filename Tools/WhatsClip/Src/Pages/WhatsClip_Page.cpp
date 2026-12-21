@@ -126,7 +126,7 @@ namespace ClaFi::Tools::WhatsClip
         }
 
         // A tab counts as text; a control and a replacement character - a failed reading - do not.
-        [[nodiscard]] bool isStringCharacter(const wchar_t value)
+        [[nodiscard]] bool continuesTextRun(const wchar_t value)
         {
             if (value == L'\t')
                 return true;
@@ -146,7 +146,7 @@ namespace ClaFi::Tools::WhatsClip
         }
 
         // Every control but the tab and the line feed, which are laid out as themselves.
-        [[nodiscard]] bool isMarkedControl(const wchar_t value)
+        [[nodiscard]] bool needsControlMarker(const wchar_t value)
         {
             if (value == L'\t' || value == L'\n')
                 return false;
@@ -155,11 +155,11 @@ namespace ClaFi::Tools::WhatsClip
 
         // A stand-in keeps the byte its character started at. The break after a NUL covers no
         // byte, and starts where the character after the NUL does.
-        [[nodiscard]] DecodedText withControlsMarked(const DecodedText& decoded)
+        [[nodiscard]] DecodedText makeMarkedPreview(const DecodedText& decoded)
         {
             DecodedText result{};
             result.reserve(decoded.text.size());
-            std::size_t stringLength = 0;
+            std::size_t textRunLength = 0;
             for (std::size_t unitIndex = 0; unitIndex != decoded.text.size(); ++unitIndex)
             {
                 const wchar_t value = decoded.text[unitIndex];
@@ -167,19 +167,19 @@ namespace ClaFi::Tools::WhatsClip
                 if (value == L'\0')
                 {
                     result.appendCodeUnit(k_nulMarker, byteStart);
-                    if (stringLength >= k_minRunLengthForLineBreak)
+                    if (textRunLength >= k_minRunLengthForLineBreak)
                         result.appendCodeUnit(L'\n', decoded.byteOffsets[unitIndex + 1]);
-                    stringLength = 0;
+                    textRunLength = 0;
                 }
                 else
                 {
-                    if (isMarkedControl(value))
+                    if (needsControlMarker(value))
                         result.appendCodeUnit(k_controlMarker, byteStart);
                     else if (value == L'\uFFFD')
                         result.appendCodeUnit(k_replacementCharacterMarker, byteStart);
                     else
                         result.appendCodeUnit(value, byteStart);
-                    stringLength = isStringCharacter(value) ? stringLength + 1 : 0;
+                    textRunLength = continuesTextRun(value) ? textRunLength + 1 : 0;
                 }
             }
 
@@ -342,7 +342,7 @@ namespace ClaFi::Tools::WhatsClip
         setTextAndResetCaret(std::move(value));
     }
 
-    std::optional<DecodedText> TextPageBase::decode(const std::string_view bytes,
+    std::optional<DecodedText> TextPageBase::decodeForPreview(const std::string_view bytes,
         const Transfer::Format& format)
     {
         body().originalDecodedText.reset();
@@ -361,7 +361,7 @@ namespace ClaFi::Tools::WhatsClip
         DecodedText decoded = m_encodingPicker.decode(name, content);
         if (terminatorWidth == 0)
             trimTrailingNuls(decoded);
-        DecodedText marked = withControlsMarked(decoded);
+        DecodedText marked = makeMarkedPreview(decoded);
         body().originalDecodedText = std::move(decoded.text);
         return marked;
     }

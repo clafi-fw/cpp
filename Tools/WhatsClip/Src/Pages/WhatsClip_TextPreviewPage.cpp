@@ -50,7 +50,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         std::optional<Text> importedText;
         std::size_t importedStyleCount = 0;
-        TextFormat shownFormat = m_defaultTextFormat;
+        TextFormat previewTextFormat = m_defaultTextFormat;
         Transfer::Payload payload{};
         std::error_code error;
         if (format == Transfer::ClaFiText::format())
@@ -66,7 +66,7 @@ namespace ClaFi::Tools::WhatsClip
             error = offer.readError();
             const std::optional<TextFormat> copiedFormat =
                 Transfer::readContent<Transfer::ClaFiTextFormat>(offer);
-            shownFormat = copiedFormat.value_or(TextFormat{});
+            previewTextFormat = copiedFormat.value_or(TextFormat{});
         }
         else
         {
@@ -75,7 +75,7 @@ namespace ClaFi::Tools::WhatsClip
         }
         const Text* richText = importedText.has_value()
             ? &importedText.value() : std::any_cast<Text>(&payload);
-        const std::wstring* plain = std::any_cast<std::wstring>(&payload);
+        const std::wstring* plainText = std::any_cast<std::wstring>(&payload);
 
         Text status{};
         if (richText)
@@ -86,9 +86,9 @@ namespace ClaFi::Tools::WhatsClip
                 status << std::format(L", {} carried {}", importedStyleCount,
                     importedStyleCount == 1 ? L"style" : L"styles");
         }
-        else if (plain)
+        else if (plainText)
         {
-            status << std::format(L"{} characters", plain->size());
+            status << std::format(L"{} characters", plainText->size());
         }
         else
         {
@@ -98,13 +98,13 @@ namespace ClaFi::Tools::WhatsClip
         setStatusText(std::move(status));
 
         // Copying the rich text preserves its reference to the preview style sheet.
-        Text report{};
+        Text previewText{};
         if (richText)
-            report = *richText;
-        else if (plain)
-            report << *plain;
+            previewText = *richText;
+        else if (plainText)
+            previewText << *plainText;
 
-        body().setTextFormat(shownFormat);
-        showText(std::move(report));
+        body().setTextFormat(previewTextFormat);
+        showText(std::move(previewText));
     }
 }

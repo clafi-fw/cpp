@@ -401,7 +401,7 @@ namespace SeeDocs_App
         {
             if (type.isControl)
                 return { muted(std::wstring{ k_controlWord }) };
-            return { muted(std::wstring{ kindWord(type.kind) }) };
+            return { muted(std::wstring{ typeKindName(type.kind) }) };
         }
 
         // Prose
@@ -741,7 +741,7 @@ namespace SeeDocs_App
             const Type& type)
         {
             page.title = type.name;
-            page.badges.push_back(muted(std::wstring{ kindWord(type.kind) }));
+            page.badges.push_back(muted(std::wstring{ typeKindName(type.kind) }));
             if (type.isControl)
             {
                 page.badges.push_back(muted(std::wstring{ k_separator }
@@ -1890,7 +1890,7 @@ namespace SeeDocs_App
         {
             if (kind == FunctionKind::Function)
                 return k_methodWord;
-            return kindWord(kind);
+            return functionKindName(kind);
         }
 
         // One overload as its page shows it - a method's or a free function's.
@@ -1913,7 +1913,7 @@ namespace SeeDocs_App
         {
             std::wstring label;
             if (access)
-                label = std::wstring{ accessWord(*access) } + std::wstring{ k_accessMark };
+                label = std::wstring{ accessName(*access) } + std::wstring{ k_accessMark };
             for (Section& section : page.sections)
             {
                 if (section.kind != SectionKind::Signature)
@@ -2930,7 +2930,7 @@ namespace SeeDocs_App
                 }
                 if (body.empty())
                     return std::nullopt;
-                std::wstring head = std::wstring{ kindWord(type.kind) } + L" " + name;
+                std::wstring head = std::wstring{ typeKindName(type.kind) } + L" " + name;
                 for (std::size_t i = 0; i != type.bases.size(); ++i)
                 {
                     head += i == 0 ? k_colonJoin : k_listJoin;

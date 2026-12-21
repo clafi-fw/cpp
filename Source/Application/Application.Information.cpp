@@ -37,18 +37,18 @@ namespace ClaFi
 
     namespace
     {
-        [[nodiscard]] Text titleText(const AppContext&);
+        [[nodiscard]] Text appTitleText(const AppContext&);
         // What the check found.
-        [[nodiscard]] Text statusText(const UpdateCheck&);
-        [[nodiscard]] Text lastCheckText(const UpdateCheck&, std::chrono::sys_seconds now);
+        [[nodiscard]] Text updateStatusText(const UpdateCheck&);
+        [[nodiscard]] Text lastCheckAgeText(const UpdateCheck&, std::chrono::sys_seconds now);
         [[nodiscard]] Text aboutText(const AppContext&, AppElementNames themeRequirements,
             FoldBlocks&);
         // Appends a plain paragraph, every web address in it made a link.
-        void appendLinked(Text&, std::wstring_view paragraph);
+        void appendParagraphWithLinks(Text&, std::wstring_view paragraph);
         // The address as the page shows it - the scheme left out.
-        [[nodiscard]] std::wstring_view shownAddress(std::wstring_view address);
+        [[nodiscard]] std::wstring_view websiteLabel(std::wstring_view address);
 
-        constexpr std::wstring_view k_webLinkProtocolPrefix{ L"https://" };
+        constexpr std::wstring_view k_httpsPrefix{ L"https://" };
         constexpr Padding k_pagePadding{ 12.0f };
         constexpr Spacing k_pageSpacing{ 10.0f };
         constexpr TextSpaceBefore k_paragraphGap{ 6.0f };
@@ -112,7 +112,7 @@ namespace ClaFi
         add<TextBox>(
             ReadOnly::Yes,
             Padding{ 0.0f },
-            titleText(params.appContext())
+            appTitleText(params.appContext())
         );
         if (appContext().updateCheck().isConfigured())
         {
@@ -136,13 +136,13 @@ namespace ClaFi
             Orientation::Horizontal,
             k_pageSpacing
         );
-        m_status = &statusRow.add<TextBox>(
+        m_updateStatusBox = &statusRow.add<TextBox>(
             ReadOnly::Yes,
             Padding{ 0.0f },
             VerticalAlign::Center
         );
         statusRow.add<FlexSpacer>();
-        m_checkButton = &statusRow.add<Button>(
+        m_checkForUpdatesButton = &statusRow.add<Button>(
             k_updateControlMinSize,
             VerticalAlign::Center
         );
@@ -150,7 +150,7 @@ namespace ClaFi
             Orientation::Horizontal,
             k_pageSpacing
         );
-        m_lastCheckLine = &lastCheckRow.add<TextBox>(
+        m_lastCheckAgeBox = &lastCheckRow.add<TextBox>(
             ReadOnly::Yes,
             Padding{ 0.0f },
             VerticalAlign::Center
@@ -163,10 +163,10 @@ namespace ClaFi
             VerticalAlign::Center
         );
         // Grayed while the question is out, so a second press cannot ask it twice.
-        m_checkButton->bindEnabled([this]() {
+        m_checkForUpdatesButton->bindEnabled([this]() {
             return appContext().updateCheck().state() != UpdateState::Checking;
         });
-        m_checkButton->onClick(&appContext().updateCheck(), &UpdateCheck::start);
+        m_checkForUpdatesButton->onClick(&appContext().updateCheck(), &UpdateCheck::start);
         m_checkAutomaticallyBox->bindChoice([this]() {
             return appContext().updateCheck().automaticChecksEnabled();
         }, [this, savesOnAccept = options.savesSettingsOnAccept]() {
@@ -180,35 +180,35 @@ namespace ClaFi
             updates.setAutomaticChecksEnabled(turningOn);
             m_checkAutomaticallyBox->invalidateState();
         });
-        m_updateConnection = appContext().updateCheck().onChange(
+        m_updateCheckConnection = appContext().updateCheck().onChange(
             [this](UpdateCheckEvent&) {
-                stateUpdateRows();
+                refreshUpdateRows();
                 invalidateFormAlign();
             });
-        stateUpdateRows();
+        refreshUpdateRows();
     }
 
     // **The age is worked out here and nowhere else** - when the page is built, which is every time
     // the menu opens, and when the check moves. It does not tick while the menu stays open.
-    void InformationPage::stateUpdateRows()
+    void InformationPage::refreshUpdateRows()
     {
         const UpdateCheck& updates = appContext().updateCheck();
         const std::chrono::sys_seconds now =
             std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        m_status->text() = statusText(updates);
-        m_lastCheckLine->text() = lastCheckText(updates, now);
-        m_checkButton->text() = Text{
+        m_updateStatusBox->text() = updateStatusText(updates);
+        m_lastCheckAgeBox->text() = lastCheckAgeText(updates, now);
+        m_checkForUpdatesButton->text() = Text{
             TextAlign::Center,
             updates.state() == UpdateState::Failed ? L"Try again" : L"Check for updates"
         };
-        m_checkButton->invalidateState();
+        m_checkForUpdatesButton->invalidateState();
     }
 
-    // titleText, statusText, lastCheckText, aboutText
+    // appTitleText, updateStatusText, lastCheckAgeText, aboutText
 
     namespace
     {
-        Text titleText(const AppContext& context)
+        Text appTitleText(const AppContext& context)
         {
             Text text{ StyledText{ TextStyles::Title, context.appName() } };
             if (!context.version().empty())
@@ -221,7 +221,7 @@ namespace ClaFi
 
         // **A newer release is linked from the status line** - the address in full would run under
         // the button at the page's usual width.
-        Text statusText(const UpdateCheck& updates)
+        Text updateStatusText(const UpdateCheck& updates)
         {
             Text words{};
             switch (updates.state())
@@ -254,7 +254,7 @@ namespace ClaFi
             return Text{ StyledText{ TextStyles::SubHeading, words } };
         }
 
-        Text lastCheckText(const UpdateCheck& updates, const std::chrono::sys_seconds now)
+        Text lastCheckAgeText(const UpdateCheck& updates, const std::chrono::sys_seconds now)
         {
             const UpdateCheck::OptionalCheckTime answeredAt = updates.lastSuccessfulCheckAt();
             std::wstring age = answeredAt ? ageSpelling(*answeredAt, now) : L"Never";
@@ -276,7 +276,8 @@ namespace ClaFi
             text << ColoredText{ InkGrade::Muted, context.publisher() };
             if (!context.site().empty())
             {
-                nextParagraph({ 0.0f }) << LinkText{ std::wstring{ context.site() }, shownAddress(context.site()) };
+                nextParagraph({ 0.0f }) << LinkText{
+                    std::wstring{ context.site() }, websiteLabel(context.site()) };
             }
             if (!context.description().empty())
             {
@@ -286,13 +287,13 @@ namespace ClaFi
             {
                 if (!paragraph.empty())
                 {
-                    appendLinked(nextParagraph(k_paragraphGap), paragraph);
+                    appendParagraphWithLinks(nextParagraph(k_paragraphGap), paragraph);
                 }
             }
             if (!themeRequirements.empty())
             {
                 nextParagraph(k_paragraphGap) << StyledText{ TextStyles::SubHeading, L"Theme compatibility" };
-                const std::size_t opener = static_cast<std::size_t>(
+                const std::size_t themeHeadingLineIndex = static_cast<std::size_t>(
                     std::ranges::count(text.plainText(), k_endLine));
                 nextParagraph({ 0.0f }) << themeRequirements.front();
                 for (const std::wstring_view name : themeRequirements.subspan(1))
@@ -300,8 +301,8 @@ namespace ClaFi
                     text << L", " << name;
                 }
                 blocks.push_back({
-                    .openingLineIndex = opener,
-                    .closingLineIndex = opener + 1,
+                    .openingLineIndex = themeHeadingLineIndex,
+                    .closingLineIndex = themeHeadingLineIndex + 1,
                 });
             }
             nextParagraph(k_paragraphGap) << builtWithClaFi();
@@ -310,20 +311,22 @@ namespace ClaFi
 
         // An address runs from its scheme to the next blank; punctuation closing the sentence
         // around it stays in the text.
-        void appendLinked(Text& text, const std::wstring_view paragraph)
+        void appendParagraphWithLinks(Text& text, const std::wstring_view paragraph)
         {
             // Punctuation a sentence closes with, a closing guillemet last.
-            constexpr std::wstring_view k_closers = L".,;:)\u00BB\"'";
+            constexpr std::wstring_view k_trailingLinkPunctuation = L".,;:)\u00BB\"'";
             std::size_t pos = 0;
             while (pos < paragraph.size())
             {
-                const std::size_t start = paragraph.find(k_webLinkProtocolPrefix, pos);
+                const std::size_t start = paragraph.find(k_httpsPrefix, pos);
                 if (start == std::wstring_view::npos)
                     break;
                 std::size_t end = paragraph.find(L' ', start);
                 if (end == std::wstring_view::npos)
                     end = paragraph.size();
-                while (end > start && k_closers.find(paragraph[end - 1]) != std::wstring_view::npos)
+                while (end > start
+                    && k_trailingLinkPunctuation.find(paragraph[end - 1])
+                        != std::wstring_view::npos)
                     --end;
                 const std::wstring_view address = paragraph.substr(start, end - start);
                 text << paragraph.substr(pos, start - pos);
@@ -333,10 +336,10 @@ namespace ClaFi
             text << paragraph.substr(pos);
         }
 
-        std::wstring_view shownAddress(const std::wstring_view address)
+        std::wstring_view websiteLabel(const std::wstring_view address)
         {
-            if (address.starts_with(k_webLinkProtocolPrefix))
-                return address.substr(k_webLinkProtocolPrefix.size());
+            if (address.starts_with(k_httpsPrefix))
+                return address.substr(k_httpsPrefix.size());
             return address;
         }
     }

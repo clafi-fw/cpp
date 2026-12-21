@@ -452,7 +452,7 @@ namespace SeeDocs_App
 
         void setSignature(Entry& entry, const Function& function)
         {
-            entry.setText(Keys::Kind, kindWord(function.kind));
+            entry.setText(Keys::Kind, functionKindName(function.kind));
             entry.setText(Keys::Signature, function.signature);
             entry.setText(Keys::Type, function.returnType);
             entry.setText(Keys::TemplateParameters, function.templateParameters);
@@ -462,7 +462,7 @@ namespace SeeDocs_App
         void setFunction(Entry& entry, const Function& function)
         {
             setPlaced(entry, function.name, function.place, function.comment);
-            entry.setText(Keys::Access, accessWord(function.access));
+            entry.setText(Keys::Access, accessName(function.access));
             setSignature(entry, function);
             entry.setFlag(Keys::IsStatic, function.isStatic);
             entry.setFlag(Keys::IsVirtual, function.isVirtual);
@@ -472,7 +472,7 @@ namespace SeeDocs_App
         void setField(Entry& entry, const Field& field)
         {
             setPlaced(entry, field.name, field.place, field.comment);
-            entry.setText(Keys::Access, accessWord(field.access));
+            entry.setText(Keys::Access, accessName(field.access));
             entry.setText(Keys::Type, field.type);
             entry.setText(Keys::Value, field.value);
             entry.setFlag(Keys::IsStatic, field.isStatic);
@@ -485,7 +485,7 @@ namespace SeeDocs_App
             Entry entry{ orders.type };
             setPlaced(entry, type.name, type.place, type.comment);
             setScoped(entry, surface, type.nameSpace, type.module, type.place);
-            entry.setText(Keys::Kind, kindWord(type.kind));
+            entry.setText(Keys::Kind, typeKindName(type.kind));
             entry.setText(Keys::TemplateParameters, type.templateParameters);
             // The database omits private aliases, including those used by public aliases.
             const std::wstring_view scope = type.enclosingScope();
@@ -513,13 +513,13 @@ namespace SeeDocs_App
                     continue;
                 Entry item{ orders.property };
                 setPlaced(item, property.name, property.place, property.comment);
-                item.setText(Keys::Access, accessWord(property.access));
+                item.setText(Keys::Access, accessName(property.access));
                 item.setText(Keys::Type, property.type);
                 item.setList(Keys::Accepts, property.accepts);
                 item.setText(Keys::DefaultValue, property.defaultValue);
                 item.setText(Keys::Setter, property.setter);
                 item.setText(Keys::Target, property.target);
-                item.setText(Keys::Form, formWord(property.form));
+                item.setText(Keys::Form, propertyFormName(property.form));
                 item.setText(Keys::ValueKind, property.valueKind);
                 item.setFlag(Keys::Optional, property.optional);
                 properties.push_back(item.finish());
@@ -533,7 +533,7 @@ namespace SeeDocs_App
                     continue;
                 Entry item{ orders.event };
                 setPlaced(item, event.type, event.place, event.comment);
-                item.setText(Keys::Access, accessWord(event.access));
+                item.setText(Keys::Access, accessName(event.access));
                 item.setText(Keys::Alias, event.alias);
                 item.setText(Keys::Method, event.method);
                 events.push_back(item.finish());
@@ -558,7 +558,7 @@ namespace SeeDocs_App
                     continue;
                 Entry item{ orders.usingDeclaration };
                 setPlaced(item, declaration.name, declaration.place, declaration.comment);
-                item.setText(Keys::Access, accessWord(declaration.access));
+                item.setText(Keys::Access, accessName(declaration.access));
                 item.setText(Keys::Base, declaration.base);
                 usings.push_back(item.finish());
             }
@@ -686,7 +686,8 @@ namespace SeeDocs_App
                 Type type{
                     .name = entry.valueOr<std::wstring>(Keys::Name),
                     .nameSpace = entry.valueOr<std::wstring>(Keys::NameSpace),
-                    .kind = typeKindOf(entry.valueOr<std::wstring>(Keys::Kind)).value_or(TypeKind::Class),
+                    .kind = parseTypeKind(entry.valueOr<std::wstring>(Keys::Kind))
+                        .value_or(TypeKind::Class),
                     .module = entry.valueOr<std::wstring>(Keys::Module),
                     .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
                     .bases = entry.valueOr<Names>(Keys::Bases),
@@ -710,7 +711,8 @@ namespace SeeDocs_App
                         .defaultValue = item.valueOr<std::wstring>(Keys::DefaultValue),
                         .setter = item.valueOr<std::wstring>(Keys::Setter),
                         .target = item.valueOr<std::wstring>(Keys::Target),
-                        .form = formOf(item.valueOr<std::wstring>(Keys::Form)).value_or(PropertyForm::Declared),
+                        .form = parsePropertyForm(item.valueOr<std::wstring>(Keys::Form))
+                            .value_or(PropertyForm::Declared),
                         .valueKind = item.valueOr<std::wstring>(Keys::ValueKind),
                         .optional = item.valueOr<bool>(Keys::Optional),
                         .access = accessIn(item),
@@ -838,7 +840,7 @@ namespace SeeDocs_App
 
         Access Reader::accessIn(const Dom::Section& entry)
         {
-            return accessOf(entry.valueOr<std::wstring>(Keys::Access)).value_or(Access::Public);
+            return parseAccess(entry.valueOr<std::wstring>(Keys::Access)).value_or(Access::Public);
         }
 
         Function Reader::functionOf(const Dom::Section& entry, const std::size_t file,
@@ -846,7 +848,8 @@ namespace SeeDocs_App
         {
             Function function{
                 .name = entry.valueOr<std::wstring>(Keys::Name),
-                .kind = functionKindOf(entry.valueOr<std::wstring>(Keys::Kind)).value_or(FunctionKind::Function),
+                .kind = parseFunctionKind(entry.valueOr<std::wstring>(Keys::Kind))
+                    .value_or(FunctionKind::Function),
                 .signature = entry.valueOr<std::wstring>(Keys::Signature),
                 .returnType = entry.valueOr<std::wstring>(Keys::Type),
                 .templateParameters = entry.valueOr<std::wstring>(Keys::TemplateParameters),
@@ -912,10 +915,10 @@ namespace SeeDocs_App
     ScanSettings readScanSettings(const Dom::Section& root)
     {
         return {
-            .mode = scanModeOf(root.valueOr<std::wstring>(ScanKeys::ReadAs))
+            .mode = parseScanMode(root.valueOr<std::wstring>(ScanKeys::ReadAs))
                 .value_or(ScanMode::AnyCppAndDelphi),
             .hints = {
-                .format = hintFormatOf(root.valueOr<std::wstring>(ScanKeys::Hints))
+                .format = parseHintFormat(root.valueOr<std::wstring>(ScanKeys::Hints))
                     .value_or(HintFormat::AnyComment),
                 .seeLinks = root.valueOr<bool>(ScanKeys::SeeLinks)
             }
@@ -971,9 +974,9 @@ namespace SeeDocs_App
         const auto& scanned = surface.scanned();
         root.setText(Keys::Scanned, scanned ? utcSpelling(*scanned) : L"");
         if (surface.mode() != ScanMode::AnyCppAndDelphi)
-            root.setText(ScanKeys::ReadAs, modeWord(surface.mode()));
+            root.setText(ScanKeys::ReadAs, scanModeName(surface.mode()));
         if (surface.hintRules().format != HintFormat::AnyComment)
-            root.setText(ScanKeys::Hints, formatWord(surface.hintRules().format));
+            root.setText(ScanKeys::Hints, hintFormatName(surface.hintRules().format));
         root.setFlag(ScanKeys::SeeLinks, surface.hintRules().seeLinks);
 
         Items modules;
@@ -1082,62 +1085,62 @@ namespace SeeDocs_App
         return surface;
     }
 
-    std::wstring_view kindWord(const TypeKind kind)
+    std::wstring_view typeKindName(const TypeKind kind)
     {
         return enumName(k_typeKinds, kind);
     }
 
-    std::wstring_view kindWord(const FunctionKind kind)
+    std::wstring_view functionKindName(const FunctionKind kind)
     {
         return enumName(k_functionKinds, kind);
     }
 
-    std::wstring_view formWord(const PropertyForm form)
+    std::wstring_view propertyFormName(const PropertyForm form)
     {
         return enumName(k_propertyForms, form);
     }
 
-    std::wstring_view accessWord(const Access access)
+    std::wstring_view accessName(const Access access)
     {
         return enumName(k_accessNames, access);
     }
 
-    std::wstring_view modeWord(const ScanMode mode)
+    std::wstring_view scanModeName(const ScanMode mode)
     {
         return enumName(k_scanModes, mode);
     }
 
-    std::wstring_view formatWord(const HintFormat format)
+    std::wstring_view hintFormatName(const HintFormat format)
     {
         return enumName(k_hintFormats, format);
     }
 
-    std::optional<TypeKind> typeKindOf(const std::wstring_view word)
+    std::optional<TypeKind> parseTypeKind(const std::wstring_view word)
     {
         return enumValue<TypeKind>(k_typeKinds, word);
     }
 
-    std::optional<FunctionKind> functionKindOf(const std::wstring_view word)
+    std::optional<FunctionKind> parseFunctionKind(const std::wstring_view word)
     {
         return enumValue<FunctionKind>(k_functionKinds, word);
     }
 
-    std::optional<PropertyForm> formOf(const std::wstring_view word)
+    std::optional<PropertyForm> parsePropertyForm(const std::wstring_view word)
     {
         return enumValue<PropertyForm>(k_propertyForms, word);
     }
 
-    std::optional<Access> accessOf(const std::wstring_view word)
+    std::optional<Access> parseAccess(const std::wstring_view word)
     {
         return enumValue<Access>(k_accessNames, word);
     }
 
-    std::optional<ScanMode> scanModeOf(const std::wstring_view word)
+    std::optional<ScanMode> parseScanMode(const std::wstring_view word)
     {
         return enumValue<ScanMode>(k_scanModes, word);
     }
 
-    std::optional<HintFormat> hintFormatOf(const std::wstring_view word)
+    std::optional<HintFormat> parseHintFormat(const std::wstring_view word)
     {
         return enumValue<HintFormat>(k_hintFormats, word);
     }

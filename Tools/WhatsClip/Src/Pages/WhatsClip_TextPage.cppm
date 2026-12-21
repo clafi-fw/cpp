@@ -29,7 +29,7 @@ namespace ClaFi::Tools::WhatsClip
         void showBinaryWarning();
         void decodeBinaryAsText();
         void showDecodedText(std::optional<DecodedText>&& decoded, std::size_t totalByteCount,
-            std::wstring_view unit);
+            std::wstring_view unitLabel);
         [[nodiscard]] std::size_t textOffsetAtOrBeforeByte(std::size_t byteBoundary) const;
         [[nodiscard]] std::size_t textOffsetAtOrAfterByte(std::size_t byteBoundary) const;
     private:

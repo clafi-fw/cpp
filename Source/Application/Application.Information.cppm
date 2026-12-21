@@ -32,15 +32,14 @@ namespace ClaFi
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"InformationPage"; }
     private:
         void addUpdateRows(const InformationPageOptions&);
-        // The status, the button's caption and the last check's age, as the check stands now.
-        void stateUpdateRows();
+        void refreshUpdateRows();
     private:
         // Null where the check is not available, as are the three below.
-        Controls::TextBox* m_status{ nullptr };
-        Controls::Button* m_checkButton{ nullptr };
+        Controls::TextBox* m_updateStatusBox{ nullptr };
+        Controls::Button* m_checkForUpdatesButton{ nullptr };
         Controls::CheckBox* m_checkAutomaticallyBox{ nullptr };
-        Controls::TextBox* m_lastCheckLine{ nullptr };
+        Controls::TextBox* m_lastCheckAgeBox{ nullptr };
         // Dropped with the page - the check outlives it, on the application's context.
-        ScopedEventConnection m_updateConnection{};
+        ScopedEventConnection m_updateCheckConnection{};
     };
 }

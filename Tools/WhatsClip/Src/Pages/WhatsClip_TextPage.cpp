@@ -63,12 +63,8 @@ namespace ClaFi::Tools::WhatsClip
         body().scrollIntoViewOnAlign();
     }
 
-    // **What is on the clipboard, as text**: the format's own bytes, read in the encoding picked in
-    // the corner, controls marked - see decode. Every format is a platform format here, its
-    // bytes as they arrived - CF_UNICODETEXT's UTF-16 beside CF_TEXT's ANSI - so every one
-    // goes through the pick. The framework's rich text comes out as the ClaFi it travels as,
-    // and a format for which no encoding is right comes out as replacement characters -
-    // itself an answer, saying this is not text, go and look at the bytes.
+    // decodeForPreview uses the selected encoding for each format's original bytes.
+    // The preview shows the serialized source of ClaFi rich text.
     void TextPage::showContent(Transfer::Offer& offer, const Transfer::Format& format)
     {
         m_format = format;
@@ -113,7 +109,7 @@ namespace ClaFi::Tools::WhatsClip
         // nearly every line - so those stay on cells whatever they read as.
         body().setCellFallback(m_isLargeBinary
             ? CellFallback::MissingGlyph : CellFallback::Native);
-        showDecodedText(decode(m_previewBytes, *m_format), m_totalByteCount, L"bytes");
+        showDecodedText(decodeForPreview(m_previewBytes, *m_format), m_totalByteCount, L"bytes");
     }
 
     // Clear the previous preview while the warning is visible.
@@ -140,27 +136,27 @@ namespace ClaFi::Tools::WhatsClip
     }
 
     void TextPage::showDecodedText(std::optional<DecodedText>&& decoded,
-        const std::size_t totalByteCount, const std::wstring_view unit)
+        const std::size_t totalByteCount, const std::wstring_view unitLabel)
     {
         Text status{};
         if (!decoded || m_readError)
             status << clipboardReadFailure(m_readError);
         else if (totalByteCount > k_maxDecodeBytes)
             status << std::format(L"{} characters, the first {} of {} {}",
-                decoded->text.size(), k_maxDecodeBytes, totalByteCount, unit);
+                decoded->text.size(), k_maxDecodeBytes, totalByteCount, unitLabel);
         else
             status << std::format(L"{} characters", decoded->text.size());
 
         setStatusText(std::move(status));
 
-        Text report{};
+        Text previewText{};
         if (decoded)
         {
-            report << decoded->text;
+            previewText << decoded->text;
             m_byteOffsets = std::move(decoded->byteOffsets);
         }
 
-        showText(std::move(report), *m_format);
+        showText(std::move(previewText), *m_format);
     }
 
     // **Between the two units of a pair is no place in the text.** Both start at the pair's first

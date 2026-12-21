@@ -293,8 +293,8 @@ namespace SeeDocs_App
             (entry / Keys::Path).set(source.written);
             (entry / Keys::Subfolders).set(source.subfolders);
         }
-        (document / ScanKeys::ReadAs).set(std::wstring{ modeWord(project.mode) });
-        (document / ScanKeys::Hints).set(std::wstring{ formatWord(project.hints.format) });
+        (document / ScanKeys::ReadAs).set(std::wstring{ scanModeName(project.mode) });
+        (document / ScanKeys::Hints).set(std::wstring{ hintFormatName(project.hints.format) });
         (document / ScanKeys::SeeLinks).set(project.hints.seeLinks);
         (document / Keys::EditHints).set(project.writesHints());
         (document / Keys::Sidebar).set(project.sidebar);

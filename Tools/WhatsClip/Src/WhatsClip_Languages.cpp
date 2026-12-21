@@ -11,8 +11,8 @@ namespace ClaFi::Tools::WhatsClip
     namespace
     {
         // The list's language of that name, if it offers one.
-        [[nodiscard]] std::optional<Syntax::Language> listed(const LanguageList& languages,
-            const std::wstring_view name)
+        [[nodiscard]] std::optional<Syntax::Language> findLanguageByName(
+            const LanguageList& languages, const std::wstring_view name)
         {
             for (const Syntax::Language& language : languages)
             {
@@ -27,22 +27,22 @@ namespace ClaFi::Tools::WhatsClip
         // hold any language's source - a reading of the text would find that language instead. A
         // format named after XML or HTML carries XML under a header no reading of the text sees
         // past.
-        [[nodiscard]] std::optional<Syntax::Language> namedLanguage(const LanguageList& languages,
-            const std::wstring_view formatName)
+        [[nodiscard]] std::optional<Syntax::Language> languageForFormat(
+            const LanguageList& languages, const std::wstring_view formatName)
         {
             if (formatName == Transfer::ClaFiText::k_name
                 || formatName == Transfer::ClaFiStyleSheet::k_name
                 || formatName == Transfer::ClaFiTextFormat::k_name)
-                return listed(languages, Syntax::Languages::ClaFi.name);
+                return findLanguageByName(languages, Syntax::Languages::ClaFi.name);
 
-            std::wstring upper{ formatName };
-            for (wchar_t& value : upper)
+            std::wstring upperFormatName{ formatName };
+            for (wchar_t& value : upperFormatName)
             {
                 value = static_cast<wchar_t>(std::towupper(value));
             }
-            if (upper.find(L"XML") != std::wstring::npos
-                || upper.find(L"HTML") != std::wstring::npos)
-                return listed(languages, Syntax::Languages::Xml.name);
+            if (upperFormatName.find(L"XML") != std::wstring::npos
+                || upperFormatName.find(L"HTML") != std::wstring::npos)
+                return findLanguageByName(languages, Syntax::Languages::Xml.name);
 
             return std::nullopt;
         }
@@ -51,9 +51,10 @@ namespace ClaFi::Tools::WhatsClip
     Syntax::Language detectLanguage(const LanguageList& languages,
         const std::wstring_view formatName, const std::wstring_view text)
     {
-        const std::optional<Syntax::Language> named = namedLanguage(languages, formatName);
-        if (named.has_value())
-            return named.value();
+        const std::optional<Syntax::Language> formatLanguage =
+            languageForFormat(languages, formatName);
+        if (formatLanguage.has_value())
+            return formatLanguage.value();
 
         return Syntax::detect(languages, text);
     }

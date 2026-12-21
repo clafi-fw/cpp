@@ -482,7 +482,7 @@ namespace SeeDocs_App::Ui
     void writeRowKind(Text& text, const Type& type)
     {
         if (!type.isControl)
-            writeKindWord(text, kindWord(type.kind));
+            writeKindWord(text, typeKindName(type.kind));
     }
 
     void drawOpenIcon(DrawIconEvent& event)

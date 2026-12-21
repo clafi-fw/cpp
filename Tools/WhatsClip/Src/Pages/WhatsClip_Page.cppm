@@ -186,7 +186,7 @@ namespace ClaFi::Tools::WhatsClip
         // **The pick stands where the page reads bytes through it**: hidden from construction,
         // shown by the first call that has bytes, never seen on a page whose text was decoded
         // elsewhere.
-        [[nodiscard]] std::optional<DecodedText> decode(std::string_view bytes,
+        [[nodiscard]] std::optional<DecodedText> decodeForPreview(std::string_view bytes,
             const Transfer::Format&);
         // The encoding pick has moved. A page that keeps its bytes reads them again.
         virtual void encodingSelectionChanged() {}
