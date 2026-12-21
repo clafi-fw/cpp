@@ -4,7 +4,7 @@ module;
 export module ClaFi.Controls.ColorEditDialog;
 
 import ClaFi.Controls.ColorSlider;
-import ClaFi.Controls.ColorTextFormat;
+import ClaFi.Controls.ColorNotation;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -23,8 +23,8 @@ namespace ClaFi::Controls
     export class ColorEditDialog;
     export class ColorEditor;
 
-    // The editor's selected text format changed.
-    export struct ColorTextFormatChangeEvent : public EventOf<ColorEditor>
+    // The editor's selected color notation changed.
+    export struct ColorNotationChangeEvent : public EventOf<ColorEditor>
     {
         using EventOf<ColorEditor>::EventOf;
     };
@@ -35,25 +35,25 @@ namespace ClaFi::Controls
         using EventOf<ColorEditDialog>::EventOf;
     };
 
-    export void copyColor(Control& owner, Color, ColorTextFormat, InputStamp);
+    export void copyColor(Control& owner, Color, ColorNotation, InputStamp);
 
     // An embedded color preview with sliders and a Copy button. See Controls
     export class ColorEditor : public Panel
     {
     public:
-        ColorEditor(const CreateParams&, std::wstring_view title, ColorTextFormat,
+        ColorEditor(const CreateParams&, std::wstring_view title, ColorNotation,
             ColorEditDialog* dialog = nullptr);
     public:
-        // Raised when the editor switches the format used for copied text.
-        DECLARE_EVENT(ColorTextFormatChangeEvent, OnColorTextFormatChange, onColorTextFormatChange)
+        // Raised when the editor changes the notation for copied colors.
+        DECLARE_EVENT(ColorNotationChangeEvent, OnColorNotationChange, onColorNotationChange)
     public:
         void setColor(Color);
         void setColor(const Hsl&);
         [[nodiscard]] Color color() const { return m_editedColor; }
         [[nodiscard]] Color originalColor() const { return m_originalColor; }
         [[nodiscard]] bool hasColorEdits() const;
-        [[nodiscard]] ColorTextFormat colorTextFormat() const { return m_colorTextFormat; }
-        void setColorTextFormat(ColorTextFormat);
+        [[nodiscard]] ColorNotation colorNotation() const { return m_colorNotation; }
+        void setColorNotation(ColorNotation);
     private:
         class Preview : public Panel
         {
@@ -77,7 +77,7 @@ namespace ClaFi::Controls
         template<typename TSlider, typename... Args>
         [[nodiscard]] SliderRow<TSlider> addSliderRow(std::wstring_view name, Args&&...);
         void addCopyBar();
-        void updateFormatPickerReadout();
+        void updateNotationPickerReadout();
         void resetToColor(Color, const Hsl&);
         void applySliderValues();
         void copyCurrentColor(InputStamp);
@@ -98,7 +98,7 @@ namespace ClaFi::Controls
         Hsl m_originalHsl{ m_originalColor };
         Hsl m_editedHsl{ m_originalHsl };
         Color m_editedColor{};
-        ColorTextFormat m_colorTextFormat;
+        ColorNotation m_colorNotation;
         ColorEditDialog* m_dialog;
         ScrollBox* m_scrollBox;
         StackPanel& m_contentColumn;
@@ -109,7 +109,7 @@ namespace ClaFi::Controls
         SliderRow<ColorSlider> m_lightnessRow;
         SliderRow<OpacitySlider> m_opacityRow;
         ColorSliderGroup m_hslSliders;
-        ColorTextFormatPicker* m_formatPicker{ nullptr };
+        ColorNotationPicker* m_notationPicker{ nullptr };
     };
 
 
@@ -118,13 +118,13 @@ namespace ClaFi::Controls
     {
         friend ColorEditor;
     public:
-        ColorEditDialog(Control& owner, std::wstring_view title, Color original, ColorTextFormat);
+        ColorEditDialog(Control& owner, std::wstring_view title, Color original, ColorNotation);
     public:
         DECLARE_EVENT(ColorEditEvent, OnEdit, onEdit) // raised when a slider changes the color
     public:
-        EventConnection onColorTextFormatChange(auto&& callback)
+        EventConnection onColorNotationChange(auto&& callback)
         {
-            return m_editor.onColorTextFormatChange(std::forward<decltype(callback)>(callback));
+            return m_editor.onColorNotationChange(std::forward<decltype(callback)>(callback));
         }
         [[nodiscard]] Color color() const { return m_editor.color(); }
         [[nodiscard]] Color originalColor() const { return m_editor.originalColor(); }

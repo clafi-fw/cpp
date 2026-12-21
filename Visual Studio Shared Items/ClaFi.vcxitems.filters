@@ -199,10 +199,10 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorSlider.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorNotation.cpp">
       <Filter>Controls</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorTextFormat.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ColorNotation.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.ComboBox.cpp">

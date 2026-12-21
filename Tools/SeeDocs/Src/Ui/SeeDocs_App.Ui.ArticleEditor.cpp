@@ -105,7 +105,7 @@ namespace SeeDocs_App::Ui
             const StyleSheet& styles = m_editor.text().styles();
             for (const StyleSheet* sheet = &styles; sheet; sheet = sheet->parent())
             {
-                for (const TextStyle* style : sheet->styles())
+                for (const TextStyle* style : sheet->namedStyles())
                 {
                     if (style == styles.find(style->name))
                         m_styleChoices.emplace_back(Text{ style->name });

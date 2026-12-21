@@ -4,7 +4,7 @@ import ClaFi.StdActions.Transfer;
 import ClaFi.StdActions;
 
 import ClaFi.Controls.ColorSlider;
-import ClaFi.Controls.ColorTextFormat;
+import ClaFi.Controls.ColorNotation;
 import ClaFi.Controls.Slider;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Label;
@@ -69,11 +69,11 @@ namespace ClaFi::Controls
         }
 
         void copyColorRepresentations(Control& owner, const Color color, const Hsl& hsl,
-            const ColorTextFormat colorFormat, const InputStamp stamp)
+            const ColorNotation notation, const InputStamp stamp)
         {
             Transfer::Source source{};
             source.add<Transfer::ClaFiHsl>(hsl);
-            source.add<Transfer::PlainText>(formatColor(color, colorFormat));
+            source.add<Transfer::PlainText>(formatColor(color, notation));
 
             constexpr int k_swatchSide = 32;
             Graphics::Bitmap swatch{ IntSize{ k_swatchSide, k_swatchSide } };
@@ -141,17 +141,17 @@ namespace ClaFi::Controls
         return m_shown;
     }
 
-    void copyColor(Control& owner, const Color color, const ColorTextFormat colorFormat,
+    void copyColor(Control& owner, const Color color, const ColorNotation notation,
         const InputStamp stamp)
     {
-        copyColorRepresentations(owner, color, Hsl{ color }, colorFormat, stamp);
+        copyColorRepresentations(owner, color, Hsl{ color }, notation, stamp);
     }
 
     ColorEditor::ColorEditor(const CreateParams& params, const std::wstring_view title,
-        const ColorTextFormat colorFormat, ColorEditDialog* dialog)
+        const ColorNotation notation, ColorEditDialog* dialog)
         :
         Panel{ params, Padding{ 0.0f }, Spacing{ 0.0f } },
-        m_colorTextFormat{ colorFormat },
+        m_colorNotation{ notation },
         m_dialog{ dialog },
         m_scrollBox{ dialog ? nullptr : &createBody<ScrollBox>(
             ScrollBars::Both, Spacing{ 4.0f }, Padding{ 4.0f }
@@ -234,9 +234,9 @@ namespace ClaFi::Controls
         }
         else
         {
-            m_formatPicker = &answers.add<ColorTextFormatPicker>(m_editedColor, m_colorTextFormat,
-                [this](const ColorTextFormat colorFormat) { setColorTextFormat(colorFormat); });
-            copyButton.setMinSize(m_formatPicker->minSize());
+            m_notationPicker = &answers.add<ColorNotationPicker>(m_editedColor, m_colorNotation,
+                [this](const ColorNotation notation) { setColorNotation(notation); });
+            copyButton.setMinSize(m_notationPicker->minSize());
         }
     }
 
@@ -255,15 +255,15 @@ namespace ClaFi::Controls
         return m_editedColor.alpha != m_originalColor.alpha || !sameHsl(m_editedHsl, m_originalHsl);
     }
 
-    void ColorEditor::setColorTextFormat(const ColorTextFormat colorFormat)
+    void ColorEditor::setColorNotation(const ColorNotation notation)
     {
-        if (m_colorTextFormat == colorFormat)
+        if (m_colorNotation == notation)
         {
             return;
         }
-        m_colorTextFormat = colorFormat;
-        updateFormatPickerReadout();
-        emitEvent<ColorTextFormatChangeEvent>(*this);
+        m_colorNotation = notation;
+        updateNotationPickerReadout();
+        emitEvent<ColorNotationChangeEvent>(*this);
     }
 
     // Preview
@@ -370,7 +370,7 @@ namespace ClaFi::Controls
 
     void ColorEditor::copyCurrentColor(const InputStamp stamp)
     {
-        copyColorRepresentations(*this, m_editedColor, m_editedHsl, m_colorTextFormat, stamp);
+        copyColorRepresentations(*this, m_editedColor, m_editedHsl, m_colorNotation, stamp);
     }
 
     void ColorEditor::updateReadouts()
@@ -379,22 +379,22 @@ namespace ClaFi::Controls
         m_saturationRow.updateValueLabel();
         m_lightnessRow.updateValueLabel();
         m_opacityRow.updateValueLabel();
-        updateFormatPickerReadout();
+        updateNotationPickerReadout();
     }
 
-    void ColorEditor::updateFormatPickerReadout()
+    void ColorEditor::updateNotationPickerReadout()
     {
-        if (m_formatPicker)
+        if (m_notationPicker)
         {
-            m_formatPicker->setReadout(m_editedColor, m_colorTextFormat);
+            m_notationPicker->setReadout(m_editedColor, m_colorNotation);
         }
     }
 
     ColorEditDialog::ColorEditDialog(Control& owner, const std::wstring_view title,
-        const Color original, const ColorTextFormat colorFormat)
+        const Color original, const ColorNotation notation)
         :
         MenuDialog{ owner },
-        m_editor{ createBody<ColorEditor>(title, colorFormat, this) }
+        m_editor{ createBody<ColorEditor>(title, notation, this) }
     {
         m_editor.setColor(original);
         setAutoFit(AutoFit::Yes);

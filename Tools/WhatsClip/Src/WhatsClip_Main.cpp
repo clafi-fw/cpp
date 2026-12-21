@@ -15,7 +15,7 @@ import ClaFi.StdActions.Transfer;
 
 import ClaFi.Controls.AppButton;
 import ClaFi.Controls.ColorEditDialog;
-import ClaFi.Controls.ColorTextFormat;
+import ClaFi.Controls.ColorNotation;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.InPlaceEdit;
@@ -62,50 +62,50 @@ namespace ClaFi::Tools::WhatsClip
 
     namespace
     {
-        constexpr std::wstring_view k_colorTextFormatKey = L"ColorFormat";
+        constexpr std::wstring_view k_colorNotationKey = L"ColorNotation";
         constexpr std::wstring_view k_sidebarWidthKey = L"SidebarWidth";
         constexpr float k_defaultSidebarWidth = 232.0f;
-        constexpr ColorTextFormat k_defaultColorTextFormat = ColorTextFormat::HexRgb;
-        constexpr Color k_colorFormatSample{ 95, 57, 41, 128 };
+        constexpr ColorNotation k_defaultColorNotation = ColorNotation::HexRgb;
+        constexpr Color k_colorNotationSample{ 95, 57, 41, 128 };
 
-        class ColorTextFormatRow : public StackPanel
+        class ColorNotationRow : public StackPanel
         {
         public:
-            ColorTextFormatRow(const CreateParams&, Dom::DomNodeBase& setting);
+            ColorNotationRow(const CreateParams&, Dom::DomNodeBase& setting);
         private:
             ScopedEventConnection m_settingChangeConnection;
         };
 
-        ColorTextFormatRow::ColorTextFormatRow(const CreateParams& params,
+        ColorNotationRow::ColorNotationRow(const CreateParams& params,
             Dom::DomNodeBase& setting)
             :
             StackPanel{ params, Orientation::Horizontal, Spacing{ 3.0f } }
         {
             constexpr float k_captionWidth = 88.0f;
-            add<Label>(L"Format:", TextFormat{ InkGrade::Strong },
+            add<Label>(L"Notation:", TextFormat{ InkGrade::Strong },
                 FixedWidth{ k_captionWidth },
                 WordWrap::No, VerticalTextAnchor::Center);
 
-            const ColorTextFormat configuredFormat = setting.get<ColorTextFormat>();
-            const TooltipText tooltip{ L"Format used to recognize colors in text and copy color values" };
-            ColorTextFormatPicker& picker = add<ColorTextFormatPicker>(
-                k_colorFormatSample, configuredFormat,
-                [&setting](const ColorTextFormat colorFormat) { setting.set(colorFormat); });
+            const ColorNotation configuredNotation = setting.get<ColorNotation>();
+            const TooltipText tooltip{ L"Choose how to read and copy colors as text" };
+            ColorNotationPicker& picker = add<ColorNotationPicker>(
+                k_colorNotationSample, configuredNotation,
+                [&setting](const ColorNotation notation) { setting.set(notation); });
             picker.tooltipText() = tooltip;
-            Label& name = add<Label>(Text{ nameOf(configuredFormat) }, tooltip,
+            Label& name = add<Label>(Text{ nameOf(configuredNotation) }, tooltip,
                 Padding{ 6.0f, 0.0f }, WordWrap::No, VerticalTextAnchor::Center);
 
             m_settingChangeConnection = setting.onChange([&picker, &name](Dom::ChangeEvent& event) {
-                const ColorTextFormat colorFormat = event.sender().get<ColorTextFormat>();
-                picker.setReadout(k_colorFormatSample, colorFormat);
-                name.setDisplayText(Text{ nameOf(colorFormat) }, TextRefresh::Layout);
+                const ColorNotation notation = event.sender().get<ColorNotation>();
+                picker.setReadout(k_colorNotationSample, notation);
+                name.setDisplayText(Text{ nameOf(notation) }, TextRefresh::Layout);
             });
         }
 
         void buildColorSettings(AppMenuPage& page)
         {
-            page.addGroup(L"Color").add<ColorTextFormatRow>(
-                page.appContext().config() / k_colorTextFormatKey);
+            page.addGroup(L"Color").add<ColorNotationRow>(
+                page.appContext().config() / k_colorNotationKey);
         }
 
         // The muted line under a tab's title, small against the title above it: what a preview
@@ -346,7 +346,7 @@ namespace ClaFi::Tools::WhatsClip
     private:
         TabbedBox& m_clipboardTabs;
         const TextPageOptions m_textOptions;
-        Dom::DomNodeBase& m_colorTextFormatSetting;
+        Dom::DomNodeBase& m_colorNotationSetting;
         ColorEditor& m_colorEditor;
         ClipboardTab& m_colorPreviewTab;
         PreviewTabList m_previewTabs;
@@ -359,8 +359,8 @@ namespace ClaFi::Tools::WhatsClip
         // **Scoped**, because the page control outlives this class. A handler left connected to
         // a live control after the object it captured is gone is called with a dangling this.
         ScopedEventConnection m_pageChangeConnection;
-        ScopedEventConnection m_colorEditorFormatConnection;
-        ScopedEventConnection m_colorFormatSettingConnection;
+        ScopedEventConnection m_colorEditorNotationConnection;
+        ScopedEventConnection m_colorNotationSettingConnection;
         // A new copy can reuse the previous offer's address.
         std::optional<std::uint64_t> m_lastSeenClipboardGeneration{};
     };
@@ -370,30 +370,30 @@ namespace ClaFi::Tools::WhatsClip
         :
         m_clipboardTabs{ clipboardTabs },
         m_textOptions{ std::move(textOptions) },
-        m_colorTextFormatSetting{ clipboardTabs.appContext().config() / k_colorTextFormatKey },
+        m_colorNotationSetting{ clipboardTabs.appContext().config() / k_colorNotationKey },
         m_colorEditor{ m_clipboardTabs.pageControl().add<ColorEditor>(L"",
-            m_colorTextFormatSetting.get<ColorTextFormat>()) },
+            m_colorNotationSetting.get<ColorNotation>()) },
         m_colorPreviewTab{ addClipboardTab(m_colorEditor, L"Color preview") }
     {
         m_clipboardTabs.pageControl().setPlaceholderText(Text{ L"The clipboard is empty." });
         PicturePage& picture = m_clipboardTabs.pageControl().add<PicturePage>(
-            [this](const ColorTextFormat colorFormat) {
-                m_colorTextFormatSetting.set(colorFormat);
+            [this](const ColorNotation notation) {
+                m_colorNotationSetting.set(notation);
             });
-        picture.setColorTextFormat(m_colorEditor.colorTextFormat());
-        m_colorEditorFormatConnection = m_colorEditor.onColorTextFormatChange(
-            [this](ColorTextFormatChangeEvent& event) {
-                m_colorTextFormatSetting.set(event.sender().colorTextFormat());
+        picture.setColorNotation(m_colorEditor.colorNotation());
+        m_colorEditorNotationConnection = m_colorEditor.onColorNotationChange(
+            [this](ColorNotationChangeEvent& event) {
+                m_colorNotationSetting.set(event.sender().colorNotation());
             });
-        m_colorFormatSettingConnection = m_colorTextFormatSetting.onChange(
+        m_colorNotationSettingConnection = m_colorNotationSetting.onChange(
             [this, &picture](Dom::ChangeEvent&) {
-                const ColorTextFormat colorFormat = m_colorTextFormatSetting.get<ColorTextFormat>();
-                picture.setColorTextFormat(colorFormat);
-                if (m_colorEditor.colorTextFormat() == colorFormat)
+                const ColorNotation notation = m_colorNotationSetting.get<ColorNotation>();
+                picture.setColorNotation(notation);
+                if (m_colorEditor.colorNotation() == notation)
                 {
                     return;
                 }
-                m_colorEditor.setColorTextFormat(colorFormat);
+                m_colorEditor.setColorNotation(notation);
                 if (m_colorPreviewTab.visible() && m_colorEditor.hasColorEdits())
                 {
                     return;
@@ -563,7 +563,7 @@ namespace ClaFi::Tools::WhatsClip
                 if (const std::wstring* text = std::any_cast<std::wstring>(&payload))
                 {
                     if (const std::optional<Color> color = parseColor(*text,
-                        m_colorEditor.colorTextFormat()))
+                        m_colorEditor.colorNotation()))
                     {
                         m_colorEditor.setColor(*color);
                         showSource(*source);
@@ -699,7 +699,7 @@ namespace ClaFi::Tools::WhatsClip
     Dom::Dt::Section rootConfigBlueprint()
     {
         return {
-            Dom::Dt::Value{ k_colorTextFormatKey, k_defaultColorTextFormat },
+            Dom::Dt::Value{ k_colorNotationKey, k_defaultColorNotation },
             Dom::Dt::Value{ k_sidebarWidthKey, k_defaultSidebarWidth }
         };
     }

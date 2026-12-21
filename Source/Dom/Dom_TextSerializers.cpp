@@ -700,7 +700,7 @@ namespace ClaFi::Dom
 
         SequenceBase& styles = listAt(node, Keys::Styles);
         styles.clear();
-        for (const TextStyle* style : value.styles().styles())
+        for (const TextStyle* style : value.styles().namedStyles())
             writeStyle(static_cast<Section&>(styles.addNode()), style->name, *style);
         for (const LookEntry& look : looks)
             writeStyle(static_cast<Section&>(styles.addNode()), look.name, look.style);
@@ -740,7 +740,7 @@ namespace ClaFi::Dom
     {
         SequenceBase& styles = listAt(node, Keys::Styles);
         styles.clear();
-        for (const TextStyle* style : value.styles())
+        for (const TextStyle* style : value.namedStyles())
             writeStyle(static_cast<Section&>(styles.addNode()), style->name, *style);
     }
 

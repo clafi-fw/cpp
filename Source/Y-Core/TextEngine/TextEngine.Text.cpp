@@ -783,7 +783,7 @@ namespace ClaFi
 
     const TextStyle& Text::styleAt(std::uint32_t style) const
     {
-        return style ? m_styles.at(style - 1) : k_noStyle;
+        return style ? m_styles.storedStyleAt(style - 1) : k_noStyle;
     }
 
     std::wstring_view Text::nameAt(std::uint32_t name) const
@@ -1017,7 +1017,7 @@ namespace ClaFi
     // this text's tables. Every style and name is looked up once, however many runs carry it.
     Text::Runs Text::runsOf(const Text& other, std::size_t from, std::size_t to)
     {
-        IndexMap styles(other.m_styles.count() + 1, k_unmapped);
+        IndexMap styles(other.m_styles.storedStyleCount() + 1, k_unmapped);
         IndexMap names(other.m_names.size() + 1, k_unmapped);
         styles[0] = 0;
         names[0] = 0;

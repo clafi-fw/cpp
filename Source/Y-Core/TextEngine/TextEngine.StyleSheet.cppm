@@ -77,18 +77,18 @@ namespace ClaFi
         // The Body found from here, which draws whatever a text leaves unstated.
         [[nodiscard]] const TextStyle& body() const;
         // Whether the style is one of the sheet's own, a removed one included.
-        [[nodiscard]] bool holds(const TextStyle*) const;
+        [[nodiscard]] bool ownsStyle(const TextStyle*) const;
         // Whether the style is listed here or up the parents, where a text built here finds it.
-        [[nodiscard]] bool reaches(const TextStyle*) const;
-        [[nodiscard]] StyleList styles() const;
+        [[nodiscard]] bool isStyleListedInChain(const TextStyle*) const;
+        [[nodiscard]] StyleList namedStyles() const;
         [[nodiscard]] std::size_t namedStyleCount() const;
         [[nodiscard]] bool empty() const; // whether no named style is listed
         bool operator==(const StyleSheet&) const;
 
         // Where a style named none stating the values stands. See TextEngine-Types#stylesheet-cache
         std::size_t cache(const TextStyle& values);
-        [[nodiscard]] std::size_t count() const; // every style held, removed and unnamed included
-        [[nodiscard]] const TextStyle& at(std::size_t position) const;
+        [[nodiscard]] std::size_t storedStyleCount() const; // includes removed and unnamed styles
+        [[nodiscard]] const TextStyle& storedStyleAt(std::size_t position) const;
 
         // States a style, the sheet's own; none where refused. See TextEngine-Types#stylesheet-set
         const TextStyle* set(const TextStyle&);
@@ -119,8 +119,8 @@ namespace ClaFi
         using Entries = std::vector<EntryPtr>;
 
     private:
-        [[nodiscard]] Entry* liveEntry(std::wstring_view name);
-        [[nodiscard]] const Entry* liveEntry(std::wstring_view name) const;
+        [[nodiscard]] Entry* findNamedEntry(std::wstring_view name);
+        [[nodiscard]] const Entry* findNamedEntry(std::wstring_view name) const;
         [[nodiscard]] const TextStyle* findInherited(std::wstring_view name) const;
         [[nodiscard]] static bool wouldCreateBaseCycle(const TextStyle* base,
             const TextStyle* style, const TextStyle* inheritedStyle);
@@ -130,7 +130,7 @@ namespace ClaFi
         bool syncNamedStyles(const StyleSheet& other);
         // Keeps the entry's name and base.
         static void copyStyleFields(Entry&, const TextStyle& source);
-        static void edited();
+        static void notifyStylesEdited();
 
     private:
         static std::uint64_t s_revision;

@@ -95,7 +95,7 @@ namespace ClaFi
         for (EntryPtr& entry : m_entries)
         {
             const TextStyle* base = entry->style.base;
-            if (!base || !other.holds(base))
+            if (!base || !other.ownsStyle(base))
                 continue;
             for (std::size_t i = 0; i != other.m_entries.size(); ++i)
             {
@@ -186,7 +186,7 @@ namespace ClaFi
     {
         if (name.empty())
             return nullptr;
-        const Entry* entry = liveEntry(name);
+        const Entry* entry = findNamedEntry(name);
         return entry ? &entry->style : nullptr;
     }
 
@@ -198,24 +198,24 @@ namespace ClaFi
         return *framework().findOwn(TextStyles::Body);
     }
 
-    bool StyleSheet::holds(const TextStyle* style) const
+    bool StyleSheet::ownsStyle(const TextStyle* style) const
     {
         return std::ranges::any_of(m_entries, [style](const EntryPtr& entry) {
             return &entry->style == style;
         });
     }
 
-    bool StyleSheet::reaches(const TextStyle* style) const
+    bool StyleSheet::isStyleListedInChain(const TextStyle* style) const
     {
         const bool listed = std::ranges::any_of(m_entries, [style](const EntryPtr& entry) {
             return entry->listed() && &entry->style == style;
         });
         if (listed)
             return true;
-        return m_parent && m_parent->reaches(style);
+        return m_parent && m_parent->isStyleListedInChain(style);
     }
 
-    StyleSheet::StyleList StyleSheet::styles() const
+    StyleSheet::StyleList StyleSheet::namedStyles() const
     {
         StyleList result;
         for (const EntryPtr& entry : m_entries)
@@ -249,8 +249,8 @@ namespace ClaFi
     // fields and a base alike: one of their own of one name, or one style up their parents.
     bool StyleSheet::operator==(const StyleSheet& other) const
     {
-        const StyleList listed = styles();
-        const StyleList otherListed = other.styles();
+        const StyleList listed = namedStyles();
+        const StyleList otherListed = other.namedStyles();
         if (listed.size() != otherListed.size())
             return false;
         for (std::size_t i = 0; i != listed.size(); ++i)
@@ -265,8 +265,8 @@ namespace ClaFi
                     return false;
                 continue;
             }
-            const bool own = holds(style.base);
-            if (own != other.holds(otherStyle.base))
+            const bool own = ownsStyle(style.base);
+            if (own != other.ownsStyle(otherStyle.base))
                 return false;
             if (own ? style.base->name != otherStyle.base->name : style.base != otherStyle.base)
                 return false;
@@ -292,12 +292,12 @@ namespace ClaFi
         return m_entries.size() - 1;
     }
 
-    std::size_t StyleSheet::count() const
+    std::size_t StyleSheet::storedStyleCount() const
     {
         return m_entries.size();
     }
 
-    const TextStyle& StyleSheet::at(std::size_t position) const
+    const TextStyle& StyleSheet::storedStyleAt(std::size_t position) const
     {
         return m_entries[position]->style;
     }
@@ -321,15 +321,15 @@ namespace ClaFi
 
         const TextStyle* inheritedStyle = findInherited(source.name);
         const TextStyle* base = source.base ? source.base : inheritedStyle;
-        if (base && !reaches(base))
+        if (base && !isStyleListedInChain(base))
             return nullptr;
-        if (base && base != inheritedStyle && !holds(base))
+        if (base && base != inheritedStyle && !ownsStyle(base))
         {
-            if (const Entry* own = liveEntry(base->name))
+            if (const Entry* own = findNamedEntry(base->name))
                 base = &own->style;
         }
 
-        Entry* entry = liveEntry(source.name);
+        Entry* entry = findNamedEntry(source.name);
         if (wouldCreateBaseCycle(base, entry ? &entry->style : nullptr, inheritedStyle))
             return nullptr;
 
@@ -344,7 +344,7 @@ namespace ClaFi
             redirectInheritedBases(newEntry, inheritedStyle);
             if (!silent && inheritedStyle
                 && overridesInheritedStyle(newEntry.style, inheritedStyle))
-                edited();
+                notifyStylesEdited();
             return &newEntry.style;
         }
 
@@ -353,19 +353,19 @@ namespace ClaFi
         copyStyleFields(*entry, source);
         entry->style.base = base;
         if (!silent)
-            edited();
+            notifyStylesEdited();
         return &entry->style;
     }
 
     // Renaming a style can change which style a format finds under either name.
     bool StyleSheet::rename(std::wstring_view name, std::wstring_view newName)
     {
-        Entry* entry = liveEntry(name);
+        Entry* entry = findNamedEntry(name);
         if (!entry || newName.empty())
             return false;
         if (name == newName)
             return true;
-        if (liveEntry(newName))
+        if (findNamedEntry(newName))
             return false;
         const TextStyle* inheritedStyle = findInherited(newName);
         if (wouldCreateBaseCycle(entry->style.base, nullptr, inheritedStyle))
@@ -375,7 +375,7 @@ namespace ClaFi
         if (!entry->style.base && inheritedStyle)
             entry->style.base = inheritedStyle;
         redirectInheritedBases(*entry, inheritedStyle);
-        edited();
+        notifyStylesEdited();
         return true;
     }
 
@@ -384,7 +384,7 @@ namespace ClaFi
     // where its base is none. A removal is an edit: a format naming the style finds another.
     bool StyleSheet::remove(std::wstring_view name)
     {
-        Entry* entry = liveEntry(name);
+        Entry* entry = findNamedEntry(name);
         if (!entry)
             return false;
 
@@ -398,7 +398,7 @@ namespace ClaFi
                 base = findInherited(other->style.name);
             other->style.base = base;
         }
-        edited();
+        notifyStylesEdited();
         return true;
     }
 
@@ -436,7 +436,7 @@ namespace ClaFi
     void StyleSheet::replaceNamedStylesFrom(const StyleSheet& other)
     {
         if (syncNamedStyles(other))
-            edited();
+            notifyStylesEdited();
     }
 
     void StyleSheet::swap(StyleSheet& other) noexcept
@@ -445,12 +445,12 @@ namespace ClaFi
         m_entries.swap(other.m_entries);
     }
 
-    StyleSheet::Entry* StyleSheet::liveEntry(std::wstring_view name)
+    StyleSheet::Entry* StyleSheet::findNamedEntry(std::wstring_view name)
     {
-        return const_cast<Entry*>(std::as_const(*this).liveEntry(name));
+        return const_cast<Entry*>(std::as_const(*this).findNamedEntry(name));
     }
 
-    const StyleSheet::Entry* StyleSheet::liveEntry(std::wstring_view name) const
+    const StyleSheet::Entry* StyleSheet::findNamedEntry(std::wstring_view name) const
     {
         for (const EntryPtr& entry : m_entries)
         {
@@ -550,7 +550,7 @@ namespace ClaFi
             {
                 const Entry* own = source.base->name == source.name
                     ? nullptr
-                    : liveEntry(source.base->name);
+                    : findNamedEntry(source.base->name);
                 base = own ? &own->style : findInherited(source.base->name);
             }
             const bool same = sameFields(entry.style, source) && entry.style.base == base;
@@ -578,7 +578,7 @@ namespace ClaFi
         entry.style.scripts = source.scripts;
     }
 
-    void StyleSheet::edited()
+    void StyleSheet::notifyStylesEdited()
     {
         ++s_revision;
         events().emit<StylesEditedEvent>();

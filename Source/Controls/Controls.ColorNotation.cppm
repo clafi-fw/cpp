@@ -1,4 +1,4 @@
-export module ClaFi.Controls.ColorTextFormat;
+export module ClaFi.Controls.ColorNotation;
 
 import ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Core.Foundation;
@@ -8,8 +8,8 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    // The text format used to display, parse and copy a color. See Controls
-    export enum class ColorTextFormat
+    // The notation used to display, parse and copy a color. See Controls
+    export enum class ColorNotation
     {
         HexRgb,       // 5F3929
         HexBgr,       // 29395F - the order a COLORREF is written in
@@ -26,7 +26,7 @@ namespace ClaFi::Controls
         DelphiTAlphaColor // $805F3929
     };
 
-    export constexpr auto enumNames(ColorTextFormat)
+    export constexpr auto enumNames(ColorNotation)
     {
         return std::array{
             L"HexRgb", L"HexBgr", L"DecimalRgb", L"CssHex", L"HexRgba", L"HexArgb", L"HexBgra",
@@ -34,34 +34,34 @@ namespace ClaFi::Controls
         };
     }
 
-    // Shows a color in the selected text format and opens the formats list. See Controls
-    export class ColorTextFormatPicker : public WithTextLayout<DropdownControlBase>
+    // Shows a color and opens the list of notations. See Controls
+    export class ColorNotationPicker : public WithTextLayout<DropdownControlBase>
     {
     public:
-        ColorTextFormatPicker(const CreateParams&, Color, ColorTextFormat,
-            std::function<void(ColorTextFormat)> onPick);
+        ColorNotationPicker(const CreateParams&, Color, ColorNotation,
+            std::function<void(ColorNotation)> onPick);
     public:
-        void setReadout(Color, ColorTextFormat);
+        void setReadout(Color, ColorNotation);
     protected:
         [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
         void showDropdown(Control&) override;
         void adjustPaint(AdjustPaintEvent&) override;
     private:
         Color m_color;
-        ColorTextFormat m_colorTextFormat;
-        std::function<void(ColorTextFormat)> m_onPick;
+        ColorNotation m_colorNotation;
+        std::function<void(ColorNotation)> m_onPick;
     };
 
     // Returns the plain text used by Copy.
-    export [[nodiscard]] std::wstring formatColor(Color, ColorTextFormat);
-    export [[nodiscard]] std::optional<Color> parseColor(std::wstring_view text, ColorTextFormat);
-    // Returns the label shown in the format picker.
-    export [[nodiscard]] std::wstring_view nameOf(ColorTextFormat);
+    export [[nodiscard]] std::wstring formatColor(Color, ColorNotation);
+    export [[nodiscard]] std::optional<Color> parseColor(std::wstring_view text, ColorNotation);
+    // Returns the label shown in the notation picker.
+    export [[nodiscard]] std::wstring_view nameOf(ColorNotation);
     // Appends the value with each channel in its own color.
-    export void appendFormattedColor(Text&, Color, ColorTextFormat);
+    export void appendFormattedColor(Text&, Color, ColorNotation);
     // Uses the code style and font size of the color readout.
-    export [[nodiscard]] Text styledColorText(Color, ColorTextFormat);
-    export [[nodiscard]] Text colorReadoutText(std::optional<Color>, ColorTextFormat);
-    export [[nodiscard]] std::optional<ColorTextFormat> pickColorTextFormat(Control& owner,
-        std::optional<Color> color, ColorTextFormat current);
+    export [[nodiscard]] Text styledColorText(Color, ColorNotation);
+    export [[nodiscard]] Text colorReadoutText(std::optional<Color>, ColorNotation);
+    export [[nodiscard]] std::optional<ColorNotation> pickColorNotation(Control& owner,
+        std::optional<Color> color, ColorNotation current);
 }

@@ -2,7 +2,7 @@ export module ClaFi.Tools.WhatsClip.PicturePage;
 
 import ClaFi.Tools.WhatsClip.Page;
 
-import ClaFi.Controls.ColorTextFormat;
+import ClaFi.Controls.ColorNotation;
 import ClaFi.Controls.PictureView;
 import ClaFi.Controls.SplitButton;
 import ClaFi.Controls.Slider;
@@ -22,19 +22,19 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace Controls;
 
-    // The pixel readout opens the color editor. Its dropdown selects the text format for Copy.
+    // The pixel readout opens the color editor. Its dropdown selects the color notation for Copy.
     using PicturePageBase = WithBody<RepresentationPage, PictureView>;
     export class PicturePage : public PicturePageBase
     {
     public:
         explicit PicturePage(const CreateParams&,
-            std::function<void(ColorTextFormat)> onColorTextFormatChanged = {});
+            std::function<void(ColorNotation)> onColorNotationChanged = {});
     public:
-        void setColorTextFormat(ColorTextFormat colorFormat);
+        void setColorNotation(ColorNotation notation);
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:
-        // The button displays the selected color in the current text format.
+        // The button displays the selected color in the current notation.
         using ColorReadout = WithTextLayout<SplitButton>;
     private:
         void updatePixelCoordinates();
@@ -43,7 +43,7 @@ namespace ClaFi::Tools::WhatsClip
         // Update the slider without sending a change back to the view.
         void syncZoomSlider();
         void setZoomFromSlider(float position);
-        void showColorFormatMenu(DropdownEvent&);
+        void showColorNotationMenu(DropdownEvent&);
         // The page volunteering as the subject of Copy, the way HexView does for its own commands.
         void connectCopyAction();
         void copySelectedColor(InputStamp stamp);
@@ -60,8 +60,8 @@ namespace ClaFi::Tools::WhatsClip
     private:
         // Held here because the view borrows.
         Graphics::Bitmap m_picture{};
-        ColorTextFormat m_colorTextFormat{ ColorTextFormat::HexRgb };
-        std::function<void(ColorTextFormat)> m_onColorTextFormatChanged;
+        ColorNotation m_colorNotation{ ColorNotation::HexRgb };
+        std::function<void(ColorNotation)> m_onColorNotationChanged;
         // While the editor is open the readout previews its color.
         std::optional<Color> m_previewColor{};
         ColorReadout& m_colorReadout;

@@ -85,13 +85,13 @@ namespace Themes_App
 
     // The options panel sits to the left of the generated code. Add page-specific controls
     // through optionsPanel().
-    export class CodePage : public Panel
+    export class ThemeCodePage : public Panel
     {
     public:
         template<typename... Args>
-        explicit CodePage(const CreateParams&, Args&&...);
+        explicit ThemeCodePage(const CreateParams&, Args&&...);
         [[nodiscard]] StackPanel& optionsPanel() { return m_optionsPanel; }
-        [[nodiscard]] StackPanel& contentGroup() { return m_contentGroup; }
+        [[nodiscard]] StackPanel& contentOptionsPanel() { return m_contentOptionsPanel; }
         void hideContentOptions();
         [[nodiscard]] CodeBox& codeBox() { return m_codeBox; }
     private:
@@ -104,22 +104,22 @@ namespace Themes_App
             Spacing{ 4.0f }
         ) };
 
-        Label& m_contentLabel{ m_optionsPanel.add<Label>(
+        Label& m_contentHeading{ m_optionsPanel.add<Label>(
             Text{ StyledText{ TextStyles::Section, L"Content" } }
         ) };
 
         // One container per set of choices: a click repaints its siblings, so the group is what
         // bounds the buttons a choice excludes.
-        StackPanel& m_contentGroup{ m_optionsPanel.add<StackPanel>(
+        StackPanel& m_contentOptionsPanel{ m_optionsPanel.add<StackPanel>(
             Orientation::Vertical
         ) };
 
-        ScrollBox& m_scrollBox{ createBody<ScrollBox>(
+        ScrollBox& m_codeScrollBox{ createBody<ScrollBox>(
             ScrollBars::Both
         ) };
 
         // The document the page shows, read in the language the page names.
-        CodeBox& m_codeBox{ m_scrollBox.createBody<CodeBox>(
+        CodeBox& m_codeBox{ m_codeScrollBox.createBody<CodeBox>(
             Orientation::Vertical,
             Padding{ 12.0f }
         ) };
@@ -143,7 +143,7 @@ namespace Themes_App
         void refreshThemePreview() override;
     private:
         using Base = WithPreview<Documents::DocumentPage>;
-        using CodeView = TabbedBox::PageTab<CodePage>;
+        using ThemeCodeTab = TabbedBox::PageTab<ThemeCodePage>;
         using ViewTabs = std::array<Tab*, static_cast<std::size_t>(ThemeView::Count)>;
         using ThemeHistory = StateHistory<AppTheme, DesignPlace>;
         // The pigment grid's columns, as their tags name them.
@@ -219,13 +219,13 @@ namespace Themes_App
         //
         void refreshActiveCodeView();
         // The theme as one document, written into a box in the format's own spelling.
-        void writeThemeTo(const Dom::FileFormatBase&, CodeBox&);
+        void showSerializedTheme(const Dom::FileFormatBase&, CodeBox&);
         // The document a box shows, replacing the one it holds.
         void showCode(const std::wstring& code, CodeBox&);
         // A pick was made on this page. The action has already moved the answer and refreshed
         // every presenter of it; what is left is the document this page is showing.
-        void codeOptionPicked(ClickEvent&);
-        void exportCpp(ClickEvent&);
+        void codeContentOptionPicked(ClickEvent&);
+        void exportCppModule(ClickEvent&);
     private:
         static constexpr TagValue k_harmonyTag = 2ull;
         // The floor slider's end. Useful floors sit far below it; at 1 a surface has no room.
@@ -261,16 +261,16 @@ namespace Themes_App
             ButtonLayout::IconLeft,
             Tab::OnDrawIcon{ Icons::SlidersIcon::draw }
         ) };
-        const CodeView m_cppView{ m_tabbedBox.addPage<CodePage>(
+        const ThemeCodeTab m_cppView{ m_tabbedBox.addPage<ThemeCodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"C++" } }
         ) };
-        const CodeView m_claFiView{ m_tabbedBox.addPage<CodePage>(
+        const ThemeCodeTab m_claFiView{ m_tabbedBox.addPage<ThemeCodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"ClaFi" } }
         ) };
-        const CodeView m_xmlView{ m_tabbedBox.addPage<CodePage>(
+        const ThemeCodeTab m_xmlView{ m_tabbedBox.addPage<ThemeCodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"XML" } }
         ) };
-        const CodeView m_jsonView{ m_tabbedBox.addPage<CodePage>(
+        const ThemeCodeTab m_jsonView{ m_tabbedBox.addPage<ThemeCodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"JSON" } }
         ) };
         Button& m_exportCppButton{ m_cppView.page.optionsPanel().add<Button>(L"Export as C++") };
@@ -398,7 +398,7 @@ namespace Themes_App
 
 
     template<typename ...Args>
-    CodePage::CodePage(const CreateParams& params, Args&& ...args)
+    ThemeCodePage::ThemeCodePage(const CreateParams& params, Args&& ...args)
         :
         Panel{ params, Spacing{ 8.0f, 0.0f }, std::forward<Args>(args)... }
     {
@@ -452,15 +452,15 @@ namespace Themes_App
         m_jsonView.page.codeBox().setLanguage(Syntax::Languages::Json);
 
         m_cppView.page.hideContentOptions();
-        for (CodePage* page : { &m_claFiView.page, &m_xmlView.page, &m_jsonView.page })
+        for (ThemeCodePage* page : { &m_claFiView.page, &m_xmlView.page, &m_jsonView.page })
         {
             for (Action* action : { &CodeOptions::onlyDifferences, &CodeOptions::full })
             {
-                RadioButton& button = page->contentGroup().add<RadioButton>(*action);
-                button.connectEvent(this, &ThemePage::codeOptionPicked);
+                RadioButton& button = page->contentOptionsPanel().add<RadioButton>(*action);
+                button.connectEvent(this, &ThemePage::codeContentOptionPicked);
             }
         }
-        m_exportCppButton.connectEvent(this, &ThemePage::exportCpp);
+        m_exportCppButton.connectEvent(this, &ThemePage::exportCppModule);
 
         m_harmonyPanel.text() = harmonyCaption();
 

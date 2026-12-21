@@ -93,10 +93,10 @@ namespace Themes_App
         }
     }
 
-    void CodePage::hideContentOptions()
+    void ThemeCodePage::hideContentOptions()
     {
-        m_contentLabel.hide();
-        m_contentGroup.hide();
+        m_contentHeading.hide();
+        m_contentOptionsPanel.hide();
     }
 
     void ThemePage::restoreViewState()
@@ -551,19 +551,19 @@ namespace Themes_App
         }
         if (page == &m_claFiView.page)
         {
-            writeThemeTo(Dom::FileFormat::ClaFi{}, m_claFiView.page.codeBox());
+            showSerializedTheme(Dom::FileFormat::ClaFi{}, m_claFiView.page.codeBox());
             return;
         }
         if (page == &m_xmlView.page)
         {
-            writeThemeTo(Dom::FileFormat::Xml{}, m_xmlView.page.codeBox());
+            showSerializedTheme(Dom::FileFormat::Xml{}, m_xmlView.page.codeBox());
             return;
         }
         if (page == &m_jsonView.page)
-            writeThemeTo(Dom::FileFormat::Json{}, m_jsonView.page.codeBox());
+            showSerializedTheme(Dom::FileFormat::Json{}, m_jsonView.page.codeBox());
     }
 
-    void ThemePage::writeThemeTo(const Dom::FileFormatBase& format, CodeBox& box)
+    void ThemePage::showSerializedTheme(const Dom::FileFormatBase& format, CodeBox& box)
     {
         Dom::Value<AppTheme> themeNode{ nullptr, m_editTheme };
         themesManager().saveTheme(m_editTheme, themeNode);
@@ -594,7 +594,7 @@ namespace Themes_App
         box.setPlainDisplayText(code, TextRefresh::Layout);
     }
 
-    void ThemePage::codeOptionPicked(ClickEvent&)
+    void ThemePage::codeContentOptionPicked(ClickEvent&)
     {
         // The action ran first - it is connected when the button takes it as a property, before
         // this handler was added - so the answer has already moved and every presenter of it has
@@ -602,7 +602,7 @@ namespace Themes_App
         refreshActiveCodeView();
     }
 
-    void ThemePage::exportCpp(ClickEvent& event)
+    void ThemePage::exportCppModule(ClickEvent& event)
     {
         std::wstring name{ themeModuleName(pageData().name) };
         name.append(L".cppm");

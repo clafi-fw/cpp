@@ -5,7 +5,7 @@ import ClaFi.Tools.WhatsClip.Page;
 import ClaFi.StdActions;
 
 import ClaFi.Controls.ColorEditDialog;
-import ClaFi.Controls.ColorTextFormat;
+import ClaFi.Controls.ColorNotation;
 import ClaFi.Controls.Menu;
 import ClaFi.Controls.PictureView;
 import ClaFi.Controls.SplitButton;
@@ -37,15 +37,15 @@ namespace ClaFi::Tools::WhatsClip
     using namespace ::ClaFi::Controls;
 
     PicturePage::PicturePage(const CreateParams& params,
-        std::function<void(ColorTextFormat)> onColorTextFormatChanged)
+        std::function<void(ColorNotation)> onColorNotationChanged)
         :
         PicturePageBase{
             params,
             HostProps{ ScrollBars::Both },
             BodyProps{}
         },
-        m_onColorTextFormatChanged{ std::move(onColorTextFormatChanged) },
-        // A fixed width keeps the button in place when the color format changes.
+        m_onColorNotationChanged{ std::move(onColorNotationChanged) },
+        // A fixed width keeps the button in place when the color notation changes.
         m_colorReadout{ addCornerControl<ColorReadout>(
             FixedWidth{ k_readoutWidth },
             Padding{ k_readoutPaddingX, k_readoutPaddingY },
@@ -57,7 +57,7 @@ namespace ClaFi::Tools::WhatsClip
             OnEvent{ [this](ClickEvent&) {
                 openColorEditor(m_colorReadout);
             } },
-            makeOnEvent(this, &PicturePage::showColorFormatMenu)
+            makeOnEvent(this, &PicturePage::showColorNotationMenu)
         ) },
         m_zoomReadout{ addStatusControl<LabelWithTextLayout>(
             FixedWidth{ k_zoomReadoutWidth },
@@ -99,17 +99,17 @@ namespace ClaFi::Tools::WhatsClip
         syncZoomSlider();
     }
 
-    void PicturePage::setColorTextFormat(const ColorTextFormat colorFormat)
+    void PicturePage::setColorNotation(const ColorNotation notation)
     {
-        if (m_colorTextFormat == colorFormat)
+        if (m_colorNotation == notation)
         {
             return;
         }
-        m_colorTextFormat = colorFormat;
+        m_colorNotation = notation;
         updateColorReadout();
-        if (m_onColorTextFormatChanged)
+        if (m_onColorNotationChanged)
         {
-            m_onColorTextFormatChanged(colorFormat);
+            m_onColorNotationChanged(notation);
         }
     }
 
@@ -148,7 +148,7 @@ namespace ClaFi::Tools::WhatsClip
     void PicturePage::updateColorReadout()
     {
         const std::optional<Color> shown = m_previewColor ? m_previewColor : body().selectedColor();
-        m_colorReadout.setDisplayText(colorReadoutText(shown, m_colorTextFormat),
+        m_colorReadout.setDisplayText(colorReadoutText(shown, m_colorNotation),
             TextRefresh::Paint);
     }
 
@@ -169,14 +169,14 @@ namespace ClaFi::Tools::WhatsClip
         body().setZoom(PictureView::zoomFromSliderPosition(position));
     }
 
-    void PicturePage::showColorFormatMenu(DropdownEvent& event)
+    void PicturePage::showColorNotationMenu(DropdownEvent& event)
     {
         const std::optional<Color> shown = m_previewColor ? m_previewColor : body().selectedColor();
 
-        if (const std::optional<ColorTextFormat> picked = pickColorTextFormat(event.button(),
-            shown, m_colorTextFormat))
+        if (const std::optional<ColorNotation> picked = pickColorNotation(event.button(),
+            shown, m_colorNotation))
         {
-            setColorTextFormat(*picked);
+            setColorNotation(*picked);
         }
     }
 
@@ -193,7 +193,7 @@ namespace ClaFi::Tools::WhatsClip
         if (!color)
             return;
 
-        Controls::copyColor(*this, *color, m_colorTextFormat, stamp);
+        Controls::copyColor(*this, *color, m_colorNotation, stamp);
     }
 
     // **The corner's two commands, at the pixel itself.** The view has already selected the pixel
@@ -236,7 +236,7 @@ namespace ClaFi::Tools::WhatsClip
             owner,
             L"Edit color",
             *selected,
-            m_colorTextFormat
+            m_colorNotation
         };
         // Declared after the editor, so it is dropped before the emitter it is on.
         const ScopedEventConnection follow = editor.onEdit([this, &editor](ColorEditEvent&) {

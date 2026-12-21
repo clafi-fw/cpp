@@ -12,7 +12,7 @@ export import ClaFi.Controls.Button;
 export import ClaFi.Controls.Callout;
 export import ClaFi.Controls.CheckBox;
 export import ClaFi.Controls.ColorSlider;
-export import ClaFi.Controls.ColorTextFormat;
+export import ClaFi.Controls.ColorNotation;
 export import ClaFi.Controls.ComboBox;
 export import ClaFi.Controls.Expander;
 export import ClaFi.Controls.DialogTitle;

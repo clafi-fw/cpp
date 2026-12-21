@@ -1051,18 +1051,18 @@ namespace SeeDocs_App
             };
         private:
             [[nodiscard]] const Token* peek(std::size_t ahead = 0) const;
-            [[nodiscard]] std::wstring_view text(const Token& token) const
+            [[nodiscard]] std::wstring_view tokenText(const Token& token) const
             {
-                return m_text.tokenText(token);
+                return m_sourceText.tokenText(token);
             }
             [[nodiscard]] bool isPunctuator(const Token*, std::wstring_view) const;
             [[nodiscard]] bool isName(const Token*, std::wstring_view) const;
-            void advance() { ++m_at; }
+            void advance() { ++m_tokenIndex; }
             [[nodiscard]] Place placeOf(const Token&) const;
             [[nodiscard]] std::wstring currentNamespace() const;
-            [[nodiscard]] bool scopeExported() const;
-            [[nodiscard]] Scope* typeScope();
-            [[nodiscard]] Type* ownerNamed(std::wstring_view qualifier);
+            [[nodiscard]] bool isScopeExported() const;
+            [[nodiscard]] Scope* currentTypeScope();
+            [[nodiscard]] Type* resolveOwnerType(std::wstring_view qualifier);
 
             void readDeclarations();
             [[nodiscard]] std::wstring readModuleName();
@@ -1104,30 +1104,31 @@ namespace SeeDocs_App
                 std::size_t last, const Names& parameters) const;
             // The index past the bracket matching the one at the index - a round, square or curly
             // one - and past the angle matching the < there; the end where none matches.
-            [[nodiscard]] std::size_t pastMatching(std::size_t open) const;
-            [[nodiscard]] std::size_t pastAngles(std::size_t open) const;
+            [[nodiscard]] std::size_t indexAfterMatchingBracket(std::size_t open) const;
+            [[nodiscard]] std::size_t indexAfterAngleBrackets(std::size_t open) const;
             void skipBalanced(std::wstring_view open, std::wstring_view close);
             void skipAngles();
             void skipDeclaration();
             void skipToSemicolon(StatementPart part);
             void skipThroughSemicolon();
             [[nodiscard]] std::wstring readQualifiedName();
-            [[nodiscard]] std::wstring textBetween(std::size_t first, std::size_t last) const;
+            [[nodiscard]] std::wstring declarationTextBetween(std::size_t first,
+                std::size_t last) const;
             [[nodiscard]] Comment commentAt(std::size_t line, std::optional<std::size_t> fallback,
                 std::wstring_view name, bool aboveCounts = true) const;
         private:
             Surface& m_surface;
-            std::size_t m_file;
-            const SourceText& m_text;
-            std::wstring m_folder;
+            std::size_t m_fileIndex;
+            const SourceText& m_sourceText;
+            std::wstring m_relativeFolder;
             bool m_anyCpp{ false };
-            HintRules m_rules;
-            bool m_header{ false };
-            std::size_t m_at{ 0 };
+            HintRules m_hintRules;
+            bool m_isHeader{ false };
+            std::size_t m_tokenIndex{ 0 };
             std::vector<Scope> m_scopes;
             std::optional<Module> m_module;
             // The file's own constants by name, which type a bare one handed to a base.
-            std::unordered_map<std::wstring, std::wstring> m_localTypes;
+            std::unordered_map<std::wstring, std::wstring> m_fileScopeVariableTypes;
             FileTrace& m_trace;
         };
 
@@ -1136,27 +1137,27 @@ namespace SeeDocs_App
             FileTrace& trace)
             :
             m_surface{ surface },
-            m_file{ file },
-            m_text{ text },
-            m_folder{ std::move(folder) },
+            m_fileIndex{ file },
+            m_sourceText{ text },
+            m_relativeFolder{ std::move(folder) },
             m_anyCpp{ mode == ScanMode::AnyCppAndDelphi },
-            m_rules{ rules },
-            m_header{ header },
+            m_hintRules{ rules },
+            m_isHeader{ header },
             m_trace{ trace }
         {
         }
 
         void FileReader::read()
         {
-            if (m_header)
+            if (m_isHeader)
             {
                 Module module{
-                    .name = m_surface.files()[m_file].relative,
-                    .file = m_file,
+                    .name = m_surface.files()[m_fileIndex].relative,
+                    .file = m_fileIndex,
                     .isInterface = true,
                     .isHeader = true
                 };
-                for (const Include& include : m_text.includes())
+                for (const Include& include : m_sourceText.includes())
                     module.imports.push_back({ .name = include.name, .exported = false });
                 m_module = std::move(module);
             }
@@ -1173,25 +1174,25 @@ namespace SeeDocs_App
 
         const Token* FileReader::peek(const std::size_t ahead) const
         {
-            const TokenList& tokens = m_text.tokens();
-            if (m_at + ahead >= tokens.size())
+            const TokenList& tokens = m_sourceText.tokens();
+            if (m_tokenIndex + ahead >= tokens.size())
                 return nullptr;
-            return &tokens[m_at + ahead];
+            return &tokens[m_tokenIndex + ahead];
         }
 
         bool FileReader::isPunctuator(const Token* token, const std::wstring_view value) const
         {
-            return token && token->type == TokenType::Punctuator && text(*token) == value;
+            return token && token->type == TokenType::Punctuator && tokenText(*token) == value;
         }
 
         bool FileReader::isName(const Token* token, const std::wstring_view value) const
         {
-            return token && token->type == TokenType::Name && text(*token) == value;
+            return token && token->type == TokenType::Name && tokenText(*token) == value;
         }
 
         Place FileReader::placeOf(const Token& token) const
         {
-            return { m_file, token.line + 1 };
+            return { m_fileIndex, token.line + 1 };
         }
 
         std::wstring FileReader::currentNamespace() const
@@ -1205,19 +1206,19 @@ namespace SeeDocs_App
         }
 
         // A header exports what it declares anywhere but in an anonymous namespace.
-        bool FileReader::scopeExported() const
+        bool FileReader::isScopeExported() const
         {
             for (auto scope = m_scopes.rbegin(); scope != m_scopes.rend(); ++scope)
             {
                 if (scope->anonymous)
                     return false;
-                if (scope->kind == Scope::Kind::Namespace && !m_header)
+                if (scope->kind == Scope::Kind::Namespace && !m_isHeader)
                     return scope->exported;
             }
-            return m_header;
+            return m_isHeader;
         }
 
-        Scope* FileReader::typeScope()
+        Scope* FileReader::currentTypeScope()
         {
             if (m_scopes.empty() || m_scopes.back().kind != Scope::Kind::Type)
                 return nullptr;
@@ -1225,7 +1226,7 @@ namespace SeeDocs_App
         }
 
         // The class a qualified definition belongs to, read before it; the trace keeps the find.
-        Type* FileReader::ownerNamed(const std::wstring_view qualifier)
+        Type* FileReader::resolveOwnerType(const std::wstring_view qualifier)
         {
             OwnerLookup lookup{ .spelled = std::wstring{ qualifier }, .scope = currentNamespace() };
             const Type* found = m_surface.resolve(lookup.spelled, lookup.scope);
@@ -1251,7 +1252,7 @@ namespace SeeDocs_App
                         advance();
                         continue;
                     case TokenType::Directive:
-                        if (m_header)
+                        if (m_isHeader)
                             noteInclude(*token);
                         advance();
                         continue;
@@ -1265,15 +1266,16 @@ namespace SeeDocs_App
                         advance();
                         continue;
                     case TokenType::Punctuator:
-                        if (text(*token) == L"}")
+                        if (tokenText(*token) == L"}")
                             return;
-                        if (text(*token) == L"~" && peek(1) && peek(1)->type == TokenType::Name)
+                        if (tokenText(*token) == L"~" && peek(1)
+                            && peek(1)->type == TokenType::Name)
                         {
                             readDeclarator(prefix);
                             prefix = {};
                             continue;
                         }
-                        if (text(*token) == L"{")
+                        if (tokenText(*token) == L"{")
                             skipBalanced(L"{", L"}");
                         else
                             advance();
@@ -1283,7 +1285,7 @@ namespace SeeDocs_App
                         break;
                 }
 
-                const std::wstring_view word = text(*token);
+                const std::wstring_view word = tokenText(*token);
                 if (word == Words::Exported)
                 {
                     advance();
@@ -1317,7 +1319,7 @@ namespace SeeDocs_App
                 {
                     advance();
                     advance();
-                    readBlock(prefix.exported || scopeExported());
+                    readBlock(prefix.exported || isScopeExported());
                 }
                 else if (word == Words::TemplateWord)
                 {
@@ -1350,11 +1352,11 @@ namespace SeeDocs_App
                     readType(TypeKind::Union, prefix);
                 else if (word == Words::EnumWord)
                     readEnum(prefix);
-                else if (typeScope() && isPunctuator(peek(1), L":")
+                else if (currentTypeScope() && isPunctuator(peek(1), L":")
                     && (word == Words::PublicWord || word == Words::ProtectedWord
                         || word == Words::PrivateWord))
                 {
-                    Scope& scope = *typeScope();
+                    Scope& scope = *currentTypeScope();
                     if (word == Words::PublicWord)
                         scope.access = Access::Public;
                     else if (word == Words::ProtectedWord)
@@ -1366,7 +1368,7 @@ namespace SeeDocs_App
                 }
                 else if (!m_anyCpp && (propertyMacro(word) || word == Words::DeclareEvent))
                 {
-                    Scope* scope = typeScope();
+                    Scope* scope = currentTypeScope();
                     readMacro(*token, scope ? scope->type.get() : nullptr,
                         scope ? scope->access : Access::Public);
                 }
@@ -1385,7 +1387,7 @@ namespace SeeDocs_App
                 if (isPunctuator(token, L";"))
                     break;
                 if (token->type == TokenType::Name || token->type == TokenType::Punctuator)
-                    name += text(*token);
+                    name += tokenText(*token);
                 advance();
             }
             advance();
@@ -1400,7 +1402,7 @@ namespace SeeDocs_App
                 return;
             Module module;
             module.name = name;
-            module.file = m_file;
+            module.file = m_fileIndex;
             module.isInterface = exported;
             m_module = std::move(module);
         }
@@ -1411,7 +1413,7 @@ namespace SeeDocs_App
             if (!m_module)
             {
                 Module module;
-                module.file = m_file;
+                module.file = m_fileIndex;
                 m_module = std::move(module);
             }
             m_module->imports.push_back({ .name = name, .exported = exported });
@@ -1429,7 +1431,7 @@ namespace SeeDocs_App
                 while (peek() && !isPunctuator(peek(), L"{") && !isPunctuator(peek(), L";"))
                     advance();
                 scope.name = currentNamespace();
-                scope.exported = exported || scopeExported();
+                scope.exported = exported || isScopeExported();
             }
             else if (isPunctuator(peek(), L"{"))
             {
@@ -1451,7 +1453,7 @@ namespace SeeDocs_App
                     scope.name = name;
                 else
                     scope.name = enclosing + std::wstring{ k_scope } + name;
-                scope.exported = exported || scopeExported();
+                scope.exported = exported || isScopeExported();
             }
             if (!isPunctuator(peek(), L"{"))
             {
@@ -1469,15 +1471,15 @@ namespace SeeDocs_App
         // An include standing outside any type - see Surface::encloseIncludes.
         void FileReader::noteInclude(const Token& directive)
         {
-            if (typeScope())
+            if (currentTypeScope())
                 return;
             const std::wstring nameSpace = currentNamespace();
-            for (const Include& include : m_text.includes())
+            for (const Include& include : m_sourceText.includes())
             {
                 if (include.line != directive.line)
                     continue;
                 m_surface.addEnclosedInclude({
-                    .file = m_file,
+                    .file = m_fileIndex,
                     .included = include.name,
                     .nameSpace = nameSpace
                 });
@@ -1500,7 +1502,7 @@ namespace SeeDocs_App
                 {
                     if (!name.empty())
                         name += k_scope;
-                    name += text(*token);
+                    name += tokenText(*token);
                     advance();
                 }
                 else
@@ -1534,10 +1536,10 @@ namespace SeeDocs_App
         {
             if (!isPunctuator(peek(), L"<"))
                 return;
-            const std::size_t open = m_at;
+            const std::size_t open = m_tokenIndex;
             skipAngles();
-            if (m_at - open > 2)
-                prefix.templateParameters = textBetween(open + 1, m_at - 2);
+            if (m_tokenIndex - open > 2)
+                prefix.templateParameters = declarationTextBetween(open + 1, m_tokenIndex - 2);
             prefix.templateLine = keyword.line;
         }
 
@@ -1578,7 +1580,7 @@ namespace SeeDocs_App
         Type FileReader::declaredType(const Token& keyword, const Prefix& prefix,
             const TypeKind kind, const std::wstring_view name)
         {
-            const Scope* outer = kind == TypeKind::Concept ? nullptr : typeScope();
+            const Scope* outer = kind == TypeKind::Concept ? nullptr : currentTypeScope();
             Type type;
             if (outer)
                 type.name = outer->type->name + std::wstring{ k_scope };
@@ -1587,9 +1589,9 @@ namespace SeeDocs_App
             type.updateQualifiedName();
             type.kind = kind;
             type.module = m_module ? m_module->name : std::wstring{};
-            type.exported = outer ? outer->type->exported : (prefix.exported || scopeExported());
+            type.exported = outer ? outer->type->exported : (prefix.exported || isScopeExported());
             type.access = outer ? outer->access : Access::Public;
-            type.folder = m_folder;
+            type.folder = m_relativeFolder;
             type.place = placeOf(keyword);
             type.comment = commentAt(keyword.line, prefix.templateLine, name);
             return type;
@@ -1611,9 +1613,9 @@ namespace SeeDocs_App
             std::wstring name = readQualifiedName();
             if (!name.empty() && isPunctuator(peek(), L"<"))
             {
-                const std::size_t open = m_at;
+                const std::size_t open = m_tokenIndex;
                 skipAngles();
-                name += L"<" + textBetween(open + 1, m_at - 2) + L">";
+                name += L"<" + declarationTextBetween(open + 1, m_tokenIndex - 2) + L">";
             }
             // template<...> class Outer<...>::Inner { ... } defines a class declared in Outer.
             if (isPunctuator(peek(), L"::"))
@@ -1646,8 +1648,8 @@ namespace SeeDocs_App
             if (isPunctuator(peek(), L":"))
             {
                 advance();
-                const std::size_t first = m_at;
-                std::size_t last = m_at;
+                const std::size_t first = m_tokenIndex;
+                std::size_t last = m_tokenIndex;
                 while (const Token* token = peek())
                 {
                     if (isPunctuator(token, L"{") || isPunctuator(token, L";"))
@@ -1662,21 +1664,21 @@ namespace SeeDocs_App
                     if (isPunctuator(token, L"<"))
                     {
                         skipAngles();
-                        last = m_at - 1;
+                        last = m_tokenIndex - 1;
                         continue;
                     }
                     if (isPunctuator(token, L"("))
                     {
                         skipBalanced(L"(", L")");
-                        last = m_at - 1;
+                        last = m_tokenIndex - 1;
                         continue;
                     }
-                    last = m_at;
+                    last = m_tokenIndex;
                     advance();
                 }
                 if (!bodyless && last >= first)
                 {
-                    for (std::wstring& base : splitArguments(textBetween(first, last)))
+                    for (std::wstring& base : splitArguments(declarationTextBetween(first, last)))
                     {
                         std::wstring_view spelled = base;
                         bool stripped = true;
@@ -1737,11 +1739,11 @@ namespace SeeDocs_App
             if (isPunctuator(peek(), L":"))
             {
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_tokenIndex;
                 while (peek() && !isPunctuator(peek(), L"{") && !isPunctuator(peek(), L";"))
                     advance();
-                if (m_at > first)
-                    base = textBetween(first, m_at - 1);
+                if (m_tokenIndex > first)
+                    base = declarationTextBetween(first, m_tokenIndex - 1);
             }
             if (name.empty() || !isPunctuator(peek(), L"{"))
             {
@@ -1766,16 +1768,17 @@ namespace SeeDocs_App
                     continue;
                 }
                 EnumMember member;
-                member.name = text(*token);
+                member.name = tokenText(*token);
                 member.place = placeOf(*token);
                 // A member on the enum's own line has only the comment on that line; the one
                 // above is the enum's.
                 member.comment = commentAt(token->line, std::nullopt,
                     name + std::wstring{ k_scope } + member.name, token->line != keyword.line);
                 advance();
-                member.value = enumInitializer(m_text, m_at, SourceLanguage::Cpp, [this]() {
-                    return peek();
-                });
+                member.value = enumInitializer(m_sourceText, m_tokenIndex, SourceLanguage::Cpp,
+                    [this]() {
+                        return peek();
+                    });
                 type.members.push_back(std::move(member));
                 if (isPunctuator(peek(), L","))
                     advance();
@@ -1805,10 +1808,11 @@ namespace SeeDocs_App
             }
             advance();
             advance();
-            const std::size_t first = m_at;
+            const std::size_t first = m_tokenIndex;
             skipToSemicolon(StatementPart::TypeTarget);
             addAlias(keyword, prefix, *nameToken,
-                m_at > first ? textBetween(first, m_at - 1) : std::wstring{},
+                m_tokenIndex > first
+                    ? declarationTextBetween(first, m_tokenIndex - 1) : std::wstring{},
                 prefix.templateParameters);
             if (isPunctuator(peek(), L";"))
                 advance();
@@ -1820,35 +1824,35 @@ namespace SeeDocs_App
         // module's it is passed over.
         void FileReader::readUsingDeclaration(const Token& keyword)
         {
-            const TokenList& tokens = m_text.tokens();
-            Scope* scope = typeScope();
-            std::size_t first = m_at;
+            const TokenList& tokens = m_sourceText.tokens();
+            Scope* scope = currentTypeScope();
+            std::size_t first = m_tokenIndex;
             if (isName(peek(), Words::TypenameWord))
                 ++first;
-            std::size_t last = m_at;
+            std::size_t last = m_tokenIndex;
             while (peek() && !isPunctuator(peek(), L";"))
             {
-                last = m_at;
+                last = m_tokenIndex;
                 advance();
             }
             if (isPunctuator(peek(), L";"))
                 advance();
             const bool qualified = last >= first + 2 && tokens[last].type == TokenType::Name
                 && isPunctuator(&tokens[last - 1], L"::");
-            if (!scope && qualified && m_header && scopeExported())
+            if (!scope && qualified && m_isHeader && isScopeExported())
             {
                 m_surface.addRepublication({
-                    .file = m_file,
+                    .file = m_fileIndex,
                     .nameSpace = currentNamespace(),
-                    .named = textBetween(first, last)
+                    .named = declarationTextBetween(first, last)
                 });
                 return;
             }
             if (!scope || !qualified)
                 return;
             Using declaration;
-            declaration.base = textBetween(first, last - 2);
-            declaration.name = std::wstring{ text(tokens[last]) };
+            declaration.base = declarationTextBetween(first, last - 2);
+            declaration.name = std::wstring{ tokenText(tokens[last]) };
             declaration.access = scope->access;
             declaration.place = placeOf(keyword);
             declaration.comment = commentAt(keyword.line, std::nullopt, declaration.name);
@@ -1859,11 +1863,11 @@ namespace SeeDocs_App
         // array's or a type it defines on the spot is passed over.
         void FileReader::readTypedef(const Prefix& prefix)
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             const Token& keyword = *peek();
             advance();
-            const std::size_t first = m_at;
-            std::size_t last = m_at;
+            const std::size_t first = m_tokenIndex;
+            std::size_t last = m_tokenIndex;
             bool plain = true;
             while (const Token* token = peek())
             {
@@ -1875,7 +1879,7 @@ namespace SeeDocs_App
                     plain = false;
                     break;
                 }
-                last = m_at;
+                last = m_tokenIndex;
                 advance();
             }
             if (!plain)
@@ -1887,13 +1891,13 @@ namespace SeeDocs_App
                 advance();
             if (last <= first || tokens[last].type != TokenType::Name)
                 return;
-            addAlias(keyword, prefix, tokens[last], textBetween(first, last - 1));
+            addAlias(keyword, prefix, tokens[last], declarationTextBetween(first, last - 1));
         }
 
         void FileReader::addAlias(const Token& keyword, const Prefix& prefix,
             const Token& nameToken, std::wstring target, const std::wstring_view parameters)
         {
-            Type type = declaredType(keyword, prefix, TypeKind::Alias, text(nameToken));
+            Type type = declaredType(keyword, prefix, TypeKind::Alias, tokenText(nameToken));
             type.templateParameters = parameters;
             type.target = std::move(target);
             m_surface.addType(std::move(type));
@@ -1911,12 +1915,12 @@ namespace SeeDocs_App
             }
             advance();
             advance();
-            const std::size_t first = m_at;
+            const std::size_t first = m_tokenIndex;
             skipToSemicolon(StatementPart::TypeTarget);
-            Type type = declaredType(keyword, prefix, TypeKind::Concept, text(*nameToken));
+            Type type = declaredType(keyword, prefix, TypeKind::Concept, tokenText(*nameToken));
             type.templateParameters = prefix.templateParameters;
-            if (m_at > first)
-                type.target = textBetween(first, m_at - 1);
+            if (m_tokenIndex > first)
+                type.target = declarationTextBetween(first, m_tokenIndex - 1);
             if (isPunctuator(peek(), L";"))
                 advance();
             m_surface.addType(std::move(type));
@@ -1926,15 +1930,15 @@ namespace SeeDocs_App
         // DECLARE_EVENT.
         void FileReader::readMacro(const Token& name, Type* owner, const Access access)
         {
-            const std::wstring_view word = text(name);
+            const std::wstring_view word = tokenText(name);
             advance();
             Names arguments;
             if (isPunctuator(peek(), L"("))
             {
-                const std::size_t open = m_at;
+                const std::size_t open = m_tokenIndex;
                 skipBalanced(L"(", L")");
-                if (m_at - open > 2)
-                    arguments = splitArguments(textBetween(open + 1, m_at - 2));
+                if (m_tokenIndex - open > 2)
+                    arguments = splitArguments(declarationTextBetween(open + 1, m_tokenIndex - 2));
             }
             if (isPunctuator(peek(), L";"))
                 advance();
@@ -1961,7 +1965,7 @@ namespace SeeDocs_App
                 event.access = access;
                 event.place = place;
                 event.comment = commentAt(name.line, std::nullopt, event.type);
-                if (owner->place.file != m_file)
+                if (owner->place.file != m_fileIndex)
                     m_trace.addedTo(*owner).events.push_back(event);
                 owner->events.push_back(std::move(event));
                 return;
@@ -2044,7 +2048,7 @@ namespace SeeDocs_App
                 property.defaultValue += arguments[i];
             }
             property.comment = commentAt(name.line, std::nullopt, property.name);
-            if (owner->place.file != m_file)
+            if (owner->place.file != m_fileIndex)
                 m_trace.addedTo(*owner).properties.push_back(property);
             owner->properties.push_back(std::move(property));
         }
@@ -2052,9 +2056,9 @@ namespace SeeDocs_App
         // Anything else: a function or a variable, declared or defined, member or free.
         void FileReader::readDeclarator(const Prefix& prefix)
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             const Token& start = prefix.first ? *prefix.first : *peek();
-            std::size_t i = m_at;
+            std::size_t i = m_tokenIndex;
             CppNesting nesting;
             std::size_t nameAt = tokens.size();
             std::wstring name;
@@ -2070,7 +2074,7 @@ namespace SeeDocs_App
                 }
                 if (token.type == TokenType::Name)
                 {
-                    const std::wstring_view word = text(token);
+                    const std::wstring_view word = tokenText(token);
                     if (word == Words::OperatorWord && nesting.outside())
                     {
                         // operator==, operator(), operator bool: the name runs to the parameters.
@@ -2090,7 +2094,7 @@ namespace SeeDocs_App
                             {
                                 name += L' ';
                             }
-                            name += text(tokens[i]);
+                            name += tokenText(tokens[i]);
                             ++i;
                         }
                         if (i != tokens.size())
@@ -2114,7 +2118,7 @@ namespace SeeDocs_App
                     ++i;
                     continue;
                 }
-                const std::wstring_view mark = text(token);
+                const std::wstring_view mark = tokenText(token);
                 if (mark == L"(" && nesting.outside())
                 {
                     parenAt = i;
@@ -2125,7 +2129,7 @@ namespace SeeDocs_App
                 {
                     break;
                 }
-                nesting.take(m_text.line(token.line), token.start);
+                nesting.take(m_sourceText.line(token.line), token.start);
                 previous = &token;
                 ++i;
             }
@@ -2137,7 +2141,7 @@ namespace SeeDocs_App
             }
             if (nameAt == tokens.size())
             {
-                m_at = i;
+                m_tokenIndex = i;
                 skipThroughSemicolon();
                 return;
             }
@@ -2146,13 +2150,14 @@ namespace SeeDocs_App
 
         FileReader::Specifiers FileReader::leadingSpecifiers(const std::size_t nameAt) const
         {
-            Specifiers result{ .typeStart = m_at };
+            Specifiers result{ .typeStart = m_tokenIndex };
             while (result.typeStart < nameAt)
             {
-                const Token& token = m_text.tokens()[result.typeStart];
-                if (token.type == TokenType::Name && Syntax::isListed(k_specifiers, text(token)))
+                const Token& token = m_sourceText.tokens()[result.typeStart];
+                if (token.type == TokenType::Name
+                    && Syntax::isListed(k_specifiers, tokenText(token)))
                 {
-                    const std::wstring_view word = text(token);
+                    const std::wstring_view word = tokenText(token);
                     if (word == Words::StaticWord)
                     {
                         result.isStatic = true;
@@ -2178,26 +2183,27 @@ namespace SeeDocs_App
         void FileReader::readFunction(const Prefix& prefix, const Token& start,
             const std::size_t nameAt, std::wstring name, const std::size_t parenAt)
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
 
             // A name qualified by a type is a definition of a member declared elsewhere.
             std::size_t qualifierStart = nameAt;
-            while (qualifierStart >= m_at + 2 && isPunctuator(&tokens[qualifierStart - 1], L"::"))
+            while (qualifierStart >= m_tokenIndex + 2
+                && isPunctuator(&tokens[qualifierStart - 1], L"::"))
             {
                 std::size_t before = qualifierStart - 2;
                 if (isPunctuator(&tokens[before], L">"))
                 {
                     CppNesting nesting;
-                    for (std::size_t i = m_at; i < qualifierStart - 1; ++i)
+                    for (std::size_t i = m_tokenIndex; i < qualifierStart - 1; ++i)
                     {
                         const Token& token = tokens[i];
                         if (token.type == TokenType::Punctuator)
                         {
-                            if (nesting.outside() && text(token) == L"<" && i > m_at)
+                            if (nesting.outside() && tokenText(token) == L"<" && i > m_tokenIndex)
                             {
                                 before = i - 1;
                             }
-                            nesting.take(m_text.line(token.line), token.start);
+                            nesting.take(m_sourceText.line(token.line), token.start);
                         }
                     }
                 }
@@ -2220,15 +2226,16 @@ namespace SeeDocs_App
             const std::size_t typeEnd = qualified ? qualifierStart : nameAt;
             const bool hasTilde = typeEnd > typeStart && isPunctuator(&tokens[typeEnd - 1], L"~");
             if (typeEnd > typeStart + (hasTilde ? 1 : 0))
-                function.returnType = textBetween(typeStart, typeEnd - 1 - (hasTilde ? 1 : 0));
+                function.returnType = declarationTextBetween(typeStart,
+                    typeEnd - 1 - (hasTilde ? 1 : 0));
 
             // The parameters, then the tail up to the body, the initializer list or the end.
-            m_at = parenAt;
+            m_tokenIndex = parenAt;
             skipBalanced(L"(", L")");
-            Scope* scope = typeScope();
+            Scope* scope = currentTypeScope();
             Type* owner = nullptr;
             if (qualified)
-                owner = ownerNamed(textBetween(qualifierStart, qualifierEnd));
+                owner = resolveOwnerType(declarationTextBetween(qualifierStart, qualifierEnd));
             else if (scope)
                 owner = scope->type.get();
 
@@ -2236,12 +2243,13 @@ namespace SeeDocs_App
             const bool constructs = owner && !function.name.starts_with(L'~')
                 && function.name == bareName(owner->name);
             ConstructorParameters parameters;
-            const Names arguments = splitArguments(textBetween(parenAt + 1, m_at - 2));
+            const Names arguments = splitArguments(
+                declarationTextBetween(parenAt + 1, m_tokenIndex - 2));
             function.overloadKey = overloadKey(function.name, arguments,
                 constructs ? &parameters : nullptr);
             CppNesting nesting;
             bool readingQualifiers = true;
-            std::size_t signatureEnd = m_at - 1;
+            std::size_t signatureEnd = m_tokenIndex - 1;
             bool opensBody = false;
             while (const Token* token = peek())
             {
@@ -2252,7 +2260,7 @@ namespace SeeDocs_App
                 }
                 if (readingQualifiers && token->type != TokenType::Attribute)
                 {
-                    const std::wstring_view word = text(*token);
+                    const std::wstring_view word = tokenText(*token);
                     if (word == Words::ConstWord || word == L"volatile" || word == L"&" || word == L"&&")
                     {
                         function.overloadKey += word;
@@ -2264,17 +2272,17 @@ namespace SeeDocs_App
                 }
                 if (token->type == TokenType::Name)
                 {
-                    const std::wstring_view word = text(*token);
+                    const std::wstring_view word = tokenText(*token);
                     if (word == Words::OverrideWord || word == Words::FinalWord)
                         function.isVirtual = true;
                     if (word == Words::DeleteWord)
                         function.isDeleted = true;
                     if (word == Words::RequiresWord)
                     {
-                        signatureEnd = m_at;
+                        signatureEnd = m_tokenIndex;
                         advance();
                         skipRequiresClause();
-                        signatureEnd = m_at - 1;
+                        signatureEnd = m_tokenIndex - 1;
                         continue;
                     }
                 }
@@ -2291,14 +2299,14 @@ namespace SeeDocs_App
                 }
                 if (token->type == TokenType::Punctuator)
                 {
-                    nesting.take(m_text.line(token->line), token->start);
+                    nesting.take(m_sourceText.line(token->line), token->start);
                 }
-                signatureEnd = m_at;
+                signatureEnd = m_tokenIndex;
                 advance();
             }
-            if (text(tokens[signatureEnd]) == L"0")
+            if (tokenText(tokens[signatureEnd]) == L"0")
                 function.isVirtual = true;
-            function.signature = m_text.declarationText(start, tokens[signatureEnd]);
+            function.signature = m_sourceText.declarationText(start, tokens[signatureEnd]);
 
             if (!qualified)
             {
@@ -2313,7 +2321,7 @@ namespace SeeDocs_App
                     function.comment = commentAt(start.line, prefix.templateLine, function.name);
                     scope->type->functions.push_back(std::move(function));
                 }
-                else if ((prefix.exported || scopeExported())
+                else if ((prefix.exported || isScopeExported())
                     && !(m_anyCpp && isDeductionGuide(function)))
                 {
                     function.comment = commentAt(start.line, prefix.templateLine, function.name);
@@ -2335,16 +2343,16 @@ namespace SeeDocs_App
         void FileReader::readVariable(const Prefix& prefix, const Token& start,
             const std::size_t nameAt, const std::size_t end)
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             // A qualified name defines a variable declared elsewhere - a class's static member.
-            if (nameAt > m_at && isPunctuator(&tokens[nameAt - 1], L"::"))
+            if (nameAt > m_tokenIndex && isPunctuator(&tokens[nameAt - 1], L"::"))
             {
-                m_at = end;
+                m_tokenIndex = end;
                 skipThroughSemicolon();
                 return;
             }
             Field field;
-            field.name = std::wstring{ text(tokens[nameAt]) };
+            field.name = std::wstring{ tokenText(tokens[nameAt]) };
             field.place = placeOf(start);
 
             const Specifiers specifiers = leadingSpecifiers(nameAt);
@@ -2352,45 +2360,45 @@ namespace SeeDocs_App
             field.isConstant = specifiers.isConstant;
             const std::size_t typeStart = specifiers.typeStart;
             if (nameAt > typeStart)
-                field.type = textBetween(typeStart, nameAt - 1);
+                field.type = declarationTextBetween(typeStart, nameAt - 1);
             if (field.isStatic && field.type.starts_with(Words::ConstWord))
                 field.isConstant = true;
 
             // The initializer: what follows = up to the end, or the braces themselves.
-            m_at = end;
+            m_tokenIndex = end;
             if (isPunctuator(peek(), L"="))
             {
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_tokenIndex;
                 skipToSemicolon(StatementPart::Initializer);
-                if (m_at > first)
-                    field.value = textBetween(first, m_at - 1);
+                if (m_tokenIndex > first)
+                    field.value = declarationTextBetween(first, m_tokenIndex - 1);
             }
             else if (isPunctuator(peek(), L"{"))
             {
-                const std::size_t first = m_at;
+                const std::size_t first = m_tokenIndex;
                 skipBalanced(L"{", L"}");
-                field.value = textBetween(first, m_at - 1);
+                field.value = declarationTextBetween(first, m_tokenIndex - 1);
             }
             skipThroughSemicolon();
-            const Token& last = tokens[m_at - 1];
+            const Token& last = tokens[m_tokenIndex - 1];
 
-            Scope* scope = typeScope();
+            Scope* scope = currentTypeScope();
             if (!scope)
-                m_localTypes[field.name] = std::wstring{ plainType(field.type) };
+                m_fileScopeVariableTypes[field.name] = std::wstring{ plainType(field.type) };
             if (scope)
             {
                 field.access = scope->access;
                 field.comment = commentAt(start.line, prefix.templateLine, field.name);
                 scope->type->fields.push_back(std::move(field));
             }
-            else if (prefix.exported || scopeExported())
+            else if (prefix.exported || isScopeExported())
             {
                 field.comment = commentAt(start.line, prefix.templateLine, field.name);
                 Variable variable;
                 variable.nameSpace = currentNamespace();
                 variable.module = m_module ? m_module->name : std::wstring{};
-                variable.declaration = m_text.originalDeclarationText(start, last);
+                variable.declaration = m_sourceText.originalDeclarationText(start, last);
                 variable.exported = true;
                 variable.field = std::move(field);
                 m_surface.addVariable(std::move(variable));
@@ -2405,7 +2413,7 @@ namespace SeeDocs_App
         void FileReader::skipBody(Type* owner, const Access access, const bool initializers,
             const ConstructorParameters* parameters)
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             int depth = 0;
             bool inBody = !initializers;
             const Token* previous = nullptr;
@@ -2438,26 +2446,27 @@ namespace SeeDocs_App
                 }
                 else if (token->type == TokenType::Name && !m_anyCpp)
                 {
-                    const std::wstring_view word = text(*token);
+                    const std::wstring_view word = tokenText(*token);
                     if (propertyMacro(word))
                     {
                         readMacro(*token, owner, access);
-                        previous = &tokens[m_at - 1];
+                        previous = &tokens[m_tokenIndex - 1];
                         continue;
                     }
                     if (Syntax::isListed(k_bindMacros, word) && isPunctuator(peek(1), L"("))
                     {
                         const Place place = placeOf(*token);
                         advance();
-                        const std::size_t open = m_at;
+                        const std::size_t open = m_tokenIndex;
                         skipBalanced(L"(", L")");
-                        if (m_at - open > 2)
+                        if (m_tokenIndex - open > 2)
                         {
-                            const Names arguments = splitArguments(textBetween(open + 1, m_at - 2));
+                            const Names arguments = splitArguments(
+                                declarationTextBetween(open + 1, m_tokenIndex - 2));
                             if (!arguments.empty())
                                 m_surface.addBinding({ .name = arguments[0], .place = place });
                         }
-                        previous = &tokens[m_at - 1];
+                        previous = &tokens[m_tokenIndex - 1];
                         continue;
                     }
                     if (word == Words::Props && isPunctuator(peek(1), L"::")
@@ -2478,8 +2487,8 @@ namespace SeeDocs_App
 
         void FileReader::readBaseInitializer(Type& owner, const ConstructorParameters& parameters)
         {
-            const TokenList& tokens = m_text.tokens();
-            std::size_t nameEnd = m_at;
+            const TokenList& tokens = m_sourceText.tokens();
+            std::size_t nameEnd = m_tokenIndex;
             while (nameEnd + 2 < tokens.size() && isPunctuator(&tokens[nameEnd + 1], L"::")
                 && tokens[nameEnd + 2].type == TokenType::Name)
             {
@@ -2487,12 +2496,12 @@ namespace SeeDocs_App
             }
             std::size_t open = nameEnd + 1;
             if (open < tokens.size() && isPunctuator(&tokens[open], L"<"))
-                open = pastAngles(open);
+                open = indexAfterAngleBrackets(open);
             if (open >= tokens.size())
                 return;
             if (!isPunctuator(&tokens[open], L"{") && !isPunctuator(&tokens[open], L"("))
                 return;
-            const std::wstring_view spelled = text(tokens[nameEnd]);
+            const std::wstring_view spelled = tokenText(tokens[nameEnd]);
             const bool base = std::ranges::any_of(owner.bases, [&](const std::wstring& candidate) {
                 return bareName(withoutArguments(candidate)) == spelled;
             });
@@ -2515,17 +2524,17 @@ namespace SeeDocs_App
                 bool parts = false;
                 if (token.type == TokenType::Punctuator)
                 {
-                    const std::wstring_view mark = text(token);
+                    const std::wstring_view mark = tokenText(token);
                     closes = nesting.brackets == 0 && (mark == L")" || mark == L"]" || mark == L"}");
                     parts = mark == L"," && nesting.outside();
-                    nesting.take(m_text.line(token.line), token.start);
+                    nesting.take(m_sourceText.line(token.line), token.start);
                 }
                 if (closes || parts)
                 {
                     if (lastCode >= first)
                     {
                         std::optional<Restatement> restatement;
-                        if (textBetween(first, lastCode).ends_with(k_ellipsis))
+                        if (declarationTextBetween(first, lastCode).ends_with(k_ellipsis))
                             fixed = true;
                         else
                             restatement = restatementOf(first, lastCode, parameters.names);
@@ -2533,7 +2542,7 @@ namespace SeeDocs_App
                         {
                             restatement->fixed = fixed;
                             restatement->place = placeOf(tokens[first]);
-                            if (owner.place.file != m_file)
+                            if (owner.place.file != m_fileIndex)
                                 m_trace.addedTo(owner).restatements.push_back(*restatement);
                             owner.restatements.push_back(std::move(*restatement));
                         }
@@ -2549,11 +2558,11 @@ namespace SeeDocs_App
         std::optional<Restatement> FileReader::restatementOf(const std::size_t first,
             const std::size_t last, const Names& parameters) const
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             const Token& head = tokens[first];
             if (head.type != TokenType::Name)
                 return std::nullopt;
-            const std::wstring_view word = text(head);
+            const std::wstring_view word = tokenText(head);
             const bool callers = std::ranges::any_of(parameters, [&](const std::wstring& name) {
                 return name == word;
             });
@@ -2568,36 +2577,37 @@ namespace SeeDocs_App
             }
             std::size_t next = nameEnd + 1;
             if (next <= last && isPunctuator(&tokens[next], L"<"))
-                next = pastAngles(next);
-            Restatement restatement{ .value = textBetween(first, last) };
-            const std::wstring name = textBetween(first, nameEnd);
+                next = indexAfterAngleBrackets(next);
+            Restatement restatement{ .value = declarationTextBetween(first, last) };
+            const std::wstring name = declarationTextBetween(first, nameEnd);
             if (next > last)
             {
                 const std::size_t scope = name.rfind(k_scope);
                 if (scope != std::wstring::npos)
                     restatement.type = name.substr(0, scope);
-                else if (const auto local = m_localTypes.find(name); local != m_localTypes.end())
+                else if (const auto local = m_fileScopeVariableTypes.find(name);
+                    local != m_fileScopeVariableTypes.end())
                     restatement.type = local->second;
                 return restatement;
             }
             const bool opens = isPunctuator(&tokens[next], L"{")
                 || isPunctuator(&tokens[next], L"(");
-            if (!opens || pastMatching(next) != last + 1)
+            if (!opens || indexAfterMatchingBracket(next) != last + 1)
                 return std::nullopt;
             restatement.type = name;
             return restatement;
         }
 
-        std::size_t FileReader::pastMatching(const std::size_t open) const
+        std::size_t FileReader::indexAfterMatchingBracket(const std::size_t open) const
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             int depth = 0;
             for (std::size_t i = open; i < tokens.size(); ++i)
             {
                 const Token& token = tokens[i];
                 if (token.type != TokenType::Punctuator)
                     continue;
-                const std::wstring_view mark = text(token);
+                const std::wstring_view mark = tokenText(token);
                 if (mark == L"(" || mark == L"[" || mark == L"{")
                     ++depth;
                 if (mark == L")" || mark == L"]" || mark == L"}")
@@ -2608,16 +2618,16 @@ namespace SeeDocs_App
             return tokens.size();
         }
 
-        std::size_t FileReader::pastAngles(const std::size_t open) const
+        std::size_t FileReader::indexAfterAngleBrackets(const std::size_t open) const
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             CppNesting nesting;
             for (std::size_t i = open; i < tokens.size(); ++i)
             {
                 const Token& token = tokens[i];
                 if (token.type == TokenType::Punctuator)
                 {
-                    nesting.take(m_text.line(token.line), token.start);
+                    nesting.take(m_sourceText.line(token.line), token.start);
                     if (nesting.outside())
                     {
                         return i + 1;
@@ -2650,7 +2660,7 @@ namespace SeeDocs_App
 
         void FileReader::skipAngles()
         {
-            m_at = pastAngles(m_at);
+            m_tokenIndex = indexAfterAngleBrackets(m_tokenIndex);
         }
 
         // To past the end of a declaration: its terminator, or the body it opens.
@@ -2725,7 +2735,7 @@ namespace SeeDocs_App
                 advance();
             while (peek() && peek()->type == TokenType::Name)
             {
-                name += text(*peek());
+                name += tokenText(*peek());
                 advance();
                 if (!isPunctuator(peek(), L"::") || !peek(1) || peek(1)->type != TokenType::Name)
                     break;
@@ -2735,23 +2745,24 @@ namespace SeeDocs_App
             return name;
         }
 
-        std::wstring FileReader::textBetween(const std::size_t first, const std::size_t last) const
+        std::wstring FileReader::declarationTextBetween(const std::size_t first,
+            const std::size_t last) const
         {
-            const TokenList& tokens = m_text.tokens();
+            const TokenList& tokens = m_sourceText.tokens();
             if (first > last || last >= tokens.size())
                 return {};
-            return m_text.declarationText(tokens[first], tokens[last]);
+            return m_sourceText.declarationText(tokens[first], tokens[last]);
         }
 
         Comment FileReader::commentAt(const std::size_t line,
             const std::optional<std::size_t> fallback, const std::wstring_view name,
             const bool aboveCounts) const
         {
-            Comment comment = declarationComment(m_text, line, name, SourceLanguage::Cpp, m_rules,
-                docCommentBody, [this](Comment& result, std::size_t i) {
+            Comment comment = declarationComment(m_sourceText, line, name, SourceLanguage::Cpp,
+                m_hintRules, docCommentBody, [this](Comment& result, std::size_t i) {
                     result.aboveWidth = std::max(result.aboveWidth,
-                        m_text.lineWidthWithoutTrailingSpace(i));
-                    const std::wstring_view written = trimmed(m_text.line(i));
+                        m_sourceText.lineWidthWithoutTrailingSpace(i));
+                    const std::wstring_view written = trimmed(m_sourceText.line(i));
                     if (!result.above.empty() && written.starts_with(k_blockComment))
                         result.above.emplace_back();
                     const std::wstring body = withoutSeparators(docCommentBody(written));

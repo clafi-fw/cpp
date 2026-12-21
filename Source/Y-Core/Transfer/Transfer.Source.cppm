@@ -19,7 +19,7 @@ namespace ClaFi::Transfer
         template<IsTransferFormat F>
             void add(typename F::Content content);
 
-        [[nodiscard]] bool empty() const { return m_slots.empty(); }
+        [[nodiscard]] bool empty() const { return m_nativeEntries.empty(); }
         // Held outright, in the order they were added.
         [[nodiscard]] FormatList nativeFormats() const;
         // The native formats, then everything one conversion away from one of them. This is what
@@ -31,7 +31,7 @@ namespace ClaFi::Transfer
         // converts once. Null for a format this does not provide.
         [[nodiscard]] const Payload* content(const Format&);
     private:
-        struct Slot
+        struct FormatEntry
         {
             Format format;
             Payload content;
@@ -39,15 +39,14 @@ namespace ClaFi::Transfer
 
         // Held by pointer so that a list growing after a read cannot move what the read handed
         // out. A platform serves one paste at a time from pointers taken earlier.
-        using SlotPtr = std::unique_ptr<Slot>;
-        using SlotList = std::vector<SlotPtr>;
+        using FormatEntryPtr = std::unique_ptr<FormatEntry>;
+        using FormatEntryList = std::vector<FormatEntryPtr>;
 
-        [[nodiscard]] const Payload* findIn(const SlotList&, const Format&) const;
+        [[nodiscard]] const Payload* findPayload(const FormatEntryList&, const Format&) const;
 
-        SlotList m_slots;
-        // Conversion results. Not part of what is native - nativeFormats answers from m_slots
-        // alone, and advertise order depends on that staying true.
-        SlotList m_converted;
+        FormatEntryList m_nativeEntries;
+        // Keep conversion results separate so nativeFormats() lists only the original entries.
+        FormatEntryList m_conversionCache;
     };
 }
 
@@ -56,6 +55,7 @@ namespace ClaFi::Transfer
     template<IsTransferFormat F>
         void Source::add(typename F::Content content)
     {
-        m_slots.push_back(std::make_unique<Slot>(Slot{ F::format(), Payload{ std::move(content) } }));
+        m_nativeEntries.push_back(std::make_unique<FormatEntry>(
+            FormatEntry{ F::format(), Payload{ std::move(content) } }));
     }
 }

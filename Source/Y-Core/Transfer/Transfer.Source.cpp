@@ -9,10 +9,10 @@ namespace ClaFi::Transfer
     FormatList Source::nativeFormats() const
     {
         FormatList result{};
-        result.reserve(m_slots.size());
-        for (const SlotPtr& slot : m_slots)
+        result.reserve(m_nativeEntries.size());
+        for (const FormatEntryPtr& entry : m_nativeEntries)
         {
-            result.push_back(slot->format);
+            result.push_back(entry->format);
         }
 
         return result;
@@ -22,9 +22,9 @@ namespace ClaFi::Transfer
     {
         FormatList result = nativeFormats();
         const ConversionTable& table = ConversionTable::instance();
-        for (const SlotPtr& slot : m_slots)
+        for (const FormatEntryPtr& entry : m_nativeEntries)
         {
-            for (const Format& reachable : table.reachableFrom(slot->format))
+            for (const Format& reachable : table.reachableFrom(entry->format))
             {
                 if (!findFormat(result, reachable))
                     result.push_back(reachable);
@@ -36,13 +36,13 @@ namespace ClaFi::Transfer
 
     bool Source::provides(const Format& format) const
     {
-        if (findIn(m_slots, format))
+        if (findPayload(m_nativeEntries, format))
             return true;
 
         const ConversionTable& table = ConversionTable::instance();
-        for (const SlotPtr& slot : m_slots)
+        for (const FormatEntryPtr& entry : m_nativeEntries)
         {
-            if (table.has(slot->format, format))
+            if (table.has(entry->format, format))
                 return true;
         }
 
@@ -51,32 +51,33 @@ namespace ClaFi::Transfer
 
     const Payload* Source::content(const Format& format)
     {
-        if (const Payload* held = findIn(m_slots, format))
+        if (const Payload* held = findPayload(m_nativeEntries, format))
             return held;
 
-        if (const Payload* converted = findIn(m_converted, format))
+        if (const Payload* converted = findPayload(m_conversionCache, format))
             return converted;
 
         const ConversionTable& table = ConversionTable::instance();
-        for (const SlotPtr& slot : m_slots)
+        for (const FormatEntryPtr& entry : m_nativeEntries)
         {
-            const Converter converter = table.find(slot->format, format);
+            const Converter converter = table.find(entry->format, format);
             if (!converter)
                 continue;
 
-            m_converted.push_back(std::make_unique<Slot>(Slot{ format, converter(slot->content) }));
-            return &m_converted.back()->content;
+            m_conversionCache.push_back(std::make_unique<FormatEntry>(
+                FormatEntry{ format, converter(entry->content) }));
+            return &m_conversionCache.back()->content;
         }
 
         return nullptr;
     }
 
-    const Payload* Source::findIn(const SlotList& slots, const Format& format) const
+    const Payload* Source::findPayload(const FormatEntryList& entries, const Format& format) const
     {
-        for (const SlotPtr& slot : slots)
+        for (const FormatEntryPtr& entry : entries)
         {
-            if (slot->format == format)
-                return &slot->content;
+            if (entry->format == format)
+                return &entry->content;
         }
 
         return nullptr;
