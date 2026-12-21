@@ -223,39 +223,39 @@ namespace ClaFi::Tools::WhatsClip
 
     void RepresentationPage::setStatusText(Text&& value)
     {
-        m_status.setDisplayText(std::move(value), TextRefresh::Layout);
+        m_statusLabel.setDisplayText(std::move(value), TextRefresh::Layout);
     }
 
     void RepresentationPage::setReadoutText(Text&& value)
     {
         // The width is stated, so a new reading moves nothing on the page: a repaint of the
         // corner is the whole of what a move costs outside the control it moved in.
-        m_readout.setDisplayText(std::move(value), TextRefresh::Paint);
+        m_readoutLabel.setDisplayText(std::move(value), TextRefresh::Paint);
     }
 
     void RepresentationPage::setReadoutWidth(const float value)
     {
-        m_readout.setFixedWidth(value);
+        m_readoutLabel.setFixedWidth(value);
     }
 
-    StackPanel& RepresentationPage::cornerBars()
+    StackPanel& RepresentationPage::cornerControls()
     {
-        if (!m_cornerBars)
+        if (!m_cornerControls)
         {
-            m_cornerBars = &m_corner.createRightBar<StackPanel>(
+            m_cornerControls = &m_cornerPanel.createRightBar<StackPanel>(
                 Orientation::Horizontal,
                 Padding{ 0.0f }
             );
         }
 
-        return *m_cornerBars;
+        return *m_cornerControls;
     }
 
-    StackPanel& RepresentationPage::stripBars()
+    StackPanel& RepresentationPage::statusControls()
     {
-        if (!m_stripBars)
+        if (!m_statusControls)
         {
-            m_stripBars = &m_strip.createRightBar<StackPanel>(
+            m_statusControls = &m_statusStrip.createRightBar<StackPanel>(
                 Orientation::Horizontal,
                 Padding{ 8.0f, 0.0f },
                 Spacing{ 8.0f },
@@ -263,7 +263,7 @@ namespace ClaFi::Tools::WhatsClip
             );
         }
 
-        return *m_stripBars;
+        return *m_statusControls;
     }
 
     std::wstring_view TextPageBody::foldingText() const
@@ -280,7 +280,7 @@ namespace ClaFi::Tools::WhatsClip
     TextPageBase::TextPageBase(const CreateParams& params, const TextPageOptions& textOptions)
     :
         Base{ params, HostProps{ ScrollBars::Both }, BodyProps{ ReadOnly::Yes, Padding{ 12.0f } } },
-        m_encodingPicker{ createCornerBar<EncodingPicker>(
+        m_encodingPicker{ addCornerControl<EncodingPicker>(
             textOptions.encodings,
             k_readoutFontSize,
             FixedWidth{ k_pickWidth },
@@ -290,7 +290,7 @@ namespace ClaFi::Tools::WhatsClip
             makeOnEvent<ComboBox::SelectionChangeEvent>(this,
                 &TextPageBase::encodingSelectionChanged)
         ) },
-        m_languagePicker{ createCornerBar<LanguagePicker>(
+        m_languagePicker{ addCornerControl<LanguagePicker>(
             textOptions.languages,
             k_readoutFontSize,
             FixedWidth{ k_pickWidth },
@@ -302,7 +302,7 @@ namespace ClaFi::Tools::WhatsClip
         ) },
         m_resolveClipboardCodePages{ textOptions.resolveClipboardCodePages }
     {
-        CheckBox& wordWrapCheckBox = createStripBar<CheckBox>(
+        CheckBox& wordWrapCheckBox = addStatusControl<CheckBox>(
             L"Wrap",
             TextFormat{ k_readoutStyle },
             Padding{ k_pickPaddingX, 0.0f },

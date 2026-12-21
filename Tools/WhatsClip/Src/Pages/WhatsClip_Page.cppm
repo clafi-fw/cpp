@@ -105,15 +105,12 @@ namespace ClaFi::Tools::WhatsClip
         // reading does not fit the default says so and the bar keeps what is left. Called from a
         // page's constructor, which is before there is a pass to invalidate.
         void setReadoutWidth(float);
-        // A control standing after the reading in the corner, sized by itself - after whatever
-        // an earlier call put there.
+        // Append a control after the readout in the scroll bar corner.
         template<IsControl ControlClass, typename... Args>
-        ControlClass& createCornerBar(Args&&...);
-        // A control standing at the right end of the strip above, after whatever an earlier
-        // call put there. For what a page sets rather than reads: the status stays the strip's
-        // body.
+        ControlClass& addCornerControl(Args&&...);
+        // Append a control to the right of the status label.
         template<IsControl ControlClass, typename... Args>
-        ControlClass& createStripBar(Args&&...);
+        ControlClass& addStatusControl(Args&&...);
         // A band under the strip, for a question about what the page shows rather than a part of
         // it. It takes the strip's bottom slot, so a page has one.
         template<typename... Args>
@@ -124,11 +121,9 @@ namespace ClaFi::Tools::WhatsClip
         // The style a reading is set in, the body's at the size above, which styles holds.
         static constexpr std::wstring_view k_readoutStyle = L"Readout";
     private:
-        // Where the corner bars stand: made on the first call, since a panel has one right bar
-        // and a page that stands nothing after the reading keeps the corner it had.
-        [[nodiscard]] StackPanel& cornerBars();
-        // The same for the strip above.
-        [[nodiscard]] StackPanel& stripBars();
+        // Create each stack when the page adds its first control.
+        [[nodiscard]] StackPanel& cornerControls();
+        [[nodiscard]] StackPanel& statusControls();
     private:
         static constexpr float k_readoutPaddingX = 8.0f;
         // What the corner comes to where a page does not say otherwise: enough for a caret's
@@ -139,22 +134,20 @@ namespace ClaFi::Tools::WhatsClip
             Padding{ 0.0f },
             Spacing{ 4.0f }
             ) };
-        // The strip is one surface: the status as its body, and what a page stands at its right
-        // end on the same header - see stripBars.
-        Panel& m_strip{ m_topPanel.createBody<Panel>(
+        // The status label and its controls share the header surface.
+        Panel& m_statusStrip{ m_topPanel.createBody<Panel>(
             Elements::SectionHeader
         ) };
-        Label& m_status{ m_strip.createBody<Label>(
+        Label& m_statusLabel{ m_statusStrip.createBody<Label>(
             WordWrap::No,
             Padding{ 12.0f, 4.0f },
             VerticalTextAnchor::Center,
             TextFormat{ TextStyles::SubBody }
         ) };
-        // The corner in two parts: the reading as its body, and what a page stands after it.
-        Panel& m_corner;
-        LabelWithTextLayout& m_readout;
-        StackPanel* m_cornerBars{ nullptr };   // null until a page asks - see cornerBars
-        StackPanel* m_stripBars{ nullptr };    // null until a page asks - see stripBars
+        Panel& m_cornerPanel;
+        LabelWithTextLayout& m_readoutLabel;
+        StackPanel* m_cornerControls{ nullptr };
+        StackPanel* m_statusControls{ nullptr };
     };
 
     class TextPageBody : public CodeBox
@@ -250,8 +243,8 @@ namespace ClaFi::Tools::WhatsClip
     RepresentationPage::RepresentationPage(const CreateParams& params, Args&&... args)
         :
         ScrollBox{ params, Spacing{ 4.0f }, Padding{ 4.0f }, std::forward<Args>(args)... },
-        m_corner{ createCorner<Panel>() },
-        m_readout{ m_corner.createBody<LabelWithTextLayout>(
+        m_cornerPanel{ createCorner<Panel>() },
+        m_readoutLabel{ m_cornerPanel.createBody<LabelWithTextLayout>(
             FixedWidth{ k_defaultReadoutWidth },
             WordWrap::No,
             Padding{ k_readoutPaddingX, 0.0f },
@@ -265,15 +258,15 @@ namespace ClaFi::Tools::WhatsClip
     }
 
     template<IsControl ControlClass, typename... Args>
-    ControlClass& RepresentationPage::createCornerBar(Args&&... args)
+    ControlClass& RepresentationPage::addCornerControl(Args&&... args)
     {
-        return cornerBars().add<ControlClass>(std::forward<Args>(args)...);
+        return cornerControls().add<ControlClass>(std::forward<Args>(args)...);
     }
 
     template<IsControl ControlClass, typename... Args>
-    ControlClass& RepresentationPage::createStripBar(Args&&... args)
+    ControlClass& RepresentationPage::addStatusControl(Args&&... args)
     {
-        return stripBars().add<ControlClass>(std::forward<Args>(args)...);
+        return statusControls().add<ControlClass>(std::forward<Args>(args)...);
     }
 
     template<typename... Args>

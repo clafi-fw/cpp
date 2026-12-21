@@ -46,7 +46,7 @@ namespace ClaFi::Tools::WhatsClip
         },
         m_onColorTextFormatChanged{ std::move(onColorTextFormatChanged) },
         // A fixed width keeps the button in place when the color format changes.
-        m_colorReadout{ createCornerBar<ColorReadout>(
+        m_colorReadout{ addCornerControl<ColorReadout>(
             FixedWidth{ k_readoutWidth },
             Padding{ k_readoutPaddingX, k_readoutPaddingY },
             WordWrap::No,
@@ -59,14 +59,14 @@ namespace ClaFi::Tools::WhatsClip
             } },
             makeOnEvent(this, &PicturePage::showColorFormatMenu)
         ) },
-        m_zoomReadout{ createStripBar<LabelWithTextLayout>(
+        m_zoomReadout{ addStatusControl<LabelWithTextLayout>(
             FixedWidth{ k_zoomReadoutWidth },
             WordWrap::No,
             TextFormat{ k_readoutStyle },
             HorizontalTextAnchor::Right,
             VerticalTextAnchor::Center
         ) },
-        m_zoomSlider{ createStripBar<Slider>(
+        m_zoomSlider{ addStatusControl<Slider>(
             FixedWidth{ k_zoomSliderWidth },
             Slider::OnChange{ [this](SliderChangeEvent& event) {
                 setZoomFromSlider(event.newPosition);

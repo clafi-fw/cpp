@@ -36,24 +36,21 @@ namespace ClaFi::Controls
         // The least room between a row's name and the kind printed at the end of its line.
         constexpr float k_kindGap = 12.0f;
 
-        // What a row is made of before it is a control.
-        struct RowSource
+        // A possible completion before sorting and duplicate removal.
+        struct CompletionCandidate
         {
             CompletionScope scope;
-            const Syntax::CompletionEntry* owner;   // a member's class - null elsewhere
+            const Syntax::CompletionEntry* owner;   // Declaring class or title key, if any.
             std::wstring_view name;
             Syntax::CompletionKind kind;
             const Syntax::CompletionEntry* entry;
             const Syntax::Declaration* declaration;   // null for a name the text does not declare
         };
 
-        // Whether one source lists before another: the text's own declarations ahead of the
-        // rest, the deeper of two ahead, and names in the language's order after that - so among
-        // the rows a typed prefix names the nearest scope's stand first, and within a scope the
-        // shortest, an exact match, does. Two declarations of one name in one scope stand
-        // together, in the text's order.
-        [[nodiscard]] bool listsBefore(const Syntax::Language& language, const RowSource& left,
-            const RowSource& right)
+        // Within each scope, local declarations come first, deepest first. Sort names using
+        // the language's case rules and break ties by the start of the declaration's scope.
+        [[nodiscard]] bool completionCandidateLess(const Syntax::Language& language,
+            const CompletionCandidate& left, const CompletionCandidate& right)
         {
             if (left.scope != right.scope)
                 return left.scope < right.scope;
@@ -70,10 +67,9 @@ namespace ClaFi::Controls
             return leftDeclared && left.declaration->scope.start < right.declaration->scope.start;
         }
 
-        // Whether two sources are one row - an entry stated twice, a member its class states
-        // twice. The text's own declarations are never folded: each stands for its own scope.
-        [[nodiscard]] bool sameRow(const Syntax::Language& language, const RowSource& left,
-            const RowSource& right)
+        // Keep local declarations separate so each retains its scope.
+        [[nodiscard]] bool isDuplicateCompletion(const Syntax::Language& language,
+            const CompletionCandidate& left, const CompletionCandidate& right)
         {
             return left.scope == right.scope
                 && left.owner == right.owner
@@ -82,9 +78,8 @@ namespace ClaFi::Controls
                 && Syntax::completionNamesEqual(language, left.name, right.name);
         }
 
-        // Where the run of items starting at `at` ends. The member items of one name stand
-        // together, ordered by name as they are, and every other item is a run of its own.
-        [[nodiscard]] std::size_t endOfRun(const Syntax::Language& language,
+        // Group adjacent members with the same name. Each other item forms its own group.
+        [[nodiscard]] std::size_t memberNameGroupEnd(const Syntax::Language& language,
             const CompletionItems& items, const std::size_t at)
         {
             const CompletionItem& first = items[at];
@@ -98,9 +93,8 @@ namespace ClaFi::Controls
             return end;
         }
 
-        // How far from the first of the owners the item's owner stands - none for an item read
-        // off another, and the first place for an item of the Global scope, which is read off none.
-        [[nodiscard]] std::optional<std::size_t> rankOf(const CompletionItem& item,
+        // Global items always qualify. Other items require a matching owner in the list.
+        [[nodiscard]] std::optional<std::size_t> completionOwnerRank(const CompletionItem& item,
             const Syntax::CompletionClasses& owners)
         {
             if (item.scope == CompletionScope::Global)
@@ -194,7 +188,7 @@ namespace ClaFi::Controls
     void CodeBox::setCompletion(const Syntax::CompletionEntries* entries)
     {
         m_completion = entries;
-        m_completionRowsStale = true;
+        m_completionItemsStale = true;
         hideCompletion();
         hideParameterTooltip();
     }
@@ -202,13 +196,13 @@ namespace ClaFi::Controls
     void CodeBox::setTitleBlock(const Syntax::TitleBlock* block)
     {
         m_titleBlock = block;
-        m_completionRowsStale = true;
+        m_completionItemsStale = true;
         hideCompletion();
     }
 
     void CodeBox::showCompletion()
     {
-        m_completionExplicit = true;
+        m_explicitCompletionRequested = true;
         requestCompletion(true);
     }
 
@@ -620,7 +614,7 @@ namespace ClaFi::Controls
 
     void CodeBox::rebuildSyntaxState(const std::wstring_view text) const
     {
-        m_completionRowsStale = true;
+        m_completionItemsStale = true;
         m_declarationsStale = true;
         m_blocksStale = true;
         resetFolds();
@@ -664,16 +658,16 @@ namespace ClaFi::Controls
 
     void CodeBox::PopupRequest::post(CodeBox& box, const bool opening, void (CodeBox::*update)(bool))
     {
-        m_opening = m_opening || opening;
-        m_layout.post(box.form(), [this, &box, update] {
-            (box.*update)(std::exchange(m_opening, false));
+        m_openRequested = m_openRequested || opening;
+        m_layoutRequest.post(box.form(), [this, &box, update] {
+            (box.*update)(std::exchange(m_openRequested, false));
         });
     }
 
     void CodeBox::PopupRequest::cancel()
     {
-        m_layout.cancel();
-        m_opening = false;
+        m_layoutRequest.cancel();
+        m_openRequested = false;
     }
 
     FloatRect CodeBox::popupAnchor(const std::size_t caret, const std::size_t start) const
@@ -699,7 +693,7 @@ namespace ClaFi::Controls
 
     void CodeBox::updateCompletion(const bool opening)
     {
-        const bool everything = std::exchange(m_completionExplicit, false);
+        const bool explicitRequest = std::exchange(m_explicitCompletionRequested, false);
         if (!opening && !isCompletionListOpen())
             return;
 
@@ -723,11 +717,11 @@ namespace ClaFi::Controls
             Syntax::completionPlace(language, line.text, line.caret);
         const std::wstring_view typed = place.typed(line.text);
         m_lines.tokensOf(line.index, line.text, m_tokens);
-        // A name being typed, what follows a dot, or everything on demand - and none of them
-        // inside a comment or a string.
-        const bool lists = (everything || place.member || !typed.empty())
+        // An explicit request or a member access allows an empty prefix. Comments and
+        // strings still suppress completion.
+        const bool canShowCompletions = (explicitRequest || place.member || !typed.empty())
             && !Syntax::completionBlocked(m_tokens, line.caret);
-        if (!lists)
+        if (!canShowCompletions)
         {
             hideCompletion();
             return;
@@ -735,7 +729,7 @@ namespace ClaFi::Controls
 
         // The text's own names are read as the list opens, and again on demand; a list up keeps
         // its reading, since the keys that narrow it change no declaration it is about.
-        if (!isCompletionListOpen() || everything)
+        if (!isCompletionListOpen() || explicitRequest)
             refreshDeclarationsIfNeeded();
         // After a dot, the members of the subject's classes - and no list where they are not
         // known. See Syntax#completionmemberclasses
@@ -771,7 +765,7 @@ namespace ClaFi::Controls
     {
         const Syntax::Language& language = m_lines.language();
         ensureCompletionList();
-        if (std::exchange(m_completionRowsStale, false))
+        if (std::exchange(m_completionItemsStale, false))
             buildCompletionItems(language);
         const std::wstring_view typed = line.text.substr(wordStart, line.caret - wordStart);
         filterCompletionItems(language, scope, owners, typed, line.start + line.caret,
@@ -798,7 +792,7 @@ namespace ClaFi::Controls
 
     void CodeBox::buildCompletionItems(const Syntax::Language& language)
     {
-        std::vector<RowSource> sources;
+        std::vector<CompletionCandidate> sources;
         for (const Syntax::Declaration& declaration : m_declarations)
         {
             sources.push_back({
@@ -857,18 +851,19 @@ namespace ClaFi::Controls
         }
 
         // Stable, so of an entry stated twice the first statement is the one kept.
-        std::ranges::stable_sort(sources, [&](const RowSource& left, const RowSource& right){
-            return listsBefore(language, left, right);
-        });
+        std::ranges::stable_sort(sources,
+            [&](const CompletionCandidate& left, const CompletionCandidate& right) {
+                return completionCandidateLess(language, left, right);
+            });
         const auto duplicates = std::ranges::unique(sources,
-            [&](const RowSource& left, const RowSource& right){
-                return sameRow(language, left, right);
+            [&](const CompletionCandidate& left, const CompletionCandidate& right) {
+                return isDuplicateCompletion(language, left, right);
             });
         sources.erase(duplicates.begin(), duplicates.end());
 
         m_completionItems.clear();
         m_completionItems.reserve(sources.size());
-        for (const RowSource& source : sources)
+        for (const CompletionCandidate& source : sources)
         {
             m_completionItems.push_back({
                 .scope = source.scope,
@@ -891,14 +886,14 @@ namespace ClaFi::Controls
         std::size_t at = 0;
         while (at != items.size())
         {
-            // A run lists one item at most: the one read off the nearest owner.
-            const std::size_t end = endOfRun(language, items, at);
+            // Keep the eligible item with the nearest owner in each group.
+            const std::size_t end = memberNameGroupEnd(language, items, at);
             std::optional<std::size_t> pick{};
             std::size_t pickRank = 0;
             for (std::size_t i = at; i != end; ++i)
             {
                 const CompletionItem& item = items[i];
-                const std::optional<std::size_t> rank = rankOf(item, owners);
+                const std::optional<std::size_t> rank = completionOwnerRank(item, owners);
                 const bool eligible = item.scope == scope
                     && item.inForceAt(caret)
                     && rank.has_value()
@@ -949,14 +944,14 @@ namespace ClaFi::Controls
         if (read == m_declarations)
             return;
         m_declarations = std::move(read);
-        m_completionRowsStale = true;
+        m_completionItemsStale = true;
     }
 
     void CodeBox::hideCompletion()
     {
         // A request still pending would put the list back up after it was taken down.
         m_completionRequest.cancel();
-        m_completionExplicit = false;
+        m_explicitCompletionRequested = false;
         // The tooltip beside the current row goes with the list - see DropList::hide.
         if (m_completionList.has_value())
             m_completionList->hide();

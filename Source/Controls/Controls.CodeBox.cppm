@@ -178,10 +178,10 @@ namespace ClaFi::Controls
         public:
             void post(CodeBox& box, bool opening, void (CodeBox::*update)(bool));
             void cancel();
-            [[nodiscard]] bool pending() const { return m_layout.pending(); }
+            [[nodiscard]] bool pending() const { return m_layoutRequest.pending(); }
         private:
-            LayoutRequest m_layout;
-            bool m_opening{};
+            LayoutRequest m_layoutRequest;
+            bool m_openRequested{};
         };
 
         // The line the caret stands on, and where the caret stands in it.
@@ -275,10 +275,10 @@ namespace ClaFi::Controls
         std::vector<std::size_t> m_filteredCompletionIndices{};
         // The list asked for on a key, answered once the input that asked has been delivered.
         PopupRequest m_completionRequest{};
-        bool m_completionExplicit{ false };   // whether the request lists with nothing typed
-        // Whether the items are to be built anew - the language, the list or the declarations
-        // have changed.
-        mutable bool m_completionRowsStale{ true };
+        // Explicit requests allow completion with an empty prefix.
+        bool m_explicitCompletionRequested{ false };
+        // Rebuild the items when the language, completion list or declarations change.
+        mutable bool m_completionItemsStale{ true };
         // The names the text declares for itself, as the language read them when the list last
         // opened, and whether the text has changed since. See Controls#completionlist
         Syntax::Declarations m_declarations{};

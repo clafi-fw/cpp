@@ -41,17 +41,17 @@ namespace SeeDocs_App::Ui
         {
             return L"NewProjectDialog";
         }
-        // Where the box says projects are stored, as it reads now.
-        [[nodiscard]] std::filesystem::path location() const;
+        // The normalized folder path entered by the user, before adding the project name.
+        [[nodiscard]] std::filesystem::path parentFolder() const;
     protected:
         void nestedKeyDown(KeyDownEvent&) override;   // Return in a box creates
     private:
         // A question's caption and its answer, one group of the column.
         [[nodiscard]] static StackPanel& addGroup(StackPanel& column);
         [[nodiscard]] std::wstring trimmedProjectName() const;
-        void browse();
+        void browseForParentFolder();
         void updateFolderPreview();
-        void create();
+        void tryCreateProject();
         // Returns an empty string if the name and folder are valid.
         [[nodiscard]] std::wstring projectValidationError(std::wstring_view name,
             const std::filesystem::path& folder) const;
@@ -63,24 +63,24 @@ namespace SeeDocs_App::Ui
         static constexpr float k_cellSpacing = 8.0f;
         static constexpr float k_columnWidth = 460.0f;
     private:
-        ProjectCreationHandler m_createProject;
+        ProjectCreationHandler m_createProjectHandler;
         DialogTitle& m_title;
         Panel& m_content;
         StackPanel& m_column;
         StackPanel& m_nameGroup;
         Label& m_nameCaption;
-        Panel& m_nameField;
-        PromptBox& m_name;
+        Panel& m_projectNamePanel;
+        PromptBox& m_projectNameInput;
         StackPanel& m_locationGroup;
         Label& m_locationCaption;
         Panel& m_locationRow;     // the field, and Browse at its end
-        Panel& m_locationField;
-        PromptBox& m_location;
+        Panel& m_parentFolderPanel;
+        PromptBox& m_parentFolderInput;
         StackPanel& m_folderGroup;   // the folder, and a reason it cannot be made there
         Label& m_folderCaption;
-        Label& m_folderPreview;
+        Label& m_projectFolderPreview;
         Label& m_errorLabel;
         StackPanel& m_dialogButtons;
-        Button& m_create;   // grayed while no name is typed
+        Button& m_createButton;   // Disabled when the project name is blank.
     };
 }

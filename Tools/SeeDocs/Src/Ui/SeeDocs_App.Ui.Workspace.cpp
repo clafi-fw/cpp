@@ -321,7 +321,7 @@ namespace SeeDocs_App::Ui
         );
         NewProjectDialog& dialog = *m_newProjectDialog;
         dialog.onClose([this, &dialog](FormCloseEvent&) {
-            storeLocation(dialog.location());
+            storeLocation(dialog.parentFolder());
         });
         dialog.showOrActivate(stamp);
     }

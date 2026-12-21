@@ -71,7 +71,7 @@ namespace SeeDocs_App::Ui
             Padding{ 0.0f },
             Spacing{ 0.0f }
         },
-        m_createProject{ std::move(createProject) },
+        m_createProjectHandler{ std::move(createProject) },
         m_title{ createTopBar<DialogTitle>(TitleButtons::Close, Text{ k_title }) },
         m_content{ createBody<Panel>(
             Elements::Page,
@@ -85,31 +85,31 @@ namespace SeeDocs_App::Ui
         ) },
         m_nameGroup{ addGroup(m_column) },
         m_nameCaption{ m_nameGroup.add<Label>(Text{ L"Project name" }) },
-        m_nameField{ m_nameGroup.add<Panel>() },
-        m_name{ addBox<SingleLinePrompt>(m_nameField) },
+        m_projectNamePanel{ m_nameGroup.add<Panel>() },
+        m_projectNameInput{ addBox<SingleLinePrompt>(m_projectNamePanel) },
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },
-        m_locationField{ m_locationRow.createBody<Panel>() },
+        m_parentFolderPanel{ m_locationRow.createBody<Panel>() },
         // Lists from a root only: the project's place is a path from one.
-        m_location{ addBox<FolderBox>(m_locationField) },
+        m_parentFolderInput{ addBox<FolderBox>(m_parentFolderPanel) },
         m_folderGroup{ addGroup(m_column) },
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }
         ) },
-        m_folderPreview{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes,
+        m_projectFolderPreview{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes,
             MaxSize{ k_columnWidth, k_maxFloat }) },
         m_errorLabel{ m_folderGroup.add<Label>(WordWrap::Yes,
             MaxSize{ k_columnWidth, k_maxFloat }) },
         m_dialogButtons{ createBottomBar<DialogAnswerBar>().buttons() },
-        m_create{ m_dialogButtons.add<Button>(
+        m_createButton{ m_dialogButtons.add<Button>(
             L"Create",
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
             Control::enabledWhen([this]() {
                 return !trimmedProjectName().empty();
             }),
-            makeOnEvent<ClickEvent>(this, &NewProjectDialog::create)
+            makeOnEvent<ClickEvent>(this, &NewProjectDialog::tryCreateProject)
         ) }
     {
         setAutoFit(AutoFit::Yes);
@@ -117,14 +117,14 @@ namespace SeeDocs_App::Ui
         windowTitle.append(k_titleSeparator);
         windowTitle.append(appContext().appName().plainText());
         setWindowTitle(windowTitle);
-        styleInputField(m_nameField);
-        styleInputField(m_locationField);
+        styleInputField(m_projectNamePanel);
+        styleInputField(m_parentFolderPanel);
         m_locationRow.createRightBar<Button>(
             L"Browse",
             EndIcon::OpensWindow,
             VerticalAlign::Center,
             TooltipText{ L"Pick the folder in the desktop's own dialog" },
-            makeOnEvent<ClickEvent>(this, &NewProjectDialog::browse)
+            makeOnEvent<ClickEvent>(this, &NewProjectDialog::browseForParentFolder)
         );
         m_dialogButtons.add<Button>(
             L"Cancel",
@@ -134,34 +134,36 @@ namespace SeeDocs_App::Ui
                 event.closeForm();
             } }
         );
-        m_name.text() = Text{ name };
-        m_location.text() = Text{ location.wstring() };
-        m_name.onTextEdit([this](TextEditEvent&) {
+        m_projectNameInput.text() = Text{ name };
+        m_parentFolderInput.text() = Text{ location.wstring() };
+        m_projectNameInput.onTextEdit([this](TextEditEvent&) {
             updateFolderPreview();
-            m_create.invalidateState();
+            m_createButton.invalidateState();
         });
-        m_location.onTextEdit(this, &NewProjectDialog::updateFolderPreview);
+        m_parentFolderInput.onTextEdit(this, &NewProjectDialog::updateFolderPreview);
         m_errorLabel.hide();
         updateFolderPreview();
         // The name is what is typed first, so the dialog opens on it, and a name offered arrives
         // selected so that typing replaces it.
-        m_name.makeCurrentItem();
-        m_name.selectAll();
+        m_projectNameInput.makeCurrentItem();
+        m_projectNameInput.selectAll();
     }
 
     // A separator ending the folder is looked past, so that the folder and the name join once.
-    std::filesystem::path NewProjectDialog::location() const
+    std::filesystem::path NewProjectDialog::parentFolder() const
     {
-        const std::filesystem::path typed{ std::wstring{ trimmed(m_location.text().plainText()) } };
+        const std::filesystem::path typed{
+            std::wstring{ trimmed(m_parentFolderInput.text().plainText()) }
+        };
         return withoutTrailingSeparator(typed.lexically_normal());
     }
 
     // Return creates from either box; on an answer it runs that answer, as a click would.
     void NewProjectDialog::nestedKeyDown(KeyDownEvent& event)
     {
-        if (consumePromptReturn(event, { &m_name, &m_location }))
+        if (consumePromptReturn(event, { &m_projectNameInput, &m_parentFolderInput }))
         {
-            create();
+            tryCreateProject();
             return;
         }
         NewProjectForm::nestedKeyDown(event);
@@ -174,40 +176,41 @@ namespace SeeDocs_App::Ui
 
     std::wstring NewProjectDialog::trimmedProjectName() const
     {
-        return std::wstring{ trimmed(m_name.text().plainText()) };
+        return std::wstring{ trimmed(m_projectNameInput.text().plainText()) };
     }
 
-    // The desktop's dialog opens on the folder the box names, or on the nearest one above it
-    // that stands.
-    void NewProjectDialog::browse()
+    // Start the folder picker at the entered folder or its nearest existing ancestor.
+    void NewProjectDialog::browseForParentFolder()
     {
-        const std::optional<std::filesystem::path> picked = pickFolder(*this, k_pickTitle, location());
+        const std::optional<std::filesystem::path> picked = pickFolder(
+            *this, k_pickTitle, parentFolder());
         if (!picked)
             return;
-        m_location.text() = Text{ picked->wstring() };
+        m_parentFolderInput.text() = Text{ picked->wstring() };
         updateFolderPreview();
     }
 
-    // Show the location alone until the user enters a project name.
+    // Show the parent folder alone until the user enters a project name.
     void NewProjectDialog::updateFolderPreview()
     {
         const std::wstring name = trimmedProjectName();
-        const std::filesystem::path place = location();
+        const std::filesystem::path place = parentFolder();
         const std::filesystem::path folder = name.empty() ? place : place / name;
-        m_folderPreview.setDisplayText(Text{ appContext().fileLink(folder) }, TextRefresh::Layout);
+        m_projectFolderPreview.setDisplayText(Text{ appContext().fileLink(folder) },
+            TextRefresh::Layout);
         m_errorLabel.hide();
     }
 
-    // Return asks no more of a dialog with no name typed than the grayed Create does.
-    void NewProjectDialog::create()
+    // Ignore Return on a blank name, as the Create button is disabled.
+    void NewProjectDialog::tryCreateProject()
     {
         const std::wstring name = trimmedProjectName();
         if (name.empty())
             return;
-        const std::filesystem::path folder = location() / name;
+        const std::filesystem::path folder = parentFolder() / name;
         std::wstring errorMessage = projectValidationError(name, folder);
         if (errorMessage.empty())
-            errorMessage = m_createProject(folder, name);
+            errorMessage = m_createProjectHandler(folder, name);
         if (!errorMessage.empty())
         {
             showCreationError(errorMessage);
@@ -225,7 +228,7 @@ namespace SeeDocs_App::Ui
         {
             return reason;
         }
-        const std::filesystem::path place = location();
+        const std::filesystem::path place = parentFolder();
         if (place.empty() || !place.is_absolute())
             return L"Say where to store the project: a folder on this computer.";
         std::error_code error;
