@@ -270,7 +270,7 @@ namespace ClaFi::Controls
         m_level{ level },
         m_rows{ createBody<StackPanel>(
             Orientation::Vertical,
-            READ_PROPERTY(ItemsOrder, ItemsOrder::Fixed) // whether child rows can be reordered
+            READ_PROPERTY(DragReordering, DragReordering::Disabled) // child row reordering
         ) }
     {
         layOutHeader(params.styleMetrics(params.indices().button));

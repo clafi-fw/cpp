@@ -156,7 +156,7 @@ namespace Themes_App
         void deleteSelectedRules();
         void deletePendingRules();
         void resetRules();
-        void rulesMoved(const ItemsMoveEvent&);
+        void applyRuleRowOrder(const ItemReorderEvent& event);
         void addRow(std::size_t index);
         // Puts the page on its first rule while nothing is current, so a show enters it there.
         void selectFirstRule();
@@ -256,7 +256,7 @@ namespace Themes_App
             BodyProps{
                 Orientation::Vertical,
                 SelectionMode::Multi,
-                DragMode::LiveShuffle,
+                ItemDragMode::ReorderSiblings,
                 Padding{ k_pagePadding, k_headPadding },
                 Spacing{ k_sectionSpacing }
             }
@@ -347,8 +347,8 @@ namespace Themes_App
             HorizontalAlign::Left,
             Grids::GridLines::Horizontal,
             FocusPolicy::Parent,
-            DragMode::LiveShuffle,
-            ItemsOrder::Rearrangeable,
+            ItemDragMode::ReorderSiblings,
+            DragReordering::Enabled,
             Grids::Dt::Columns{
                 Grids::Dt::Column{ Tag{ RuleColumn::ApplyTo },
                     Text{ L"Apply to" },
@@ -402,11 +402,11 @@ namespace Themes_App
         writePageTitle(m_title.text(), PageKind::Style, title);
         m_addButton.onClick(&m_grid, &Grids::GridBase::requestNewItem);
         m_grid.onNewItem(this, &ElementPage::addRule);
-        m_grid.connectEvent(this, &ElementPage::rulesMoved);
+        m_grid.connectEvent(this, &ElementPage::applyRuleRowOrder);
         // Only local rules can move. Inherited groups stay below them.
-        m_grid.onCanMoveItem([this](CanMoveItemEvent& event) {
+        m_grid.onCanDragItem([this](CanDragItemEvent& event) {
             if (!isOwnRow(event.item))
-                event.canMove = false;
+                event.canDrag = false;
         });
         m_pageBox.body().onCanSelectItem([this](CanSelectItemEvent& event) {
             event.canSelect = isOwnRow(event.item);

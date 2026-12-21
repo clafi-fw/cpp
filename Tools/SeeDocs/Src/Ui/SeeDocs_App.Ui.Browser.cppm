@@ -188,7 +188,7 @@ namespace SeeDocs_App::Ui
         // Claims Open and Open in new tab for a link menu over a link naming several pages.
         void connectLinkActions();
         void runCommand(std::wstring_view target, InputStamp);   // hands a click to the browser
-        void orderRows(std::span<const std::wstring> targets);   // hands a carry to the browser
+        void forwardTableRowOrder(std::span<const std::wstring> rowTargets);
         void openSource(const SourcePlace&);   // hands a source button's click to the browser
         [[nodiscard]] const Control* scrollAnchor(const Control& viewport) const override;
         [[nodiscard]] Control* legacyScrollViewport() const override { return &m_view.viewport(); }
@@ -310,7 +310,7 @@ namespace SeeDocs_App::Ui
         void answerCommand(std::wstring_view target, InputStamp);
         // The root's rows were carried about: the projects their home paths name are asked to be
         // put in that order.
-        void answerOrder(std::span<const std::wstring> targets);
+        void requestProjectReorder(std::span<const std::wstring> rowTargets);
         // Opens a source a page names in the editor Settings keeps for its language. See README
         void openSource(const PageData& from, const SourcePlace&);
         [[nodiscard]] const Searcher& searcher() const { return m_searcher; }   // the box's words
@@ -687,8 +687,8 @@ namespace SeeDocs_App::Ui
         m_view.onPageCommand([this](PageCommandEvent& event) {
             runCommand(event.target, event.stamp);
         });
-        m_view.onPageOrder([this](PageOrderEvent& event) {
-            orderRows(event.targets);
+        m_view.onTableRowReorder([this](TableRowReorderEvent& event) {
+            forwardTableRowOrder(event.rowTargets);
         });
         m_view.onPageSource([this](PageSourceEvent& event) {
             openSource(event.source);

@@ -117,7 +117,7 @@ namespace ClaFi
             // after these and stand in their place - see Props::get.
             SelectionMode::None,
             PreviewMode::Focus,
-            DragMode::EasySelect,
+            ItemDragMode::SelectByRectangle,
             std::forward<Args>(args)...
         }
     {

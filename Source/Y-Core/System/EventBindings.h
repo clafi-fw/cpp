@@ -168,7 +168,7 @@
 //         :
 //         Stack{ params, std::forward<Args>(args)... },
 //         INIT_PROPERTY(selectionMode),
-//         INIT_PROPERTY(dragMode)
+//         INIT_PROPERTY(itemDragMode)
 //
 // Names the property alone - the declaration has stated the member, its type and
 // its default. Expects the pack to be named `args`. The initializers follow the

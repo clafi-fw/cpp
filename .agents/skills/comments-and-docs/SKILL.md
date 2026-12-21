@@ -62,11 +62,12 @@ These rules hold for every kind of text in section 1.
 
   Example:
   ```cpp
-  // What a drag that starts on an item does. See Selection-Model
-  export enum class DragMode
+  // What a drag that starts on a stack item does. See Selection-Model#itemdragmode
+  export enum class ItemDragMode
   {
-      EasySelect,
-      EasyDrag
+      SelectByRectangle,
+      ReorderSiblings,
+      ZoneDrop
   };
 
   DECLARE_PROPERTY(SelectionMode, selectionMode, SelectionMode::None)

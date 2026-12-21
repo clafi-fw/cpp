@@ -484,7 +484,7 @@ namespace Themes_App
     // the rule it was built for, so the list is read off the rows and the tags restated as the
     // places the rules stand at now. The step is made on the rows as they stand. A row can land
     // among a base's groups, so the rows are built again in order on the next tick.
-    void ElementPage::rulesMoved(const ItemsMoveEvent& event)
+    void ElementPage::applyRuleRowOrder(const ItemReorderEvent& event)
     {
         ColorRules& list = *rules();
         ColorRules moved{};

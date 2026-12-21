@@ -294,10 +294,10 @@ namespace ClaFi::Controls::Grids
         return &value != m_newItemRow && StackView::defaultCanSelectItem(value);
     }
 
-    bool GridBase::defaultCanMoveItem(Control& value)
+    bool GridBase::defaultCanDragItem(Control& item)
     {
-        return &value != header() && &value != m_newItemRow
-            && StackView::defaultCanMoveItem(value);
+        return &item != header() && &item != m_newItemRow
+            && StackView::defaultCanDragItem(item);
     }
 
     bool GridBase::editSelectedCell(const Scaler& scaler)

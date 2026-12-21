@@ -100,8 +100,8 @@ namespace SeeDocs_App::Ui
             // edit or the click that asked; the selection lands on the row under it.
             void removeLater(SourceRow&);
         protected:
-            bool defaultCanMoveItem(Control&) override;   // the stub stays under the folders
-            void itemsMoved(ItemsMoveEvent&) override;    // the folders are read in the rows' order
+            bool defaultCanDragItem(Control& item) override;   // the stub stays under the folders
+            void itemsReordered(ItemReorderEvent&) override;
         private:
             using Rows = std::vector<SourceRow*>;
         private:
@@ -347,7 +347,7 @@ namespace SeeDocs_App::Ui
                 params,
                 FocusPolicy::Parent,
                 Grids::GridLines::Horizontal,
-                ItemsOrder::Rearrangeable
+                DragReordering::Enabled
             },
             m_workspace{ workspace },
             m_project{ project }
@@ -406,14 +406,14 @@ namespace SeeDocs_App::Ui
             changed();
         }
 
-        bool SourceList::defaultCanMoveItem(Control& item)
+        bool SourceList::defaultCanDragItem(Control& item)
         {
-            if (!Grids::Grid::defaultCanMoveItem(item))
+            if (!Grids::Grid::defaultCanDragItem(item))
                 return false;
             return !static_cast<const SourceRow&>(item).isStub();
         }
 
-        void SourceList::itemsMoved(ItemsMoveEvent&)
+        void SourceList::itemsReordered(ItemReorderEvent&)
         {
             Rows rows{};
             std::vector<std::wstring_view> order{};

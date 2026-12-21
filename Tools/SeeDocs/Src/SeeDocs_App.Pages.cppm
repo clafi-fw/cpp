@@ -235,7 +235,7 @@ namespace SeeDocs_App
         std::wstring groupColumn;   // where a label placed beside its rows stands; empty for none
         bool header{ true };        // whether the columns are named over the rows
         bool takesFootnotes{ false };   // a row may be given a footnote, set under the table
-        bool rearrangeable{ false };    // the rows may be carried about; the page says their order
+        bool allowRowReordering{ false };
         bool hintTakesEmptyCells{ false };   // a row's hint runs over the empty cells before it
         TableGroups groups;
         [[nodiscard]] std::size_t rowCount() const;   // at every level

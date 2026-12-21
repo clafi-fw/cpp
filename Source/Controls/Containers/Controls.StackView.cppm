@@ -87,8 +87,8 @@ namespace ClaFi::Controls
         void setSelection(std::span<Control* const>);
     protected:
         void toggleItemSelection(Control*, bool keepSelection = false);
-        // The selection, in a Multi view under LiveShuffle or ZoneDrop where the press landed in it.
-        [[nodiscard]] std::vector<Control*> carriedItems(Control& item) override;
+        // Drag selected siblings together when the press starts on a selected item.
+        [[nodiscard]] std::vector<Control*> itemsToDrag(Control& item) override;
         void selectRange(Control* anchor, Control* item, bool keepSelection = false);
         virtual void selectionChanged() {}
         // The answer after the handlers have had it; nullptr answers no, there being nothing

@@ -52,11 +52,11 @@ namespace ClaFi::Controls
                 return;
             }
             Control* source = dropItemAt(&event.control());
-            if (!source || !canMoveItem(*source))
+            if (!source || !canDragItem(*source))
             {
                 return;
             }
-            std::vector<Control*> items = carriedItems(*source);
+            std::vector<Control*> items = itemsToDrag(*source);
             if (items.empty())
             {
                 return;

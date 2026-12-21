@@ -72,14 +72,13 @@ namespace SeeDocs_App::Ui
         const InputStamp stamp;   // the press that clicked the button
     };
 
-    // The rows of a rearrangeable table were carried to another order. The surface has an Event
-    // of its own.
-    export class PageOrderEvent : public ::ClaFi::Event
+    // Reports the first link in each table row, in the new row order.
+    export class TableRowReorderEvent : public ::ClaFi::Event
     {
     public:
-        explicit PageOrderEvent(std::vector<std::wstring> targets);
+        explicit TableRowReorderEvent(std::vector<std::wstring> rowTargets);
     public:
-        const std::vector<std::wstring> targets;   // the rows' first links, as the rows stand
+        const std::vector<std::wstring> rowTargets;   // the rows' first links, as the rows stand
     };
 
     // A fact's Open in editor button was clicked. The surface has an Event of its own.
@@ -161,7 +160,7 @@ namespace SeeDocs_App::Ui
         DECLARE_EVENT(PageLinkEvent, OnPageLink, onPageLink)
         DECLARE_EVENT(PageLinkTypeEvent, OnPageLinkType, onPageLinkType)
         DECLARE_EVENT(PageCommandEvent, OnPageCommand, onPageCommand)
-        DECLARE_EVENT(PageOrderEvent, OnPageOrder, onPageOrder)
+        DECLARE_EVENT(TableRowReorderEvent, OnTableRowReorder, onTableRowReorder)
         DECLARE_EVENT(PageSourceEvent, OnPageSource, onPageSource)
         DECLARE_EVENT(PageAnchorEvent, OnPageAnchor, onPageAnchor)
     public:
@@ -272,8 +271,8 @@ namespace SeeDocs_App::Ui
         // The button's icon, caption and tooltip are written out of the command; its click follows
         // the command's link where it has one, and raises the command otherwise.
         void configureCommandButton(Button& button, const Command& command);
-        // Raises PageOrderEvent with the rows' first links, in the order the rows stand in now.
-        void reportOrder(Grids::Grid&);
+        // Reports the links in the current table row order.
+        void reportTableRowOrder(Grids::Grid& grid);
         // The button opens the fact's source, grayed with a tooltip while no editor is set for it.
         void connectSource(Button&, const Fact&);
         void connectFolder(Button&, const Fact&);   // its click opens the fact's folder

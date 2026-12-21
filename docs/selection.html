@@ -417,7 +417,7 @@
             <div class="info">
                 <strong>Module Import:</strong>
                 <pre style="background: transparent; padding: 0.5rem 0 0 0; margin: 0; font-size: 0.95em; color: inherit; line-height: 1.4;">
-<span class="kw">import</span> <span class="tp">ClaFi.Controls.StackView</span>;       <span class="cm">// StackView, SelectionMode, DragMode</span>
+<span class="kw">import</span> <span class="tp">ClaFi.Controls.StackView</span>;       <span class="cm">// StackView, SelectionMode, ItemDragMode</span>
 <span class="kw">import</span> <span class="tp">ClaFi.Core.Foundation</span>;          <span class="cm">// Control, Input, FocusNavigator</span>
 <span class="kw">import</span> <span class="tp">ClaFi.Core.System.UiTypes</span>;      <span class="cm">// NavigationReach, MouseFocus, ClickTarget, FocusScope</span></pre>
             </div>
@@ -951,11 +951,20 @@ A span with equal endpoints contributes that position.</p>
                 <tr><td>Ctrl with a mouse click, or Ctrl+Space</td><td>Toggles the item.</td></tr>
                 <tr><td>Ctrl with an arrow</td><td>Moves the current item alone, for Ctrl+Space to toggle.</td></tr>
                 <tr><td>A drag from the surface</td><td>Sweeps a rectangle over the items it crosses.</td></tr>
-                <tr><td>A drag from an item</td><td>Under <code>DragMode::EasySelect</code>, starts a rectangle. <code>LiveShuffle</code> moves the carried items among siblings during the drag. <code>ZoneDrop</code> previews a destination until release.</td></tr>
+                <tr><td>A drag from an item</td><td><code>ItemDragMode::SelectByRectangle</code> starts a selection rectangle. <code>ReorderSiblings</code> moves items within the stack. <code>ZoneDrop</code> previews a destination until release.</td></tr>
             </table>
             <p>Ranges and rectangles also apply to items in nested panels.</p>
-            <p>For <code>ZoneDrop</code>, enable <code>ItemsOrder::Rearrangeable</code> and use
-            <code>onCanMoveItem</code> to restrict which items the user can drag. In
+            <p>To let the user reorder rows in a single column, pass
+            <code>Orientation::Vertical</code>, <code>ItemDragMode::ReorderSiblings</code> and
+            <code>DragReordering::Enabled</code> to the view. Use <code>onCanDragItem</code>
+            to keep specific rows in place. Pressing Escape restores the original order.</p>
+            <p>Use <code>onItemReorder</code> to read the moved <code>items</code> and the
+            <code>destinationIndex</code> of the first one in the resulting order. For example,
+            moving B and C to index 2 in A, B, C, D produces A, D, B, C.
+            Code can call <code>moveItemsToIndex(items, destinationIndex)</code> even when
+            drag reordering is disabled.</p>
+            <p>For <code>ZoneDrop</code>, pass <code>DragReordering::Enabled</code> and use
+            <code>onCanDragItem</code> to restrict which items the user can drag. In
             <code>onCanDropItems</code>, inspect the carried <code>items</code>, the target row and its
             <code>DropZone</code>. Set <code>allowed</code> to accept the position. The top 30% offers
             <code>Before</code> and the rest of the row offers <code>Inside</code>. At the end of a
@@ -1108,7 +1117,7 @@ A span with equal endpoints contributes that position.</p>
                 <tr><td><code>ContainerBase::currentItem()</code>, <code>setCurrentItem()</code></td><td>The item a show enters the container at.</td></tr>
                 <tr><td><code>StackBase::OnCanFocusItem</code></td><td><code>CanFocusItemEvent</code> - may this item be current. Carries <code>item</code> and <code>canFocus</code>.</td></tr>
                 <tr><td><code>StackBase::OnCurrentItemChange</code></td><td><code>CurrentItemChangeEvent</code> - the current item moved. Carries <code>previousItem</code>.</td></tr>
-                <tr><td><code>StackView::selectionMode</code>, <code>dragMode</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>; <code>DragMode::EasySelect</code>, <code>LiveShuffle</code> or <code>ZoneDrop</code>.</td></tr>
+                <tr><td><code>StackView::selectionMode</code>, <code>itemDragMode</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>. Choose <code>ItemDragMode::SelectByRectangle</code>, <code>ReorderSiblings</code> or <code>ZoneDrop</code>.</td></tr>
                 <tr><td><code>StackView::selection()</code>, <code>setSelection()</code></td><td>The selected set, and a way to state it.</td></tr>
                 <tr><td><code>StackView::OnSelectionChange</code>, <code>OnCanSelectItem</code></td><td>The set changed; may this item join it.</td></tr>
                 <tr><td><code>FocusNavigator::enterShown(control)</code></td><td>Moves the focus into a control the way a show enters it, and answers the stop.</td></tr>

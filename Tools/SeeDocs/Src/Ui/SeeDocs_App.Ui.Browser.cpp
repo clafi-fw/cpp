@@ -400,9 +400,9 @@ namespace SeeDocs_App::Ui
         browser().answerCommand(target, stamp);
     }
 
-    void SurfacePage::orderRows(const std::span<const std::wstring> targets)
+    void SurfacePage::forwardTableRowOrder(const std::span<const std::wstring> rowTargets)
     {
-        browser().answerOrder(targets);
+        browser().requestProjectReorder(rowTargets);
     }
 
     void SurfacePage::openSource(const SourcePlace& source)
@@ -914,10 +914,10 @@ namespace SeeDocs_App::Ui
         emitEvent<CloseProjectEvent>(shown->open);
     }
 
-    void SurfaceBrowser::answerOrder(const std::span<const std::wstring> targets)
+    void SurfaceBrowser::requestProjectReorder(const std::span<const std::wstring> rowTargets)
     {
         std::vector<OpenProject*> projects{};
-        for (const std::wstring& target : targets)
+        for (const std::wstring& target : rowTargets)
         {
             const std::optional<Url> url = Url::Parse(target);
             if (!url || url->scheme() != k_pageLinkScheme || !url->path().starts_with(L'/'))
@@ -1821,7 +1821,7 @@ namespace SeeDocs_App::Ui
             projects.rows.push_back(std::move(row));
         }
         Section section = projectsTable(k_projectsHeading, std::move(projects));
-        section.table.rearrangeable = true;
+        section.table.allowRowReordering = true;
         return section;
     }
 

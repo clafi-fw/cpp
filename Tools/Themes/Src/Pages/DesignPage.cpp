@@ -212,7 +212,7 @@ namespace Themes_App
     void DesignPage::bind(AppTheme& theme, const OnGetElementRuleBase& ruleBase,
         const OnRulesChanged& onRulesChanged, const OnFollowElementLink& onFollowElementLink)
     {
-        m_moveTimer.stop();
+        m_styleMoveTimer.stop();
         m_theme = &theme;
         m_required = theme.properties.requiredElements;
         m_ruleBase = ruleBase;
@@ -641,27 +641,27 @@ namespace Themes_App
         setsChanged(Text{ L"Delete element ", ColoredText{ InkWell::accentInk(), name } });
     }
 
-    void DesignPage::queryDrop(CanDropItemsEvent& event) const
+    void DesignPage::checkStyleDrop(CanDropItemsEvent& event) const
     {
         const TreeEntry* source = entryAt(event.items.front());
         const TreeEntry* target = entryAt(&event.target);
-        event.allowed = source && target && acceptsDrop(source->name, *target, event.zone);
+        event.allowed = source && target && acceptsStyleDrop(source->name, *target, event.zone);
     }
 
-    void DesignPage::dropElements(const ItemsDropEvent& event)
+    void DesignPage::queueStyleDrop(const ItemsDropEvent& event)
     {
         const TreeEntry* source = entryAt(event.items.front());
         const TreeEntry* target = entryAt(&event.target);
         if (source && target)
         {
             m_styleToMove = source->name;
-            m_targetAnchor = target->anchor;
-            m_dropZone = event.zone;
-            m_moveTimer.post();
+            m_dropTargetAnchor = target->anchor;
+            m_pendingDropZone = event.zone;
+            m_styleMoveTimer.post();
         }
     }
 
-    bool DesignPage::acceptsDrop(const std::wstring_view source, const TreeEntry& target,
+    bool DesignPage::acceptsStyleDrop(const std::wstring_view source, const TreeEntry& target,
         const DropZone zone) const
     {
         if (source == k_rootStyle || !m_theme->styles.find(source))
@@ -702,18 +702,19 @@ namespace Themes_App
     void DesignPage::movePendingStyle()
     {
         const std::wstring name = std::exchange(m_styleToMove, {});
-        const std::wstring anchor = std::exchange(m_targetAnchor, {});
+        const std::wstring anchor = std::exchange(m_dropTargetAnchor, {});
         const auto target = std::ranges::find(m_entries, anchor, &TreeEntry::anchor);
-        if (target == m_entries.end() || !acceptsDrop(name, *target, m_dropZone))
+        if (target == m_entries.end() || !acceptsStyleDrop(name, *target, m_pendingDropZone))
         {
             return;
         }
         ControlStyleList& styles = m_theme->styles.list;
         const auto source = std::ranges::find(styles, name, &ControlStyle::name);
         const auto neighbor = std::ranges::find(styles, target->name, &ControlStyle::name);
-        const bool inside = m_dropZone == DropZone::Inside;
+        const bool inside = m_pendingDropZone == DropZone::Inside;
         const std::wstring baseStyle = inside ? target->name : neighbor->baseStyle;
-        auto position = inside ? styles.end() : neighbor + (m_dropZone == DropZone::After ? 1 : 0);
+        auto position = inside ? styles.end()
+            : neighbor + (m_pendingDropZone == DropZone::After ? 1 : 0);
         if (source->baseStyle == baseStyle)
         {
             const auto first = source < position ? source + 1 : position;
@@ -735,7 +736,7 @@ namespace Themes_App
         else
         {
             const std::wstring_view relation = inside ? L" under "
-                : m_dropZone == DropZone::Before ? L" before " : L" after ";
+                : m_pendingDropZone == DropZone::Before ? L" before " : L" after ";
             stepName << relation << ColoredText{ InkWell::accentInk(), target->name };
         }
         rebuildTree(styleAnchor(name), TakeFocus::Yes);

@@ -415,12 +415,12 @@ namespace SeeDocs_App::Ui
     {
     }
 
-    // PageOrderEvent
+    // TableRowReorderEvent
 
-    PageOrderEvent::PageOrderEvent(std::vector<std::wstring> rowTargets)
+    TableRowReorderEvent::TableRowReorderEvent(std::vector<std::wstring> rowTargets)
         :
         ::ClaFi::Event{},
-        targets{ std::move(rowTargets) }
+        rowTargets{ std::move(rowTargets) }
     {
     }
 
@@ -959,12 +959,12 @@ namespace SeeDocs_App::Ui
         Grids::Grid& grid = body.add<Grids::Grid>(
             Grids::GridLines::Horizontal,
             FocusPolicy::Parent,
-            table.rearrangeable ? ItemsOrder::Rearrangeable : ItemsOrder::Fixed
+            table.allowRowReordering ? DragReordering::Enabled : DragReordering::Disabled
         );
-        if (table.rearrangeable)
+        if (table.allowRowReordering)
         {
-            grid.onItemsMove([this, &grid](ItemsMoveEvent&) {
-                reportOrder(grid);
+            grid.onItemReorder([this, &grid](ItemReorderEvent&) {
+                reportTableRowOrder(grid);
             });
         }
         StackPanel& notes = body.add<StackPanel>(
@@ -1209,7 +1209,7 @@ namespace SeeDocs_App::Ui
             }
             Grids::Row& gridRow = *made;
             // A carried row is told apart by the table row it was built from.
-            if (table.rearrangeable)
+            if (table.allowRowReordering)
                 gridRow.setTag(Tag{ &row });
             if (!m_firstRow)
                 m_firstRow = &gridRow;
@@ -1380,9 +1380,9 @@ namespace SeeDocs_App::Ui
         emitEvent<PageAnchorEvent>(std::wstring{ m_shownAnchor });
     }
 
-    void PageView::reportOrder(Grids::Grid& grid)
+    void PageView::reportTableRowOrder(Grids::Grid& grid)
     {
-        std::vector<std::wstring> targets{};
+        std::vector<std::wstring> rowTargets{};
         for (ControlPtr& control : grid.controls())
         {
             const TableRow* row = control->tag<const TableRow*>();
@@ -1399,9 +1399,9 @@ namespace SeeDocs_App::Ui
                     break;
                 }
             }
-            targets.push_back(std::move(target));
+            rowTargets.push_back(std::move(target));
         }
-        emitEvent<PageOrderEvent>(std::move(targets));
+        emitEvent<TableRowReorderEvent>(std::move(rowTargets));
     }
 
     void PageView::configureCommandButton(Button& button, const Command& command)

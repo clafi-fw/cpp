@@ -105,7 +105,7 @@ namespace SeeDocs_App::Ui
     TreeNode& SidebarEditor::addRoot(const std::wstring_view projectName)
     {
         return m_tree.addNode(
-            ItemsOrder::Rearrangeable,
+            DragReordering::Enabled,
             HeaderText{ rowIcon(RowIcon::Project), Space{ k_rowIconGap }, projectName }
         );
     }
@@ -220,7 +220,7 @@ namespace SeeDocs_App::Ui
                 {
                     TreeNode& node = holder.addNode(
                         std::type_identity<SidebarNodeHeader>{},
-                        ItemsOrder::Rearrangeable,
+                        DragReordering::Enabled,
                         HeaderText{ item.name }
                     );
                     SidebarNodeHeader& header = static_cast<SidebarNodeHeader&>(node.header());
@@ -228,8 +228,8 @@ namespace SeeDocs_App::Ui
                     header.onAcceptEdit([this, path](AcceptEditEvent& event) {
                         acceptName(path, event);
                     });
-                    node.rows().onItemsMove([this, path, &node](ItemsMoveEvent&) {
-                        itemsMoved(path, node.rows());
+                    node.rows().onItemReorder([this, path, &node](ItemReorderEvent&) {
+                        applySidebarRowOrder(path, node.rows());
                     });
                     row.node = &node;
                     buildRows(item.items, node, path);
@@ -437,20 +437,20 @@ namespace SeeDocs_App::Ui
 
     // The rows stand in the order carried, so the items are put in the order the rows name, and
     // the selection follows its item to where it stands now.
-    void SidebarEditor::itemsMoved(const IndexPath& under, StackPanel& rows)
+    void SidebarEditor::applySidebarRowOrder(const IndexPath& parentPath, StackPanel& rows)
     {
-        std::vector<std::size_t> order;   // the items' old indexes, in the rows' order
+        std::vector<std::size_t> originalIndices;   // the items' old indexes, in the rows' order
         for (const ControlPtr& child : rows.controls())
         {
             const Row* row = rowOf(child.get());
-            if (row && row->path.size() == under.size() + 1ull)
-                order.push_back(row->path.back());
+            if (row && row->path.size() == parentPath.size() + 1ull)
+                originalIndices.push_back(row->path.back());
         }
         SidebarItems items = m_items;
-        if (!reorder(items, under, order))
+        if (!reorder(items, parentPath, originalIndices))
             return;
         if (const Row* selected = selectedRow())
-            m_select = afterReorder(selected->path, under, order);
+            m_select = afterReorder(selected->path, parentPath, originalIndices);
         edit(std::move(items), true);
     }
 

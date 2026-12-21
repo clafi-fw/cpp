@@ -91,7 +91,7 @@ namespace SeeDocs_App::Ui
         // Takes the name typed for the item, or refuses it with the reason.
         void acceptName(const IndexPath&, AcceptEditEvent&);
         // The items under one node were carried into another order.
-        void itemsMoved(const IndexPath& under, StackPanel& rows);
+        void applySidebarRowOrder(const IndexPath& parentPath, StackPanel& rows);
         // Says what the sidebar is to be, and shows it read back where the shape changed.
         void edit(SidebarItems, bool rebuild, std::optional<IndexPath> renamedAt = std::nullopt);
         void selectionChanged();
@@ -144,8 +144,8 @@ namespace SeeDocs_App::Ui
         connectKinds();
         m_rebuildTimer.onTick(this, &SidebarEditor::rebuildRows);
         m_tree.onCurrentItemChange(this, &SidebarEditor::selectionChanged);
-        m_root.rows().onItemsMove([this](ItemsMoveEvent&) {
-            itemsMoved({}, m_root.rows());
+        m_root.rows().onItemReorder([this](ItemReorderEvent&) {
+            applySidebarRowOrder({}, m_root.rows());
         });
         rebuildRows();
     }

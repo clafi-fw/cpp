@@ -98,9 +98,10 @@ namespace Themes_App
         void renamePendingStyle();
         void deleteStyle(std::wstring_view name);
         void deletePendingStyle();
-        void queryDrop(CanDropItemsEvent&) const;
-        void dropElements(const ItemsDropEvent&);
-        [[nodiscard]] bool acceptsDrop(std::wstring_view source, const TreeEntry&, DropZone) const;
+        void checkStyleDrop(CanDropItemsEvent& event) const;
+        void queueStyleDrop(const ItemsDropEvent& event);
+        [[nodiscard]] bool acceptsStyleDrop(std::wstring_view source, const TreeEntry& target,
+            DropZone zone) const;
         [[nodiscard]] bool canMoveStyle(std::wstring_view name, std::wstring_view baseStyle) const;
         void movePendingStyle();
         void setsChanged(const Text&);
@@ -122,17 +123,17 @@ namespace Themes_App
         std::wstring m_newName{};
         std::wstring m_styleToDelete{};
         std::wstring m_styleToMove{};
-        std::wstring m_targetAnchor{};
-        DropZone m_dropZone{};
+        std::wstring m_dropTargetAnchor{};
+        DropZone m_pendingDropZone{};
         bool m_rebuildingTree{};
         UiTimer m_nameTimer{};
         UiTimer m_renameTimer{};
         UiTimer m_deleteTimer{};
-        UiTimer m_moveTimer{};
+        UiTimer m_styleMoveTimer{};
 
         ScrollBox& m_treeScroll{ createLeftBar<ScrollBox>(ScrollBars::Vertical, Elements::Section) };
         TreeView& m_tree{ m_treeScroll.createBody<TreeView>(
-            Padding{ 4.0f }, DragMode::ZoneDrop, ItemsOrder::Rearrangeable
+            Padding{ 4.0f }, ItemDragMode::ZoneDrop, DragReordering::Enabled
         ) };
         PageControl& m_pages{ createBody<PageControl>() };
         Panel& m_palettePage{ m_pages.add<Panel>() };
@@ -156,17 +157,17 @@ namespace Themes_App
         :
         Panel{ params, std::forward<Args>(args)... }
     {
-        m_tree.onCanMoveItem([this](CanMoveItemEvent& event) {
+        m_tree.onCanDragItem([this](CanDragItemEvent& event) {
             const TreeEntry* entry = entryAt(&event.item);
-            event.canMove = entry && entry->elementPage && entry->name != k_rootStyle;
+            event.canDrag = entry && entry->elementPage && entry->name != k_rootStyle;
         });
-        m_tree.connectEvent(this, &DesignPage::queryDrop);
-        m_tree.connectEvent(this, &DesignPage::dropElements);
+        m_tree.connectEvent(this, &DesignPage::checkStyleDrop);
+        m_tree.connectEvent(this, &DesignPage::queueStyleDrop);
         buildTree();
         m_nameTimer.onTick(this, &DesignPage::nameAddedStyle);
         m_renameTimer.onTick(this, &DesignPage::renamePendingStyle);
         m_deleteTimer.onTick(this, &DesignPage::deletePendingStyle);
-        m_moveTimer.onTick(this, &DesignPage::movePendingStyle);
+        m_styleMoveTimer.onTick(this, &DesignPage::movePendingStyle);
         setCurrentItem(m_pages);
     }
 

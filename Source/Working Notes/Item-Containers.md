@@ -25,14 +25,14 @@ A SeeDocs page is a SingleSelectionStackView, so the rule that a grid standing i
 scope of its own had only covered the current item. The element page's rules grid held several
 rules for Delete and a drag, and a grid that is no scope cannot pick into its own set: Shift and
 Ctrl picks go through the scope's pick, so only a band would have filled it. Decided with Oj: the
-page holds the set - its body is a StackView under SelectionMode::Multi and DragMode::LiveShuffle, its
+page holds the set - its body is a StackView under SelectionMode::Multi and ItemDragMode::ReorderSiblings, its
 CanSelectItemEvent lets in the style's own rows alone, and the grid is given no SelectionMode. The
 other shape, the one current rule as the whole selection, was offered and not taken.
 
 The framework side is Control::hold, which asks the scope the control stands in and nothing above
 it - a Control virtual, itemHold, so no cast is needed to reach the view through a Control parent.
 The three reads a grid made of its own set go through it: the held look in RowBase::getControlState,
-the row-must-be-held check in RowBase::recordPress, and the set StackView::carriedItems carries,
+the row-must-be-held check in RowBase::recordPress, and the set that StackView::itemsToDrag returns,
 which is the scope's set cut to the stack's own children in their order. Each row asks the scope
 once per paint and once per carry; the walk is the parent chain to the scope.
 

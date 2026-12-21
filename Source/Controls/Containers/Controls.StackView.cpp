@@ -256,19 +256,18 @@ namespace ClaFi::Controls
     {
         StackViewBase::nestedDrag(event);
 
-        if (!isMultiSelect() || (dragMode() == DragMode::ZoneDrop && event.hoveredControlLocked()))
+        if (!isMultiSelect()
+            || (itemDragMode() == ItemDragMode::ZoneDrop && event.hoveredControlLocked()))
             return;
 
-        // A band already under way settled both questions when it began: it is past the
-        // threshold, and it is a band rather than a carry.
+        // Test the threshold and drag mode only when starting the rectangle.
         if (!m_selectionOverlayRect.has_value())
         {
             if (!event.pastThreshold())
                 return;
 
-            // What the press landed on says which drag this is, and it says the same on every
-            // move of the same drag, so the answer needs no keeping. A carry is the base's.
-            if (dragMode() != DragMode::EasySelect && pressedItem(&event.control()))
+            // In the other modes a selection rectangle can start only between items.
+            if (itemDragMode() != ItemDragMode::SelectByRectangle && pressedItem(&event.control()))
                 return;
 
             // Shift or Ctrl can go down after the band has replaced the selection.
@@ -360,21 +359,20 @@ namespace ClaFi::Controls
         return itemAt(control);
     }
 
-    // A drag from an item is a band under EasySelect. A carry takes the set the press
-    // landed in, in the order the items stand, else the one item. The set is the scope's: a view
-    // standing in a scope carries what that scope holds of its items - see Selection-Model
-    std::vector<Control*> StackView::carriedItems(Control& item)
+    // Include the selected siblings in stack order. A selection scope can hold items
+    // from other views, so only consider children of this stack.
+    std::vector<Control*> StackView::itemsToDrag(Control& item)
     {
         const ItemHold pressedHold = item.hold();
         if (pressedHold == ItemHold::NoSet)
-            return StackViewBase::carriedItems(item);
-        if (dragMode() == DragMode::EasySelect)
+            return StackViewBase::itemsToDrag(item);
+        if (itemDragMode() == ItemDragMode::SelectByRectangle)
             return {};
         if (pressedHold == ItemHold::NotHeld)
-            return StackViewBase::carriedItems(item);
+            return StackViewBase::itemsToDrag(item);
         std::vector<Control*> result{};
         for (ControlPtr& control : controls())
-            if (control->hold() == ItemHold::Held && canMoveItem(*control))
+            if (control->hold() == ItemHold::Held && canDragItem(*control))
                 result.push_back(&*control);
         return result;
     }

@@ -22,15 +22,15 @@ namespace ClaFi::Controls
 {
     export class StackViewBase;
 
-    // What a drag that starts on an item does. See Selection-Model
-    export enum class DragMode
+    // What a drag that starts on a stack item does. See Selection-Model#itemdragmode
+    export enum class ItemDragMode
     {
-        EasySelect,
-        LiveShuffle,
+        SelectByRectangle,
+        ReorderSiblings,
         ZoneDrop
     };
 
-    // The position a release offers relative to the target row. See Selection-Model#dragmode
+    // The position a release offers relative to the target row. See Selection-Model#itemdragmode
     export enum class DropZone
     {
         Before,
@@ -40,7 +40,7 @@ namespace ClaFi::Controls
 
     export void paintDropTarget(PaintEvent&, FloatRect row, float scaledStroke);
 
-    // A release over an accepted row zone. See Selection-Model#dragmode
+    // A release over an accepted row zone. See Selection-Model#itemdragmode
     export struct ItemsDropEvent : public Event
     {
         ItemsDropEvent(std::span<Control* const> items, Control& target, DropZone);
@@ -49,7 +49,7 @@ namespace ClaFi::Controls
         DropZone zone;
     };
 
-    // Accepts a destination and supplies its tooltip. See Selection-Model#dragmode
+    // Accepts a destination and supplies its tooltip. See Selection-Model#itemdragmode
     export struct CanDropItemsEvent : public ItemsDropEvent
     {
         using ItemsDropEvent::ItemsDropEvent;
@@ -102,31 +102,32 @@ namespace ClaFi::Controls
         EqualFit   // equal shares that can shrink to fit a narrow wrapping lane
     };
 
-    // Whether the user may carry an item to another place among its siblings. See Item-Containers
-    export enum class ItemsOrder
+    // Whether items can be reordered by dragging. See Item-Containers#dragreordering
+    export enum class DragReordering
     {
-        Fixed,
-        Rearrangeable
+        Disabled,
+        Enabled
     };
 
     export class StackPanelBase;
 
-    // May this item be carried to another place? See Item-Containers
-    export struct CanMoveItemEvent : public Event
+    // Asks whether the user can drag this item. See Item-Containers#candragitemevent
+    export struct CanDragItemEvent : public Event
     {
-        CanMoveItemEvent(StackPanelBase&, const Control&, bool canMove);
-        StackPanelBase& itemsView;   // the stack asking
-        const Control& item;         // the item the answer is about
-        bool canMove;                // the answer, as the stack gave it before any handler
+        CanDragItemEvent(StackPanelBase& stack, const Control& item, bool canDrag);
+        StackPanelBase& stack;
+        const Control& item;
+        bool canDrag;
     };
 
-    // Items standing at another place among their siblings now. See Item-Containers
-    export struct ItemsMoveEvent : public Event
+    // Reports the moved items and their new position. See Item-Containers#itemreorderevent
+    export struct ItemReorderEvent : public Event
     {
-        ItemsMoveEvent(StackPanelBase&, std::span<Control* const> items, std::size_t to);
-        StackPanelBase& itemsView;         // the stack the items belong to
-        std::span<Control* const> items;   // in the order they stand, which they kept
-        std::size_t to;                    // the place the first of them stands at
+        ItemReorderEvent(StackPanelBase& stack, std::span<Control* const> items,
+            std::size_t destinationIndex);
+        StackPanelBase& stack;
+        std::span<Control* const> items;
+        std::size_t destinationIndex; // index of the first moved item in the resulting order
     };
 
     // A container that places its items in lanes. See Item-Containers
@@ -147,21 +148,21 @@ namespace ClaFi::Controls
         DECLARE_WRITABLE_PROPERTY(LaneSize, laneSize, setLaneSize, LaneSize{})
         // How a lane sizes the items in it.
         DECLARE_WRITABLE_PROPERTY(ItemSizing, itemSizing, setItemSizing, ItemSizing::Natural)
-        // Whether the user may carry an item to another place among its siblings.
-        DECLARE_PROPERTY(ItemsOrder, itemsOrder, ItemsOrder::Fixed)
+        // Whether items can be reordered by dragging. See Item-Containers#dragreordering
+        DECLARE_PROPERTY(DragReordering, dragReordering, DragReordering::Disabled)
     public:
-        // Asked before an item is carried.
-        DECLARE_EVENT(CanMoveItemEvent, OnCanMoveItem, onCanMoveItem)
-        // Raised after items were put at another place, by a carry or by moveItems.
-        DECLARE_EVENT(ItemsMoveEvent, OnItemsMove, onItemsMove)
+        // Asked for the pressed item and the siblings that bound a drag.
+        DECLARE_EVENT(CanDragItemEvent, OnCanDragItem, onCanDragItem)
+        // Raised after a drag changes the order or moveItemsToIndex completes.
+        DECLARE_EVENT(ItemReorderEvent, OnItemReorder, onItemReorder)
     public:
         std::wstring_view diagnosticText() const override { return L"Stack"; }
         void setOrientation(Orientation);
         void setLaneSize(LaneSize);
         void setItemSizing(ItemSizing);
         TraversalOrder traversalOrder() const override;
-        // Puts items, given in their order, at `to` and after. See Item-Containers
-        void moveItems(std::span<Control* const> items, std::size_t to);
+        // Moves the items together in order. See Item-Containers#stackpanelbase-moveitemstoindex
+        void moveItemsToIndex(std::span<Control* const> items, std::size_t destinationIndex);
     protected:
         ScaledSize calculateContent(AlignEvent&) override;
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
@@ -174,53 +175,46 @@ namespace ClaFi::Controls
         [[nodiscard]] Control* navigationNeighbor(const Control& child,
             const NavigationStep&) override;
         [[nodiscard]] Control* navigationEntry(const NavigationStep&) override;
-        // The answer after the handlers have had it.
-        [[nodiscard]] bool canMoveItem(Control&);
-        // The answer before any handler sees it: a visible item of a rearrangeable stack.
-        virtual bool defaultCanMoveItem(Control&);
-        // What a drag from this item carries, in their order; nothing says the drag is no carry.
-        [[nodiscard]] virtual std::vector<Control*> carriedItems(Control& item);
-        virtual void itemsMoved(ItemsMoveEvent&) {}
-        void nestedDrag(DragEvent&) override;
-        void nestedPressUp(PressUpEvent&) override;
-        void nestedKeyDown(KeyDownEvent&) override;
-        void nestedControlDeleted(Control*) override;
-        [[nodiscard]] FloatPoint overlayChildOffset(const Control&) const override;
+        // Includes the decision of any onCanDragItem handlers.
+        [[nodiscard]] bool canDragItem(Control& item);
+        // The initial decision before handlers run.
+        virtual bool defaultCanDragItem(Control& item);
+        // Items to drag, in stack order. An empty result prevents the drag.
+        [[nodiscard]] virtual std::vector<Control*> itemsToDrag(Control& item);
+        virtual void itemsReordered(ItemReorderEvent&) {}
+        void nestedDrag(DragEvent& event) override;
+        void nestedPressUp(PressUpEvent& event) override;
+        void nestedKeyDown(KeyDownEvent& event) override;
+        void nestedControlDeleted(Control* control) override;
+        [[nodiscard]] FloatPoint overlayChildOffset(const Control& child) const override;
     private:
-        // A carry under way: what the pointer holds, the run of siblings it may land among, and
-        // the order to put back if it is canceled. See Item-Containers
-        struct Carry
+        struct ReorderDrag
         {
-            std::vector<Control*> items;      // in their order; one block once gathered
-            std::vector<Control*> lifted;     // the items this stack lists as overlays
-            std::vector<Control*> original;   // the run as it stood before the carry
-            Control* anchor;                  // the item the press landed on
-            std::size_t first;                // the run's first child index
-            std::size_t last;                 // the run's last child index
-            float grab;                       // the pointer past the anchor's leading edge
-            float spacing;                    // between two neighbors along the lane
-            FloatPoint pointer;               // where the pointer last was, in form space
-            bool canceled;                   // Escape put the run back; ends with the press
+            std::vector<Control*> items;
+            std::vector<Control*> overlayItems; // only the overlays added by this stack
+            std::vector<Control*> originalOrder;
+            Control* pressedItem;
+            std::size_t firstMovableIndex;
+            std::size_t lastMovableIndex;
+            float grabOffset; // distance from the pressed item's leading edge
+            float spacing;
+            FloatPoint pointerInForm;
+            bool canceled;
         };
     private:
-        void beginCarry(Control& item, DragEvent&);
-        void continueCarry(DragEvent&);
-        // The press ended: the run stands as the carry left it, and ItemsMoveEvent says so.
-        void endCarry();
-        void dropCarry();   // lets the items go, with no event
-        // The block put at `to`, the run's other items keeping their order around it.
-        void placeBlock(std::size_t to);
-        // The children from `from` on put in this order, moving only those standing elsewhere.
-        void placeChildren(std::span<Control* const> order, std::size_t from);
-        // Where the block lands among the run's other items, drawn with this leading edge.
-        [[nodiscard]] std::size_t carryIndex(float drawnLeading) const;
-        // How far along the lane the block is drawn from where it is laid out.
-        [[nodiscard]] float carriedBlockOffset() const;
-        [[nodiscard]] bool isCarried(const Control&) const;
-        [[nodiscard]] std::size_t indexOf(const Control&) const;
-        [[nodiscard]] float leadingOf(const Control& child) const
+        void beginReorderDrag(Control& item, DragEvent& event);
+        void updateReorderDrag(DragEvent& event);
+        void finishReorderDrag();
+        void clearReorderDrag();
+        void moveDraggedItems(std::size_t destinationIndex);
+        void applyChildOrder(std::span<Control* const> order, std::size_t startIndex);
+        [[nodiscard]] std::size_t dropIndexForPosition(float draggedLeadingEdge) const;
+        [[nodiscard]] float draggedItemsOffset() const;
+        [[nodiscard]] bool isDraggedItem(const Control& child) const;
+        [[nodiscard]] std::size_t childIndexOf(const Control& child) const;
+        [[nodiscard]] float itemLeadingEdge(const Control& child) const
             { return mainOf(child.topLeft()); }
-        [[nodiscard]] float extentOf(const Control& child) const
+        [[nodiscard]] float itemExtent(const Control& child) const
             { return mainOf(child.scaledSize()); }
     private:
         // What one lane holds: how many items it places, and the largest of them along the lane.
@@ -345,7 +339,7 @@ namespace ClaFi::Controls
         float m_maxLaneExtent{ k_maxFloat };
         float m_wrapLengthInDesign{};   // the length the lanes were last broken at, in design units
         std::size_t m_navigationIndex{};   // the item the last step landed on
-        std::optional<Carry> m_carry{};
+        std::optional<ReorderDrag> m_reorderDrag{};
     };
 
     // A stack whose caller can add, inspect and clear child controls.
@@ -375,14 +369,14 @@ namespace ClaFi::Controls
         template <typename... Args>
         explicit StackViewBase(const CreateParams&, Args&&...);
     public:
-        // The gesture that begins on an item. See Selection-Model#dragmode
-        DECLARE_PROPERTY(DragMode, dragMode, DragMode::EasySelect)
+        // The gesture that begins on an item. See Selection-Model#itemdragmode
+        DECLARE_PROPERTY(ItemDragMode, itemDragMode, ItemDragMode::SelectByRectangle)
         // Which item the stack raises its preview for.
         DECLARE_WRITABLE_PROPERTY(PreviewMode, previewMode, setPreviewMode, PreviewMode::Focus)
     public:
-        // Asked while pointing at a row and again on release. See Selection-Model#dragmode
+        // Asked while pointing at a row and again on release. See Selection-Model#itemdragmode
         DECLARE_EVENT(CanDropItemsEvent, OnCanDropItems, onCanDropItems)
-        // Raised on release over an accepted zone. See Selection-Model#dragmode
+        // Raised on release over an accepted zone. See Selection-Model#itemdragmode
         DECLARE_EVENT(ItemsDropEvent, OnItemsDrop, onItemsDrop)
         // Raised once the preview has settled on an item.
         DECLARE_EVENT(PreviewEvent, OnPreview, onPreview)
@@ -493,28 +487,6 @@ namespace ClaFi::Controls
     {
     }
 
-    // CanMoveItemEvent
-
-    CanMoveItemEvent::CanMoveItemEvent(StackPanelBase& itemsView, const Control& item,
-        const bool canMove)
-        :
-        itemsView{ itemsView },
-        item{ item },
-        canMove{ canMove }
-    {
-    }
-
-    // ItemsMoveEvent
-
-    ItemsMoveEvent::ItemsMoveEvent(StackPanelBase& itemsView, const std::span<Control* const> items,
-        const std::size_t to)
-        :
-        itemsView{ itemsView },
-        items{ items },
-        to{ to }
-    {
-    }
-
     // StackPanelBase
 
     template<typename ...Args>
@@ -524,7 +496,7 @@ namespace ClaFi::Controls
         INIT_PROPERTY(orientation),
         INIT_PROPERTY(laneSize),
         INIT_PROPERTY(itemSizing),
-        INIT_PROPERTY(itemsOrder)
+        INIT_PROPERTY(dragReordering)
     {
     }
 
@@ -536,11 +508,11 @@ namespace ClaFi::Controls
             FocusPolicy::Own,
             std::forward<Args>(args)...
         },
-        INIT_PROPERTY(dragMode),
+        INIT_PROPERTY(itemDragMode),
         INIT_PROPERTY(previewMode),
         m_previewTimer{ makeOnEvent<TimerEvent>(this, &StackViewBase::onPreviewTimer) }
     {
-        if (dragMode() == DragMode::ZoneDrop)
+        if (itemDragMode() == ItemDragMode::ZoneDrop)
         {
             enableZoneDrop();
         }
@@ -1138,7 +1110,7 @@ namespace ClaFi::Controls
         const ControlSpanC children = controls();
         if (m_navigationIndex < children.size() && children[m_navigationIndex].get() == &child)
             return m_navigationIndex;
-        return indexOf(child);
+        return childIndexOf(child);
     }
 
     std::size_t StackPanelBase::adjacentStop(const std::size_t index, const bool forward) const
@@ -1269,289 +1241,6 @@ namespace ClaFi::Controls
             return nullptr;
         m_navigationIndex = index;
         return children[index].get();
-    }
-
-    void StackPanelBase::moveItems(const std::span<Control* const> items, const std::size_t to)
-    {
-        ControlSpan children = controls();
-        if (items.empty() || to + items.size() > children.size())
-            return;
-        for (const Control* item : items)
-            if (!item || item->parent() != this)
-                return;
-        std::vector<Control*> order{};
-        order.reserve(children.size());
-        for (ControlPtr& child : children)
-            if (std::ranges::find(items, &*child) == items.end())
-                order.push_back(&*child);
-        order.insert(order.begin() + static_cast<std::ptrdiff_t>(to), items.begin(), items.end());
-        placeChildren(order, 0ull);
-        ItemsMoveEvent event{ *this, items, to };
-        itemsMoved(event);
-        emitEvent(event);
-    }
-
-    bool StackPanelBase::canMoveItem(Control& item)
-    {
-        CanMoveItemEvent event{ *this, item, defaultCanMoveItem(item) };
-        emitEvent(event);
-        return event.canMove;
-    }
-
-    bool StackPanelBase::defaultCanMoveItem(Control& item)
-    {
-        return m_itemsOrder == ItemsOrder::Rearrangeable && item.visible();
-    }
-
-    std::vector<Control*> StackPanelBase::carriedItems(Control& item)
-    {
-        return { &item };
-    }
-
-    // The child the press landed in is what a carry takes - and in a stack following the user it
-    // has to be the item the press names, so an item inside a group moves nothing here. A drag
-    // some control inside the child has taken for its own is no carry either.
-    void StackPanelBase::nestedDrag(DragEvent& event)
-    {
-        StackBase::nestedDrag(event);
-        if (m_carry)
-        {
-            if (!m_carry->canceled)
-                continueCarry(event);
-            return;
-        }
-        if (m_itemsOrder != ItemsOrder::Rearrangeable || event.hoveredControlLocked()
-            || !event.pastThreshold())
-            return;
-        Control* child = directChildContaining(&event.control());
-        if (!child || (focusScope() == FocusScope::Yes && itemAt(&event.control()) != child))
-            return;
-        if (canMoveItem(*child))
-            beginCarry(*child, event);
-    }
-
-    void StackPanelBase::nestedPressUp(PressUpEvent& event)
-    {
-        StackBase::nestedPressUp(event);
-        if (!m_carry)
-            return;
-        // A release ending a carry is the gesture's end, not a click on what it lands on.
-        event.handled.preventClick = true;
-        endCarry();
-    }
-
-    void StackPanelBase::nestedKeyDown(KeyDownEvent& event)
-    {
-        if (m_carry && !m_carry->canceled && event.key == Keys::Escape)
-        {
-            // The run goes back as it stood, and the press still down starts nothing more.
-            Carry& carry = *m_carry;
-            placeChildren(carry.original, carry.first);
-            for (Control* lifted : carry.lifted)
-                removeOverlayControl(*lifted);
-            carry.lifted.clear();
-            carry.canceled = true;
-            event.handled = true;
-            invalidate();
-            return;
-        }
-        StackBase::nestedKeyDown(event);
-    }
-
-    void StackPanelBase::nestedControlDeleted(Control* control)
-    {
-        StackBase::nestedControlDeleted(control);
-        if (m_carry && std::ranges::find(m_carry->original, control) != m_carry->original.end())
-            dropCarry();
-    }
-
-    FloatPoint StackPanelBase::overlayChildOffset(const Control& child) const
-    {
-        if (!m_carry || m_carry->canceled || !isCarried(child))
-            return StackBase::overlayChildOffset(child);
-        return lanePoint(carriedBlockOffset(), 0.0f);
-    }
-
-    // One lane only: a stack wrapping its items has no one line to carry them along.
-    void StackPanelBase::beginCarry(Control& item, DragEvent& event)
-    {
-        if (m_orientation != Orientation::Horizontal && m_orientation != Orientation::Vertical)
-            return;
-        std::vector<Control*> items = carriedItems(item);
-        if (items.empty())
-            return;
-        ControlSpan children = controls();
-        // The run of siblings the carry may land among: as far as the movable ones reach on
-        // either side of the pressed item. Items outside it stay where they are.
-        const std::size_t pressed = indexOf(item);
-        std::size_t first = pressed;
-        while (first > 0ull && canMoveItem(*children[first - 1ull]))
-            --first;
-        std::size_t last = pressed;
-        while (last + 1ull < children.size() && canMoveItem(*children[last + 1ull]))
-            ++last;
-        std::erase_if(items, [&](const Control* carried) {
-            const std::size_t index = indexOf(*carried);
-            return !inRange(index, first, last);
-        });
-        if (std::ranges::find(items, &item) == items.end())
-            return;
-        Carry carry{
-            .items = std::move(items),
-            .anchor = &item,
-            .first = first,
-            .last = last,
-            .grab = mainOf(event.currentPos() - item.layoutOriginInForm()),
-            .pointer = event.currentPos()
-        };
-        for (std::size_t i = first; i <= last; ++i)
-            carry.original.push_back(&*children[i]);
-        if (first < last)
-        {
-            const Control& leader = *children[first];
-            const float leaderTrailing = leadingOf(leader) + extentOf(leader);
-            carry.spacing = leadingOf(*children[first + 1ull]) - leaderTrailing;
-        }
-        // Drawn over the siblings it passes, unless some host already draws it so.
-        for (Control* carried : carry.items)
-        {
-            bool lifted = false;
-            for (const Control* host = parent(); host && !lifted; host = host->parent())
-                lifted = host->hasInOverlayControls(*carried);
-            if (!lifted && addOverlayControl(*carried, ClippingMode::Standard))
-                carry.lifted.push_back(carried);
-        }
-        m_carry = std::move(carry);
-        // Gathered into one block around the pressed item, which keeps its place.
-        std::size_t before = 0ull;
-        for (const Control* carried : m_carry->items)
-            if (indexOf(*carried) < pressed)
-                ++before;
-        placeBlock(pressed - before);
-        event.lockHoveredControl();
-        invalidate();
-    }
-
-    void StackPanelBase::continueCarry(DragEvent& event)
-    {
-        Carry& carry = *m_carry;
-        carry.pointer = event.currentPos();
-        event.lockHoveredControl();
-        const float drawnLeading = leadingOf(*carry.items.front()) + carriedBlockOffset();
-        const std::size_t to = carryIndex(drawnLeading);
-        if (to != indexOf(*carry.items.front()))
-            placeBlock(to);
-        invalidate();
-    }
-
-    void StackPanelBase::endCarry()
-    {
-        Carry carry = std::move(*m_carry);
-        m_carry.reset();
-        for (Control* lifted : carry.lifted)
-            removeOverlayControl(*lifted);
-        invalidate();
-        if (carry.canceled)
-            return;
-        ControlSpan children = controls();
-        bool moved = false;
-        for (std::size_t i = 0ull; i != carry.original.size() && !moved; ++i)
-            moved = &*children[carry.first + i] != carry.original[i];
-        if (!moved)
-            return;
-        ItemsMoveEvent event{ *this, carry.items, indexOf(*carry.items.front()) };
-        itemsMoved(event);
-        emitEvent(event);
-    }
-
-    void StackPanelBase::dropCarry()
-    {
-        for (Control* lifted : m_carry->lifted)
-            removeOverlayControl(*lifted);
-        m_carry.reset();
-    }
-
-    void StackPanelBase::placeBlock(const std::size_t to)
-    {
-        const Carry& carry = *m_carry;
-        ControlSpan children = controls();
-        std::vector<Control*> order{};
-        order.reserve(carry.last - carry.first + 1ull);
-        for (std::size_t i = carry.first; i <= carry.last; ++i)
-            if (!isCarried(*children[i]))
-                order.push_back(&*children[i]);
-        order.insert(order.begin() + static_cast<std::ptrdiff_t>(to - carry.first),
-            carry.items.begin(), carry.items.end());
-        placeChildren(order, carry.first);
-    }
-
-    void StackPanelBase::placeChildren(const std::span<Control* const> order,
-        const std::size_t from)
-    {
-        ControlSpan children = controls();
-        for (std::size_t i = 0ull; i != order.size(); ++i)
-            if (&*children[from + i] != order[i])
-                moveControl(*order[i], from + i);
-    }
-
-    // The block takes the slot nearest its leading edge among the slots the run's other items
-    // leave, measured with the block taken out of the lane: it goes before the first item whose
-    // middle, so measured, lies past that edge. Moving either way, the swap comes at the same
-    // place.
-    std::size_t StackPanelBase::carryIndex(const float drawnLeading) const
-    {
-        const Carry& carry = *m_carry;
-        ControlSpanC children = controls();
-        float shift = 0.0f;   // what taking the block out moves the items after it by
-        std::size_t passed = 0ull;
-        for (std::size_t i = carry.first; i <= carry.last; ++i)
-        {
-            const Control& child = *children[i];
-            if (isCarried(child))
-            {
-                shift += i < carry.last
-                    ? leadingOf(*children[i + 1ull]) - leadingOf(child)
-                    : extentOf(child) + carry.spacing;
-                continue;
-            }
-            const float slot = extentOf(child) + carry.spacing;
-            const float middle = leadingOf(child) - shift + slot / 2.0f;
-            if (middle >= drawnLeading)
-                break;
-            ++passed;
-        }
-        return carry.first + passed;
-    }
-
-    // The anchor stays under the pointer where it was pressed, and the block is kept within the
-    // run.
-    float StackPanelBase::carriedBlockOffset() const
-    {
-        const Carry& carry = *m_carry;
-        ControlSpanC children = controls();
-        const Control& block = *carry.items.front();
-        const Control& blockEnd = *carry.items.back();
-        const Control& runEnd = *children[carry.last];
-        const float offset = mainOf(carry.pointer - carry.anchor->layoutOriginInForm())
-            - carry.grab;
-        const float firstOffset = leadingOf(*children[carry.first]) - leadingOf(block);
-        const float lastOffset = leadingOf(runEnd) + extentOf(runEnd)
-            - (leadingOf(blockEnd) + extentOf(blockEnd));
-        return std::clamp(offset, firstOffset, std::max(firstOffset, lastOffset));
-    }
-
-    bool StackPanelBase::isCarried(const Control& child) const
-    {
-        return m_carry && std::ranges::find(m_carry->items, &child) != m_carry->items.end();
-    }
-
-    std::size_t StackPanelBase::indexOf(const Control& child) const
-    {
-        ControlSpanC children = controls();
-        for (std::size_t i = 0ull; i != children.size(); ++i)
-            if (&*children[i] == &child)
-                return i;
-        return children.size();
     }
 
     void StackViewBase::previewItemChanged(PreviewEvent& event)
