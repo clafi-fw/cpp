@@ -168,7 +168,7 @@ namespace ClaFi
     {
         if (!hits.empty())
         {
-            const Color found = context.foundTextRgb();
+            const Color found = context.matchBackgroundRgb();
             for (const TextRange& hit : hits)
             {
                 if (hit.hasText())
@@ -182,7 +182,7 @@ namespace ClaFi
         if (hits.empty())
             return;
 
-        const Color both = context.selectedFoundRgb();
+        const Color both = context.selectedMatchBackgroundRgb();
         for (const TextRange& hit : hits)
         {
             if (!hit.hasText())

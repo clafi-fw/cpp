@@ -620,7 +620,7 @@ searchable text or at the start of that text. <code>currentMatchControl()</code>
 returns the control containing the current match, or null.
 <code>currentMatchRangeIn(control, part)</code> returns an empty range for other texts.</p>
 
-<p>If text changes without a layout request, call <code>invalidateFound()</code> on the
+<p>If text changes without a layout request, call <code>invalidateSearchMatches()</code> on the
 control. It calls <code>invalidateMatches()</code> on the nearest result, which refreshes
 the matches on the next access.</p>
 

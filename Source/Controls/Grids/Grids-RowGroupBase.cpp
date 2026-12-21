@@ -27,11 +27,11 @@ namespace ClaFi::Controls::Grids
         return selected;
     }
 
-    ChildSearch RowGroupBase::childSearch(const Control& child) const
+    ChildSearchPolicy RowGroupBase::childSearchPolicy(const Control& child) const
     {
         if (&child == m_controls[k_body].get())
-            return ChildSearch::Revealed;
-        return RowBase::childSearch(child);
+            return ChildSearchPolicy::RevealOnMatch;
+        return RowBase::childSearchPolicy(child);
     }
 
     void RowGroupBase::preCalcColumn(const FormContext& formContext, Column& column)

@@ -100,8 +100,8 @@ namespace ClaFi
         Color indicatorRgb() const { return m_controlContext.indicatorRgb(); }
         ControlPaintContext& controlContext() { return m_controlContext; }
         const ControlPaintContext& controlContext() const { return m_controlContext; }
-        // The current match where it stands in that text of the holder; empty where it does not.
-        [[nodiscard]] TextRange currentFoundIn(const Control& holder, std::size_t part) const;
+        // Returns an empty range unless the current match is in this part of the control.
+        [[nodiscard]] TextRange currentMatchRangeIn(const Control& holder, std::size_t part) const;
         Color textRgb(InkGrade grade) const { return m_controlContext.textRgb(grade); }
         Color accentRgb(InkGrade grade) const { return m_controlContext.accentRgb(grade); }
         Color spotRgb(InkGrade grade) const { return m_controlContext.spotRgb(grade); }

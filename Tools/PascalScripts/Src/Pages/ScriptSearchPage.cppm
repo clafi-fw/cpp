@@ -47,13 +47,13 @@ namespace PascalScripts_App
         struct FolderMatches
         {
             std::wstring pagePath;
-            std::size_t count{};
+            std::size_t matchCount{};
         };
         struct ScriptFile
         {
             Documents::DocumentsFolder* folder;
             std::filesystem::path path;
-            std::wstring name;
+            std::wstring relativePath;
             std::wstring contents{};
             std::size_t matchCount{};
         };
@@ -62,15 +62,15 @@ namespace PascalScripts_App
         {
             std::size_t fileIndex;
             TextRange range;
-            std::size_t line;   // zero for hits in the file name
-            std::size_t column;
-            std::size_t lineEnd;
+            std::size_t lineNumber;   // Zero for matches in the relative path.
+            std::size_t columnNumber;
+            std::size_t lineEndOffset;
         };
     private:
-        void searchBatch();
+        void searchNextBatch();
         void searchFile(std::size_t fileIndex);
-        void collectMatches(std::size_t fileIndex, std::wstring_view source, bool inName);
-        void showMatchAt(std::size_t current);
+        void collectMatches(std::size_t fileIndex, std::wstring_view source, bool inRelativePath);
+        void showMatchAt(std::size_t matchIndex);
         void buildMatchPage(std::size_t first, std::size_t end);
         void openMatch(std::size_t index, KeyModifiers);
     private:

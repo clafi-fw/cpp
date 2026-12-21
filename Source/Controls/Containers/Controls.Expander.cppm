@@ -46,7 +46,7 @@ namespace ClaFi::Controls
         Expander(const CreateParams& params, std::type_identity<Header>, Args&&...);
         [[nodiscard]] const Control* headedBody() const override { return body(); }
         // The body is read shut or open, and opened to show a match in it.
-        [[nodiscard]] ChildSearch childSearch(const Control&) const override;
+        [[nodiscard]] ChildSearchPolicy childSearchPolicy(const Control&) const override;
         void revealChild(Control&) override;
     private:
         void bodyToggled(ToggleExpandedEvent&);
@@ -111,11 +111,11 @@ namespace ClaFi::Controls
             }, std::forward<Args>(args)...);
     }
 
-    ChildSearch Expander::childSearch(const Control& child) const
+    ChildSearchPolicy Expander::childSearchPolicy(const Control& child) const
     {
         if (isChildBody(child))
-            return ChildSearch::Revealed;
-        return ExpanderBaseClass::childSearch(child);
+            return ChildSearchPolicy::RevealOnMatch;
+        return ExpanderBaseClass::childSearchPolicy(child);
     }
 
     void Expander::revealChild(Control&)

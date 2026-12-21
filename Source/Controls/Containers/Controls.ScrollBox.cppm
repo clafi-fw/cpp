@@ -91,7 +91,7 @@ namespace ClaFi::Controls
 
         void scrollChildIntoView(Control&, FloatRect) override;
         // The bars and the corner are the box's own, not what it shows.
-        [[nodiscard]] ChildSearch childSearch(const Control&) const override;
+        [[nodiscard]] ChildSearchPolicy childSearchPolicy(const Control&) const override;
         // user input
         void nestedMouseWheel(MouseWheelEvent&) override;
         void nestedMouseHWheel(MouseWheelEvent&) override;
@@ -691,11 +691,11 @@ namespace ClaFi::Controls
         scrollIntoView();
     }
 
-    ChildSearch ScrollBox::childSearch(const Control& child) const
+    ChildSearchPolicy ScrollBox::childSearchPolicy(const Control& child) const
     {
         if (&child == &m_verticalScrollBar || &child == &m_bottomBar)
-            return ChildSearch::Skipped;
-        return PanelBase::childSearch(child);
+            return ChildSearchPolicy::Skip;
+        return PanelBase::childSearchPolicy(child);
     }
 
     void ScrollBox::nestedMouseWheel(MouseWheelEvent& event)

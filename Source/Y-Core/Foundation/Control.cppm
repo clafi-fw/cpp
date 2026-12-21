@@ -97,12 +97,12 @@ namespace ClaFi
     export template<typename T>
         concept IsControl = std::derived_from<T, Control>;
 
-    // How a search reads a child of a control.
-    export enum class ChildSearch
+    // When a search visits a child control.
+    export enum class ChildSearchPolicy
     {
-        Searched,   // read while it is shown
-        Revealed,   // read shown or hidden, and opened to show a match in it - an expander's body
-        Skipped     // never read - what the control is made of, such as a scroll box's bars
+        VisibleOnly,     // Search the child only while visible.
+        RevealOnMatch,   // Search even when hidden. Reveal the child to show a match.
+        Skip             // Skip the child and its descendants.
     };
 
     // Takes one text a control shows: which of its texts, the text, and the selection in it.
@@ -856,7 +856,7 @@ namespace ClaFi
         void invalidate() const;
         void invalidateFormAlign();
         void invalidateTooltip();   // its tooltip's words moved: one up about it is asked again
-        void invalidateFound();   // a text it shows moved: the search over it is read again
+        void invalidateSearchMatches();   // Refresh the nearest search result on its next use.
 
         // Whether Tab and the arrows can land on this control. See UI-Types
         [[nodiscard]] virtual NavigationReach navigationReach() const { return NavigationReach::No; }
@@ -1462,15 +1462,15 @@ namespace ClaFi
         DrawTextResult drawTextWithHover(ControlPaintContext&, const FloatRect& textBounds,
             const Text&, TextRange hoveredLink);
         virtual const EditProps* editProps() const { return nullptr; }
-        // The texts the control shows, as a search reads them.
-        virtual void searchTexts(const SearchTextVisitor&);
+        // Visits each text and its selection. See Control-Foundation#control-visitsearchtexts
+        virtual void visitSearchTexts(const SearchTextVisitor&);
         // Shows a match a search made current in one of the control's texts.
         virtual void showSearchMatch(std::size_t part, TextRange);
         // Clears the previous match display when the search moves to another text.
         virtual void hideSearchMatch(std::size_t, TextRange) {}
         // How a search reads that child of the control.
-        [[nodiscard]] virtual ChildSearch childSearch(const Control&) const
-            { return ChildSearch::Searched; }
+        [[nodiscard]] virtual ChildSearchPolicy childSearchPolicy(const Control&) const
+            { return ChildSearchPolicy::VisibleOnly; }
         // Opens a hidden child a search reads, to show a match in it.
         virtual void revealChild(Control&) {}
         // Keeps the search over the control and what it holds; only a container keeps one.

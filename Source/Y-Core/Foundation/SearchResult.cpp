@@ -207,16 +207,16 @@ namespace ClaFi
     // Visit each control before its children. A nested search handles its own subtree.
     void SearchResult::visitSearchableTexts(Control& control, const TextVisitor& visit) const
     {
-        control.searchTexts([&](const std::size_t part, const std::wstring_view text,
+        control.visitSearchTexts([&](const std::size_t part, const std::wstring_view text,
             const TextRange* selection) {
             visit(control, part, text, selection);
         });
         for (ControlPtr& child : control.controls())
         {
-            const ChildSearch search = control.childSearch(*child);
-            if (search == ChildSearch::Skipped)
+            const ChildSearchPolicy search = control.childSearchPolicy(*child);
+            if (search == ChildSearchPolicy::Skip)
                 continue;
-            if (search == ChildSearch::Searched && !child->visible())
+            if (search == ChildSearchPolicy::VisibleOnly && !child->visible())
                 continue;
             const SearchResult* own = child->searchResult();
             if (own && own != this)
@@ -228,7 +228,7 @@ namespace ClaFi
     void SearchResult::collectMatchRanges(const MatchingText& text) const
     {
         m_matchRanges.clear();
-        text.holder->searchTexts([&](const std::size_t part, const std::wstring_view shown,
+        text.holder->visitSearchTexts([&](const std::size_t part, const std::wstring_view shown,
             const TextRange*) {
             if (part == text.part)
                 m_searcher->findMatches(shown, m_matchRanges);

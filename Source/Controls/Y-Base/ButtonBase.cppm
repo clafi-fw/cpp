@@ -62,7 +62,7 @@ namespace ClaFi::Controls
         void paintIconLayer(PaintEvent&);
         void paintOwnText(PaintEvent&) override;
         // The text where it is drawn, which on a button showing its icon alone it is not.
-        void searchTexts(const SearchTextVisitor&) override;
+        void visitSearchTexts(const SearchTextVisitor&) override;
         virtual FloatRect iconRect(const PaintEvent&) const;
         void adjustTextRect(AdjustTextRectEvent&) const override;
         void adjustText(AdjustTextEvent&) const override;

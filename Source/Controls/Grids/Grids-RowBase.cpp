@@ -616,14 +616,14 @@ namespace ClaFi::Controls::Grids
         // A cell is drawn with the current match where it stands in that cell's text.
         std::size_t part = 0;
         traverseCells(event.topLeft(), [&](const RowCell& cell){
-            event.controlContext().currentMatch = event.currentFoundIn(*this, part);
+            event.controlContext().currentMatch = event.currentMatchRangeIn(*this, part);
             ++part;
             paintOneCell(event, cell, isFirstRow);
         });
     }
 
     // A cell holding a control is that control's to answer, and is read with it.
-    void RowBase::searchTexts(const SearchTextVisitor& visit)
+    void RowBase::visitSearchTexts(const SearchTextVisitor& visit)
     {
         std::size_t part = 0;
         Text text;

@@ -363,7 +363,7 @@ namespace ClaFi
         return result;
     }
 
-    TextRange PaintEvent::currentFoundIn(const Control& holder, const std::size_t part) const
+    TextRange PaintEvent::currentMatchRangeIn(const Control& holder, const std::size_t part) const
     {
         return m_searchResult ? m_searchResult->currentMatchRangeIn(holder, part) : TextRange{};
     }

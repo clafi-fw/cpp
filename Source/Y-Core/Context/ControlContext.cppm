@@ -50,10 +50,10 @@ namespace ClaFi
         [[nodiscard]] Hsl selectionInkHsl(Hsl runInk) const;
         // Whether a rule reaching the band writes the ink, so a run under it has to be re-inked.
         [[nodiscard]] bool selectionChangesInk() const;
-        // The band behind text a search has found, resolved when asked for.
-        [[nodiscard]] Color foundTextRgb() const;
-        // The selection band raised over the found one, where a match is selected.
-        [[nodiscard]] Color selectedFoundRgb() const;
+        // Background of a search match. See AppTheme#controlpaintcontext-matchbackgroundrgb
+        [[nodiscard]] Color matchBackgroundRgb() const;
+        // Background where the selection overlaps a search match.
+        [[nodiscard]] Color selectedMatchBackgroundRgb() const;
         // What a color becomes on a control that cannot be used: itself, moved toward the surface
         // it is drawn on. The alpha is the caller's and is put back untouched - Color::blend
         // carries alpha with it and the surface is opaque, so left to itself the blend would drag
@@ -87,7 +87,7 @@ namespace ClaFi
         void applyBandRules(std::initializer_list<ElementIndex>, PaintChannel, Hsl& color,
             const RuleInputLevels&) const;
         // The surface in FoundText's seed hue, where the found band starts.
-        [[nodiscard]] Hsl foundSeedHsl() const;
+        [[nodiscard]] Hsl matchSeedHsl() const;
     private:
         FormContext& m_formContext;
         const BakedColors* m_bakedColors;
@@ -220,24 +220,24 @@ namespace ClaFi
 
     // Seeded with its pigment's hue over the surface it is laid on, the way the Themes app shows
     // it, and raised by the inputs of the control drawing it, as the selection band is.
-    Color ControlPaintContext::foundTextRgb() const
+    Color ControlPaintContext::matchBackgroundRgb() const
     {
-        Hsl result = foundSeedHsl();
+        Hsl result = matchSeedHsl();
         applyBandRules({ m_formContext.indices().foundText }, PaintChannel::Surface, result, ruleInputLevels);
         return disabledRgb(result.toColor());
     }
 
     // The selection is raised over the found band as over any surface text sits on, so the rules
     // of both elements count, and the ones every element shares count once.
-    Color ControlPaintContext::selectedFoundRgb() const
+    Color ControlPaintContext::selectedMatchBackgroundRgb() const
     {
-        Hsl result = foundSeedHsl();
+        Hsl result = matchSeedHsl();
         applyBandRules({ m_formContext.indices().foundText, m_formContext.indices().selectedText }, PaintChannel::Surface,
             result, ruleInputLevels);
         return disabledRgb(result.toColor());
     }
 
-    Hsl ControlPaintContext::foundSeedHsl() const
+    Hsl ControlPaintContext::matchSeedHsl() const
     {
         Hsl result = surfaceHsl;
         if (const OptionalPigment pigment

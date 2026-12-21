@@ -61,7 +61,7 @@ namespace SeeDocs_App
     export using NameHits = std::vector<NameHit>;
 
     // The declaration a footnote section belongs to, by its place among the index's entries.
-    using SectionOwners = std::unordered_map<std::wstring, std::size_t>;
+    using FootnoteOwnerIndices = std::unordered_map<std::wstring, std::size_t>;
 
     // Every name a search can find in a project - its folders, modules, types and their members,
     // functions and constants - in the tree's own order, and what each footnote section belongs to.
@@ -82,17 +82,17 @@ namespace SeeDocs_App
         void addFolders(const ContentsFolders&);
         void addModule(const Surface&, const ContentsFolder&, const ContentsModule&);
         void addType(const Surface&, const ContentsFolder&, const ContentsModule&, const Type&);
-        void add(NamedEntry);
+        void addEntry(NamedEntry);
         void indexFootnoteOwner(const NamedEntry&, std::size_t index);
         void markDuplicateNames();
         // Exact matches for the owner in a two-part query, including their base types.
         [[nodiscard]] std::unordered_set<const Type*> matchingTypesAndBases(
             const ClaFi::Searcher& owner) const;
     private:
-        std::unordered_map<const Type*, TypeList> m_bases;
+        std::unordered_map<const Type*, TypeList> m_baseTypesByType;
         NamedEntries m_entries{};
-        SectionOwners m_ownersByReference{};   // keyed by note and anchor
-        SectionOwners m_ownersByHeading{};
+        FootnoteOwnerIndices m_ownersByReference{};   // keyed by note and anchor
+        FootnoteOwnerIndices m_ownersByHeading{};
     };
 
     // A project searched: what its name is, what is read in it, and the folder searched.

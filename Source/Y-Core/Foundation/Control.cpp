@@ -933,7 +933,7 @@ namespace ClaFi
     // or shown, an edit - each moves what a search over the control finds.
     void Control::invalidateFormAlign()
     {
-        invalidateFound();
+        invalidateSearchMatches();
         getForm()->invalidateAlign();
     }
 
@@ -944,7 +944,7 @@ namespace ClaFi
 
     // The innermost search over the control is the one reading it, as it is the one it is
     // painted with.
-    void Control::invalidateFound()
+    void Control::invalidateSearchMatches()
     {
         for (Control* control = this; control; control = control->m_parent)
         {
@@ -1105,7 +1105,7 @@ namespace ClaFi
         if (this == &host || !parent)
             return false;
         bool revealed = parent->reveal(host);
-        if (!visible() && parent->childSearch(*this) == ChildSearch::Revealed)
+        if (!visible() && parent->childSearchPolicy(*this) == ChildSearchPolicy::RevealOnMatch)
         {
             parent->revealChild(*this);
             revealed = true;
@@ -2045,7 +2045,7 @@ namespace ClaFi
             return;
         Text text;
         const Text& gathered = adjustedText(event.formContext(), text, EventPhase::Paint);
-        event.controlContext().currentMatch = event.currentFoundIn(*this, 0);
+        event.controlContext().currentMatch = event.currentMatchRangeIn(*this, 0);
         DrawTextResult result = drawText(event, txtRect, gathered);
         if (result.drawn)
             m_flags2 |= cfTextDrawn;
@@ -2083,7 +2083,7 @@ namespace ClaFi
 
     // The own text as it is painted, with the selection where the control keeps one and has
     // placed it.
-    void Control::searchTexts(const SearchTextVisitor& visit)
+    void Control::visitSearchTexts(const SearchTextVisitor& visit)
     {
         Text buffer;
         const Text& shown = adjustedText(formContext(), buffer, EventPhase::Paint);

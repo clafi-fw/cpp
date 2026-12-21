@@ -167,7 +167,7 @@ namespace ClaFi::Controls::Grids
         void doPaintColumns(PaintEvent&);
         void paintOwnText(PaintEvent&) override {}
         // A row's texts are its cells', each named by its place in the cell walk.
-        void searchTexts(const SearchTextVisitor&) override;
+        void visitSearchTexts(const SearchTextVisitor&) override;
         // Selects the cell the match stands in and scrolls it into view.
         void showSearchMatch(std::size_t part, TextRange) override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;

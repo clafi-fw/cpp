@@ -253,10 +253,10 @@ namespace ClaFi::Controls
             RichControl::paintOwnText(event);
     }
 
-    void ButtonSurface::searchTexts(const SearchTextVisitor& visit)
+    void ButtonSurface::visitSearchTexts(const SearchTextVisitor& visit)
     {
         if (ButtonSurface::showsCaption())
-            RichControl::searchTexts(visit);
+            RichControl::visitSearchTexts(visit);
     }
 
     FloatRect ButtonSurface::iconRect(const PaintEvent& event) const

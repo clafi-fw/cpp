@@ -53,7 +53,8 @@ namespace PascalScripts_App
         {
         public:
             MatchRow(const CreateParams&, Grids::GridDescriptor&, std::wstring_view lineText,
-                TextRange hit, std::wstring_view fileName, std::size_t lineNumber, std::size_t columnNumber);
+                TextRange matchRangeInLine, std::wstring_view fileName,
+                std::size_t lineNumber, std::size_t columnNumber);
         protected:
             ScaledSize calculateCellContent(const FormContext&, const Grids::ScaledCellMetrics&,
                 const Grids::Column&, float availableWidth) override;
@@ -62,25 +63,25 @@ namespace PascalScripts_App
             ScaledSize measureLine(const FormContext&, const Grids::Column&);
         private:
             Text m_preview{};
-            TextRange m_hit{};
+            TextRange m_previewMatchRange{};
             TextLayout m_layout{};
             std::uint64_t m_layoutGeneration{};
         };
 
         MatchRow::MatchRow(const CreateParams& params, Grids::GridDescriptor& descriptor,
-            const std::wstring_view lineText, const TextRange hit, const std::wstring_view fileName,
-            const std::size_t lineNumber, const std::size_t columnNumber)
+            const std::wstring_view lineText, const TextRange matchRangeInLine,
+            const std::wstring_view fileName, const std::size_t lineNumber, const std::size_t columnNumber)
             :
             Row{ params, descriptor },
-            m_hit{ hit }
+            m_previewMatchRange{ matchRangeInLine }
         {
             if (lineNumber == 0)
             {
                 constexpr std::wstring_view k_fileNamePrefix = L"File name  ";
                 m_preview << ColoredText{ InkGrade::Muted, k_fileNamePrefix };
-                m_hit.start += k_fileNamePrefix.size();
+                m_previewMatchRange.start += k_fileNamePrefix.size();
             }
-            m_preview.appendMarked(lineText, hit,
+            m_preview.appendMarked(lineText, matchRangeInLine,
                 TextLayer{ .fields{ .fontWeight = FontWeight::Bold, .ink = InkWell::spotInk() } });
             m_layout.setText(m_preview);
             m_layout.setWrap(false);
@@ -139,8 +140,8 @@ namespace PascalScripts_App
             float rightFade = lineFadeSpan(overrun, fadeWidth);
             if (overrun > 0.0f)
             {
-                const float start = m_layout.getCaretRect({ m_hit.start, false }).left;
-                const float end = m_layout.getCaretRect({ m_hit.end(), true }).left;
+                const float start = m_layout.getCaretRect({ m_previewMatchRange.start, false }).left;
+                const float end = m_layout.getCaretRect({ m_previewMatchRange.end(), true }).left;
                 const auto [left, right] = std::minmax(start, end);
                 if (right > width - rightFade)
                 {
@@ -201,7 +202,7 @@ namespace PascalScripts_App
                 m_files.push_back({ storage.folder, path, relative });
             }
         }
-        m_searchTimer.onTick(this, &ScriptSearchPage::searchBatch);
+        m_searchTimer.onTick(this, &ScriptSearchPage::searchNextBatch);
         m_searchTimer.post();
     }
 
@@ -231,7 +232,7 @@ namespace PascalScripts_App
         return completedMatchCount() ? std::optional{ m_currentMatchIndex } : std::nullopt;
     }
 
-    void ScriptSearchPage::searchBatch()
+    void ScriptSearchPage::searchNextBatch()
     {
         const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds{ 8 };
         while (m_nextFileIndex < m_files.size())
@@ -252,7 +253,7 @@ namespace PascalScripts_App
     {
         ScriptFile& file = m_files[fileIndex];
         const std::size_t firstMatch = m_matches.size();
-        collectMatches(fileIndex, file.name, true);
+        collectMatches(fileIndex, file.relativePath, true);
         if (std::optional<std::wstring> script = readScriptText(file.path))
         {
             collectMatches(fileIndex, *script, false);
@@ -262,11 +263,11 @@ namespace PascalScripts_App
             }
         }
         file.matchCount = m_matches.size() - firstMatch;
-        m_folderMatches.at(file.folder).count += file.matchCount;
+        m_folderMatches.at(file.folder).matchCount += file.matchCount;
     }
 
     void ScriptSearchPage::collectMatches(const std::size_t fileIndex,
-        const std::wstring_view source, const bool inName)
+        const std::wstring_view source, const bool inRelativePath)
     {
         m_searcher.findMatches(source, m_matchRanges);
         std::wstring_view remaining = source;
@@ -281,20 +282,20 @@ namespace PascalScripts_App
                 lineStart = source.size() - remaining.size();
                 line = takeLine(remaining, LineBreaks::LfOnly);
             }
-            m_matches.push_back({ fileIndex, range, inName ? 0 : lineNumber, range.start - lineStart + 1,
-                lineStart + line.text.size() });
+            m_matches.push_back({ fileIndex, range, inRelativePath ? 0 : lineNumber,
+                range.start - lineStart + 1, lineStart + line.text.size() });
         }
     }
 
-    void ScriptSearchPage::showMatchAt(const std::size_t current)
+    void ScriptSearchPage::showMatchAt(const std::size_t matchIndex)
     {
-        m_currentMatchIndex = current;
+        m_currentMatchIndex = matchIndex;
         if (!m_searchFinished)
         {
             return;
         }
         const std::size_t total = m_matches.size();
-        m_currentMatchIndex = total ? std::min(current, total - 1) : 0;
+        m_currentMatchIndex = total ? std::min(matchIndex, total - 1) : 0;
         const std::size_t first = m_currentMatchIndex / k_matchesPerPage * k_matchesPerPage;
         const std::size_t end = std::min(first + k_matchesPerPage, total);
         const bool focusInResults = m_resultsPanel.containsNested(Input::focusDelegate());
@@ -372,33 +373,37 @@ namespace PascalScripts_App
             if (lastFile != &file)
             {
                 const Documents::DocumentsBrowserBase& browser = Documents::documentsBrowserOf(*this);
-                path = browser.documentPath(*file.folder, file.name);
+                path = browser.documentPath(*file.folder, file.relativePath);
                 if (!lastFile || lastFile->folder != file.folder)
                 {
                     const FolderMatches& group = m_folderMatches.at(file.folder);
-                    folderBranch = &grid.addExpander(matchHeader(file.folder->name(), group.count));
+                    folderBranch = &grid.addExpander(
+                        matchHeader(file.folder->name(), group.matchCount));
                     if (!group.pagePath.empty())
                         identifyHistoryControl(folderBranch->header(), group.pagePath);
                 }
-                fileBranch = &folderBranch->body().addExpander(matchHeader(file.name, file.matchCount));
+                fileBranch = &folderBranch->body().addExpander(
+                    matchHeader(file.relativePath, file.matchCount));
                 if (!path.empty())
                     identifyHistoryControl(fileBranch->header(), path);
                 lastFile = &file;
             }
 
-            const std::wstring_view source = match.line ? file.contents : file.name;
-            const std::size_t lineStart = match.range.start - (match.column - 1);
-            std::wstring_view lineText = source.substr(lineStart, match.lineEnd - lineStart);
-            if (match.line)
+            const std::wstring_view source = match.lineNumber ? file.contents : file.relativePath;
+            const std::size_t lineStart = match.range.start - (match.columnNumber - 1);
+            std::wstring_view lineText = source.substr(lineStart, match.lineEndOffset - lineStart);
+            if (match.lineNumber)
             {
                 trim(lineText);
             }
             const std::size_t previewStart = static_cast<std::size_t>(lineText.data() - source.data());
-            TextRange hit = match.range.overlap({ previewStart, lineText.size() });
-            hit.start = hit.length ? hit.start - previewStart : 0;
-            Grids::Row& row = fileBranch->body().add<MatchRow>(lineText, hit, file.name,
-                match.line, match.column);
-            identifyHistoryControl(row, std::format(L"{}#{}:{}", path, match.line, match.column));
+            TextRange matchRangeInLine = match.range.overlap({ previewStart, lineText.size() });
+            matchRangeInLine.start = matchRangeInLine.length
+                ? matchRangeInLine.start - previewStart : 0;
+            Grids::Row& row = fileBranch->body().add<MatchRow>(lineText, matchRangeInLine,
+                file.relativePath, match.lineNumber, match.columnNumber);
+            identifyHistoryControl(row,
+                std::format(L"{}#{}:{}", path, match.lineNumber, match.columnNumber));
             row.onClick([this, i](ClickEvent& event) {
                 if (!Input::mouse().active())
                     openMatch(i, event.modifiers);
@@ -430,7 +435,7 @@ namespace PascalScripts_App
         const Match& match = m_matches[index];
         const ScriptFile& file = m_files[match.fileIndex];
         Documents::DocumentsBrowserBase& browser = Documents::documentsBrowserOf(*this);
-        const std::wstring path = browser.documentPath(*file.folder, file.name);
+        const std::wstring path = browser.documentPath(*file.folder, file.relativePath);
         std::error_code error;
         if (path.empty() || !std::filesystem::is_regular_file(file.path, error))
         {
@@ -439,7 +444,7 @@ namespace PascalScripts_App
             return;
         }
         showMatchAt(index);
-        const Url url{ path, match.line ? std::format(L"{}:{}", match.range.start, m_query)
+        const Url url{ path, match.lineNumber ? std::format(L"{}:{}", match.range.start, m_query)
             : std::wstring{} };
         browser.openUrl(url, modifiers.alt
             ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentTabDeferred);

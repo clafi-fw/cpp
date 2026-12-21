@@ -822,7 +822,7 @@ namespace ClaFi::Controls
         m_history.breakRun();
         restartCaretBlink();
         // A search started in a handler must use the new selection.
-        invalidateFound();
+        invalidateSearchMatches();
         notifyCaretAndSelection();
         invalidateEditActions();
     }

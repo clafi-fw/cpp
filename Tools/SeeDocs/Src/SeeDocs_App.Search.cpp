@@ -207,8 +207,8 @@ namespace SeeDocs_App
         {
             std::wstring heading;
             TableColumns columns;
-            std::vector<TableGroup> groups;
-            std::vector<std::size_t> counts;
+            std::vector<TableGroup> groupsByProject;
+            std::vector<std::size_t> matchCountsByProject;
         };
 
         [[nodiscard]] TableColumn column(std::wstring name, const bool fills = false)
@@ -228,8 +228,8 @@ namespace SeeDocs_App
             return {
                 .heading = std::move(heading),
                 .columns = std::move(columns),
-                .groups = std::vector<TableGroup>(projectCount),
-                .counts = std::vector<std::size_t>(projectCount, 0)
+                .groupsByProject = std::vector<TableGroup>(projectCount),
+                .matchCountsByProject = std::vector<std::size_t>(projectCount, 0)
             };
         }
 
@@ -341,8 +341,8 @@ namespace SeeDocs_App
         void addSearchResult(SearchResultSection& results, const std::size_t project, TableRow row,
             const SearchLinkResolver& resolveLink)
         {
-            ++results.counts[project];
-            TableRows& rows = results.groups[project].rows;
+            ++results.matchCountsByProject[project];
+            TableRows& rows = results.groupsByProject[project].rows;
             if (rows.size() == k_maxRowsPerProject)
                 return;
             for (Runs& cell : row.cells)
@@ -430,7 +430,7 @@ namespace SeeDocs_App
             }
         }
 
-        [[nodiscard]] std::wstring countWords(const std::size_t kept, const std::size_t total)
+        [[nodiscard]] std::wstring formatResultCount(const std::size_t kept, const std::size_t total)
         {
             const std::wstring elements = std::to_wstring(total)
                 + (total == 1 ? L" element" : L" elements");
@@ -451,24 +451,24 @@ namespace SeeDocs_App
             section.heading = { plain(results.heading) };
             section.table.columns = std::move(results.columns);
             section.table.header = false;
-            for (std::size_t i = 0; i != results.groups.size(); ++i)
+            for (std::size_t i = 0; i != results.groupsByProject.size(); ++i)
             {
-                TableGroup& group = results.groups[i];
+                TableGroup& group = results.groupsByProject[i];
                 if (group.rows.empty())
                     continue;
                 kept += group.rows.size();
-                total += results.counts[i];
+                total += results.matchCountsByProject[i];
                 if (projects.size() > 1)
                     group.label = { plain(std::wstring{ projects[i].name }) };
                 section.table.groups.push_back(std::move(group));
             }
             if (kept == 0)
                 return;
-            section.tooltip = countWords(kept, total);
+            section.tooltip = formatResultCount(kept, total);
             page.sections.push_back(std::move(section));
         }
 
-        [[nodiscard]] Run placeRun(const SearchedProjects& projects)
+        [[nodiscard]] Run searchScopeRun(const SearchedProjects& projects)
         {
             if (projects.size() != 1)
                 return plain(L"the projects open");
@@ -515,21 +515,21 @@ namespace SeeDocs_App
         }
 
         // A hit, how well its owner holds a two-part query's first part, and where it stands.
-        struct Ranked
+        struct RankedNameHit
         {
             NameHit hit;
             NameMatchRank ownerRank{ NameMatchRank::Exact };
-            std::size_t index{ 0 };
+            std::size_t entryIndex{ 0 };
         };
 
         std::vector<TextRange> matchRanges;
-        std::vector<Ranked> ranked;
+        std::vector<RankedNameHit> ranked;
         for (std::size_t i = 0; i != m_entries.size(); ++i)
         {
             const NamedEntry& entry = m_entries[i];
             std::optional<NameMatch> best;
             std::size_t bestNameIndex = 0;
-            const Searcher* matched = &whole;
+            const Searcher* matchingSearcher = &whole;
             NameMatchRank ownerRank = NameMatchRank::Exact;
             const std::size_t nameCount = entry.alternateNames.size() + 1;   // the shown one first
             const auto nameAt = [&entry](const std::size_t nameIndex) -> std::wstring_view {
@@ -579,7 +579,7 @@ namespace SeeDocs_App
                         continue;
                     best = match;
                     bestNameIndex = nameIndex;
-                    matched = &namePart;
+                    matchingSearcher = &namePart;
                     ownerRank = owner->rank;
                 }
             }
@@ -593,26 +593,26 @@ namespace SeeDocs_App
             };
             if (bestNameIndex != 0)
             {
-                matched->findMatches(entry.name, matchRanges);
+                matchingSearcher->findMatches(entry.name, matchRanges);
                 if (matchRanges.empty())
                     hit.range.reset();
                 else
                     hit.range->start = matchRanges.front().start;
             }
-            ranked.push_back({ .hit = hit, .ownerRank = ownerRank, .index = i });
+            ranked.push_back({ .hit = hit, .ownerRank = ownerRank, .entryIndex = i });
         }
 
         // **Best first**: by how the name holds the words, then how its owner holds a two-part
         // query's first part, types before folders and modules before the rest, the shorter name,
         // and the tree's own order.
-        std::ranges::sort(ranked, [](const Ranked& left, const Ranked& right) {
-            const auto key = [](const Ranked& value) {
+        std::ranges::sort(ranked, [](const RankedNameHit& left, const RankedNameHit& right) {
+            const auto key = [](const RankedNameHit& value) {
                 return std::tuple{
                     value.hit.rank,
                     value.ownerRank,
                     value.hit.entry->kind,
                     value.hit.entry->name.size(),
-                    value.index
+                    value.entryIndex
                 };
             };
             return key(left) < key(right);
@@ -620,7 +620,7 @@ namespace SeeDocs_App
 
         NameHits result;
         result.reserve(std::min(limit, ranked.size()));
-        for (const Ranked& value : ranked)
+        for (const RankedNameHit& value : ranked)
         {
             if (result.size() == limit)
                 break;
@@ -632,10 +632,10 @@ namespace SeeDocs_App
     const NamedEntry* SearchIndex::footnoteOwner(const std::wstring_view note,
         const NoteSection& section) const
     {
-        const SectionOwners::const_iterator named = m_ownersByHeading.find(section.heading);
+        const FootnoteOwnerIndices::const_iterator named = m_ownersByHeading.find(section.heading);
         if (named != m_ownersByHeading.end())
             return &m_entries[named->second];
-        const SectionOwners::const_iterator cited = m_ownersByReference.find(
+        const FootnoteOwnerIndices::const_iterator cited = m_ownersByReference.find(
             footnoteReferenceKey(note, section.anchor));
         if (cited != m_ownersByReference.end())
             return &m_entries[cited->second];
@@ -654,7 +654,7 @@ namespace SeeDocs_App
                 std::wstring_view name) {
                 if (!added.insert(folderPath).second)
                     return;
-                add({
+                addEntry({
                     .kind = NameKind::Folder,
                     .kindLabel = L"folder",
                     .name = std::wstring{ name },
@@ -675,7 +675,7 @@ namespace SeeDocs_App
     void SearchIndex::addModule(const Surface& surface, const ContentsFolder& folder,
         const ContentsModule& module)
     {
-        add({
+        addEntry({
             .kind = NameKind::Module,
             .kindLabel = module.header ? k_headerWord : std::wstring_view{ L"module" },
             .name = module.shownName,
@@ -695,7 +695,7 @@ namespace SeeDocs_App
         {
             const FreeFunction& free = group.leading();
             const Function& function = free.function;
-            add({
+            addEntry({
                 .kind = NameKind::Function,
                 .kindLabel = L"function",
                 .name = function.name,
@@ -712,7 +712,7 @@ namespace SeeDocs_App
         }
         for (const Variable* variable : module.constants)
         {
-            add({
+            addEntry({
                 .kind = NameKind::Constant,
                 .kindLabel = variable->field.isConstant ? std::wstring_view{ L"constant" }
                     : std::wstring_view{ L"variable" },
@@ -753,7 +753,7 @@ namespace SeeDocs_App
             };
         };
 
-        add({
+        addEntry({
             .kind = NameKind::Type,
             .kindLabel = type.isControl ? k_controlWord : kindWord(type.kind),
             .name = type.name,
@@ -770,7 +770,7 @@ namespace SeeDocs_App
         for (const Property& property : type.properties)
         {
             if (property.access != Access::Private)
-                add(member(NameKind::Property, L"property", property.name, property.comment));
+                addEntry(member(NameKind::Property, L"property", property.name, property.comment));
         }
         for (const Event& event : type.events)
         {
@@ -778,10 +778,11 @@ namespace SeeDocs_App
                 continue;
             NamedEntry entry = member(NameKind::Event, L"event", event.alias, event.comment);
             entry.alternateNames = { event.type, event.method };
-            add(std::move(entry));
+            addEntry(std::move(entry));
         }
 
-        const TypeList& bases = m_bases.emplace(&type, resolvedBasesOf(surface, type)).first->second;
+        const TypeList& bases = m_baseTypesByType.emplace(&type,
+            resolvedBasesOf(surface, type)).first->second;
         std::unordered_set<std::wstring> inherited;
         for (const Type* base : bases)
         {
@@ -809,19 +810,19 @@ namespace SeeDocs_App
             }
             if (!comment || (allInherited && comment->text.empty()))
                 continue;
-            add(member(NameKind::Method, L"method", std::wstring{ name }, *comment));
+            addEntry(member(NameKind::Method, L"method", std::wstring{ name }, *comment));
         }
 
         for (const Field& field : type.fields)
         {
             if (field.access != Access::Private)
-                add(member(NameKind::Field, L"field", field.name, field.comment));
+                addEntry(member(NameKind::Field, L"field", field.name, field.comment));
         }
         for (const EnumMember& enumMember : type.members)
-            add(member(NameKind::Member, L"member", enumMember.name, enumMember.comment));
+            addEntry(member(NameKind::Member, L"member", enumMember.name, enumMember.comment));
     }
 
-    void SearchIndex::add(NamedEntry entry)
+    void SearchIndex::addEntry(NamedEntry entry)
     {
         indexFootnoteOwner(entry, m_entries.size());
         m_entries.push_back(std::move(entry));
@@ -906,7 +907,7 @@ namespace SeeDocs_App
             if (!match || match->rank != NameMatchRank::Exact)
                 continue;
             result.insert(entry.type);
-            const TypeList& bases = m_bases.at(entry.type);
+            const TypeList& bases = m_baseTypesByType.at(entry.type);
             result.insert(bases.begin(), bases.end());
         }
         return result;
@@ -950,7 +951,7 @@ namespace SeeDocs_App
             appendResultSection(page, section, projects);
         appendResultSection(page, hints, projects);
         appendResultSection(page, footnotes, projects);
-        Run place = placeRun(projects);
+        Run place = searchScopeRun(projects);
         if (page.sections.empty())
             page.lead = { plain(L"Nothing was found in "), std::move(place) };
         else

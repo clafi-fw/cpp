@@ -161,7 +161,7 @@ namespace ClaFi::Controls
         m_controls.emplace_back(std::make_unique<ControlClass>(CreateParams{ *this }, std::forward<Args>(args)...));
         ControlClass& result = static_cast<ControlClass&>(*m_controls.back());
         controlAdded(result);
-        result.invalidateFound();
+        result.invalidateSearchMatches();
         return result;
     }
 
