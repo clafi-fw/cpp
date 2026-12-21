@@ -159,10 +159,10 @@ namespace SeeDocs_App
     {
     }
 
-    const Note* Notes::note(const std::wstring_view stem)
+    const Note* Notes::findNote(const std::wstring_view stem)
     {
-        auto [entry, inserted] = m_read.try_emplace(std::wstring{ stem });
-        ReadNote& slot = entry->second;
+        auto [entry, inserted] = m_notesByStem.try_emplace(std::wstring{ stem });
+        CachedNote& slot = entry->second;
         if (!inserted)
             return slot.note ? &*slot.note : nullptr;
         const std::filesystem::path file =
@@ -171,24 +171,25 @@ namespace SeeDocs_App
             Documents::TextFileFallback::None, slot.error);
         if (!text)
             return nullptr;
-        slot.note = read(stem, *text);
+        slot.note = parseNote(stem, *text);
         return &*slot.note;
     }
 
-    const NoteSection* Notes::section(const std::wstring_view stem, const std::wstring_view anchor)
+    const NoteSection* Notes::findSection(const std::wstring_view stem,
+        const std::wstring_view anchor)
     {
         std::error_code error;
-        return section(stem, anchor, error);
+        return findSection(stem, anchor, error);
     }
 
-    const NoteSection* Notes::section(const std::wstring_view stem, const std::wstring_view anchor,
-        std::error_code& error)
+    const NoteSection* Notes::findSection(const std::wstring_view stem,
+        const std::wstring_view anchor, std::error_code& error)
     {
         error.clear();
-        const Note* found = note(stem);
+        const Note* found = findNote(stem);
         if (!found)
         {
-            error = m_read.at(std::wstring{ stem }).error;
+            error = m_notesByStem.at(std::wstring{ stem }).error;
             return nullptr;
         }
         for (const NoteSection& section : found->sections)
@@ -199,21 +200,21 @@ namespace SeeDocs_App
         return nullptr;
     }
 
-    bool Notes::exists(const std::wstring_view stem)
+    bool Notes::hasReadableNote(const std::wstring_view stem)
     {
-        return note(stem) != nullptr;
+        return findNote(stem) != nullptr;
     }
 
-    bool Notes::reaches(const std::wstring_view stem, const std::wstring_view anchor)
+    bool Notes::hasSection(const std::wstring_view stem, const std::wstring_view anchor)
     {
-        return section(stem, anchor) != nullptr;
+        return findSection(stem, anchor) != nullptr;
     }
 
     const Stems& Notes::stems()
     {
-        if (m_stems)
-            return *m_stems;
-        m_stems.emplace();
+        if (m_cachedStems)
+            return *m_cachedStems;
+        m_cachedStems.emplace();
         std::error_code error;
         for (const std::filesystem::directory_entry& entry :
             std::filesystem::directory_iterator{ m_folder, error })
@@ -222,18 +223,18 @@ namespace SeeDocs_App
                 continue;
             const std::wstring stem = entry.path().stem().wstring();
             if (stem != k_readMeStem)
-                m_stems->push_back(stem);
+                m_cachedStems->push_back(stem);
         }
-        std::ranges::sort(*m_stems);
-        return *m_stems;
+        std::ranges::sort(*m_cachedStems);
+        return *m_cachedStems;
     }
 
-    NoteHits Notes::sectionsNamed(const std::wstring_view anchor)
+    NoteHits Notes::findSectionsByAnchor(const std::wstring_view anchor)
     {
         NoteHits result;
         for (const std::wstring& stem : stems())
         {
-            const Note* found = note(stem);
+            const Note* found = findNote(stem);
             if (!found)
                 continue;
             for (const NoteSection& section : found->sections)
@@ -245,22 +246,22 @@ namespace SeeDocs_App
         return result;
     }
 
-    void Notes::forget(const std::wstring_view stem)
+    void Notes::invalidateNote(const std::wstring_view stem)
     {
-        m_read.erase(std::wstring{ stem });
-        m_stems.reset();
+        m_notesByStem.erase(std::wstring{ stem });
+        m_cachedStems.reset();
     }
 
-    void Notes::forgetAll()
+    void Notes::clearCache()
     {
-        m_read.clear();
-        m_stems.reset();
+        m_notesByStem.clear();
+        m_cachedStems.reset();
     }
 
     // Every heading under the title opens a section; a section's lines run to the next heading
     // that is not nested under it, so a ## section carries its ### subsections, heading lines
     // included. The title opens none, as it would carry the whole note.
-    Note Notes::read(const std::wstring_view stem, const std::wstring& text)
+    Note Notes::parseNote(const std::wstring_view stem, const std::wstring& text)
     {
         Note note{ .stem = std::wstring{ stem } };
         const Lines lines = splitLines(text);

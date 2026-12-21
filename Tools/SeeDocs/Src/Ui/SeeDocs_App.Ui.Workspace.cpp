@@ -361,7 +361,7 @@ namespace SeeDocs_App::Ui
         open.unwritten.withdraw();
         readStyles(open.project, open.styles);
         open.surface = scan(open.project);
-        open.notes.forgetAll();
+        open.notes.clearCache();
         m_browser.rebindProject(open);
     }
 

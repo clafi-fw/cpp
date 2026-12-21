@@ -575,7 +575,8 @@ namespace SeeDocs_App::Ui
         draft.reference = reference;
         draft.notePath = open.notes.folder() / (reference.note + std::wstring{ k_noteExtension });
         std::error_code error;
-        const NoteSection* section = open.notes.section(reference.note, reference.anchor, error);
+        const NoteSection* section =
+            open.notes.findSection(reference.note, reference.anchor, error);
         if (!section)
         {
             draft.openError = error ? operationError(L"Could not read the footnote.", error)

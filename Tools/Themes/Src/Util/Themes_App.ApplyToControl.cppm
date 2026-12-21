@@ -35,11 +35,11 @@ namespace Themes_App
         // Takes the rule by its place, the channels it may write, what to call and the edit's name.
         void bind(ColorRules&, std::size_t index, PaintChannels outputs, OnRuleChanged,
             Text stepName);
-        [[nodiscard]] PaintChannel output() const;
-        [[nodiscard]] bool canWrite(PaintChannel) const;
-        [[nodiscard]] bool reads(RuleClause, RuleInput) const;
-        [[nodiscard]] bool readsAny(RuleClause) const;
-        void setOutput(PaintChannel);
+        [[nodiscard]] PaintChannel outputChannel() const;
+        [[nodiscard]] bool allowsOutputChannel(PaintChannel) const;
+        [[nodiscard]] bool hasInput(RuleClause, RuleInput) const;
+        [[nodiscard]] bool hasAnyInput(RuleClause) const;
+        void setOutputChannel(PaintChannel);
         void toggleInput(RuleClause, RuleInput);
     protected:
         [[nodiscard]] bool openDropdownOnPrimaryClick() const override { return true; }
@@ -48,11 +48,11 @@ namespace Themes_App
     private:
         [[nodiscard]] const ColorRule& rule() const;
         [[nodiscard]] ColorRule& rule();
-        void changed();
+        void notifyRuleChange();
     private:
         ColorRules* m_rules{}; // null until bound
-        std::size_t m_index{};
-        PaintChannels m_outputs{}; // the channels the rule may write
+        std::size_t m_ruleIndex{};
+        PaintChannels m_allowedOutputChannels{};   // empty allows every channel
         OnRuleChanged m_onChanged{};
         Text m_stepName{};
     };

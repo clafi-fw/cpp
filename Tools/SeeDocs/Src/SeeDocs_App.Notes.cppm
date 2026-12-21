@@ -93,7 +93,7 @@ namespace SeeDocs_App
         std::size_t count, const std::function<std::wstring_view(std::size_t)>& lineAt,
         std::optional<std::wstring_view> anchor = std::nullopt, std::size_t endLevel = 0);
 
-    // The folder of notes. A note is read once, on the first ask for it.
+    // Read each note on first use and cache the result, including read errors.
     export class Notes
     {
     public:
@@ -102,32 +102,33 @@ namespace SeeDocs_App
         Notes& operator=(const Notes&) = delete;
     public:
         [[nodiscard]] const std::filesystem::path& folder() const { return m_folder; }
-        // The note of that stem, or null where the folder holds no such file.
-        [[nodiscard]] const Note* note(std::wstring_view stem);
-        // The section a reference reaches, or null where the note or the anchor is missing.
-        [[nodiscard]] const NoteSection* section(std::wstring_view stem, std::wstring_view anchor);
-        [[nodiscard]] const NoteSection* section(std::wstring_view stem, std::wstring_view anchor,
-            std::error_code&);
-        [[nodiscard]] bool exists(std::wstring_view stem);
-        [[nodiscard]] bool reaches(std::wstring_view stem, std::wstring_view anchor);
+        // Return the note for this file stem, or null if the file cannot be read.
+        [[nodiscard]] const Note* findNote(std::wstring_view stem);
+        // Return the section with this anchor, or null if the note or section is missing.
+        [[nodiscard]] const NoteSection* findSection(std::wstring_view stem,
+            std::wstring_view anchor);
+        [[nodiscard]] const NoteSection* findSection(std::wstring_view stem,
+            std::wstring_view anchor, std::error_code&);
+        [[nodiscard]] bool hasReadableNote(std::wstring_view stem);
+        [[nodiscard]] bool hasSection(std::wstring_view stem, std::wstring_view anchor);
         // The stems of every note in the folder, in name order.
         [[nodiscard]] const Stems& stems();
-        // Every section of every note whose anchor is the one named, in the folder's order.
-        [[nodiscard]] NoteHits sectionsNamed(std::wstring_view anchor);
-        // Lets go of what was read of the note, so the next ask reads the file again. What was
-        // handed out of it before goes with it.
-        void forget(std::wstring_view stem);
-        void forgetAll();   // every note, the same way
+        // Find all sections with this anchor, in file name order.
+        [[nodiscard]] NoteHits findSectionsByAnchor(std::wstring_view anchor);
+        // Discard the cached note and stem list. Pointers into the note become invalid.
+        void invalidateNote(std::wstring_view stem);
+        // Discard all cached notes, read errors and the stem list.
+        void clearCache();
     private:
-        [[nodiscard]] static Note read(std::wstring_view stem, const std::wstring& text);
+        [[nodiscard]] static Note parseNote(std::wstring_view stem, const std::wstring& text);
     private:
         std::filesystem::path m_folder;
-        struct ReadNote
+        struct CachedNote
         {
             std::optional<Note> note;
             std::error_code error;
         };
-        std::map<std::wstring, ReadNote> m_read;
-        std::optional<Stems> m_stems;
+        std::map<std::wstring, CachedNote> m_notesByStem;
+        std::optional<Stems> m_cachedStems;
     };
 }

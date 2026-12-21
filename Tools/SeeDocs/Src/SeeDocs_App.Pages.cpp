@@ -508,7 +508,7 @@ namespace SeeDocs_App
         {
             std::map<std::wstring_view, std::size_t> counts;
             const auto cite = [&counts, &notes](const Comment& comment) {
-                if (comment.reference && notes.exists(comment.reference->note))
+                if (comment.reference && notes.hasReadableNote(comment.reference->note))
                     ++counts[comment.reference->note];
             };
             surface.forEachComment(cite, folder);
@@ -571,13 +571,13 @@ namespace SeeDocs_App
                     ? slug(name)
                     : reference.anchor;
                 return {
-                    .note = notes.note(reference.note),
-                    .section = notes.section(reference.note, anchor)
+                    .note = notes.findNote(reference.note),
+                    .section = notes.findSection(reference.note, anchor)
                 };
             }
             if (heading.empty())
                 return {};
-            const NoteHits hits = notes.sectionsNamed(slug(heading));
+            const NoteHits hits = notes.findSectionsByAnchor(slug(heading));
             const NoteHit* hit = namedHit(surface, notes, hits, heading, folder);
             if (!hit)
                 return {};

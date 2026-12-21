@@ -188,12 +188,12 @@ namespace SeeDocs_App
             const std::optional<Reference> reference = cutReference(words, name);
             if (!reference)
                 return;
-            if (!m_notes.exists(reference->note))
+            if (!m_notes.hasReadableNote(reference->note))
             {
                 m_report.add(Level::Error, place,
                     L"reference to a note that does not exist: " + reference->note);
             }
-            else if (!m_notes.reaches(reference->note, reference->anchor))
+            else if (!m_notes.hasSection(reference->note, reference->anchor))
             {
                 m_report.add(Level::Error, place, reference->note
                     + L" has no section the reference can reach: #" + reference->anchor);

@@ -1719,7 +1719,7 @@ namespace SeeDocs_App
     Refusal writeFootnote(Notes& notes, const Reference& reference, const std::wstring_view flowed)
     {
         std::error_code error;
-        const NoteSection* shown = notes.section(reference.note, reference.anchor, error);
+        const NoteSection* shown = notes.findSection(reference.note, reference.anchor, error);
         if (!shown)
             return error ? operationError(L"Could not read the footnote.", error)
                 : L"The note no longer holds this section.";
@@ -1740,7 +1740,7 @@ namespace SeeDocs_App
         trimBlankLines(onDisk);
         if (!range || onDisk != shownLines)
         {
-            notes.forget(reference.note);
+            notes.invalidateNote(reference.note);
             return L"The note has changed since it was read. It is read again now - open the "
                 L"footnote again to edit what it holds.";
         }
@@ -1772,7 +1772,7 @@ namespace SeeDocs_App
             lines.begin(), lines.end());
         if (const std::error_code writeError = writeLines(path, *file))
             return operationError(L"Could not write the footnote.", writeError);
-        notes.forget(reference.note);
+        notes.invalidateNote(reference.note);
         return {};
     }
 
@@ -1788,7 +1788,7 @@ namespace SeeDocs_App
         }
         const std::wstring heading = footnoteHeading(owner, bareName(site.name));
         const std::wstring anchor = slug(heading);
-        if (notes.reaches(note, anchor))
+        if (notes.hasSection(note, anchor))
         {
             refusal = L"The note already holds a section reached as #" + anchor + L".";
             return std::nullopt;
@@ -1851,7 +1851,7 @@ namespace SeeDocs_App
             lines.end());
         if (const std::error_code writeError = writeLines(path, *file))
             return operationError(L"Could not write the footnote.", writeError);
-        notes.forget(placed.reference.note);
+        notes.invalidateNote(placed.reference.note);
         return {};
     }
 }

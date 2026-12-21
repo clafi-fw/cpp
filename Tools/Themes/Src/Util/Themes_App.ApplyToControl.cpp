@@ -31,7 +31,7 @@ namespace Themes_App
         ApplyToPopup(const CreateParams&, ApplyToControl&);
     public:
         [[nodiscard]] const ApplyToControl& owner() const { return m_owner; }
-        void setOutput(PaintChannel);
+        void setOutputChannel(PaintChannel);
         void toggleInput(RuleClause, RuleInput);
     private:
         StackPanel& addColumn(std::wstring_view header);
@@ -69,39 +69,40 @@ namespace Themes_App
         const PaintChannels outputs, OnRuleChanged onChanged, Text stepName)
     {
         m_rules = &rules;
-        m_index = index;
-        m_outputs = outputs;
+        m_ruleIndex = index;
+        m_allowedOutputChannels = outputs;
         m_onChanged = std::move(onChanged);
         m_stepName = std::move(stepName);
         invalidate();
     }
 
-    PaintChannel ApplyToControl::output() const
+    PaintChannel ApplyToControl::outputChannel() const
     {
         return rule().output;
     }
 
-    bool ApplyToControl::canWrite(const PaintChannel channel) const
+    bool ApplyToControl::allowsOutputChannel(const PaintChannel channel) const
     {
-        return m_outputs.empty() or std::ranges::find(m_outputs, channel) != m_outputs.end();
+        return m_allowedOutputChannels.empty()
+            or std::ranges::find(m_allowedOutputChannels, channel) != m_allowedOutputChannels.end();
     }
 
-    bool ApplyToControl::reads(const RuleClause clause, const RuleInput input) const
+    bool ApplyToControl::hasInput(const RuleClause clause, const RuleInput input) const
     {
         return (rule().*clause).has(input);
     }
 
-    bool ApplyToControl::readsAny(const RuleClause clause) const
+    bool ApplyToControl::hasAnyInput(const RuleClause clause) const
     {
         return !(rule().*clause).empty();
     }
 
-    void ApplyToControl::setOutput(const PaintChannel value)
+    void ApplyToControl::setOutputChannel(const PaintChannel value)
     {
         if (rule().output == value)
             return;
         rule().output = value;
-        changed();
+        notifyRuleChange();
     }
 
     void ApplyToControl::toggleInput(const RuleClause clause, const RuleInput input)
@@ -111,7 +112,7 @@ namespace Themes_App
             inputs.remove(input);
         else
             inputs.add(input);
-        changed();
+        notifyRuleChange();
     }
 
     void ApplyToControl::showDropdown(Control&)
@@ -131,16 +132,16 @@ namespace Themes_App
 
     const ColorRule& ApplyToControl::rule() const
     {
-        return (*m_rules)[m_index];
+        return (*m_rules)[m_ruleIndex];
     }
 
     ColorRule& ApplyToControl::rule()
     {
-        return (*m_rules)[m_index];
+        return (*m_rules)[m_ruleIndex];
     }
 
     // The face's text changes length, so the row is laid out again.
-    void ApplyToControl::changed()
+    void ApplyToControl::notifyRuleChange()
     {
         invalidateFormAlign();
         if (m_onChanged)
@@ -168,9 +169,9 @@ namespace Themes_App
         addInputColumn(L"And", &ColorRule::andInputs);
     }
 
-    void ApplyToPopup::setOutput(const PaintChannel value)
+    void ApplyToPopup::setOutputChannel(const PaintChannel value)
     {
-        m_owner.setOutput(value);
+        m_owner.setOutputChannel(value);
         refreshChoiceStates();
     }
 
@@ -221,13 +222,13 @@ namespace Themes_App
         m_channel{ channel }
     {
         ButtonBase::bindChoice([this]() {
-            return m_popup.owner().output() == m_channel;
+            return m_popup.owner().outputChannel() == m_channel;
         }, [this]() {
-            m_popup.setOutput(m_channel);
+            m_popup.setOutputChannel(m_channel);
         }, {
             .propagation = StatePropagation::Stop,
             .enabled = [this]() {
-                return m_popup.owner().canWrite(m_channel);
+                return m_popup.owner().allowsOutputChannel(m_channel);
             }
         });
     }
@@ -245,14 +246,14 @@ namespace Themes_App
         m_input{ input }
     {
         bindChoice([this]() {
-            return m_popup.owner().reads(m_clause, m_input);
+            return m_popup.owner().hasInput(m_clause, m_input);
         }, [this]() {
             m_popup.toggleInput(m_clause, m_input);
         }, {
             .propagation = StatePropagation::Stop,
             .enabled = [this]() {
                 return m_clause != &ColorRule::andInputs
-                    or m_popup.owner().readsAny(&ColorRule::inputs);
+                    or m_popup.owner().hasAnyInput(&ColorRule::inputs);
             }
         });
     }

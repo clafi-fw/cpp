@@ -59,7 +59,7 @@ namespace ClaFi::Documents
         static constexpr Shortcut k_newFolderShortcut{ L'N', { .shift = true, .ctrl = true } };
     protected:
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
-        [[nodiscard]] bool draggingItems() const { return !m_drag.files.empty(); }
+        [[nodiscard]] bool draggingItems() const { return !m_fileDragEvent.files.empty(); }
         void nestedDrag(DragEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         void nestedPressUp(PressUpEvent&) override;
@@ -85,7 +85,7 @@ namespace ClaFi::Documents
         };
     private:
         [[nodiscard]] std::wstring tilePagePath(std::wstring_view fileName) const;
-        [[nodiscard]] const DocumentTile* availableTile() const;
+        [[nodiscard]] const DocumentTile* currentTileIfAvailable() const;
         [[nodiscard]] DocumentsFolder* selectedStorage() const;
         [[nodiscard]] DocumentsFolder* folderToExplore() const;
         void showViewMenu();
@@ -94,16 +94,16 @@ namespace ClaFi::Documents
         void showProperties();
         [[nodiscard]] bool canDeleteSelectedFiles() const;
         // Asks for the tile under `fileName` to be renamed once the pass that lays it out has run.
-        void renameAfterAlign(std::wstring_view fileName);
-        void renamePendingTile();
+        void scheduleRenameAfterLayout(std::wstring_view fileName);
+        void openPendingRenameEditor();
         // Puts the name an editor was left with on the document's file, and says where the tiles
         // are to come back to once the folder reports.
         void acceptTileEdit(DocumentTile&, AcceptEditEvent&);
         // The commands a tile offers, raised on the tile they are about.
         void showTileMenu(DocumentTile&, ContextPopupEvent&);
         void resetDrag();
-        void handOffDrag();
-        void finishDrop();
+        void beginSystemFileDrag();
+        void completeLocalDrop();
         [[nodiscard]] bool canMoveSelection() const;
         [[nodiscard]] FilePaths selectedPaths(const DocumentTile* pressed = nullptr) const;
         void transferFiles(const FilePaths&, DocumentTransfer);
@@ -120,7 +120,7 @@ namespace ClaFi::Documents
         void deleteSelectedFiles(Control& initiator);
         // The file to stand on once the selection has gone: the first one left standing after it,
         // and the last one before it where the selection runs to the end of the list.
-        [[nodiscard]] std::wstring fileNameAfterDeleting();
+        [[nodiscard]] std::wstring fileNameToSelectAfterDeletion();
         // A selection with folders or edited documents requires one confirmation.
         [[nodiscard]] bool confirmDeleting(Control& initiator);
     private:
@@ -130,19 +130,19 @@ namespace ClaFi::Documents
         // them - which every command here runs after.
         IDocumentTiles* m_tiles{ nullptr };
         // Removing tiles during teardown can change the selection after the toolbar is gone.
-        ScopedEventConnection m_selectionChanged{};
-        ScopedEventConnection m_currentItemChanged{};
+        ScopedEventConnection m_selectionChangeConnection{};
+        ScopedEventConnection m_currentItemChangeConnection{};
         // The document a rename is waiting on, named by its file rather than held as a tile: the
         // tiles may be rebuilt between the request and the tick that answers it.
-        std::wstring m_fileNameToRename{};
+        std::wstring m_pendingRenameFileName{};
         UiTimer m_renameTimer{};
-        ScopedEventConnection m_dragSourceGone{};
-        FileDragEvent m_drag{};
+        ScopedEventConnection m_dragSourceDestroyConnection{};
+        FileDragEvent m_fileDragEvent{};
         std::wstring m_dragSourceName{};
         std::filesystem::path m_dropFolder{};
         bool m_dragCancelled{};
         InputStamp m_dragStamp{};
-        UiTimer m_handoffTimer{};
+        UiTimer m_systemDragTimer{};
         UiTimer m_dropTimer{};
 
         ToolbarMenuButton& m_newButton{ toolBar().add<ToolbarMenuButton>(
@@ -279,9 +279,9 @@ namespace ClaFi::Documents
         }, StatePropagation::Stop);
         m_newFolderButton.onGetShortcut(reportShortcut(k_newFolderShortcut));
         m_newFolderButton.onClick(this, &DocumentsHomePageBase::createNewFolder);
-        m_handoffTimer.onTick(this, &DocumentsHomePageBase::handOffDrag);
-        m_dropTimer.onTick(this, &DocumentsHomePageBase::finishDrop);
-        m_renameTimer.onTick(this, &DocumentsHomePageBase::renamePendingTile);
+        m_systemDragTimer.onTick(this, &DocumentsHomePageBase::beginSystemFileDrag);
+        m_dropTimer.onTick(this, &DocumentsHomePageBase::completeLocalDrop);
+        m_renameTimer.onTick(this, &DocumentsHomePageBase::openPendingRenameEditor);
 
         m_exploreButton.onClick(this, &DocumentsHomePageBase::openFolder);
         m_exploreButton.bindEnabled([this]() {
@@ -291,7 +291,7 @@ namespace ClaFi::Documents
                 && std::filesystem::is_directory(storage->directory(), errorCode);
         }, StatePropagation::Stop);
         m_propertiesButton.bindEnabled([this]() {
-            return availableTile() != nullptr;
+            return currentTileIfAvailable() != nullptr;
         }, StatePropagation::Stop);
         m_propertiesButton.onClick(this, &DocumentsHomePageBase::showProperties);
     }

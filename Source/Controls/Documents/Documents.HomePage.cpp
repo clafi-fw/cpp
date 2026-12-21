@@ -104,32 +104,34 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::nestedDrag(DragEvent& event)
     {
         DocumentsBasePage::nestedDrag(event);
-        if (m_storageTiles || event.hoveredControlLocked() || (m_drag.files.empty() && !event.pastThreshold()))
+        if (m_storageTiles || event.hoveredControlLocked()
+            || (m_fileDragEvent.files.empty() && !event.pastThreshold()))
         {
             return;
         }
-        const bool start = m_drag.files.empty();
+        const bool start = m_fileDragEvent.files.empty();
         if (start)
         {
             if (const DocumentTile* tile = m_tiles->tileContaining(&event.control()))
-                m_drag.files = selectedPaths(tile);
-            if (m_drag.files.empty())
+                m_fileDragEvent.files = selectedPaths(tile);
+            if (m_fileDragEvent.files.empty())
             {
                 return;
             }
-            m_dragSourceGone = event.control().onDestroy(this, &DocumentsHomePageBase::resetDrag);
-            m_drag.local = true;
-            m_drag.ask = form().rightButtonDown();
-            if (!m_drag.ask)
+            m_dragSourceDestroyConnection =
+                event.control().onDestroy(this, &DocumentsHomePageBase::resetDrag);
+            m_fileDragEvent.local = true;
+            m_fileDragEvent.ask = form().rightButtonDown();
+            if (!m_fileDragEvent.ask)
             {
-                m_dragSourceName = DocumentsBrowserBase::dragSourceName(m_drag.files);
+                m_dragSourceName = DocumentsBrowserBase::dragSourceName(m_fileDragEvent.files);
             }
-            m_drag.canMove = true;
-            m_drag.canCopy = true;
+            m_fileDragEvent.canMove = true;
+            m_fileDragEvent.canCopy = true;
 
             auto preview = Tooltip::captureDragPreview(event.control(), event.startPos());
-            m_drag.image = std::move(preview.image);
-            m_drag.hotspot = preview.hotspot.toInt();
+            m_fileDragEvent.image = std::move(preview.image);
+            m_fileDragEvent.hotspot = preview.hotspot.toInt();
         }
         event.lockHoveredControl();
         if (m_dragCancelled)
@@ -137,19 +139,20 @@ namespace ClaFi::Documents
             return;
         }
         DocumentsBrowserBase& browser = documentsBrowserOf(*this);
-        m_drag.modifiers = event.modifiers();
+        m_fileDragEvent.modifiers = event.modifiers();
         if (!form().geometry().contains(event.currentPos()))
         {
             browser.setDropTarget(nullptr);
             m_dragStamp = event.stamp();
-            m_handoffTimer.postIfIdle();
+            m_systemDragTimer.postIfIdle();
             return;
         }
-        m_handoffTimer.stop();
-        m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
+        m_systemDragTimer.stop();
+        m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_fileDragEvent, false);
         if (start || Tooltip::control() != this)
         {
-            form().tooltip().showDragPreview(*this, m_drag.image, m_drag.hotspot.toFloat());
+            form().tooltip().showDragPreview(*this, m_fileDragEvent.image,
+                m_fileDragEvent.hotspot.toFloat());
         }
         else
         {
@@ -160,9 +163,9 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::nestedPressDown(PressDownEvent& event)
     {
-        if (!m_drag.files.empty())
+        if (!m_fileDragEvent.files.empty())
         {
-            m_dragSourceGone = {};
+            m_dragSourceDestroyConnection = {};
             resetDrag();
         }
         DocumentsBasePage::nestedPressDown(event);
@@ -171,11 +174,11 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::nestedPressUp(PressUpEvent& event)
     {
         DocumentsBasePage::nestedPressUp(event);
-        if (m_drag.files.empty())
+        if (m_fileDragEvent.files.empty())
         {
             return;
         }
-        m_dragSourceGone = {};
+        m_dragSourceDestroyConnection = {};
         event.handled.preventClick = true;
         event.scrollIntoView = false;
         if (Tooltip::control() == this)
@@ -188,9 +191,9 @@ namespace ClaFi::Documents
             resetDrag();
             return;
         }
-        m_drag.modifiers = event.modifiers;
-        m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_drag, false);
-        m_handoffTimer.stop();
+        m_fileDragEvent.modifiers = event.modifiers;
+        m_dropFolder = browser.dropFolder(form().controlUnderPointer(), m_fileDragEvent, false);
+        m_systemDragTimer.stop();
         browser.m_dropTargetExpandTimer.stop();
         if (m_dropFolder.empty())
         {
@@ -203,10 +206,10 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::nestedKeyDown(KeyDownEvent& event)
     {
-        if (!m_drag.files.empty() && event.key == Keys::Escape)
+        if (!m_fileDragEvent.files.empty() && event.key == Keys::Escape)
         {
             m_dragCancelled = true;
-            m_handoffTimer.stop();
+            m_systemDragTimer.stop();
             documentsBrowserOf(*this).setDropTarget(nullptr);
             if (Tooltip::control() == this)
             {
@@ -220,13 +223,14 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        if (m_drag.files.empty() || m_dragCancelled || (!Input::isMouseDown() && !form().rightButtonDown()))
+        if (m_fileDragEvent.files.empty() || m_dragCancelled
+            || (!Input::isMouseDown() && !form().rightButtonDown()))
         {
             DocumentsBasePage::nestedAdjustTooltip(event);
             return;
         }
         DocumentsBrowserBase& browser = documentsBrowserOf(*this);
-        event.text = browser.dropHint(m_drag, m_dragSourceName, m_dropFolder);
+        event.text = browser.dropHint(m_fileDragEvent, m_dragSourceName, m_dropFolder);
         event.placeDragHint(form().mousePos());
     }
 
@@ -321,10 +325,10 @@ namespace ClaFi::Documents
             }
         });
 
-        m_selectionChanged = view.onSelectionChange([](StackView::SelectionChangeEvent&) {
+        m_selectionChangeConnection = view.onSelectionChange([](StackView::SelectionChangeEvent&) {
             Action::invalidateAll({ StdActions::copy, StdActions::cut, StdActions::del });
         });
-        m_currentItemChanged = view.onCurrentItemChange([this](CurrentItemChangeEvent&) {
+        m_currentItemChangeConnection = view.onCurrentItemChange([this](CurrentItemChangeEvent&) {
             Control::invalidateStates({ &m_propertiesButton, &m_exploreButton });
             Action::invalidateAll({ StdActions::del, StdActions::copy, StdActions::cut });
         });
@@ -394,8 +398,8 @@ namespace ClaFi::Documents
             selectFiles(browser.m_pendingTransferSelection);
             browser.m_pendingTransferSelection.clear();
         }
-        if (!m_fileNameToRename.empty())
-            renameAfterAlign(m_fileNameToRename);
+        if (!m_pendingRenameFileName.empty())
+            scheduleRenameAfterLayout(m_pendingRenameFileName);
     }
 
     std::wstring DocumentsHomePageBase::tilePagePath(const std::wstring_view fileName) const
@@ -408,7 +412,7 @@ namespace ClaFi::Documents
         return browser.documentPath(storageFolder(), fileName);
     }
 
-    const DocumentTile* DocumentsHomePageBase::availableTile() const
+    const DocumentTile* DocumentsHomePageBase::currentTileIfAvailable() const
     {
         const DocumentTile* tile = m_tiles ? m_tiles->currentTile() : nullptr;
         return tile && tile->folder().available() ? tile : nullptr;
@@ -416,7 +420,7 @@ namespace ClaFi::Documents
 
     DocumentsFolder* DocumentsHomePageBase::selectedStorage() const
     {
-        const DocumentTile* tile = availableTile();
+        const DocumentTile* tile = currentTileIfAvailable();
         return tile ? tile->storage() : nullptr;
     }
 
@@ -462,7 +466,7 @@ namespace ClaFi::Documents
             {
                 selectedFiles.push_back(static_cast<const DocumentTile*>(item)->path());
             }
-            if (const DocumentTile* tile = availableTile(); selectedFiles.empty() && tile)
+            if (const DocumentTile* tile = currentTileIfAvailable(); selectedFiles.empty() && tile)
             {
                 selectedFiles.push_back(tile->path());
             }
@@ -479,7 +483,7 @@ namespace ClaFi::Documents
 
     void DocumentsHomePageBase::showProperties()
     {
-        const DocumentTile* tile = availableTile();
+        const DocumentTile* tile = currentTileIfAvailable();
         if (!tile)
         {
             return;
@@ -521,18 +525,18 @@ namespace ClaFi::Documents
     // holds the list this tile is in, and clears it, and the editor runs a message loop of its
     // own. The tile has no layout yet either, so the editor waits for the form to settle by
     // itself - see WithInPlaceEdit::openEditor.
-    void DocumentsHomePageBase::renameAfterAlign(const std::wstring_view fileName)
+    void DocumentsHomePageBase::scheduleRenameAfterLayout(const std::wstring_view fileName)
     {
-        m_fileNameToRename = fileName;
+        m_pendingRenameFileName = fileName;
         m_renameTimer.post();
     }
 
-    void DocumentsHomePageBase::renamePendingTile()
+    void DocumentsHomePageBase::openPendingRenameEditor()
     {
         // Found again rather than kept as a pointer: another rebuild may have run in between and
         // taken the tile with it.
-        DocumentTile* tile = m_tiles->tileByFileName(m_fileNameToRename);
-        m_fileNameToRename.clear();
+        DocumentTile* tile = m_tiles->tileByFileName(m_pendingRenameFileName);
+        m_pendingRenameFileName.clear();
         if (!tile)
             return;
         // **The focus**, not just the current item: the focus is still on the button that made the
@@ -609,21 +613,22 @@ namespace ClaFi::Documents
         }
     }
 
-    void DocumentsHomePageBase::handOffDrag()
+    void DocumentsHomePageBase::beginSystemFileDrag()
     {
-        if (m_dragCancelled || m_drag.files.empty() || (!Input::isMouseDown() && !form().rightButtonDown()))
+        if (m_dragCancelled || m_fileDragEvent.files.empty()
+            || (!Input::isMouseDown() && !form().rightButtonDown()))
         {
             return;
         }
         const DocumentsBrowserBase& browser = documentsBrowserOf(*this);
-        FileDragEvent drag = std::exchange(m_drag, {});
+        FileDragEvent drag = std::exchange(m_fileDragEvent, {});
         const InputStamp stamp = m_dragStamp;
         drag.canMove = std::ranges::all_of(drag.files, [&](const std::filesystem::path& path) {
             return browser.canMoveFrom(path) && !browser.hasOpenTabAtOrBelow(path);
         });
         FormBase& owner = form();
         // The tile can consume the release before the page receives it.
-        m_dragSourceGone = {};
+        m_dragSourceDestroyConnection = {};
         resetDrag();
         // The system can consume the real release or deliver it to another window.
         if (drag.ask)
@@ -644,16 +649,16 @@ namespace ClaFi::Documents
             Tooltip::stopAndHide();
         }
         documentsBrowserOf(*this).setDropTarget(nullptr);
-        m_handoffTimer.stop();
-        m_drag = {};
+        m_systemDragTimer.stop();
+        m_fileDragEvent = {};
         m_dropFolder.clear();
         m_dragCancelled = false;
         m_dropTimer.stop();
     }
 
-    void DocumentsHomePageBase::finishDrop()
+    void DocumentsHomePageBase::completeLocalDrop()
     {
-        FileDragEvent drag = std::exchange(m_drag, {});
+        FileDragEvent drag = std::exchange(m_fileDragEvent, {});
         const std::filesystem::path destination = std::exchange(m_dropFolder, {});
         DocumentsBrowserBase& browser = documentsBrowserOf(*this);
         browser.finishDrop(drag, destination);
@@ -689,7 +694,7 @@ namespace ClaFi::Documents
         const auto& selection = m_tiles->view().selection();
         if (selection.empty())
         {
-            const DocumentTile* tile = availableTile();
+            const DocumentTile* tile = currentTileIfAvailable();
             return tile && movable(*tile);
         }
         return std::ranges::all_of(selection, [&](const Control* item) {
@@ -724,9 +729,9 @@ namespace ClaFi::Documents
                 files.push_back(tile->path());
             }
         }
-        if (files.empty() && availableTile())
+        if (files.empty() && currentTileIfAvailable())
         {
-            files.push_back(availableTile()->path());
+            files.push_back(currentTileIfAvailable()->path());
         }
         return files;
     }
@@ -784,7 +789,7 @@ namespace ClaFi::Documents
 
         // Wait for the new tile before opening its editor.
         m_tiles->selectFileNameAfterRebuild(name);
-        m_fileNameToRename = name;
+        m_pendingRenameFileName = name;
     }
 
     void DocumentsHomePageBase::showTemplates(DropdownEvent& event)
@@ -831,7 +836,7 @@ namespace ClaFi::Documents
             const auto& tile = static_cast<const DocumentTile&>(*item);
             selection.push_back({ tile.path(), tile.isSubfolder() });
         }
-        const std::wstring next = fileNameAfterDeleting();
+        const std::wstring next = fileNameToSelectAfterDeletion();
         if (!confirmDeleting(initiator))
         {
             return;
@@ -860,7 +865,7 @@ namespace ClaFi::Documents
         }
     }
 
-    std::wstring DocumentsHomePageBase::fileNameAfterDeleting()
+    std::wstring DocumentsHomePageBase::fileNameToSelectAfterDeletion()
     {
         std::wstring previous{};
         bool seenSelected = false;

@@ -401,7 +401,7 @@ namespace SeeDocs_App
             Notes& notes = *project.notes;
             for (const std::wstring& stem : notes.stems())
             {
-                const Note* note = notes.note(stem);
+                const Note* note = notes.findNote(stem);
                 if (!note)
                     continue;
                 for (const NoteSection& noteSection : note->sections)
