@@ -30,18 +30,18 @@ namespace ClaFi
         CommandLine(CommandLine&&) noexcept = default;
         CommandLine& operator=(CommandLine&&) noexcept = default;
     public:
-        [[nodiscard]] bool help() const { return m_help; }
-        [[nodiscard]] bool version() const { return m_versionAsked; }
-        [[nodiscard]] const std::optional<std::wstring>& error() const { return m_error; }
-        [[nodiscard]] bool has(std::wstring_view option) const;
-        [[nodiscard]] std::optional<std::wstring_view> value(std::wstring_view option) const;
-        [[nodiscard]] std::vector<std::wstring_view> positionals() const;
+        [[nodiscard]] bool helpRequested() const { return m_helpRequested; }
+        [[nodiscard]] bool versionRequested() const { return m_versionRequested; }
+        [[nodiscard]] const std::optional<std::wstring>& parseError() const { return m_parseError; }
+        [[nodiscard]] bool hasOption(std::wstring_view option) const;
+        [[nodiscard]] std::optional<std::wstring_view> optionValue(std::wstring_view option) const;
+        [[nodiscard]] std::vector<std::wstring_view> positionalArguments() const;
         // How the arguments are written, for --help and for one that cannot be read.
         [[nodiscard]] std::wstring usage() const;
         [[nodiscard]] std::wstring versionLine() const;
     private:
-        // What the option at an index took.
-        struct Taken
+        // Each entry corresponds to the option at the same index in m_options.
+        struct ParsedOption
         {
             bool present{ false };
             std::optional<std::wstring> value{};
@@ -55,11 +55,11 @@ namespace ClaFi
         std::wstring m_programName;
         std::wstring m_version;
         std::wstring m_description;
-        std::vector<Taken> m_taken;
-        std::vector<std::size_t> m_positionals;
-        bool m_help{ false };
-        bool m_versionAsked{ false };
-        std::optional<std::wstring> m_error{};
+        std::vector<ParsedOption> m_parsedOptions;
+        std::vector<std::size_t> m_positionalArgumentIndices;
+        bool m_helpRequested{ false };
+        bool m_versionRequested{ false };
+        std::optional<std::wstring> m_parseError{};
     };
 
     // The exit codes a console process answers with.
@@ -75,7 +75,6 @@ namespace ClaFi
     // Writes the text as UTF-8 to the process's standard error.
     export void writeErrorToConsole(std::wstring_view text);
     export [[nodiscard]] int reportCommandLineMisuse(const CommandLine&, std::wstring_view error = {});
-    // Answers help, version or a command line that could not be read, or nothing where the
-    // project should go on.
-    export [[nodiscard]] std::optional<int> answerCommandLine(const CommandLine&);
+    // Returns an exit code for help, version or a parse error, or nullopt to continue.
+    export [[nodiscard]] std::optional<int> handleStandardOptionsAndErrors(const CommandLine&);
 }

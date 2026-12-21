@@ -74,7 +74,7 @@ namespace ClaFi
         // control and a layout of its own, which inside a crossing would be measuring the
         // measurement. A stall longer than the rest between two previews therefore starts a new
         // line, and a line too short to be a crossing is that stall.
-        void logCrossingFrame(std::chrono::steady_clock::time_point startedAt)
+        void logThemeTransitionFrame(std::chrono::steady_clock::time_point startedAt)
         {
             using Clock = std::chrono::steady_clock;
             // The forms of one tick follow each other within a fraction of a millisecond, and
@@ -2417,41 +2417,30 @@ namespace ClaFi
         invalidateAlign();
     }
 
-    // **An animation is not an invalidation**: every tick of a crossing is a frame someone is
-    // meant to see, so a form that is on the screen paints the tick it was given rather
-    // than scheduling one. A scheduled paint is one posted message for any number of
-    // invalidations - see FormWindow::schedulePaint - and a moving pointer's own messages
-    // are dispatched ahead of it, so every tick but the last is swallowed and the window
-    // arrives at the end of the crossing in one step. A preview is asked for by the
-    // pointer, so it is the case that always meets a full queue.
-    //
-    // **A set taken outright waits for the scheduled paint.** It is raised inside
-    // AppContext::applyResolvedTheme, and so inside whatever called that - a page being built, a view
-    // state being restored - where a frame made on the spot shows that work half done.
-    //
-    // The invalidation comes first either way: a paint takes the dirty rect the invalidation
-    // left and does nothing without one. A form nobody can see has no frame worth making.
+    // A scheduled paint can combine several transition frames when the pointer is moving.
+    // Paint each frame as it arrives so that a theme preview shows the entire transition.
+    // An immediate change can occur while a page is under construction or restoring its
+    // state. Let the scheduled paint show the finished page in that case.
     void FormBase::themeSwitched(ThemeSwitchEvent& event)
     {
         if (!visible())
             return;
 
-        // Taken before the work rather than around it, so what is measured is the frame this
-        // call makes and not the call. See Diagnostic::Options::logThemeCrossing
+        // Include the window frame update in the paint time.
         const std::chrono::steady_clock::time_point startedAt =
-            Diagnostic::Options::logThemeCrossing()
+            Diagnostic::Options::logThemeTransitions()
                 ? std::chrono::steady_clock::now()
                 : std::chrono::steady_clock::time_point{};
 
         updateWindowFrame();
         invalidate();
-        if (event.kind() == ThemeSwitchKind::Taken)
+        if (event.kind() == ThemeSwitchKind::AppliedImmediately)
             return;
 
         update();
 
-        if constexpr (Diagnostic::Options::logThemeCrossing())
-            logCrossingFrame(startedAt);
+        if constexpr (Diagnostic::Options::logThemeTransitions())
+            logThemeTransitionFrame(startedAt);
     }
 
     // **A hidden form takes the sizes too**, so that it shows in them when it is shown. The frame

@@ -335,14 +335,14 @@ namespace MillScene_App
     int MillSceneApplication<PlatformType, GpuBackend>::run()
     {
         const CommandLine& commandLine = this->commandLine();
-        if (const std::optional<int> answer = answerCommandLine(commandLine))
+        if (const std::optional<int> answer = handleStandardOptionsAndErrors(commandLine))
         {
             return *answer;
         }
 
         std::wstring error{};
         const std::wstring savedScene = (this->config() / k_sceneNodeName).template get<std::wstring>();
-        std::optional<LaunchOptions> options = launchOptionsOf(commandLine, savedScene, error);
+        std::optional<LaunchOptions> options = parseLaunchOptions(commandLine, savedScene, error);
         if (!options)
         {
             return reportCommandLineMisuse(commandLine, error);
@@ -894,11 +894,11 @@ void MillSceneForm::restoreSceneTheme()
     const std::wstring lightning = (appContext().config() / k_lightningNodeName).get<std::wstring>();
     m_weather.readNames(effect, lightning);
 
-    const bool localTheme = !m_launchOptions.theme.empty() &&
-        sceneAt(m_displayedSceneIndex).wearLocalTheme(m_launchOptions.theme);
-    const std::wstring name = m_launchOptions.theme.empty() || localTheme
+    const bool localTheme = !m_launchOptions.themeName.empty() &&
+        sceneAt(m_displayedSceneIndex).wearLocalTheme(m_launchOptions.themeName);
+    const std::wstring name = m_launchOptions.themeName.empty() || localTheme
         ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>()
-        : m_launchOptions.theme;
+        : m_launchOptions.themeName;
     if (const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(name))
     {
         m_selectedSceneThemeIndex = *theme;

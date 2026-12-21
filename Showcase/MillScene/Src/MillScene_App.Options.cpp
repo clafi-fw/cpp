@@ -20,8 +20,8 @@ namespace MillScene_App
 {
     namespace
     {
-        // The whole number `text` holds, or nothing where it holds anything else.
-        std::optional<int> integerOf(const std::wstring_view text)
+        // Frame counts and dimensions must be between 1 and 100000.
+        std::optional<int> parsePositiveInteger(const std::wstring_view text)
         {
             const auto value = ClaFi::parseNumber<int>(text, ClaFi::NumberFormat::CLocale);
             if (!value || !ClaFi::inRange(*value, 1, 100000))
@@ -29,8 +29,8 @@ namespace MillScene_App
             return value;
         }
 
-        // The seconds `text` holds, or nothing where it holds anything else.
-        std::optional<float> secondsOf(const std::wstring_view text)
+        // Reject infinite values and NaN.
+        std::optional<float> parseNonnegativeSeconds(const std::wstring_view text)
         {
             const auto value = ClaFi::parseNumber<float>(text, ClaFi::NumberFormat::CLocale);
             if (!value || !std::isfinite(*value) || *value < 0.0f)
@@ -39,13 +39,13 @@ namespace MillScene_App
         }
 
         // A size written as the pixels across and down: 1280x720.
-        std::optional<IntSize> sizeOf(const std::wstring_view text)
+        std::optional<IntSize> parseFrameSize(const std::wstring_view text)
         {
-            const std::size_t across = text.find(L'x');
-            if (across == std::wstring_view::npos)
+            const std::size_t separatorIndex = text.find(L'x');
+            if (separatorIndex == std::wstring_view::npos)
                 return std::nullopt;
-            const std::optional<int> width = integerOf(text.substr(0, across));
-            const std::optional<int> height = integerOf(text.substr(across + 1));
+            const std::optional<int> width = parsePositiveInteger(text.substr(0, separatorIndex));
+            const std::optional<int> height = parsePositiveInteger(text.substr(separatorIndex + 1));
             if (!width || !height)
                 return std::nullopt;
             return IntSize{ *width, *height };
@@ -85,27 +85,27 @@ namespace MillScene_App
         return std::nullopt;
     }
 
-    std::optional<LaunchOptions> launchOptionsOf(const CommandLine& commandLine,
+    std::optional<LaunchOptions> parseLaunchOptions(const CommandLine& commandLine,
         std::wstring_view savedScene, std::wstring& error)
     {
         LaunchOptions options{};
-        if (const std::optional<std::wstring_view> theme = commandLine.value(L"--theme"))
-            options.theme = *theme;
+        if (const std::optional<std::wstring_view> theme = commandLine.optionValue(L"--theme"))
+            options.themeName = *theme;
 
-        if (const std::optional<std::wstring_view> at = commandLine.value(L"--at"))
+        if (const std::optional<std::wstring_view> at = commandLine.optionValue(L"--at"))
         {
-            const std::optional<float> seconds = secondsOf(*at);
+            const std::optional<float> seconds = parseNonnegativeSeconds(*at);
             if (!seconds || *seconds >= static_cast<float>(std::numeric_limits<std::int64_t>::max()))
             {
                 error = L"--at needs a non-negative number of seconds in range";
                 return std::nullopt;
             }
-            options.at = *seconds;
+            options.startTimeSeconds = *seconds;
         }
 
         options.scenes = launchScenes();
         // A stale saved pick falls back to the mill. An explicit unknown name is an error.
-        const std::optional<std::wstring_view> requested = commandLine.value(L"--scene");
+        const std::optional<std::wstring_view> requested = commandLine.optionValue(L"--scene");
         const std::optional<std::size_t> index = sceneIndexNamed(options.scenes, requested.value_or(savedScene));
         if (requested && !index)
         {
@@ -113,70 +113,70 @@ namespace MillScene_App
             return std::nullopt;
         }
         options.sceneIndex = index.value_or(0);
-        if (!options.theme.empty() && !PathArt::Themes::themeNamed(options.theme)
-            && !options.scenes[options.sceneIndex]->wearLocalTheme(options.theme))
+        if (!options.themeName.empty() && !PathArt::Themes::themeNamed(options.themeName)
+            && !options.scenes[options.sceneIndex]->wearLocalTheme(options.themeName))
         {
-            error = L"no theme is offered under " + options.theme;
+            error = L"no theme is offered under " + options.themeName;
             return std::nullopt;
         }
         return options;
     }
 
-    std::optional<RenderOptions> renderOptionsOf(const CommandLine& commandLine,
+    std::optional<RenderOptions> parseRenderOptions(const CommandLine& commandLine,
         std::wstring& error)
     {
         RenderOptions options{};
-        if (const std::optional<std::wstring_view> render = commandLine.value(L"--render"))
-            options.render = *render;
-        if (options.render.empty())
+        if (const std::optional<std::wstring_view> render = commandLine.optionValue(L"--render"))
+            options.outputPath = *render;
+        if (options.outputPath.empty())
         {
             error = L"no file to render - name one with --render";
             return std::nullopt;
         }
-        if (const std::optional<std::wstring_view> scene = commandLine.value(L"--scene"))
-            options.scene = *scene;
-        if (const std::optional<std::wstring_view> theme = commandLine.value(L"--theme"))
-            options.theme = *theme;
+        if (const std::optional<std::wstring_view> scene = commandLine.optionValue(L"--scene"))
+            options.sceneName = *scene;
+        if (const std::optional<std::wstring_view> theme = commandLine.optionValue(L"--theme"))
+            options.themeName = *theme;
 
-        if (const std::optional<std::wstring_view> at = commandLine.value(L"--at"))
+        if (const std::optional<std::wstring_view> at = commandLine.optionValue(L"--at"))
         {
-            const std::optional<float> seconds = secondsOf(*at);
+            const std::optional<float> seconds = parseNonnegativeSeconds(*at);
             if (!seconds)
             {
                 error = L"--at needs a number of seconds";
                 return std::nullopt;
             }
-            options.at = *seconds;
+            options.startTimeSeconds = *seconds;
         }
-        if (const std::optional<std::wstring_view> every = commandLine.value(L"--every"))
+        if (const std::optional<std::wstring_view> every = commandLine.optionValue(L"--every"))
         {
-            const std::optional<float> seconds = secondsOf(*every);
+            const std::optional<float> seconds = parseNonnegativeSeconds(*every);
             if (!seconds)
             {
                 error = L"--every needs a number of seconds";
                 return std::nullopt;
             }
-            options.every = *seconds;
+            options.frameIntervalSeconds = *seconds;
         }
-        if (const std::optional<std::wstring_view> frames = commandLine.value(L"--frames"))
+        if (const std::optional<std::wstring_view> frames = commandLine.optionValue(L"--frames"))
         {
-            const std::optional<int> count = integerOf(*frames);
+            const std::optional<int> count = parsePositiveInteger(*frames);
             if (!count)
             {
                 error = L"--frames needs a count";
                 return std::nullopt;
             }
-            options.frames = *count;
+            options.frameCount = *count;
         }
-        if (const std::optional<std::wstring_view> size = commandLine.value(L"--size"))
+        if (const std::optional<std::wstring_view> size = commandLine.optionValue(L"--size"))
         {
-            const std::optional<IntSize> pixels = sizeOf(*size);
+            const std::optional<IntSize> pixels = parseFrameSize(*size);
             if (!pixels)
             {
                 error = L"--size needs the pixels as <width>x<height>";
                 return std::nullopt;
             }
-            options.size = *pixels;
+            options.frameSizePixels = *pixels;
         }
         return options;
     }

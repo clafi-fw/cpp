@@ -748,6 +748,12 @@
             and the metrics. The metrics take effect immediately. Theme colors and lightness
             can change independently. <code>AppContext::isThemeTransitionActive()</code> returns
             true while either transition is running.</p>
+            <p><code>ThemeSwitchEvent::kind()</code> returns
+            <code>ThemeSwitchKind::AppliedImmediately</code> when the new colors take effect
+            at once. The window displays them at its next scheduled paint. For
+            <code>ThemeSwitchKind::TransitionFrame</code>, visible windows paint the frame
+            immediately. When <code>Diagnostic::Options::logThemeTransitions()</code> is true,
+            the diagnostic log records the frame interval and paint time in milliseconds.</p>
             <p>The update check holds a <code>WebFetch</code> for the duration of a request: one request on a thread
             of its own, answered on the UI thread through a <code>UiTimer</code>. A fetch cancels its request and
             joins its thread in its destructor, and the context is destroyed before the platform, so the timer the
@@ -1328,6 +1334,19 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             It skips the executable name and returns a vector of wide strings. It decodes narrow
             arguments as UTF-8 and copies wide arguments. Empty strings and embedded spaces stay
             in their original arguments.</p>
+
+            <p>Pass the application's <code>CommandLine</code> to
+            <code>handleStandardOptionsAndErrors()</code> first. If it returns an exit code,
+            return that code from the application. It checks <code>helpRequested()</code>,
+            <code>versionRequested()</code> and <code>parseError()</code> in that order.
+            Help and version requests return <code>ExitCode::Ok</code>. A parse error calls
+            <code>reportCommandLineMisuse()</code> and returns <code>ExitCode::Misused</code>.</p>
+
+            <p>Use <code>hasOption(name)</code> to test whether an option was supplied and
+            <code>optionValue(name)</code> to read its last value. A flag has no value.
+            <code>positionalArguments()</code> returns the positional arguments in order,
+            including all arguments after <code>--</code>. The returned string views refer
+            to text owned by the <code>CommandLine</code> object.</p>
 
             <p><code>splitCommandLine(text)</code> reads a program name between double quotes or up
             to the first space or tab. It skips spaces and tabs before each part. The returned

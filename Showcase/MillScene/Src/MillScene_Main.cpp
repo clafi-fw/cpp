@@ -206,8 +206,8 @@ namespace MillScene_App
         // the stored one has to be the scene's by now.
         restoreSceneViews();
         PathArt::Scene& startingScene = sceneAt(m_displayedSceneIndex);
-        m_sceneTime = startingScene.timeAt(m_launchOptions.at.value_or(0.0f));
-        if (!m_launchOptions.at && startingScene.offersPlaybackResume())
+        m_sceneTime = startingScene.timeAt(m_launchOptions.startTimeSeconds.value_or(0.0f));
+        if (!m_launchOptions.startTimeSeconds && startingScene.offersPlaybackResume())
             m_sceneTime = startingScene.timeAt(startingScene.playbackSeconds());
         restoreSceneTheme();
         rebuildCanvasChoices();

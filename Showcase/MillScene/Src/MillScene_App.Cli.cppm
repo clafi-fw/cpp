@@ -16,12 +16,13 @@ namespace MillScene_App
 
     int runMillSceneCli(ClaFi::ConsoleApplication& application)
     {
-        if (const std::optional<int> answer = ClaFi::answerCommandLine(application.commandLine()))
+        if (const std::optional<int> answer =
+            ClaFi::handleStandardOptionsAndErrors(application.commandLine()))
             return *answer;
 
         std::wstring error{};
         const std::optional<RenderOptions> options =
-            renderOptionsOf(application.commandLine(), error);
+            parseRenderOptions(application.commandLine(), error);
         if (!options)
         {
             return ClaFi::reportCommandLineMisuse(application.commandLine(), error);

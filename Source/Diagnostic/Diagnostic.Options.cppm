@@ -19,7 +19,7 @@ namespace ClaFi::Diagnostic::Options
     namespace Stated
     {
         constexpr ApiErrors ApiErrors{ ApiErrors::Ignore };
-        constexpr bool LogThemeCrossing{ false };
+        constexpr bool LogThemeTransitions{ false };
         constexpr bool LogPresentWait{ true };
         constexpr bool LogWindowSteps{ true };
         constexpr bool LogScrollIntoView{ false };
@@ -36,13 +36,10 @@ namespace ClaFi::Diagnostic::Options
         return enabled ? Stated::ApiErrors : ApiErrors::Ignore;
     }
 
-    /// @brief Every frame a theme crossing makes goes to the Output page: the moment it was
-    /// made and what painting it cost. The gaps between the moments are the crossing's own
-    /// cadence, so a crossing that drops frames shows the missing time in one column or the
-    /// other - a late tick widens the gaps, a slow paint widens the cost - and never in both.
-    export [[nodiscard]] constexpr bool logThemeCrossing()
+    // Logs the interval between theme transition frames and the time spent painting each frame.
+    export [[nodiscard]] constexpr bool logThemeTransitions()
     {
-        return enabled && Stated::LogThemeCrossing;
+        return enabled && Stated::LogThemeTransitions;
     }
 
     /// @brief Every wait the swap chain made the thread pay goes to the debugger's output: a

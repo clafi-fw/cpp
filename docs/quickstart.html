@@ -1250,7 +1250,8 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             lines.push('    // Reads the arguments, answers --help and --version, then does the work.');
             lines.push('    export int ' + runFunction() + '(ConsoleApplication& application)');
             lines.push('    {');
-            lines.push('        if (const std::optional<int> answer = answerCommandLine(application.commandLine()))');
+            lines.push('        if (const std::optional<int> answer =');
+            lines.push('            handleStandardOptionsAndErrors(application.commandLine()))');
             lines.push('            return *answer;');
             lines.push('');
             lines.push('        writeToConsole(L"Hello, ClaFi.\\n");');

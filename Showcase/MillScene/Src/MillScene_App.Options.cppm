@@ -20,20 +20,20 @@ namespace MillScene_App
     {
         PathArt::SceneList scenes{};
         std::size_t sceneIndex{ 0 };
-        std::wstring theme; // the theme to open on, by name
-        std::optional<float> at;
+        std::wstring themeName;
+        std::optional<float> startTimeSeconds; // overrides the saved playback time
     };
 
-    // What the console application renders.
+    // The first frame starts at startTimeSeconds on the scene timeline.
     export struct RenderOptions
     {
-        std::wstring scene; // the scene to draw, the mill where none is named
-        std::wstring theme; // the theme to draw it in, by name
-        std::wstring render; // the PNG to write, in place of opening a window
-        float at{ 0.0f }; // the story's second the first frame falls on
-        int frames{ 1 }; // how many frames are written
-        float every{ 0.1f }; // the story's seconds between them
-        IntSize size{ 1280, 720 }; // the pixels each frame is written at
+        std::wstring sceneName; // an empty name selects the mill
+        std::wstring themeName;
+        std::wstring outputPath; // PNG file
+        float startTimeSeconds{ 0.0f };
+        int frameCount{ 1 };
+        float frameIntervalSeconds{ 0.1f };
+        IntSize frameSizePixels{ 1280, 720 };
     };
 
     inline constexpr CommandLine::Option k_atOption{
@@ -99,10 +99,10 @@ namespace MillScene_App
     // What the application is called and what it states about itself, under either name.
     export [[nodiscard]] ApplicationProperties millSceneProperties(std::wstring_view name);
     // Reads the window application's launch pick, and names what it did not find.
-    export [[nodiscard]] std::optional<LaunchOptions> launchOptionsOf(const CommandLine&,
+    export [[nodiscard]] std::optional<LaunchOptions> parseLaunchOptions(const CommandLine&,
         std::wstring_view savedScene, std::wstring& error);
     // Reads what the console application renders, and names what it did not find.
-    export [[nodiscard]] std::optional<RenderOptions> renderOptionsOf(const CommandLine&,
+    export [[nodiscard]] std::optional<RenderOptions> parseRenderOptions(const CommandLine&,
         std::wstring& error);
     // The window and the renderer both put the mill first.
     export [[nodiscard]] PathArt::SceneList launchScenes();

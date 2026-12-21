@@ -34,11 +34,11 @@ namespace ClaFi
         B(p);
     };
 
-    // How the application's colors moved: a set taken outright, or a crossing's frame. See Context
+    // How the application applied the theme colors. See Context
     export enum class ThemeSwitchKind
     {
-        Taken,          // worn at once, from inside whatever took it
-        CrossingFrame   // one frame of a running crossing, stated by the animation controller
+        AppliedImmediately, // the window shows the colors at its next scheduled paint
+        TransitionFrame     // the window paints this frame immediately
     };
 
     // The colors every window is painted from have moved. See Context
@@ -880,7 +880,7 @@ namespace ClaFi
         m_bakedColorsPending = false;
         m_bakedColors = blend(m_outgoingColors, m_incomingColors, m_themeTransitionProgress,
             m_lightnessTransitionProgress);
-        m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::CrossingFrame);
+        m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::TransitionFrame);
     }
 
     bool AppContext::isThemeTransitionActive() const
@@ -929,7 +929,7 @@ namespace ClaFi
         if (edited or !m_events.hasListeners<ThemeSwitchEvent>())
         {
             m_bakedColors = colors;
-            m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::Taken);
+            m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::AppliedImmediately);
             return;
         }
 
@@ -958,7 +958,7 @@ namespace ClaFi
         if (!crossesColors and !crossesLightness)
         {
             m_bakedColors = colors;
-            m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::Taken);
+            m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::AppliedImmediately);
             return;
         }
 

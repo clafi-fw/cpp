@@ -44,7 +44,7 @@ namespace MillScene_App
         {
             const std::wstring line = text + L"\n";
             writeErrorToConsole(line);
-            const std::filesystem::path failures{ options.render + L".error.txt" };
+            const std::filesystem::path failures{ options.outputPath + L".error.txt" };
             if (const std::error_code error = writeFileBytes(failures, toUtf8(line), std::ios::out))
             {
                 writeErrorToConsole(operationError(L"cannot write " + failures.wstring() + L".", error)
@@ -59,24 +59,25 @@ namespace MillScene_App
     {
         PathArt::SceneList scenes = launchScenes();
         // A render without a scene always draws the mill, independent of the window's saved pick.
-        const std::optional<std::size_t> index = options.scene.empty()
+        const std::optional<std::size_t> index = options.sceneName.empty()
             ? std::optional<std::size_t>{ 0 }
-            : sceneIndexNamed(scenes, options.scene);
+            : sceneIndexNamed(scenes, options.sceneName);
         if (!index)
         {
-            reportRenderFailure(options, L"no scene is offered under " + options.scene);
+            reportRenderFailure(options, L"no scene is offered under " + options.sceneName);
             return ExitCode::Failed;
         }
         PathArt::Scene* scene = scenes[*index].get();
         if (scene->offersThemes())
         {
             std::size_t themeIndex = 0;
-            if (!options.theme.empty())
+            if (!options.themeName.empty())
             {
-                const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(options.theme);
+                const std::optional<std::size_t> theme =
+                    PathArt::Themes::themeNamed(options.themeName);
                 if (!theme)
                 {
-                    reportRenderFailure(options, L"no theme is offered under " + options.theme);
+                    reportRenderFailure(options, L"no theme is offered under " + options.themeName);
                     return ExitCode::Failed;
                 }
                 themeIndex = *theme;
@@ -84,20 +85,23 @@ namespace MillScene_App
             // A render has no timer to land a crossfade with, so the theme is worn at once.
             scene->wearTheme(themeIndex);
         }
-        else if (!options.theme.empty() && !scene->wearLocalTheme(options.theme))
+        else if (!options.themeName.empty() && !scene->wearLocalTheme(options.themeName))
         {
-            reportRenderFailure(options, std::wstring{ scene->name() } + L" offers no theme named " + options.theme);
+            reportRenderFailure(options,
+                std::wstring{ scene->name() } + L" offers no theme named " + options.themeName);
             return ExitCode::Failed;
         }
 
-        Graphics::Canvas canvas{ std::make_unique<Graphics::Cpu::CpuBackend>(options.size) };
-        const FloatRect bounds = FloatRect::FromSize(options.size.toFloat());
+        Graphics::Canvas canvas{
+            std::make_unique<Graphics::Cpu::CpuBackend>(options.frameSizePixels) };
+        const FloatRect bounds = FloatRect::FromSize(options.frameSizePixels.toFloat());
         scene->prepare(PathArt::SceneParams::FromCanvas(canvas, bounds));
 
-        const IntRect whole = IntRect::FromSize(options.size);
-        for (int frame = 0; frame != options.frames; ++frame)
+        const IntRect whole = IntRect::FromSize(options.frameSizePixels);
+        for (int frame = 0; frame != options.frameCount; ++frame)
         {
-            const double seconds = options.at + static_cast<double>(frame) * options.every;
+            const double seconds = options.startTimeSeconds
+                + static_cast<double>(frame) * options.frameIntervalSeconds;
             const PathArt::SceneTime time = scene->timeAt(seconds);
 
             Graphics::Bitmap* drawn = nullptr;
@@ -117,7 +121,8 @@ namespace MillScene_App
                 return ExitCode::Failed;
             }
 
-            const std::filesystem::path path = framePath(options.render, frame, options.frames);
+            const std::filesystem::path path =
+                framePath(options.outputPath, frame, options.frameCount);
             if (const std::error_code error = writeFileBytes(path, *png))
             {
                 reportRenderFailure(options, operationError(L"cannot write " + path.wstring() + L".", error));

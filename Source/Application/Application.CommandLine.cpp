@@ -35,7 +35,7 @@ namespace ClaFi
         m_programName{ programName },
         m_version{ version },
         m_description{ description },
-        m_taken(options.size())
+        m_parsedOptions(options.size())
     {
         bool positionalOnly = false;
         for (std::size_t at = 0; at != m_arguments.size(); ++at)
@@ -43,7 +43,7 @@ namespace ClaFi
             const std::wstring& argument = m_arguments[at];
             if (positionalOnly)
             {
-                m_positionals.push_back(at);
+                m_positionalArgumentIndices.push_back(at);
                 continue;
             }
             if (argument == L"--")
@@ -53,17 +53,17 @@ namespace ClaFi
             }
             if (argument == L"--help" || argument == L"-h")
             {
-                m_help = true;
+                m_helpRequested = true;
                 continue;
             }
             if (argument == L"--version" || argument == L"-v")
             {
-                m_versionAsked = true;
+                m_versionRequested = true;
                 continue;
             }
             if (argument.empty() || argument.front() != L'-' || argument == L"-")
             {
-                m_positionals.push_back(at);
+                m_positionalArgumentIndices.push_back(at);
                 continue;
             }
 
@@ -74,32 +74,32 @@ namespace ClaFi
             const std::optional<std::size_t> index = optionIndex(name);
             if (!index)
             {
-                if (!m_error)
-                    m_error = L"unknown option " + name;
+                if (!m_parseError)
+                    m_parseError = L"unknown option " + name;
                 continue;
             }
 
-            Taken& taken = m_taken[*index];
-            taken.present = true;
+            ParsedOption& parsedOption = m_parsedOptions[*index];
+            parsedOption.present = true;
             if (m_options[*index].valueName.empty())
             {
-                if (equals != std::wstring::npos && !m_error)
-                    m_error = name + L" takes no value";
+                if (equals != std::wstring::npos && !m_parseError)
+                    m_parseError = name + L" takes no value";
                 continue;
             }
             if (equals != std::wstring::npos)
             {
-                taken.value = argument.substr(equals + 1);
+                parsedOption.value = argument.substr(equals + 1);
                 continue;
             }
             if (at + 1 == m_arguments.size())
             {
-                if (!m_error)
-                    m_error = name + L" needs a value";
+                if (!m_parseError)
+                    m_parseError = name + L" needs a value";
                 break;
             }
             ++at;
-            taken.value = m_arguments[at];
+            parsedOption.value = m_arguments[at];
         }
     }
 
@@ -113,25 +113,25 @@ namespace ClaFi
         return std::nullopt;
     }
 
-    bool CommandLine::has(const std::wstring_view option) const
+    bool CommandLine::hasOption(const std::wstring_view option) const
     {
         const std::optional<std::size_t> index = optionIndex(option);
-        return index && m_taken[*index].present;
+        return index && m_parsedOptions[*index].present;
     }
 
-    std::optional<std::wstring_view> CommandLine::value(const std::wstring_view option) const
+    std::optional<std::wstring_view> CommandLine::optionValue(const std::wstring_view option) const
     {
         const std::optional<std::size_t> index = optionIndex(option);
-        if (!index || !m_taken[*index].value)
+        if (!index || !m_parsedOptions[*index].value)
             return std::nullopt;
-        return std::wstring_view{ *m_taken[*index].value };
+        return std::wstring_view{ *m_parsedOptions[*index].value };
     }
 
-    std::vector<std::wstring_view> CommandLine::positionals() const
+    std::vector<std::wstring_view> CommandLine::positionalArguments() const
     {
         std::vector<std::wstring_view> result{};
-        result.reserve(m_positionals.size());
-        for (const std::size_t index : m_positionals)
+        result.reserve(m_positionalArgumentIndices.size());
+        for (const std::size_t index : m_positionalArgumentIndices)
             result.emplace_back(m_arguments[index]);
         return result;
     }
@@ -214,20 +214,20 @@ namespace ClaFi
         return ExitCode::Misused;
     }
 
-    std::optional<int> answerCommandLine(const CommandLine& commandLine)
+    std::optional<int> handleStandardOptionsAndErrors(const CommandLine& commandLine)
     {
-        if (commandLine.help())
+        if (commandLine.helpRequested())
         {
             writeToConsole(commandLine.usage());
             return ExitCode::Ok;
         }
-        if (commandLine.version())
+        if (commandLine.versionRequested())
         {
             writeToConsole(commandLine.versionLine());
             writeToConsole(L"\n");
             return ExitCode::Ok;
         }
-        if (const std::optional<std::wstring>& error = commandLine.error())
+        if (const std::optional<std::wstring>& error = commandLine.parseError())
         {
             return reportCommandLineMisuse(commandLine, *error);
         }

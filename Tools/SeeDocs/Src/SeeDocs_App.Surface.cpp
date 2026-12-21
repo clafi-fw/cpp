@@ -365,17 +365,17 @@ namespace SeeDocs_App
         if (!m_steps)
             return;
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        const std::chrono::steady_clock::duration took = now - m_last;
+        const std::chrono::steady_clock::duration duration = now - m_last;
         m_last = now;
         for (ScanStep& known : *m_steps)
         {
             if (known.name == step)
             {
-                known.took += took;
+                known.duration += duration;
                 return;
             }
         }
-        m_steps->push_back({ .name = std::wstring{ step }, .took = took });
+        m_steps->push_back({ .name = std::wstring{ step }, .duration = duration });
     }
 
     void Type::updateQualifiedName()

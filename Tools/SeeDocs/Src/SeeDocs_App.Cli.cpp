@@ -41,13 +41,13 @@ namespace SeeDocs_App
             { k_timeOption, {}, L"Show the time spent on each scan step and on writing and reading the database" }
         };
 
-        [[nodiscard]] double seconds(const std::chrono::steady_clock::duration took)
+        [[nodiscard]] double seconds(const std::chrono::steady_clock::duration duration)
         {
-            return std::chrono::duration<double>{ took }.count();
+            return std::chrono::duration<double>{ duration }.count();
         }
 
         // A line per step with the seconds aligned, and their total last.
-        [[nodiscard]] std::wstring stepsText(const ScanSteps& steps)
+        [[nodiscard]] std::wstring formatScanTimings(const ScanSteps& steps)
         {
             std::size_t width = k_totalLabel.size();
             for (const ScanStep& step : steps)
@@ -56,14 +56,15 @@ namespace SeeDocs_App
             std::chrono::steady_clock::duration total{};
             for (const ScanStep& step : steps)
             {
-                text += std::format(L"{:<{}}  {:>8.3f} s\n", step.name, width, seconds(step.took));
-                total += step.took;
+                text += std::format(L"{:<{}}  {:>8.3f} s\n", step.name, width,
+                    seconds(step.duration));
+                total += step.duration;
             }
             text += std::format(L"{:<{}}  {:>8.3f} s\n", k_totalLabel, width, seconds(total));
             return text;
         }
 
-        [[nodiscard]] std::size_t classCount(const Surface& surface)
+        [[nodiscard]] std::size_t publicTopLevelClassCount(const Surface& surface)
         {
             std::size_t count = 0;
             for (const Type& type : surface.types())
@@ -74,9 +75,8 @@ namespace SeeDocs_App
             return count;
         }
 
-        // The project the folder stands for; for a folder that stands for none, one reading it
-        // as ClaFi modules in the SeeLinks syntax, with no folder of its own.
-        [[nodiscard]] Project projectOf(const std::filesystem::path& folder)
+        // A folder without a project file is a source folder for a ClaFi module scan.
+        [[nodiscard]] Project loadProjectOrUseSourceFolder(const std::filesystem::path& folder)
         {
             if (std::optional<Project> project = readProject(folder))
                 return std::move(*project);
@@ -88,9 +88,9 @@ namespace SeeDocs_App
         }
 
         [[nodiscard]] int scan(const std::filesystem::path& folder, std::filesystem::path output,
-            const bool timed)
+            const bool showTimings)
         {
-            const Project project = projectOf(folder);
+            const Project project = loadProjectOrUseSourceFolder(folder);
             if (output.empty() && project.folder.empty())
             {
                 writeErrorToConsole(L"No project stands for " + folder.wstring()
@@ -100,7 +100,7 @@ namespace SeeDocs_App
             if (output.empty())
                 output = project.databasePath();
             ScanSteps steps;
-            ScanSteps* timedSteps = timed ? &steps : nullptr;
+            ScanSteps* timedSteps = showTimings ? &steps : nullptr;
             const Surface surface = scanSources(project.sourceFolders(), project.mode,
                 project.hints, timedSteps);
             const Database database{ surface, timedSteps };
@@ -113,27 +113,28 @@ namespace SeeDocs_App
                 writeErrorToConsole(output.wstring() + L" - " + fromUtf8(error.what()) + L"\n");
                 return ExitCode::Failed;
             }
-            writeToConsole(std::to_wstring(classCount(surface)) + L" classes, "
+            writeToConsole(std::to_wstring(publicTopLevelClassCount(surface)) + L" classes, "
                 + std::to_wstring(surface.types().size()) + L" types, "
                 + std::to_wstring(surface.functions().size()) + L" functions -> "
                 + output.wstring() + L"\n");
-            if (timed)
+            if (showTimings)
             {
                 const Surface shown = database.surface();
-                writeToConsole(stepsText(steps));
+                writeToConsole(formatScanTimings(steps));
             }
             return ExitCode::Ok;
         }
 
-        // The warnings about a project's own files, its sources aside, as lines and as a count.
-        struct FileWarnings
+        // Warnings from the project's styles and articles. Checks::Report covers the sources.
+        struct ProjectContentWarnings
         {
             std::wstring text;
             std::size_t count{ 0 };
         };
 
-        // The style names the read states that no style holds, each once, in the order met.
-        [[nodiscard]] std::vector<std::wstring> unknownStylesOf(const std::function<void()>& read)
+        // Keep the first occurrence of each unknown style name in reading order.
+        [[nodiscard]] std::vector<std::wstring> collectUnknownStyleNames(
+            const std::function<void()>& read)
         {
             std::vector<std::wstring> names;
             const ScopedEventConnection listening{
@@ -147,7 +148,7 @@ namespace SeeDocs_App
         }
 
         // A line for the file, its path under the project's.
-        void addWarning(FileWarnings& warnings, const Project& project,
+        void addWarning(ProjectContentWarnings& warnings, const Project& project,
             const std::filesystem::path& file, const std::wstring_view message)
         {
             warnings.text += file.lexically_relative(project.folder).generic_wstring();
@@ -157,25 +158,24 @@ namespace SeeDocs_App
             ++warnings.count;
         }
 
-        // **A name no style holds** in the project's styles or in one of its articles, and an
-        // article no item of the sidebar reaches - each article's lines together, in path order.
-        // The articles are read over the project's styles.
-        [[nodiscard]] FileWarnings fileWarnings(const Project& project)
+        // Report unknown styles and articles that the sidebar does not link to.
+        [[nodiscard]] ProjectContentWarnings collectProjectContentWarnings(const Project& project)
         {
-            FileWarnings warnings;
-            const auto addUnknown = [&warnings, &project](const std::filesystem::path& file,
-                const std::vector<std::wstring>& names) {
+            ProjectContentWarnings warnings;
+            const auto addUnknownStyleWarnings = [&warnings, &project](
+                const std::filesystem::path& file, const std::vector<std::wstring>& names) {
                 for (const std::wstring& name : names)
                     addWarning(warnings, project, file, L"no style named \"" + name + L"\"");
             };
             StyleSheet styles{ &StyleSheet::application() };
-            addUnknown(project.stylesPath(), unknownStylesOf([&project, &styles]() {
-                readStyles(project, styles);
-            }));
+            addUnknownStyleWarnings(project.stylesPath(),
+                collectUnknownStyleNames([&project, &styles]() {
+                    readStyles(project, styles);
+                }));
             const std::vector<std::filesystem::path> unreached = Articles::unreached(project);
             for (const std::filesystem::path& article : Articles::files(project))
             {
-                addUnknown(article, unknownStylesOf([&article, &styles]() {
+                addUnknownStyleWarnings(article, collectUnknownStyleNames([&article, &styles]() {
                     static_cast<void>(Articles::read(article, styles));
                 }));
                 if (std::ranges::find(unreached, article) != unreached.end())
@@ -189,28 +189,28 @@ namespace SeeDocs_App
         // so a folder that is none is refused.
         [[nodiscard]] int check(const std::filesystem::path& folder)
         {
-            const Project project = projectOf(folder);
+            const Project project = loadProjectOrUseSourceFolder(folder);
             if (project.folder.empty())
             {
                 writeErrorToConsole(L"No project stands for " + folder.wstring() + L"\n");
                 return ExitCode::Misused;
             }
-            const FileWarnings files = fileWarnings(project);
+            const ProjectContentWarnings contentWarnings = collectProjectContentWarnings(project);
             if (project.mode == ScanMode::AnyCppAndDelphi)
             {
-                writeToConsole(files.text);
+                writeToConsole(contentWarnings.text);
                 writeToConsole(project.name + L" reads any C++ and Delphi, so its sources are not checked; "
-                    + std::to_wstring(files.count) + L" warnings\n");
+                    + std::to_wstring(contentWarnings.count) + L" warnings\n");
                 return ExitCode::Ok;
             }
             const Surface surface = scanSources(project.sourceFolders(), ScanMode::ClaFiModules,
                 project.hints);
             const Checks::Report report = Checks::checkSurface(surface, project.footnotesFolder());
             writeToConsole(Checks::formatReport(report, surface));
-            writeToConsole(files.text);
-            writeToConsole(L"\n" + std::to_wstring(classCount(surface)) + L" classes, "
-                + std::to_wstring(report.errorCount()) + L" errors, "
-                + std::to_wstring(report.warningCount() + files.count) + L" warnings\n");
+            writeToConsole(contentWarnings.text);
+            writeToConsole(L"\n" + std::to_wstring(publicTopLevelClassCount(surface))
+                + L" classes, " + std::to_wstring(report.errorCount()) + L" errors, "
+                + std::to_wstring(report.warningCount() + contentWarnings.count) + L" warnings\n");
             return report.errorCount() == 0 ? ExitCode::Ok : ExitCode::Failed;
         }
     }
@@ -219,21 +219,24 @@ namespace SeeDocs_App
     {
         const CommandLine commandLine{ std::move(arguments), L"SeeDocsCli", CLAFI_APP_VERSION,
             k_description, k_options };
-        if (const std::optional<int> answer = answerCommandLine(commandLine))
+        if (const std::optional<int> answer = handleStandardOptionsAndErrors(commandLine))
             return *answer;
 
-        const std::vector<std::wstring_view> words = commandLine.positionals();
-        const std::optional<std::wstring_view> output = commandLine.value(k_outOption);
-        const bool timed = commandLine.has(k_timeOption);
-        if (words.empty() || words.size() > 2
-            || (words.front() != k_scanCommand && words.front() != k_checkCommand)
-            || (words.front() == k_checkCommand && (output || timed))
+        const std::vector<std::wstring_view> positionalArguments =
+            commandLine.positionalArguments();
+        const std::optional<std::wstring_view> output = commandLine.optionValue(k_outOption);
+        const bool showTimings = commandLine.hasOption(k_timeOption);
+        if (positionalArguments.empty() || positionalArguments.size() > 2
+            || (positionalArguments.front() != k_scanCommand
+                && positionalArguments.front() != k_checkCommand)
+            || (positionalArguments.front() == k_checkCommand && (output || showTimings))
             || (output && output->empty()))
         {
             return reportCommandLineMisuse(commandLine);
         }
 
-        const std::filesystem::path folder = words.size() == 2 ? words[1] : L".";
+        const std::filesystem::path folder =
+            positionalArguments.size() == 2 ? positionalArguments[1] : L".";
         std::error_code error;
         const std::filesystem::path project = normalizedFolder(folder, error);
         if (error || !std::filesystem::is_directory(project, error))
@@ -241,7 +244,7 @@ namespace SeeDocs_App
             writeErrorToConsole(L"No such folder: " + folder.wstring() + L"\n");
             return ExitCode::Misused;
         }
-        if (words.front() == k_checkCommand)
+        if (positionalArguments.front() == k_checkCommand)
             return check(project);
 
         // A bare output name needs a parent folder for the database writer.
@@ -255,6 +258,6 @@ namespace SeeDocs_App
                 return ExitCode::Misused;
             }
         }
-        return scan(project, file, timed);
+        return scan(project, file, showTimings);
     }
 }

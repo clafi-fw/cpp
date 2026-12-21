@@ -34,7 +34,7 @@ namespace SeeDocs_App
     export struct ScanStep
     {
         std::wstring name;
-        std::chrono::steady_clock::duration took{};
+        std::chrono::steady_clock::duration duration{};
     };
     export using ScanSteps = std::vector<ScanStep>;
 
