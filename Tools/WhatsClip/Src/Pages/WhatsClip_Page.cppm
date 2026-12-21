@@ -192,7 +192,7 @@ namespace ClaFi::Tools::WhatsClip
         virtual void encodingSelectionChanged() {}
         // Detects the encoding from all bytes, then checks the first kilobyte for binary
         // characters. A format defined as a terminated string always counts as text.
-        [[nodiscard]] bool isBinary(std::string_view bytes, const Transfer::Format&) const;
+        [[nodiscard]] bool looksBinary(std::string_view bytes, const Transfer::Format&) const;
         void resolveClipboardCodePages(Transfer::Offer& offer);
     private:
         // The rest of showText, once the name is settled.

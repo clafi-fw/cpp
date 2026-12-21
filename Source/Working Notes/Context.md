@@ -77,8 +77,8 @@ What stands behind each platform's half is in the Platform note, under Window se
 
 ## AppContext::connectUpdateCheck
 
-The call is made while the context is built, before the config is read; the stored answer arrives
-with the load - see UpdateCheck::keepIn.
+AppContext calls `UpdateCheck::bindConfig()` before loading the config. The load then triggers
+the section's change handler.
 
 ## UpdateCheck
 
@@ -86,16 +86,15 @@ The question is one GET of api.github.com/repos/<repository>/git/matching-refs/t
 which lists every tag that starts with the prefix - one application's tags rather than the
 repository's whole release list, about four hundred bytes each.
 
-## UpdateCheck::keepIn
+## UpdateCheck::bindConfig
 
-**The section's own change is what a stored answer arrives on.** The config is read after the
-context is built, and a document load is one transaction, so the section is told once, with both
-values in. keepIn also reads the section at once, so a section that was loaded before it was
-handed over is read as well.
+`bindConfig()` calls `loadConfigResult()` immediately for a section that already holds a result.
+It also connects the same function to the section's change event.
 
-An answer is written the same way: both values in one transaction, so the handler never reads a
-new time beside the previous answer's version. The handler and the answer's own path reach the
-same state, and the second one moves nothing - see takeAnswer.
+**The timestamp and version belong to one result.** Both the config loader and
+`saveCheckResult()` write them in one transaction so the handler reads the pair together.
+The handler and the fetch completion callback can both reach `applyCheckResult()` for the
+same result. The second call leaves the state unchanged and raises no event.
 
 ## IForm wnd_userFrameStarted
 

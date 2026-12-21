@@ -81,7 +81,7 @@ namespace ClaFi::Tools::WhatsClip
         m_totalByteCount = bytes.size();
         m_previewBytes.assign(bytes, 0, k_maxDecodeBytes);
         m_isLargeBinary = m_totalByteCount > k_binaryWarningThresholdBytes
-            && isBinary(m_previewBytes, format);
+            && looksBinary(m_previewBytes, format);
         m_awaitingDecodeConfirmation = m_isLargeBinary;
         updateTextPreview();
     }

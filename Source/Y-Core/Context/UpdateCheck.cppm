@@ -43,8 +43,8 @@ namespace ClaFi
     export class UpdateCheck : public EventComponent
     {
     public:
-        // When an answer arrived, to the second - none where none has.
-        using AnswerTime = std::optional<std::chrono::sys_seconds>;
+        // Time of a check or an attempt, if recorded.
+        using OptionalCheckTime = std::optional<std::chrono::sys_seconds>;
     public:
         UpdateCheck(const UpdateSource&, std::wstring_view version);
         UpdateCheck(const UpdateCheck&) = delete;
@@ -52,52 +52,55 @@ namespace ClaFi
     public:
         DECLARE_EVENT(UpdateCheckEvent, OnChange, onChange)
     public:
-        // The section keepIn takes, for an application's config schema. See Context
+        // Defines the section used by bindConfig. See Context
         [[nodiscard]] static Dom::Dt::Section createConfigSchema();
-        // Whether there is anything to ask - a major.minor.patch version and a repository.
-        [[nodiscard]] bool available() const;
-        [[nodiscard]] const std::wstring& failure() const { return m_failure; }
+        // Requires a repository and a running version in major.minor.patch form.
+        [[nodiscard]] bool isConfigured() const;
+        [[nodiscard]] const std::wstring& failureMessage() const { return m_failureMessage; }
         [[nodiscard]] UpdateState state() const { return m_state; }
         // A known newer version stays available while a later request runs or fails.
         [[nodiscard]] std::wstring_view newerVersion() const { return m_newerVersion; }
         // The release page for newerVersion, empty until a newer release is known.
-        [[nodiscard]] std::wstring releaseAddress() const;
-        // When the last answer arrived, in this run or an earlier one - none until one has.
-        [[nodiscard]] AnswerTime answeredAt() const { return m_answeredAt; }
-        // Whether the check asks by itself when the application starts. See Context
-        [[nodiscard]] bool automatic() const;
-        // Writes automatic into the section keepIn took, where it took one.
-        void setAutomatic(bool enabled);
-        // Takes the answer the section holds and keeps every later one there. See Context
-        void keepIn(Dom::Section&, const std::filesystem::path& historyPath = {});
+        [[nodiscard]] std::wstring newerReleaseUrl() const;
+        // Includes successful checks from earlier runs. A failed check leaves this time unchanged.
+        [[nodiscard]] OptionalCheckTime lastSuccessfulCheckAt() const
+        {
+            return m_lastSuccessfulCheckAt;
+        }
+        // Whether startIfDue may run a check at startup. See Context
+        [[nodiscard]] bool automaticChecksEnabled() const;
+        // Saves the setting if a config section is bound.
+        void setAutomaticChecksEnabled(bool enabled);
+        // Loads the saved result and stores subsequent results in this section. See Context
+        void bindConfig(Dom::Section&, const std::filesystem::path& historyPath = {});
         // Asks, unless the question is out already. See Context
         void start();
         // Starts an opted-in check at most once in 24 hours, including failed attempts. See Context
         void startIfDue();
     private:
-        // Where the tags starting with the prefix are listed.
-        [[nodiscard]] std::wstring tagsAddress() const;
-        // Reads the answer into the state.
-        void finish(const WebFetch&);
-        // Writes an answer into the section keepIn took, where it took one.
-        void storeAnswer(std::chrono::sys_seconds answeredAt, std::wstring_view newestVersion);
-        // Reads the section keepIn took into the state, where it holds an answer.
-        void takeRecord();
-        // The state an answer makes, raised only where it moves anything.
-        void takeAnswer(std::chrono::sys_seconds answeredAt, std::wstring_view newestVersion);
+        // Lists the repository tags that match the configured prefix.
+        [[nodiscard]] std::wstring matchingTagsUrl() const;
+        // Updates the check state after a request succeeds or fails.
+        void handleFetchCompletion(const WebFetch&);
+        // Saves the result in the history file and config section when configured.
+        void saveCheckResult(std::chrono::sys_seconds answeredAt, std::wstring_view newestVersion);
+        // Applies a newer result from the bound config section.
+        void loadConfigResult();
+        // Raises OnChange if the result changes the state, version or time.
+        void applyCheckResult(std::chrono::sys_seconds answeredAt, std::wstring_view newestVersion);
         void setState(UpdateState);
     private:
         UpdateSource m_source;
-        std::wstring_view m_version;
-        std::wstring m_failure{};
+        std::wstring_view m_runningVersion;
+        std::wstring m_failureMessage{};
         UpdateState m_state{ UpdateState::Unchecked };
         std::wstring m_newerVersion{};
-        AnswerTime m_answeredAt{};
-        AnswerTime m_attemptedAt{};
+        OptionalCheckTime m_lastSuccessfulCheckAt{};
+        OptionalCheckTime m_lastAutomaticAttemptAt{};
         std::filesystem::path m_historyPath{};
         std::unique_ptr<WebFetch> m_fetch{};
-        // Where the last answer is kept - the section keepIn took, null until then.
-        Dom::Section* m_record{ nullptr };
-        ScopedEventConnection m_recordConnection{};
+        // The section passed to bindConfig, or null until then.
+        Dom::Section* m_configSection{ nullptr };
+        ScopedEventConnection m_configChangeConnection{};
     };
 }

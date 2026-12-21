@@ -89,7 +89,7 @@ namespace ClaFi
     UpdateCheck::UpdateCheck(const UpdateSource& source, const std::wstring_view version)
         :
         m_source{ source },
-        m_version{ version }
+        m_runningVersion{ version }
     {
     }
 
@@ -104,12 +104,12 @@ namespace ClaFi
         };
     }
 
-    bool UpdateCheck::available() const
+    bool UpdateCheck::isConfigured() const
     {
-        return !m_source.repository.empty() && parseVersion(m_version).has_value();
+        return !m_source.repository.empty() && parseVersion(m_runningVersion).has_value();
     }
 
-    std::wstring UpdateCheck::releaseAddress() const
+    std::wstring UpdateCheck::newerReleaseUrl() const
     {
         if (m_newerVersion.empty())
             return {};
@@ -121,34 +121,34 @@ namespace ClaFi
         return address;
     }
 
-    bool UpdateCheck::automatic() const
+    bool UpdateCheck::automaticChecksEnabled() const
     {
-        if (!m_record)
+        if (!m_configSection)
             return false;
-        return (*m_record / RecordNodes::Automatic).as<AutomaticNode>().get();
+        return (*m_configSection / RecordNodes::Automatic).as<AutomaticNode>().get();
     }
 
-    void UpdateCheck::setAutomatic(const bool enabled)
+    void UpdateCheck::setAutomaticChecksEnabled(const bool enabled)
     {
-        if (!m_record)
+        if (!m_configSection)
             return;
-        (*m_record / RecordNodes::Automatic).as<AutomaticNode>().set(enabled);
+        (*m_configSection / RecordNodes::Automatic).as<AutomaticNode>().set(enabled);
     }
 
     // **The section's own change is what a stored answer arrives on.** The config is read after the
     // context is built, inside one transaction, so the section is told once with both values in.
-    void UpdateCheck::keepIn(Dom::Section& record, const std::filesystem::path& historyPath)
+    void UpdateCheck::bindConfig(Dom::Section& record, const std::filesystem::path& historyPath)
     {
-        m_record = &record;
+        m_configSection = &record;
         m_historyPath = historyPath;
-        m_recordConnection = record.onNestedChange(this, &UpdateCheck::takeRecord);
-        takeRecord();
+        m_configChangeConnection = record.onNestedChange(this, &UpdateCheck::loadConfigResult);
+        loadConfigResult();
         UpdateHistory history;
         if (!m_historyPath.empty() && history.read(m_historyPath))
         {
-            const AnswerTime answeredAt = parseUtcSpelling(history.answeredAt.get());
-            if (answeredAt && answeredAt > m_answeredAt)
-                takeAnswer(*answeredAt, history.newestVersion.get());
+            const OptionalCheckTime answeredAt = parseUtcSpelling(history.answeredAt.get());
+            if (answeredAt && answeredAt > m_lastSuccessfulCheckAt)
+                applyCheckResult(*answeredAt, history.newestVersion.get());
         }
     }
 
@@ -156,25 +156,25 @@ namespace ClaFi
     // done event raised it.
     void UpdateCheck::start()
     {
-        if (!available() || m_state == UpdateState::Checking)
+        if (!isConfigured() || m_state == UpdateState::Checking)
             return;
-        m_failure.clear();
-        m_fetch = std::make_unique<WebFetch>(tagsAddress());
+        m_failureMessage.clear();
+        m_fetch = std::make_unique<WebFetch>(matchingTagsUrl());
         m_fetch->onDone([this](WebFetchEvent& event) {
-            finish(event.sender());
+            handleFetchCompletion(event.sender());
         });
         setState(UpdateState::Checking);
     }
 
     void UpdateCheck::startIfDue()
     {
-        if (!automatic() || !available() || m_state == UpdateState::Checking)
+        if (!automaticChecksEnabled() || !isConfigured() || m_state == UpdateState::Checking)
             return;
         const auto now = std::chrono::system_clock::now();
-        const auto recent = [now](const AnswerTime time) {
+        const auto recent = [now](const OptionalCheckTime time) {
             return time && *time > now - k_automaticInterval;
         };
-        if (recent(m_answeredAt) || recent(m_attemptedAt))
+        if (recent(m_lastSuccessfulCheckAt) || recent(m_lastAutomaticAttemptAt))
             return;
         const std::chrono::sys_seconds attemptedAt = std::chrono::ceil<std::chrono::seconds>(now);
         if (!m_historyPath.empty())
@@ -189,11 +189,11 @@ namespace ClaFi
             if (!history.write(m_historyPath))
                 return;
         }
-        m_attemptedAt = attemptedAt;
+        m_lastAutomaticAttemptAt = attemptedAt;
         start();
     }
 
-    std::wstring UpdateCheck::tagsAddress() const
+    std::wstring UpdateCheck::matchingTagsUrl() const
     {
         std::wstring address{ k_apiAddress };
         address += m_source.repository;
@@ -203,22 +203,22 @@ namespace ClaFi
     }
 
     // A failure leaves the last answer where it is, so its time still says when one arrived.
-    void UpdateCheck::finish(const WebFetch& fetch)
+    void UpdateCheck::handleFetchCompletion(const WebFetch& fetch)
     {
         const std::optional<std::vector<std::wstring>> versions = fetch.status() == k_statusOk
             ? taggedVersions(fetch.body(), m_source.tagPrefix)
             : std::nullopt;
         if (!versions)
         {
-            m_failure = fetch.failure();
-            if (m_failure.empty())
+            m_failureMessage = fetch.failure();
+            if (m_failureMessage.empty())
             {
                 if (fetch.status() == k_statusOk)
-                    m_failure = L"The server returned an invalid list of releases.";
+                    m_failureMessage = L"The server returned an invalid list of releases.";
                 else if (fetch.status())
-                    m_failure = std::format(L"The server returned HTTP {}.", fetch.status());
+                    m_failureMessage = std::format(L"The server returned HTTP {}.", fetch.status());
                 else
-                    m_failure = L"The server returned no response.";
+                    m_failureMessage = L"The server returned no response.";
             }
             setState(UpdateState::Failed);
             return;
@@ -236,13 +236,13 @@ namespace ClaFi
         }
         const std::chrono::sys_seconds answeredAt =
             std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        storeAnswer(answeredAt, newestSpelling);
-        takeAnswer(answeredAt, newestSpelling);
+        saveCheckResult(answeredAt, newestSpelling);
+        applyCheckResult(answeredAt, newestSpelling);
     }
 
     // **One change for the two values.** The section's handler reads both, and a new time beside
     // the previous answer's version would be an answer nobody gave.
-    void UpdateCheck::storeAnswer(const std::chrono::sys_seconds answeredAt,
+    void UpdateCheck::saveCheckResult(const std::chrono::sys_seconds answeredAt,
         const std::wstring_view newestVersion)
     {
         if (!m_historyPath.empty())
@@ -256,39 +256,44 @@ namespace ClaFi
                 (void)history.write(m_historyPath);
             }
         }
-        if (!m_record)
+        if (!m_configSection)
             return;
-        const Dom::Transaction transaction = m_record->startTransaction();
-        RecordNode& answeredAtNode = (*m_record / RecordNodes::AnsweredAt).as<RecordNode>();
-        RecordNode& newestVersionNode = (*m_record / RecordNodes::NewestVersion).as<RecordNode>();
+        const Dom::Transaction transaction = m_configSection->startTransaction();
+        RecordNode& answeredAtNode =
+            (*m_configSection / RecordNodes::AnsweredAt).as<RecordNode>();
+        RecordNode& newestVersionNode =
+            (*m_configSection / RecordNodes::NewestVersion).as<RecordNode>();
         answeredAtNode.set(utcSpelling(answeredAt));
         newestVersionNode.set(std::wstring{ newestVersion });
     }
 
-    void UpdateCheck::takeRecord()
+    void UpdateCheck::loadConfigResult()
     {
-        const RecordNode& answeredAtNode = (*m_record / RecordNodes::AnsweredAt).as<RecordNode>();
+        const RecordNode& answeredAtNode =
+            (*m_configSection / RecordNodes::AnsweredAt).as<RecordNode>();
         const RecordNode& newestVersionNode =
-            (*m_record / RecordNodes::NewestVersion).as<RecordNode>();
-        const AnswerTime moment = parseUtcSpelling(answeredAtNode.get());
-        if (!moment || moment <= m_answeredAt)
+            (*m_configSection / RecordNodes::NewestVersion).as<RecordNode>();
+        const OptionalCheckTime moment = parseUtcSpelling(answeredAtNode.get());
+        if (!moment || moment <= m_lastSuccessfulCheckAt)
             return;
-        takeAnswer(moment.value(), newestVersionNode.get());
+        applyCheckResult(moment.value(), newestVersionNode.get());
     }
 
     // **A running version ahead of every tag is the latest** - one bumped and not yet released. An
     // answer kept by an earlier run is compared against the version running now, so an update
     // installed since then reads as the latest.
-    void UpdateCheck::takeAnswer(const std::chrono::sys_seconds answeredAt,
+    void UpdateCheck::applyCheckResult(const std::chrono::sys_seconds answeredAt,
         const std::wstring_view newestVersion)
     {
         const std::optional<Version> newest = parseVersion(newestVersion);
-        const bool newer = newest && newest.value() > parseVersion(m_version).value_or(Version{});
+        const bool newer = newest
+            && newest.value() > parseVersion(m_runningVersion).value_or(Version{});
         const UpdateState state = newer ? UpdateState::Newer : UpdateState::Latest;
         std::wstring newerVersion = newer ? std::wstring{ newestVersion } : std::wstring{};
-        if (state == m_state && newerVersion == m_newerVersion && answeredAt == m_answeredAt)
+        if (state == m_state && newerVersion == m_newerVersion
+            && answeredAt == m_lastSuccessfulCheckAt)
             return;
-        m_answeredAt = answeredAt;
+        m_lastSuccessfulCheckAt = answeredAt;
         m_newerVersion = std::move(newerVersion);
         setState(state);
     }

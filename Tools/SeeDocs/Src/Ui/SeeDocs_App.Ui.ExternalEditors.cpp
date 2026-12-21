@@ -348,9 +348,10 @@ namespace SeeDocs_App::Ui
     {
         for (const SourceLanguage language : { SourceLanguage::Cpp, SourceLanguage::Pascal })
         {
-            launchFor(language).commandChanged = onEditorCommandChange(m_context, language,
+            launchStateFor(language).commandChangeConnection = onEditorCommandChange(
+                m_context, language,
                 [this, language]() {
-                    launchFor(language).notice.withdraw();
+                    launchStateFor(language).launchErrorNotice.withdraw();
                 });
         }
     }
@@ -368,19 +369,20 @@ namespace SeeDocs_App::Ui
             return;
         replaceEvery(command, k_filePlaceholder, file.wstring());
         replaceEvery(command, k_linePlaceholder, std::to_wstring(line));
-        Launch& launch = launchFor(language);
-        launch.notice.withdraw();
-        launch.program = splitCommandLine(command).program;
-        launch.file = file;
-        launch.command = std::make_unique<CommandRun>(command);
-        launch.command->onDone([this, language](CommandRunEvent& event) {
+        EditorLaunchState& launch = launchStateFor(language);
+        launch.launchErrorNotice.withdraw();
+        launch.editorProgram = splitCommandLine(command).program;
+        launch.sourceFile = file;
+        launch.commandRun = std::make_unique<CommandRun>(command);
+        launch.commandRun->onDone([this, language](CommandRunEvent& event) {
             handleCommandCompletion(language, event.sender());
         });
     }
 
-    ExternalEditorLauncher::Launch& ExternalEditorLauncher::launchFor(const SourceLanguage language)
+    ExternalEditorLauncher::EditorLaunchState& ExternalEditorLauncher::launchStateFor(
+        const SourceLanguage language)
     {
-        return language == SourceLanguage::Pascal ? m_delphiLaunch : m_cppLaunch;
+        return language == SourceLanguage::Pascal ? m_delphiLaunchState : m_cppLaunchState;
     }
 
     // **Headed with the button and the file**, since the answer may come long after the click. The
@@ -391,12 +393,13 @@ namespace SeeDocs_App::Ui
     void ExternalEditorLauncher::handleCommandCompletion(const SourceLanguage language,
         const CommandRun& command)
     {
-        Launch& launch = launchFor(language);
+        EditorLaunchState& launch = launchStateFor(language);
         const std::wstring_view languageName = editorLanguageName(language);
-        Text message{ L"Could not open ", m_context.fileLink(launch.file), L" in the editor. " };
-        const std::filesystem::path program{ launch.program };
+        Text message{
+            L"Could not open ", m_context.fileLink(launch.sourceFile), L" in the editor. " };
+        const std::filesystem::path program{ launch.editorProgram };
         const Text label = program.has_parent_path()
-            ? m_context.fileLink(program) : Text{ launch.program };
+            ? m_context.fileLink(program) : Text{ launch.editorProgram };
         switch (command.outcome())
         {
             case CommandOutcome::NotFound:
@@ -421,7 +424,7 @@ namespace SeeDocs_App::Ui
             message << k_endLine << errorDescription(command.error());
         else if (command.exitCode())
             message << k_endLine << L"Shell exit code " << std::to_wstring(command.exitCode()) << L".";
-        launch.notice = notices().post(Notice{
+        launch.launchErrorNotice = notices().post(Notice{
             .icon = MessageIcon::Error,
             .title = std::wstring{ k_openInEditorCaption },
             .message = std::move(message),

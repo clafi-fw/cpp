@@ -42,21 +42,21 @@ namespace SeeDocs_App::Ui
         void open(SourceLanguage, const std::filesystem::path& file, std::size_t line);
     private:
         // The latest command and any launch error for one language.
-        struct Launch
+        struct EditorLaunchState
         {
-            std::unique_ptr<ClaFi::CommandRun> command{};
-            std::wstring program{};   // what the line starts with, as a notice names it
-            std::filesystem::path file{};
-            ClaFi::NoticeHandle notice{};
-            ClaFi::ScopedEventConnection commandChanged{};
+            std::unique_ptr<ClaFi::CommandRun> commandRun{};
+            std::wstring editorProgram{}; // Program name shown in launch errors.
+            std::filesystem::path sourceFile{};
+            ClaFi::NoticeHandle launchErrorNotice{};
+            ClaFi::ScopedEventConnection commandChangeConnection{};
         };
     private:
-        [[nodiscard]] Launch& launchFor(SourceLanguage);
+        [[nodiscard]] EditorLaunchState& launchStateFor(SourceLanguage);
         // Reports errors that prevented the editor from starting.
         void handleCommandCompletion(SourceLanguage, const ClaFi::CommandRun&);
     private:
         ClaFi::AppContext& m_context;
-        Launch m_cppLaunch{};
-        Launch m_delphiLaunch{};
+        EditorLaunchState m_cppLaunchState{};
+        EditorLaunchState m_delphiLaunchState{};
     };
 }

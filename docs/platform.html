@@ -747,6 +747,17 @@
             of its own, answered on the UI thread through a <code>UiTimer</code>. A fetch cancels its request and
             joins its thread in its destructor, and the context is destroyed before the platform, so the timer the
             fetch stops during destruction is stopped while the timer manager still exists.</p>
+            <p><code>updateCheck().isConfigured()</code> returns true when the application supplies
+            a repository and a version in <code>major.minor.patch</code> form. After a successful
+            check, <code>lastSuccessfulCheckAt()</code> returns its time as an
+            <code>UpdateCheck::OptionalCheckTime</code>. The optional is empty until a check
+            succeeds or the application loads a saved result. If a request fails,
+            <code>failureMessage()</code> describes the error. The last successful result remains available.
+            <code>newerReleaseUrl()</code> returns the release page URL when a newer version is
+            known and an empty string otherwise.</p>
+            <p><code>AppContext</code> calls <code>bindConfig()</code> to load saved results and
+            store subsequent ones. <code>automaticChecksEnabled()</code> reads the user's
+            preference and <code>setAutomaticChecksEnabled()</code> writes it to the bound section.</p>
             <p>Window applications check at startup when the user has enabled automatic checks.
             Set <code>ApplicationProperties::checkForUpdatesAtStartup</code> to <code>false</code> to
             choose the start point. Call <code>updateCheck().startIfDue()</code> there. ClaFi records

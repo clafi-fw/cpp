@@ -114,7 +114,7 @@ namespace ClaFi
             Padding{ 0.0f },
             titleText(params.appContext())
         );
-        if (appContext().updateCheck().available())
+        if (appContext().updateCheck().isConfigured())
         {
             addUpdateRows(options);
         }
@@ -168,16 +168,16 @@ namespace ClaFi
         });
         m_checkButton->onClick(&appContext().updateCheck(), &UpdateCheck::start);
         m_checkAutomaticallyBox->bindChoice([this]() {
-            return appContext().updateCheck().automatic();
+            return appContext().updateCheck().automaticChecksEnabled();
         }, [this, savesOnAccept = options.savesSettingsOnAccept]() {
             UpdateCheck& updates = appContext().updateCheck();
-            const bool turningOn = !updates.automatic();
+            const bool turningOn = !updates.automaticChecksEnabled();
             if (turningOn && !savesOnAccept && !appContext().configFolderExists())
             {
                 if (!allowSettingsStorage(*m_checkAutomaticallyBox))
                     return;
             }
-            updates.setAutomatic(turningOn);
+            updates.setAutomaticChecksEnabled(turningOn);
             m_checkAutomaticallyBox->invalidateState();
         });
         m_updateConnection = appContext().updateCheck().onChange(
@@ -239,7 +239,7 @@ namespace ClaFi
                     break;
                 case UpdateState::Failed:
                     words << Icons::messageText(MessageIcon::Error, L"Could not check for updates. ")
-                        << updates.failure();
+                        << updates.failureMessage();
                     break;
             }
             if (!updates.newerVersion().empty())
@@ -248,14 +248,15 @@ namespace ClaFi
                 {
                     words << k_endLine;
                 }
-                words << LinkText{ updates.releaseAddress(), L"Version ", updates.newerVersion(), L" is available" };
+                words << LinkText{ updates.newerReleaseUrl(), L"Version ",
+                    updates.newerVersion(), L" is available" };
             }
             return Text{ StyledText{ TextStyles::SubHeading, words } };
         }
 
         Text lastCheckText(const UpdateCheck& updates, const std::chrono::sys_seconds now)
         {
-            const UpdateCheck::AnswerTime answeredAt = updates.answeredAt();
+            const UpdateCheck::OptionalCheckTime answeredAt = updates.lastSuccessfulCheckAt();
             std::wstring age = answeredAt ? ageSpelling(*answeredAt, now) : L"Never";
             uppercaseFirst(age);
             return Text{ StyledText{ TextStyles::SubBody, L"Last checked: ", age } };

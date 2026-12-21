@@ -38,24 +38,24 @@ namespace ClaFi::Tools::WhatsClip
     {
         // What a NUL, any other control and a byte the encoding has no character for read as:
         // marks the monospace faces have a cell for.
-        constexpr wchar_t k_nulStandIn = L'\u2219';
-        constexpr wchar_t k_controlStandIn = L'\u25AB';
-        constexpr wchar_t k_noCharacterStandIn = L'\u25CA';
+        constexpr wchar_t k_nulMarker = L'\u2219';
+        constexpr wchar_t k_controlMarker = L'\u25AB';
+        constexpr wchar_t k_replacementCharacterMarker = L'\u25CA';
         // A NUL ends the line after this much text - the least strings(1) calls a string.
-        constexpr std::size_t k_minStringLength = 4;
+        constexpr std::size_t k_minRunLengthForLineBreak = 4;
         constexpr std::size_t k_binarySampleBytes = 1024;
 
         // A text format whose block is one NUL-terminated string, and the byte width of
         // that terminator. The content is cut to the terminator before the encoding is judged.
         // The encoding is judged from the bytes, and a run of zero padding reads as the high
         // halves of UTF-16 units - so left in, the slack carries an ASCII format off to UTF-16.
-        struct TerminatedText
+        struct NulTerminatedFormat
         {
             std::wstring_view name;
-            std::size_t unit;
+            std::size_t terminatorWidthBytes;
         };
 
-        constexpr TerminatedText k_terminatedTextFormats[] = {
+        constexpr NulTerminatedFormat k_terminatedTextFormats[] = {
             { L"CF_TEXT", 1 },
             { L"CF_OEMTEXT", 1 },
             { L"CF_UNICODETEXT", 2 },
@@ -64,12 +64,12 @@ namespace ClaFi::Tools::WhatsClip
 
         // The width of a terminated-string format's terminator, or zero for a format whose
         // structure this viewer does not know and reads whole.
-        [[nodiscard]] std::size_t terminatorWidthOf(const std::wstring_view formatName)
+        [[nodiscard]] std::size_t terminatorWidthBytesFor(const std::wstring_view formatName)
         {
-            for (const TerminatedText& format : k_terminatedTextFormats)
+            for (const NulTerminatedFormat& format : k_terminatedTextFormats)
             {
                 if (format.name == formatName)
-                    return format.unit;
+                    return format.terminatorWidthBytes;
             }
 
             return 0;
@@ -77,7 +77,7 @@ namespace ClaFi::Tools::WhatsClip
 
         // The offset of the first wide NUL - two zero bytes on an even boundary - or the size
         // where there is none.
-        [[nodiscard]] std::size_t wideNulByteOffset(const std::string_view bytes)
+        [[nodiscard]] std::size_t firstUtf16NulByteOffset(const std::string_view bytes)
         {
             std::size_t index = 0;
             while (index + 1 < bytes.size())
@@ -100,7 +100,7 @@ namespace ClaFi::Tools::WhatsClip
             if (terminatorWidth == 1)
                 return bytes.substr(0, bytes.find('\0'));
             if (terminatorWidth == 2)
-                return bytes.substr(0, wideNulByteOffset(bytes));
+                return bytes.substr(0, firstUtf16NulByteOffset(bytes));
 
             return bytes;
         }
@@ -113,7 +113,7 @@ namespace ClaFi::Tools::WhatsClip
         }
 
         // The reading cut where withoutTrailingNuls cuts its text, ending where the run began.
-        void cutTrailingNuls(DecodedText& decoded)
+        void trimTrailingNuls(DecodedText& decoded)
         {
             const std::size_t keptLength = withoutTrailingNuls(decoded.text).size();
             decoded.text.resize(keptLength);
@@ -138,7 +138,7 @@ namespace ClaFi::Tools::WhatsClip
         // What no text holds: a control other than the tab, the line breaks and the form feed,
         // and the replacement a failed reading leaves. The C1 controls are not counted - Latin-1
         // is the reading of last resort, and it spells a code page's quotes and dashes as them.
-        [[nodiscard]] bool isBinaryCharacter(const wchar_t value)
+        [[nodiscard]] bool suggestsBinaryData(const wchar_t value)
         {
             if (value == L'\t' || value == L'\n' || value == L'\r' || value == L'\f')
                 return false;
@@ -166,17 +166,17 @@ namespace ClaFi::Tools::WhatsClip
                 const std::size_t byteStart = decoded.byteOffsets[unitIndex];
                 if (value == L'\0')
                 {
-                    result.appendCodeUnit(k_nulStandIn, byteStart);
-                    if (stringLength >= k_minStringLength)
+                    result.appendCodeUnit(k_nulMarker, byteStart);
+                    if (stringLength >= k_minRunLengthForLineBreak)
                         result.appendCodeUnit(L'\n', decoded.byteOffsets[unitIndex + 1]);
                     stringLength = 0;
                 }
                 else
                 {
                     if (isMarkedControl(value))
-                        result.appendCodeUnit(k_controlStandIn, byteStart);
+                        result.appendCodeUnit(k_controlMarker, byteStart);
                     else if (value == L'\uFFFD')
-                        result.appendCodeUnit(k_noCharacterStandIn, byteStart);
+                        result.appendCodeUnit(k_replacementCharacterMarker, byteStart);
                     else
                         result.appendCodeUnit(value, byteStart);
                     stringLength = isStringCharacter(value) ? stringLength + 1 : 0;
@@ -356,20 +356,21 @@ namespace ClaFi::Tools::WhatsClip
         // content before the pick, so the slack sways neither the encoding it is read in nor the
         // text; any other is read whole and drops only the run of NULs its tail is padded with,
         // keeping the ones it sets between strings.
-        const std::size_t terminatorWidth = terminatorWidthOf(name);
+        const std::size_t terminatorWidth = terminatorWidthBytesFor(name);
         const std::string_view content = bytesBeforeTerminator(bytes, terminatorWidth);
         DecodedText decoded = m_encodingPicker.decode(name, content);
         if (terminatorWidth == 0)
-            cutTrailingNuls(decoded);
+            trimTrailingNuls(decoded);
         DecodedText marked = withControlsMarked(decoded);
         body().originalDecodedText = std::move(decoded.text);
         return marked;
     }
 
-    bool TextPageBase::isBinary(const std::string_view bytes, const Transfer::Format& format) const
+    bool TextPageBase::looksBinary(const std::string_view bytes,
+        const Transfer::Format& format) const
     {
         const std::wstring name = customFormatName(format);
-        if (terminatorWidthOf(name) != 0)
+        if (terminatorWidthBytesFor(name) != 0)
             return false;
 
         // Detect the encoding before sampling. The sample can end inside a character.
@@ -386,7 +387,7 @@ namespace ClaFi::Tools::WhatsClip
         else
             text = rightTrimmedView(text, L"\uFFFD");
 
-        return std::ranges::any_of(text, isBinaryCharacter);
+        return std::ranges::any_of(text, suggestsBinaryData);
     }
 
     void TextPageBase::resolveClipboardCodePages(Transfer::Offer& offer)

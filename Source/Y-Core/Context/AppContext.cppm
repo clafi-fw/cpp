@@ -458,7 +458,7 @@ namespace ClaFi
             Dom::Dt::Section{
                 std::forward<Schema>(schema),
                 coreConfigSchema(createGpuBackend != nullptr, offersRenderScale,
-                    m_updateCheck.available(), defaults)
+                    m_updateCheck.isConfigured(), defaults)
             },
             Dom::WriteDefaults::No
         }
@@ -765,9 +765,9 @@ namespace ClaFi
 
     void AppContext::connectUpdateCheck(const UpdateSource& updates)
     {
-        if (!m_updateCheck.available())
+        if (!m_updateCheck.isConfigured())
             return;
-        m_updateCheck.keepIn(m_config.childSection(k_updateCheckSectionName),
+        m_updateCheck.bindConfig(m_config.childSection(k_updateCheckSectionName),
             configFolder() / updates.historyFile);
     }
 

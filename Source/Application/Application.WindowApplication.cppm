@@ -345,7 +345,7 @@ namespace ClaFi
     void WindowApplicationBase::connectUpdateNotice()
     {
         UpdateCheck& updates = m_context.updateCheck();
-        if (!updates.automatic())
+        if (!updates.automaticChecksEnabled())
             return;
         updates.startIfDue();
         if (updates.state() != UpdateState::Checking)
@@ -368,7 +368,7 @@ namespace ClaFi
         const UpdateCheck& updates = m_context.updateCheck();
         if (updates.state() != UpdateState::Newer)
             return;
-        const std::wstring address = updates.releaseAddress();
+        const std::wstring address = updates.newerReleaseUrl();
         Text message{};
         message << L"Version ";
         message << updates.newerVersion();
