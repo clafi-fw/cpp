@@ -363,12 +363,10 @@ namespace ClaFi::Controls
     // from other views, so only consider children of this stack.
     std::vector<Control*> StackView::itemsToDrag(Control& item)
     {
-        const ItemHold pressedHold = item.hold();
-        if (pressedHold == ItemHold::NoSet)
-            return StackViewBase::itemsToDrag(item);
-        if (itemDragMode() == ItemDragMode::SelectByRectangle)
+        const ItemDragMode mode = itemDragMode();
+        if (mode == ItemDragMode::None || mode == ItemDragMode::SelectByRectangle)
             return {};
-        if (pressedHold == ItemHold::NotHeld)
+        if (item.hold() != ItemHold::Held)
             return StackViewBase::itemsToDrag(item);
         std::vector<Control*> result{};
         for (ControlPtr& control : controls())

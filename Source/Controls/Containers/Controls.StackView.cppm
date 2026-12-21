@@ -154,7 +154,12 @@ namespace ClaFi::Controls
     template<typename ...Args>
     StackView::StackView(const CreateParams& params, Args && ...args)
         :
-        StackViewBase{ params, std::forward<Args>(args)... },
+        StackViewBase{
+            params,
+            READ_DECLARED_PROPERTY(selectionMode) == SelectionMode::Multi
+                ? ItemDragMode::SelectByRectangle : ItemDragMode::None,
+            std::forward<Args>(args)...
+        },
         INIT_PROPERTY(selectionMode)
     {
         connectSelectionActions();

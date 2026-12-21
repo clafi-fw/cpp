@@ -133,7 +133,7 @@ namespace Themes_App
 
         ScrollBox& m_treeScroll{ createLeftBar<ScrollBox>(ScrollBars::Vertical, Elements::Section) };
         TreeView& m_tree{ m_treeScroll.createBody<TreeView>(
-            Padding{ 4.0f }, ItemDragMode::ZoneDrop, DragReordering::Enabled
+            Padding{ 4.0f }, ItemDragMode::ZoneDrop
         ) };
         PageControl& m_pages{ createBody<PageControl>() };
         Panel& m_palettePage{ m_pages.add<Panel>() };

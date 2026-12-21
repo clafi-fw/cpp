@@ -314,7 +314,8 @@ namespace ClaFi::Documents
                 DocumentStorageView{ &storageFolder(), primaryStorage() },
                 StorageTilesView{ storageTiles() },
                 storageTiles() ? SelectionMode::None : SelectionMode::Multi,
-                storageTiles() ? ItemDragMode::SelectByRectangle : ItemDragMode::ReorderSiblings,
+                // The page handles file drags from tiles.
+                ItemDragMode::None,
                 editHandler(),
                 menuHandler()
             }

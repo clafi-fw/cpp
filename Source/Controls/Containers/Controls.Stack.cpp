@@ -66,7 +66,8 @@ namespace ClaFi::Controls
 
     bool StackPanelBase::defaultCanDragItem(Control& item)
     {
-        return m_dragReordering == DragReordering::Enabled && item.visible();
+        return item.visible() && (m_itemDragMode == ItemDragMode::ReorderSiblings
+            || m_itemDragMode == ItemDragMode::ZoneDrop);
     }
 
     std::vector<Control*> StackPanelBase::itemsToDrag(Control& item)
@@ -85,7 +86,7 @@ namespace ClaFi::Controls
                 updateReorderDrag(event);
             return;
         }
-        if (m_dragReordering != DragReordering::Enabled || event.hoveredControlLocked()
+        if (m_itemDragMode != ItemDragMode::ReorderSiblings || event.hoveredControlLocked()
             || !event.pastThreshold())
             return;
         Control* child = directChildContaining(&event.control());

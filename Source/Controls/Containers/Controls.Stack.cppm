@@ -21,9 +21,10 @@ namespace ClaFi::Controls
     // What a drag that starts on a stack item does. See Selection-Model#itemdragmode
     export enum class ItemDragMode
     {
-        SelectByRectangle,
-        ReorderSiblings,
-        ZoneDrop
+        None,              // leave item drags to other controls
+        SelectByRectangle, // start a selection rectangle on an item in a multi-selection view
+        ReorderSiblings,   // move siblings within a single row or column as the pointer moves
+        ZoneDrop           // offer a drop before, inside or after a target row in a stack view
     };
 
     // The position a release offers relative to the target row. See Selection-Model#itemdragmode
@@ -90,13 +91,6 @@ namespace ClaFi::Controls
         EqualFit   // equal shares that can shrink to fit a narrow wrapping lane
     };
 
-    // Whether items can be reordered by dragging. See Item-Containers#dragreordering
-    export enum class DragReordering
-    {
-        Disabled,
-        Enabled
-    };
-
     export class StackPanelBase;
 
     // Asks whether the user can drag this item. See Item-Containers#candragitemevent
@@ -136,8 +130,8 @@ namespace ClaFi::Controls
         DECLARE_WRITABLE_PROPERTY(LaneSize, laneSize, setLaneSize, LaneSize{})
         // How a lane sizes the items in it.
         DECLARE_WRITABLE_PROPERTY(ItemSizing, itemSizing, setItemSizing, ItemSizing::Natural)
-        // Whether items can be reordered by dragging. See Item-Containers#dragreordering
-        DECLARE_PROPERTY(DragReordering, dragReordering, DragReordering::Disabled)
+        // Multi-selection views default to SelectByRectangle. See Selection-Model#itemdragmode
+        DECLARE_PROPERTY(ItemDragMode, itemDragMode, ItemDragMode::None)
     public:
         // Asked for the pressed item and the siblings that bound a drag.
         DECLARE_EVENT(CanDragItemEvent, OnCanDragItem, onCanDragItem)
@@ -365,8 +359,6 @@ namespace ClaFi::Controls
         template <typename... Args>
         explicit StackViewBase(const CreateParams&, Args&&...);
     public:
-        // The gesture that begins on an item. See Selection-Model#itemdragmode
-        DECLARE_PROPERTY(ItemDragMode, itemDragMode, ItemDragMode::SelectByRectangle)
         // Which items can trigger a preview. See Item-Containers#itempreviewmode
         DECLARE_WRITABLE_PROPERTY(ItemPreviewMode, itemPreviewMode, setItemPreviewMode, ItemPreviewMode::CurrentItem)
     public:
@@ -471,7 +463,7 @@ namespace ClaFi::Controls
         INIT_PROPERTY(orientation),
         INIT_PROPERTY(laneSize),
         INIT_PROPERTY(itemSizing),
-        INIT_PROPERTY(dragReordering)
+        INIT_PROPERTY(itemDragMode)
     {
     }
 
@@ -483,7 +475,6 @@ namespace ClaFi::Controls
             FocusPolicy::Own,
             std::forward<Args>(args)...
         },
-        INIT_PROPERTY(itemDragMode),
         INIT_PROPERTY(itemPreviewMode),
         m_itemPreviewTimer{ makeOnEvent<TimerEvent>(this, &StackViewBase::onItemPreviewTimer) }
     {

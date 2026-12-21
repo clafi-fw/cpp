@@ -973,20 +973,24 @@ sceneList.<span class="fn">onItemPreview</span>([<span class="kw">this</span>](<
                 <tr><td>Ctrl with a mouse click, or Ctrl+Space</td><td>Toggles the item.</td></tr>
                 <tr><td>Ctrl with an arrow</td><td>Moves the current item alone, for Ctrl+Space to toggle.</td></tr>
                 <tr><td>A drag from the surface</td><td>Sweeps a rectangle over the items it crosses.</td></tr>
-                <tr><td>A drag from an item</td><td><code>ItemDragMode::SelectByRectangle</code> starts a selection rectangle. <code>ReorderSiblings</code> moves items within the stack. <code>ZoneDrop</code> previews a destination until release.</td></tr>
+                <tr><td>A drag from an item</td><td><code>itemDragMode()</code> determines how the stack handles the drag.</td></tr>
             </table>
             <p>Ranges and rectangles also apply to items in nested panels.</p>
+            <p><strong>A multi-selection view defaults to <code>ItemDragMode::SelectByRectangle</code>.</strong>
+            This lets the user start a selection rectangle on an item as well as on the background.
+            Pass <code>ItemDragMode::None</code> to leave item drags to other controls while keeping
+            rectangle selection on the background. Other stacks default to <code>None</code>.</p>
             <p>To let the user reorder rows in a single column, pass
-            <code>Orientation::Vertical</code>, <code>ItemDragMode::ReorderSiblings</code> and
-            <code>DragReordering::Enabled</code> to the view. Use <code>onCanDragItem</code>
-            to keep specific rows in place. Pressing Escape restores the original order.</p>
+            <code>Orientation::Vertical</code> and <code>ItemDragMode::ReorderSiblings</code>
+            to the stack. For a single row, use <code>Orientation::Horizontal</code>.
+            Use <code>onCanDragItem</code> to keep specific items in place.
+            Pressing Escape restores the original order.</p>
             <p>Use <code>onItemReorder</code> to read the moved <code>items</code> and the
             <code>destinationIndex</code> of the first one in the resulting order. For example,
             moving B and C to index 2 in A, B, C, D produces A, D, B, C.
-            Code can call <code>moveItemsToIndex(items, destinationIndex)</code> even when
-            drag reordering is disabled.</p>
-            <p>For <code>ZoneDrop</code>, pass <code>DragReordering::Enabled</code> and use
-            <code>onCanDragItem</code> to restrict which items the user can drag. In
+            Code can call <code>moveItemsToIndex(items, destinationIndex)</code> in any drag mode.</p>
+            <p>Pass <code>ItemDragMode::ZoneDrop</code> to a stack view to offer drop zones.
+            Use <code>onCanDragItem</code> to restrict which items the user can drag. In
             <code>onCanDropItems</code>, inspect the carried <code>items</code>, the target row and its
             <code>DropZone</code>. Set <code>allowed</code> to accept the position. The top 30% offers
             <code>Before</code> and the rest of the row offers <code>Inside</code>. At the end of a
@@ -1141,7 +1145,8 @@ sceneList.<span class="fn">onItemPreview</span>([<span class="kw">this</span>](<
                 <tr><td><code>StackBase::OnCurrentItemChange</code></td><td><code>CurrentItemChangeEvent</code> - the current item moved. Carries <code>previousItem</code>.</td></tr>
                 <tr><td><code>StackViewBase::itemPreviewMode()</code>, <code>previewTarget()</code></td><td>Which items can trigger a preview and the current target.</td></tr>
                 <tr><td><code>StackViewBase::OnItemPreview</code></td><td><code>StackViewBase::ItemPreviewEvent</code> carries the stack and the item to preview.</td></tr>
-                <tr><td><code>StackView::selectionMode</code>, <code>itemDragMode</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>. Choose <code>ItemDragMode::SelectByRectangle</code>, <code>ReorderSiblings</code> or <code>ZoneDrop</code>.</td></tr>
+                <tr><td><code>StackView::selectionMode()</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>.</td></tr>
+                <tr><td><code>StackPanelBase::itemDragMode()</code></td><td>How the stack handles a drag that starts on an item.</td></tr>
                 <tr><td><code>StackView::selection()</code>, <code>setSelection()</code></td><td>The selected set, and a way to state it.</td></tr>
                 <tr><td><code>StackView::OnSelectionChange</code>, <code>OnCanSelectItem</code></td><td>The set changed; may this item join it.</td></tr>
                 <tr><td><code>FocusNavigator::enterShown(control)</code></td><td>Moves the focus into a control the way a show enters it, and answers the stop.</td></tr>

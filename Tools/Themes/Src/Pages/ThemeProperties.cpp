@@ -156,7 +156,7 @@ namespace Themes_App
             m_list{ m_page.createBody<ScrollBox>(
                 ScrollBars::Vertical, Elements::Section, Border{ Thickness::Thin }
             ).createBody<StackView>(
-                Orientation::HorizontalWrap, SelectionMode::Multi, ItemDragMode::SelectByRectangle,
+                Orientation::HorizontalWrap, SelectionMode::Multi,
                 Padding{ 6.0f }, Spacing{ 4.0f }, VerticalAlign::Top
             ) }
         {

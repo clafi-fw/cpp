@@ -347,7 +347,7 @@ namespace SeeDocs_App::Ui
                 params,
                 FocusPolicy::Parent,
                 Grids::GridLines::Horizontal,
-                DragReordering::Enabled
+                ItemDragMode::ReorderSiblings
             },
             m_workspace{ workspace },
             m_project{ project }

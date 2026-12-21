@@ -105,7 +105,7 @@ namespace SeeDocs_App::Ui
     TreeNode& SidebarEditor::addRoot(const std::wstring_view projectName)
     {
         return m_tree.addNode(
-            DragReordering::Enabled,
+            ItemDragMode::ReorderSiblings,
             HeaderText{ rowIcon(RowIcon::Project), Space{ k_rowIconGap }, projectName }
         );
     }
@@ -220,7 +220,7 @@ namespace SeeDocs_App::Ui
                 {
                     TreeNode& node = holder.addNode(
                         std::type_identity<SidebarNodeHeader>{},
-                        DragReordering::Enabled,
+                        ItemDragMode::ReorderSiblings,
                         HeaderText{ item.name }
                     );
                     SidebarNodeHeader& header = static_cast<SidebarNodeHeader&>(node.header());

@@ -256,7 +256,8 @@ namespace Themes_App
             BodyProps{
                 Orientation::Vertical,
                 SelectionMode::Multi,
-                ItemDragMode::ReorderSiblings,
+                // The rules grid handles drags that start on a row.
+                ItemDragMode::None,
                 Padding{ k_pagePadding, k_headPadding },
                 Spacing{ k_sectionSpacing }
             }
@@ -348,7 +349,6 @@ namespace Themes_App
             Grids::GridLines::Horizontal,
             FocusPolicy::Parent,
             ItemDragMode::ReorderSiblings,
-            DragReordering::Enabled,
             Grids::Dt::Columns{
                 Grids::Dt::Column{ Tag{ RuleColumn::ApplyTo },
                     Text{ L"Apply to" },

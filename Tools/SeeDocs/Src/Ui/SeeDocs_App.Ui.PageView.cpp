@@ -959,7 +959,7 @@ namespace SeeDocs_App::Ui
         Grids::Grid& grid = body.add<Grids::Grid>(
             Grids::GridLines::Horizontal,
             FocusPolicy::Parent,
-            table.allowRowReordering ? DragReordering::Enabled : DragReordering::Disabled
+            table.allowRowReordering ? ItemDragMode::ReorderSiblings : ItemDragMode::None
         );
         if (table.allowRowReordering)
         {

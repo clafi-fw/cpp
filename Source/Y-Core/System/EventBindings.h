@@ -162,12 +162,19 @@
         type m_##name{ s_##name##Default }; \
     public:
 
+// A base constructor can depend on a property before the derived member is initialized.
+// Read the value from the same argument pack and default as INIT_PROPERTY.
+#define READ_DECLARED_PROPERTY(name) \
+    Props::get(s_##name##Default, std::forward<Args>(args)...)
+
 // Reads one declared property off the constructor pack, as an initializer:
 //
-//     StackView::StackView(const CreateParams& params, Args&&... args)
+//     StackPanelBase::StackPanelBase(const CreateParams& params, Args&&... args)
 //         :
-//         Stack{ params, std::forward<Args>(args)... },
-//         INIT_PROPERTY(selectionMode),
+//         StackBase{ params, std::forward<Args>(args)... },
+//         INIT_PROPERTY(orientation),
+//         INIT_PROPERTY(laneSize),
+//         INIT_PROPERTY(itemSizing),
 //         INIT_PROPERTY(itemDragMode)
 //
 // Names the property alone - the declaration has stated the member, its type and
@@ -177,4 +184,4 @@
 // A property left out of the list keeps its declared default rather than holding
 // nothing, and the scanner reports the omission.
 #define INIT_PROPERTY(name) \
-    m_##name{ Props::get(s_##name##Default, std::forward<Args>(args)...) }
+    m_##name{ READ_DECLARED_PROPERTY(name) }

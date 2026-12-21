@@ -20,14 +20,16 @@ the current item, so that part is here.
 
 ### One set over a page
 
-2026-11-06. Oj asked for the Themes element page to be a single focus scope, as a SeeDocs page is.
-A SeeDocs page is a SingleSelectionStackView, so the rule that a grid standing in a scope is no
-scope of its own had only covered the current item. The element page's rules grid held several
-rules for Delete and a drag, and a grid that is no scope cannot pick into its own set: Shift and
-Ctrl picks go through the scope's pick, so only a band would have filled it. Decided with Oj: the
-page holds the set - its body is a StackView under SelectionMode::Multi and ItemDragMode::ReorderSiblings, its
-CanSelectItemEvent lets in the style's own rows alone, and the grid is given no SelectionMode. The
-other shape, the one current rule as the whole selection, was offered and not taken.
+2026-11-06. The Themes element page needs one focus scope and a shared selection. A SeeDocs
+page already used one focus scope, but its SingleSelectionStackView tracked only the current
+item. The rules grid in Themes needs several rows for Delete and for dragging. Keeping only
+the current rule would lose those operations. A separate set in the grid would miss Shift
+and Ctrl clicks because the page handles them.
+
+The page owns the selection. Its StackView uses SelectionMode::Multi and ItemDragMode::None.
+A drag from the background selects by rectangle. A drag from a rule goes to the grid, which
+uses ItemDragMode::ReorderSiblings and reads the page's selection. CanSelectItemEvent lets
+only the style's own rows into the set.
 
 The framework side is Control::hold, which asks the scope the control stands in and nothing above
 it - a Control virtual, itemHold, so no cast is needed to reach the view through a Control parent.

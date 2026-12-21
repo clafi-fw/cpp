@@ -405,7 +405,6 @@ namespace ClaFi::Documents
             // makes it more than that. Said ahead of the caller's own props, which are read after
             // these and stand in their place - see Props::get.
             SelectionMode::None,
-            ItemDragMode::SelectByRectangle,
             std::forward<Args>(args)...
         }
     {
