@@ -723,7 +723,8 @@ namespace ClaFi::Controls
             : thisEdit;
         adjustJumpHistoryForEdit(thisEdit);
 
-        applySelection(m_history.apply(text(), kind, range, inserted, stepName, before, landing));
+        applySelection(m_history.replaceText(text(), kind, range, inserted, stepName,
+            before, landing));
         textEdited();
     }
 

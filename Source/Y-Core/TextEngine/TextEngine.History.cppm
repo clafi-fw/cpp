@@ -34,14 +34,14 @@ namespace ClaFi
     {
     public:
         // Replaces the range and records the edit. See TextEngine-Types#texthistory
-        [[nodiscard]] EditSelection apply(ControlText&, EditKind, const TextRange& range,
+        [[nodiscard]] EditSelection replaceText(ControlText&, EditKind, const TextRange& range,
             const Text& inserted, const Text& stepName, const EditSelection& before,
             const std::optional<EditSelection>& after = std::nullopt);
         // Records one formatting step with the same selection at both ends.
-        [[nodiscard]] bool format(ControlText&, const TextLayer&, const Text& stepName,
+        [[nodiscard]] bool applyFormatting(ControlText&, const TextLayer&, const Text& stepName,
             const EditSelection&);
         // Records a caret change that leaves the document untouched.
-        void recordSelection(const Text&, const Text& stepName, const EditSelection& before,
+        void recordSelectionChange(const Text&, const Text& stepName, const EditSelection& before,
             const EditSelection& after);
         // Puts the text back the way that many steps found it, and answers where the caret stood
         // before the oldest of them. Empty where the history does not reach.
@@ -49,15 +49,13 @@ namespace ClaFi
         // Does that many undone steps over again, and answers where the newest one's caret lands.
         [[nodiscard]] std::optional<EditSelection> redo(ControlText&, std::size_t steps);
         // Whether the last undo or redo included a replacement that can move saved positions.
-        [[nodiscard]] bool lastUndoRedoReplacedText() const { return m_replacedText; }
+        [[nodiscard]] bool lastUndoRedoReplacedText() const { return m_lastUndoRedoReplacedText; }
         [[nodiscard]] std::size_t undoDepth() const { return m_records.undoDepth(); }
         [[nodiscard]] std::size_t redoDepth() const { return m_records.redoDepth(); }
         void writeUndoStep(std::size_t i, Text&) const; // the newest at 0
         void writeRedoStep(std::size_t i, Text&) const; // the nearest at 0
-        // Ends the run the next edit could have joined, and the step an automatic edit could.
-        // A run is what the user typed without looking away, so a click, an arrow key or a
-        // focus change closes one even though the text is untouched.
-        void breakRun();
+        // Keep subsequent typing, deletions and automatic edits out of the current step.
+        void endEditRun();
         void clear();
     private:
         // One replacement: at `start`, `removed` went out and `inserted` took its place - so undo
@@ -79,13 +77,14 @@ namespace ClaFi
         struct Record
         {
             EditKind kind{ EditKind::Replace };
-            bool formatting{ false };
+            bool formattingOnly{ false };
             std::optional<Change> change{};
-            Changes automatic{};   // in the order they were made
+            Changes automaticChanges{}; // in the order they were made
             Text stepName{};       // empty to derive the name from the edit
             EditSelection before{};
             std::optional<EditSelection> after{};   // where a redo lands, where the step stated it
-            [[nodiscard]] bool replacesText() const { return change.has_value() && !formatting; }
+            [[nodiscard]] bool replacesText() const
+                { return change.has_value() && !formattingOnly; }
         };
     private:
         // Deep enough that reaching the end takes a session's typing, and shallow enough that
@@ -105,20 +104,20 @@ namespace ClaFi
         // Whether an edit of this shape continues the run the record holds.
         [[nodiscard]] static bool canMergeWithRun(const Record&, EditKind, std::size_t start,
             const Text& removed, const Text& inserted);
-        static void mergeInto(Record&, std::size_t start, const Text& removed,
+        static void mergeIntoRun(Record&, std::size_t start, const Text& removed,
             const Text& inserted);
         static void revert(ControlText&, Record&);
         static void reapply(ControlText&, const Record&);
         // The step's name, or what it did to the text. See TextEngine-Types#step-names
-        static void writeStep(const Record&, Text&);
-        // Whether the text is still the one the records were measured against.
-        [[nodiscard]] bool inSync(const Text&) const;
+        static void appendStepName(const Record&, Text&);
+        // An empty history accepts any length.
+        [[nodiscard]] bool matchesExpectedTextLength(const Text&) const;
     private:
         Records m_records{};
         // Whether the newest record is the step the last edit made, which an automatic edit joins.
         bool m_canAppendAutomaticEdit{ false };
-        bool m_replacedText{ false };
-        // The plain length this history believes the text has - see the note on the class.
-        std::size_t m_textSize{ 0 };
+        bool m_lastUndoRedoReplacedText{ false };
+        // The length of the plain text after the last recorded operation.
+        std::size_t m_expectedTextLength{ 0 };
     };
 }

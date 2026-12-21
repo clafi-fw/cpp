@@ -513,7 +513,7 @@ A named style replaces the previous base. The requested fields take precedence. 
 links, anchors, inline objects and paragraph settings stay in place. The call returns
 <code>true</code> only when a run changes. To preview the result, call it on a copy of the text.</p>
 
-<p>The <code>stepName</code> argument to <code>TextHistory::apply</code> supplies the label
+<p>The <code>stepName</code> argument to <code>TextHistory::replaceText</code> supplies the label
 for undo and redo. With an empty name, the history uses Type or Delete followed by the text
 that was inserted or removed.</p>
 
@@ -527,8 +527,9 @@ caret. The name appears in the undo list. The next character uses the layer, and
 to a different position clears it. Undo and redo restore the caret and its typing style together.
 A change to the typing style alone leaves the document untouched. Editors using
 <code>TextHistory</code> directly can record that step with
-<code>recordSelection(text, stepName, before, after)</code>. Each <code>EditSelection</code> carries
-the editor's typing style index. Zero means the typed text inherits its surroundings.</p>
+<code>recordSelectionChange(text, stepName, before, after)</code>.
+Each <code>EditSelection</code> carries the editor's typing style index.
+Zero means the typed text inherits its surroundings.</p>
 
 <p>After <code>undo</code> or <code>redo</code>, call
 <code>TextHistory::lastUndoRedoReplacedText()</code> to check whether any step inserted,

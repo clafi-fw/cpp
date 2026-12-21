@@ -62,11 +62,11 @@ namespace ClaFi
 
     // TextHistory
 
-    EditSelection TextHistory::apply(ControlText& text, EditKind kind, const TextRange& range,
+    EditSelection TextHistory::replaceText(ControlText& text, EditKind kind, const TextRange& range,
         const Text& inserted, const Text& stepName, const EditSelection& before,
         const std::optional<EditSelection>& after)
     {
-        if (!inSync(text))
+        if (!matchesExpectedTextLength(text))
             clear();
 
         // Both calls below clamp the range against the text, so this is the position the edit
@@ -76,7 +76,7 @@ namespace ClaFi
         // A paragraph an edit empties takes the look of what goes in, and undo puts its own back.
         const ParagraphLook lookBefore = text.paragraphLookAt(start);
         text.replaceText(range, inserted);
-        m_textSize = text.plainText().size();
+        m_expectedTextLength = text.plainText().size();
         const std::optional<ParagraphLook> replacedLook = text.paragraphLookAt(start) != lookBefore
             ? std::optional<ParagraphLook>{ lookBefore }
             : std::nullopt;
@@ -89,7 +89,7 @@ namespace ClaFi
         {
             Record& record = *m_records.newestStep();
             const std::size_t end = start + inserted.plainText().size();
-            record.automatic.push_back(Change{
+            record.automaticChanges.push_back(Change{
                 .start = start,
                 .removed = std::move(removed),
                 .inserted = inserted,
@@ -107,7 +107,7 @@ namespace ClaFi
         Record* open = m_records.openStep();
         if (open && !after.has_value() && canMergeWithRun(*open, kind, start, removed, inserted))
         {
-            mergeInto(*open, start, removed, inserted);
+            mergeIntoRun(*open, start, removed, inserted);
             return selectionAfterEdit(*open);
         }
 
@@ -131,19 +131,19 @@ namespace ClaFi
         return selectionAfterEdit(*m_records.newestStep());
     }
 
-    bool TextHistory::format(ControlText& text, const TextLayer& change, const Text& stepName,
-        const EditSelection& selection)
+    bool TextHistory::applyFormatting(ControlText& text, const TextLayer& change,
+        const Text& stepName, const EditSelection& selection)
     {
         const TextRange range = selection.range.clampedTo(text.plainText().size());
         Text removed = text.restorableText(range);
         if (!text.formatRange(range, change))
             return false;
-        if (!inSync(text))
+        if (!matchesExpectedTextLength(text))
             clear();
-        m_textSize = text.plainText().size();
+        m_expectedTextLength = text.plainText().size();
         m_records.push(Record{
             .kind = EditKind::Replace,
-            .formatting = true,
+            .formattingOnly = true,
             .change = Change{
                 .start = range.start,
                 .removed = std::move(removed),
@@ -157,23 +157,23 @@ namespace ClaFi
         return true;
     }
 
-    void TextHistory::recordSelection(const Text& text, const Text& stepName,
+    void TextHistory::recordSelectionChange(const Text& text, const Text& stepName,
         const EditSelection& before, const EditSelection& after)
     {
-        if (!inSync(text))
+        if (!matchesExpectedTextLength(text))
         {
             clear();
         }
-        m_textSize = text.plainText().size();
+        m_expectedTextLength = text.plainText().size();
         m_records.push(Record{ .stepName = stepName, .before = before, .after = after }, false);
         m_canAppendAutomaticEdit = false;
     }
 
     std::optional<EditSelection> TextHistory::undo(ControlText& text, const std::size_t steps)
     {
-        breakRun();
-        m_replacedText = false;
-        if (!inSync(text))
+        endEditRun();
+        m_lastUndoRedoReplacedText = false;
+        if (!matchesExpectedTextLength(text))
             clear();
         if (steps == 0 || steps > undoDepth())
             return {};
@@ -182,19 +182,19 @@ namespace ClaFi
         for (std::size_t i = 0; i != steps; ++i)
         {
             Record& record = *m_records.newestStep();
-            m_replacedText |= record.replacesText();
+            m_lastUndoRedoReplacedText |= record.replacesText();
             revert(text, record);
             m_records.back(1);
         }
-        m_textSize = text.plainText().size();
+        m_expectedTextLength = text.plainText().size();
         return result;
     }
 
     std::optional<EditSelection> TextHistory::redo(ControlText& text, const std::size_t steps)
     {
-        breakRun();
-        m_replacedText = false;
-        if (!inSync(text))
+        endEditRun();
+        m_lastUndoRedoReplacedText = false;
+        if (!matchesExpectedTextLength(text))
             clear();
         if (steps == 0 || steps > redoDepth())
             return {};
@@ -202,26 +202,26 @@ namespace ClaFi
         for (std::size_t i = 0; i != steps; ++i)
         {
             const Record& record = m_records.redoStep(i);
-            m_replacedText |= record.replacesText();
+            m_lastUndoRedoReplacedText |= record.replacesText();
             reapply(text, record);
         }
         const EditSelection result = selectionAfterEdit(m_records.redoStep(steps - 1));
         m_records.forward(steps);
-        m_textSize = text.plainText().size();
+        m_expectedTextLength = text.plainText().size();
         return result;
     }
 
     void TextHistory::writeUndoStep(const std::size_t i, Text& text) const
     {
-        writeStep(m_records.undoStep(i), text);
+        appendStepName(m_records.undoStep(i), text);
     }
 
     void TextHistory::writeRedoStep(const std::size_t i, Text& text) const
     {
-        writeStep(m_records.redoStep(i), text);
+        appendStepName(m_records.redoStep(i), text);
     }
 
-    void TextHistory::breakRun()
+    void TextHistory::endEditRun()
     {
         m_records.closeRun();
         m_canAppendAutomaticEdit = false;
@@ -230,9 +230,9 @@ namespace ClaFi
     void TextHistory::clear()
     {
         m_records.clear();
-        m_replacedText = false;
+        m_lastUndoRedoReplacedText = false;
         m_canAppendAutomaticEdit = false;
-        m_textSize = 0;
+        m_expectedTextLength = 0;
     }
 
     EditSelection TextHistory::selectionAfterEdit(const Record& record)
@@ -293,7 +293,7 @@ namespace ClaFi
         }
     }
 
-    void TextHistory::mergeInto(Record& record, const std::size_t start, const Text& removed,
+    void TextHistory::mergeIntoRun(Record& record, const std::size_t start, const Text& removed,
         const Text& inserted)
     {
         switch (record.kind)
@@ -344,7 +344,7 @@ namespace ClaFi
         {
             return;
         }
-        for (Change& change : record.automatic | std::views::reverse)
+        for (Change& change : record.automaticChanges | std::views::reverse)
         {
             change.revert(text);
         }
@@ -358,13 +358,13 @@ namespace ClaFi
             return;
         }
         record.change->reapply(text);
-        for (const Change& automatic : record.automatic)
+        for (const Change& automatic : record.automaticChanges)
         {
             automatic.reapply(text);
         }
     }
 
-    void TextHistory::writeStep(const Record& record, Text& text)
+    void TextHistory::appendStepName(const Record& record, Text& text)
     {
         if (!record.stepName.empty())
         {
@@ -376,7 +376,7 @@ namespace ClaFi
             text << L"Change typing style";
             return;
         }
-        if (record.formatting)
+        if (record.formattingOnly)
         {
             text << L"Format text";
             return;
@@ -387,9 +387,9 @@ namespace ClaFi
         text << ColoredText{ InkWell::accentInk(), quotedText(shown.plainText()) };
     }
 
-    bool TextHistory::inSync(const Text& text) const
+    bool TextHistory::matchesExpectedTextLength(const Text& text) const
     {
         // An empty history holds no position to be wrong about, so it is in step with any text.
-        return m_records.empty() || text.plainText().size() == m_textSize;
+        return m_records.empty() || text.plainText().size() == m_expectedTextLength;
     }
 }

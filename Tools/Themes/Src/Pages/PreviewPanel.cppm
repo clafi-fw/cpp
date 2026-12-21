@@ -43,39 +43,39 @@ namespace Themes_App
     protected:
         void adjustPaint(AdjustPaintEvent&) override;
     private:
-        using Pages = std::array<PreviewPageBase*, k_previewPageCount>;
+        using PreviewPageCache = std::array<PreviewPageBase*, k_previewPageCount>;
     private:
         void updatePreviewTheme();
-        [[nodiscard]] static Text titleOf(std::wstring_view subtitle);
+        [[nodiscard]] static Text makePreviewTitle(std::wstring_view subtitle);
     private:
         // A stated width: a page switch leaves the page beside the panel where it is.
         static constexpr float k_width = 240.0f;
 
         // The previewed theme can lag behind the selected tile until its preview delay elapses.
         const AppTheme* m_theme{ nullptr };
-        ColorMode m_mode{ ColorMode::Dark };
-        BakedColors m_colors{};
-        RestingColors m_dialog{};
-        bool m_dialogSetsInk{};
+        ColorMode m_colorMode{ ColorMode::Dark };
+        BakedColors m_bakedColors{};
+        RestingColors m_dialogRestingColors{};
+        bool m_hasRestingDialogTextRule{};
         std::wstring m_styleName{};
-        Pages m_pages{}; // a page is kept once built, and serves every node that names it
+        PreviewPageCache m_cachedPages{}; // one instance per preview page
 
-        StackPanel& m_head{ createTopBar<StackPanel>(
+        StackPanel& m_previewHeader{ createTopBar<StackPanel>(
             Orientation::Vertical,
             Padding{ 12.0f, 8.0f },
             Spacing{ 8.0f }
         ) };
 
-        Label& m_title{ m_head.add<Label>() };
+        Label& m_titleLabel{ m_previewHeader.add<Label>() };
 
-        MessageBar& m_sizesNote{ m_head.add<MessageBar>() };
+        MessageBar& m_sizesNote{ m_previewHeader.add<MessageBar>() };
 
         // A page taller than the window scrolls, and loses the bar's width while it does.
-        ScrollBox& m_pageBox{ createBody<ScrollBox>(
+        ScrollBox& m_previewScrollBox{ createBody<ScrollBox>(
             ScrollBars::Auto
         ) };
 
-        PageControl& m_pageControl{ m_pageBox.createBody<PageControl>() };
+        PageControl& m_pageControl{ m_previewScrollBox.createBody<PageControl>() };
     };
 
 

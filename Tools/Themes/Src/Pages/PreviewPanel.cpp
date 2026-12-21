@@ -33,7 +33,7 @@ namespace Themes_App
 {
     void PreviewPanel::showPage(const NodePreview& preview)
     {
-        PreviewPageBase*& page = m_pages[static_cast<std::size_t>(preview.page)];
+        PreviewPageBase*& page = m_cachedPages[static_cast<std::size_t>(preview.page)];
         if (!page)
         {
             page = &addPreviewPage(m_pageControl, preview.page);
@@ -45,13 +45,14 @@ namespace Themes_App
             updatePreviewTheme();
             invalidate();
         }
-        m_title.text() = titleOf(m_styleName.empty() ? page->previewSubtitle() : m_styleName);
+        m_titleLabel.text() = makePreviewTitle(
+            m_styleName.empty() ? page->previewSubtitle() : m_styleName);
     }
 
     void PreviewPanel::setTheme(const AppTheme* theme, const ColorMode mode)
     {
         m_theme = theme;
-        m_mode = mode;
+        m_colorMode = mode;
         updatePreviewTheme();
     }
 
@@ -67,11 +68,11 @@ namespace Themes_App
         {
             return;
         }
-        event.resetTheme(*m_theme, m_colors);
-        event.setSurfaceHsl(m_dialog.surface);
-        if (m_dialogSetsInk)
+        event.resetTheme(*m_theme, m_bakedColors);
+        event.setSurfaceHsl(m_dialogRestingColors.surface);
+        if (m_hasRestingDialogTextRule)
         {
-            event.setTextHsl(m_dialog.ink);
+            event.setTextHsl(m_dialogRestingColors.ink);
         }
     }
 
@@ -82,24 +83,24 @@ namespace Themes_App
             return;
         }
         const ElementTable& elements = appContext().elements();
-        m_colors = bake(*m_theme, m_mode, elements);
-        m_dialog = restingColors(*m_theme, Elements::Dialog.token, m_mode);
-        const BakedElementRules& dialog = m_colors.rules.of(indices().dialog);
-        m_dialogSetsInk = dialog.firstRestingRule(PaintChannel::Text) != nullptr;
+        m_bakedColors = bake(*m_theme, m_colorMode, elements);
+        m_dialogRestingColors = restingColors(*m_theme, Elements::Dialog.token, m_colorMode);
+        const BakedElementRules& dialog = m_bakedColors.rules.of(indices().dialog);
+        m_hasRestingDialogTextRule = dialog.firstRestingRule(PaintChannel::Text) != nullptr;
         if (m_styleName.empty())
         {
             return;
         }
 
-        m_colors.rules.bind(elements.indexOf(k_stylePreview), m_theme->styles,
+        m_bakedColors.rules.bind(elements.indexOf(k_stylePreview), m_theme->styles,
             m_theme->colors, m_styleName);
         auto& samples = static_cast<StyleStatesPreview&>(
-            *m_pages[static_cast<std::size_t>(PreviewPage::StyleStates)]);
-        samples.showStyle(*m_theme, m_styleName, m_mode);
+            *m_cachedPages[static_cast<std::size_t>(PreviewPage::StyleStates)]);
+        samples.showStyle(*m_theme, m_styleName, m_colorMode);
     }
 
     // The second paragraph is indented past the icon, so every line of it stands under the name.
-    Text PreviewPanel::titleOf(const std::wstring_view subtitle)
+    Text PreviewPanel::makePreviewTitle(const std::wstring_view subtitle)
     {
         Text title{
             InTextIcon{ k_titleIconSize, k_titleIconSize, Icons::Eye::draw },

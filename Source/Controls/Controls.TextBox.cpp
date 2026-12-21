@@ -539,7 +539,7 @@ namespace ClaFi::Controls
             setTypingStyle(text().formattedLayer(typingStyle(), change), stepName);
             return;
         }
-        if (!m_history.format(text(), change, stepName, currentEditSelection()))
+        if (!m_history.applyFormatting(text(), change, stepName, currentEditSelection()))
             return;
         m_pendingEdit.reset();
         textEdited();
@@ -564,7 +564,7 @@ namespace ClaFi::Controls
                 m_typingStyles.push_back(style);
             }
         }
-        m_history.recordSelection(text(), stepName, before, after);
+        m_history.recordSelectionChange(text(), stepName, before, after);
         applySelection(after);
         caretMoved();
     }
@@ -820,7 +820,7 @@ namespace ClaFi::Controls
         {
             m_typingStyle = 0;
         }
-        m_history.breakRun();
+        m_history.endEditRun();
         restartCaretBlink();
         // A search started in a handler must use the new selection.
         invalidateSearchMatches();

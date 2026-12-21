@@ -22,8 +22,8 @@ namespace SeeDocs_App::Ui
 
     FileWriter::FileWriter()
     {
-        m_failureTimer.onTick(this, &FileWriter::reportWriteFailures);
-        m_thread = std::thread{ &FileWriter::run, this };
+        m_failureReportTimer.onTick(this, &FileWriter::reportWriteFailures);
+        m_writerThread = std::thread{ &FileWriter::processWriteQueue, this };
     }
 
     FileWriter::~FileWriter()
@@ -32,31 +32,33 @@ namespace SeeDocs_App::Ui
             std::lock_guard<std::mutex> lock{ m_mutex };
             m_stopRequested = true;
         }
-        m_changed.notify_all();
-        m_thread.join();
+        m_writeStateChanged.notify_all();
+        m_writerThread.join();
     }
 
-    void FileWriter::queueWrite(std::filesystem::path file, FileContent content)
+    void FileWriter::queueWrite(std::filesystem::path file, WriteFileCallback writeContent)
     {
         {
             std::lock_guard<std::mutex> lock{ m_mutex };
-            std::erase_if(m_jobs, [&file](const Job& job) {
+            std::erase_if(m_writeQueue, [&file](const WriteJob& job) {
                 return job.file == file;
             });
-            m_jobs.push_back({ .file = std::move(file), .content = std::move(content) });
+            m_writeQueue.push_back({
+                .file = std::move(file), .writeContent = std::move(writeContent) });
         }
-        m_changed.notify_all();
+        m_writeStateChanged.notify_all();
     }
 
     void FileWriter::waitUntilIdle()
     {
         std::unique_lock<std::mutex> lock{ m_mutex };
-        m_changed.wait(lock, [this]() {
-            return m_jobs.empty() && !m_writeInProgress;
+        m_writeStateChanged.wait(lock, [this]() {
+            return m_writeQueue.empty() && !m_writeInProgress;
         });
     }
 
-    std::wstring FileWriter::writeNow(const std::filesystem::path& file, const FileContent& content)
+    std::wstring FileWriter::writeNow(const std::filesystem::path& file,
+        const WriteFileCallback& writeContent)
     {
         std::filesystem::path staging = file;
         staging += L".saving";
@@ -73,54 +75,54 @@ namespace SeeDocs_App::Ui
         {
             return operationError(L"Could not create the save folder.", error);
         }
-        const std::wstring reason = replaceFrom(file, staging / L"content", content);
+        const std::wstring reason = writeAndReplaceFile(file, staging / L"content", writeContent);
         std::filesystem::remove(staging, error);
         return reason;
     }
 
     // Finish pending writes before stopping. Release the document outside the lock because
     // destroying it can take time.
-    void FileWriter::run()
+    void FileWriter::processWriteQueue()
     {
         while (true)
         {
             std::unique_lock<std::mutex> lock{ m_mutex };
-            m_changed.wait(lock, [this]() {
-                return !m_jobs.empty() || m_stopRequested;
+            m_writeStateChanged.wait(lock, [this]() {
+                return !m_writeQueue.empty() || m_stopRequested;
             });
-            if (m_jobs.empty())
+            if (m_writeQueue.empty())
                 return;
-            Job job = std::move(m_jobs.front());
-            m_jobs.pop_front();
+            WriteJob job = std::move(m_writeQueue.front());
+            m_writeQueue.pop_front();
             m_writeInProgress = true;
             lock.unlock();
             std::filesystem::path temporary = job.file;
             temporary += k_writingSuffix;
-            std::wstring reason = replaceFrom(job.file, temporary, job.content);
+            std::wstring reason = writeAndReplaceFile(job.file, temporary, job.writeContent);
             const bool failed = !reason.empty();
-            job.content = nullptr;
+            job.writeContent = nullptr;
             lock.lock();
             m_writeInProgress = false;
             if (failed)
                 m_pendingFailures.push_back({ std::move(job.file), std::move(reason) });
             lock.unlock();
-            m_changed.notify_all();
+            m_writeStateChanged.notify_all();
             if (failed)
-                m_failureTimer.post();
+                m_failureReportTimer.post();
         }
     }
 
     // **Written beside the file and renamed over it**, so that a write cut short leaves the file
     // as it was.
-    std::wstring FileWriter::replaceFrom(const std::filesystem::path& file,
-        const std::filesystem::path& temporary, const FileContent& content)
+    std::wstring FileWriter::writeAndReplaceFile(const std::filesystem::path& file,
+        const std::filesystem::path& temporary, const WriteFileCallback& writeContent)
     {
         std::wstring reason;
         std::wstring_view operation = L"Could not write the temporary file.";
         try
         {
             const bool saved = replaceFile(file, temporary, [&](const auto& output) {
-                if (!content(output))
+                if (!writeContent(output))
                     return false;
                 operation = L"Could not replace the saved file.";
                 return true;

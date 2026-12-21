@@ -26,7 +26,7 @@ namespace SeeDocs_App::Ui
     };
 
     // Writes the content to the supplied path and returns false on failure.
-    export using FileContent = std::function<bool(const std::filesystem::path&)>;
+    export using WriteFileCallback = std::function<bool(const std::filesystem::path&)>;
 
     // Processes queued writes in order on a worker thread. See README#saving
     export class FileWriter : public EventComponent
@@ -41,32 +41,33 @@ namespace SeeDocs_App::Ui
         DECLARE_EVENT(WriteFailedEvent, OnWriteFailed, onWriteFailed)
     public:
         // Replaces any queued write to the same file. A write already in progress finishes first.
-        void queueWrite(std::filesystem::path file, FileContent);
+        void queueWrite(std::filesystem::path file, WriteFileCallback);
         void waitUntilIdle();   // Waits for both queued and active writes.
         // Replaces a file before returning. A concurrent save reports that the file is busy.
-        [[nodiscard]] static std::wstring writeNow(const std::filesystem::path&, const FileContent&);
+        [[nodiscard]] static std::wstring writeNow(const std::filesystem::path&,
+            const WriteFileCallback&);
     private:
-        struct Job
+        struct WriteJob
         {
             std::filesystem::path file;
-            FileContent content;
+            WriteFileCallback writeContent;
         };
-        using Jobs = std::deque<Job>;
+        using WriteQueue = std::deque<WriteJob>;
         using Failures = std::vector<WriteFailure>;
     private:
-        void run();
-        [[nodiscard]] static std::wstring replaceFrom(const std::filesystem::path& file,
-            const std::filesystem::path& temporary, const FileContent&);
+        void processWriteQueue();
+        [[nodiscard]] static std::wstring writeAndReplaceFile(const std::filesystem::path& file,
+            const std::filesystem::path& temporary, const WriteFileCallback&);
         void reportWriteFailures();   // Raises a WriteFailedEvent for each failure on the UI thread.
     private:
         static constexpr std::wstring_view k_writingSuffix = L".writing";
         std::mutex m_mutex{};
-        std::condition_variable m_changed{};   // a write asked for or done, or the end
-        Jobs m_jobs{};
+        std::condition_variable m_writeStateChanged{};   // write queued, finished or stop requested
+        WriteQueue m_writeQueue{};
         bool m_writeInProgress{ false };
         bool m_stopRequested{ false };
         Failures m_pendingFailures{};
-        UiTimer m_failureTimer{};
-        std::thread m_thread{};   // started once every member it reaches stands
+        UiTimer m_failureReportTimer{};
+        std::thread m_writerThread{};   // starts after the queue and timer are initialized
     };
 }
