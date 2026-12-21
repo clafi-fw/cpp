@@ -126,7 +126,7 @@ namespace Themes_App
         if (visible())
         {
             updateSamples();
-            generateCode();
+            refreshActiveCodeView();
         }
     }
 
@@ -137,7 +137,7 @@ namespace Themes_App
         // was off screen, and the document this page holds would state the choice it was left
         // with. The buttons need nothing: the actions refreshed them where they stand.
         if (visible())
-            generateCode();
+            refreshActiveCodeView();
     }
 
     void ThemePage::refreshThemePreview()
@@ -436,7 +436,7 @@ namespace Themes_App
         m_design.page.showPlace(*landing.place);
         updateDocumentTheme();
         // A code page states the theme, and one of them may be the page showing.
-        generateCode();
+        refreshActiveCodeView();
         StdActions::invalidateHistory();
     }
 
@@ -555,27 +555,27 @@ namespace Themes_App
         return { base, mode, lightnessFloor };
     }
 
-    void ThemePage::generateCode()
+    void ThemePage::refreshActiveCodeView()
     {
         const Control* page = m_tabbedBox.currentPage();
-        if (page == &m_cpp.page)
+        if (page == &m_cppView.page)
         {
-            m_cppModule = themeToModule(m_editTheme, themeModuleName(pageData().name));
-            showCode(m_cppModule, m_cpp.page.box());
+            m_cppModuleText = themeToModule(m_editTheme, themeModuleName(pageData().name));
+            showCode(m_cppModuleText, m_cppView.page.codeBox());
             return;
         }
-        if (page == &m_claFi.page)
+        if (page == &m_claFiView.page)
         {
-            writeThemeTo(Dom::FileFormat::ClaFi{}, m_claFi.page.box());
+            writeThemeTo(Dom::FileFormat::ClaFi{}, m_claFiView.page.codeBox());
             return;
         }
-        if (page == &m_xml.page)
+        if (page == &m_xmlView.page)
         {
-            writeThemeTo(Dom::FileFormat::Xml{}, m_xml.page.box());
+            writeThemeTo(Dom::FileFormat::Xml{}, m_xmlView.page.codeBox());
             return;
         }
-        if (page == &m_json.page)
-            writeThemeTo(Dom::FileFormat::Json{}, m_json.page.box());
+        if (page == &m_jsonView.page)
+            writeThemeTo(Dom::FileFormat::Json{}, m_jsonView.page.codeBox());
     }
 
     void ThemePage::writeThemeTo(const Dom::FileFormatBase& format, CodeBox& box)
@@ -614,7 +614,7 @@ namespace Themes_App
         // The action ran first - it is connected when the button takes it as a property, before
         // this handler was added - so the answer has already moved and every presenter of it has
         // already been asked again. What is left is the document this page is showing.
-        generateCode();
+        refreshActiveCodeView();
     }
 
     void ThemePage::exportCpp(ClickEvent& event)
@@ -629,7 +629,7 @@ namespace Themes_App
         }
 
         std::error_code error;
-        if (!Documents::writeTextFile(*path, m_cppModule, Documents::Utf8Bom::Omit, error))
+        if (!Documents::writeTextFile(*path, m_cppModuleText, Documents::Utf8Bom::Omit, error))
         {
             ContextMessage::show(*event.control, Icons::fileErrorText(L"Could not export the C++ module to ",
                 appContext().fileLink(*path), error));

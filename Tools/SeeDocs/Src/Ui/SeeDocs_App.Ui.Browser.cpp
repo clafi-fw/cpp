@@ -1366,7 +1366,7 @@ namespace SeeDocs_App::Ui
             return;
         const Target target = resolve(page->pageData());
         if (target.project == project && target.settingsPage == ProjectSettingsPage::Sidebar)
-            static_cast<SidebarPage*>(page)->editor().select(event.item);
+            static_cast<SidebarPage*>(page)->editor().selectPathOrAncestor(event.item);
     }
 
     void SurfaceBrowser::openProjectOptions(const TreeProjectOptionsEvent& event)

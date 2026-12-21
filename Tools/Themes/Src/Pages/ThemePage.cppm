@@ -83,19 +83,19 @@ namespace Themes_App
     using namespace ::ClaFi::Controls;
     using namespace ::ClaFi::Controls::Grids::Dt;
 
-    // One code page: the document on the right, and on the left the choice of how much of it to
-    // state. A page needing more than that choice adds to options().
+    // The options panel sits to the left of the generated code. Add page-specific controls
+    // through optionsPanel().
     export class CodePage : public Panel
     {
     public:
         template<typename... Args>
         explicit CodePage(const CreateParams&, Args&&...);
-        [[nodiscard]] StackPanel& options() { return m_options; }
+        [[nodiscard]] StackPanel& optionsPanel() { return m_optionsPanel; }
         [[nodiscard]] StackPanel& contentGroup() { return m_contentGroup; }
         void hideContentOptions();
-        [[nodiscard]] CodeBox& box() { return m_box; }
+        [[nodiscard]] CodeBox& codeBox() { return m_codeBox; }
     private:
-        StackPanel& m_options{ createLeftBar<ScrollBox>(
+        StackPanel& m_optionsPanel{ createLeftBar<ScrollBox>(
             ScrollBars::Vertical,
             Elements::Section
         ).createBody<StackPanel>(
@@ -104,13 +104,13 @@ namespace Themes_App
             Spacing{ 4.0f }
         ) };
 
-        Label& m_contentLabel{ m_options.add<Label>(
+        Label& m_contentLabel{ m_optionsPanel.add<Label>(
             Text{ StyledText{ TextStyles::Section, L"Content" } }
         ) };
 
         // One container per set of choices: a click repaints its siblings, so the group is what
         // bounds the buttons a choice excludes.
-        StackPanel& m_contentGroup{ m_options.add<StackPanel>(
+        StackPanel& m_contentGroup{ m_optionsPanel.add<StackPanel>(
             Orientation::Vertical
         ) };
 
@@ -119,7 +119,7 @@ namespace Themes_App
         ) };
 
         // The document the page shows, read in the language the page names.
-        CodeBox& m_box{ m_scrollBox.createBody<CodeBox>(
+        CodeBox& m_codeBox{ m_scrollBox.createBody<CodeBox>(
             Orientation::Vertical,
             Padding{ 12.0f }
         ) };
@@ -220,7 +220,7 @@ namespace Themes_App
         [[nodiscard]] RuleBase ruleBaseOn(Hsl base, const ColorEffect&, RuleChannel, ColorMode,
             float lightnessFloor);
         //
-        void generateCode();
+        void refreshActiveCodeView();
         // The theme as one document, written into a box in the format's own spelling.
         void writeThemeTo(const Dom::FileFormatBase&, CodeBox&);
         // The document a box shows, replacing the one it holds.
@@ -251,7 +251,7 @@ namespace Themes_App
         bool m_restoring{ false };
         // Set while showAnchor picks a design page, a pick the tab already stands on.
         bool m_showingAnchor{ false };
-        std::wstring m_cppModule{};
+        std::wstring m_cppModuleText{};
 
         ColorHarmonySelector m_harmonySelector{ editColors().anchorHue };
 
@@ -266,27 +266,27 @@ namespace Themes_App
             ButtonLayout::IconLeft,
             Tab::OnDrawIcon{ Icons::SlidersIcon::draw }
         ) };
-        const CodeView m_cpp{ m_tabbedBox.addPage<CodePage>(
+        const CodeView m_cppView{ m_tabbedBox.addPage<CodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"C++" } }
         ) };
-        const CodeView m_claFi{ m_tabbedBox.addPage<CodePage>(
+        const CodeView m_claFiView{ m_tabbedBox.addPage<CodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"ClaFi" } }
         ) };
-        const CodeView m_xml{ m_tabbedBox.addPage<CodePage>(
+        const CodeView m_xmlView{ m_tabbedBox.addPage<CodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"XML" } }
         ) };
-        const CodeView m_json{ m_tabbedBox.addPage<CodePage>(
+        const CodeView m_jsonView{ m_tabbedBox.addPage<CodePage>(
             BodyProps{}, Text{ StyledText{ TextStyles::Code, L"JSON" } }
         ) };
-        Button& m_exportCppButton{ m_cpp.page.options().add<Button>(L"Export as C++") };
+        Button& m_exportCppButton{ m_cppView.page.optionsPanel().add<Button>(L"Export as C++") };
 
         // One tab per ThemeView, in its order.
         const ViewTabs m_viewTabs{
             &m_design.tab,
-            &m_cpp.tab,
-            &m_claFi.tab,
-            &m_xml.tab,
-            &m_json.tab
+            &m_cppView.tab,
+            &m_claFiView.tab,
+            &m_xmlView.tab,
+            &m_jsonView.tab
         };
 
         // As wide as it prefers, or as the page where the page is narrower.
@@ -408,7 +408,7 @@ namespace Themes_App
         Panel{ params, Spacing{ 8.0f, 0.0f }, std::forward<Args>(args)... }
     {
         // A show enters the page at the document, past the choices beside it.
-        setCurrentItem(m_box);
+        setCurrentItem(m_codeBox);
     }
 
     template<typename ...Args>
@@ -451,13 +451,13 @@ namespace Themes_App
             edited(EditPhase::Settled, m_floorStep);
             });
 
-        m_cpp.page.box().setLanguage(Syntax::Languages::Cpp);
-        m_claFi.page.box().setLanguage(Syntax::Languages::ClaFi);
-        m_xml.page.box().setLanguage(Syntax::Languages::Xml);
-        m_json.page.box().setLanguage(Syntax::Languages::Json);
+        m_cppView.page.codeBox().setLanguage(Syntax::Languages::Cpp);
+        m_claFiView.page.codeBox().setLanguage(Syntax::Languages::ClaFi);
+        m_xmlView.page.codeBox().setLanguage(Syntax::Languages::Xml);
+        m_jsonView.page.codeBox().setLanguage(Syntax::Languages::Json);
 
-        m_cpp.page.hideContentOptions();
-        for (CodePage* page : { &m_claFi.page, &m_xml.page, &m_json.page })
+        m_cppView.page.hideContentOptions();
+        for (CodePage* page : { &m_claFiView.page, &m_xmlView.page, &m_jsonView.page })
         {
             for (Action* action : { &CodeOptions::onlyDifferences, &CodeOptions::full })
             {
@@ -475,7 +475,7 @@ namespace Themes_App
 
         m_tabbedBox.pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&)
             {
-                generateCode();
+                refreshActiveCodeView();
                 saveSelectedView();
             });
 

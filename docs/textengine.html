@@ -680,9 +680,14 @@ the item the user chose.</p>
 <p>Use <code>listKeepOpenModifiers</code> to keep the list open on a modified pick.
 Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
 while the user refines a query or presses Previous or Next. Call <code>hideList()</code>
-when the user opens a result. <code>listShown()</code> reports visibility and
-<code>hasListItems()</code> reports whether the last list supplied contains items.
-An empty list clears the stored items and hides the popup.</p>
+when the user opens a result.</p>
+
+<p>Use <code>SearchBox::isListOpen()</code> to check whether the popup is visible.
+If you manage a <code>DropList</code> directly, use <code>DropList::isOpen()</code>.</p>
+
+<p>Hiding the list keeps its items. Use <code>SearchBox::hasListItems()</code> to check
+whether the list contains any items. Passing an empty list to <code>showList()</code>
+clears the items and hides the popup.</p>
 
 <h3 id="codebox-folding">Folding Text Blocks</h3>
 

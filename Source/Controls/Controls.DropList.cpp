@@ -127,7 +127,7 @@ namespace ClaFi::Controls
         if (shown.empty())
             return result;
         const float rowHeight = event.unScale(shown.front()->scaledHeight());
-        if (m_list.updateHeightLimit(rowHeight, visibleDividerHeight(event)))
+        if (m_list.updateHeightLimit(rowHeight, totalVisibleDividerHeight(event)))
             event.invalidatePass();
         return result;
     }
@@ -200,7 +200,7 @@ namespace ClaFi::Controls
             setHighlightedRow(target);
     }
 
-    void DropListStack::showCurrentTooltip()
+    void DropListStack::updateHighlightedRowTooltip()
     {
         // A pass over a list that is down places nothing anyone can see.
         if (!form().visible())
@@ -256,7 +256,7 @@ namespace ClaFi::Controls
     }
 
     // Exclude the divider below the last visible row from the height limit.
-    float DropListStack::visibleDividerHeight(const AlignEvent& event) const
+    float DropListStack::totalVisibleDividerHeight(const AlignEvent& event) const
     {
         const float rowLimit = m_list.options().maxVisibleRows;
         float result = 0.0f;
@@ -282,8 +282,8 @@ namespace ClaFi::Controls
 
     const Control* DropListForm::placementTarget() const
     {
-        if (m_anchor)
-            return m_anchor;
+        if (m_anchorControl)
+            return m_anchorControl;
         return Form<DropListBox>::placementTarget();
     }
 
@@ -297,20 +297,20 @@ namespace ClaFi::Controls
 
     DropList::DropList(Control& target, DropListPickHandler pickHandler, const DropListOptions options)
         :
-        m_target{ target },
+        m_focusTarget{ target },
         m_pickHandler{ std::move(pickHandler) },
         m_options{ options }
     {
     }
 
-    bool DropList::shown() const
+    bool DropList::isOpen() const
     {
-        return m_form.has_value() && m_form->visible();
+        return m_popupForm.has_value() && m_popupForm->visible();
     }
 
     bool DropList::isAboveAnchor() const
     {
-        return shown() && m_form->window().standsAbove();
+        return isOpen() && m_popupForm->window().standsAbove();
     }
 
     void DropList::setPlacementCallback(std::function<void()> callback)
@@ -320,16 +320,16 @@ namespace ClaFi::Controls
 
     std::optional<std::size_t> DropList::highlightedIndex()
     {
-        if (!shown())
+        if (!isOpen())
             return std::nullopt;
-        return m_form->content().body().highlightedIndex();
+        return m_popupForm->content().body().highlightedIndex();
     }
 
     void DropList::highlightItem(const std::size_t itemIndex)
     {
-        if (shown())
+        if (isOpen())
         {
-            m_form->content().body().highlightItem(itemIndex);
+            m_popupForm->content().body().highlightItem(itemIndex);
         }
     }
 
@@ -338,7 +338,7 @@ namespace ClaFi::Controls
     void DropList::show(DropListItems items, const std::optional<std::size_t> highlightedIndex,
         const FormPlacement placement, const Control& anchor)
     {
-        if (!anchor.containsNested(m_target))
+        if (!anchor.containsNested(m_focusTarget))
             throw std::logic_error{ "A drop list's anchor holds its target" };
         showAt(std::move(items), highlightedIndex, placement, anchor.boundsInForm(), &anchor);
     }
@@ -351,16 +351,16 @@ namespace ClaFi::Controls
 
     void DropList::hide()
     {
-        if (!shown())
+        if (!isOpen())
             return;
         // The tooltip beside the current row goes with the list.
         Tooltip::stopAndHide();
-        m_form->close();
+        m_popupForm->close();
     }
 
     void DropList::handleKeyDown(KeyDownEvent& event)
     {
-        if (event.handled || !shown())
+        if (event.handled || !isOpen())
             return;
         switch (event.key)
         {
@@ -390,17 +390,17 @@ namespace ClaFi::Controls
 
     bool DropList::moveHighlight(const ScrollDirection direction)
     {
-        if (!shown())
+        if (!isOpen())
             return false;
-        m_form->content().body().moveHighlight(direction);
+        m_popupForm->content().body().moveHighlight(direction);
         return true;
     }
 
     bool DropList::moveHighlightByPage(const ScrollDirection direction)
     {
-        if (!shown())
+        if (!isOpen())
             return false;
-        m_form->content().body().moveHighlightByPage(direction);
+        m_popupForm->content().body().moveHighlightByPage(direction);
         return true;
     }
 
@@ -435,24 +435,24 @@ namespace ClaFi::Controls
             // Hide the popup before clearing the items its rows read.
             hide();
             m_items.clear();
-            if (m_form.has_value())
-                m_form->content().body().refreshRows(std::nullopt);
+            if (m_popupForm.has_value())
+                m_popupForm->content().body().refreshRows(std::nullopt);
             return;
         }
-        ensureForm();
+        ensurePopupForm();
         m_items = std::move(items);
-        m_form->content().body().refreshRows(highlightedIndex);
-        m_form->setAnchor(anchorControl);
-        m_form->placeUnder(anchor, {
+        m_popupForm->content().body().refreshRows(highlightedIndex);
+        m_popupForm->setAnchorControl(anchorControl);
+        m_popupForm->placeUnder(anchor, {
             .placement = placement,
             .clearance = m_options.clearance,
             .minWidth = m_options.minWidth,
         });
-        if (shown())
+        if (isOpen())
             return;
         // Opened at its first row: where the list was left is not on screen to glide from.
-        m_form->content().resetScrollPosition();
-        m_form->show();
+        m_popupForm->content().resetScrollPosition();
+        m_popupForm->show();
     }
 
     bool DropList::updateHeightLimit(const float rowHeight, const float dividerHeight)
@@ -460,32 +460,33 @@ namespace ClaFi::Controls
         const float rowLimit = m_options.maxVisibleRows;
         if (rowLimit <= 0.0f)
             return false;
-        const DropListStack& stack = m_form->content().body();
+        const DropListStack& stack = m_popupForm->content().body();
         const float rowsHeight = rowLimit * rowHeight + (rowLimit - 1.0f) * stack.spacing().y
             + dividerHeight + 2.0f * stack.padding().y;
         const float height = rowsHeight + 2.0f * k_padding;
-        DropListBox& box = m_form->content();
+        DropListBox& box = m_popupForm->content();
         if (std::abs(box.maxSize().y - height) < k_heightTolerance)
             return false;
         box.setMaxSize(MaxSize{ k_maxFloat, height });
         return true;
     }
 
-    void DropList::ensureForm()
+    void DropList::ensurePopupForm()
     {
-        if (m_form.has_value())
+        if (m_popupForm.has_value())
             return;
-        const ControlMetrics& rowMetrics = m_target.styleMetrics(m_target.indices().toolButton);
+        const ControlMetrics& rowMetrics = m_focusTarget.styleMetrics(
+            m_focusTarget.indices().toolButton);
         // The shown lines at a tool button's least height until the rows are measured, and no
         // cap where none is stated.
         const float rowLimit = m_options.maxVisibleRows;
         const float height = rowLimit > 0.0f
             ? rowLimit * rowMetrics.minSize.y + 2.0f * k_padding
             : k_maxFloat;
-        m_form.emplace(
-            m_target.appContext(),
+        m_popupForm.emplace(
+            m_focusTarget.appContext(),
             WindowRole::Menu,
-            &m_target,
+            &m_focusTarget,
             HostProps{
                 Elements::Dropdown,
                 // A list taller than its room scrolls - see ComboBox::showDropdown.
@@ -501,13 +502,13 @@ namespace ClaFi::Controls
         );
         // Sized by what is listed, which changes under it as the target asks; and hidden rather
         // than destroyed when nothing is listed, since the next ask may list something again.
-        m_form->setAutoFit(AutoFit::Yes);
-        m_form->setDismissal(m_options.dismissal);
-        m_form->setCloseAction(CloseAction::Hide);
+        m_popupForm->setAutoFit(AutoFit::Yes);
+        m_popupForm->setDismissal(m_options.dismissal);
+        m_popupForm->setCloseAction(CloseAction::Hide);
         // The tooltip is placed off the current row's bounds, which the pass that lays the rows out
         // gives, so it is put up from that pass - and the owner told where the list now stands.
-        m_alignmentConnection = m_form->onAligned([this](FormAlignedEvent&) {
-            m_form->content().body().showCurrentTooltip();
+        m_alignmentConnection = m_popupForm->onAligned([this](FormAlignedEvent&) {
+            m_popupForm->content().body().updateHighlightedRowTooltip();
             if (m_placementCallback)
                 m_placementCallback();
         });

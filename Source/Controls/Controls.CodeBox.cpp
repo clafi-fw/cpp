@@ -304,10 +304,10 @@ namespace ClaFi::Controls
         m_nextTabMovesFocus = false;
         // A list up is about the name as it stood before the edit. A row being taken is the one
         // edit it does not follow: the list has just come down for it.
-        if (completionShown() && !m_applyingCompletion)
+        if (isCompletionListOpen() && !m_applyingCompletion)
             requestCompletion(false);
         // A tooltip up is about the call as it stood before the edit.
-        if (parameterTooltipShown())
+        if (isParameterTooltipVisible())
             requestParameterTooltip(false);
     }
 
@@ -323,7 +323,7 @@ namespace ClaFi::Controls
         // where the focus leaves the box, whatever the caret stands in.
         if (!isFocused())
             hideParameterTooltip();
-        else if (parameterTooltipShown())
+        else if (isParameterTooltipVisible())
             requestParameterTooltip(false);
     }
 
@@ -339,7 +339,7 @@ namespace ClaFi::Controls
         const bool tabMovesFocus = modifierAlone
             ? m_nextTabMovesFocus : std::exchange(m_nextTabMovesFocus, false);
         const bool writable = readOnly() == ReadOnly::No;
-        const bool shown = completionShown();
+        const bool shown = isCompletionListOpen();
         switch (event.key)
         {
         case Keys::Space:
@@ -400,7 +400,7 @@ namespace ClaFi::Controls
                 hideCompletion();
                 return;
             }
-            if (parameterTooltipShown() || m_parameterTooltipRequest.pending())
+            if (isParameterTooltipVisible() || m_parameterTooltipRequest.pending())
             {
                 event.handled = true;
                 hideParameterTooltip();
@@ -683,10 +683,10 @@ namespace ClaFi::Controls
         return anchor;
     }
 
-    bool CodeBox::completionShown() const
+    bool CodeBox::isCompletionListOpen() const
     {
         // isActivePopupTarget() also returns true for the context menu.
-        return m_completionList.has_value() && m_completionList->shown();
+        return m_completionList.has_value() && m_completionList->isOpen();
     }
 
     void CodeBox::requestCompletion(const bool opening)
@@ -700,7 +700,7 @@ namespace ClaFi::Controls
     void CodeBox::updateCompletion(const bool opening)
     {
         const bool everything = std::exchange(m_completionExplicit, false);
-        if (!opening && !completionShown())
+        if (!opening && !isCompletionListOpen())
             return;
 
         const CaretLine line = caretLine();
@@ -735,7 +735,7 @@ namespace ClaFi::Controls
 
         // The text's own names are read as the list opens, and again on demand; a list up keeps
         // its reading, since the keys that narrow it change no declaration it is about.
-        if (!completionShown() || everything)
+        if (!isCompletionListOpen() || everything)
             refreshDeclarationsIfNeeded();
         // After a dot, the members of the subject's classes - and no list where they are not
         // known. See Syntax#completionmemberclasses
@@ -792,7 +792,7 @@ namespace ClaFi::Controls
         const FloatRect anchor = popupAnchor(line.start + line.caret, line.start + wordStart);
         m_completionList->show(std::move(listItems), 0, FormPlacement::BottomLeft, anchor);
         // The tooltip takes the side of the line the list has left - see updateParameterTooltip.
-        if (parameterTooltipShown())
+        if (isParameterTooltipVisible())
             requestParameterTooltip(false);
     }
 
@@ -962,7 +962,7 @@ namespace ClaFi::Controls
             m_completionList->hide();
         // And the tooltip over the call comes back to its own side of the line - asked even of a
         // list already down, as one a click took a line from is. See DropList::pick
-        if (parameterTooltipShown())
+        if (isParameterTooltipVisible())
             requestParameterTooltip(false);
     }
 
@@ -980,7 +980,7 @@ namespace ClaFi::Controls
         });
         // A pass that sized the list again may have moved it to the other side of the line.
         m_completionList->setPlacementCallback([this]() {
-            if (parameterTooltipShown())
+            if (isParameterTooltipVisible())
                 requestParameterTooltip(false);
         });
     }
@@ -1038,7 +1038,7 @@ namespace ClaFi::Controls
             realignFinishedWord(false);
     }
 
-    bool CodeBox::parameterTooltipShown() const
+    bool CodeBox::isParameterTooltipVisible() const
     {
         return m_parameterTooltip.has_value() && m_parameterTooltip->visible();
     }
@@ -1054,7 +1054,7 @@ namespace ClaFi::Controls
 
     void CodeBox::updateParameterTooltip(const bool opening)
     {
-        if (!opening && !parameterTooltipShown())
+        if (!opening && !isParameterTooltipVisible())
             return;
 
         const Syntax::Language& language = m_lines.language();
@@ -1062,7 +1062,7 @@ namespace ClaFi::Controls
         const CaretLine line = caretLine();
         // A bracket typed inside a comment or a string opens no call.
         m_lines.tokensOf(line.index, line.text, m_tokens);
-        if (!parameterTooltipShown() && Syntax::completionBlocked(m_tokens, line.caret))
+        if (!isParameterTooltipVisible() && Syntax::completionBlocked(m_tokens, line.caret))
         {
             hideParameterTooltip();
             return;
@@ -1075,7 +1075,7 @@ namespace ClaFi::Controls
             return;
         }
         // The text's own routines are read as the tooltip opens; a tooltip up keeps its reading.
-        if (!parameterTooltipShown())
+        if (!isParameterTooltipVisible())
             refreshDeclarationsIfNeeded();
         const std::size_t caret = line.start + line.caret;
         const Syntax::CompletionEntry* entry = Syntax::completionCallee(language, *m_completion,
@@ -1107,7 +1107,7 @@ namespace ClaFi::Controls
             .clearance = 2.0f,
             .matchAnchorWidth = false
         });
-        if (!parameterTooltipShown())
+        if (!isParameterTooltipVisible())
             m_parameterTooltip->show();
     }
 
@@ -1115,7 +1115,7 @@ namespace ClaFi::Controls
     {
         // A request still pending would put the tooltip back up after it was taken down.
         m_parameterTooltipRequest.cancel();
-        if (parameterTooltipShown())
+        if (isParameterTooltipVisible())
             m_parameterTooltip->hide();
     }
 

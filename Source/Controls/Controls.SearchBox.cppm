@@ -108,7 +108,7 @@ namespace ClaFi::Controls
         }
         void highlightListItem(std::size_t itemIndex) { m_list.highlightItem(itemIndex); }
         void hideList() { m_list.hide(); }
-        [[nodiscard]] bool listShown() const { return m_list.shown(); }
+        [[nodiscard]] bool isListOpen() const { return m_list.isOpen(); }
         // True if the last list supplied contains items, even when hidden.
         [[nodiscard]] bool hasListItems() const { return !m_list.items().empty(); }
     protected:

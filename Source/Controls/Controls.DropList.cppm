@@ -88,8 +88,8 @@ namespace ClaFi::Controls
         [[nodiscard]] std::optional<std::size_t> highlightedIndex() const;
         void moveHighlight(ScrollDirection);         // a row on, to the ends - see UpFromFirst
         void moveHighlightByPage(ScrollDirection);   // as many rows as the view holds
-        // Puts the current row's tooltip up beside the list, or takes the tooltip down.
-        void showCurrentTooltip();
+        // Shows the highlighted row's tooltip or hides it when no row is highlighted.
+        void updateHighlightedRowTooltip();
     protected:
         // Uses the measured row height to apply maxVisibleRows. See Controls#droplistoptions
         ScaledSize calculateContent(AlignEvent&) override;
@@ -103,7 +103,7 @@ namespace ClaFi::Controls
         // Shows or hides the divider under the row at that place, made the first time it is shown.
         void showDivider(std::size_t itemIndex, bool shown);
         // Combined divider height within the row limit, in design units.
-        [[nodiscard]] float visibleDividerHeight(const AlignEvent&) const;
+        [[nodiscard]] float totalVisibleDividerHeight(const AlignEvent&) const;
     private:
         static constexpr float k_dividerPadding = 4.0f;   // above and below a divider's line
 
@@ -121,13 +121,13 @@ namespace ClaFi::Controls
     public:
         using Form<DropListBox>::Form;
     public:
-        void setAnchor(const Control* anchor) { m_anchor = anchor; }
+        void setAnchorControl(const Control* anchor) { m_anchorControl = anchor; }
         void setDismissal(DropListDismissal dismissal) { m_dismissal = dismissal; }
     protected:
         [[nodiscard]] const Control* placementTarget() const override;
         [[nodiscard]] bool keepsPopupOpenForClick(const Control&) const override;
     private:
-        const Control* m_anchor{ nullptr };   // the control the list follows; null for the target
+        const Control* m_anchorControl{ nullptr };   // Null uses the focus target.
         DropListDismissal m_dismissal{ DropListDismissal::OnPick };
     };
 
@@ -143,7 +143,7 @@ namespace ClaFi::Controls
     public:
         [[nodiscard]] const DropListOptions& options() const { return m_options; }
         [[nodiscard]] const DropListItems& items() const { return m_items; }
-        [[nodiscard]] bool shown() const;
+        [[nodiscard]] bool isOpen() const;
         // True when the open list appears above its anchor.
         [[nodiscard]] bool isAboveAnchor() const;
         // Called after each layout pass, which may move the list across its anchor.
@@ -171,19 +171,19 @@ namespace ClaFi::Controls
         // What both overloads of show do, the list following the control given, else the target.
         void showAt(DropListItems, std::optional<std::size_t> highlightedIndex, FormPlacement,
             const FloatRect& anchor, const Control* anchorControl);
-        void ensureForm();
+        void ensurePopupForm();
         // Returns true if the measured rows and dividers changed the height limit.
         bool updateHeightLimit(float rowHeight, float dividerHeight);
     private:
         static constexpr float k_padding = 4.0f;
         static constexpr float k_heightTolerance = 0.5f;  // a cap nearer than this stands
 
-        Control& m_target;
+        Control& m_focusTarget;
         DropListPickHandler m_pickHandler;
         DropListOptions m_options;
         std::function<void()> m_placementCallback{};
         DropListItems m_items{};
-        std::optional<DropListForm> m_form{};
+        std::optional<DropListForm> m_popupForm{};
         ScopedEventConnection m_alignmentConnection{};
     };
 }

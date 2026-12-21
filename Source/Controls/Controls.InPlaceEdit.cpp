@@ -300,7 +300,7 @@ namespace ClaFi::Controls
             if (event.key == Keys::Down)
             {
                 showAllSuggestions();
-                event.handled = m_suggestionList.shown() || consumeDownWhenNoSuggestions();
+                event.handled = m_suggestionList.isOpen() || consumeDownWhenNoSuggestions();
                 if (event.handled)
                     return;
             }

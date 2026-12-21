@@ -48,10 +48,10 @@ namespace SeeDocs_App::Ui
     public:
         // Puts Add and Delete into the bar, which the editor reads the selected item for.
         void addCommands(StackPanel& bar);
-        // Shows the items as they now read, once whatever asked for it has unwound.
-        void reload();
-        // Makes the item's row current, or the nearest row standing on the way to it.
-        void select(IndexPath);
+        // Rebuilds the rows after the current event handler returns.
+        void scheduleRowRebuild();
+        // Selects the row at the path or its nearest existing ancestor.
+        void selectPathOrAncestor(IndexPath);
     private:
         class AddButton;
         // A row of the editor's tree, and the item it stands for. Its controls carry it as their
@@ -59,8 +59,8 @@ namespace SeeDocs_App::Ui
         struct Row
         {
             IndexPath path{};
-            TreeNode* node{ nullptr };   // a category's
-            TreeItem* row{ nullptr };    // a page's, an All the APIs item's, or a divider's
+            TreeNode* categoryNode{ nullptr };
+            TreeItem* leafItem{ nullptr };   // Page, All the APIs item or divider.
         };
         using Rows = std::vector<Row>;
     private:
@@ -68,8 +68,8 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] TreeNode& addRoot(std::wstring_view projectName);
         // Adds the kind set's caption and the set under it, set in from the caption.
         [[nodiscard]] StackPanel& addKindRadioGroup();
-        void connectDelete(Control&);
-        void connectKinds();   // the kind set, each kind an answer of it, and the subgroup option
+        void bindDeleteAction(Control&);
+        void buildKindControls();
         void addKindRadioButton(SidebarKind, std::wstring_view caption);
         void addSubgroupOption();   // under the kinds, for an All the APIs item
         // Makes the rows under the node for the items, each knowing where it stands.
@@ -92,9 +92,10 @@ namespace SeeDocs_App::Ui
         void acceptName(const IndexPath&, AcceptEditEvent&);
         // The items under one node were carried into another order.
         void applySidebarRowOrder(const IndexPath& parentPath, StackPanel& rows);
-        // Says what the sidebar is to be, and shows it read back where the shape changed.
-        void edit(SidebarItems, bool rebuild, std::optional<IndexPath> renamedAt = std::nullopt);
-        void selectionChanged();
+        // Sends the edited items to the owner and schedules a rebuild if requested.
+        void submitSidebarEdit(SidebarItems, bool rebuild,
+            std::optional<IndexPath> renamedAt = std::nullopt);
+        void refreshSelectionState();
     private:
         static constexpr float k_treeWidth = 340.0f;    // the bar the tree stands in
         static constexpr float k_treePadding = 4.0f;
@@ -109,13 +110,13 @@ namespace SeeDocs_App::Ui
         std::optional<IndexPath> m_pendingSelectionPath{};
         bool m_renameAfterRebuild{ false };
         UiTimer m_rebuildTimer{};
-        ScrollBox& m_treeBox{ createLeftBar<ScrollBox>(
+        ScrollBox& m_treeScrollBox{ createLeftBar<ScrollBox>(
             PreferredSize{ k_treeWidth, 0.0f },
             ScrollBars::Vertical,
             Elements::Section
         ) };
-        TreeView& m_tree{ m_treeBox.createBody<TreeView>(Padding{ k_treePadding }) };
-        TreeNode& m_root;   // the project's own node, which the items stand under
+        TreeView& m_tree{ m_treeScrollBox.createBody<TreeView>(Padding{ k_treePadding }) };
+        TreeNode& m_projectRoot;
         StackPanel& m_kindSection{ createBody<StackPanel>(
             Orientation::Vertical,
             Padding{ k_kindsPadding, 0.0f }
@@ -138,14 +139,14 @@ namespace SeeDocs_App::Ui
             std::forward<Args>(args)...
         },
         m_items{ items },
-        m_root{ addRoot(projectName) }
+        m_projectRoot{ addRoot(projectName) }
     {
-        connectDelete(m_tree);
-        connectKinds();
+        bindDeleteAction(m_tree);
+        buildKindControls();
         m_rebuildTimer.onTick(this, &SidebarEditor::rebuildRows);
-        m_tree.onCurrentItemChange(this, &SidebarEditor::selectionChanged);
-        m_root.rows().onItemReorder([this](ItemReorderEvent&) {
-            applySidebarRowOrder({}, m_root.rows());
+        m_tree.onCurrentItemChange(this, &SidebarEditor::refreshSelectionState);
+        m_projectRoot.rows().onItemReorder([this](ItemReorderEvent&) {
+            applySidebarRowOrder({}, m_projectRoot.rows());
         });
         rebuildRows();
     }

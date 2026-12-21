@@ -198,7 +198,7 @@ namespace ClaFi::Controls
         void rebuildSyntaxState(std::wstring_view text) const;
         void paragraphColors(std::size_t paragraph, std::wstring_view paragraphText,
             std::vector<ColorSpan>& out) const override;
-        [[nodiscard]] bool completionShown() const;
+        [[nodiscard]] bool isCompletionListOpen() const;
         // Asks for the list to be brought up to the text, once the input that asked has been
         // delivered. Opening lists a name being typed; otherwise a list up is narrowed or taken
         // down, and none is put up.
@@ -227,7 +227,7 @@ namespace ClaFi::Controls
         void ensureCompletionList();
         // Puts the item's name in place of the name typed, in one edit, with the list down.
         void applyCompletion(const CompletionItem&);
-        [[nodiscard]] bool parameterTooltipShown() const;
+        [[nodiscard]] bool isParameterTooltipVisible() const;
         // Asks for the tooltip to be brought up to the caret, once the input that asked has been
         // delivered. Opening shows the call the caret stands in; otherwise a tooltip up follows the
         // caret or comes down, and none is put up.

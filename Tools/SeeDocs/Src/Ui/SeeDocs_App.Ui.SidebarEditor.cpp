@@ -124,18 +124,18 @@ namespace SeeDocs_App::Ui
             TooltipText{ k_addTooltip }
         );
         Button& remove = bar.add<Button>(StdActions::del, TooltipText{ k_deleteTooltip });
-        connectDelete(remove);
+        bindDeleteAction(remove);
         bar.show();
     }
 
     // **The rows stand until whatever asked has unwound**: a carry is still unwinding on the row
     // it moved, and a click on a row's menu line on the menu. A tick comes after both.
-    void SidebarEditor::reload()
+    void SidebarEditor::scheduleRowRebuild()
     {
         m_rebuildTimer.post();
     }
 
-    void SidebarEditor::select(IndexPath path)
+    void SidebarEditor::selectPathOrAncestor(IndexPath path)
     {
         const Row* found = nullptr;
         while (!path.empty() && !found)
@@ -145,20 +145,22 @@ namespace SeeDocs_App::Ui
                 path.pop_back();
         }
         Control& current = found
-            ? (found->node ? static_cast<Control&>(found->node->header()) : *found->row)
-            : m_root.header();
+            ? (found->categoryNode
+                ? static_cast<Control&>(found->categoryNode->header())
+                : *found->leafItem)
+            : m_projectRoot.header();
         m_tree.setCurrentItem(current);
-        selectionChanged();
+        refreshSelectionState();
     }
 
     // The title bar is outside the tree. Its button acts on the tree even with focus elsewhere.
-    void SidebarEditor::connectDelete(Control& target)
+    void SidebarEditor::bindDeleteAction(Control& target)
     {
         bindAction(target, StdActions::del, [this] { return selectedItem() != nullptr; },
             [this](ActionClickEvent& event) { deleteSelected(event.presenter); });
     }
 
-    void SidebarEditor::connectKinds()
+    void SidebarEditor::buildKindControls()
     {
         for (const SidebarKind kind : k_sidebarKinds)
             addKindRadioButton(kind, kindCaption(kind));
@@ -231,13 +233,13 @@ namespace SeeDocs_App::Ui
                     node.rows().onItemReorder([this, path, &node](ItemReorderEvent&) {
                         applySidebarRowOrder(path, node.rows());
                     });
-                    row.node = &node;
+                    row.categoryNode = &node;
                     buildRows(item.items, node, path);
                     break;
                 }
                 case SidebarKind::Divider:
                 {
-                    row.row = &holder.addItem(std::type_identity<SidebarDividerRow>{});
+                    row.leafItem = &holder.addItem(std::type_identity<SidebarDividerRow>{});
                     break;
                 }
                 case SidebarKind::AllTheApis:
@@ -249,7 +251,7 @@ namespace SeeDocs_App::Ui
                     made.onAcceptEdit([this, path](AcceptEditEvent& event) {
                         acceptName(path, event);
                     });
-                    row.row = &made;
+                    row.leafItem = &made;
                     break;
                 }
             }
@@ -270,21 +272,21 @@ namespace SeeDocs_App::Ui
         }
         m_pendingSelectionPath.reset();
         m_tree.setCurrentItem(nullptr);
-        m_root.rows().clearControls();
+        m_projectRoot.rows().clearControls();
         m_rows.clear();
-        buildRows(m_items, m_root, {});
+        buildRows(m_items, m_projectRoot, {});
         tagRows();
         m_tree.expandAll();
 
-        select(std::move(wanted));
+        selectPathOrAncestor(std::move(wanted));
         const Row* found = selectedRow();
         const SidebarItem* item = found ? itemAt(m_items, found->path) : nullptr;
         if (std::exchange(m_renameAfterRebuild, false) && item)
         {
-            if (found->node)
-                static_cast<SidebarNodeHeader&>(found->node->header()).openEditor();
+            if (found->categoryNode)
+                static_cast<SidebarNodeHeader&>(found->categoryNode->header()).openEditor();
             else if (item->kind != SidebarKind::Divider)
-                static_cast<SidebarItemRow&>(*found->row).openEditor();
+                static_cast<SidebarItemRow&>(*found->leafItem).openEditor();
         }
     }
 
@@ -296,14 +298,14 @@ namespace SeeDocs_App::Ui
         for (Row& row : m_rows)
         {
             const Tag tag{ &row };
-            if (row.node)
+            if (row.categoryNode)
             {
-                row.node->setTag(tag);
-                row.node->header().setTag(tag);
+                row.categoryNode->setTag(tag);
+                row.categoryNode->header().setTag(tag);
             }
             else
             {
-                row.row->setTag(tag);
+                row.leafItem->setTag(tag);
             }
         }
     }
@@ -343,7 +345,7 @@ namespace SeeDocs_App::Ui
         SeeDocs_App::addItem(items, at, kind);
         m_pendingSelectionPath = at;
         m_renameAfterRebuild = kind != SidebarKind::Divider;
-        edit(std::move(items), true);
+        submitSidebarEdit(std::move(items), true);
     }
 
     void SidebarEditor::deleteSelected(Control* presenter)
@@ -367,7 +369,7 @@ namespace SeeDocs_App::Ui
         }
         SidebarItems items = m_items;
         m_pendingSelectionPath = deleteItem(items, path);
-        edit(std::move(items), true);
+        submitSidebarEdit(std::move(items), true);
     }
 
     bool SidebarEditor::canChangeKindTo(const SidebarKind kind) const
@@ -384,7 +386,7 @@ namespace SeeDocs_App::Ui
         SidebarItems items = m_items;
         SeeDocs_App::setKind(items, selected->path, kind);
         m_pendingSelectionPath = selected->path;
-        edit(std::move(items), true);
+        submitSidebarEdit(std::move(items), true);
     }
 
     // The rows stand as they are: only the folders move, in the trees and on the pages.
@@ -398,7 +400,7 @@ namespace SeeDocs_App::Ui
         if (!item || item->subgroup == subgroup)
             return;
         item->subgroup = subgroup;
-        edit(std::move(items), false);
+        submitSidebarEdit(std::move(items), false);
     }
 
     // The row keeps its place, so its words are put right where it stands and no row is built
@@ -422,17 +424,17 @@ namespace SeeDocs_App::Ui
         item.name = name;
         if (const Row* row = rowAt(path))
         {
-            if (row->node)
+            if (row->categoryNode)
             {
-                ExpanderHeader& header = row->node->header();
+                ExpanderHeader& header = row->categoryNode->header();
                 header.setDisplayText(HeaderText{ name }, TextRefresh::Layout);
             }
             else
             {
-                row->row->setDisplayText(Text{ name }, TextRefresh::Layout);
+                row->leafItem->setDisplayText(Text{ name }, TextRefresh::Layout);
             }
         }
-        edit(std::move(items), false, path);
+        submitSidebarEdit(std::move(items), false, path);
     }
 
     // The rows stand in the order carried, so the items are put in the order the rows name, and
@@ -451,19 +453,19 @@ namespace SeeDocs_App::Ui
             return;
         if (const Row* selected = selectedRow())
             m_pendingSelectionPath = pathAfterReorder(selected->path, parentPath, originalIndices);
-        edit(std::move(items), true);
+        submitSidebarEdit(std::move(items), true);
     }
 
-    void SidebarEditor::edit(SidebarItems items, const bool rebuild,
+    void SidebarEditor::submitSidebarEdit(SidebarItems items, const bool rebuild,
         std::optional<IndexPath> renamedAt)
     {
         emitEvent<SidebarEditEvent>(std::move(items), std::move(renamedAt));
         if (rebuild)
-            reload();
+            scheduleRowRebuild();
     }
 
     // The kind set shows for an item, and Delete reads the selection again.
-    void SidebarEditor::selectionChanged()
+    void SidebarEditor::refreshSelectionState()
     {
         const SidebarItem* item = selectedItem();
         m_kindSection.setVisible(item != nullptr);
