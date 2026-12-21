@@ -58,7 +58,7 @@ namespace SeeDocs_App::Ui
         TabDestination destination;
     };
 
-    // A node of the surface tree was opened or closed, by the user or by a follow.
+    // A user action or page selection expanded or collapsed a tree node.
     export class TreeToggleEvent : public ::ClaFi::Event
     {
     public:
@@ -138,13 +138,11 @@ namespace SeeDocs_App::Ui
         void removeProject(ProjectId);
         // Puts the projects' nodes in this order, one not named after those that are.
         void orderProjects(std::span<const ProjectId>);
-        // Makes the row of the folder, the module or the type - the nearest one named - where the
-        // path puts the folders the current row, the nodes over it opened, and scrolls it into
-        // view; with none named, the row of the item the path names. Nothing named makes the
-        // project's own node current. Raises no pick.
-        void follow(ProjectId, std::wstring_view item, std::wstring_view folder,
+        // Reveal and select the page's row without raising a pick event.
+        // Fall back to the sidebar item or the project home row.
+        void selectPageRow(ProjectId, std::wstring_view item, std::wstring_view folder,
             const ContentsModule*, const Type*);
-        void followHome(ProjectId);   // the project's own node, the same way
+        void selectProjectHomeRow(ProjectId);
         // Includes expanded nodes inside collapsed parents.
         [[nodiscard]] SidebarExpansionState expansionState(ProjectId) const;
         // Restores the expanded nodes without raising toggle events.
@@ -178,7 +176,7 @@ namespace SeeDocs_App::Ui
             bool childrenPopulated{ false };
             ContentsRowControlsList contentsRows{};
         };
-        using ItemsRows = std::vector<ItemRows>;
+        using SidebarItemRows = std::vector<ItemRows>;
         // One project's rows: the heavy line over its node where a project stands above it, the
         // node, and its sidebar's items in reading order, a category's items after it.
         struct ProjectRows
@@ -190,7 +188,7 @@ namespace SeeDocs_App::Ui
             TreeDivider* dividerAbove{ nullptr };   // none for the first project
             TreeNode* node{ nullptr };
             bool childrenPopulated{ false };
-            ItemsRows items{};
+            SidebarItemRows items{};
         };
         // Held by pointer: a row's click handler holds its project's rows.
         using Projects = std::vector<std::unique_ptr<ProjectRows>>;
@@ -212,7 +210,7 @@ namespace SeeDocs_App::Ui
         void connectActions();   // claims the commands while a menu is up on a row
         [[nodiscard]] ProjectRows* findProjectRows(ProjectId) const;
         // The sidebar's items in reading order, each knowing the category it stands in.
-        [[nodiscard]] static ItemsRows flattenItems(const SidebarItems&);
+        [[nodiscard]] static SidebarItemRows flattenItems(const SidebarItems&);
         [[nodiscard]] static std::optional<std::size_t> pageItemIndexForPath(const ProjectRows&,
             std::wstring_view path);
         // Where the All the APIs item puts the folders: its own path in a subgroup, else its
@@ -223,12 +221,12 @@ namespace SeeDocs_App::Ui
             std::wstring_view path);
         // Where the item stands: its index in each list down from the top.
         [[nodiscard]] static IndexPath indexPathOf(const ProjectRows&, std::size_t item);
-        void fillProject(ProjectRows&);   // makes the rows under the project's node
-        // Makes the rows under an item's node: a category's items, an All the APIs item's folders.
-        void fillApiRows(ProjectRows&, std::size_t item, TreeNode& holder);
-        void fillItem(ProjectRows&, std::size_t item);
+        void populateProjectChildren(ProjectRows&);
+        // Add the top-level contents rows under an All the APIs item or its parent.
+        void populateTopLevelApiRows(ProjectRows&, std::size_t item, TreeNode& holder);
+        void populateItemChildren(ProjectRows&, std::size_t item);
         // Makes the rows under a node of the contents.
-        void fillContentsRow(ProjectRows&, std::size_t item, std::size_t contents);
+        void populateContentsChildren(ProjectRows&, std::size_t item, std::size_t contents);
         void makeItemRow(ProjectRows&, std::size_t item, TreeNode& holder);
         void makeContentsRow(ProjectRows&, std::size_t item, std::size_t contents,
             TreeNode& holder);
@@ -247,19 +245,19 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::optional<MenuRow> findEnclosingMenuRow(const Control&) const;
         [[nodiscard]] std::optional<MenuRow> menuRowForControl(const Control&) const;
         // An expanded node scrolls into view with its rows.
-        void showRow(Control& row, TreeNode* node);
-        [[nodiscard]] static Control* rowOf(const ItemRows&);
-        [[nodiscard]] static Control& rowOf(const ContentsRowControls&);
+        void revealAndSelectRow(Control& row, TreeNode* node);
+        [[nodiscard]] static Control* rowControl(const ItemRows&);
+        [[nodiscard]] static Control& rowControl(const ContentsRowControls&);
         [[nodiscard]] static HeaderText projectText(const StyleSheet&, std::wstring_view name);
         [[nodiscard]] static HeaderText folderText(const StyleSheet&, std::wstring_view folder);
-        [[nodiscard]] static Text rowText(const StyleSheet&, const Type&);
+        [[nodiscard]] static Text typeRowText(const StyleSheet&, const Type&);
         [[nodiscard]] static Text itemText(const StyleSheet&, const SidebarItem&);
     private:
         static constexpr float k_iconGap = 5.0f;   // between a row's icon and its text
 
         Projects m_projects{};
         bool m_restoringExpansion{ false };   // Suppress toggle events during restoration.
-        std::optional<MenuRow> m_menuRow{};   // the row the menu that is up is about
+        std::optional<MenuRow> m_contextMenuRow{};   // the row the menu that is up is about
     };
 
 

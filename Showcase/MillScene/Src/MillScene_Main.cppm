@@ -169,7 +169,7 @@ namespace MillScene_App
         void previewLook(std::size_t index);
         void pickLook(std::size_t index);
         void rebuildCanvasChoices();
-        void pickOption(std::size_t sceneIndex, std::size_t choiceIndex, std::size_t option);
+        void selectSceneOption(std::size_t sceneIndex, std::size_t choiceIndex, std::size_t option);
         void toggleSceneSwitch(PathArt::Scene&, std::size_t switchIndex);
         // Whether a scene offers an option: themes, a look, a choice, a switch.
         [[nodiscard]] bool sceneOffersOptions(std::size_t index);
@@ -207,17 +207,17 @@ namespace MillScene_App
         void showSceneContextMenu(ContextPopupEvent&, Action& fullscreenToggle);
 
     private:
-        LaunchOptions m_launch;
+        LaunchOptions m_launchOptions;
         DialogTitle& m_titleBar{ createTopBar<DialogTitle>(
             appContext().appName())
         };
 
-        std::size_t m_selectedSceneIndex{ m_launch.sceneIndex };
+        std::size_t m_selectedSceneIndex{ m_launchOptions.sceneIndex };
         // A preview can change the requested scene until the next full paint displays it.
         std::size_t m_requestedSceneIndex{ m_selectedSceneIndex };
         std::size_t m_displayedSceneIndex{ m_selectedSceneIndex };
         PathArt::SceneReadoutColors m_readoutColors{};
-        std::size_t m_selectedThemeIndex{ 0 };
+        std::size_t m_selectedSceneThemeIndex{ 0 };
         PathArt::SceneWeather m_weather{};
         // Closing during a preview saves the last accepted look.
         PathArt::SceneLook m_selectedLook{ PathArt::SceneLook::Realistic };
@@ -233,11 +233,11 @@ namespace MillScene_App
         // When the readings last went to stderr. See traceMetrics.
         Diagnostic::TimePoint m_lastMetricsTrace{ Diagnostic::Clock::now() };
 
-        Diagnostic::FpsBenchmark m_benchmark{};
+        Diagnostic::FpsBenchmark m_fpsBenchmark{};
 
         // The time the scene is drawn at.
         PathArt::SceneTime m_sceneTime{};
-        PathArt::SceneTime m_loopTime{};
+        PathArt::SceneTime m_savedLoopTime{};
         // What the last frame was drawn with; the scene is prepared once two frames running agree.
         PathArt::SceneParams m_lastSceneParams{};
         // The canvas the scene is drawn into when the render scale names a share below the whole,
@@ -245,7 +245,7 @@ namespace MillScene_App
         std::unique_ptr<Graphics::Canvas> m_sceneRenderCanvas{};
         IntSize m_sceneRenderCanvasSize{};
         // The share the last frame was drawn at, so a change starts the readings again.
-        int m_renderScalePercent{ AppContext::k_defaultRenderScalePercent };
+        int m_lastRenderScalePercent{ AppContext::k_defaultRenderScalePercent };
         // How much of the frame is the shown scene; the kept picture of the one before is the rest.
         float m_sceneFadeProgress{ 1.0f };
         // When the shown scene began to fade in; empty once it covers the frame.
@@ -284,7 +284,8 @@ namespace MillScene_App
             WordWrap::No
         ) };
 
-        Diagnostic::FpsChart& m_fpsChart{ m_readoutBlock.add<Diagnostic::FpsChart>(m_benchmark) };
+        Diagnostic::FpsChart& m_fpsChart{
+            m_readoutBlock.add<Diagnostic::FpsChart>(m_fpsBenchmark) };
 
         // To move the scene away from the bottom edge, so the window rounded corners remain intact.
         // RichControl rather than Spacer, because Spacer doesn't have color
@@ -379,37 +380,35 @@ void MillSceneForm::paintScene(PaintEvent& event)
     const bool scaled = usesReducedRenderScale(canvas);
     const IntSize renderSize = scaled ? sceneRenderSize(sceneRect, appContext().renderScalePercent())
         : sceneRect.dimensions().rounded();
-    m_benchmark.setDimensions(scaled ? renderSize.toFloat() : sceneRect.dimensions());
+    m_fpsBenchmark.setDimensions(scaled ? renderSize.toFloat() : sceneRect.dimensions());
 
     // **A change of the share is a change of load**, so the readings start again, as they do for a
     // scene or a theme.
     const int renderScalePercent = appContext().renderScalePercent();
-    if (renderScalePercent != m_renderScalePercent)
+    if (renderScalePercent != m_lastRenderScalePercent)
     {
-        m_renderScalePercent = renderScalePercent;
-        m_benchmark.reset();
+        m_lastRenderScalePercent = renderScalePercent;
+        m_fpsBenchmark.reset();
     }
 
-    // A paint covering at least 80% of the scene is a full one, and only a full one is
-    // measured: a repaint of the combo box or the slider covers a fraction of the scene and
-    // would read as a spike. The 80% leaves room for the off-screen clipping a maximized
-    // window brings.
+    // Measure frames that cover more than 80% of the scene. Small repaints, such
+    // as a slider update, would inflate the frame rate.
     const IntRect& clipRect = canvas.clipBox().toInt();
     const double clipArea = clipRect.area();
     const double sceneArea = sceneRect.area();
-    const bool isSignificantPaint = (clipArea / sceneArea) > 0.8;
+    const bool coversMostOfScene = (clipArea / sceneArea) > 0.8;
 
-    // **A scene is taken up on a full paint only.** The picture it fades in over is drawn in that
-    // paint, and a picture of a part of the panel would leave the rest to change at once.
-    const bool switchesScene = isSignificantPaint && m_displayedSceneIndex != m_requestedSceneIndex;
+    // Wait for a repaint of most of the scene before capturing the outgoing frame.
+    const bool switchesScene = coversMostOfScene && m_displayedSceneIndex != m_requestedSceneIndex;
     if (switchesScene)
     {
         captureOutgoingFrame(event);
         if (!sceneAt(m_displayedSceneIndex).offersPlaybackResume())
-            m_loopTime = m_sceneTime;
+            m_savedLoopTime = m_sceneTime;
         m_displayedSceneIndex = m_requestedSceneIndex;
         PathArt::Scene& incoming = sceneAt(m_displayedSceneIndex);
-        m_sceneTime = incoming.offersPlaybackResume() ? incoming.timeAt(incoming.playbackSeconds()) : m_loopTime;
+        m_sceneTime = incoming.offersPlaybackResume()
+            ? incoming.timeAt(incoming.playbackSeconds()) : m_savedLoopTime;
         m_lastCycleUpdate = Diagnostic::Clock::now();
         rebuildCanvasChoices();
         applySceneColors();
@@ -442,9 +441,9 @@ void MillSceneForm::paintScene(PaintEvent& event)
 
     const Color background = event.parentEvent()->surfaceRgb();
     m_sceneBackground = background;
-    if (isSignificantPaint)
+    if (coversMostOfScene)
     {
-        m_benchmark.run([this, &event, background]() {
+        m_fpsBenchmark.run([this, &event, background]() {
             drawScene(sceneAt(m_displayedSceneIndex), event.canvas(), event.controlBounds(),
                 background, m_sceneTime, appContext().renderScalePercent());
             });
@@ -713,7 +712,7 @@ void MillSceneForm::advanceSceneFade()
 
 void MillSceneForm::advanceCycleTime()
 {
-    if (m_benchmark.buckets().empty())
+    if (m_fpsBenchmark.buckets().empty())
         return;
 
     using namespace std::chrono;
@@ -731,12 +730,12 @@ void MillSceneForm::advanceCycleTime()
 
 PathArt::Scene& MillSceneForm::sceneAt(const std::size_t index)
 {
-        return *m_launch.scenes[index];
+        return *m_launchOptions.scenes[index];
 }
 
 std::size_t MillSceneForm::sceneCount() const
 {
-        return m_launch.scenes.size();
+        return m_launchOptions.scenes.size();
 }
 
 // A different scene is a different load, so the readings start again.
@@ -745,7 +744,7 @@ void MillSceneForm::previewScene(const std::size_t index)
     if (m_requestedSceneIndex == index)
         return;
     m_requestedSceneIndex = index;
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
 }
 
 void MillSceneForm::pickScene(const std::size_t index)
@@ -776,13 +775,13 @@ Color MillSceneForm::mutedReadoutInk() const
 void MillSceneForm::previewSceneTheme(const std::size_t index)
 {
     applyThemeToScenes(index);
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
     applySceneColors();
 }
 
 void MillSceneForm::pickSceneTheme(const std::size_t index)
 {
-    m_selectedThemeIndex = index;
+    m_selectedSceneThemeIndex = index;
     previewSceneTheme(index);
     storeSceneTheme();
 }
@@ -797,7 +796,7 @@ void MillSceneForm::applyWeather(const PathArt::SceneWeather& weather)
             scene.setWeather(weather);
         }
     }
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
 }
 
 void MillSceneForm::pickWeather(const PathArt::SceneWeather& weather)
@@ -829,7 +828,7 @@ void MillSceneForm::previewLook(const std::size_t index)
     if (!scene || sceneAt(*scene).look() == look)
         return;
     sceneAt(*scene).setLook(look);
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
 }
 
 void MillSceneForm::pickLook(const std::size_t index)
@@ -842,11 +841,11 @@ void MillSceneForm::pickLook(const std::size_t index)
     m_selectedLook = static_cast<PathArt::SceneLook>(index);
     PathArt::Scene& scene = sceneAt(*sceneIndex);
     scene.setLook(m_selectedLook);
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
     storeSceneView(scene);
 }
 
-void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t choiceIndex,
+void MillSceneForm::selectSceneOption(const std::size_t sceneIndex, const std::size_t choiceIndex,
     const std::size_t option)
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
@@ -856,7 +855,7 @@ void MillSceneForm::pickOption(const std::size_t sceneIndex, const std::size_t c
         applySceneColors();
         m_scenePanel.invalidate();
     }
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
     storeSceneView(scene);
 }
 
@@ -868,7 +867,7 @@ void MillSceneForm::toggleSceneSwitch(PathArt::Scene& scene, const std::size_t s
         applySceneColors();
         m_scenePanel.invalidate();
     }
-    m_benchmark.reset();
+    m_fpsBenchmark.reset();
     storeSceneView(scene);
 }
 
@@ -895,22 +894,23 @@ void MillSceneForm::restoreSceneTheme()
     const std::wstring lightning = (appContext().config() / k_lightningNodeName).get<std::wstring>();
     m_weather.readNames(effect, lightning);
 
-    const bool localTheme = !m_launch.theme.empty() &&
-        sceneAt(m_displayedSceneIndex).wearLocalTheme(m_launch.theme);
-    const std::wstring name = m_launch.theme.empty() || localTheme
-        ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>() : m_launch.theme;
+    const bool localTheme = !m_launchOptions.theme.empty() &&
+        sceneAt(m_displayedSceneIndex).wearLocalTheme(m_launchOptions.theme);
+    const std::wstring name = m_launchOptions.theme.empty() || localTheme
+        ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>()
+        : m_launchOptions.theme;
     if (const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(name))
     {
-        m_selectedThemeIndex = *theme;
+        m_selectedSceneThemeIndex = *theme;
     }
-    applyThemeToScenes(m_selectedThemeIndex);
+    applyThemeToScenes(m_selectedSceneThemeIndex);
     applyWeather(m_weather);
 }
 
 void MillSceneForm::storeSceneTheme()
 {
     (appContext().config() / k_sceneThemeNodeName).set(
-        std::wstring{ PathArt::Themes::allThemes[m_selectedThemeIndex].name });
+        std::wstring{ PathArt::Themes::allThemes[m_selectedSceneThemeIndex].name });
 }
 
 void MillSceneForm::storeWeather()
@@ -976,15 +976,15 @@ void MillSceneForm::traceMetrics()
     const RecentFrameMetrics readings = recentFrameMetrics();
     std::fprintf(stderr,
         "[fps] %.0fx%.0f  draw %6.2f ms (%5.1f fps)  frame %6.2f ms (%5.1f fps)  cpu %5.1f%%\n",
-        m_benchmark.dimensions().x, m_benchmark.dimensions().y,
+        m_fpsBenchmark.dimensions().x, m_fpsBenchmark.dimensions().y,
         readings.drawMs, readings.drawMs > 0.0 ? 1000.0 / readings.drawMs : 0.0,
         readings.fps > 0.0 ? 1000.0 / readings.fps : 0.0, readings.fps,
-        m_benchmark.cpuUsage().lastValue());
+        m_fpsBenchmark.cpuUsage().lastValue());
 }
 
 void MillSceneForm::writeMetrics()
 {
-    double cpuVal = m_benchmark.cpuUsage().lastValue();
+    double cpuVal = m_fpsBenchmark.cpuUsage().lastValue();
     if (cpuVal > 10000.0)
         cpuVal = 0.0;
 
@@ -994,9 +994,9 @@ void MillSceneForm::writeMetrics()
     const Color ink = m_readoutColors.ink;
     const Color muted = mutedReadoutInk();
     Text lines;
-    lines << ColoredText{ ink, std::format(L"{:.0f}", m_benchmark.dimensions().x) };
+    lines << ColoredText{ ink, std::format(L"{:.0f}", m_fpsBenchmark.dimensions().x) };
     lines << ColoredText{ muted, L"x" };
-    lines << ColoredText{ ink, std::format(L"{:.0f} ", m_benchmark.dimensions().y) };
+    lines << ColoredText{ ink, std::format(L"{:.0f} ", m_fpsBenchmark.dimensions().y) };
     lines << ColoredText{ muted, L"pix\u202F", Space{ 0.0f } } << k_endLine;
     lines << ColoredText{ ink, std::format(L"{:.2f} ", cpuVal) };
     lines << ColoredText{ muted, L"CPU\u202F", Space{ 0.0f } } << k_endLine;
@@ -1015,7 +1015,7 @@ void MillSceneForm::writeMetrics()
 MillSceneForm::RecentFrameMetrics MillSceneForm::recentFrameMetrics() const
 {
     const Diagnostic::FpsBenchmark::Recent recent =
-        m_benchmark.recent(Diagnostic::FpsBenchmark::k_historySpan, Diagnostic::Clock::now());
+        m_fpsBenchmark.recent(Diagnostic::FpsBenchmark::k_historySpan, Diagnostic::Clock::now());
     RecentFrameMetrics result;
     result.drawMs = recent.wholePaintMs;
     result.fps = recent.fps;
@@ -1098,7 +1098,7 @@ void MillSceneForm::populateSceneOptionsMenu(Menu& options, const std::size_t sc
     PathArt::Scene& scene = sceneAt(sceneIndex);
     options.setPadding(8.0f);
     SceneOptions& panel = options.addControl<SceneOptions>(scene, SceneOptionBindings{
-        .selectedThemeIndex = m_selectedThemeIndex, .weather = m_weather,
+        .selectedThemeIndex = m_selectedSceneThemeIndex, .weather = m_weather,
         .setTheme = [this](std::size_t index, SceneOptionEdit edit) {
             if (edit == SceneOptionEdit::Pick)
                 pickSceneTheme(index);
@@ -1119,7 +1119,7 @@ void MillSceneForm::populateSceneOptionsMenu(Menu& options, const std::size_t sc
         },
         .chooseOption = [this, sceneIndex](const std::size_t choiceIndex,
             const std::size_t optionIndex) {
-            pickOption(sceneIndex, choiceIndex, optionIndex);
+            selectSceneOption(sceneIndex, choiceIndex, optionIndex);
         },
         .toggleSwitch = [this, &scene](const std::size_t switchIndex) {
             toggleSceneSwitch(scene, switchIndex);

@@ -153,7 +153,7 @@ namespace MillScene_App
             MinSize{ 320.0f, 240.0f },
             PreferredSize{ 840.0f, 680.0f }
         },
-        m_launch{ std::move(launch) },
+        m_launchOptions{ std::move(launch) },
         m_paintTimer{ params.form,
             [this] {
                 writeMetrics();
@@ -206,8 +206,8 @@ namespace MillScene_App
         // the stored one has to be the scene's by now.
         restoreSceneViews();
         PathArt::Scene& startingScene = sceneAt(m_displayedSceneIndex);
-        m_sceneTime = startingScene.timeAt(m_launch.at.value_or(0.0f));
-        if (!m_launch.at && startingScene.offersPlaybackResume())
+        m_sceneTime = startingScene.timeAt(m_launchOptions.at.value_or(0.0f));
+        if (!m_launchOptions.at && startingScene.offersPlaybackResume())
             m_sceneTime = startingScene.timeAt(startingScene.playbackSeconds());
         restoreSceneTheme();
         rebuildCanvasChoices();
@@ -263,7 +263,7 @@ namespace MillScene_App
         const auto resumeScene = [this] {
             m_lastSceneParams = {};
             m_lastCycleUpdate = Diagnostic::Clock::now();
-            m_benchmark.reset();
+            m_fpsBenchmark.reset();
             m_paintTimer.start();
             form().invalidate();
             update();
@@ -331,7 +331,7 @@ namespace MillScene_App
                             button.tag<std::size_t>(), m_sceneTime);
                     });
                     button.onClick([this, sceneIndex = m_displayedSceneIndex, index, &button](ClickEvent&) {
-                        pickOption(sceneIndex, index, button.tag<std::size_t>());
+                        selectSceneOption(sceneIndex, index, button.tag<std::size_t>());
                     });
                     button.onNestedDoubleClick(stopDoubleClick);
                     m_refreshCanvasChoices.emplace_back([this, &scene, &button, choice, index, pane]() {
@@ -362,7 +362,7 @@ namespace MillScene_App
                 button.ButtonBase::bindChoice([&scene, index, option]() {
                     return scene.chosenOption(index) == option;
                 }, [this, sceneIndex = m_displayedSceneIndex, index, option]() {
-                    pickOption(sceneIndex, index, option);
+                    selectSceneOption(sceneIndex, index, option);
                 });
             }
         }

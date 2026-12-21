@@ -176,7 +176,7 @@ namespace ClaFi::Controls::Grids
     // the ordered child range stops reaching it one header's height into the scroll.
     void Grid::paintChildren(PaintEvent& event)
     {
-        m_descriptor.setPaintGridEvent(event);
+        m_descriptor.setGridPaintEvent(event);
         GridBase::paintChildren(event);
     }
 

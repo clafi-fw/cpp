@@ -53,38 +53,38 @@ namespace ClaFi::Controls::Grids
         CellHighlight(const Control* r, const Column* c) : row{ r }, column{ c } {}
         const Control* row{};
         const Column* column{};
-        float factor{};   // single axis: hover and select now live in separate rings
-        bool is(const Control* r, const Column* c) const { return row == r && column == c; }
+        float factor{};
+        bool matchesCell(const Control* r, const Column* c) const
+        {
+            return row == r && column == c;
+        }
         bool vacant() const { return !row && !column; }
     };
 
-    // The only reason HighlightChannel exists is to prevent false animations on other corners
-    // when a state changes from a grid corner to the one that's diagonally opposite:
-    // Because we do not have storage for each cell state, and a cell state calculates as RowState * ColumnState,
-    // corners on other diagonal are falsely flashing midway animation, hence there is the RingBuffer to tame them
+    // Track fades per cell so a diagonal move leaves the other two corners unchanged.
+    // Hover and selection each have their own channel.
     class HighlightChannel
     {
     public:
         HighlightChannel(std::size_t capacity, const AnimationSlot& slot)
             :
-            m_ring{ capacity },
-            m_slot{ slot }
+            m_highlights{ capacity },
+            m_animationSlot{ slot }
         {}
-        RingBuffer<CellHighlight>& ring() { return m_ring; }
-        const AnimationSlot& slot() { return m_slot; }
-        // Mutable: a channel names the row so that it can move that row's state when the
-        // selection leaves it - see GridBase::selectedRowChanged. It does not own the row.
+        RingBuffer<CellHighlight>& highlights() { return m_highlights; }
+        const AnimationSlot& animationSlot() { return m_animationSlot; }
+        // GridBase::selectedRowChanged updates the previous row. The grid owns the row.
         Control* row() const { return m_row; }
         void forgetRow(AnimationController*, const Control*);
-        void stopAll(AnimationController*); // every fade this channel has running
+        void stopAllFades(AnimationController*);
         const Column* column() const { return m_column; }
-        bool setCell(Control* row, const Column*);
-        [[nodiscard]] float cellFactor(const Control& row, const Column&) const;
+        bool setActiveCell(Control* row, const Column*);
+        [[nodiscard]] float highlightFactor(const Control& row, const Column&) const;
         CellHighlight& acquireCellHighlight(AnimationController*, const Control& row,
             const Column&);
     private:
-        RingBuffer<CellHighlight> m_ring;
-        const AnimationSlot& m_slot;
+        RingBuffer<CellHighlight> m_highlights;
+        const AnimationSlot& m_animationSlot;
         Control* m_row{};
         const Column* m_column{};
     };
@@ -157,7 +157,7 @@ namespace ClaFi::Controls::Grids
         [[nodiscard]] static CornerRadii cornerRadiiOf(const PaintEvent& gridEvent);
     private:
         const PaintEvent& gridPaintEvent() const { return *m_gridPaintEvent; } // use only during the paint stage
-        void setPaintGridEvent(const PaintEvent& value) { m_gridPaintEvent = &value; }
+        void setGridPaintEvent(const PaintEvent& value) { m_gridPaintEvent = &value; }
         // 1 for an odd line width: its middle pixel stands past the edge, painted from both sides.
         [[nodiscard]] float sharedLinePixel() const;
         // The line a cell move keeps returning to, in the owning grid's own space: a vertical
@@ -187,7 +187,7 @@ namespace ClaFi::Controls::Grids
         void setSelectedRow(Control*);
         // Taken by the row a press lands in, before the press moves the selection.
         void recordPress(const Control& row, const Column*, CellPressKind);
-        [[nodiscard]] const CellPress& lastPress() const { return m_press; }
+        [[nodiscard]] const CellPress& lastPress() const { return m_lastCellPress; }
     private:
         //
         static constexpr std::size_t k_maxHoverHighlights{ 16 };
@@ -213,14 +213,14 @@ namespace ClaFi::Controls::Grids
         HighlightChannel m_selectChannel{ k_maxSelectHighlights, AnimationSlots::Selected };
         const OnAnimate m_onCellAnimate;
         //
-        FloatPoint m_desiredCell{ k_maxFloat, k_maxFloat };
+        FloatPoint m_navigationPoint{ k_maxFloat, k_maxFloat };
         ScrollDirection m_cellEntryEdge{ ScrollDirection::ToBegin };
         //
-        // begin/endCellSelection routine
-        int m_selectionCnt{};
-        bool m_selectionChanged{};
+        // Notify the grid once when the outermost selection update ends.
+        int m_cellSelectionDepth{};
+        bool m_cellSelectionChangedInBatch{};
         //
-        CellPress m_press{};
+        CellPress m_lastCellPress{};
         //
         const PaintEvent* m_gridPaintEvent{}; // valid only during the paint stage.
     };

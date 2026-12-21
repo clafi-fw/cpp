@@ -21,7 +21,7 @@ namespace ClaFi::Controls::Grids
 
     void HighlightChannel::forgetRow(AnimationController* animator, const Control* value)
     {
-        for (CellHighlight& cell : m_ring)
+        for (CellHighlight& cell : m_highlights)
             if (cell.row == value)
             {
                 if (animator)
@@ -32,15 +32,15 @@ namespace ClaFi::Controls::Grids
             m_row = nullptr;
     }
 
-    void HighlightChannel::stopAll(AnimationController* animator)
+    void HighlightChannel::stopAllFades(AnimationController* animator)
     {
         if (!animator)
             return;
-        for (CellHighlight& cell : m_ring)
+        for (CellHighlight& cell : m_highlights)
             animator->stop(&cell);
     }
 
-    bool HighlightChannel::setCell(Control* row, const Column* column)
+    bool HighlightChannel::setActiveCell(Control* row, const Column* column)
     {
         if (row == m_row && column == m_column)
             return false;
@@ -49,10 +49,10 @@ namespace ClaFi::Controls::Grids
         return true;
     }
 
-    float HighlightChannel::cellFactor(const Control& row, const Column& column) const
+    float HighlightChannel::highlightFactor(const Control& row, const Column& column) const
     {
-        for (const CellHighlight& cell : m_ring)
-            if (cell.is(&row, &column))
+        for (const CellHighlight& cell : m_highlights)
+            if (cell.matchesCell(&row, &column))
                 return cell.factor;
         return 0.0f;
     }
@@ -60,12 +60,12 @@ namespace ClaFi::Controls::Grids
     CellHighlight& HighlightChannel::acquireCellHighlight(AnimationController* animator,
         const Control& row, const Column& column)
     {
-        for (CellHighlight& cell : m_ring)
-            if (cell.is(&row, &column))
+        for (CellHighlight& cell : m_highlights)
+            if (cell.matchesCell(&row, &column))
                 return cell;
-        if (m_ring.full() && animator)
-            animator->stop(&m_ring.front());
-        return m_ring.emplace_back(&row, &column);
+        if (m_highlights.full() && animator)
+            animator->stop(&m_highlights.front());
+        return m_highlights.emplace_back(&row, &column);
     }
 
     // GridDescriptor
@@ -87,8 +87,8 @@ namespace ClaFi::Controls::Grids
 
     GridDescriptor::~GridDescriptor()
     {
-        m_hoverChannel.stopAll(m_cellAnimator);
-        m_selectChannel.stopAll(m_cellAnimator);
+        m_hoverChannel.stopAllFades(m_cellAnimator);
+        m_selectChannel.stopAllFades(m_cellAnimator);
     }
 
     const ControlMetrics& GridDescriptor::designCellMetrics() const
@@ -165,12 +165,12 @@ namespace ClaFi::Controls::Grids
 
     float GridDescriptor::cellHoveredFactor(const Control& row, const Column& column) const
     {
-        return m_hoverChannel.cellFactor(row, column);
+        return m_hoverChannel.highlightFactor(row, column);
     }
 
     float GridDescriptor::cellSelectedFactor(const Control& row, const Column& column) const
     {
-        return m_selectChannel.cellFactor(row, column);
+        return m_selectChannel.highlightFactor(row, column);
     }
 
     CornerRadii GridDescriptor::cornerRadiiOf(const PaintEvent& gridEvent)
@@ -213,29 +213,29 @@ namespace ClaFi::Controls::Grids
 
     void GridDescriptor::rememberCellPosition(const FloatPoint inForm)
     {
-        m_desiredCell = owner().toControl(inForm);
+        m_navigationPoint = owner().toControl(inForm);
     }
 
     float GridDescriptor::cellLineXIn(const Control& row) const
     {
-        if (m_desiredCell.x == k_maxFloat)
+        if (m_navigationPoint.x == k_maxFloat)
             return 0.0f;
         const float gridLeft = owner().boundsOriginInForm().x;
-        return m_desiredCell.x + gridLeft - row.boundsOriginInForm().x;
+        return m_navigationPoint.x + gridLeft - row.boundsOriginInForm().x;
     }
 
     FloatPoint GridDescriptor::cellBand(const FloatRect& sourceRect)
     {
         const FloatPoint origin = owner().boundsOriginInForm();
         FloatPoint result = sourceRect.center();
-        if (m_desiredCell.x == k_maxFloat)
-            m_desiredCell.x = result.x - origin.x;
+        if (m_navigationPoint.x == k_maxFloat)
+            m_navigationPoint.x = result.x - origin.x;
         else
-            result.x = m_desiredCell.x + origin.x;
-        if (m_desiredCell.y == k_maxFloat)
-            m_desiredCell.y = result.y - origin.y;
+            result.x = m_navigationPoint.x + origin.x;
+        if (m_navigationPoint.y == k_maxFloat)
+            m_navigationPoint.y = result.y - origin.y;
         else
-            result.y = m_desiredCell.y + origin.y;
+            result.y = m_navigationPoint.y + origin.y;
         return result;
     }
 
@@ -244,9 +244,11 @@ namespace ClaFi::Controls::Grids
     {
         const FloatPoint origin = owner().boundsOriginInForm();
         if (horizontal)
-            m_desiredCell.x = AxisSpan{ targetRect.left, targetRect.right }.clampInto(band) - origin.x;
+            m_navigationPoint.x =
+                AxisSpan{ targetRect.left, targetRect.right }.clampInto(band) - origin.x;
         else
-            m_desiredCell.y = AxisSpan{ targetRect.top, targetRect.bottom }.clampInto(band) - origin.y;
+            m_navigationPoint.y =
+                AxisSpan{ targetRect.top, targetRect.bottom }.clampInto(band) - origin.y;
     }
 
     void GridDescriptor::setHoveredCell(Control* row, const Column* column, bool initiateTooltip)
@@ -268,23 +270,23 @@ namespace ClaFi::Controls::Grids
             return;
         if (previousRow != row)
             m_owner.selectedRowChanged(previousRow, row);
-        if (m_selectionCnt)
-            m_selectionChanged = true;
+        if (m_cellSelectionDepth)
+            m_cellSelectionChangedInBatch = true;
         else
             selectedCellChanged();
     }
 
     void GridDescriptor::beginCellSelection()
     {
-        if (!m_selectionCnt)
-            m_selectionChanged = false;
-        ++m_selectionCnt;
+        if (!m_cellSelectionDepth)
+            m_cellSelectionChangedInBatch = false;
+        ++m_cellSelectionDepth;
     }
 
     void GridDescriptor::endCellSelection()
     {
-        --m_selectionCnt;
-        if (!m_selectionCnt && m_selectionChanged)
+        --m_cellSelectionDepth;
+        if (!m_cellSelectionDepth && m_cellSelectionChangedInBatch)
             selectedCellChanged();
     }
 
@@ -300,17 +302,17 @@ namespace ClaFi::Controls::Grids
             hl->forgetRow(m_cellAnimator, row);
         }
         // A row built later at this address is a different row, and no press has landed on it.
-        if (m_press.row == row)
-            m_press = {};
+        if (m_lastCellPress.row == row)
+            m_lastCellPress = {};
     }
 
     bool GridDescriptor::setHighlightedCell(HighlightChannel& hl, Control* row, const Column* column) const
     {
-        if (!hl.setCell(row, column))
+        if (!hl.setActiveCell(row, column))
             return false;
         // Everything that is not the new cell fades out, including the one we came from.
-        for (CellHighlight& cell : hl.ring())
-            if (!cell.vacant() && !cell.is(row, column))
+        for (CellHighlight& cell : hl.highlights())
+            if (!cell.vacant() && !cell.matchesCell(row, column))
                 animateCell(hl, cell, 0.0f);
         if (row && column)
             animateCell(hl, hl.acquireCellHighlight(m_cellAnimator, *row, *column), 1.0f);
@@ -323,11 +325,11 @@ namespace ClaFi::Controls::Grids
     {
         if (AnimationController* animator = m_owner.animator())
         {
-            animator->start(&cell, hl.slot(), cell.factor, to, m_onCellAnimate);
+            animator->start(&cell, hl.animationSlot(), cell.factor, to, m_onCellAnimate);
             return;
         }
 
-        AnimateParams params{ &cell, hl.slot(), to };
+        AnimateParams params{ &cell, hl.animationSlot(), to };
         m_onCellAnimate(params);
     }
 
@@ -345,7 +347,7 @@ namespace ClaFi::Controls::Grids
     void GridDescriptor::recordPress(const Control& row, const Column* column,
         const CellPressKind cellPressKind)
     {
-        m_press = { &row, column, cellPressKind };
+        m_lastCellPress = { &row, column, cellPressKind };
     }
 
 }

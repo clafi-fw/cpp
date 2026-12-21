@@ -1123,13 +1123,13 @@ namespace SeeDocs_App::Ui
         const ProjectId id = target.project->id;
         const bool standsForFolder = target.searching || target.list;
         if (target.isHome() || target.isProjectSettingsPage() || target.isGone())
-            tree.followHome(id);
+            tree.selectProjectHomeRow(id);
         else if (standsForFolder && target.folder.empty() && target.itemPath.empty())
-            tree.followHome(id);
+            tree.selectProjectHomeRow(id);
         else if (standsForFolder && target.folder.empty())
-            tree.follow(id, target.itemPath, {}, nullptr, nullptr);
+            tree.selectPageRow(id, target.itemPath, {}, nullptr, nullptr);
         else
-            tree.follow(id, target.itemPath, target.folder, target.module, target.type);
+            tree.selectPageRow(id, target.itemPath, target.folder, target.module, target.type);
     }
 
     // The editor's say goes to whoever owns the project as a browser event, answered before the
