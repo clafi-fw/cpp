@@ -66,10 +66,10 @@ namespace ClaFi::Transfer
         // **The package as another application would see it**: a framework format the package holds
         // is listed under the platform's name for it, and read back as the bytes the platform
         // would send. The content itself is answered for the framework format alone.
-        class SourceOffer : public Offer
+        class LocalSourceOffer : public Offer
         {
         public:
-            explicit SourceOffer(Clipboard& owner);
+            explicit LocalSourceOffer(Clipboard& owner);
 
             [[nodiscard]] FormatList advertisedFormats() const override;
             [[nodiscard]] const Format* platformFormat(StandardFormat) const override;
@@ -81,7 +81,7 @@ namespace ClaFi::Transfer
             // Keep platform formats alive for callers that hold references.
             [[nodiscard]] const Format& cachedPlatformFormat(StandardFormat) const;
         private:
-            Clipboard& m_owner;
+            Clipboard& m_clipboard;
             mutable std::map<StandardFormat, Format> m_platformFormats{};
         };
 
@@ -92,13 +92,13 @@ namespace ClaFi::Transfer
         // layer. What differs per platform is the protocol object beside it - a wl_data_source
         // held by the display, an IDataObject OLE holds a reference to - and that lives in
         // NativeClipboard.
-        void holdSource(Source&&);
-        [[nodiscard]] Source* heldSource();
+        void setLocalSource(Source&&);
+        [[nodiscard]] Source* localSource();
         [[nodiscard]] std::optional<std::string> encodeSourceBytes(const Format&);
-        void dropSource();
-        void holdOffer(std::unique_ptr<Offer>);
-        [[nodiscard]] Offer* heldOffer();
-        void dropOffer();
+        void clearLocalSource();
+        void cachePlatformOffer(std::unique_ptr<Offer>);
+        [[nodiscard]] Offer* cachedPlatformOffer();
+        void clearPlatformOffer();
         // **An offer over the package this process is standing behind**, or null while it holds
         // none. Reading one's own selection back through the display server would deadlock on
         // Wayland
@@ -106,16 +106,16 @@ namespace ClaFi::Transfer
         // is pointless on either platform, the content being in hand and in its richest form.
         [[nodiscard]] Offer* localSourceOffer();
         // **The selection moved on**, said by the platform's half when it notices.
-        void clipboardChanged();
+        void notifyClipboardChange();
         // Whatever the platform needs in order to notice at all - a handler on the data device
         // under Wayland, a clipboard format listener on a message-only window under Windows.
         // Called once, from the first connect. Defined by the platform.
         void startWatching();
     private:
         IPlatformServices& m_platform;
-        std::unique_ptr<Source> m_source{};
-        std::unique_ptr<Offer> m_offer{};
-        SourceOffer m_sourceOffer{ *this };
+        std::unique_ptr<Source> m_localSource{};
+        std::unique_ptr<Offer> m_platformOffer{};
+        LocalSourceOffer m_localSourceOffer{ *this };
         EventDispatcher m_events{};
         bool m_watching{ false };
         // **Moved where the content does.** Every hold is a package that was not there before, even

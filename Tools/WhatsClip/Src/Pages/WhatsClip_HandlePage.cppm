@@ -20,7 +20,7 @@ namespace ClaFi::Tools::WhatsClip
     // **The handle a format carries**, where the clipboard's entry for it is a handle and not
     // bytes. Nothing traveled for such a format, so the number is the whole of the reading: what a
     // hex dump or a decoding would show is something this viewer made, not what is on the
-    // clipboard, and neither is offered beside this one - see representationsOf.
+    // clipboard, and neither is offered beside this one - see representationsForFormat.
     //
     // The number is written to a width rather than trimmed to its digits, being a place in a table
     // and not a quantity, and the page says what it is worth: the clipboard hands each reader its

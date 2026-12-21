@@ -394,15 +394,15 @@ namespace ClaFi::Transfer
 
         // An external offer after this copy can reuse the previous offer's native handle.
         m_native->offerHandle = {};
-        dropOffer();
+        clearPlatformOffer();
         if (const Payload* content = source.content(FileList::format()))
         {
             const FileSelection& files = std::any_cast<const FileSelection&>(*content);
             source.add<GnomeFiles>(fileUris(files, true));
             source.add<KdeCut>(files.cut ? "1" : "0");
         }
-        holdSource(std::move(source));
-        const Source* held = heldSource();
+        setLocalSource(std::move(source));
+        const Source* held = localSource();
 
         static const wl_data_source_listener k_sourceListener = {
             .target = &onSourceTarget,
@@ -454,22 +454,22 @@ namespace ClaFi::Transfer
         if (current.empty())
         {
             m_native->offerHandle = {};
-            dropOffer();
+            clearPlatformOffer();
             return nullptr;
         }
 
         if (m_native->offerHandle == current)
-            return heldOffer();
+            return cachedPlatformOffer();
 
         m_native->offerHandle = current;
-        holdOffer(std::make_unique<CompositorOffer>(
+        cachePlatformOffer(std::make_unique<CompositorOffer>(
             display, current, display.selectionMimeTypes()));
-        return heldOffer();
+        return cachedPlatformOffer();
     }
 
     void Clipboard::release()
     {
-        dropSource();
+        clearLocalSource();
         m_native->destroyDataSource();
     }
 
@@ -479,7 +479,7 @@ namespace ClaFi::Transfer
     void Clipboard::startWatching()
     {
         m_native->display().setSelectionHandler([this]() {
-            clipboardChanged();
+            notifyClipboardChange();
         });
     }
 

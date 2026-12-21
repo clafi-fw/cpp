@@ -321,7 +321,10 @@ namespace SeeDocs_App
             [[nodiscard]] const TokenList& tokens() const { return m_tokens; }
             [[nodiscard]] std::wstring_view tokenText(const Token&) const;
             [[nodiscard]] std::size_t lineCount() const { return m_lines.size(); }
-            [[nodiscard]] LineKind lineKind(const std::size_t line) const { return m_kinds[line]; }
+            [[nodiscard]] LineKind lineKind(const std::size_t line) const
+            {
+                return m_lineKinds[line];
+            }
             [[nodiscard]] std::wstring_view line(std::size_t index) const;
             // The comment ending a line of code, or nothing.
             [[nodiscard]] const Token* trailingCommentToken(std::size_t line) const;
@@ -330,15 +333,16 @@ namespace SeeDocs_App
             [[nodiscard]] std::wstring declarationText(const Token& from, const Token& to) const;
             // The text from one token to another as written, each line after the first set back
             // by the first one's indent.
-            [[nodiscard]] std::wstring written(const Token& from, const Token& to) const;
+            [[nodiscard]] std::wstring originalDeclarationText(const Token& from,
+                const Token& to) const;
         private:
             void lexLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
-            void takeDirective(const Token&);
+            void processDirective(const Token&);
         private:
             std::vector<std::wstring> m_lines;
             TokenList m_tokens;
-            std::vector<LineKind> m_kinds;
-            std::vector<std::size_t> m_firstTokens;
+            std::vector<LineKind> m_lineKinds;
+            std::vector<std::size_t> m_firstTokenIndexByLine;
             Conditionals m_conditionals;
         };
 
@@ -354,12 +358,12 @@ namespace SeeDocs_App
             Syntax::StateStrings strings;
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
-                m_firstTokens.push_back(m_tokens.size());
+                m_firstTokenIndexByLine.push_back(m_tokens.size());
                 const bool insideComment = m_conditionals.reading()
                     && state.mode == Syntax::Mode::BlockComment;
                 lexLine(i, state, strings);
-                const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
-                m_kinds.push_back(sourceLineKind(tokens, insideComment));
+                const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokenIndexByLine, i);
+                m_lineKinds.push_back(sourceLineKind(tokens, insideComment));
             }
         }
 
@@ -375,10 +379,11 @@ namespace SeeDocs_App
 
         std::wstring UnitText::declarationText(const Token& from, const Token& to) const
         {
-            return declarationSlice(m_lines, m_tokens, m_firstTokens, from, to, SourceLanguage::Pascal, true);
+            return declarationSlice(m_lines, m_tokens, m_firstTokenIndexByLine, from, to,
+                SourceLanguage::Pascal, true);
         }
 
-        std::wstring UnitText::written(const Token& from, const Token& to) const
+        std::wstring UnitText::originalDeclarationText(const Token& from, const Token& to) const
         {
             return writtenDeclaration([this](const std::size_t line) -> std::wstring_view {
                 return m_lines[line];
@@ -393,13 +398,13 @@ namespace SeeDocs_App
             state = Syntax::lexLine(Pascal, line, state, strings, &lexed, Syntax::TokenMode::WithIdentifiers);
             readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Pascal,
                 m_conditionals.reading(), [this](const Token& directive) {
-                    takeDirective(directive);
+                    processDirective(directive);
                     return m_conditionals.reading();
                 });
         }
 
         // In braces or in (*$ *).
-        void UnitText::takeDirective(const Token& token)
+        void UnitText::processDirective(const Token& token)
         {
             const std::optional<Directive> directive = directiveOf(tokenText(token));
             if (directive)
@@ -408,9 +413,9 @@ namespace SeeDocs_App
 
         const Token* UnitText::trailingCommentToken(const std::size_t line) const
         {
-            if (m_kinds[line] != LineKind::Code)
+            if (m_lineKinds[line] != LineKind::Code)
                 return nullptr;
-            const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, line);
+            const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokenIndexByLine, line);
             return !tokens.empty() && tokens.back().type == TokenType::Comment ? &tokens.back() : nullptr;
         }
 
@@ -426,8 +431,8 @@ namespace SeeDocs_App
             void read();
         private:
             [[nodiscard]] const Token* peek(std::size_t ahead = 0) const;
-            void advance() { ++m_at; }
-            [[nodiscard]] std::wstring_view text(const Token&) const;
+            void advance() { ++m_codeIndex; }
+            [[nodiscard]] std::wstring_view tokenText(const Token&) const;
             [[nodiscard]] bool isWord(const Token*, std::wstring_view word) const;
             [[nodiscard]] bool isMark(const Token*, std::wstring_view mark) const;
             [[nodiscard]] bool isRoutineDirective() const;
@@ -438,7 +443,7 @@ namespace SeeDocs_App
             [[nodiscard]] bool opensRoutine(std::size_t ahead) const;
             // Whether a field list starts here - a name, then a comma or a colon.
             [[nodiscard]] bool opensFields() const;
-            [[nodiscard]] const Token& code(std::size_t index) const;
+            [[nodiscard]] const Token& codeTokenAt(std::size_t index) const;
             [[nodiscard]] Place placeOf(const Token&) const;
             [[nodiscard]] Comment commentAt(std::size_t line, std::wstring_view name);
 
@@ -474,47 +479,49 @@ namespace SeeDocs_App
             // end, the mark or a word of the list; answers where it stopped.
             [[nodiscard]] std::size_t endOfType(Syntax::Words stops, std::wstring_view stopMark,
                 Angles);
-            [[nodiscard]] std::wstring textBetween(std::size_t first, std::size_t last) const;
-            [[nodiscard]] std::wstring typeBetween(std::size_t first, std::size_t last) const;
+            [[nodiscard]] std::wstring declarationTextBetween(std::size_t first,
+                std::size_t last) const;
+            [[nodiscard]] std::wstring typeTextForDisplay(std::size_t first,
+                std::size_t last) const;
             // The parameter list a generic's name carries, read off the tokens between its
             // brackets: the names alone, constraints left off - <T, U> of <T: class; U: record>.
-            [[nodiscard]] std::wstring spelledParameters(std::size_t first,
+            [[nodiscard]] std::wstring genericParameterNames(std::size_t first,
                 std::size_t last) const;
             // Whether the tokens from first to last name one type, dotted or generic.
             [[nodiscard]] bool namesType(std::size_t first, std::size_t last) const;
             [[nodiscard]] Type newType(const Token& name, const Type* outer, Access) const;
         private:
             Surface& m_surface;
-            std::size_t m_file;
+            std::size_t m_fileIndex;
             const UnitText& m_text;
             std::wstring m_folder;
             HintRules m_rules;
-            std::vector<std::size_t> m_code;   // the code tokens, comments and directives left out
-            std::size_t m_at{ 0 };
+            std::vector<std::size_t> m_codeTokenIndices;   // excludes comments and directives
+            std::size_t m_codeIndex{ 0 };
             std::wstring m_nameSpace;
             std::optional<Module> m_module;
             std::optional<std::size_t> m_attributeLine;   // where what follows has attributes from
-            std::size_t m_typesBegin{ 0 };       // the first of the surface's types the unit adds
-            std::size_t m_functionsBegin{ 0 };   // the first of the surface's functions it adds
+            std::size_t m_firstUnitTypeIndex{ 0 };
+            std::size_t m_firstUnitFunctionIndex{ 0 };
         };
 
         UnitReader::UnitReader(Surface& surface, const std::size_t file, const UnitText& text,
             std::wstring folder, const HintRules rules)
             :
             m_surface{ surface },
-            m_file{ file },
+            m_fileIndex{ file },
             m_text{ text },
             m_folder{ std::move(folder) },
             m_rules{ rules },
-            m_typesBegin{ surface.types().size() },
-            m_functionsBegin{ surface.functions().size() }
+            m_firstUnitTypeIndex{ surface.types().size() },
+            m_firstUnitFunctionIndex{ surface.functions().size() }
         {
             const TokenList& tokens = m_text.tokens();
             for (std::size_t i = 0; i != tokens.size(); ++i)
             {
                 const TokenType type = tokens[i].type;
                 if (type != TokenType::Comment && type != TokenType::Directive)
-                    m_code.push_back(i);
+                    m_codeTokenIndices.push_back(i);
             }
         }
 
@@ -530,30 +537,30 @@ namespace SeeDocs_App
 
         const Token* UnitReader::peek(const std::size_t ahead) const
         {
-            if (m_at + ahead >= m_code.size())
+            if (m_codeIndex + ahead >= m_codeTokenIndices.size())
                 return nullptr;
-            return &code(m_at + ahead);
+            return &codeTokenAt(m_codeIndex + ahead);
         }
 
-        std::wstring_view UnitReader::text(const Token& token) const
+        std::wstring_view UnitReader::tokenText(const Token& token) const
         {
             return m_text.tokenText(token);
         }
 
         bool UnitReader::isWord(const Token* token, const std::wstring_view word) const
         {
-            return token && token->type == TokenType::Name && equalFolded(text(*token), word);
+            return token && token->type == TokenType::Name && equalFolded(tokenText(*token), word);
         }
 
         bool UnitReader::isMark(const Token* token, const std::wstring_view mark) const
         {
-            return token && token->type == TokenType::Punctuator && text(*token) == mark;
+            return token && token->type == TokenType::Punctuator && tokenText(*token) == mark;
         }
 
         bool UnitReader::isListedWord(const Token* token, const Syntax::Words words) const
         {
             return token && token->type == TokenType::Name
-                && Syntax::isListedNoCase(words, text(*token));
+                && Syntax::isListedNoCase(words, tokenText(*token));
         }
 
         bool UnitReader::isRoutineDirective() const
@@ -565,7 +572,7 @@ namespace SeeDocs_App
         bool UnitReader::isDeclaredName(const Token* token) const
         {
             return token && token->type == TokenType::Name
-                && !Syntax::isListedNoCase(k_reservedWords, text(*token));
+                && !Syntax::isListedNoCase(k_reservedWords, tokenText(*token));
         }
 
         bool UnitReader::opensRoutine(const std::size_t ahead) const
@@ -580,14 +587,14 @@ namespace SeeDocs_App
             return isDeclaredName(peek()) && (isMark(peek(1), L",") || isMark(peek(1), L":"));
         }
 
-        const Token& UnitReader::code(const std::size_t index) const
+        const Token& UnitReader::codeTokenAt(const std::size_t index) const
         {
-            return m_text.tokens()[m_code[index]];
+            return m_text.tokens()[m_codeTokenIndices[index]];
         }
 
         Place UnitReader::placeOf(const Token& token) const
         {
-            return { m_file, token.line + 1 };
+            return { m_fileIndex, token.line + 1 };
         }
 
         Comment UnitReader::commentAt(std::size_t line, const std::wstring_view name)
@@ -618,7 +625,7 @@ namespace SeeDocs_App
             std::wstring name;
             while (peek() && peek()->type == TokenType::Name)
             {
-                name += text(*peek());
+                name += tokenText(*peek());
                 advance();
                 if (!isMark(peek(), L"."))
                     break;
@@ -638,7 +645,7 @@ namespace SeeDocs_App
             }
             m_module = Module{
                 .name = std::move(name),
-                .file = m_file,
+                .file = m_fileIndex,
                 .isInterface = true,
                 .language = SourceLanguage::Pascal
             };
@@ -662,11 +669,12 @@ namespace SeeDocs_App
                 }
                 else if (isWord(token, L"const") || isWord(token, L"resourcestring"))
                 {
-                    readConstants(ClaFi::lowered(text(*token)), nullptr, Access::Public);
+                    readConstants(ClaFi::lowered(tokenText(*token)), nullptr, Access::Public);
                 }
                 else if (isWord(token, L"var") || isWord(token, L"threadvar"))
                 {
-                    readVariables(ClaFi::lowered(text(*token)), nullptr, Access::Public, false);
+                    readVariables(ClaFi::lowered(tokenText(*token)), nullptr,
+                        Access::Public, false);
                 }
                 else if (opensRoutine(0))
                 {
@@ -709,7 +717,7 @@ namespace SeeDocs_App
                     continue;
                 }
                 if (token->type == TokenType::Name)
-                    name += text(*token);
+                    name += tokenText(*token);
                 else if (isMark(token, L"."))
                     name += L'.';
                 advance();
@@ -740,16 +748,16 @@ namespace SeeDocs_App
         void UnitReader::readTypeDeclaration(const Type* outer, const Access access)
         {
             const Token& nameToken = *peek();
-            Comment comment = commentAt(nameToken.line, text(nameToken));
+            Comment comment = commentAt(nameToken.line, tokenText(nameToken));
             advance();
             Type type = newType(nameToken, outer, access);
             type.comment = std::move(comment);
             if (isMark(peek(), L"<"))
             {
-                const std::size_t open = m_at;
+                const std::size_t open = m_codeIndex;
                 skipBalanced(L"<", L">");
-                type.templateParameters = textBetween(open + 1, m_at - 2);
-                const std::wstring parameters = spelledParameters(open + 1, m_at - 2);
+                type.templateParameters = declarationTextBetween(open + 1, m_codeIndex - 2);
+                const std::wstring parameters = genericParameterNames(open + 1, m_codeIndex - 2);
                 type.name += parameters;
                 type.qualifiedName += parameters;
             }
@@ -759,7 +767,7 @@ namespace SeeDocs_App
                 return;
             }
             advance();
-            const std::size_t valueStart = m_at;
+            const std::size_t valueStart = m_codeIndex;
             if (isWord(peek(), L"type"))
                 advance();
             if (isWord(peek(), L"packed"))
@@ -806,13 +814,13 @@ namespace SeeDocs_App
             // after it; an alias where that names one type.
             const std::size_t end = endOfType(k_hintDirectives, L";", Angles::Nest);
             if (end > valueStart)
-                type.target = typeBetween(valueStart, end - 1);
+                type.target = typeTextForDisplay(valueStart, end - 1);
             if (end <= valueStart || !namesType(valueStart, end - 1))
                 type.kind = TypeKind::Defined;
             skipToSemicolon();
             while (isListedWord(peek(), k_callingConventions) && isMark(peek(1), L";"))
             {
-                type.target += L"; " + std::wstring{ text(*peek()) };
+                type.target += L"; " + std::wstring{ tokenText(*peek()) };
                 advance();
                 advance();
             }
@@ -834,20 +842,20 @@ namespace SeeDocs_App
                 if (isWord(peek(), L"for") && peek(1) && peek(1)->type == TokenType::Name)
                 {
                     advance();
-                    const std::size_t first = m_at;
+                    const std::size_t first = m_codeIndex;
                     advance();
                     while (isMark(peek(), L".") && peek(1) && peek(1)->type == TokenType::Name)
                     {
                         advance();
                         advance();
                     }
-                    type.target = L"helper for " + typeBetween(first, m_at - 1);
+                    type.target = L"helper for " + typeTextForDisplay(first, m_codeIndex - 1);
                 }
             }
             if (isMark(peek(), L"("))
             {
                 advance();
-                std::size_t first = m_at;
+                std::size_t first = m_codeIndex;
                 int depth = 0;
                 while (const Token* token = peek())
                 {
@@ -858,10 +866,10 @@ namespace SeeDocs_App
                     const bool closes = isMark(token, L")") && depth <= 0;
                     if ((isMark(token, L",") && depth <= 0) || closes)
                     {
-                        if (m_at > first)
-                            type.bases.push_back(typeBetween(first, m_at - 1));
+                        if (m_codeIndex > first)
+                            type.bases.push_back(typeTextForDisplay(first, m_codeIndex - 1));
                         advance();
-                        first = m_at;
+                        first = m_codeIndex;
                         if (closes)
                             break;
                         continue;
@@ -1001,15 +1009,16 @@ namespace SeeDocs_App
                     continue;
                 }
                 EnumMember member;
-                member.name = std::wstring{ text(*token) };
+                member.name = std::wstring{ tokenText(*token) };
                 member.place = placeOf(*token);
                 if (token->line != lastLine)
                     member.comment = commentAt(token->line, member.name);
                 lastLine = token->line;
                 advance();
-                member.value = enumInitializer(m_text, m_at, SourceLanguage::Pascal, [this]() {
-                    return peek();
-                });
+                member.value = enumInitializer(m_text, m_codeIndex, SourceLanguage::Pascal,
+                    [this]() {
+                        return peek();
+                    });
                 type.members.push_back(std::move(member));
                 if (isMark(peek(), L","))
                     advance();
@@ -1039,15 +1048,15 @@ namespace SeeDocs_App
                 field.isConstant = true;
                 field.isStatic = owner != nullptr;
                 field.access = access;
-                const std::size_t nameAt = m_at;
+                const std::size_t nameAt = m_codeIndex;
                 advance();
                 if (isMark(peek(), L":"))
                 {
                     advance();
-                    const std::size_t first = m_at;
+                    const std::size_t first = m_codeIndex;
                     const std::size_t end = endOfType({}, L"=", Angles::Nest);
                     if (end > first)
-                        field.type = typeBetween(first, end - 1);
+                        field.type = typeTextForDisplay(first, end - 1);
                 }
                 finishFields(section, owner, nameAt, { &nameToken, 1 }, std::move(field));
             }
@@ -1065,7 +1074,7 @@ namespace SeeDocs_App
                     skipAttributes();
                 if (!opensFields())
                     return;
-                const std::size_t declarationAt = m_at;
+                const std::size_t declarationAt = m_codeIndex;
                 std::vector<const Token*> names;
                 while (isDeclaredName(peek()))
                 {
@@ -1081,13 +1090,13 @@ namespace SeeDocs_App
                     continue;
                 }
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_codeIndex;
                 const std::size_t typeEnd = endOfType(k_variableStops, L"=", Angles::Nest);
                 Field field;
                 field.isStatic = isStatic;
                 field.access = access;
                 if (typeEnd > first)
-                    field.type = typeBetween(first, typeEnd - 1);
+                    field.type = typeTextForDisplay(first, typeEnd - 1);
                 finishFields(section, owner, declarationAt, names, std::move(field));
             }
         }
@@ -1099,19 +1108,20 @@ namespace SeeDocs_App
             if (isMark(peek(), L"="))
             {
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_codeIndex;
                 const std::size_t end = endOfType(k_hintDirectives, L";", Angles::Compare);
                 if (end > first)
-                    common.value = textBetween(first, end - 1);
+                    common.value = declarationTextBetween(first, end - 1);
             }
             skipToSemicolon();
             std::wstring words;
             if (!owner)
-                words = inSection(section, m_text.written(code(declarationAt), code(m_at - 1)));
+                words = inSection(section, m_text.originalDeclarationText(
+                    codeTokenAt(declarationAt), codeTokenAt(m_codeIndex - 1)));
             for (const Token* name : names)
             {
                 Field field = common;
-                field.name = std::wstring{ text(*name) };
+                field.name = std::wstring{ tokenText(*name) };
                 field.place = placeOf(*name);
                 field.comment = commentAt(name->line, field.name);
                 if (owner)
@@ -1134,7 +1144,7 @@ namespace SeeDocs_App
         // clause - procedure IFoo.Bar = Baz; - declares nothing.
         void UnitReader::readRoutine(Type* owner, const Access access, const bool isClass)
         {
-            const std::size_t startAt = m_at;
+            const std::size_t startAt = m_codeIndex;
             const Token& start = *peek();
             if (isClass)
                 advance();
@@ -1150,7 +1160,7 @@ namespace SeeDocs_App
                 skipToSemicolon();
                 return;
             }
-            function.name = std::wstring{ text(*nameToken) };
+            function.name = std::wstring{ tokenText(*nameToken) };
             advance();
             if (isMark(peek(), L"."))
             {
@@ -1159,37 +1169,37 @@ namespace SeeDocs_App
             }
             if (isMark(peek(), L"<"))
             {
-                const std::size_t open = m_at;
+                const std::size_t open = m_codeIndex;
                 skipBalanced(L"<", L">");
-                function.templateParameters = textBetween(open + 1, m_at - 2);
+                function.templateParameters = declarationTextBetween(open + 1, m_codeIndex - 2);
             }
             std::wstring parameters;
             if (isMark(peek(), L"("))
             {
-                const std::size_t open = m_at;
+                const std::size_t open = m_codeIndex;
                 skipBalanced(L"(", L")");
-                if (m_at - open > 2)
-                    parameters = textBetween(open + 1, m_at - 2);
+                if (m_codeIndex - open > 2)
+                    parameters = declarationTextBetween(open + 1, m_codeIndex - 2);
             }
             function.overloadKey = overloadKey(function.name, parameters);
             if (isMark(peek(), L":"))
             {
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_codeIndex;
                 const std::size_t end = endOfType({}, L";", Angles::Nest);
                 if (end > first)
-                    function.returnType = typeBetween(first, end - 1);
+                    function.returnType = typeTextForDisplay(first, end - 1);
             }
             skipToSemicolon();
-            std::size_t last = m_at - 1;
+            std::size_t last = m_codeIndex - 1;
             while (isRoutineDirective())
             {
                 if (isListedWord(peek(), k_dispatchDirectives))
                     function.isVirtual = true;
                 skipToSemicolon();
-                last = m_at - 1;
+                last = m_codeIndex - 1;
             }
-            function.signature = textBetween(startAt, last);
+            function.signature = declarationTextBetween(startAt, last);
             function.isStatic = isClass;
             function.access = access;
             function.place = placeOf(start);
@@ -1220,7 +1230,7 @@ namespace SeeDocs_App
                 return;
             }
             Property property;
-            property.name = std::wstring{ text(*nameToken) };
+            property.name = std::wstring{ tokenText(*nameToken) };
             property.access = access;
             property.place = placeOf(start);
             property.comment = commentAt(start.line, property.name);
@@ -1230,10 +1240,10 @@ namespace SeeDocs_App
             if (isMark(peek(), L":"))
             {
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_codeIndex;
                 const std::size_t end = endOfType(k_propertySpecifiers, L";", Angles::Nest);
                 if (end > first)
-                    property.type = typeBetween(first, end - 1);
+                    property.type = typeTextForDisplay(first, end - 1);
             }
             while (const Token* token = peek())
             {
@@ -1244,12 +1254,12 @@ namespace SeeDocs_App
                     advance();
                     continue;
                 }
-                const std::wstring_view word = text(*token);
+                const std::wstring_view word = tokenText(*token);
                 advance();
-                const std::size_t first = m_at;
+                const std::size_t first = m_codeIndex;
                 const std::size_t end = endOfType(k_propertySpecifiers, L";", Angles::Compare);
                 const std::wstring value = end > first
-                    ? textBetween(first, end - 1)
+                    ? declarationTextBetween(first, end - 1)
                     : std::wstring{};
                 if (equalFolded(word, L"read"))
                     property.target = value;
@@ -1287,10 +1297,10 @@ namespace SeeDocs_App
 
         bool UnitReader::opensHeader() const
         {
-            if (m_at == 0 || !isListedWord(peek(), Pascal.routineWords)
+            if (m_codeIndex == 0 || !isListedWord(peek(), Pascal.routineWords)
                 || !isDeclaredName(peek(1)))
                 return false;
-            const Token* before = &code(m_at - 1);
+            const Token* before = &codeTokenAt(m_codeIndex - 1);
             const bool types = isMark(before, L":") || isMark(before, L"=")
                 || isMark(before, L"(") || isMark(before, L",") || isWord(before, L"of")
                 || isWord(before, L"to");
@@ -1305,15 +1315,15 @@ namespace SeeDocs_App
             Names qualified;
             while (isDeclaredName(peek()))
             {
-                qualified.emplace_back(text(*peek()));
+                qualified.emplace_back(tokenText(*peek()));
                 advance();
                 if (isMark(peek(), L"<"))
                 {
-                    const std::size_t open = m_at;
+                    const std::size_t open = m_codeIndex;
                     skipBalanced(L"<", L">");
                     // An owner's parameters are part of its name, the routine's own are not.
                     if (isMark(peek(), L"."))
-                        qualified.back() += spelledParameters(open + 1, m_at - 2);
+                        qualified.back() += genericParameterNames(open + 1, m_codeIndex - 2);
                 }
                 if (!isMark(peek(), L"."))
                     break;
@@ -1322,10 +1332,10 @@ namespace SeeDocs_App
             std::wstring parameters;
             if (isMark(peek(), L"("))
             {
-                const std::size_t open = m_at;
+                const std::size_t open = m_codeIndex;
                 skipBalanced(L"(", L")");
-                if (m_at - open > 2)
-                    parameters = textBetween(open + 1, m_at - 2);
+                if (m_codeIndex - open > 2)
+                    parameters = declarationTextBetween(open + 1, m_codeIndex - 2);
             }
             // A directive may stand in the header itself - function F external;
             bool hasBody = true;
@@ -1345,7 +1355,7 @@ namespace SeeDocs_App
             }
             if (!hasBody || !peek())
                 return;
-            Comment hint = hintBetween(code(m_at - 1).line, peek()->line);
+            Comment hint = hintBetween(codeTokenAt(m_codeIndex - 1).line, peek()->line);
             if (hint.text.empty())
                 return;
             Function* function = declarationOf(qualified, parameters);
@@ -1396,7 +1406,7 @@ namespace SeeDocs_App
             if (qualified.size() == 1)
             {
                 FreeFunctions& functions = m_surface.functions();
-                for (std::size_t i = m_functionsBegin; i < functions.size(); ++i)
+                for (std::size_t i = m_firstUnitFunctionIndex; i < functions.size(); ++i)
                 {
                     if (equalFolded(functions[i].function.name, name))
                         candidates.push_back(&functions[i].function);
@@ -1412,7 +1422,7 @@ namespace SeeDocs_App
                     owner += qualified[i];
                 }
                 Types& types = m_surface.types();
-                for (std::size_t i = m_typesBegin; i < types.size(); ++i)
+                for (std::size_t i = m_firstUnitTypeIndex; i < types.size(); ++i)
                 {
                     if (!equalFolded(types[i].name, owner))
                         continue;
@@ -1574,26 +1584,28 @@ namespace SeeDocs_App
                     const bool stopped = isMark(token, L";") || isMark(token, stopMark)
                         || isWord(token, L"end") || isListedWord(token, stops);
                     if (stopped)
-                        return m_at;
+                        return m_codeIndex;
                 }
                 advance();
             }
-            return m_at;
+            return m_codeIndex;
         }
 
-        std::wstring UnitReader::textBetween(const std::size_t first, const std::size_t last) const
+        std::wstring UnitReader::declarationTextBetween(const std::size_t first,
+            const std::size_t last) const
         {
-            if (first > last || last >= m_code.size())
+            if (first > last || last >= m_codeTokenIndices.size())
                 return {};
-            return m_text.declarationText(code(first), code(last));
+            return m_text.declarationText(codeTokenAt(first), codeTokenAt(last));
         }
 
         // A type as a page spells it: a unit's dots in a qualified name written the C++ way,
         // System.Classes.TStrings as System::Classes::TStrings. A literal's dots and a range's
         // stay as they are.
-        std::wstring UnitReader::typeBetween(const std::size_t first, const std::size_t last) const
+        std::wstring UnitReader::typeTextForDisplay(const std::size_t first,
+            const std::size_t last) const
         {
-            const std::wstring spelled = textBetween(first, last);
+            const std::wstring spelled = declarationTextBetween(first, last);
             std::wstring result;
             bool quoted = false;
             for (std::size_t i = 0; i != spelled.size(); ++i)
@@ -1612,15 +1624,15 @@ namespace SeeDocs_App
             return result;
         }
 
-        std::wstring UnitReader::spelledParameters(const std::size_t first,
+        std::wstring UnitReader::genericParameterNames(const std::size_t first,
             const std::size_t last) const
         {
             std::wstring result = L"<";
             bool constrained = false;
             int depth = 0;
-            for (std::size_t at = first; at <= last && at < m_code.size(); ++at)
+            for (std::size_t at = first; at <= last && at < m_codeTokenIndices.size(); ++at)
             {
-                const Token* token = &code(at);
+                const Token* token = &codeTokenAt(at);
                 if (isMark(token, L"<"))
                     ++depth;
                 else if (isMark(token, L">"))
@@ -1639,7 +1651,7 @@ namespace SeeDocs_App
                 {
                     if (result.size() > 1)
                         result += L", ";
-                    result += text(*token);
+                    result += tokenText(*token);
                 }
             }
             return result + L">";
@@ -1648,20 +1660,21 @@ namespace SeeDocs_App
         bool UnitReader::namesType(const std::size_t first, const std::size_t last) const
         {
             // string is the one reserved word that names a type.
-            const Token* head = &code(first);
+            const Token* head = &codeTokenAt(first);
             if (!isDeclaredName(head) && !isWord(head, L"string"))
                 return false;
             std::size_t at = first + 1;
-            while (at < last && isMark(&code(at), L".") && isDeclaredName(&code(at + 1)))
+            while (at < last && isMark(&codeTokenAt(at), L".")
+                && isDeclaredName(&codeTokenAt(at + 1)))
                 at += 2;
             if (at > last)
                 return true;
-            return isMark(&code(at), L"<") && isMark(&code(last), L">");
+            return isMark(&codeTokenAt(at), L"<") && isMark(&codeTokenAt(last), L">");
         }
 
         Type UnitReader::newType(const Token& name, const Type* outer, const Access access) const
         {
-            const std::wstring spelled{ text(name) };
+            const std::wstring spelled{ tokenText(name) };
             Type type;
             type.name = outer ? outer->name + std::wstring{ k_scope } + spelled : spelled;
             type.nameSpace = m_nameSpace;

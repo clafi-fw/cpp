@@ -1059,9 +1059,9 @@ namespace ClaFi::Transfer
                 ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
             source.add<DropEffect>(std::string{ reinterpret_cast<const char*>(&effect), sizeof(effect) });
         }
-        holdSource(std::move(source));
+        setLocalSource(std::move(source));
 
-        const Source* held = heldSource();
+        const Source* held = localSource();
         if (!held)
             return;
 
@@ -1074,7 +1074,7 @@ namespace ClaFi::Transfer
 
         // The cached reader is over whatever was on the clipboard before this.
         m_native->offerSequence = 0;
-        dropOffer();
+        clearPlatformOffer();
     }
 
     Offer* Clipboard::offer()
@@ -1087,14 +1087,14 @@ namespace ClaFi::Transfer
         if (Offer* own = localSourceOffer())
             return own;
 
-        return heldOffer();
+        return cachedPlatformOffer();
     }
 
     // The clipboard itself is left as it is. What this drops is the package this process was
     // standing behind, which is a different thing from emptying what the user copied.
     void Clipboard::release()
     {
-        dropSource();
+        clearLocalSource();
         m_native->dataObject.Reset();
     }
 
@@ -1140,7 +1140,7 @@ namespace ClaFi::Transfer
 
     bool NativeClipboard::provides(const Format& format)
     {
-        const Source* held = owner.heldSource();
+        const Source* held = owner.localSource();
         return held && held->provides(format);
     }
 
@@ -1152,7 +1152,7 @@ namespace ClaFi::Transfer
         // hands, and a package held here would shadow a copy made in another application. OLE
         // is asked only once the generation has moved: until then nothing can have taken it,
         // and this is read on every poll of the paste action.
-        if (owner.heldSource() && sequence != ownedSequence
+        if (owner.localSource() && sequence != ownedSequence
             && ::OleIsCurrentClipboard(dataObject.Get()) != S_OK)
         {
             owner.release();
@@ -1161,7 +1161,7 @@ namespace ClaFi::Transfer
         if (owner.localSourceOffer())
             return true;
 
-        if (sequence == offerSequence && owner.heldOffer())
+        if (sequence == offerSequence && owner.cachedPlatformOffer())
             return true;
 
         ComPtr<IDataObject> data;
@@ -1173,7 +1173,8 @@ namespace ClaFi::Transfer
             return false;
 
         offerSequence = sequence;
-        owner.holdOffer(std::make_unique<ClipboardOffer>(data, std::move(formats.value())));
+        owner.cachePlatformOffer(
+            std::make_unique<ClipboardOffer>(data, std::move(formats.value())));
         return true;
     }
 
@@ -1213,7 +1214,7 @@ namespace ClaFi::Transfer
         // through OLE's object, which opens the clipboard again for every format they ask.
         if (refreshOffer() && clipboardOpens(handle))
         {
-            owner.clipboardChanged();
+            owner.notifyClipboardChange();
             return;
         }
 

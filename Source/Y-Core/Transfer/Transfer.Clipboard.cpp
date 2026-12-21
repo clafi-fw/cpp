@@ -36,7 +36,7 @@ namespace ClaFi::Transfer
         if (!m_watching)
         {
             // Raised before the call rather than after it. A platform that notices a selection
-            // while it is starting up reports it through clipboardChanged, and an application
+            // while it is starting up reports it through notifyClipboardChange, and an application
             // connecting from that handler would come back through here and start twice.
             m_watching = true;
             startWatching();
@@ -45,17 +45,17 @@ namespace ClaFi::Transfer
         return m_events;
     }
 
-    // Clipboard::SourceOffer
+    // Clipboard::LocalSourceOffer
 
-    Clipboard::SourceOffer::SourceOffer(Clipboard& owner)
+    Clipboard::LocalSourceOffer::LocalSourceOffer(Clipboard& owner)
         :
-        m_owner{ owner }
+        m_clipboard{ owner }
     {
     }
 
-    FormatList Clipboard::SourceOffer::advertisedFormats() const
+    FormatList Clipboard::LocalSourceOffer::advertisedFormats() const
     {
-        const Source* source = m_owner.m_source.get();
+        const Source* source = m_clipboard.m_localSource.get();
         if (!source)
             return {};
 
@@ -72,9 +72,9 @@ namespace ClaFi::Transfer
         return result;
     }
 
-    const Format* Clipboard::SourceOffer::platformFormat(const StandardFormat standard) const
+    const Format* Clipboard::LocalSourceOffer::platformFormat(const StandardFormat standard) const
     {
-        const Source* source = m_owner.m_source.get();
+        const Source* source = m_clipboard.m_localSource.get();
         static const Format png = Png::format();
         if (standard == StandardFormat::Picture && source && source->provides(png))
         {
@@ -86,9 +86,9 @@ namespace ClaFi::Transfer
         return &cachedPlatformFormat(standard);
     }
 
-    Payload Clipboard::SourceOffer::read(const Format& format)
+    Payload Clipboard::LocalSourceOffer::read(const Format& format)
     {
-        Source* source = m_owner.m_source.get();
+        Source* source = m_clipboard.m_localSource.get();
         if (!source)
             return {};
 
@@ -120,9 +120,9 @@ namespace ClaFi::Transfer
     // so the bytes are written here rather than read - the platform's spelling for a
     // framework format, under its own name or the platform's, the format's own for the rest.
     // A reader is handed what another application would receive, whoever owns the clipboard.
-    std::string Clipboard::SourceOffer::readBytes(const Format& format)
+    std::string Clipboard::LocalSourceOffer::readBytes(const Format& format)
     {
-        Source* source = m_owner.m_source.get();
+        Source* source = m_clipboard.m_localSource.get();
         if (!source)
             return {};
 
@@ -132,10 +132,11 @@ namespace ClaFi::Transfer
         }
         const std::optional<StandardFormat> standard = standardFormatFor(format);
         const Format held = standard ? Format::Of(*standard) : format;
-        return m_owner.encodeSourceBytes(held).value_or(std::string{});
+        return m_clipboard.encodeSourceBytes(held).value_or(std::string{});
     }
 
-    std::optional<StandardFormat> Clipboard::SourceOffer::standardFormatFor(const Format& format)
+    std::optional<StandardFormat> Clipboard::LocalSourceOffer::standardFormatFor(
+        const Format& format)
     {
         if (format.kind() != Format::Kind::Custom)
             return std::nullopt;
@@ -149,7 +150,8 @@ namespace ClaFi::Transfer
         return std::nullopt;
     }
 
-    const Format& Clipboard::SourceOffer::cachedPlatformFormat(const StandardFormat standard) const
+    const Format& Clipboard::LocalSourceOffer::cachedPlatformFormat(
+        const StandardFormat standard) const
     {
         const auto found = m_platformFormats.find(standard);
         if (found != m_platformFormats.end())
@@ -158,20 +160,20 @@ namespace ClaFi::Transfer
         return m_platformFormats.emplace(standard, platformFormatOf(standard)).first->second;
     }
 
-    void Clipboard::holdSource(Source&& source)
+    void Clipboard::setLocalSource(Source&& source)
     {
-        m_source = std::make_unique<Source>(std::move(source));
+        m_localSource = std::make_unique<Source>(std::move(source));
         ++m_generation;
     }
 
-    Source* Clipboard::heldSource()
+    Source* Clipboard::localSource()
     {
-        return m_source.get();
+        return m_localSource.get();
     }
 
     std::optional<std::string> Clipboard::encodeSourceBytes(const Format& format)
     {
-        const Payload* content = m_source ? m_source->content(format) : nullptr;
+        const Payload* content = m_localSource ? m_localSource->content(format) : nullptr;
         if (!content)
         {
             return std::nullopt;
@@ -195,41 +197,41 @@ namespace ClaFi::Transfer
         return toBytes(format, *content);
     }
 
-    void Clipboard::dropSource()
+    void Clipboard::clearLocalSource()
     {
-        if (!m_source)
+        if (!m_localSource)
             return;
 
-        m_source.reset();
+        m_localSource.reset();
         ++m_generation;
     }
 
-    void Clipboard::holdOffer(std::unique_ptr<Offer> offer)
+    void Clipboard::cachePlatformOffer(std::unique_ptr<Offer> offer)
     {
-        m_offer = std::move(offer);
+        m_platformOffer = std::move(offer);
         ++m_generation;
     }
 
-    Offer* Clipboard::heldOffer()
+    Offer* Clipboard::cachedPlatformOffer()
     {
-        return m_offer.get();
+        return m_platformOffer.get();
     }
 
-    void Clipboard::dropOffer()
+    void Clipboard::clearPlatformOffer()
     {
-        if (!m_offer)
+        if (!m_platformOffer)
             return;
 
-        m_offer.reset();
+        m_platformOffer.reset();
         ++m_generation;
     }
 
     Offer* Clipboard::localSourceOffer()
     {
-        return m_source ? &m_sourceOffer : nullptr;
+        return m_localSource ? &m_localSourceOffer : nullptr;
     }
 
-    void Clipboard::clipboardChanged()
+    void Clipboard::notifyClipboardChange()
     {
         m_events.emit<ClipboardChangeEvent>();
     }

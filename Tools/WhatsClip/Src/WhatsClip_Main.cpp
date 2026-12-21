@@ -66,14 +66,14 @@ namespace ClaFi::Tools::WhatsClip
         constexpr std::wstring_view k_sidebarWidthKey = L"SidebarWidth";
         constexpr float k_defaultSidebarWidth = 232.0f;
         constexpr ColorTextFormat k_defaultColorTextFormat = ColorTextFormat::HexRgb;
-        constexpr Color k_settingsSample{ 95, 57, 41, 128 };
+        constexpr Color k_colorFormatSample{ 95, 57, 41, 128 };
 
         class ColorTextFormatRow : public StackPanel
         {
         public:
             ColorTextFormatRow(const CreateParams&, Dom::DomNodeBase& setting);
         private:
-            ScopedEventConnection m_settingChanged;
+            ScopedEventConnection m_settingChangeConnection;
         };
 
         ColorTextFormatRow::ColorTextFormatRow(const CreateParams& params,
@@ -89,15 +89,15 @@ namespace ClaFi::Tools::WhatsClip
             const ColorTextFormat configuredFormat = setting.get<ColorTextFormat>();
             const TooltipText tooltip{ L"Format used to recognize colors in text and copy color values" };
             ColorTextFormatPicker& picker = add<ColorTextFormatPicker>(
-                k_settingsSample, configuredFormat,
+                k_colorFormatSample, configuredFormat,
                 [&setting](const ColorTextFormat colorFormat) { setting.set(colorFormat); });
             picker.tooltipText() = tooltip;
             Label& name = add<Label>(Text{ nameOf(configuredFormat) }, tooltip,
                 Padding{ 6.0f, 0.0f }, WordWrap::No, VerticalTextAnchor::Center);
 
-            m_settingChanged = setting.onChange([&picker, &name](Dom::ChangeEvent& event) {
+            m_settingChangeConnection = setting.onChange([&picker, &name](Dom::ChangeEvent& event) {
                 const ColorTextFormat colorFormat = event.sender().get<ColorTextFormat>();
-                picker.setReadout(k_settingsSample, colorFormat);
+                picker.setReadout(k_colorFormatSample, colorFormat);
                 name.setDisplayText(Text{ nameOf(colorFormat) }, TextRefresh::Layout);
             });
         }
@@ -123,7 +123,7 @@ namespace ClaFi::Tools::WhatsClip
         // **What to call a format**: its platform name, in whatever spelling the platform handed
         // over. An offer lists platform formats alone - the framework's own are what a paste
         // asks for, and this viewer never does - so a nameless one cannot reach here.
-        [[nodiscard]] std::wstring displayName(const Transfer::Format& format)
+        [[nodiscard]] std::wstring formatDisplayName(const Transfer::Format& format)
         {
             if (format.kind() == Transfer::Format::Kind::Custom)
                 return format.name();
@@ -136,13 +136,15 @@ namespace ClaFi::Tools::WhatsClip
         // in its group is also on the clipboard. There is no flag for this - it is read from the
         // rules, so a format a source placed alongside its richer form reads as synthesized too.
         constexpr std::wstring_view k_textGroup[] = { L"CF_UNICODETEXT", L"CF_TEXT", L"CF_OEMTEXT" };
-        constexpr std::wstring_view k_pictureGroup[] = { L"CF_DIBV5", L"CF_DIB" };
+        constexpr std::wstring_view k_dibFormats[] = { L"CF_DIBV5", L"CF_DIB" };
         constexpr std::wstring_view k_metafileGroup[] = { L"CF_ENHMETAFILE", L"CF_METAFILEPICT" };
 
         // The image formats a CF_BITMAP handle stands in for. CF_BITMAP is a GDI object, not a
         // wire format a source serializes, so where any of these is on the clipboard the bitmap is
         // the system's derived form of it.
-        constexpr std::wstring_view k_imageFormats[] = { L"PNG", L"image/png", L"CF_DIBV5", L"CF_DIB" };
+        constexpr std::wstring_view k_bitmapSourceFormats[] = {
+            L"PNG", L"image/png", L"CF_DIBV5", L"CF_DIB"
+        };
 
         [[nodiscard]] bool containsAnyFormatInGroup(const Transfer::FormatList& formats,
             const std::span<const std::wstring_view> group)
@@ -180,12 +182,12 @@ namespace ClaFi::Tools::WhatsClip
                 return containsAnyFormatInGroup(formats, k_textGroup);
 
             // CF_BITMAP is the derived GDI handle whenever a real image format is present - see
-            // k_imageFormats - not only when a richer DIB happens to be listed.
+            // k_bitmapSourceFormats - not only when a richer DIB happens to be listed.
             if (name == L"CF_BITMAP")
-                return containsAnyFormatInGroup(formats, k_imageFormats);
+                return containsAnyFormatInGroup(formats, k_bitmapSourceFormats);
 
             return hasRicherFormatInGroup(k_textGroup, name, formats)
-                || hasRicherFormatInGroup(k_pictureGroup, name, formats)
+                || hasRicherFormatInGroup(k_dibFormats, name, formats)
                 || hasRicherFormatInGroup(k_metafileGroup, name, formats);
         }
 
@@ -219,7 +221,7 @@ namespace ClaFi::Tools::WhatsClip
         //
         // Nothing where the clipboard cannot serve the kind at all, which is what takes its tab
         // down.
-        [[nodiscard]] std::optional<PreviewSource> previewSourceOf(const Transfer::Offer& offer,
+        [[nodiscard]] std::optional<PreviewSource> findPreviewSource(const Transfer::Offer& offer,
             const Transfer::FormatList& formats, const Transfer::StandardFormat kind)
         {
             if (kind == Transfer::StandardFormat::Text)
@@ -246,7 +248,7 @@ namespace ClaFi::Tools::WhatsClip
         // what it has is one number, and the Handle representation is the only one it is offered.
         //
         // The order is the order the tabs stand in, and the first one is the one that opens.
-        [[nodiscard]] RepresentationList representationsOf(const Transfer::Format& format)
+        [[nodiscard]] RepresentationList representationsForFormat(const Transfer::Format& format)
         {
             RepresentationList result{};
             if (HandlePage::carriesHandle(format))
@@ -344,7 +346,7 @@ namespace ClaFi::Tools::WhatsClip
     private:
         TabbedBox& m_clipboardTabs;
         const TextPageOptions m_textOptions;
-        Dom::DomNodeBase& m_colorFormatSetting;
+        Dom::DomNodeBase& m_colorTextFormatSetting;
         ColorEditor& m_colorEditor;
         ClipboardTab& m_colorPreviewTab;
         PreviewTabList m_previewTabs;
@@ -357,10 +359,10 @@ namespace ClaFi::Tools::WhatsClip
         // **Scoped**, because the page control outlives this class. A handler left connected to
         // a live control after the object it captured is gone is called with a dangling this.
         ScopedEventConnection m_pageChangeConnection;
-        ScopedEventConnection m_editorFormatConnection;
-        ScopedEventConnection m_formatSettingConnection;
+        ScopedEventConnection m_colorEditorFormatConnection;
+        ScopedEventConnection m_colorFormatSettingConnection;
         // A new copy can reuse the previous offer's address.
-        std::optional<std::uint64_t> m_clipboardGeneration{};
+        std::optional<std::uint64_t> m_lastSeenClipboardGeneration{};
     };
 
     MainForm::ClipboardViewer::ClipboardViewer(TabbedBox& clipboardTabs,
@@ -368,24 +370,24 @@ namespace ClaFi::Tools::WhatsClip
         :
         m_clipboardTabs{ clipboardTabs },
         m_textOptions{ std::move(textOptions) },
-        m_colorFormatSetting{ clipboardTabs.appContext().config() / k_colorTextFormatKey },
+        m_colorTextFormatSetting{ clipboardTabs.appContext().config() / k_colorTextFormatKey },
         m_colorEditor{ m_clipboardTabs.pageControl().add<ColorEditor>(L"",
-            m_colorFormatSetting.get<ColorTextFormat>()) },
+            m_colorTextFormatSetting.get<ColorTextFormat>()) },
         m_colorPreviewTab{ addClipboardTab(m_colorEditor, L"Color preview") }
     {
         m_clipboardTabs.pageControl().setPlaceholderText(Text{ L"The clipboard is empty." });
         PicturePage& picture = m_clipboardTabs.pageControl().add<PicturePage>(
             [this](const ColorTextFormat colorFormat) {
-                m_colorFormatSetting.set(colorFormat);
+                m_colorTextFormatSetting.set(colorFormat);
             });
         picture.setColorTextFormat(m_colorEditor.colorTextFormat());
-        m_editorFormatConnection = m_colorEditor.onColorTextFormatChange(
+        m_colorEditorFormatConnection = m_colorEditor.onColorTextFormatChange(
             [this](ColorTextFormatChangeEvent& event) {
-                m_colorFormatSetting.set(event.sender().colorTextFormat());
+                m_colorTextFormatSetting.set(event.sender().colorTextFormat());
             });
-        m_formatSettingConnection = m_colorFormatSetting.onChange(
+        m_colorFormatSettingConnection = m_colorTextFormatSetting.onChange(
             [this, &picture](Dom::ChangeEvent&) {
-                const ColorTextFormat colorFormat = m_colorFormatSetting.get<ColorTextFormat>();
+                const ColorTextFormat colorFormat = m_colorTextFormatSetting.get<ColorTextFormat>();
                 picture.setColorTextFormat(colorFormat);
                 if (m_colorEditor.colorTextFormat() == colorFormat)
                 {
@@ -421,10 +423,10 @@ namespace ClaFi::Tools::WhatsClip
     void MainForm::ClipboardViewer::refresh()
     {
         const std::uint64_t generation = m_clipboardTabs.formContext().clipboard().generation();
-        if (generation == m_clipboardGeneration)
+        if (generation == m_lastSeenClipboardGeneration)
             return;
 
-        m_clipboardGeneration = generation;
+        m_lastSeenClipboardGeneration = generation;
         Transfer::Offer* offer = m_clipboardTabs.formContext().clipboard().offer();
         const Transfer::FormatList formats = offer
             ? offer->advertisedFormats()
@@ -460,7 +462,7 @@ namespace ClaFi::Tools::WhatsClip
             if (!entry.tab->visible())
                 continue;
 
-            const std::wstring name = displayName(entry.format);
+            const std::wstring name = formatDisplayName(entry.format);
             const bool likelySynthesized = isLikelySynthesized(entry.format, formats);
             entry.tab->setCaption(name,
                 likelySynthesized ? k_synthesizedNote : std::wstring_view{});
@@ -526,10 +528,10 @@ namespace ClaFi::Tools::WhatsClip
         FormatView& view = m_clipboardTabs.pageControl().add<FormatView>();
         // **Before the representations**, which is what opens one of them.
         view.bindPreferredRepresentation(m_preferredRepresentationCaption);
-        view.setRepresentations(representationsOf(format), m_textOptions);
-        ClipboardTab& tab = addClipboardTab(view, displayName(format));
+        view.setRepresentations(representationsForFormat(format), m_textOptions);
+        ClipboardTab& tab = addClipboardTab(view, formatDisplayName(format));
         // The reader copies this name alone; the caption may also carry the synthesized note.
-        tab.setFormatName(displayName(format));
+        tab.setFormatName(formatDisplayName(format));
         m_formatTabs.push_back(FormatTab{ format, &tab, &view, false });
     }
 
@@ -581,7 +583,7 @@ namespace ClaFi::Tools::WhatsClip
         for (PreviewTab& entry : m_previewTabs)
         {
             entry.source = offer
-                ? previewSourceOf(*offer, formats, entry.standardFormat) : std::nullopt;
+                ? findPreviewSource(*offer, formats, entry.standardFormat) : std::nullopt;
             entry.loadedForCurrentOffer = false;
             entry.tab->setVisible(entry.source.has_value());
             if (!entry.source)
