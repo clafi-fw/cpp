@@ -720,10 +720,8 @@ namespace ClaFi
         m_scaleSlider.setPosition(
             sliderPositionFromScalePercent(appContext().scalePercent()), false);
         writeScaleReadout();
-        // **Every window takes the new percent as it is written** - see AppContext::stateScale. The
-        // menu is one of them, except while the pointer is moving the thumb: the slider holds
-        // this form's size for the length of that gesture and lets it follow again at the
-        // release - see ScaleSlider.
+        // AppContext::applyUiScale updates every window. ScaleSlider keeps this form at its
+        // current size until the user releases the thumb.
         m_scaleSlider.onChange([this](SliderChangeEvent& event) {
             appContext().scale().set(scalePercentFromSliderPosition(event.newPosition));
             writeScaleReadout();
@@ -733,7 +731,7 @@ namespace ClaFi
         m_alwaysOnTop.bindAlwaysOnTop(form().rootForm());
 
         // Written, not acted on here: the node carries it to the context, which tells the focused
-        // control - see AppContext::stateAlwaysShowFocus.
+        // control - see AppContext::applyFocusVisibilitySetting.
         m_alwaysShowFocus.bindChoice([this]() {
             return appContext().focusAlwaysShown();
         }, [this]() {
@@ -814,7 +812,7 @@ namespace ClaFi
     }
 
     // **What the application is drawn at**, not what the thumb names: a percent outside the band is
-    // brought inside it - see AppContext::stateScale - and the readout states the answer that was
+    // brought inside it - see AppContext::applyUiScale - and the readout states the answer that was
     // taken.
     void SettingsPage::writeScaleReadout()
     {

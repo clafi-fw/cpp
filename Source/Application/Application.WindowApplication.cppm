@@ -258,7 +258,7 @@ namespace ClaFi
             });
         // **Before the config is read**, so that the theme the file names is carried in by the load
         // itself rather than applied a second time after it. No window exists yet, so what the
-        // node states is what the first one opens in - see AppContext::takeTheme.
+        // node states is what the first one opens in - see AppContext::applyResolvedTheme.
         m_themesManager.restoreSelectedTheme();
         // Every write of the config is on record, whoever asked for it.
         config().onSave([](Dom::SaveEvent& event) {

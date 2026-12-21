@@ -25,8 +25,8 @@ namespace Themes_App
     export void drawPageIcon(DrawIconEvent&, PageKind);
     // A page kind's icon at the stated size, for the head of a row's or a title's text.
     export [[nodiscard]] InTextIcon pageIcon(PageKind, float size);
-    // The word a row or a title of the kind ends with, and nothing for a kind that has none.
-    export [[nodiscard]] std::wstring_view kindWordOf(PageKind);
-    // Writes a page's title: its kind's icon, its name in SubTitle and its kind word, muted.
+    // Only style pages have a suffix.
+    export [[nodiscard]] std::wstring_view pageTitleSuffix(PageKind);
+    // Appends the page icon, title and optional suffix.
     export void writePageTitle(Text&, PageKind, std::wstring_view name);
 }

@@ -66,7 +66,7 @@ namespace Themes_App
             const Color spot = event.spotRgb(InkGrade::Muted);
             event.canvas().fillRoundedRectangle(blob, radius, radius, spot);
 
-            drawBlobGlyph(event.controlContext(), blob, operationMark(operation, 0.0f));
+            drawBlobGlyph(event.controlContext(), blob, valueOperationSymbol(operation, 0.0f));
         }
     }
 
@@ -170,7 +170,7 @@ namespace Themes_App
     void ValueRuleControl::adjustMainText(AdjustTextEvent& event) const
     {
         if (m_value)
-            writeValueRule(event.text, *m_value, RuleFace::Editor);
+            writeValueRule(event.text, *m_value, RuleTextStyle::Editor);
     }
 
     void ValueRuleControl::nestedAdjustTooltip(AdjustTooltipEvent& event)
@@ -208,7 +208,7 @@ namespace Themes_App
         ColorRuleValue current = *m_value;
         if (requiresSetOperation())
             current.setOperation(ColorRuleOp::Set);
-        const std::optional<ColorRuleValue> rule = typedRule(event, current);
+        const std::optional<ColorRuleValue> rule = parseValueRuleEdit(event, current);
         if (!rule.has_value())
         {
             if (!event.refused())
@@ -363,7 +363,7 @@ namespace Themes_App
     void OperationItem::adjustText(AdjustTextEvent& event) const
     {
         const float value = m_popup.owner().value().value(m_operation);
-        writeValueRule(event.text, ColorRuleValue{ m_operation, value }, RuleFace::Editor);
+        writeValueRule(event.text, ColorRuleValue{ m_operation, value }, RuleTextStyle::Editor);
     }
 
     void OperationItem::drawIcon(DrawIconEvent& event)

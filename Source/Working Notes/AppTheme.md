@@ -217,6 +217,6 @@ a nearest set. Combobox dropdowns, scroll bars are getting their own styles. 2. 
 
 `StyleMetrics` is resolved once per theme switch, one block per entry in the application table.
 `ControlIndices` caches the shared indices used in paint and layout. Controls resolve other
-identifiers when bound. `AppContext::takeTheme` raises `StyleMetricsSwitchEvent` only when the
+identifiers when bound. `AppContext::applyResolvedTheme` raises `StyleMetricsSwitchEvent` only when the
 resolved sizes change. `RichControl::styleMetricsChanged` applies the new sizes and keeps
 each size the control stated.

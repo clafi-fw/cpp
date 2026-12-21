@@ -154,7 +154,7 @@ namespace Themes_App
         Text m_stepName{};
         // What the popup's slider edits. ColorSlider tracks an Hsl and a hue rule holds a bare
         // float, so the color lives here and its hue is written back to the rule on every change.
-        Hsl m_sliderColor{ 0.0f, k_blobSaturation, k_blobLightness };
+        Hsl m_sliderColor{ 0.0f, k_hueSwatchSaturation, k_hueSwatchLightness };
     };
 
     // HueRuleItem

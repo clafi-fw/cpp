@@ -101,7 +101,7 @@ namespace Themes_App
         return InTextIcon{ size, draw, Tag{ kind } };
     }
 
-    std::wstring_view kindWordOf(const PageKind kind)
+    std::wstring_view pageTitleSuffix(const PageKind kind)
     {
         switch (kind)
         {
@@ -118,11 +118,11 @@ namespace Themes_App
     {
         text << pageIcon(kind, k_titleIconSize) << Space{ k_titleIconGap };
         text << StyledText{ TextStyles::SubTitle, name };
-        const std::wstring_view kindWord = kindWordOf(kind);
-        if (!kindWord.empty())
+        const std::wstring_view suffix = pageTitleSuffix(kind);
+        if (!suffix.empty())
         {
             text << L"  ";
-            text << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, kindWord } };
+            text << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, suffix } };
         }
     }
 }

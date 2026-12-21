@@ -127,7 +127,8 @@ namespace Themes_App
     {
         if (!m_rules)
             return;
-        writeApplyTo(event.text, rule(), RuleFace::Editor, event.phase() == EventPhase::Calculate);
+        writeApplyTo(event.text, rule(), RuleTextStyle::Editor,
+            event.phase() == EventPhase::Calculate);
     }
 
     const ColorRule& ApplyToControl::rule() const

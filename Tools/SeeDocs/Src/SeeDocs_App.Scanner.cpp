@@ -202,7 +202,7 @@ namespace SeeDocs_App
             void define(std::wstring_view directive, bool read);
             void undefine(std::wstring_view directive, bool read);
             FileMacros endFile();   // the file's definitions join the tree's, and are answered
-            void takeFile(const FileMacros&);   // as though the file had just been gathered
+            void mergeFileMacros(const FileMacros&);
             [[nodiscard]] bool sameDefinitions(const Macros&) const;
             // The line with its code expanded, the kept runs - its comments and literals - left
             // as they stand. A dropped call's arguments may run on into the lines after it, and
@@ -276,7 +276,7 @@ namespace SeeDocs_App
             return given;
         }
 
-        void Macros::takeFile(const FileMacros& given)
+        void Macros::mergeFileMacros(const FileMacros& given)
         {
             for (const MacroDefinition& definition : given.read)
                 m_fileRead.try_emplace(definition.name, macroOf(definition));
@@ -3092,7 +3092,7 @@ namespace SeeDocs_App
         }
 
         // Whether each class the file was read against is found again, alike in name and bases.
-        [[nodiscard]] bool lookupsHold(const Surface& surface, const OwnerLookups& lookups)
+        [[nodiscard]] bool ownerLookupsMatch(const Surface& surface, const OwnerLookups& lookups)
         {
             for (const OwnerLookup& lookup : lookups)
             {
@@ -3113,7 +3113,8 @@ namespace SeeDocs_App
             return true;
         }
 
-        void addMembers(Surface& surface, const AddedMembersList& added, const std::size_t file)
+        void restoreCachedMembers(Surface& surface, const AddedMembersList& added,
+            const std::size_t file)
         {
             for (const AddedMembers& members : added)
             {
@@ -3138,18 +3139,18 @@ namespace SeeDocs_App
             }
         }
 
-        // Takes the cached file in where its look-ups hold; false, and nothing taken, where not.
-        [[nodiscard]] bool takeCached(Surface& surface, const CachedFile& cached,
+        // Restore the previous record counts if a cached owner lookup has changed.
+        [[nodiscard]] bool tryReuseCachedFile(Surface& surface, const CachedFile& cached,
             const std::size_t file)
         {
             const RecordCounts counts = surface.recordCounts();
             surface.addRecords(cached.records, file);
-            if (!lookupsHold(surface, cached.lookups))
+            if (!ownerLookupsMatch(surface, cached.lookups))
             {
                 surface.dropRecordsSince(counts);
                 return false;
             }
-            addMembers(surface, cached.added, file);
+            restoreCachedMembers(surface, cached.added, file);
             return true;
         }
 
@@ -3164,9 +3165,9 @@ namespace SeeDocs_App
                 if (CachedFile* cached = cache.findUnchangedFile(file))
                 {
                     place = addSourceFile(surface, sources, file);
-                    const bool taken = takeCached(surface, *cached, place->file);
+                    const bool reused = tryReuseCachedFile(surface, *cached, place->file);
                     clock.lap(Steps::TakeCached);
-                    if (taken)
+                    if (reused)
                     {
                         cache.stageFile(std::move(*cached));
                         continue;
@@ -3191,15 +3192,15 @@ namespace SeeDocs_App
             return file.role == FileRole::PascalUnit || file.role == FileRole::PascalInclude;
         }
 
-        using Texts = std::vector<std::optional<std::wstring>>;
-        using CachedPointers = std::vector<CachedFile*>;
+        using SourceTextsByFile = std::vector<std::optional<std::wstring>>;
+        using CachedFilesByIndex = std::vector<CachedFile*>;
 
         // Whether the tree's macros come out as they did for the scan before.
-        [[nodiscard]] bool sameMacros(const Macros& macros, const CachedFiles& previous)
+        [[nodiscard]] bool matchesPreviousMacros(const Macros& macros, const CachedFiles& previous)
         {
             Macros before;
             for (const CachedFile& file : previous)
-                before.takeFile(file.macros);
+                before.mergeFileMacros(file.macros);
             return macros.sameDefinitions(before);
         }
 
@@ -3216,65 +3217,65 @@ namespace SeeDocs_App
             if (!std::in_range<int>(count))
                 throw std::length_error{ "Too many source files" };
             const int jobs = static_cast<int>(count);
-            CachedPointers cached(count);
+            CachedFilesByIndex cached(count);
             for (std::size_t i = 0; i != count; ++i)
                 cached[i] = cache.findUnchangedFile(files[i]);
-            Texts texts(count);
-            const auto readTexts = [&]() {
+            SourceTextsByFile texts(count);
+            const auto readUncachedSources = [&]() {
                 spreadOverCores(jobs, [&](const std::size_t i) {
                     if (!cached[i] && !texts[i])
                         texts[i] = Documents::readTextFile(files[i].path);
                 });
             };
-            readTexts();
+            readUncachedSources();
             clock.lap(Steps::ReadFiles);
 
             Macros macros;
-            std::vector<FileMacros> given(count);
+            std::vector<FileMacros> macrosByFile(count);
             for (std::size_t i = 0; i != count; ++i)
             {
                 if (isPascal(files[i]))
                     continue;
                 if (cached[i])
                 {
-                    given[i] = cached[i]->macros;
-                    macros.takeFile(given[i]);
+                    macrosByFile[i] = cached[i]->macros;
+                    macros.mergeFileMacros(macrosByFile[i]);
                 }
                 else if (texts[i])
                 {
                     const SourceText gathered{ *texts[i], Preprocess::Gather, &macros };
-                    given[i] = macros.endFile();
+                    macrosByFile[i] = macros.endFile();
                 }
             }
-            if (!sameMacros(macros, cache.previousFiles()))
+            if (!matchesPreviousMacros(macros, cache.previousFiles()))
             {
                 for (std::size_t i = 0; i != count; ++i)
                 {
                     if (!isPascal(files[i]))
                         cached[i] = nullptr;
                 }
-                readTexts();
+                readUncachedSources();
             }
             clock.lap(Steps::GatherMacros);
 
             std::unordered_set<PathKey> unchangedPaths;
-            bool regather = false;
+            bool needsPascalSymbolScan = false;
             for (std::size_t i = 0; i != count; ++i)
             {
                 if (cached[i])
                     unchangedPaths.insert(normalizedPathKey(files[i].path));
                 else if (isPascal(files[i]) && texts[i] && definesSymbols(*texts[i]))
-                    regather = true;
+                    needsPascalSymbolScan = true;
             }
             for (const CachedFile& file : cache.previousFiles())
             {
                 if (file.definesSymbols && !unchangedPaths.contains(normalizedPathKey(file.path)))
-                    regather = true;
+                    needsPascalSymbolScan = true;
             }
             PascalSymbols symbols = cache.previousSymbols();
-            if (regather)
+            if (needsPascalSymbolScan)
             {
-                std::vector<std::wstring_view> defining;
+                std::vector<std::wstring_view> symbolDefiningTexts;
                 for (std::size_t i = 0; i != count; ++i)
                 {
                     if (!isPascal(files[i]))
@@ -3282,9 +3283,9 @@ namespace SeeDocs_App
                     if (cached[i] && cached[i]->definesSymbols && !texts[i])
                         texts[i] = Documents::readTextFile(files[i].path);
                     if (texts[i] && definesSymbols(*texts[i]))
-                        defining.emplace_back(*texts[i]);
+                        symbolDefiningTexts.emplace_back(*texts[i]);
                 }
-                symbols = pascalSymbolsOf(defining);
+                symbols = pascalSymbolsOf(symbolDefiningTexts);
                 if (symbols != cache.previousSymbols())
                 {
                     for (std::size_t i = 0; i != count; ++i)
@@ -3292,7 +3293,7 @@ namespace SeeDocs_App
                         if (files[i].role == FileRole::PascalUnit)
                             cached[i] = nullptr;
                     }
-                    readTexts();
+                    readUncachedSources();
                 }
             }
             clock.lap(Steps::GatherSymbols);
@@ -3357,9 +3358,9 @@ namespace SeeDocs_App
                 }
                 if (cached[i])
                 {
-                    const bool taken = takeCached(surface, *cached[i], places[i]->file);
+                    const bool reused = tryReuseCachedFile(surface, *cached[i], places[i]->file);
                     clock.lap(Steps::TakeCached);
-                    if (taken)
+                    if (reused)
                     {
                         cache.stageFile(std::move(*cached[i]));
                         continue;
@@ -3373,7 +3374,7 @@ namespace SeeDocs_App
                 clock.lap(Steps::ExpandSources);
                 CachedFile read = readSource(surface, *places[i], file, source,
                     ScanMode::AnyCppAndDelphi, rules, cache);
-                read.macros = std::move(given[i]);
+                read.macros = std::move(macrosByFile[i]);
                 cache.stageFile(std::move(read));
                 clock.lap(Steps::ReadSources);
             }

@@ -498,7 +498,7 @@ namespace ClaFi
         void updatePlacement();
         virtual void updateVisibility(); // overriden in TooltipForm for alpha animation
         void clearPopupTarget() { m_popupTarget = nullptr; }
-        // The control this form is placed on, and moves along with - see followPopupTarget2.
+        // The popup follows this control when it moves or changes size.
         [[nodiscard]] virtual const Control* placementTarget() const { return m_popupTarget; }
         // Where that control stands, which the placement rect is carried against.
         [[nodiscard]] virtual FloatRect placementTargetBounds(const Control& target) const
@@ -547,10 +547,10 @@ namespace ClaFi
         [[nodiscard]] int borderWidth() const;
         // The shadow the root states, at the scale the form is drawn at.
         [[nodiscard]] Graphics::ShadowPainter::Design shadowDesign() const;
-        void stateFrame();
+        void updateWindowFrame();
         // Puts the backend the application is on into the canvas - see the definition for why
         // this is called where it is.
-        void stateBackend();
+        void recreateCanvasBackend();
         [[nodiscard]] ScaledPosition frameOrigin() const;
         // What the root is laid out into: the window, cut to what the content measured on a form
         // sized by its content - a grant past that is the platform's rounding.
@@ -587,7 +587,7 @@ namespace ClaFi
         // or the pointer itself for a menu the pointer raised.
         [[nodiscard]] FloatRect placementAnchor() const;
         // Tells the window the range a drag is held inside, when a measurement has changed it.
-        void stateSizeRange();
+        void updateWindowSizeLimits();
         // Takes this form off the scaler it is being drawn at, called on it by the form that
         // owns that scaler as that form goes down. What is left is a scaler of this form's own,
         // carrying the factor that was on screen: the picture stands still, and it stops
@@ -595,14 +595,14 @@ namespace ClaFi
         // the comparison inside is for.
         void detachScaler(const Scaler& goingDown);
         // Which scaler this form is drawn at from now on - see the definition.
-        void stateScaler(Scaler&);
-        void stateWindowFocus();
-        void stateScreenHold(); // tells the window whether the screen is held on now
+        void bindScaler(Scaler&);
+        void updateWindowFocusVisuals();
+        void updateScreenHold();
         // Whether this form has taken a scale of its own while still standing on another form -
         // see holdScale.
         [[nodiscard]] bool holdingScale() const
             { return m_popupTargetForm && m_scaler == &m_ownScaler; }
-        void followPopupTarget2();
+        void followPopupTarget();
         // Whether this form, or a popup nested on it, is being moved or sized by the user.
         [[nodiscard]] bool holdsFramePopup() const;
         // Takes the active popup down with the control it stood on - see forgetControl.

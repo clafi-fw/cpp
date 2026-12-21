@@ -743,6 +743,11 @@
             because the application owns it. It steps every fade of a control's state, every glide, and the theme
             crossing through one <code>UiTimer</code> that the platform's timer manager serves. Its owner must be constructed
             after the platform and before every control, which is where the context is.</p>
+            <p><code>AppContext::applyResolvedTheme()</code> takes the theme, its baked colors and
+            its resolved style metrics. Use the application's element table for both the colors
+            and the metrics. The metrics take effect immediately. Theme colors and lightness
+            can change independently. <code>AppContext::isThemeTransitionActive()</code> returns
+            true while either transition is running.</p>
             <p>The update check holds a <code>WebFetch</code> for the duration of a request: one request on a thread
             of its own, answered on the UI thread through a <code>UiTimer</code>. A fetch cancels its request and
             joins its thread in its destructor, and the context is destroyed before the platform, so the timer the

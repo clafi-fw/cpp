@@ -186,19 +186,8 @@ namespace ClaFi
         // **What every window is laid out from**: the sizes each element's style resolves to.
         const StyleMetrics& styleMetrics() const { return m_styleMetrics; }
         const ControlMetrics& styleMetrics(ElementIndex element) const { return m_styleMetrics.of(element); }
-        //
-        // --- Switching themes ---:
-        // **The application puts this theme on**, crossing to it over AnimationSlots::ThemeSwitch.
-        // Baking and resolving are answered by ThemesManager, so the sets
-        // arrive already made, every color of which has a half way, which is what the crossing
-        // rests on.
-        //
-        // **The sizes land at once** - see StyleMetricsSwitchEvent - and the colors cross.
-        //
-        // The sets are copied, because what they were taken from is free to be edited from under
-        // them: a theme editor previewing its own work in the application states the same set on
-        // every slider step, and each one has to show.
-        void takeTheme(const AppTheme&, const BakedColors&, const StyleMetrics&);
+        // Applies resolved metrics immediately and animates theme changes. See Context
+        void applyResolvedTheme(const AppTheme&, const BakedColors&, const StyleMetrics&);
         // Where a form connects to be told that the theme has moved under it. Carried once per
         // frame for the length of a switch.
         [[nodiscard]] EventDispatcher& events() { return m_events; }
@@ -235,14 +224,11 @@ namespace ClaFi
         // The shares the Settings page offers, growing from the smallest. See Context
         static constexpr std::array<int, 5> k_renderScalePercents{ 25, 33, 50, 75, 100 };
         static constexpr int k_defaultRenderScalePercent{ 100 };
-        // **Where the user's answer about the size is kept**, and what the Settings slider writes:
-        // the node's own change is what reaches stateScale. The node is the config's state
-        // rather than this context's, so a const context hands it out.
+        // Changes to the scale setting apply to every window. See Context
         [[nodiscard]] ScaleNode& scale() const { return m_scale; }
         // The percent every window is drawn at, inside the band below.
         [[nodiscard]] int scalePercent() const { return m_scalePercent; }
-        // The band an application may be drawn in, as a percent of the design it is written at.
-        // A config naming anything outside it is brought inside - see stateScale.
+        // applyUiScale clamps the configured percentage to this range.
         static constexpr int k_minScalePercent{ 75 };
         static constexpr int k_maxScalePercent{ 150 };
         static constexpr int k_defaultScalePercent{ 100 };
@@ -282,11 +268,11 @@ namespace ClaFi
             BackendFactory createGpuBackend, bool offersRenderScale, const AppDefaults& defaults);
     private:
         void connectStandardLinks();
-        // What the two factors make of the two sets, and every window told to repaint in it.
-        void stateBakedColors();
-        // Whether either of the two slots is still running.
-    public: // Hunt Stagger
-        [[nodiscard]] bool crossing() const;
+        // During an animation tick, wait until the end of the tick to update the colors.
+        void updateBlendedColors();
+    public:
+        // True while the theme or lightness transition is running.
+        [[nodiscard]] bool isThemeTransitionActive() const;
     private:
         // The core's own section of an application's config - see the definition.
         [[nodiscard]] static Dom::Dt::Section coreConfigSchema(bool withGpuBackend,
@@ -295,26 +281,26 @@ namespace ClaFi
         [[nodiscard]] static BackendChoiceNode* backendChoiceIn(Dom::Section& config);
         // Takes the wish the config holds and stands on the node for what follows.
         void connectBackendChoice();
-        // The application is on this kind from now on, and every window is told.
-        void stateBackend(bool useGpu);
+        // A GPU request falls back to the CPU when the GPU is unavailable.
+        void applyBackendChoice(bool useGpu);
         // The render scale node in the Performance section.
         [[nodiscard]] static RenderScaleNode* renderScaleIn(Dom::Section& config);
         // The offered share nearest `percent`, so a config edited by hand is still one of them.
         [[nodiscard]] static int renderScaleNear(int percent);
         // Takes the share the config holds and stands on the node for what follows.
         void connectRenderScale();
-        // The scene is drawn at this share from now on.
-        void stateRenderScale(int percent);
+        // Stores the nearest supported percentage in the config.
+        void applyRenderScale(int percent);
         // Takes the size the config holds and stands on the node for what follows.
         void connectScale();
-        // The application is drawn at this percent from now on, and every window is told.
-        void stateScale(int percent);
+        // Notifies all windows when the effective scale changes.
+        void applyUiScale(int percent);
         // Takes the answer the config holds and keeps every later one there. See Context
         void connectUpdateCheck(const UpdateSource&);
         // Takes the answer the config holds and stands on the node for what follows.
         void connectAlwaysShowFocus();
-        // The focus is shown this way from now on, and the focused control is told.
-        void stateAlwaysShowFocus(bool always);
+        // Notifies the focused control when focus ring visibility changes.
+        void applyFocusVisibilitySetting(bool always);
     private:
         static constexpr std::wstring_view k_interfaceSectionName = L"Interface";
         static constexpr std::wstring_view k_themeNodeName = L"Theme";
@@ -356,17 +342,14 @@ namespace ClaFi
         // way between two sets where a crossing was already running - and what it heads to.
         BakedColors m_outgoingColors{};
         BakedColors m_incomingColors{};
-        // How far the crossing has come, and how far its lightness has - two of them because
-        // lightness runs on a slot of its own. Both rest at 1, where what is worn is the
-        // incoming set.
-        float m_crossingFactor{ 1.0f };
-        float m_lightnessFactor{ 1.0f };
+        // Independent transitions run from 0 to 1. An unchanged value starts at 1.
+        float m_themeTransitionProgress{ 1.0f };
+        float m_lightnessTransitionProgress{ 1.0f };
         // Either factor moved in this tick; the repaint waits for the tick so it is made once.
         bool m_bakedColorsPending{ false };
-        // **What is worn**, as an address and a lightness, which is what tells an edit from a
-        // crossing.
-        const AppTheme* m_taken{ nullptr };
-        Lightness m_takenLightness{ k_darkLightness };
+        // A change to the same theme at the same lightness is an edit.
+        const AppTheme* m_appliedThemeSource{ nullptr };
+        Lightness m_appliedLightness{ k_darkLightness };
         Dom::Document<Dom::FileFormat::ClaFi> m_config;
         Dom::Section& m_interface{ m_config.childSection(k_interfaceSectionName) };
         ThemePathNode& m_themePath{
@@ -630,7 +613,7 @@ namespace ClaFi
         m_usingGpu = m_backendChoice->get() == BackendChoice::Gpu;
         m_backendChoiceConnection = m_backendChoice->onChange(
             [this](Dom::ChangeEvent&) {
-                stateBackend(m_backendChoice->get() == BackendChoice::Gpu);
+                applyBackendChoice(m_backendChoice->get() == BackendChoice::Gpu);
             });
     }
 
@@ -651,10 +634,9 @@ namespace ClaFi
         return makeBackend<Graphics::Cpu::CpuBackend>(window, size);
     }
 
-    // **The answer moves once and every window hears it.** A form takes it at the top of its next
-    // frame rather than here - see FormBase::stateBackend - so a switch asked for from inside a
-    // click cannot land between the passes of a frame that is being painted.
-    void AppContext::stateBackend(const bool useGpu)
+    // Each form calls FormBase::recreateCanvasBackend before painting its next frame.
+    // Switching during a click could otherwise change the backend between paint passes.
+    void AppContext::applyBackendChoice(const bool useGpu)
     {
         const bool wanted = useGpu and gpuAvailable();
         if (wanted == m_usingGpu)
@@ -719,13 +701,13 @@ namespace ClaFi
         }
         m_renderScaleConnection = m_renderScale->onChange(
             [this](Dom::ChangeEvent&) {
-                stateRenderScale(m_renderScale->get());
+                applyRenderScale(m_renderScale->get());
             });
     }
 
     // **The answer is kept where the next frame reads it**, and a value between two offered shares
     // is brought to the nearer one and written back, so the button row and the frame agree.
-    void AppContext::stateRenderScale(const int percent)
+    void AppContext::applyRenderScale(const int percent)
     {
         const int wanted = renderScaleNear(percent);
         if (wanted == m_renderScalePercent)
@@ -747,14 +729,14 @@ namespace ClaFi
         m_scalePercent = std::clamp(m_scale.get(), k_minScalePercent, k_maxScalePercent);
         m_scaleConnection = m_scale.onChange(
             [this](Dom::ChangeEvent&) {
-                stateScale(m_scale.get());
+                applyUiScale(m_scale.get());
             });
     }
 
     // **The answer moves once and every window hears it.** The percent is brought inside the band
     // first: the config is text the user is free to edit, and a window drawn at a factor outside
     // it is one nothing on it can be reached in.
-    void AppContext::stateScale(const int percent)
+    void AppContext::applyUiScale(const int percent)
     {
         const int wanted = std::clamp(percent, k_minScalePercent, k_maxScalePercent);
         if (wanted == m_scalePercent)
@@ -776,11 +758,11 @@ namespace ClaFi
         m_focusAlwaysShown = m_alwaysShowFocus.get();
         m_alwaysShowFocusConnection = m_alwaysShowFocus.onChange(
             [this](Dom::ChangeEvent&) {
-                stateAlwaysShowFocus(m_alwaysShowFocus.get());
+                applyFocusVisibilitySetting(m_alwaysShowFocus.get());
             });
     }
 
-    void AppContext::stateAlwaysShowFocus(const bool always)
+    void AppContext::applyFocusVisibilitySetting(const bool always)
     {
         if (always == m_focusAlwaysShown)
             return;
@@ -887,11 +869,8 @@ namespace ClaFi
         m_rootLoopForm = nullptr;
     }
 
-    // **One repaint to a tick.** Both slots reach this while a mode is crossing, and a set blended
-    // and painted from the first of them is overwritten by the second before anyone sees it -
-    // half the painting of the first 330 ms of every light-dark crossing. Outside a tick there
-    // is nothing to wait for and the answer is stated at once.
-    void AppContext::stateBakedColors()
+    // A tick can advance both transitions. Repaint once with both new values.
+    void AppContext::updateBlendedColors()
     {
         if (m_animator.ticking())
         {
@@ -899,18 +878,18 @@ namespace ClaFi
             return;
         }
         m_bakedColorsPending = false;
-        m_bakedColors = blend(m_outgoingColors, m_incomingColors, m_crossingFactor,
-            m_lightnessFactor);
+        m_bakedColors = blend(m_outgoingColors, m_incomingColors, m_themeTransitionProgress,
+            m_lightnessTransitionProgress);
         m_events.emit<ThemeSwitchEvent>(ThemeSwitchKind::CrossingFrame);
     }
 
-    bool AppContext::crossing() const
+    bool AppContext::isThemeTransitionActive() const
     {
         return m_animator.isActive(AnimationSlots::ThemeSwitch)
             or m_animator.isActive(AnimationSlots::ThemeLightness);
     }
 
-    void AppContext::takeTheme(const AppTheme& theme, const BakedColors& colors,
+    void AppContext::applyResolvedTheme(const AppTheme& theme, const BakedColors& colors,
         const StyleMetrics& metrics)
     {
         if (colors.rules.table != &m_elements || metrics.table != &m_elements)
@@ -921,9 +900,10 @@ namespace ClaFi
         // **The same theme at the same lightness stated again is an edit.** The lightness is not an
         // edit: it inverts everything a set states, so the same theme in the other mode is a
         // crossing.
-        const bool edited = &theme == m_taken and colors.lightness == m_takenLightness;
-        m_taken = &theme;
-        m_takenLightness = colors.lightness;
+        const bool edited = &theme == m_appliedThemeSource
+            and colors.lightness == m_appliedLightness;
+        m_appliedThemeSource = &theme;
+        m_appliedLightness = colors.lightness;
         m_theme = theme;
 
         if (m_styleMetrics != metrics)
@@ -937,7 +917,7 @@ namespace ClaFi
         // crossing carries on to it. Landing it instead would put the destination on the screen
         // until the next tick took it back off, which is what a preview committed through the
         // config path does: the item was tried on, and the commit states the same theme again.
-        if (edited and crossing())
+        if (edited and isThemeTransitionActive())
         {
             m_incomingColors = colors;
             return;
@@ -966,8 +946,8 @@ namespace ClaFi
         // that does not move paints every form for a picture that has already stopped.
         const bool crossesColors = !sameColors(m_outgoingColors, m_incomingColors);
         const bool crossesLightness = m_outgoingColors.lightness != m_incomingColors.lightness;
-        m_crossingFactor = crossesColors ? 0.0f : 1.0f;
-        m_lightnessFactor = crossesLightness ? 0.0f : 1.0f;
+        m_themeTransitionProgress = crossesColors ? 0.0f : 1.0f;
+        m_lightnessTransitionProgress = crossesLightness ? 0.0f : 1.0f;
 
         m_animator.stop(this, AnimationSlots::ThemeSwitch);
         m_animator.stop(this, AnimationSlots::ThemeLightness);
@@ -985,22 +965,22 @@ namespace ClaFi
         m_animator.setTickEndListener(this,
             [this]() {
                 if (m_bakedColorsPending)
-                    stateBakedColors();
+                    updateBlendedColors();
             });
         if (crossesColors)
         {
             m_animator.start(this, AnimationSlots::ThemeSwitch, 0.0f, 1.0f,
                 [this](AnimateParams& params) {
-                    m_crossingFactor = params.value;
-                    stateBakedColors();
+                    m_themeTransitionProgress = params.value;
+                    updateBlendedColors();
                 });
         }
         if (crossesLightness)
         {
             m_animator.start(this, AnimationSlots::ThemeLightness, 0.0f, 1.0f,
                 [this](AnimateParams& params) {
-                    m_lightnessFactor = params.value;
-                    stateBakedColors();
+                    m_lightnessTransitionProgress = params.value;
+                    updateBlendedColors();
                 });
         }
     }

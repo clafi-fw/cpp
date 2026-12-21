@@ -400,8 +400,8 @@ is the form's property, and not turn it on in the constructor. A form relaying i
 to itself through the application is a roundabout. A switch left on would also hold always on
 Win32 and only while seen on Wayland; the rule here makes the two the same.
 
-stateScreenHold runs from the setter and from wnd_focusChanged. It reads the window's own focus
-and not isWindowFocused, which a popup's form answers for the window it stands on.
+The setter and `wnd_focusChanged` both call `updateScreenHold()`. It checks the window's
+own focus. For a popup, `isWindowFocused()` reports the underlying window's focus.
 
 ## FormBase paintPass
 
@@ -511,13 +511,13 @@ stops following the target".
 window has already stated, and Wayland states a toplevel's range to the compositor ahead of the
 press, so a form that opened its range on the press that began the drag would have nothing to grab:
 the press goes to the control standing there. `setUserResizable` therefore states the open range
-while `AutoFit::Yes` still places the window around its content. `stateSizeRange` reads it, and is
-the only place the two answers meet.
+while `AutoFit::Yes` still places the window around its content. `updateWindowSizeLimits()`
+combines the two settings.
 
 **The gesture is what ends the fit.** Win32 tells the window at `WM_NCLBUTTONDOWN` with the caption
 or a frame edge, and at `WM_ENTERSIZEMOVE` for a move or size the system menu issued; Wayland tells
 it as the move or size is handed to the compositor. All of them reach `wnd_userFrameStarted`, which
-turns `AutoFit` off and stops `followPopupTarget2` at once. The form only takes this route when it
+turns `AutoFit` off and stops `followPopupTarget` at once. The form only takes this route when it
 said it may be framed, so a main window and every other menu behave as they did.
 
 **The title is the caption.** A message box's title band is a `Label` whose hit test answers

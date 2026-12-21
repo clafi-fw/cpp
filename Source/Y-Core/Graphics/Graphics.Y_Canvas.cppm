@@ -18,7 +18,7 @@ namespace ClaFi::Graphics
         // **The backend this canvas draws through, put in after it was built.** Everything the old
         // one held goes with it - its brushes, its geometries, its kept images - so whoever calls
         // this paints whole afterwards, and calls it where no paint is open.
-        // See FormBase::stateBackend
+        // See FormBase::recreateCanvasBackend
         void setBackend(std::unique_ptr<IBackend>);
         void resize(IntSize);
         void pushClip(const FloatRect& exactClipRect);

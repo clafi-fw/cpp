@@ -2158,11 +2158,8 @@ namespace ClaFi
             // came to holding what it holds today; the least it can be is the MinSize it was given,
             // held up against the floor its content composed out of its children's.
             //
-            // **A measurement is not a floor.** The range a drag is held inside is this number -
-            // see FormBase::stateSizeRange - so a window whose minimum is what it measured can only
-            // ever be grown: open enough tabs and the strip that got wide is the strip that pins
-            // the frame, and the fit that would have cut those tabs back is never reached because
-            // the box holding them is never made narrower.
+            // FormBase::updateWindowSizeLimits uses the minimum size. Using the measured width
+            // here would prevent a wide tab strip from shrinking when the user narrows the form.
             //
             // The content's floor carries this control's padding, the way the measured box does.
             // A floor of zero carries nothing: content that gives way whole leaves no box to pad.

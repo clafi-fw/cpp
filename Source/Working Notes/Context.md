@@ -4,11 +4,10 @@ The author's side of the footnote of the same name.
 
 ## BackendSwitchEvent
 
-**A form does not swap here.** It marks itself, invalidates whole and takes the new backend at the
-top of its next frame - see FormBase::stateBackend, the one place a canvas may change what it
-draws through. So a switch asked for from inside a click lands between frames however deep in
-the tree that click was handled, and a window nobody can see keeps the mark until the paint its
-next showing asks for.
+AppContext::applyBackendChoice raises the event when the effective backend changes.
+Each form invalidates its surface and calls `FormBase::recreateCanvasBackend()` before its
+next paint. The switch occurs between frames, even when a click handler requested it.
+A hidden window waits until it is shown again.
 
 ## ScaleSwitchEvent
 

@@ -13,7 +13,7 @@ import ClaFi.StdLib;
 
 namespace Themes_App
 {
-    [[nodiscard]] std::wstring_view operationMark(const ColorRuleOp operation,
+    [[nodiscard]] std::wstring_view valueOperationSymbol(const ColorRuleOp operation,
         const float value)
     {
         switch (operation)
@@ -105,9 +105,9 @@ namespace Themes_App
         }
 
         // The mark of an operation: bold in the spot ink on an editor, and muted on a row.
-        void writeMark(Text& text, const std::wstring_view mark, const RuleFace face)
+        void writeMark(Text& text, const std::wstring_view mark, const RuleTextStyle face)
         {
-            if (face == RuleFace::Editor)
+            if (face == RuleTextStyle::Editor)
                 text << ColoredText{ InkWell::spotInk(), BoldText{ mark } };
             else
                 text << ColoredText{ InkGrade::Muted, BoldText{ mark } };
@@ -115,7 +115,7 @@ namespace Themes_App
 
         // The operation a mark names: the marks the list shows, and what a keyboard has in their
         // place.
-        [[nodiscard]] std::optional<ColorRuleOp> operationOfMark(const wchar_t mark)
+        [[nodiscard]] std::optional<ColorRuleOp> parseValueOperationSymbol(const wchar_t mark)
         {
             switch (mark)
             {
@@ -166,13 +166,13 @@ namespace Themes_App
         return enumName(k_operationNames, operation);
     }
 
-    void writeApplyTo(Text& text, const ColorRule& rule, const RuleFace face,
-        const bool secondLineAtRest)
+    void writeApplyTo(Text& text, const ColorRule& rule, const RuleTextStyle face,
+        const bool reserveConditionLine)
     {
         writeApplyToChannel(text, rule, face);
         if (rule.atRest())
         {
-            if (secondLineAtRest)
+            if (reserveConditionLine)
                 text << L'\n' << k_zeroWidthSpace;
             return;
         }
@@ -181,10 +181,10 @@ namespace Themes_App
     }
 
     // The channel in the sub heading style on an editor, and in the muted ink on a row.
-    void writeApplyToChannel(Text& text, const ColorRule& rule, const RuleFace face)
+    void writeApplyToChannel(Text& text, const ColorRule& rule, const RuleTextStyle face)
     {
         const std::wstring channel = ClaFi::capitalized(channelLabel(rule.output));
-        if (face == RuleFace::Editor)
+        if (face == RuleTextStyle::Editor)
             text << StyledText{ TextStyles::SubHeading, channel };
         else
             text << ColoredText{ InkGrade::Muted, StyledText{ TextStyles::SubHeading, channel } };
@@ -193,13 +193,13 @@ namespace Themes_App
     }
 
     // One grade down on an editor, and in the muted ink on a row.
-    void writeApplyToCondition(Text& text, const ColorRule& rule, const RuleFace face)
+    void writeApplyToCondition(Text& text, const ColorRule& rule, const RuleTextStyle face)
     {
         if (rule.atRest())
             return;
         Text condition{};
         writeCondition(condition, rule);
-        const InkGrade grade = face == RuleFace::Editor ? InkGrade::Strong : InkGrade::Muted;
+        const InkGrade grade = face == RuleTextStyle::Editor ? InkGrade::Strong : InkGrade::Muted;
         text << ColoredText{ grade, condition };
     }
 
@@ -222,11 +222,11 @@ namespace Themes_App
     Color hueSwatchColor(const ColorRuleHue& rule, const ThemeColors& colors)
     {
         const float hue = rule.actualHue(colors, 0.0f);
-        const Hsl color = { hue, k_blobSaturation, k_blobLightness };
+        const Hsl color = { hue, k_hueSwatchSaturation, k_hueSwatchLightness };
         return color.toColor();
     }
 
-    void writeValueRule(Text& text, const ColorRuleValue& rule, const RuleFace face)
+    void writeValueRule(Text& text, const ColorRuleValue& rule, const RuleTextStyle face)
     {
         if (rule.operation() == ColorRuleOp::NoChange)
         {
@@ -234,35 +234,36 @@ namespace Themes_App
             return;
         }
         const float value = rule.value();
-        writeMark(text, operationMark(rule.operation(), value), face);
+        writeMark(text, valueOperationSymbol(rule.operation(), value), face);
         text << L' ';
         const std::wstring number = std::format(L"{:.2f}", std::abs(value));
-        if (face == RuleFace::Editor)
+        if (face == RuleTextStyle::Editor)
             text << StyledText{ TextStyles::Code, number };
         else
             text << ColoredText{ InkGrade::Muted, StyledText{ TextStyles::Code, number } };
     }
 
     // A mark and a value, the mark alone, or a value for the operation the rule stands on.
-    std::optional<ColorRuleValue> typedRule(AcceptEditEvent& event, const ColorRuleValue& current)
+    std::optional<ColorRuleValue> parseValueRuleEdit(AcceptEditEvent& event,
+        const ColorRuleValue& current)
     {
         std::wstring_view text = event.text.plainText();
         trim(text);
         if (text.empty())
             return std::nullopt;
 
-        const std::optional<ColorRuleOp> marked = operationOfMark(text.front());
+        const std::optional<ColorRuleOp> parsedOperation = parseValueOperationSymbol(text.front());
         const bool startsNumber = std::iswdigit(text.front())
             || text.front() == L'.'
             || text.front() == L',';
-        if (!marked.has_value() && !startsNumber)
+        if (!parsedOperation.has_value() && !startsNumber)
             return std::nullopt;
 
         ColorRuleOp operation = current.operation();
         bool negative = false;
-        if (marked.has_value())
+        if (parsedOperation.has_value())
         {
-            operation = marked.value();
+            operation = parsedOperation.value();
             negative = text.front() == L'-';
             text.remove_prefix(1);
             trimLeft(text);

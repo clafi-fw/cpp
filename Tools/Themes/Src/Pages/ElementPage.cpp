@@ -182,10 +182,10 @@ namespace Themes_App
             switch (column.tag().get<RuleColumn>())
             {
                 case RuleColumn::ApplyTo:
-                    writeApplyToChannel(result.emplace_back(), *m_rule, RuleFace::Inherited);
+                    writeApplyToChannel(result.emplace_back(), *m_rule, RuleTextStyle::Inherited);
                     if (!m_rule->atRest())
                         writeApplyToCondition(result.emplace_back(), *m_rule,
-                            RuleFace::Inherited);
+                            RuleTextStyle::Inherited);
                     break;
                 case RuleColumn::Hue:
                     if (namesHue())
@@ -196,11 +196,11 @@ namespace Themes_App
                     break;
                 case RuleColumn::Saturation:
                     writeValueRule(result.emplace_back(), m_rule->effect.saturation,
-                        RuleFace::Inherited);
+                        RuleTextStyle::Inherited);
                     break;
                 case RuleColumn::Elevation:
                     writeValueRule(result.emplace_back(), m_rule->effect.elevation,
-                        RuleFace::Inherited);
+                        RuleTextStyle::Inherited);
                     break;
             }
             return result;

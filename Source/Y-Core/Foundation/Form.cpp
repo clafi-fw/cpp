@@ -226,7 +226,7 @@ namespace ClaFi
             return;
         m_ownScaler.setSystemPercent(m_scaler->systemPercent());
         m_ownScaler.setAppPercent(m_scaler->appPercent());
-        stateScaler(m_ownScaler);
+        bindScaler(m_ownScaler);
     }
 
     // **The form underneath owns the scale again**, which is the state every popup is built in -
@@ -248,8 +248,8 @@ namespace ClaFi
             return;
         if (m_scaler == m_popupTargetForm->m_scaler)
             return;
-        stateScaler(*m_popupTargetForm->m_scaler);
-        stateFrame();
+        bindScaler(*m_popupTargetForm->m_scaler);
+        updateWindowFrame();
         initPlacement();
         invalidate();
     }
@@ -389,15 +389,15 @@ namespace ClaFi
     void FormBase::contentMoved(const Control& movedControl) const
     {
         if (m_activePopup && movedControl.containsNested(m_activePopup->placementTarget()))
-            m_activePopup->followPopupTarget2();
+            m_activePopup->followPopupTarget();
         // A tooltip stands on the control it is about the same way.
         TooltipForm* tooltip = m_tooltip.m_form.get();
         if (tooltip && movedControl.containsNested(tooltip->control()))
-            tooltip->followPopupTarget2();
+            tooltip->followPopupTarget();
         // The overflown text stands on the words, and travels with them.
         OverTextForm* overText = m_tooltip.m_overTextForm.get();
         if (overText && movedControl.containsNested(overText->control()))
-            overText->followPopupTarget2();
+            overText->followPopupTarget();
     }
 
     void FormBase::controlHidden(const Control& control)
@@ -414,7 +414,7 @@ namespace ClaFi
         }
 
         // **A hidden target is as gone as a deleted one.** The popup was placed on where the
-        // control stood, and a hidden control stands nowhere: followPopupTarget2 has no rect to
+        // control stood, and a hidden control stands nowhere: followPopupTarget has no rect to
         // carry it to, so the window stays over the place the control left, with its loop running.
         // A strip that hides the tab an editor is over - WhatsClip, when the copy made inside that
         // editor changes the clipboard - is the case that showed it.
@@ -724,13 +724,13 @@ namespace ClaFi
     // **The range opens before the user asks for it.** A platform offers an edge by the range the
     // window states, so a form that waits for the gesture has nothing to grab: the press that would
     // have started it goes to the control standing there. The window is still fitted to its content
-    // until then - see stateSizeRange, which reads this.
+    // until then - see updateWindowSizeLimits, which reads this.
     void FormBase::setUserResizable(const bool value)
     {
         if (m_userResizable == value)
             return;
         m_userResizable = value;
-        stateSizeRange();
+        updateWindowSizeLimits();
     }
 
     bool FormBase::readyToClose()
@@ -761,7 +761,7 @@ namespace ClaFi
     void FormBase::setKeepsScreenOn(const bool value)
     {
         m_keepsScreenOn = value;
-        stateScreenHold();
+        updateScreenHold();
     }
 
     void FormBase::setWindowTitle(const std::wstring_view value)
@@ -873,7 +873,7 @@ namespace ClaFi
         m_visible = value;
         if (m_visible)
         {
-            stateFrame();
+            updateWindowFrame();
         }
         updateVisibility();
 
@@ -937,7 +937,7 @@ namespace ClaFi
         // frame charged with one would stand in the FPS page's worst reading for the rest of the
         // run.
         if (m_backendPending)
-            stateBackend();
+            recreateCanvasBackend();
 
         const EventDispatcher& appEvents = m_appContext.events();
         if (!appEvents.hasListeners<FormPaintedEvent>())
@@ -1709,8 +1709,8 @@ namespace ClaFi
 
     void FormBase::wnd_focusChanged()
     {
-        stateWindowFocus();
-        stateScreenHold();
+        updateWindowFocusVisuals();
+        updateScreenHold();
         emitEvent<FormFocusChangeEvent>(*this);
 
         // A focus change is not always the user going elsewhere. A popup being moved or sized
@@ -2113,7 +2113,7 @@ namespace ClaFi
         // scale and follows through the scaler it shares - see m_scaler.
         if (!m_popupTargetForm)
             m_ownScaler.setAppPercent(m_appContext.scalePercent());
-        stateFrame();
+        updateWindowFrame();
     }
 
     // **A form is entered, not stepped through**, the way any shown control is: at the root's
@@ -2160,7 +2160,7 @@ namespace ClaFi
         result.border = borderWidth();
 
         // **The margins hold the border, and the shadow past it** - the painter's reach, read after
-        // stateFrame has handed it the design.
+        // updateWindowFrame has handed it the design.
         const int border = result.border;
         result.margins = { border, border, border, border };
         if (shadow.opacity > 0.0f && shadow.blur > 0.0f)
@@ -2231,7 +2231,7 @@ namespace ClaFi
     // **Whether the frames start from nothing** follows the window's answer, and the answer can
     // change with the design: a window is composited once it has a corner to round, or a border or
     // a shadow to draw around it.
-    void FormBase::stateFrame()
+    void FormBase::updateWindowFrame()
     {
         m_shadowPainter.setDesign(shadowDesign());
         m_frameDesign = designFrame();
@@ -2249,7 +2249,7 @@ namespace ClaFi
     // kept - which is what a resize already drops, so nothing above the canvas has to be told.
     // The whole surface is dirty by the time this runs, backendSwitched having asked for it, so
     // the frame this stands at the top of draws all of it again.
-    void FormBase::stateBackend()
+    void FormBase::recreateCanvasBackend()
     {
         m_backendPending = false;
         m_canvas.setBackend(m_appContext.createBackend(*m_window, m_canvas.size()));
@@ -2413,7 +2413,7 @@ namespace ClaFi
         const Scaler& scaler = event.sender();
         float k = scaler.factor() / scaler.prevFactor();
         m_mouseDownPos *= k;
-        stateFrame();
+        updateWindowFrame();
         invalidateAlign();
     }
 
@@ -2426,7 +2426,7 @@ namespace ClaFi
     // pointer, so it is the case that always meets a full queue.
     //
     // **A set taken outright waits for the scheduled paint.** It is raised inside
-    // AppContext::takeTheme, and so inside whatever called that - a page being built, a view
+    // AppContext::applyResolvedTheme, and so inside whatever called that - a page being built, a view
     // state being restored - where a frame made on the spot shows that work half done.
     //
     // The invalidation comes first either way: a paint takes the dirty rect the invalidation
@@ -2443,7 +2443,7 @@ namespace ClaFi
                 ? std::chrono::steady_clock::now()
                 : std::chrono::steady_clock::time_point{};
 
-        stateFrame();
+        updateWindowFrame();
         invalidate();
         if (event.kind() == ThemeSwitchKind::Taken)
             return;
@@ -2461,7 +2461,7 @@ namespace ClaFi
         tellStyleMetricsChanged(m_content);
         if (m_topLayer)
             tellStyleMetricsChanged(*m_topLayer);
-        stateFrame();
+        updateWindowFrame();
         invalidateAlign();
     }
 
@@ -2472,9 +2472,7 @@ namespace ClaFi
             tellStyleMetricsChanged(*child);
     }
 
-    // **Marked here and taken at the next frame** - see stateBackend, which is where the canvas is
-    // allowed to change what it draws through. A window nobody can see keeps the mark and swaps
-    // on the paint its next showing asks for.
+    // recreateCanvasBackend runs before the next paint, even if the form is currently hidden.
     void FormBase::backendSwitched(BackendSwitchEvent&)
     {
         m_backendPending = true;
@@ -2557,7 +2555,7 @@ namespace ClaFi
         }
         // The first pass also ends the suppression of control repaints during construction.
         m_layoutInProgress = false;
-        stateSizeRange();
+        updateWindowSizeLimits();
         contentMoved(m_content);
         if (m_topLayer)
             contentMoved(*m_topLayer);
@@ -2637,7 +2635,7 @@ namespace ClaFi
         return m_placementRect;
     }
 
-    void FormBase::stateSizeRange()
+    void FormBase::updateWindowSizeLimits()
     {
         // **What the user may drag this window to** is the floor its content states and the maximum
         // it was given - the same range the placement gives way inside. A window is held up by
@@ -2673,14 +2671,14 @@ namespace ClaFi
 
     // Both the connection and the context named the scaler being left: the assignment drops the
     // old connection, and the context reads through a pointer for this one case.
-    void FormBase::stateScaler(Scaler& scaler)
+    void FormBase::bindScaler(Scaler& scaler)
     {
         m_scaler = &scaler;
         m_scalerConnection = m_scaler->connectEvent(this, &FormBase::scaleFactorChanged);
         m_context.setScaler(*m_scaler);
     }
 
-    void FormBase::stateWindowFocus()
+    void FormBase::updateWindowFocusVisuals()
     {
         const float endValue = m_window->isFocused() ? 1.0f : 0.0f;
         // The focused control's hot has the window's focus in it - see Control::visualState.
@@ -2702,12 +2700,12 @@ namespace ClaFi
             });
     }
 
-    void FormBase::stateScreenHold()
+    void FormBase::updateScreenHold()
     {
         m_window->setScreenHeldOn(m_keepsScreenOn && m_window->isFocused());
     }
 
-    void FormBase::followPopupTarget2()
+    void FormBase::followPopupTarget()
     {
         // The user has moved or sized this window: it stands where they left it from now on.
         if (!m_followsTarget)
@@ -2731,18 +2729,19 @@ namespace ClaFi
         // the target's bounds - a caller is free to state one - and what it states should move
         // and grow with the control rather than be replaced by it.
         const FloatRect targetBounds = placementTargetBounds(*target);
-        const FloatPoint step = targetBounds.topLeft() - m_placementTargetBounds.topLeft();
-        const FloatPoint grew = targetBounds.dimensions() - m_placementTargetBounds.dimensions();
-        if (step == FloatPoint{} and grew == FloatPoint{})
+        const FloatPoint targetOffset = targetBounds.topLeft() - m_placementTargetBounds.topLeft();
+        const FloatPoint targetSizeDelta =
+            targetBounds.dimensions() - m_placementTargetBounds.dimensions();
+        if (targetOffset == FloatPoint{} and targetSizeDelta == FloatPoint{})
             return;
 
         FloatRect rect = m_placementRect;
-        rect.offset(step);
-        rect.right += grew.x;
-        rect.bottom += grew.y;
+        rect.offset(targetOffset);
+        rect.right += targetSizeDelta.x;
+        rect.bottom += targetSizeDelta.y;
         setPlacementRect(rect);
         if (m_activePopup)
-            m_activePopup->followPopupTarget2();
+            m_activePopup->followPopupTarget();
     }
 
     void FormBase::rememberPlacementTarget()

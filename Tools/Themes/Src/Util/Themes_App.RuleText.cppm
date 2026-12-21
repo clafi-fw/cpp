@@ -13,16 +13,14 @@ namespace Themes_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    export [[nodiscard]] std::wstring_view operationMark(ColorRuleOp operation, float value);
+    export [[nodiscard]] std::wstring_view valueOperationSymbol(ColorRuleOp operation, float value);
 
-    // The saturation and lightness every hue mark is drawn at. A rule names a hue and nothing
-    // else, so two rules carrying the same hue have to read the same whatever the theme puts
-    // around them. A control's face, a popup's items and an inherited row's dot draw against these.
-    export constexpr float k_blobSaturation{ 0.5f };
-    export constexpr float k_blobLightness{ 0.5f };
+    // Fixed values keep hue swatches consistent across themes.
+    export constexpr float k_hueSwatchSaturation{ 0.5f };
+    export constexpr float k_hueSwatchLightness{ 0.5f };
 
-    // The look a rule's words take: an editor's face, or a row a style takes from a base, muted.
-    export enum class RuleFace
+    // Inherited rules use muted text.
+    export enum class RuleTextStyle
     {
         Editor,
         Inherited
@@ -36,11 +34,11 @@ namespace Themes_App
     export [[nodiscard]] std::wstring_view operationName(ColorRuleOp);
     // The channel a rule writes and, under it, the states it reads. A rule at rest keeps a blank
     // second line where asked, so every row of a grid stands at one height.
-    export void writeApplyTo(Text&, const ColorRule&, RuleFace, bool secondLineAtRest);
+    export void writeApplyTo(Text&, const ColorRule&, RuleTextStyle, bool reserveConditionLine);
     // The first line of the above: the channel, and the word that leads to the states.
-    export void writeApplyToChannel(Text&, const ColorRule&, RuleFace);
+    export void writeApplyToChannel(Text&, const ColorRule&, RuleTextStyle);
     // The second line of the above: the states the rule reads, and nothing at rest.
-    export void writeApplyToCondition(Text&, const ColorRule&, RuleFace);
+    export void writeApplyToCondition(Text&, const ColorRule&, RuleTextStyle);
     // No change in words, the way the operation popups write their own No change item.
     export void writeNoChange(Text&, std::wstring_view word);
     // The character a hue operation is marked with: a palette entry's digit, or the mark the
@@ -49,8 +47,8 @@ namespace Themes_App
     // The swatch uses the rule's hue at a fixed saturation and lightness.
     export [[nodiscard]] Color hueSwatchColor(const ColorRuleHue&, const ThemeColors&);
     // A value rule as the mark of its operation and its number, or No change in words.
-    export void writeValueRule(Text&, const ColorRuleValue&, RuleFace);
-    // The value a text typed over a rule value states, or nothing, refused with a reason or not.
-    export [[nodiscard]] std::optional<ColorRuleValue> typedRule(AcceptEditEvent&,
+    export void writeValueRule(Text&, const ColorRuleValue&, RuleTextStyle);
+    // An operation symbol alone changes the operation and keeps the existing value.
+    export [[nodiscard]] std::optional<ColorRuleValue> parseValueRuleEdit(AcceptEditEvent&,
         const ColorRuleValue& current);
 }

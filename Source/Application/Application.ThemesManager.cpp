@@ -317,7 +317,7 @@ namespace ClaFi
     void ThemesManager::applyTheme(const AppTheme& theme, const ColorMode mode)
     {
         const ElementTable& elements = m_context.elements();
-        m_context.takeTheme(theme, bake(theme, mode, elements),
+        m_context.applyResolvedTheme(theme, bake(theme, mode, elements),
             resolveStyleMetrics(theme, elements));
     }
 
