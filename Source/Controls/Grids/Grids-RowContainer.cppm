@@ -149,7 +149,7 @@ namespace ClaFi::Controls::Grids
         // exactly tiled by its children, and it is not: a column with no content in
         // any row has zero width, and a parent whose own text is wider than its
         // children's total keeps the surplus. Either one shifts every control after
-        // it to the left. calcLeft() has already computed the answer.
+        // it to the left. assignLeftOffsets() has already computed the answer.
         //
         // A control is given the box the cell's lines leave - the same one the cell's text is
         // drawn into, which is what puts a control's own frame on the cell's. The row's lead for

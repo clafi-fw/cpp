@@ -135,25 +135,22 @@ namespace ClaFi::Controls::Grids
 
         m_scaledCellMetrics = ScaledCellMetrics{ designCellMetrics(), formContext.scaler() };
 
-        // recursively
-        m_rootColumn.preCalcRows(formContext, m_owner);
-        // recursively
-        m_rootColumn.finishCalcStage1();
+        m_rootColumn.measureRequiredWidths(formContext, m_owner);
+        m_rootColumn.collectSubColumnWidths();
         // The grid's measurement is given no width, and it answers this - the cells as they stand.
         m_neededWidth = m_rootColumn.finalWidth();
         if (boundsW != k_maxFloat)
         {
             boundsW = std::max(0.0f, boundsW);
-            // before stretchStretched(...)!
+            // Measure the shortfall before distributing the available width.
             const float needToShrink = m_rootColumn.finalWidth() - boundsW;
-            // recursively
-            m_rootColumn.stretchStretched(boundsW);
+            m_rootColumn.distributeFillWidth(boundsW);
             if (needToShrink > 0.0f)
             {
                 m_rootColumn.shrinkBy(needToShrink);
-                m_rootColumn.spanSubColumns();
+                m_rootColumn.updateWidthFromSubColumns();
             }
-            m_rootColumn.calcLeft(0.0f);
+            m_rootColumn.assignLeftOffsets(0.0f);
         }
         return m_rootColumn.finalWidth();
     }

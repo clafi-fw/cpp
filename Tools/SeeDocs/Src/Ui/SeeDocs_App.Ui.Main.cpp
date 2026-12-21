@@ -119,7 +119,7 @@ namespace SeeDocs_App::Ui
                 if (mainForm && mainForm->m_workspace)
                 {
                     event.closeForm();
-                    mainForm->m_workspace->createNew({}, event.stamp);
+                    mainForm->m_workspace->showNewProjectDialog({}, event.stamp);
                 }
             });
         connectAppSettings(buildExternalEditors);

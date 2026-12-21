@@ -50,7 +50,7 @@ namespace SeeDocs_App::Ui
                 TooltipText{ L"Open a project's folder" },
                 Button::OnClick{ [&workspace](ClickEvent& event) {
                     event.closeForm();
-                    workspace.browse();
+                    workspace.browseForProject();
                 } }
             );
         }

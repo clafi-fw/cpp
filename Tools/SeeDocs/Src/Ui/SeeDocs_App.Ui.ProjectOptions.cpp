@@ -142,7 +142,7 @@ namespace SeeDocs_App::Ui
         // while the page stands.
         [[nodiscard]] Text lastScanText(const OpenProject& project)
         {
-            const ScanStamp scanned = Workspace::scanned(project);
+            const ScanStamp scanned = Workspace::lastScanTime(project);
             if (!scanned)
                 return Text{ L"Last scan: not recorded" };
             const std::chrono::sys_seconds now =
@@ -211,7 +211,7 @@ namespace SeeDocs_App::Ui
                 event.refuse(L"Enter the project name on one line.");
                 return;
             }
-            if (!workspace.rename(project, typed, event.askedBy))
+            if (!workspace.renameProject(project, typed, event.askedBy))
             {
                 event.refuse();
                 return;
@@ -249,7 +249,7 @@ namespace SeeDocs_App::Ui
             VerticalAlign::Center,
             TooltipText{ L"Scan the source folders for changes" },
             Button::OnClick{ [&workspace, &project, refreshScanTime](ClickEvent&) {
-                workspace.rescan(project);
+                workspace.rescanProject(project);
                 refreshScanTime();
             } }
         );
@@ -267,7 +267,7 @@ namespace SeeDocs_App::Ui
                 return project.project.mode == ScanMode::AnyCppAndDelphi;
             },
             [&workspace, &project, refreshScanTime]() {
-                workspace.setMode(project, ScanMode::AnyCppAndDelphi);
+                workspace.setScanMode(project, ScanMode::AnyCppAndDelphi);
                 refreshScanTime();
             });
         addRadioChoice(scanModeChoices, L"ClaFi modules",
@@ -276,7 +276,7 @@ namespace SeeDocs_App::Ui
                 return project.project.mode == ScanMode::ClaFiModules;
             },
             [&workspace, &project, refreshScanTime]() {
-                workspace.setMode(project, ScanMode::ClaFiModules);
+                workspace.setScanMode(project, ScanMode::ClaFiModules);
                 refreshScanTime();
             });
         StackPanel& hintChoices = addChoiceGroup(scanOptions, L"Hints format");
@@ -288,7 +288,7 @@ namespace SeeDocs_App::Ui
             [&workspace, &project, refreshScanTime]() {
                 HintRules rules = project.project.hints;
                 rules.format = HintFormat::AnyComment;
-                workspace.setHints(project, rules);
+                workspace.setHintRules(project, rules);
                 refreshScanTime();
             });
         addRadioChoice(hintChoices, L"Only comments starting with ///",
@@ -299,7 +299,7 @@ namespace SeeDocs_App::Ui
             [&workspace, &project, refreshScanTime]() {
                 HintRules rules = project.project.hints;
                 rules.format = HintFormat::TripleSlash;
-                workspace.setHints(project, rules);
+                workspace.setHintRules(project, rules);
                 refreshScanTime();
             });
         hintChoices.add<CheckBox>(
@@ -312,7 +312,7 @@ namespace SeeDocs_App::Ui
         }, [&workspace, &project, refreshScanTime]() {
             HintRules rules = project.project.hints;
             rules.seeLinks = !rules.seeLinks;
-            workspace.setHints(project, rules);
+            workspace.setHintRules(project, rules);
             refreshScanTime();
         }, { .refresh = ChoiceRefresh::Self });
 
@@ -324,7 +324,7 @@ namespace SeeDocs_App::Ui
                 return project.project.edits == HintEdits::None;
             },
             [&workspace, &project]() {
-                workspace.setEdits(project, HintEdits::None);
+                workspace.setHintEdits(project, HintEdits::None);
             });
         addRadioChoice(editChoices, L"Directly to the source tree (no undo)",
             L"A hint edited on a page is written into its source file at once",
@@ -332,7 +332,7 @@ namespace SeeDocs_App::Ui
                 return project.project.writesHints();
             },
             [&workspace, &project]() {
-                workspace.setEdits(project, HintEdits::Direct);
+                workspace.setHintEdits(project, HintEdits::Direct);
             });
     }
 
@@ -468,7 +468,8 @@ namespace SeeDocs_App::Ui
             ).bindChoice([this]() {
                 return m_list.readsSubfolders(m_source);
             }, [this](ClickEventBase& event) {
-                m_list.workspace().setSubfolders(m_list.project(), m_source, !m_list.readsSubfolders(m_source));
+                m_list.workspace().setIncludeSubfolders(m_list.project(), m_source,
+                    !m_list.readsSubfolders(m_source));
                 event.control->invalidateState();
                 m_list.emitSourceChange();
             });

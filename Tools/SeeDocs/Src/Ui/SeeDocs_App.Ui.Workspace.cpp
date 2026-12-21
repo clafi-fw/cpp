@@ -134,7 +134,7 @@ namespace SeeDocs_App::Ui
         });
         m_closeTimer.onTick([this](TimerEvent&) {
             if (OpenProject* closing = std::exchange(m_projectToClose, nullptr))
-                close(*closing);
+                closeProject(*closing);
         });
         m_openTimer.onTick([this](TimerEvent&) {
             const std::optional<std::filesystem::path> folder =
@@ -142,7 +142,7 @@ namespace SeeDocs_App::Ui
             if (!folder)
                 return;
             if (folder->empty())
-                browse();
+                browseForProject();
             else
                 openFolder(*folder, m_pendingOpenAction);
         });
@@ -160,7 +160,7 @@ namespace SeeDocs_App::Ui
             scheduleProjectClose(event.project);
         });
         m_newAsked = m_browser.onNewProject([this](NewProjectEvent& event) {
-            createNew({}, event.stamp);
+            showNewProjectDialog({}, event.stamp);
         });
         m_openAsked = m_browser.onOpenFolder([this](OpenFolderEvent& event) {
             scheduleProjectOpen(event.folder, event.openAction);
@@ -169,7 +169,7 @@ namespace SeeDocs_App::Ui
             orderProjects(event.projects);
         });
         m_rescanAsked = m_browser.onRescanProject([this](RescanProjectEvent& event) {
-            rescan(event.project);
+            rescanProject(event.project);
         });
         m_surfaceEdited = m_browser.onSurfaceEdited([this](SurfaceEditedEvent& event) {
             queueDatabaseWrite(event.project);
@@ -264,7 +264,7 @@ namespace SeeDocs_App::Ui
         if (!project)
         {
             if (confirmProjectCreation(folder))
-                createNew(folder);
+                showNewProjectDialog(folder);
             return false;
         }
 
@@ -272,7 +272,7 @@ namespace SeeDocs_App::Ui
         return true;
     }
 
-    void Workspace::browse()
+    void Workspace::browseForProject()
     {
         std::filesystem::path start;
         if (m_currentProject)
@@ -292,7 +292,8 @@ namespace SeeDocs_App::Ui
     // given is written in before it opens, so that its first scan reads it. A source asked for
     // while a dialog stands is a new question, and the dialog standing makes way for it. Where a
     // project is stored is kept whichever way the dialog closes.
-    void Workspace::createNew(const std::filesystem::path& source, const InputStamp stamp)
+    void Workspace::showNewProjectDialog(const std::filesystem::path& source,
+        const InputStamp stamp)
     {
         if (m_newProjectDialog && m_newProjectDialog->visible() && source.empty())
         {
@@ -326,7 +327,7 @@ namespace SeeDocs_App::Ui
         dialog.showOrActivate(stamp);
     }
 
-    ScanStamp Workspace::scanned(const OpenProject& open)
+    ScanStamp Workspace::lastScanTime(const OpenProject& open)
     {
         return open.surface.scanned();
     }
@@ -334,7 +335,7 @@ namespace SeeDocs_App::Ui
     // **What is shown is what was read back**, so a name the file did not take does not stand. The
     // name the project already goes by is no edit: an empty name kept in the file is what lets
     // the project follow its folder's name, and writing that name out would end it.
-    bool Workspace::rename(OpenProject& open, const std::wstring_view name, Control& askedBy)
+    bool Workspace::renameProject(OpenProject& open, const std::wstring_view name, Control& askedBy)
     {
         const std::wstring stated{ trimmed(name) };
         if (stated == open.project.name)
@@ -354,7 +355,7 @@ namespace SeeDocs_App::Ui
 
     // **The surface shown is the database as scanned**, read off the document the file is written
     // from; a write that fails says so in a notice. See README#saving
-    void Workspace::rescan(OpenProject& open)
+    void Workspace::rescanProject(OpenProject& open)
     {
         ScopedWaitCursor wait{};
         open.unwritten.withdraw();
@@ -409,7 +410,7 @@ namespace SeeDocs_App::Ui
         }, ProjectRefresh::RescanSources);
     }
 
-    void Workspace::setSubfolders(OpenProject& open, const std::wstring_view source,
+    void Workspace::setIncludeSubfolders(OpenProject& open, const std::wstring_view source,
         const bool subfolders)
     {
         applyProjectChanges(open, [source, subfolders](Project& project) {
@@ -429,7 +430,7 @@ namespace SeeDocs_App::Ui
         }, ProjectRefresh::RescanSources);
     }
 
-    void Workspace::setMode(OpenProject& open, const ScanMode mode)
+    void Workspace::setScanMode(OpenProject& open, const ScanMode mode)
     {
         if (open.project.mode == mode)
             return;
@@ -438,7 +439,7 @@ namespace SeeDocs_App::Ui
         }, ProjectRefresh::RescanSources);
     }
 
-    void Workspace::setHints(OpenProject& open, const HintRules hints)
+    void Workspace::setHintRules(OpenProject& open, const HintRules hints)
     {
         if (open.project.hints == hints)
             return;
@@ -447,7 +448,7 @@ namespace SeeDocs_App::Ui
         }, ProjectRefresh::RescanSources);
     }
 
-    void Workspace::setEdits(OpenProject& open, const HintEdits edits)
+    void Workspace::setHintEdits(OpenProject& open, const HintEdits edits)
     {
         if (open.project.edits == edits)
             return;
@@ -552,7 +553,7 @@ namespace SeeDocs_App::Ui
     }
 
     // The browser lets go of the project before it is dropped, and lists it among the recent after.
-    void Workspace::close(OpenProject& open)
+    void Workspace::closeProject(OpenProject& open)
     {
         m_browser.removeProject(open);
         std::erase_if(m_projects, [&open](const std::unique_ptr<OpenProject>& project) {
@@ -638,7 +639,7 @@ namespace SeeDocs_App::Ui
             open.project = std::move(*read);
         else
             open.project = std::move(changed);
-        rescan(open);
+        rescanProject(open);
     }
 
     // **Only the files changed since the last scan are read**, by the cache the last write left.

@@ -250,16 +250,16 @@ namespace PascalScripts_App
 
     Language::Language(const std::filesystem::path& configFolder)
         :
-        m_file{ findFile(configFolder) },
-        m_extension{ k_scriptKind.extension },
-        m_kind{ k_scriptKind }
+        m_configPath{ findConfigFile(configFolder) },
+        m_scriptExtension{ k_scriptKind.extension },
+        m_documentKind{ k_scriptKind }
     {
-        if (!m_file.empty())
-            read();
+        if (!m_configPath.empty())
+            loadConfig();
     }
 
     // The config folder's copy stands over the one shipped beside the executable, whole.
-    std::filesystem::path Language::findFile(const std::filesystem::path& configFolder)
+    std::filesystem::path Language::findConfigFile(const std::filesystem::path& configFolder)
     {
         std::error_code error;
         if (!configFolder.empty())
@@ -278,7 +278,7 @@ namespace PascalScripts_App
         return {};
     }
 
-    void Language::read()
+    void Language::loadConfig()
     {
         using namespace Dom::Dt;
         const Section layout = {
@@ -337,7 +337,7 @@ namespace PascalScripts_App
             }
         };
         Dom::Document<Dom::FileFormat::ClaFi> document{
-            m_file,
+            m_configPath,
             Dom::AutoSave::No,
             layout,
             Dom::WriteDefaults::No
@@ -349,14 +349,14 @@ namespace PascalScripts_App
         const std::wstring extension = stringOf(document, Keys::Extension);
         if (!extension.empty())
         {
-            m_extension = extension;
-            m_kind.extension = m_extension;
+            m_scriptExtension = extension;
+            m_documentKind.extension = m_scriptExtension;
         }
         m_windowTitle = stringOf(document, Keys::WindowTitle);
         m_information = stringOf(document, Keys::Information);
         for (const Dom::Section& item : (document / Keys::Storages).as<Sections>())
         {
-            readStorage(item, m_storages);
+            readStorage(item, m_defaultStorages);
         }
 
         // A template with no name could not be listed, so it is left out.
@@ -372,7 +372,7 @@ namespace PascalScripts_App
             });
         }
         readEntries(document / Keys::Completion, true, Syntax::CompletionKind::Variable,
-            m_completion);
+            m_completionEntries);
         m_titleBlock.prefix = stringOf(document, Keys::TitlePrefix);
         readTitleKeys(document / Keys::TitleKeys, m_titleBlock.keys);
     }

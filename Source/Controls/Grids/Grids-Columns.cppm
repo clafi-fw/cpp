@@ -158,24 +158,24 @@ namespace ClaFi::Controls::Grids
         // IFittableList
         void traverseFittables(const FittableFunc) override;
     private:
-        // addNeededWidth is called for every row at calcualating.
-        // the w param is the single cell width
-        void addNeededWidth(const float w);
-        float subColumnsNeededWidth() const;
+        // Keep the largest width measured for a cell or the combined subcolumns.
+        void includeMeasuredWidth(const float w);
+        // Sum the measured widths of the immediate subcolumns.
+        float sumRequiredSubColumnWidths() const;
         // Fill columns divide their parent's slack in these proportions. A column that
         // names no ratio counts as one. Meaningless for the other width modes.
         [[nodiscard]] float fillRatio() const { return m_designWidth > 0.0f ? m_designWidth : 1.0f; }
         //
-        void clearCalculatedWidth();
-        void preCalcRows(const FormContext& formContext, GridBase&);
-        void finishCalcStage1();
-        void stretchStretched(const float boundsW);
-        void calcLeft(float left);
-        // Gives what the column's own cells need past its sub-columns to its last Fill one.
-        void handDownOwnWidth();
+        void resetColumnLayout();
+        void measureRequiredWidths(const FormContext& formContext, GridBase&);
+        void collectSubColumnWidths();
+        void distributeFillWidth(const float boundsW);
+        void assignLeftOffsets(float left);
+        // Give any extra width required by this column to its last Fill subcolumn.
+        void passExcessWidthToLastFillColumn();
         void widenBy(float value);   // passed on down the same way
         // A parent spans the columns under it once a fit has narrowed them.
-        void spanSubColumns();
+        void updateWidthFromSubColumns();
         [[nodiscard]] Column* lastFillSubColumn() const;
     private:
         // initialize
@@ -191,13 +191,13 @@ namespace ClaFi::Controls::Grids
         TextFormat m_headerTextFormat{};
         //
         float m_designWidth;
-        // all bellow is calculated
+        // Values computed during layout.
         float m_neededWidth{};
         float m_calculatedWidth{};
         float m_finalWidth{};
-        std::size_t m_stretchedCnt{};
-        float m_stretchedWidth{};
-        float m_subColumnsWidth{};
+        std::size_t m_remainingFillCount{};
+        float m_measuredFillWidth{};
+        float m_measuredSubColumnsWidth{};
         float m_left{};
     };
 
@@ -321,7 +321,7 @@ namespace ClaFi::Controls::Grids
         Column* result = new Column{ m_descriptor, this, std::forward<Args>(args)... };
         push_back(result);
         if (m_parent)
-            m_parent->clearCalculatedWidth();
+            m_parent->resetColumnLayout();
         // The column set changed, so the cached layout is stale.
         invalidateLayout();
         return *result;

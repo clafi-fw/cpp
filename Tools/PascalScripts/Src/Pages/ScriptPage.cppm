@@ -84,7 +84,7 @@ namespace PascalScripts_App
         // The folder the browser hands every page is the application's own, which is what
         // knows the language; the cast states that.
         const ScriptsFolder& scripts = static_cast<const ScriptsFolder&>(folder());
-        m_scriptEditor.setCompletion(&scripts.language().completion());
+        m_scriptEditor.setCompletion(&scripts.language().completionEntries());
         m_scriptEditor.setTitleBlock(&scripts.language().titleBlock());
         // The box keeps the script's history, and the page's Undo and Redo walk it.
         setEditHistory(m_scriptEditor);

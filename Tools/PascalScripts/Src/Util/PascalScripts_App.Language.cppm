@@ -28,30 +28,36 @@ namespace PascalScripts_App
         Language(const Language&) = delete;
         Language& operator=(const Language&) = delete;
     public:
-        [[nodiscard]] const Documents::DocumentKind& kind() const { return m_kind; }
+        [[nodiscard]] const Documents::DocumentKind& documentKind() const { return m_documentKind; }
         [[nodiscard]] std::wstring_view windowTitle() const { return m_windowTitle; }
         // How the file came about, for the Information page. Empty where the file states none.
         [[nodiscard]] const std::wstring& information() const { return m_information; }
         [[nodiscard]] const ScriptTemplates& templates() const { return m_templates; }
-        [[nodiscard]] std::span<const Documents::StorageDefault> defaultStorages() const { return m_storages; }
+        [[nodiscard]] std::span<const Documents::StorageDefault> defaultStorages() const
+        {
+            return m_defaultStorages;
+        }
         // The names the host offers, for a CodeBox to complete. Empty without a file.
-        [[nodiscard]] const Syntax::CompletionEntries& completion() const { return m_completion; }
+        [[nodiscard]] const Syntax::CompletionEntries& completionEntries() const
+        {
+            return m_completionEntries;
+        }
         // The comment lines a script opens with, for a CodeBox to complete. Empty without a file.
         [[nodiscard]] const Syntax::TitleBlock& titleBlock() const { return m_titleBlock; }
     private:
-        [[nodiscard]] static std::filesystem::path findFile(
+        [[nodiscard]] static std::filesystem::path findConfigFile(
             const std::filesystem::path& configFolder);
-        void read();
+        void loadConfig();
     private:
         static constexpr std::wstring_view k_fileName{ L"Language.cfg" };
-        std::filesystem::path m_file;   // the config folder's, else the executable's, else empty
-        std::wstring m_extension;   // what the kind's extension views, so it stands ahead of it
-        Documents::DocumentKind m_kind;
+        std::filesystem::path m_configPath;   // empty when no Language.cfg was found
+        std::wstring m_scriptExtension;   // owns the text viewed by m_documentKind.extension
+        Documents::DocumentKind m_documentKind;
         std::wstring m_windowTitle{};
         std::wstring m_information{};
-        std::vector<Documents::StorageDefault> m_storages{};
+        std::vector<Documents::StorageDefault> m_defaultStorages{};
         ScriptTemplates m_templates{};
-        Syntax::CompletionEntries m_completion{};
+        Syntax::CompletionEntries m_completionEntries{};
         Syntax::TitleBlock m_titleBlock{};
     };
 }

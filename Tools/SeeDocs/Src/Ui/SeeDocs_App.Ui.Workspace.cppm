@@ -46,16 +46,16 @@ namespace SeeDocs_App::Ui
         bool openFolder(const std::filesystem::path& stated,
             ProjectOpenAction openAction = ProjectOpenAction::HomeInNewTab);
         // Asks for a project's folder in the desktop's own dialog and opens it.
-        void browse();
+        void browseForProject();
         // Asks for a new project's name and where to store it in a window of its own, makes it,
         // and opens it on its options page. A source given is the first folder it reads. Asked
         // again with none while that window stands, it brings the window forward as it was left.
-        void createNew(const std::filesystem::path& source = {}, InputStamp = {});
-        [[nodiscard]] static ScanStamp scanned(const OpenProject&);   // when it was last scanned
+        void showNewProjectDialog(const std::filesystem::path& source = {}, InputStamp = {});
+        [[nodiscard]] static ScanStamp lastScanTime(const OpenProject&);
         // An empty name uses the folder name. False if saving or reading the project failed.
-        [[nodiscard]] bool rename(OpenProject&, std::wstring_view name, Control& askedBy);
+        [[nodiscard]] bool renameProject(OpenProject&, std::wstring_view name, Control& askedBy);
         // Reads the project's styles and sources again and shows what was read, the tabs standing.
-        void rescan(OpenProject&);
+        void rescanProject(OpenProject&);
         // Reads the folder written as one more source and scans again; the reason where refused.
         [[nodiscard]] std::wstring addSource(OpenProject&, std::wstring_view written);
         // Writes a source in place of another and scans again; the reason where it was refused.
@@ -64,15 +64,15 @@ namespace SeeDocs_App::Ui
         // Stops reading the folder of sources, and scans the project again.
         void removeSource(OpenProject&, std::wstring_view source);
         // Whether the folders under the source are read too; scans the project again.
-        void setSubfolders(OpenProject&, std::wstring_view source, bool);
+        void setIncludeSubfolders(OpenProject&, std::wstring_view source, bool);
         // Reads the sources in this order, one not named after those that are; scans again.
         void orderSources(OpenProject&, std::span<const std::wstring_view> sources);
         // How the sources are read and how their comments give the hints - each scans the
         // project again so read.
-        void setMode(OpenProject&, ScanMode);
-        void setHints(OpenProject&, HintRules);
+        void setScanMode(OpenProject&, ScanMode);
+        void setHintRules(OpenProject&, HintRules);
         // Whether a hint edited on a page is written into its source; the pages are built again.
-        void setEdits(OpenProject&, HintEdits);
+        void setHintEdits(OpenProject&, HintEdits);
         // What the project's sidebar is to be, a renamed item's article moving with it; the trees
         // and the pages it is read into are built again.
         void setSidebar(OpenProject&, SidebarItems, const std::optional<IndexPath>& renamedItem);
@@ -110,7 +110,7 @@ namespace SeeDocs_App::Ui
         // The open project kept in the folder.
         [[nodiscard]] OpenProject* findOpenProjectByFolder(
             const std::filesystem::path& folder) const;
-        void close(OpenProject&);
+        void closeProject(OpenProject&);
         // Wait for the click handler to return before opening a project or asking for a folder.
         void scheduleProjectOpen(const std::filesystem::path& folder, ProjectOpenAction openAction);
         // Keeps the projects in this order, which the browser shows and the next start reads.

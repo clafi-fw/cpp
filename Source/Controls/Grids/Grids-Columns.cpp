@@ -68,12 +68,12 @@ namespace ClaFi::Controls::Grids
             func(*this);
     }
 
-    void Column::addNeededWidth(const float w)
+    void Column::includeMeasuredWidth(const float w)
     {
         m_neededWidth = std::max(m_neededWidth, w);
     }
 
-    float Column::subColumnsNeededWidth() const
+    float Column::sumRequiredSubColumnWidths() const
     {
         float result = 0.0f;
         if (m_subColumns)
@@ -82,31 +82,28 @@ namespace ClaFi::Controls::Grids
         return result;
     }
 
-    void Column::clearCalculatedWidth()
+    void Column::resetColumnLayout()
     {
         m_left = 0;
-        m_stretchedWidth = 0;
-        m_stretchedCnt = 0;
+        m_measuredFillWidth = 0;
+        m_remainingFillCount = 0;
         m_neededWidth = 0;
         m_calculatedWidth = 0;
         m_finalWidth = 0;
-        // **Note**: do **not** invalidate the descriptor's cached layout here. This runs on the
-        // hot path (preCalcRows calls it per column, per pass) and would wipe the value
-        // calculateGrid() has just stored, disabling the cache entirely.
-        // Invalidation belongs at the mutation site: ColumnCollection::invalidateLayout().
+        // The descriptor caches the available width before measuring each column.
+        // Resetting that cache here would force every layout pass to measure again.
     }
 
-    void Column::preCalcRows(const FormContext& formContext, GridBase& grid)
+    void Column::measureRequiredWidths(const FormContext& formContext, GridBase& grid)
     {
-        clearCalculatedWidth();
+        resetColumnLayout();
 
         if (m_subColumns)
             for (Column* column : *m_subColumns)
-                column->preCalcRows(formContext, grid);
+                column->measureRequiredWidths(formContext, grid);
 
-        // The mode decides, not whether a designWidth happens to be set. FitContent
-        // ignores designWidth outright, and for Fill it is a stretch ratio spent in
-        // stretchStretched() - never a width, so it must not be scaled as one.
+        // Only fixed widths scale with the form. Fill columns use the design width
+        // as a ratio, and FitContent columns use the measured cell widths.
         if (m_calcMode == ColumnWidthMode::Fixed)
             m_neededWidth = formContext.scale(m_designWidth);
         else
@@ -115,44 +112,42 @@ namespace ClaFi::Controls::Grids
 
         if (m_calcMode != ColumnWidthMode::Fixed)
         {
-            handDownOwnWidth();
-            addNeededWidth(subColumnsNeededWidth());
+            passExcessWidthToLastFillColumn();
+            includeMeasuredWidth(sumRequiredSubColumnWidths());
         }
         m_calculatedWidth = m_neededWidth;
     }
 
-    void Column::finishCalcStage1()
+    void Column::collectSubColumnWidths()
     {
-
         float subColumnsWidth = 0;
-        // 1. writing fixed and calculated, accumulating stretched
         if (m_subColumns)
             for (Column* column : *m_subColumns)
             {
-                column->finishCalcStage1();
+                column->collectSubColumnWidths();
                 if (column->m_calcMode == ColumnWidthMode::Fill)
                 {
-                    ++m_stretchedCnt;
-                    m_stretchedWidth += column->m_finalWidth;
+                    ++m_remainingFillCount;
+                    m_measuredFillWidth += column->m_finalWidth;
                 }
                 subColumnsWidth += column->m_finalWidth;
             }
-        m_subColumnsWidth = subColumnsWidth;              // new member
+        m_measuredSubColumnsWidth = subColumnsWidth;
         m_finalWidth = std::max(m_calculatedWidth, subColumnsWidth);
     }
 
-    void Column::stretchStretched(const float boundsW)
+    void Column::distributeFillWidth(const float boundsW)
     {
         m_calculatedWidth = boundsW;
         if (!m_subColumns)
             return;
 
-        // What the children divide: my width less the non-stretching children.
-        // Picks up both parent-supplied slack and the internal hole left when my
-        // own content is wider than my subcolumns.
-        float remainWidth = std::max(boundsW, m_finalWidth) - m_subColumnsWidth + m_stretchedWidth;
+        // Subtract the widths of fixed and FitContent subcolumns before dividing the
+        // remaining width among Fill subcolumns.
+        float remainWidth = std::max(boundsW, m_finalWidth)
+            - m_measuredSubColumnsWidth + m_measuredFillWidth;
 
-        if (m_stretchedWidth && m_stretchedWidth < remainWidth)
+        if (m_measuredFillWidth && m_measuredFillWidth < remainWidth)
         {
             // Fill children divide the slack in their declared ratios, not in proportion
             // to what they measured. With a single Fill child the ratio cannot matter -
@@ -166,13 +161,13 @@ namespace ClaFi::Controls::Grids
             for (Column* column : *m_subColumns)
                 if (column->m_calcMode == ColumnWidthMode::Fill)
                 {
-                    --m_stretchedCnt;
+                    --m_remainingFillCount;
                     // The last one absorbs the division remainder.
-                    const float newColWidth = m_stretchedCnt
+                    const float newColWidth = m_remainingFillCount
                         ? slack * column->fillRatio() / totalRatio
                         : remainWidth;
                     m_finalWidth += newColWidth - column->m_calculatedWidth;
-                    column->stretchStretched(newColWidth);
+                    column->distributeFillWidth(newColWidth);
                     remainWidth -= newColWidth;
                 }
         }
@@ -181,16 +176,16 @@ namespace ClaFi::Controls::Grids
         // which is where a nested Fill under a FitContent parent gets reached.
         for (Column* column : *m_subColumns)
             if (column->m_calcMode != ColumnWidthMode::Fill)
-                column->stretchStretched(column->m_finalWidth);
+                column->distributeFillWidth(column->m_finalWidth);
     }
 
-    void Column::calcLeft(float left)
+    void Column::assignLeftOffsets(float left)
     {
         m_left = left;
         if (m_subColumns)
             for (Column* column : *m_subColumns)
             {
-                column->calcLeft(left);
+                column->assignLeftOffsets(left);
                 left += column->m_calculatedWidth;
             }
     }
@@ -199,9 +194,9 @@ namespace ClaFi::Controls::Grids
     // take off. Kept by the parent, a tooltip wider than the columns under it would hold the whole
     // grid at that width while the fit narrowed the leaves for it. A parent with no Fill sub-column
     // keeps it, as the slack a stretch hands it.
-    void Column::handDownOwnWidth()
+    void Column::passExcessWidthToLastFillColumn()
     {
-        const float excess = m_neededWidth - subColumnsNeededWidth();
+        const float excess = m_neededWidth - sumRequiredSubColumnWidths();
         if (excess <= 0.0f)
             return;
         if (Column* fill = lastFillSubColumn())
@@ -218,14 +213,14 @@ namespace ClaFi::Controls::Grids
 
     // The leaves are what a fit narrows, and each parent above them, the root aside, is as wide as
     // the columns under it come to.
-    void Column::spanSubColumns()
+    void Column::updateWidthFromSubColumns()
     {
         if (!hasSubColumns())
             return;
         float width = 0.0f;
         for (Column* column : *m_subColumns)
         {
-            column->spanSubColumns();
+            column->updateWidthFromSubColumns();
             width += column->m_calculatedWidth;
         }
         if (m_parent)

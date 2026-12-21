@@ -41,7 +41,7 @@ namespace PascalScripts_App
 
     ScriptsFolder::ScriptsFolder(const std::filesystem::path& directory, const Language& language)
         :
-        DocumentsFolder{ directory, language.kind() },
+        DocumentsFolder{ directory, language.documentKind() },
         m_language{ language }
     {
         using TextNode = Dom::Value<std::wstring>;

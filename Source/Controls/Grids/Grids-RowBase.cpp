@@ -967,7 +967,7 @@ namespace ClaFi::Controls::Grids
             return;
         ScaledCellMetrics& cellMetrics = m_descriptor.scaledCellMetrics();
         float w = calculateCell(formContext, cellMetrics, column, k_maxFloat).x;
-        column.addNeededWidth(w);
+        column.includeMeasuredWidth(w);
     }
 
     const Column* RowBase::laneColumnAt(const PointInForm position) const
