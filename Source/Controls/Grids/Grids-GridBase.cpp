@@ -180,7 +180,8 @@ namespace ClaFi::Controls::Grids
         if (!Input::mouse().active())
             return false;
         const CellPress& press = m_descriptor.lastPress();
-        if (press.kind != CellPressKind::Act || !press.column || press.row != &event.clickedControl)
+        if (press.kind != CellPressKind::ActivateCell || !press.column
+            || press.row != &event.clickedControl)
             return false;
         const RowBase& row = static_cast<const RowBase&>(event.clickedControl);
         return row.laneColumnAt(event.clickPos()) == press.column;

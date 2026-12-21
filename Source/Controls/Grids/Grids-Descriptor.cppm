@@ -89,12 +89,12 @@ namespace ClaFi::Controls::Grids
         const Column* m_column{};
     };
 
-    // What the last mouse press was to the cell it landed on.
+    // How the grid handles a press based on the selection before the press.
     enum class CellPressKind
     {
-        Pick,     // it moved the selection onto the cell
-        Select,   // it held a selection modifier, and changes the grid's selection alone
-        Act       // it landed on the cell the user was already on
+        SelectCell,         // move the selection to this cell
+        ModifyRowSelection, // extend or toggle the row selection with Shift or Ctrl
+        ActivateCell        // allow the selected cell to handle the press
     };
 
     // The last mouse press and the cell it landed on, taken before it moved the selection.
@@ -102,7 +102,7 @@ namespace ClaFi::Controls::Grids
     {
         const Control* row{};
         const Column* column{};
-        CellPressKind kind{ CellPressKind::Act };
+        CellPressKind kind{ CellPressKind::ActivateCell };
     };
 
     export class GridDescriptor

@@ -31,7 +31,7 @@ namespace Themes_App
         template<typename... Args>
         explicit HomePage(const CreateParams&, Args&&...);
     protected:
-        const AppTheme* selectedTheme() override;
+        const AppTheme* themeForPreview() override;
         void documentsRebuilt() override;
     private:
         using Base = WithPreview;
@@ -47,7 +47,7 @@ namespace Themes_App
         Base{ params, std::forward<Args>(args)... }
     {
         // Wait for the current tile to settle before applying its theme.
-        list().onItemPreview(this, &HomePage::invalidatePreview);
+        list().onItemPreview(this, &HomePage::refreshThemePreview);
         // A show enters the page at the list, and the list starts on its first tile.
         setCurrentItem(list());
         const Documents::DocumentTiles tiles = list().tiles();

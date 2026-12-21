@@ -13,13 +13,13 @@ namespace ClaFi::PathArt::Controls
 
     export struct SceneOptionBindings
     {
-        const std::size_t& theme;
+        const std::size_t& selectedThemeIndex;
         const SceneWeather& weather;
         std::function<void(std::size_t, SceneOptionEdit)> setTheme;
         std::function<void(const SceneWeather&, SceneOptionEdit)> setWeather;
         std::function<void(std::size_t, SceneOptionEdit)> setLook;
-        std::function<void(std::size_t, std::size_t)> choose;
-        std::function<void(std::size_t)> toggle;
+        std::function<void(std::size_t, std::size_t)> chooseOption;
+        std::function<void(std::size_t)> toggleSwitch;
         std::function<void()> viewChanged;
         std::function<SceneTime()> time;
     };
@@ -30,7 +30,8 @@ namespace ClaFi::PathArt::Controls
     public:
         SceneOptions(const CreateParams& params, Scene& scene, SceneOptionBindings bindings);
         [[nodiscard]] static bool available(const Scene&);
-        void restorePreview();
+        // Reapply the selected values when a preview ends.
+        void restoreSelectedOptions();
     private:
         void buildLooks();
         void buildThemes();
@@ -44,6 +45,6 @@ namespace ClaFi::PathArt::Controls
         Scene& m_scene;
         SceneOptionBindings m_bindings;
         std::size_t m_selectedLookIndex{};
-        std::vector<std::function<void()>> m_restorePreviewActions{};
+        std::vector<std::function<void()>> m_restoreSelectionActions{};
     };
 }

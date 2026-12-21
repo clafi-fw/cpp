@@ -31,12 +31,11 @@ A drag from the background selects by rectangle. A drag from a rule goes to the 
 uses ItemDragMode::ReorderSiblings and reads the page's selection. CanSelectItemEvent lets
 only the style's own rows into the set.
 
-The framework side is Control::hold, which asks the scope the control stands in and nothing above
-it - a Control virtual, itemHold, so no cast is needed to reach the view through a Control parent.
-The three reads a grid made of its own set go through it: the held look in RowBase::getControlState,
-the row-must-be-held check in RowBase::recordPress, and the set that StackView::itemsToDrag returns,
-which is the scope's set cut to the stack's own children in their order. Each row asks the scope
-once per paint and once per carry; the walk is the parent chain to the scope.
+Control::multiSelectionState asks the nearest focus scope through the virtual
+Control::multiSelectionStateFor. The grid reads this state when RowBase::getControlState
+paints a row and when RowBase::recordPress decides whether to activate a cell.
+StackView::itemsToDrag collects the selected children of that stack in display order.
+Each row walks the parent chain to the scope once per paint and once per drag.
 
 Also decided: the Rules and Sizes tool bars stand in the page's scope rather than as scopes of
 their own, since a ToolBar is one by default - ToolBarBox takes a ToolsProps bundle ahead of the
@@ -49,10 +48,11 @@ would in any Multi view. Ctrl with the arrows moves the current item alone, and 
 button keeps the focus, so a mouse user keeps the set.
 
 The first run (Oj, recording): a mouse click on the selected size cell never opened its editor.
-The row-must-be-held check read the page's set, which never takes a size row, so every press on
-one was a pick. An item the set does not let in now stands under no set - StackView::itemHold
-answers NoSet for a control its CanSelectItemEvent refuses - so a press on it acts as it would in
-a view keeping none. canSelectItem and defaultCanSelectItem became const for it, and the event
+The grid required a selected row, but the page excludes size rows from its selection.
+StackView::multiSelectionStateFor now returns MultiSelectionState::NotApplicable for an
+item excluded by CanSelectItemEvent. The grid handles a press on that row as it would
+in a view without multi-selection.
+canSelectItem and defaultCanSelectItem became const for it, and the event
 names its view as const; no handler used the view. The second finding in the same recording,
 Return twice on an untouched editor stating the size, is the editor's - see the Controls working
 note.

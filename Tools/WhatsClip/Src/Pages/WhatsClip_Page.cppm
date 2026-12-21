@@ -38,17 +38,13 @@ namespace ClaFi::Tools::WhatsClip
     // to report it in different words.
     export [[nodiscard]] Text clipboardReadFailure(const std::error_code&);
 
-    // **What the text pages pick from**: the encodings a format's bytes are read in, and the
-    // languages the text is colored in. Built by the entry point, which is where an application
-    // over this viewer adds its own.
-    export struct PickLists
+    // Text decoding and syntax highlighting options supplied by the application.
+    export struct TextPageOptions
     {
         EncodingList encodings;
         LanguageList languages;
-        // Resolves the ANSI and OEM code pages from the clipboard's CF_LOCALE before a text page
-        // decodes, so a code-page reading follows the locale the text was copied in. Null where
-        // the platform has no such notion, and those readings keep the system default.
-        void (*readLocale)(Transfer::Offer&) { nullptr };
+        // Optional callback that sets the ANSI and OEM code pages before decoding.
+        void (*resolveClipboardCodePages)(Transfer::Offer&) { nullptr };
     };
 
     // Offsets between bytes. Equal boundaries represent a caret before the next byte.
@@ -177,7 +173,7 @@ namespace ClaFi::Tools::WhatsClip
     public:
         using Base = WithBody<RepresentationPage, TextPageBody>;
     public:
-        TextPageBase(const CreateParams&, const PickLists&);
+        TextPageBase(const CreateParams&, const TextPageOptions& textOptions);
     protected:
         // **The tail every text page shares.** The box takes the text, the align pass a text of a
         // new length needs is asked for, and the caret goes back to the start - which is also what
@@ -204,9 +200,7 @@ namespace ClaFi::Tools::WhatsClip
         // Detects the encoding from all bytes, then checks the first kilobyte for binary
         // characters. A format defined as a terminated string always counts as text.
         [[nodiscard]] bool isBinary(std::string_view bytes, const Transfer::Format&) const;
-        // Resolves the code page a code-page reading uses from the offer, before the page decodes.
-        // Called with the offer a read has in hand; a page keeps no offer of its own.
-        void prepareLocale(Transfer::Offer&);
+        void resolveClipboardCodePages(Transfer::Offer& offer);
     private:
         // The rest of showText, once the name is settled.
         void placeText(Text&&);
@@ -231,8 +225,7 @@ namespace ClaFi::Tools::WhatsClip
         std::wstring m_formatName{};
         EncodingPicker& m_encodingPicker;
         LanguagePicker& m_languagePicker;
-        // The platform's locale resolver, or null where there is none - see PickLists::readLocale.
-        void (*m_readLocale)(Transfer::Offer&) { nullptr };
+        void (*m_resolveClipboardCodePages)(Transfer::Offer&) { nullptr };
     };
 
     // **A representation is a line in a table**: the word on its tab, and how to make the page that
@@ -241,11 +234,11 @@ namespace ClaFi::Tools::WhatsClip
     //
     // The maker is a plain function pointer because nothing about a representation is
     // per-instance: the table is written once and read for every format the clipboard offers.
-    // The lists are handed through for the pages that pick, and the rest ignore them.
+    // Only text pages use the decoding and highlighting options.
     export struct Representation
     {
         std::wstring_view name;
-        RepresentationPage& (*createPage)(PageControl&, const PickLists&);
+        RepresentationPage& (*createPage)(PageControl&, const TextPageOptions& textOptions);
     };
 
     export using RepresentationList = std::vector<Representation>;

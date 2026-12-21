@@ -35,12 +35,12 @@ int main()
     };
 
     // Text pages use these lists for decoding and syntax highlighting.
-    Tools::WhatsClip::PickLists picks = {
+    Tools::WhatsClip::TextPageOptions textOptions = {
         Tools::WhatsClip::defaultEncodings(),
         Tools::WhatsClip::defaultLanguages()
     };
 
     const std::unique_ptr<Form<Tools::WhatsClip::MainForm>> form =
-        app.createMainForm<Tools::WhatsClip::MainForm>(std::move(picks));
+        app.createMainForm<Tools::WhatsClip::MainForm>(std::move(textOptions));
     return form->execute();
 }

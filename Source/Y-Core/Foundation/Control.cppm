@@ -890,8 +890,8 @@ namespace ClaFi
         bool trySetFocus(ScrollIntoView = ScrollIntoView::No);
         // Makes this control the current item of the container above it. The focus stays put.
         void makeCurrentItem(ScrollIntoView = ScrollIntoView::Yes);
-        // How the focus scope this control stands in holds it as an item. See Control-Foundation
-        [[nodiscard]] ItemHold hold() const;
+        // The nearest focus scope reports membership in its multi-selection. See Control-Foundation
+        [[nodiscard]] MultiSelectionState multiSelectionState() const;
         //
         // Runs the click a key asked for, which names that key rather than whatever the pointer
         // last pressed on this form.
@@ -1335,11 +1335,8 @@ namespace ClaFi
         [[nodiscard]] virtual Control* currentItem() const { return nullptr; }
         // makeCurrentItem's question: a container keeping a current item takes it and answers yes.
         [[nodiscard]] virtual bool takeCurrentItem(Control&, ScrollIntoView) { return false; }
-        // hold's question: a container keeping a set of held items answers for the items it holds.
-        [[nodiscard]] virtual ItemHold itemHold(const Control& /*item*/) const
-        {
-            return ItemHold::NoSet;
-        }
+        // Reports the item's state in this scope's multi-selection. See Control-Foundation
+        [[nodiscard]] virtual MultiSelectionState multiSelectionStateFor(const Control& item) const;
         // A container above moved its current item out of here, to currentItem (null where none).
         virtual void nestedCurrentItemChange(Control* /*currentItem*/) {}
         // Tells what the item left, from previousItem up to the first control holding currentItem.

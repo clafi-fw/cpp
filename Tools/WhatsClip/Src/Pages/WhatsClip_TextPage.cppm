@@ -17,7 +17,7 @@ namespace ClaFi::Tools::WhatsClip
     export class TextPage : public TextPageBase
     {
     public:
-        TextPage(const CreateParams&, const PickLists&);
+        TextPage(const CreateParams&, const TextPageOptions& textOptions);
     public:
         [[nodiscard]] std::optional<ByteSelection> byteSelection() const override;
         void setByteSelection(const ByteSelection&) override;

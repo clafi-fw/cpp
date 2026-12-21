@@ -192,17 +192,18 @@ namespace ClaFi::Tools::WhatsClip
         }
 
         template<typename PageClass>
-        [[nodiscard]] RepresentationPage& makeTextPage(PageControl& pages, const PickLists& picks)
+        [[nodiscard]] RepresentationPage& makeTextPage(PageControl& pages,
+            const TextPageOptions& textOptions)
         {
-            return pages.add<PageClass>(picks);
+            return pages.add<PageClass>(textOptions);
         }
 
-        [[nodiscard]] RepresentationPage& makeBytesPage(PageControl& pages, const PickLists&)
+        [[nodiscard]] RepresentationPage& makeBytesPage(PageControl& pages, const TextPageOptions&)
         {
             return pages.add<BytesPage>();
         }
 
-        [[nodiscard]] RepresentationPage& makeHandlePage(PageControl& pages, const PickLists&)
+        [[nodiscard]] RepresentationPage& makeHandlePage(PageControl& pages, const TextPageOptions&)
         {
             return pages.add<HandlePage>();
         }
@@ -305,7 +306,7 @@ namespace ClaFi::Tools::WhatsClip
     class MainForm::ClipboardViewer
     {
     public:
-        ClipboardViewer(TabbedBox& clipboardTabs, PickLists picks);
+        ClipboardViewer(TabbedBox& clipboardTabs, TextPageOptions textOptions);
 
         // Brings the strip in line with the clipboard, and reads whichever page is open.
         void refresh();
@@ -346,7 +347,7 @@ namespace ClaFi::Tools::WhatsClip
         void loadSelectedPage();
     private:
         TabbedBox& m_clipboardTabs;
-        const PickLists m_picks;
+        const TextPageOptions m_textOptions;
         Dom::DomNodeBase& m_colorFormatSetting;
         ColorEditor& m_colorEditor;
         ClipboardTab& m_colorPreviewTab;
@@ -366,10 +367,11 @@ namespace ClaFi::Tools::WhatsClip
         std::optional<std::uint64_t> m_clipboardGeneration{};
     };
 
-    MainForm::ClipboardViewer::ClipboardViewer(TabbedBox& clipboardTabs, PickLists picks)
+    MainForm::ClipboardViewer::ClipboardViewer(TabbedBox& clipboardTabs,
+        TextPageOptions textOptions)
         :
         m_clipboardTabs{ clipboardTabs },
-        m_picks{ std::move(picks) },
+        m_textOptions{ std::move(textOptions) },
         m_colorFormatSetting{ clipboardTabs.appContext().config() / k_colorTextFormatKey },
         m_colorEditor{ m_clipboardTabs.pageControl().add<ColorEditor>(L"",
             m_colorFormatSetting.get<ColorTextFormat>()) },
@@ -404,7 +406,7 @@ namespace ClaFi::Tools::WhatsClip
             }
         });
         addPreviewTab(picture, Transfer::StandardFormat::Picture, L"Picture preview");
-        addPreviewTab(m_clipboardTabs.pageControl().add<TextPreviewPage>(m_picks),
+        addPreviewTab(m_clipboardTabs.pageControl().add<TextPreviewPage>(m_textOptions),
             Transfer::StandardFormat::Text, L"Text preview");
 
         // **A strip takes a control that is not a tab**: its paint order draws those before the
@@ -526,7 +528,7 @@ namespace ClaFi::Tools::WhatsClip
         FormatView& view = m_clipboardTabs.pageControl().add<FormatView>();
         // **Before the representations**, which is what opens one of them.
         view.bindPreferredRepresentation(m_preferredRepresentation);
-        view.setRepresentations(representationsOf(format), m_picks);
+        view.setRepresentations(representationsOf(format), m_textOptions);
         ClipboardTab& tab = addClipboardTab(view, displayName(format));
         // The reader copies this name alone; the caption may also carry the synthesized note.
         tab.setFormatName(displayName(format));
@@ -750,7 +752,7 @@ namespace ClaFi::Tools::WhatsClip
         }
     }
 
-    MainForm::MainForm(const CreateParams& params, PickLists picks)
+    MainForm::MainForm(const CreateParams& params, TextPageOptions textOptions)
         :
         WithBody{
             params,
@@ -780,7 +782,7 @@ namespace ClaFi::Tools::WhatsClip
         body().pageControl().setStyle(Elements::Page);
         setCurrentItem(body().pageControl());
 
-        m_clipboardViewer = std::make_unique<ClipboardViewer>(body(), std::move(picks));
+        m_clipboardViewer = std::make_unique<ClipboardViewer>(body(), std::move(textOptions));
         m_clipboardChanged = formContext().clipboard().events()
             .connect<Transfer::ClipboardChangeEvent>(
                 m_clipboardViewer.get(), &ClipboardViewer::refresh);

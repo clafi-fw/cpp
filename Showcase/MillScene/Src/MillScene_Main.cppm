@@ -1098,7 +1098,7 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
     PathArt::Scene& scene = sceneAt(sceneIndex);
     options.setPadding(8.0f);
     SceneOptions& panel = options.addControl<SceneOptions>(scene, SceneOptionBindings{
-        .theme = m_selectedThemeIndex, .weather = m_weather,
+        .selectedThemeIndex = m_selectedThemeIndex, .weather = m_weather,
         .setTheme = [this](std::size_t index, SceneOptionEdit edit) {
             if (edit == SceneOptionEdit::Pick)
                 pickSceneTheme(index);
@@ -1117,12 +1117,17 @@ void MillSceneForm::buildSceneOptions(Menu& options, const std::size_t sceneInde
             else
                 previewLook(index);
         },
-        .choose = [this, sceneIndex](std::size_t choice, std::size_t option) { pickOption(sceneIndex, choice, option); },
-        .toggle = [this, &scene](std::size_t index) { toggleSceneSwitch(scene, index); },
+        .chooseOption = [this, sceneIndex](const std::size_t choiceIndex,
+            const std::size_t optionIndex) {
+            pickOption(sceneIndex, choiceIndex, optionIndex);
+        },
+        .toggleSwitch = [this, &scene](const std::size_t switchIndex) {
+            toggleSceneSwitch(scene, switchIndex);
+        },
         .viewChanged = [this] { applySceneColors(); m_scenePanel.invalidate(); },
         .time = [this] { return m_sceneTime; }
     });
-    options.onClose(&panel, &SceneOptions::restorePreview);
+    options.onClose(&panel, &SceneOptions::restoreSelectedOptions);
 }
 
 // **A fullscreen window shows no bar to leave it by**, so the menu holds the full-screen toggle

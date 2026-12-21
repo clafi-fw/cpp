@@ -277,11 +277,11 @@ namespace ClaFi::Tools::WhatsClip
         return shown;
     }
 
-    TextPageBase::TextPageBase(const CreateParams& params, const PickLists& picks)
+    TextPageBase::TextPageBase(const CreateParams& params, const TextPageOptions& textOptions)
     :
         Base{ params, HostProps{ ScrollBars::Both }, BodyProps{ ReadOnly::Yes, Padding{ 12.0f } } },
         m_encodingPicker{ createCornerBar<EncodingPicker>(
-            picks.encodings,
+            textOptions.encodings,
             k_readoutFontSize,
             FixedWidth{ k_pickWidth },
             Padding{ k_pickPaddingX, k_pickPaddingY },
@@ -291,7 +291,7 @@ namespace ClaFi::Tools::WhatsClip
                 &TextPageBase::encodingSelectionChanged)
         ) },
         m_languagePicker{ createCornerBar<LanguagePicker>(
-            picks.languages,
+            textOptions.languages,
             k_readoutFontSize,
             FixedWidth{ k_pickWidth },
             Padding{ k_pickPaddingX, k_pickPaddingY },
@@ -300,7 +300,7 @@ namespace ClaFi::Tools::WhatsClip
             makeOnEvent<ComboBox::SelectionChangeEvent>(this,
                 &TextPageBase::languageSelectionChanged)
         ) },
-        m_readLocale{ picks.readLocale }
+        m_resolveClipboardCodePages{ textOptions.resolveClipboardCodePages }
     {
         CheckBox& wordWrapCheckBox = createStripBar<CheckBox>(
             L"Wrap",
@@ -387,10 +387,10 @@ namespace ClaFi::Tools::WhatsClip
         return std::ranges::any_of(text, isBinaryCharacter);
     }
 
-    void TextPageBase::prepareLocale(Transfer::Offer& offer)
+    void TextPageBase::resolveClipboardCodePages(Transfer::Offer& offer)
     {
-        if (m_readLocale)
-            m_readLocale(offer);
+        if (m_resolveClipboardCodePages)
+            m_resolveClipboardCodePages(offer);
     }
 
     void TextPageBase::placeText(Text&& value)

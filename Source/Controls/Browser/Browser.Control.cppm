@@ -49,11 +49,11 @@ namespace ClaFi::Browser
     export template<typename T>
         concept IsBrowserPage = std::derived_from<T, BrowserPage>;
 
-    // How a move keeps the url it leaves. See Browser
-    export enum class HistoryEntry
+    // How navigation updates the tab's history. See Browser
+    export enum class HistoryAction
     {
-        Push,       // the url left goes on the back stack, and the forward stack is dropped
-        Replace     // the url left is forgotten, and the forward stack stays
+        Push,   // add the previous visit to the back history and clear the forward history
+        Replace // replace the current visit and keep the forward history
     };
 
     // Whether a tab opened is selected, or left behind the one shown.
@@ -63,12 +63,12 @@ namespace ClaFi::Browser
         Yes
     };
 
-    // CurrentLater posts navigation so the current input handler can finish first.
+    // Where and when the browser opens a URL. See Browser
     export enum class OpenTarget
     {
-        Current,
-        CurrentLater,
-        Background
+        Current,            // navigate in the current tab now
+        CurrentTabDeferred, // navigate in the current tab after the input handler returns
+        Background          // open a new tab and leave the current tab selected
     };
 
     export struct ViewportPosition
@@ -142,13 +142,11 @@ namespace ClaFi::Browser
         void drawIcon(DrawIconEvent&) override;
         void secondaryClicked(NestedClickEvent&) override;
     private:
-        // Keeps the visit this tab has just moved from, the way the move asked.
-        void recordLeft(const Visit& left, HistoryEntry);
+        void updateHistoryAfterNavigation(const Visit& previousVisit, HistoryAction historyAction);
         // Moves the stacks past a travel of this many steps from the visit this tab has just left.
         void recordTravel(const Visit& left, std::ptrdiff_t offset);
-        // Drops the nearest entry of either stack naming the url on screen - a step that would go
-        // nowhere. Answers whether one went.
-        bool dropStepsToHere();
+        // Returns true if the nearest back or forward visit matched the current URL.
+        bool removeAdjacentVisitsToCurrentUrl();
         void trimHistory(); // drops the oldest entries past k_historyDepth
         // Points every entry at or under a renamed page to its new path. Answers whether one moved.
         bool renameInHistory(std::wstring_view oldPath, std::wstring_view newPath);
@@ -279,11 +277,11 @@ namespace ClaFi::Browser
         BrowserTab* restoreTab(std::wstring_view id, const Visit&);
         void goUp();
         void goTo(std::wstring_view path, std::wstring_view subPath);
-        void goTo(const Url&, HistoryEntry = HistoryEntry::Push);
+        void goTo(const Url& url, HistoryAction historyAction = HistoryAction::Push);
         void goTo(PageData&);
         void goTo(PageData&, Control& initiator);
-        void goTo(PageData&, std::wstring_view anchor, Control& initiator,
-            HistoryEntry = HistoryEntry::Push);
+        void goTo(PageData& pageData, std::wstring_view anchor, Control& initiator,
+            HistoryAction historyAction = HistoryAction::Push);
         // Goes to a page once the press that asked for it has unwound. **A command that navigates
         // from inside a click destroys the page it was pressed on**, and the frames above that
         // click go on reading controls that went down with it. The wait is held here rather than on

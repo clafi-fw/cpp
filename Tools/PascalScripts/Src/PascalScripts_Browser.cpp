@@ -362,7 +362,7 @@ namespace PascalScripts_App
             return;
         }
         openUrl(m_suggestionUrls[itemIndex], modifiers.alt
-            ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentLater);
+            ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentTabDeferred);
     }
 
     void ScriptsBrowser::selectMatchFromUrl(ScriptPage& page, const Url& url)

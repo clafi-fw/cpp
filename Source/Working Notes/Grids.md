@@ -15,14 +15,16 @@ width because padding can change while the available width stays the same.
 
 ## Picking
 
-The row the press focuses records it, in `RowBase::nestedControlFocusing`, before
-`selectColumnUnderMouse` moves the selection - the one moment both the old cell and the new one
-are known. The record is one cell and what the press was to it, a `CellPressKind`, kept in
-`GridDescriptor`. The focus is read in the same moment: the focusing walk writes it at its end, so
-`Input::focusDelegate()` still names the control the press takes it from - the test
-`WithInPlaceEdit` makes for a tile. When the cell's control is about to drop a popup it asks, and
-`RowContainer::nestedControlDroppingPopup` answers from that record and from
-`DropPopupEvent::implicit` - see Control-Foundation#droppopupevent.
+`RowBase::nestedControlFocusing` records the press before `selectColumnUnderMouse` moves
+the selection. `GridDescriptor` stores the cell and its `CellPressKind`. Ctrl or Shift on a
+row that participates in multi-selection gives `ModifyRowSelection`. A press on the selected
+cell of the focused row gives `ActivateCell` if the row is selected or outside multi-selection.
+Other presses give `SelectCell`.
+
+At this point `Input::focusDelegate()` still identifies the control that had focus before the
+press. `RowContainer::nestedControlDroppingPopup` uses the recorded press and
+`DropPopupEvent::implicit` to decide whether to open the popup. See
+Control-Foundation#droppopupevent.
 
 A click from the keyboard is never refused a popup: `pressOn` reads the device at the click, and a
 key reaches a cell's control only through the selected cell. A double click on a cell that was not

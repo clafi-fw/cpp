@@ -355,7 +355,8 @@ namespace SeeDocs_App::Ui
         {
             const std::optional<Url> fragment = Url::Parse(target);
             if (fragment)
-                browser().goTo(Url{ pageData().path(), fragment->fragment() }, HistoryEntry::Replace);
+                browser().goTo(Url{ pageData().path(), fragment->fragment() },
+                    HistoryAction::Replace);
             return;
         }
         browser().followLink(pageData(), target, source);
@@ -1344,7 +1345,9 @@ namespace SeeDocs_App::Ui
                 path = pathUnder(*project, event.item, event.folder, event.module, event.type);
                 break;
         }
-        openUrl(Url{ path }, event.tab == PickTab::New ? OpenTarget::Background : OpenTarget::Current);
+        const OpenTarget target = event.destination == TabDestination::Background
+            ? OpenTarget::Background : OpenTarget::Current;
+        openUrl(Url{ path }, target);
     }
 
     // The move is done once goTo returns, unless the page shown refused to be left.
@@ -2019,7 +2022,7 @@ namespace SeeDocs_App::Ui
         const SurfacePage& page = static_cast<const SurfacePage&>(*loaded);
         const std::wstring anchor = page.view().anchorOf(*show);
         if (!anchor.empty())
-            goTo(Url{ tab->pageData()->path(), anchor }, HistoryEntry::Replace);
+            goTo(Url{ tab->pageData()->path(), anchor }, HistoryAction::Replace);
     }
 
     const StyleSheet& SurfaceBrowser::stylesOf(const Target& target)

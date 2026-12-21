@@ -438,6 +438,6 @@ namespace PascalScripts_App
         const Url url{ path, match.line ? std::format(L"{}:{}", match.range.start, m_query)
             : std::wstring{} };
         browser.openUrl(url, modifiers.alt
-            ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentLater);
+            ? Browser::OpenTarget::Background : Browser::OpenTarget::CurrentTabDeferred);
     }
 }

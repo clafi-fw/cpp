@@ -1024,12 +1024,15 @@ namespace ClaFi
             container = container->m_parent;
     }
 
-    // The scope answers and nothing above it: the set a control may be held in is the one scope
-    // it stands in, where its current item is kept. Under no scope, nothing holds it.
-    ItemHold Control::hold() const
+    MultiSelectionState Control::multiSelectionState() const
     {
-        const Control* container = m_parent ? m_parent->navigationContainer(CheckSelf::Yes) : nullptr;
-        return container ? container->itemHold(*this) : ItemHold::NoSet;
+        const Control* scope = m_parent ? m_parent->navigationContainer(CheckSelf::Yes) : nullptr;
+        return scope ? scope->multiSelectionStateFor(*this) : MultiSelectionState::NotApplicable;
+    }
+
+    MultiSelectionState Control::multiSelectionStateFor(const Control&) const
+    {
+        return MultiSelectionState::NotApplicable;
     }
 
     void Control::animatedClick(FormBase& form, const InputStamp stamp)

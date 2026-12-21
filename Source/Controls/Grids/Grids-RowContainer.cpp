@@ -114,11 +114,11 @@ namespace ClaFi::Controls::Grids
                 continue;
             switch (pressOn(*column))
             {
-                case CellPressKind::Pick:
+                case CellPressKind::SelectCell:
                     return event.implicit;
-                case CellPressKind::Select:
+                case CellPressKind::ModifyRowSelection:
                     return true;
-                case CellPressKind::Act:
+                case CellPressKind::ActivateCell:
                     return false;
             }
         }

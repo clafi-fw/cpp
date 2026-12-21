@@ -33,9 +33,9 @@ namespace ClaFi::Tools::WhatsClip
         }
     }
 
-    TextPreviewPage::TextPreviewPage(const CreateParams& params, const PickLists& picks)
+    TextPreviewPage::TextPreviewPage(const CreateParams& params, const TextPageOptions& textOptions)
         :
-        TextPageBase{ params, picks },
+        TextPageBase{ params, textOptions },
         m_ownFormat{ body().textFormat() ? *body().textFormat() : TextFormat{} }
     {
     }

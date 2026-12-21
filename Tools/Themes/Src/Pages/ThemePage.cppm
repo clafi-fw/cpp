@@ -138,9 +138,9 @@ namespace Themes_App
         [[nodiscard]] const AppTheme& tabTheme() const { return m_editTheme; }
         [[nodiscard]] const ThemeIconColors& tabIcon() const { return m_tabIcon; }
     protected:
-        const AppTheme* selectedTheme() override { return &m_editTheme; }
+        const AppTheme* themeForPreview() override { return &m_editTheme; }
         void visibilityChanged() override;
-        void invalidatePreview() override;
+        void refreshThemePreview() override;
     private:
         using Base = WithPreview<Documents::DocumentPage>;
         using CodeView = TabbedBox::PageTab<CodePage>;

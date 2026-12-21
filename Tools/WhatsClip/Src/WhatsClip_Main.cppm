@@ -35,7 +35,7 @@ namespace ClaFi::Tools::WhatsClip
     export class MainForm : public WithBody<Panel, ClipboardTabs>
     {
     public:
-        MainForm(const CreateParams& params, PickLists picks);
+        MainForm(const CreateParams& params, TextPageOptions textOptions);
         ~MainForm() override;
     private:
         class ClipboardViewer;

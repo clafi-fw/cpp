@@ -131,15 +131,15 @@ namespace ClaFi::PathArt::Controls
         connectPick(*this, box, [this, index]() {
             return m_scene.isSwitchOn(index);
         }, [this, &box, index] {
-            m_bindings.toggle(index);
+            m_bindings.toggleSwitch(index);
             box.invalidateState();
             m_bindings.viewChanged();
         });
     }
 
-    void SceneOptions::restorePreview()
+    void SceneOptions::restoreSelectedOptions()
     {
-        for (const auto& restore : m_restorePreviewActions)
+        for (const auto& restore : m_restoreSelectionActions)
         {
             restore();
         }
@@ -149,7 +149,7 @@ namespace ClaFi::PathArt::Controls
     {
         if (effect == WeatherEffect::ThemeDefault)
         {
-            const SceneTheme& theme = Themes::allThemes[m_bindings.theme];
+            const SceneTheme& theme = Themes::allThemes[m_bindings.selectedThemeIndex];
             const WeatherEffect themeEffect = activeWeatherEffect(theme);
             return themeDefaultText(weatherEffectName(themeEffect));
         }
@@ -158,7 +158,8 @@ namespace ClaFi::PathArt::Controls
 
     Text SceneOptions::lightningText(const std::optional<bool> lightning) const
     {
-        const bool enabled = lightning.value_or(Themes::allThemes[m_bindings.theme].hasLightning > 0.0f);
+        const bool enabled = lightning.value_or(
+            Themes::allThemes[m_bindings.selectedThemeIndex].hasLightning > 0.0f);
         const std::wstring_view value = lightningName(enabled);
         return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
@@ -171,7 +172,7 @@ namespace ClaFi::PathArt::Controls
         looks.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
             m_bindings.setLook(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
-        m_restorePreviewActions.emplace_back([this] {
+        m_restoreSelectionActions.emplace_back([this] {
             m_bindings.setLook(m_selectedLookIndex, SceneOptionEdit::Preview);
         });
         for (std::size_t index = 0; index != k_looks.size(); ++index)
@@ -208,8 +209,8 @@ namespace ClaFi::PathArt::Controls
         themes.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
             m_bindings.setTheme(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
-        m_restorePreviewActions.emplace_back([this] {
-            m_bindings.setTheme(m_bindings.theme, SceneOptionEdit::Preview);
+        m_restoreSelectionActions.emplace_back([this] {
+            m_bindings.setTheme(m_bindings.selectedThemeIndex, SceneOptionEdit::Preview);
             m_bindings.setWeather(m_bindings.weather, SceneOptionEdit::Preview);
         });
 
@@ -224,9 +225,9 @@ namespace ClaFi::PathArt::Controls
                     event.iconWidth() / 6.0f, 1.0f);
             });
             connectChoiceButton(*this, button, [this, index]() {
-                return m_bindings.theme == index;
+                return m_bindings.selectedThemeIndex == index;
             }, [this, index, &weatherRow]() {
-                if (index != m_bindings.theme)
+                if (index != m_bindings.selectedThemeIndex)
                 {
                     m_bindings.setTheme(index, SceneOptionEdit::Pick);
                     weatherRow.invalidate();
@@ -326,7 +327,7 @@ namespace ClaFi::PathArt::Controls
                 connectChoiceButton(*this, item, [&scene, index, option, combined]() {
                     return (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
                 }, [this, index, option]() {
-                    m_bindings.choose(index, option);
+                    m_bindings.chooseOption(index, option);
                 });
             }
             if (combined)
@@ -350,7 +351,7 @@ namespace ClaFi::PathArt::Controls
                 }, [this, &scene, split]() {
                     if (!scene.isSwitchOn(split))
                     {
-                        m_bindings.toggle(split);
+                        m_bindings.toggleSwitch(split);
                     }
                 });
             }
@@ -420,7 +421,7 @@ namespace ClaFi::PathArt::Controls
         themes.onItemPreview([previewTheme](StackViewBase::ItemPreviewEvent& event) {
             previewTheme(event.item.tag<std::size_t>());
         });
-        m_restorePreviewActions.emplace_back([selectedThemeIndex, previewTheme] {
+        m_restoreSelectionActions.emplace_back([selectedThemeIndex, previewTheme] {
             previewTheme(*selectedThemeIndex);
         });
         for (std::size_t optionIndex = 0; optionIndex != choice.options.size(); ++optionIndex)
@@ -439,7 +440,7 @@ namespace ClaFi::PathArt::Controls
                 return *selectedThemeIndex == optionIndex;
             }, [this, selectedThemeIndex, choiceIndex, optionIndex]() {
                 *selectedThemeIndex = optionIndex;
-                m_bindings.choose(choiceIndex, optionIndex);
+                m_bindings.chooseOption(choiceIndex, optionIndex);
             });
         }
         themes.syncCurrentItem(ScrollIntoView::Yes);

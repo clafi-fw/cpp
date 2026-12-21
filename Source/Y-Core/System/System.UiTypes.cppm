@@ -83,12 +83,12 @@ namespace ClaFi
         No
     };
 
-    // How the focus scope a control stands in holds it, as one of its items. See UI-Types
-    export enum class ItemHold
+    // An item's membership in its focus scope's multi-selection. See UI-Types
+    export enum class MultiSelectionState
     {
-        NoSet,    // the scope keeps no set of held items
-        Held,     // the item is in the scope's set
-        NotHeld   // the set stands without the item
+        NotApplicable, // the scope has no multi-selection or excludes this item
+        Selected,      // the item belongs to the selection
+        Unselected     // the item can join the selection
     };
 
     // What the platform layer switches on - window class, styles, activation. See UI-Types

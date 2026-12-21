@@ -15,7 +15,7 @@ namespace ClaFi::Tools::WhatsClip
     export class TextPreviewPage : public TextPageBase
     {
     public:
-        TextPreviewPage(const CreateParams&, const PickLists&);
+        TextPreviewPage(const CreateParams&, const TextPageOptions& textOptions);
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:

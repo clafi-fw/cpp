@@ -140,11 +140,11 @@ namespace Themes_App
             generateCode();
     }
 
-    void ThemePage::invalidatePreview()
+    void ThemePage::refreshThemePreview()
     {
         m_darkModeFloorSlider.setBase(elementColor(Elements::Page.token));
         m_pigmentGrid.invalidate();
-        Base::invalidatePreview();
+        Base::refreshThemePreview();
     }
 
     void ThemePage::anchorHueChanged(const EditPhase phase)
@@ -380,7 +380,7 @@ namespace Themes_App
     void ThemePage::updateSamples()
     {
         m_tabIcon = ThemeIconColors{ m_editTheme };
-        invalidatePreview();
+        refreshThemePreview();
     }
 
     void ThemePage::edited(const EditPhase phase, const Text& stepName, const RuleSelection& at)
@@ -469,10 +469,11 @@ namespace Themes_App
             return;
         }
 
-        const Browser::HistoryEntry entry = Input::mouse().active()
-            ? Browser::HistoryEntry::Push
-            : Browser::HistoryEntry::Replace;
-        tab().browserControl().goTo(Url{ tab().pageData()->path(), m_design.page.pickedPage() }, entry);
+        const Browser::HistoryAction historyAction = Input::mouse().active()
+            ? Browser::HistoryAction::Push
+            : Browser::HistoryAction::Replace;
+        tab().browserControl().goTo(
+            Url{ tab().pageData()->path(), m_design.page.pickedPage() }, historyAction);
     }
 
     void ThemePage::showAnchor(const Browser::ShowAnchorEvent& event)

@@ -229,16 +229,15 @@ namespace ClaFi::Controls
         return m_selection.contains(&item);
     }
 
-    // The set reaches items in nested panels, as a range and a band do, so the answer is the same
-    // at any depth of the scope. An item the set does not let in stands under no set at all: a
-    // press on it picks nothing into the set, so it acts as it would in a view keeping none.
-    ItemHold StackView::itemHold(const Control& item) const
+    // The same scope can include selectable rows and controls outside the multi-selection.
+    MultiSelectionState StackView::multiSelectionStateFor(const Control& item) const
     {
         if (!isMultiSelect())
-            return ItemHold::NoSet;
+            return MultiSelectionState::NotApplicable;
         if (m_selection.contains(&item))
-            return ItemHold::Held;
-        return canSelectItem(&item) ? ItemHold::NotHeld : ItemHold::NoSet;
+            return MultiSelectionState::Selected;
+        return canSelectItem(&item)
+            ? MultiSelectionState::Unselected : MultiSelectionState::NotApplicable;
     }
 
     void StackView::nestedControlDeleted(Control* item)
@@ -366,11 +365,12 @@ namespace ClaFi::Controls
         const ItemDragMode mode = itemDragMode();
         if (mode == ItemDragMode::None || mode == ItemDragMode::SelectByRectangle)
             return {};
-        if (item.hold() != ItemHold::Held)
+        if (item.multiSelectionState() != MultiSelectionState::Selected)
             return StackViewBase::itemsToDrag(item);
         std::vector<Control*> result{};
         for (ControlPtr& control : controls())
-            if (control->hold() == ItemHold::Held && canDragItem(*control))
+            if (control->multiSelectionState() == MultiSelectionState::Selected
+                && canDragItem(*control))
                 result.push_back(&*control);
         return result;
     }

@@ -31,9 +31,7 @@ namespace
     using namespace ClaFi;
     using namespace ClaFi::Tools::WhatsClip;
 
-    // **The code page the ANSI and OEM readings use.** Resolved from the clipboard's CF_LOCALE each
-    // time a text page opens a format - see readLocale - so a code-page reading follows the locale
-    // the text was copied in. The system defaults stand for a clipboard that names no locale.
+    // Each clipboard offer can use different code pages for ANSI and OEM text.
     UINT s_ansiCodePage{ CP_ACP };
     UINT s_oemCodePage{ CP_OEMCP };
 
@@ -161,11 +159,8 @@ namespace
         return codePage == 0 ? fallback : codePage;
     }
 
-    // **The locale the clipboard says its code-page text is in.** CF_LOCALE carries an LCID beside
-    // the text, and the ANSI and OEM readings take their code page from it - so text copied under
-    // one locale reads right on a machine set to another. A clipboard with no CF_LOCALE leaves the
-    // system defaults standing.
-    void readLocale(Transfer::Offer& offer)
+    // An absent or incomplete CF_LOCALE leaves both code pages at their system defaults.
+    void resolveClipboardCodePages(Transfer::Offer& offer)
     {
         s_ansiCodePage = CP_ACP;
         s_oemCodePage = CP_OEMCP;
@@ -223,13 +218,13 @@ int __stdcall wWinMain(HINSTANCE hInstance, HINSTANCE, wchar_t*, int)
         Tools::WhatsClip::rootConfigBlueprint()
     };
 
-    Tools::WhatsClip::PickLists picks = {
+    Tools::WhatsClip::TextPageOptions textOptions = {
         windowsEncodings(),
         Tools::WhatsClip::defaultLanguages(),
-        &readLocale
+        &resolveClipboardCodePages
     };
 
     const std::unique_ptr<Form<Tools::WhatsClip::MainForm>> form =
-        app.createMainForm<Tools::WhatsClip::MainForm>(std::move(picks));
+        app.createMainForm<Tools::WhatsClip::MainForm>(std::move(textOptions));
     return form->execute();
 }

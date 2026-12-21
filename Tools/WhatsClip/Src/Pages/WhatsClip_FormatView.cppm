@@ -29,7 +29,7 @@ namespace ClaFi::Tools::WhatsClip
     public:
         // One tab per representation, in the order given, the preferred one open. Called once,
         // when the format is first seen. The lists go to the pages that pick.
-        void setRepresentations(const RepresentationList&, const PickLists&);
+        void setRepresentations(const RepresentationList&, const TextPageOptions& textOptions);
         // The views share a representation name. Bind it before creating the tabs.
         void bindPreferredRepresentation(std::wstring_view& preferredName)
             { m_preferredRepresentation = &preferredName; }

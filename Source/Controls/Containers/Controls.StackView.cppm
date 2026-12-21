@@ -97,7 +97,7 @@ namespace ClaFi::Controls
         virtual bool defaultCanSelectItem(const Control&) const;
         void currentItemPicked(Control*, Control* previousItem, KeyModifiers, bool applyGesture) override;
         [[nodiscard]] bool isItemSelected(const Control&) const override;
-        [[nodiscard]] ItemHold itemHold(const Control&) const override;
+        [[nodiscard]] MultiSelectionState multiSelectionStateFor(const Control& item) const override;
         void nestedControlDeleted(Control*) override;
         void nestedDrag(DragEvent&) override;
         void nestedPressUp(PressUpEvent&) override;

@@ -33,11 +33,11 @@ namespace SeeDocs_App::Ui
         Contents    // a folder, a module or a type of its surface, where All the APIs puts them
     };
 
-    // Which tab the page a picked row names opens in.
-    export enum class PickTab
+    // Where to open the page for a sidebar row.
+    export enum class TabDestination
     {
-        Shown,   // the tab shown goes to it
-        New      // a new tab, behind the one shown
+        Current,   // navigate in the current tab
+        Background // open a new tab and keep the current tab selected
     };
 
     // A row of the surface tree was picked. The surface has an Event of its own.
@@ -45,7 +45,7 @@ namespace SeeDocs_App::Ui
     {
     public:
         TreePickEvent(ProjectId, RowKind, std::wstring_view item, std::wstring_view folder,
-            const ContentsModule*, const Type*, PickTab);
+            const ContentsModule*, const Type*, TabDestination tabDestination);
     public:
         ProjectId project;              // the project the row stands in
         RowKind kind;
@@ -55,7 +55,7 @@ namespace SeeDocs_App::Ui
         std::wstring_view folder;       // the path of the folder the row stands in
         const ContentsModule* module;   // null for a folder's row
         const Type* type;               // null for a folder's or a module's row
-        PickTab tab;
+        TabDestination destination;
     };
 
     // A node of the surface tree was opened or closed, by the user or by a follow.
@@ -237,9 +237,10 @@ namespace SeeDocs_App::Ui
         void clearRows(ProjectRows&);
         // A node the user opens or closes says so, a node opening with no rows asks for them.
         void connectNode(ProjectRows&, TreeNode&, Fetch);
-        void pickItem(const ProjectRows&, std::size_t item, PickTab);
-        void pickContents(const ProjectRows&, std::size_t item, std::size_t contents, PickTab);
-        void pickHome(ProjectId, PickTab);   // the project's own node
+        void pickItem(const ProjectRows&, std::size_t item, TabDestination destination);
+        void pickContents(const ProjectRows&, std::size_t item, std::size_t contents,
+            TabDestination destination);
+        void pickHome(ProjectId, TabDestination destination); // the project's own node
         void editSidebar(const MenuRow&);
         // The row the control is or stands in, where it is one a pick opens.
         [[nodiscard]] std::optional<MenuRow> menuRowOf(const Control&) const;

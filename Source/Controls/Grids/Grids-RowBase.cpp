@@ -743,19 +743,10 @@ namespace ClaFi::Controls::Grids
     {
         if (&event.control != this)
             return;
-        // **What a grid row is selected by is the cell selection** - the row holding the selected
-        // cell, and every row that row is nested in, a group row included - and the set the scope
-        // the row stands in holds, where it keeps one. Never the container's current item.
-        //
-        // **The walk ends here**, and it has to. `Control::state()` runs leaf to root and the last
-        // writer wins; the scope above - the grid, or the page a grid stands in - answers for its
-        // items with its current item and would replace this. That answer is true of the one row
-        // the user last landed on and false of every row that merely holds the cell inside it,
-        // which is exactly the set this rule exists to name.
-        //
-        // Written before the base runs, so a handler on the row still has the last word.
+        // A row containing the selected cell stays selected even if the scope has a
+        // different current item. Stop propagation so the scope cannot override the row.
         event.state.selected = containsNested(m_descriptor.selectedRow())
-            or hold() == ItemHold::Held;
+            or multiSelectionState() == MultiSelectionState::Selected;
         LaneBase::getControlState(event);
         event.stopPropagation();
     }
@@ -923,11 +914,11 @@ namespace ClaFi::Controls::Grids
     {
         // A key reaches a cell's control only while its cell is the selected one.
         if (!Input::mouse().active())
-            return CellPressKind::Act;
+            return CellPressKind::ActivateCell;
         const CellPress& press = m_descriptor.lastPress();
         // A press recorded on some other cell did not move the selection onto this one.
         if (press.row != this || press.column != &column)
-            return CellPressKind::Act;
+            return CellPressKind::ActivateCell;
         return press.kind;
     }
 
@@ -991,30 +982,30 @@ namespace ClaFi::Controls::Grids
         return result;
     }
 
-    // The user is on a cell while it is the selected one and its row has the focus, and, under a
-    // scope holding a set, while its row is held as well - StackBase reads a press on anything else
-    // as a pick.
+    // Record the selection before the press moves focus or changes the selected cell.
     void RowBase::recordPress(const KeyModifiers modifiers)
     {
         if (!Input::mouse().active())
             return;
         const Column* column = laneColumnAt(form().mouseDownPos());
-        const ItemHold rowHold = hold();
-        const bool multiSelect = rowHold != ItemHold::NoSet;
-        if (multiSelect && (modifiers.ctrl || modifiers.shift))
+        const MultiSelectionState rowSelectionState = multiSelectionState();
+        const bool participatesInMultiSelection =
+            rowSelectionState != MultiSelectionState::NotApplicable;
+        if (participatesInMultiSelection && (modifiers.ctrl || modifiers.shift))
         {
-            m_descriptor.recordPress(*this, column, CellPressKind::Select);
+            m_descriptor.recordPress(*this, column, CellPressKind::ModifyRowSelection);
             return;
         }
         const bool onSelectedCell = column
             && m_descriptor.selectedRow() == this
             && m_descriptor.selectedColumn() == column;
-        const bool rowHeld = !multiSelect || rowHold == ItemHold::Held;
+        const bool rowAllowsActivation = !participatesInMultiSelection
+            || rowSelectionState == MultiSelectionState::Selected;
         // Input names the control the press takes the focus from until the focusing walk ends.
         const bool rowFocused = isFocusDelegate();
-        const CellPressKind kind = onSelectedCell && rowHeld && rowFocused
-            ? CellPressKind::Act
-            : CellPressKind::Pick;
+        const CellPressKind kind = onSelectedCell && rowAllowsActivation && rowFocused
+            ? CellPressKind::ActivateCell
+            : CellPressKind::SelectCell;
         m_descriptor.recordPress(*this, column, kind);
     }
 

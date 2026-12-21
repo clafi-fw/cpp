@@ -1070,7 +1070,7 @@ namespace ClaFi::Documents
                 return;
             }
             m_browser.openUrl(Url{ path }, event.modifiers.ctrl || event.modifiers.alt
-                ? OpenTarget::Background : OpenTarget::CurrentLater);
+                ? OpenTarget::Background : OpenTarget::CurrentTabDeferred);
         });
         row.onNestedMiddleClick([this, path](NestedMiddleClickEvent& event) {
             if (m_pick)

@@ -266,18 +266,19 @@ namespace ClaFi::Browser
         m_browserControl->closeTab(*this);
     }
 
-    void BrowserTab::recordLeft(const Visit& left, const HistoryEntry entry)
+    void BrowserTab::updateHistoryAfterNavigation(const Visit& previousVisit,
+        const HistoryAction historyAction)
     {
-        if (entry == HistoryEntry::Push)
+        if (historyAction == HistoryAction::Push)
         {
-            m_backVisits.push_back(left);
+            m_backVisits.push_back(previousVisit);
             m_forwardVisits.clear();
             trimHistory();
             return;
         }
 
         // A replace may land on the url beside it.
-        dropStepsToHere();
+        removeAdjacentVisitsToCurrentUrl();
     }
 
     // The visits passed over change sides along with the visit left, keeping the order they were
@@ -300,21 +301,21 @@ namespace ClaFi::Browser
         trimHistory();
     }
 
-    bool BrowserTab::dropStepsToHere()
+    bool BrowserTab::removeAdjacentVisitsToCurrentUrl()
     {
-        const Url here = url();
-        bool dropped = false;
-        if (!m_backVisits.empty() && m_backVisits.back().url == here)
+        const Url currentUrl = url();
+        bool removed = false;
+        if (!m_backVisits.empty() && m_backVisits.back().url == currentUrl)
         {
             m_backVisits.pop_back();
-            dropped = true;
+            removed = true;
         }
-        if (!m_forwardVisits.empty() && m_forwardVisits.front().url == here)
+        if (!m_forwardVisits.empty() && m_forwardVisits.front().url == currentUrl)
         {
             m_forwardVisits.erase(m_forwardVisits.begin());
-            dropped = true;
+            removed = true;
         }
-        return dropped;
+        return removed;
     }
 
     void BrowserTab::trimHistory()
@@ -644,11 +645,11 @@ namespace ClaFi::Browser
         goTo(Url{ combinedPath });
     }
 
-    void BrowserControl::goTo(const Url& url, const HistoryEntry entry)
+    void BrowserControl::goTo(const Url& url, const HistoryAction historyAction)
     {
         // The tab stands in for a caller that cannot name what was pressed - it is what the
         // question would be about in any case.
-        goTo(*findOrCreatePageData(url.path()), url.fragment(), *currentTab(), entry);
+        goTo(*findOrCreatePageData(url.path()), url.fragment(), *currentTab(), historyAction);
     }
 
     void BrowserControl::goTo(PageData& pageData)
@@ -662,23 +663,24 @@ namespace ClaFi::Browser
     }
 
     void BrowserControl::goTo(PageData& pageData, const std::wstring_view anchor,
-        Control& initiator, const HistoryEntry entry)
+        Control& initiator, const HistoryAction historyAction)
     {
         BrowserTab& tab = *currentTab();
         readHistory(tab);
-        const Visit left = visitOf(tab);
+        const Visit previousVisit = visitOf(tab);
         // A move to the url the tab stands at keeps the position the tab knows - a restored
         // tab's first show, a page built again. Any other move, and a tab opened on a url, is a
         // first arrival.
         const bool sameUrl = tab.pageData() == &pageData && tab.anchor() == anchor;
         const std::optional<float> position = sameUrl ? tab.m_position : std::nullopt;
-        const TabMove move = moveTab(tab, pageData, anchor, initiator, position, sameUrl ? left.view : VisitView{});
+        const TabMove move = moveTab(tab, pageData, anchor, initiator, position,
+            sameUrl ? previousVisit.view : VisitView{});
         if (move == TabMove::Refused)
             return;
 
         if (move == TabMove::Moved)
         {
-            tab.recordLeft(left, entry);
+            tab.updateHistoryAfterNavigation(previousVisit, historyAction);
             storeHistory(tab);
         }
         storeTabSettings(tab);
@@ -698,7 +700,7 @@ namespace ClaFi::Browser
             case OpenTarget::Current:
                 goTo(url);
                 break;
-            case OpenTarget::CurrentLater:
+            case OpenTarget::CurrentTabDeferred:
                 goToLater(url);
                 break;
             case OpenTarget::Background:
@@ -917,7 +919,7 @@ namespace ClaFi::Browser
                 }
             }
         };
-        bindAction(*this, Actions::Open, canOpen, [open] { open(OpenTarget::CurrentLater); });
+        bindAction(*this, Actions::Open, canOpen, [open] { open(OpenTarget::CurrentTabDeferred); });
         bindAction(*this, Actions::OpenInNewTab, canOpen, [open] { open(OpenTarget::Background); });
     }
 
@@ -1024,7 +1026,7 @@ namespace ClaFi::Browser
 
         readHistory(tab);
         tab.m_anchor = anchor;
-        if (tab.dropStepsToHere())
+        if (tab.removeAdjacentVisitsToCurrentUrl())
         {
             storeHistory(tab);
             invalidateHistoryState();

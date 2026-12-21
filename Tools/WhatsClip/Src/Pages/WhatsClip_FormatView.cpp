@@ -20,11 +20,11 @@ import ClaFi.StdLib;
 namespace ClaFi::Tools::WhatsClip
 {
     void FormatView::setRepresentations(const RepresentationList& representations,
-        const PickLists& picks)
+        const TextPageOptions& textOptions)
     {
         for (const Representation& representation : representations)
         {
-            RepresentationPage& page = representation.createPage(pageControl(), picks);
+            RepresentationPage& page = representation.createPage(pageControl(), textOptions);
             // Reached by the keys; a press opens the page and leaves the focus where it was.
             Tab& tab = tabStrip().addTabFor(page,
                 Text{ representation.name },

@@ -57,10 +57,10 @@ namespace Themes_App
         }
         void restoreViewState() override;
     protected:
-        virtual void invalidatePreview();
+        virtual void refreshThemePreview();
         // Shows the page the node names, and the sizes note where the node edits sizes.
         void showPreview(const NodePreview&);
-        virtual const AppTheme* selectedTheme() { return nullptr; }
+        virtual const AppTheme* themeForPreview() { return nullptr; }
         void visibilityChanged() override;
     private:
         [[nodiscard]] bool previewInApp() const;
@@ -136,7 +136,7 @@ namespace Themes_App
         }, [this]() {
             const bool inApp = !previewInApp();
             (this->settings().appConfig() / k_previewInAppAttrName).set(inApp);
-            invalidatePreview();
+            refreshThemePreview();
             if (!inApp)
             {
                 themesManager().restoreSelectedTheme();
@@ -178,7 +178,7 @@ namespace Themes_App
         m_appMenuConnection = appMenuAction().onClick([this](ActionClickEvent& event) {
             if (&event.form == &this->form() && this->visible() && previewInApp())
             {
-                invalidatePreview();
+                refreshThemePreview();
             }
         });
 
@@ -194,13 +194,11 @@ namespace Themes_App
         refreshSizesNote();
     }
 
-    // **Every point at which what the preview shows has moved.** The theme is taken once here, so
-    // the panel and the application answer the same question at the same moment; asking the list
-    // again while painting put the panel a preview delay ahead of the window.
+    // Read the theme once so the panel and application display the same preview.
     template<IsDocumentsPage PageBase>
-    void WithPreview<PageBase>::invalidatePreview()
+    void WithPreview<PageBase>::refreshThemePreview()
     {
-        const AppTheme* theme = selectedTheme();
+        const AppTheme* theme = themeForPreview();
         m_previewPanel.setTheme(theme, themesManager().resolvedColorMode());
 
         // The tab carries the same theme in its icon.
@@ -260,7 +258,7 @@ namespace Themes_App
         }
 
         Control::invalidateStates({ &m_darkModeButton, &m_lightModeButton }, animation);
-        invalidatePreview();
+        refreshThemePreview();
     }
 
     template<IsDocumentsPage PageBase>

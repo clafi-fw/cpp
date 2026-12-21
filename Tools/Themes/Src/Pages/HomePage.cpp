@@ -14,7 +14,7 @@ namespace Themes_App
 {
     using namespace ::ClaFi;
 
-    const AppTheme* HomePage::selectedTheme()
+    const AppTheme* HomePage::themeForPreview()
     {
         return list().themeForPreview();
     }
@@ -25,6 +25,6 @@ namespace Themes_App
     void HomePage::documentsRebuilt()
     {
         Base::documentsRebuilt();
-        invalidatePreview();
+        refreshThemePreview();
     }
 }

@@ -62,7 +62,8 @@ namespace SeeDocs_App::Ui
 
     TreePickEvent::TreePickEvent(const ProjectId pickedProject, const RowKind pickedKind,
         const std::wstring_view pickedItem, const std::wstring_view pickedFolder,
-        const ContentsModule* pickedModule, const Type* pickedType, const PickTab pickedTab)
+        const ContentsModule* pickedModule, const Type* pickedType,
+        const TabDestination tabDestination)
         :
         ::ClaFi::Event{},
         project{ pickedProject },
@@ -71,7 +72,7 @@ namespace SeeDocs_App::Ui
         folder{ pickedFolder },
         module{ pickedModule },
         type{ pickedType },
-        tab{ pickedTab }
+        destination{ tabDestination }
     {
     }
 
@@ -122,7 +123,7 @@ namespace SeeDocs_App::Ui
         rows.node = &addNode(projectText(styles, name));
         rows.node->header().setExpanded(false);
         rows.node->header().onClick([this, id](ClickEvent&) {
-            pickHome(id, PickTab::Shown);
+            pickHome(id, TabDestination::Current);
         });
         m_projects.push_back(std::move(made));
         connectNode(rows, *rows.node, {});
@@ -381,13 +382,13 @@ namespace SeeDocs_App::Ui
             switch (row.kind)
             {
                 case RowKind::Home:
-                    pickHome(row.rows->id, PickTab::New);
+                    pickHome(row.rows->id, TabDestination::Background);
                     break;
                 case RowKind::Item:
-                    pickItem(*row.rows, row.item, PickTab::New);
+                    pickItem(*row.rows, row.item, TabDestination::Background);
                     break;
                 case RowKind::Contents:
-                    pickContents(*row.rows, row.item, row.contents, PickTab::New);
+                    pickContents(*row.rows, row.item, row.contents, TabDestination::Background);
                     break;
             }
         });
@@ -541,7 +542,7 @@ namespace SeeDocs_App::Ui
         const SidebarItem& sidebarItem = *itemRows.item;
         ProjectRows* holderRows = &rows;
         const auto picked = [this, holderRows, item](ClickEvent&) {
-            pickItem(*holderRows, item, PickTab::Shown);
+            pickItem(*holderRows, item, TabDestination::Current);
         };
         switch (sidebarItem.kind)
         {
@@ -603,7 +604,7 @@ namespace SeeDocs_App::Ui
 
         ProjectRows* holderRows = &rows;
         const auto picked = [this, holderRows, item, contents](ClickEvent&) {
-            pickContents(*holderRows, item, contents, PickTab::Shown);
+            pickContents(*holderRows, item, contents, TabDestination::Current);
         };
         if (made.item)
         {
@@ -673,24 +674,25 @@ namespace SeeDocs_App::Ui
         });
     }
 
-    void SidebarTree::pickItem(const ProjectRows& rows, const std::size_t item, const PickTab tab)
+    void SidebarTree::pickItem(const ProjectRows& rows, const std::size_t item,
+        const TabDestination destination)
     {
         emitEvent<TreePickEvent>(rows.id, RowKind::Item, rows.items[item].path,
-            std::wstring_view{}, nullptr, nullptr, tab);
+            std::wstring_view{}, nullptr, nullptr, destination);
     }
 
     void SidebarTree::pickContents(const ProjectRows& rows, const std::size_t item,
-        const std::size_t contents, const PickTab tab)
+        const std::size_t contents, const TabDestination destination)
     {
         const ContentsRow& row = rows.contents->rows()[contents];
         emitEvent<TreePickEvent>(rows.id, RowKind::Contents, foldersPathOf(rows, item),
-            row.folder, row.module, row.type, tab);
+            row.folder, row.module, row.type, destination);
     }
 
-    void SidebarTree::pickHome(const ProjectId id, const PickTab tab)
+    void SidebarTree::pickHome(const ProjectId id, const TabDestination destination)
     {
         emitEvent<TreePickEvent>(id, RowKind::Home, std::wstring_view{}, std::wstring_view{},
-            nullptr, nullptr, tab);
+            nullptr, nullptr, destination);
     }
 
     void SidebarTree::editSidebar(const MenuRow& row)

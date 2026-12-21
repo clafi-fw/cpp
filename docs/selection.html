@@ -1145,6 +1145,7 @@ sceneList.<span class="fn">onItemPreview</span>([<span class="kw">this</span>](<
                 <tr><td><code>StackBase::OnCurrentItemChange</code></td><td><code>CurrentItemChangeEvent</code> - the current item moved. Carries <code>previousItem</code>.</td></tr>
                 <tr><td><code>StackViewBase::itemPreviewMode()</code>, <code>previewTarget()</code></td><td>Which items can trigger a preview and the current target.</td></tr>
                 <tr><td><code>StackViewBase::OnItemPreview</code></td><td><code>StackViewBase::ItemPreviewEvent</code> carries the stack and the item to preview.</td></tr>
+                <tr><td><code>Control::multiSelectionState()</code></td><td>The nearest focus scope reports <code>Selected</code> or <code>Unselected</code> for eligible items. Other items return <code>NotApplicable</code>.</td></tr>
                 <tr><td><code>StackView::selectionMode()</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>.</td></tr>
                 <tr><td><code>StackPanelBase::itemDragMode()</code></td><td>How the stack handles a drag that starts on an item.</td></tr>
                 <tr><td><code>StackView::selection()</code>, <code>setSelection()</code></td><td>The selected set, and a way to state it.</td></tr>

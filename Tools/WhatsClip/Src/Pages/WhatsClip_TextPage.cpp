@@ -24,9 +24,9 @@ namespace ClaFi::Tools::WhatsClip
 {
     using namespace Controls;
 
-    TextPage::TextPage(const CreateParams& params, const PickLists& picks)
+    TextPage::TextPage(const CreateParams& params, const TextPageOptions& textOptions)
         :
-        TextPageBase{ params, picks },
+        TextPageBase{ params, textOptions },
         m_binaryWarning{ createMessageBar() }
     {
         m_binaryWarning.addAnswer(L"Read as text",
@@ -74,7 +74,7 @@ namespace ClaFi::Tools::WhatsClip
         m_format = format;
         // The code page a code-page reading uses is the clipboard's, not this machine's - resolve
         // it from CF_LOCALE before decoding.
-        prepareLocale(offer);
+        resolveClipboardCodePages(offer);
         // Kept up to the limit only, so a screenshot's megabytes go with this scope.
         const std::string bytes = offer.readBytes(format);
         m_readError = offer.readError();
