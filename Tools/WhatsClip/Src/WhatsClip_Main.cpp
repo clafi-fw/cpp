@@ -144,7 +144,7 @@ namespace ClaFi::Tools::WhatsClip
         // the system's derived form of it.
         constexpr std::wstring_view k_imageFormats[] = { L"PNG", L"image/png", L"CF_DIBV5", L"CF_DIB" };
 
-        [[nodiscard]] bool anyPresent(const Transfer::FormatList& formats,
+        [[nodiscard]] bool containsAnyFormatInGroup(const Transfer::FormatList& formats,
             const std::span<const std::wstring_view> group)
         {
             return std::ranges::any_of(group, [&formats](const std::wstring_view name) {
@@ -177,12 +177,12 @@ namespace ClaFi::Tools::WhatsClip
 
             const std::wstring_view name = format.name();
             if (name == L"CF_LOCALE")
-                return anyPresent(formats, k_textGroup);
+                return containsAnyFormatInGroup(formats, k_textGroup);
 
             // CF_BITMAP is the derived GDI handle whenever a real image format is present - see
             // k_imageFormats - not only when a richer DIB happens to be listed.
             if (name == L"CF_BITMAP")
-                return anyPresent(formats, k_imageFormats);
+                return containsAnyFormatInGroup(formats, k_imageFormats);
 
             return hasRicherFormatInGroup(k_textGroup, name, formats)
                 || hasRicherFormatInGroup(k_pictureGroup, name, formats)

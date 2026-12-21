@@ -56,7 +56,7 @@ namespace SeeDocs_App::Ui
     // answers are a message box's. The title is dragged to move it; its one button closes it, the
     // window being whatever its rows come out as and never a size the user picks.
     NewProjectDialog::NewProjectDialog(FormBase& owner, const std::filesystem::path& location,
-        const std::wstring_view name, ProjectMaker maker)
+        const std::wstring_view name, ProjectCreationHandler createProject)
         :
         NewProjectForm{
             owner.appContext(),
@@ -71,7 +71,7 @@ namespace SeeDocs_App::Ui
             Padding{ 0.0f },
             Spacing{ 0.0f }
         },
-        m_maker{ std::move(maker) },
+        m_createProject{ std::move(createProject) },
         m_title{ createTopBar<DialogTitle>(TitleButtons::Close, Text{ k_title }) },
         m_content{ createBody<Panel>(
             Elements::Page,
@@ -97,15 +97,17 @@ namespace SeeDocs_App::Ui
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }
         ) },
-        m_folder{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
-        m_refusal{ m_folderGroup.add<Label>(WordWrap::Yes, MaxSize{ k_columnWidth, k_maxFloat }) },
-        m_answers{ createBottomBar<DialogAnswerBar>().buttons() },
-        m_create{ m_answers.add<Button>(
+        m_folderPreview{ m_folderGroup.add<LabelWithTextLayout>(WordWrap::Yes,
+            MaxSize{ k_columnWidth, k_maxFloat }) },
+        m_errorLabel{ m_folderGroup.add<Label>(WordWrap::Yes,
+            MaxSize{ k_columnWidth, k_maxFloat }) },
+        m_dialogButtons{ createBottomBar<DialogAnswerBar>().buttons() },
+        m_create{ m_dialogButtons.add<Button>(
             L"Create",
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
             Control::enabledWhen([this]() {
-                return !typedName().empty();
+                return !trimmedProjectName().empty();
             }),
             makeOnEvent<ClickEvent>(this, &NewProjectDialog::create)
         ) }
@@ -124,7 +126,7 @@ namespace SeeDocs_App::Ui
             TooltipText{ L"Pick the folder in the desktop's own dialog" },
             makeOnEvent<ClickEvent>(this, &NewProjectDialog::browse)
         );
-        m_answers.add<Button>(
+        m_dialogButtons.add<Button>(
             L"Cancel",
             VerticalTextAnchor::Center,
             HorizontalTextAnchor::Center,
@@ -135,12 +137,12 @@ namespace SeeDocs_App::Ui
         m_name.text() = Text{ name };
         m_location.text() = Text{ location.wstring() };
         m_name.onTextEdit([this](TextEditEvent&) {
-            writeFolder();
+            updateFolderPreview();
             m_create.invalidateState();
         });
-        m_location.onTextEdit(this, &NewProjectDialog::writeFolder);
-        m_refusal.hide();
-        writeFolder();
+        m_location.onTextEdit(this, &NewProjectDialog::updateFolderPreview);
+        m_errorLabel.hide();
+        updateFolderPreview();
         // The name is what is typed first, so the dialog opens on it, and a name offered arrives
         // selected so that typing replaces it.
         m_name.makeCurrentItem();
@@ -170,7 +172,7 @@ namespace SeeDocs_App::Ui
         return column.add<StackPanel>(Orientation::Vertical, Spacing{ k_rowSpacing }, Padding{ 0.0f });
     }
 
-    std::wstring NewProjectDialog::typedName() const
+    std::wstring NewProjectDialog::trimmedProjectName() const
     {
         return std::wstring{ trimmed(m_name.text().plainText()) };
     }
@@ -183,33 +185,32 @@ namespace SeeDocs_App::Ui
         if (!picked)
             return;
         m_location.text() = Text{ picked->wstring() };
-        writeFolder();
+        updateFolderPreview();
     }
 
-    // The folder in spot ink, the way SeeDocs quotes a path; with no name typed yet, the place
-    // alone. A reason shown goes with the words it was about.
-    void NewProjectDialog::writeFolder()
+    // Show the location alone until the user enters a project name.
+    void NewProjectDialog::updateFolderPreview()
     {
-        const std::wstring name = typedName();
+        const std::wstring name = trimmedProjectName();
         const std::filesystem::path place = location();
         const std::filesystem::path folder = name.empty() ? place : place / name;
-        m_folder.setDisplayText(Text{ appContext().fileLink(folder) }, TextRefresh::Layout);
-        m_refusal.hide();
+        m_folderPreview.setDisplayText(Text{ appContext().fileLink(folder) }, TextRefresh::Layout);
+        m_errorLabel.hide();
     }
 
     // Return asks no more of a dialog with no name typed than the grayed Create does.
     void NewProjectDialog::create()
     {
-        const std::wstring name = typedName();
+        const std::wstring name = trimmedProjectName();
         if (name.empty())
             return;
         const std::filesystem::path folder = location() / name;
-        std::wstring refusal = refusalOf(name, folder);
-        if (refusal.empty())
-            refusal = m_maker(folder, name);
-        if (!refusal.empty())
+        std::wstring errorMessage = projectValidationError(name, folder);
+        if (errorMessage.empty())
+            errorMessage = m_createProject(folder, name);
+        if (!errorMessage.empty())
         {
-            showRefusal(refusal);
+            showCreationError(errorMessage);
             return;
         }
         close();
@@ -217,7 +218,7 @@ namespace SeeDocs_App::Ui
 
     // **An empty folder takes a project**, one standing there before it included; a folder holding
     // anything else is somebody's, and is left to them.
-    std::wstring NewProjectDialog::refusalOf(const std::wstring_view name,
+    std::wstring NewProjectDialog::projectValidationError(const std::wstring_view name,
         const std::filesystem::path& folder) const
     {
         if (std::wstring reason = ClaFi::portableFilenameRefusal(name); !reason.empty())
@@ -248,12 +249,12 @@ namespace SeeDocs_App::Ui
         return {};
     }
 
-    void NewProjectDialog::showRefusal(const std::wstring_view reason)
+    void NewProjectDialog::showCreationError(const std::wstring_view reason)
     {
-        m_refusal.setDisplayText(Text{ ColoredText{
+        m_errorLabel.setDisplayText(Text{ ColoredText{
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
         } }, TextRefresh::Layout);
-        m_refusal.show();
+        m_errorLabel.show();
     }
 }

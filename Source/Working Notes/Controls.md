@@ -94,11 +94,10 @@ rects.
 
 ## CodeBox
 
-Beside the layout's shaping the box keeps a Syntax::LineStates - the state every line starts
-in, which is all that has to be remembered, since a line's tokens are read off it and that
-state in the time it takes to draw the line. The two are brought into step together, in
-textTaken: an ordinary edit re-reads the lines from the one it reached until a line starts in
-the state it already had, and a whole text stated anew is read from its start.
+CodeBox keeps the syntax state at the start of each line in `Syntax::LineStates`.
+`layoutTextChanged` updates it when the layout receives the text. After an edit, the
+box reads from the first affected line until the next line starts in its saved state.
+A full update rebuilds the syntax state from the start of the text.
 
 ## MenuItem
 

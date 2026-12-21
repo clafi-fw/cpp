@@ -207,10 +207,8 @@ namespace ClaFi::Controls
         // two, and the rest of the document keeps the shaping it has - which is what the base's
         // answer, stating the whole text, cannot do.
         void takeText() const override;
-        // The text the layout now holds, and the edit that carried it there - or nothing, where
-        // the whole text was stated. A box keeping an account of its text beside the layout's -
-        // the line states a CodeBox colors from - brings it into step here, on the same terms.
-        virtual void textTaken(const Text&, const TextEdit*) const {}
+        // Called after layout receives the text. A null edit means a full update.
+        virtual void layoutTextChanged(const Text&, const TextEdit*) const {}
         void focusChanged() override;
         void nestedPressDown(PressDownEvent&) override;
         void doubleClick(DoubleClickEvent&) override;
@@ -583,7 +581,7 @@ namespace ClaFi::Controls
 
         // The edit is handed on whenever the lengths agreed, whether or not the layout took it:
         // it describes what the text did either way, and only the layout has a reason to decline.
-        textTaken(text, incremental ? &m_pendingEdit.value() : nullptr);
+        layoutTextChanged(text, incremental ? &m_pendingEdit.value() : nullptr);
 
         // One edit, one chance to use it: a record left standing would be applied to a change it
         // does not describe.

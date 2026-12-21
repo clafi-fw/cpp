@@ -831,10 +831,14 @@ Sort by <code>opener</code>, with the largest <code>closer</code> first for a sh
 Pass a paragraph index to keep its enclosing blocks open.</li>
 </ol>
 
-<p>For editable text, update the block list in <code>textTaken</code>. Call
+<p>For editable text, override <code>layoutTextChanged(const Text&amp;, const TextEdit*) const</code>
+to update the block list when the layout receives the text. If the edit pointer is null,
+rebuild the list and call <code>resetFolds()</code>.</p>
+
+<p>For an incremental edit, call
 <code>adjustFoldsForEdit(firstEditedLine, lastEditedLine, lineDelta)</code> with the first and
 last affected paragraph indices in the original text and the change in paragraph count.
-An edit opens the blocks it touches. Call <code>resetFolds()</code> on a whole-text replacement.</p>
+An edit opens the blocks it touches.</p>
 
 <h3 id="links">Adding Links to Controls</h3>
 

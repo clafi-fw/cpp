@@ -19,6 +19,6 @@ namespace ClaFi::Tools::WhatsClip
     protected:
         void showContent(Transfer::Offer&, const Transfer::Format&) override;
     private:
-        TextFormat m_ownFormat; // the box's, for every reading but the framework's rich text
+        TextFormat m_defaultTextFormat; // used for all formats except ClaFi rich text
     };
 }

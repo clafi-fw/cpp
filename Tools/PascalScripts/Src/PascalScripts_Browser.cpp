@@ -145,7 +145,7 @@ namespace PascalScripts_App
         return taggedPage<ScriptSearchPage>(currentPage(), k_searchPageTag);
     }
 
-    const Documents::StorageTile* ScriptsBrowser::currentStorage()
+    const Documents::StorageTile* ScriptsBrowser::currentStorageTile()
     {
         const auto* page = currentPage();
         if (!page)
@@ -269,7 +269,7 @@ namespace PascalScripts_App
         {
             const auto& storages = *storageTilesFor(homePageData());
             const Documents::StorageTile* activeStorage = storages.size() == 1
-                ? &storages.front() : currentStorage();
+                ? &storages.front() : currentStorageTile();
             auto addScope = [&](const Documents::StorageTile* storage) {
                 listItems.push_back({ Text{ searchPageTitle(query,
                     storage ? storage->folder->name() : L"all storages") } });

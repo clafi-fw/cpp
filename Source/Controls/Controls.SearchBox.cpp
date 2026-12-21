@@ -186,18 +186,18 @@ namespace ClaFi::Controls
         {
             case Keys::Return:
                 event.handled = true;
-                step(event.modifiers.shift ? SearchRequest::Previous : SearchRequest::Next,
-                    event.modifiers);
+                requestMatchStep(event.modifiers.shift
+                    ? SearchRequest::Previous : SearchRequest::Next, event.modifiers);
                 return;
             case Keys::Escape:
                 event.handled = true;
-                request(SearchRequest::End);
+                emitSearchRequest(SearchRequest::End);
                 return;
             case Keys::Down:
                 if (hasListItems())
                 {
                     event.handled = true;
-                    request(SearchRequest::Search);
+                    emitSearchRequest(SearchRequest::Search);
                     return;
                 }
                 break;
@@ -211,12 +211,12 @@ namespace ClaFi::Controls
         m_countLabel.hide();
         m_field.onTextEdit(this, &SearchBox::textEdited);
         m_previous.onClick([this](ClickEvent& event){
-            step(SearchRequest::Previous, event.modifiers);
+            requestMatchStep(SearchRequest::Previous, event.modifiers);
         });
         m_next.onClick([this](ClickEvent& event){
-            step(SearchRequest::Next, event.modifiers);
+            requestMatchStep(SearchRequest::Next, event.modifiers);
         });
-        m_clear.onClick(this, &SearchBox::clear);
+        m_clear.onClick(this, &SearchBox::clearQuery);
         const auto foundAny = [this]() {
             return m_matchCount > 0;
         };
@@ -229,27 +229,27 @@ namespace ClaFi::Controls
     void SearchBox::textEdited()
     {
         m_tools.setVisible(!searchText().empty());
-        request(SearchRequest::Search);
+        emitSearchRequest(SearchRequest::Search);
     }
 
-    void SearchBox::step(const SearchRequest value, const KeyModifiers modifiers)
+    void SearchBox::requestMatchStep(const SearchRequest value, const KeyModifiers modifiers)
     {
         if (listDismissal() == DropListDismissal::OnPick)
         {
             m_list.hide();
         }
-        request(value, modifiers);
+        emitSearchRequest(value, modifiers);
     }
 
     // The emptied box takes the focus, as what follows a clear is typing.
-    void SearchBox::clear()
+    void SearchBox::clearQuery()
     {
         m_list.hide();
         setSearchText({});
         m_field.setFocus();
     }
 
-    void SearchBox::request(const SearchRequest value, const KeyModifiers modifiers)
+    void SearchBox::emitSearchRequest(const SearchRequest value, const KeyModifiers modifiers)
     {
         SearchEvent event{ *this, value };
         event.modifiers = modifiers;

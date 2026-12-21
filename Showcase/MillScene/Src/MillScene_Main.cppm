@@ -124,7 +124,7 @@ namespace MillScene_App
         MillSceneForm(const CreateParams& params, LaunchOptions&& launch);
     private:
         // Draw time and frame rate over the span the chart shows
-        struct WindowReadings
+        struct RecentFrameMetrics
         {
             double drawMs{ 0.0 };
             double fps{ 0.0 };
@@ -192,7 +192,7 @@ namespace MillScene_App
         void traceMetrics();
         // The readings, written ahead of every frame. See writeMetricsTooltip
         void writeMetrics();
-        [[nodiscard]] WindowReadings windowReadings() const;
+        [[nodiscard]] RecentFrameMetrics recentFrameMetrics() const;
         void writeMetricsTooltip(AdjustTooltipEvent&);
 
         // The ways in and out of full screen, the bars following; answers the full-screen toggle.
@@ -973,7 +973,7 @@ void MillSceneForm::traceMetrics()
         return;
 
     m_lastMetricsTrace = now;
-    const WindowReadings readings = windowReadings();
+    const RecentFrameMetrics readings = recentFrameMetrics();
     std::fprintf(stderr,
         "[fps] %.0fx%.0f  draw %6.2f ms (%5.1f fps)  frame %6.2f ms (%5.1f fps)  cpu %5.1f%%\n",
         m_benchmark.dimensions().x, m_benchmark.dimensions().y,
@@ -988,7 +988,7 @@ void MillSceneForm::writeMetrics()
     if (cpuVal > 10000.0)
         cpuVal = 0.0;
 
-    const WindowReadings readings = windowReadings();
+    const RecentFrameMetrics readings = recentFrameMetrics();
 
     // TODO: the text disappears under some conditions - which ones?
     const Color ink = m_readoutColors.ink;
@@ -1012,11 +1012,11 @@ void MillSceneForm::writeMetrics()
 
 // The same window and the same sums as the FPS page - see FpsPage::paintTimeOf and
 // FpsPage::frameRateOf. A window with no frame in it reads zero.
-MillSceneForm::WindowReadings MillSceneForm::windowReadings() const
+MillSceneForm::RecentFrameMetrics MillSceneForm::recentFrameMetrics() const
 {
     const Diagnostic::FpsBenchmark::Recent recent =
         m_benchmark.recent(Diagnostic::FpsBenchmark::k_historySpan, Diagnostic::Clock::now());
-    WindowReadings result;
+    RecentFrameMetrics result;
     result.drawMs = recent.wholePaintMs;
     result.fps = recent.fps;
     return result;

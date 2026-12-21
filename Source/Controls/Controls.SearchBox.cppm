@@ -115,9 +115,9 @@ namespace ClaFi::Controls
     private:
         void connectParts();
         void textEdited();
-        void step(SearchRequest, KeyModifiers);
-        void clear();
-        void request(SearchRequest, KeyModifiers = {});
+        void requestMatchStep(SearchRequest, KeyModifiers);
+        void clearQuery();
+        void emitSearchRequest(SearchRequest, KeyModifiers = {});
         void pick(const DropListPick&);
     private:
         SearchField& m_field{ createBody<SearchField>(

@@ -432,7 +432,7 @@ namespace Themes_App
             showEditTheme();
         }
         // After the sync, which has rebuilt the rows the selection names. The tree's pick reaches
-        // the browser as the tab's anchor the way a click on it does - see designPagePicked.
+        // the browser as the tab's anchor the way a click on it does - see designSelectionChanged.
         m_design.page.showPlace(*landing.place);
         updateDocumentTheme();
         // A code page states the theme, and one of them may be the page showing.
@@ -462,7 +462,7 @@ namespace Themes_App
     // The page the tree picked shows once the browser has taken the tab there - see showAnchor.
     // A step made by a key replaces the entry, so a walk down the tree leaves one entry behind.
     // The preview follows every pick, the ones showAnchor makes included.
-    void ThemePage::designPagePicked()
+    void ThemePage::designSelectionChanged()
     {
         showPreview(m_design.page.previewForCurrentEntry());
         if (m_showingAnchor || !visible())
@@ -520,7 +520,7 @@ namespace Themes_App
 
     // The seed BakedColors::windowShadow takes: a stroke starts at the style's surface and its
     // resting stroke rules move it, and a shadow rule naming no hue keeps the stroke's.
-    Hsl ThemePage::bareShadow(const std::wstring_view style)
+    Hsl ThemePage::shadowBaseColor(const std::wstring_view style)
     {
         const Hsl stroke = restingStroke(m_editTheme, style, themesManager().resolvedColorMode());
         return { stroke.hue, 0.0f, 0.0f };
@@ -534,7 +534,7 @@ namespace Themes_App
         const ColorMode mode = shadow ? ColorMode::Dark : themesManager().resolvedColorMode();
         Hsl result{};
         if (shadow)
-            result = bareShadow(style);
+            result = shadowBaseColor(style);
         else if (rule.output == PaintChannel::Text)
             result = elementTextColor(style);
         else

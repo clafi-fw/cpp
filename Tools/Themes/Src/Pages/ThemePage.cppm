@@ -202,7 +202,7 @@ namespace Themes_App
         void updateDocumentTheme() const;
         void saveSelectedView() const;
         void restoreSelectedView();
-        void designPagePicked(); // shows its preview, and sends it to the browser as the anchor
+        void designSelectionChanged(); // updates the preview and browser anchor
         void showAnchor(const Browser::ShowAnchorEvent&);
         void followElementLink(LinkClickEvent&);
         // A rule or a size was changed on the Design page, or a style reset.
@@ -212,7 +212,7 @@ namespace Themes_App
         // text rules instead of surface ones.
         [[nodiscard]] Hsl elementTextColor(std::wstring_view style);
         // Black in the hue of a style's resting stroke, where its shadow starts.
-        [[nodiscard]] Hsl bareShadow(std::wstring_view style);
+        [[nodiscard]] Hsl shadowBaseColor(std::wstring_view style);
         // What a value of a rule is about to change.
         [[nodiscard]] RuleBase elementRuleBase(std::wstring_view style, const ColorRule&,
             RuleChannel);
@@ -479,7 +479,8 @@ namespace Themes_App
                 saveSelectedView();
             });
 
-        m_design.page.onPagePick(bindEventMethod<CurrentItemChangeEvent>(this, &ThemePage::designPagePicked));
+        m_design.page.onPagePick(bindEventMethod<CurrentItemChangeEvent>(
+            this, &ThemePage::designSelectionChanged));
 
         connectEvent(this, &ThemePage::showAnchor);
 

@@ -36,7 +36,7 @@ namespace ClaFi::Tools::WhatsClip
     TextPreviewPage::TextPreviewPage(const CreateParams& params, const TextPageOptions& textOptions)
         :
         TextPageBase{ params, textOptions },
-        m_ownFormat{ body().textFormat() ? *body().textFormat() : TextFormat{} }
+        m_defaultTextFormat{ body().textFormat() ? *body().textFormat() : TextFormat{} }
     {
     }
 
@@ -51,8 +51,8 @@ namespace ClaFi::Tools::WhatsClip
     void TextPreviewPage::showContent(Transfer::Offer& offer, const Transfer::Format& format)
     {
         std::optional<Text> taken;
-        std::size_t carriedCount = 0;
-        TextFormat shownFormat = m_ownFormat;
+        std::size_t importedStyleCount = 0;
+        TextFormat shownFormat = m_defaultTextFormat;
         Transfer::Payload payload{};
         std::error_code error;
         if (format == Transfer::ClaFiText::format())
@@ -61,7 +61,7 @@ namespace ClaFi::Tools::WhatsClip
                 Transfer::take<Transfer::ClaFiStyleSheet>(offer);
             if (carried.has_value())
             {
-                carriedCount = carried->namedStyleCount();
+                importedStyleCount = carried->namedStyleCount();
                 carriedStyles().replaceNamedStylesFrom(carried.value());
             }
             taken = Transfer::takeText(offer, &carriedStyles(), carried);
@@ -82,9 +82,9 @@ namespace ClaFi::Tools::WhatsClip
         if (marked)
         {
             status << std::format(L"{} characters, {} runs", marked->plainText().size(), marked->runCount());
-            if (carriedCount)
-                status << std::format(L", {} carried {}", carriedCount,
-                    carriedCount == 1 ? L"style" : L"styles");
+            if (importedStyleCount)
+                status << std::format(L", {} carried {}", importedStyleCount,
+                    importedStyleCount == 1 ? L"style" : L"styles");
         }
         else if (plain)
         {

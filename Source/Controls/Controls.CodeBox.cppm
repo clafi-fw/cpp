@@ -155,7 +155,7 @@ namespace ClaFi::Controls
         // Places the lines the selection reaches, or every line, where the language places them.
         void reindentLines();
     protected:
-        void textTaken(const Text&, const TextEdit*) const override;
+        void layoutTextChanged(const Text&, const TextEdit*) const override;
         void textEdited() override;
         void caretMoved() override;
         void nestedKeyDown(KeyDownEvent&) override;
@@ -208,7 +208,7 @@ namespace ClaFi::Controls
         // The place the caret names on a line of the title block, where it names one.
         [[nodiscard]] std::optional<Syntax::TitlePlace> titlePlace(const CaretLine&) const;
         // Shows the rows the place takes under the name being written, or takes the list down.
-        void listCompletion(CompletionScope, const Syntax::CompletionClasses& owners,
+        void showFilteredCompletions(CompletionScope, const Syntax::CompletionClasses& owners,
             const Syntax::CompletionNames& excludedNames, const CaretLine&, std::size_t wordStart);
         // Builds the items anew: the text's own declarations first, the nearest scope's ahead,
         // then the list's names, the keywords and the title block's by scope - each run in name
@@ -220,14 +220,13 @@ namespace ClaFi::Controls
             const Syntax::CompletionNames& excludedNames);
         // The item's line: the part typed in the accent, the kind muted at the end, the tooltip.
         [[nodiscard]] static DropListItem completionListItem(const CompletionItem&, std::size_t typed);
-        // Reads the text's own declarations anew where the text has changed since the last
-        // reading; the rows follow only where the declarations did.
-        void readDeclarations();
+        // Marks the completion items for rebuilding if the declarations change.
+        void refreshDeclarationsIfNeeded();
         void hideCompletion();
         // Makes the list's window, on the first request.
         void ensureCompletionList();
         // Puts the item's name in place of the name typed, in one edit, with the list down.
-        void takeCompletion(const CompletionItem&);
+        void applyCompletion(const CompletionItem&);
         [[nodiscard]] bool parameterTooltipShown() const;
         // Asks for the tooltip to be brought up to the caret, once the input that asked has been
         // delivered. Opening shows the call the caret stands in; otherwise a tooltip up follows the
@@ -250,8 +249,8 @@ namespace ClaFi::Controls
         // Makes the indent edit a step, or part of the one before it, landing where it says.
         void applyIndentEdit(const std::optional<Syntax::IndentEdit>&, EditKind,
             const Text& stepName = {});
-        // Tab with no selection, or one inside a line: the blanks to the next stop in its place.
-        void insertStop();
+        // Tab indents selected lines or inserts blanks up to the next tab stop.
+        void indentWithTab();
         void shiftLines(bool back);
         // What a step moving that many lines is called - Indent 3 lines.
         [[nodiscard]] static Text linesStepName(std::wstring_view verb, std::size_t lines);
@@ -284,20 +283,18 @@ namespace ClaFi::Controls
         // opened, and whether the text has changed since. See Controls#completionlist
         Syntax::Declarations m_declarations{};
         mutable bool m_declarationsStale{ true };
-        // Whether the character of the press being answered belongs in the text. **The character of
-        // a press is queued before the press is answered**, so a Return that took a row would still
-        // break the line: the press settles this and the character reads it - see charPress.
-        bool m_completionTakesChar{ true };
-        // Whether the edit under way is a row being taken, which is the one edit no list follows.
-        bool m_takingCompletion{ false };
+        // A completion command can consume the key before its queued character arrives.
+        bool m_acceptNextChar{ true };
+        // Applying a completion suppresses the refresh normally triggered by an edit.
+        bool m_applyingCompletion{ false };
         // The tooltip, a window of its own over the box, shown while the caret stands in a call.
         std::optional<ParameterTooltipForm> m_parameterTooltip{};
         // The tooltip asked for on a key, answered once the input that asked has been delivered.
         PopupRequest m_parameterTooltipRequest{};
         // The unit the text read whole says it is indented in, where the box reads one.
         mutable std::optional<Syntax::IndentUnit> m_detectedIndent{};
-        // Whether the key before this one was Escape, which hands a Tab on to the form.
-        bool m_tabLeaves{ false };
+        // After Escape, the next Tab moves focus. Modifier keys preserve this setting.
+        bool m_nextTabMovesFocus{ false };
         mutable Syntax::SourceBlocks m_blocks{};
         mutable Syntax::ParentBlocks m_parentBlocks{};
         mutable bool m_blocksStale{ true };

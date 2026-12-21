@@ -24,21 +24,18 @@ namespace SeeDocs_App::Ui
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    // Makes the project in the folder under the name; the reason where it could not be made.
-    export using ProjectMaker = std::function<std::wstring(const std::filesystem::path& folder,
-        std::wstring_view name)>;
+    // Creates a project and returns an error message on failure or an empty string on success.
+    export using ProjectCreationHandler = std::function<std::wstring(
+        const std::filesystem::path& folder, std::wstring_view name)>;
 
     using NewProjectForm = Form<PanelBase>;
 
-    // **A window of its own** over the one it was raised from, standing until it is answered: it
-    // asks for a new project's name and where to store it, and shows the folder the two make as
-    // they are typed. Create hands the folder to the maker and closes; a refusal, the dialog's or
-    // the maker's, keeps it up with the reason under the folder.
+    // Previews the project folder and shows validation or creation errors below it.
     export class NewProjectDialog : public NewProjectForm
     {
     public:
         NewProjectDialog(FormBase& owner, const std::filesystem::path& location,
-            std::wstring_view name, ProjectMaker);
+            std::wstring_view name, ProjectCreationHandler);
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override
         {
@@ -51,14 +48,14 @@ namespace SeeDocs_App::Ui
     private:
         // A question's caption and its answer, one group of the column.
         [[nodiscard]] static StackPanel& addGroup(StackPanel& column);
-        [[nodiscard]] std::wstring typedName() const;
+        [[nodiscard]] std::wstring trimmedProjectName() const;
         void browse();
-        void writeFolder();
+        void updateFolderPreview();
         void create();
-        // Why the project cannot be made under that name in that folder; empty where it can.
-        [[nodiscard]] std::wstring refusalOf(std::wstring_view name,
+        // Returns an empty string if the name and folder are valid.
+        [[nodiscard]] std::wstring projectValidationError(std::wstring_view name,
             const std::filesystem::path& folder) const;
-        void showRefusal(std::wstring_view reason);
+        void showCreationError(std::wstring_view reason);
     private:
         static constexpr float k_contentPadding = 12.0f;
         static constexpr float k_rowSpacing = 6.0f;      // between a caption and its answer
@@ -66,7 +63,7 @@ namespace SeeDocs_App::Ui
         static constexpr float k_cellSpacing = 8.0f;
         static constexpr float k_columnWidth = 460.0f;
     private:
-        ProjectMaker m_maker;
+        ProjectCreationHandler m_createProject;
         DialogTitle& m_title;
         Panel& m_content;
         StackPanel& m_column;
@@ -81,9 +78,9 @@ namespace SeeDocs_App::Ui
         PromptBox& m_location;
         StackPanel& m_folderGroup;   // the folder, and a reason it cannot be made there
         Label& m_folderCaption;
-        Label& m_folder;
-        Label& m_refusal;
-        StackPanel& m_answers;
+        Label& m_folderPreview;
+        Label& m_errorLabel;
+        StackPanel& m_dialogButtons;
         Button& m_create;   // grayed while no name is typed
     };
 }

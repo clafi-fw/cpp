@@ -43,7 +43,7 @@ namespace PascalScripts_App
         using Base = Documents::DocumentsBrowser<Documents::DocumentsHomePage<>, ScriptPage>;
     private:
         [[nodiscard]] ScriptSearchPage* resultsPage();
-        [[nodiscard]] const Documents::StorageTile* currentStorage();
+        [[nodiscard]] const Documents::StorageTile* currentStorageTile();
         void connectSearch();
         void applySearchQuery();
         void updateMatchStatus();

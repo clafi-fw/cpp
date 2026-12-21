@@ -279,7 +279,7 @@ namespace ClaFi::Controls
             linesStepName(L"Reindent", last - first + 1));
     }
 
-    void CodeBox::textTaken(const Text& text, const TextEdit* edit) const
+    void CodeBox::layoutTextChanged(const Text& text, const TextEdit* edit) const
     {
         m_declarationsStale = true;
         m_blocksStale = true;
@@ -301,10 +301,10 @@ namespace ClaFi::Controls
     void CodeBox::textEdited()
     {
         TextBox::textEdited();
-        m_tabLeaves = false;
+        m_nextTabMovesFocus = false;
         // A list up is about the name as it stood before the edit. A row being taken is the one
         // edit it does not follow: the list has just come down for it.
-        if (completionShown() && !m_takingCompletion)
+        if (completionShown() && !m_applyingCompletion)
             requestCompletion(false);
         // A tooltip up is about the call as it stood before the edit.
         if (parameterTooltipShown())
@@ -314,7 +314,7 @@ namespace ClaFi::Controls
     void CodeBox::caretMoved()
     {
         FoldingTextBox::caretMoved();
-        m_tabLeaves = false;
+        m_nextTabMovesFocus = false;
         // The focus arriving or leaving is a caret move, and it changes what Reindent is about.
         Action::invalidateAll({ StdActions::reindent, StdActions::toggleComment });
         // The caret has left the name the list was about - a click, an arrow key, the focus going.
@@ -331,12 +331,13 @@ namespace ClaFi::Controls
     {
         // Every press settles whether its character belongs in the text before the character
         // arrives - see charPress.
-        m_completionTakesChar = true;
+        m_acceptNextChar = true;
         // Escape hands the key after it to the form, so a Tab right after one moves the focus on.
         // A modifier pressed on the way to that Tab is no key of its own.
         const bool modifierAlone = event.key == Keys::Shift || event.key == Keys::Ctrl
             || event.key == Keys::Alt;
-        const bool tabLeaves = modifierAlone ? m_tabLeaves : std::exchange(m_tabLeaves, false);
+        const bool tabMovesFocus = modifierAlone
+            ? m_nextTabMovesFocus : std::exchange(m_nextTabMovesFocus, false);
         const bool writable = readOnly() == ReadOnly::No;
         const bool shown = completionShown();
         switch (event.key)
@@ -353,7 +354,7 @@ namespace ClaFi::Controls
                 if (answered)
                 {
                     event.handled = true;
-                    m_completionTakesChar = false;
+                    m_acceptNextChar = false;
                     if (tooltip)
                         showParameterTooltip();
                     else
@@ -368,25 +369,25 @@ namespace ClaFi::Controls
             if (shown)
             {
                 // Both keys take the completion and suppress the character that follows.
-                m_completionTakesChar = false;
+                m_acceptNextChar = false;
                 if (event.key == Keys::Tab)
                     event.handled = m_completionList->pickHighlightedItem(event.modifiers, event.stamp);
                 else
                     m_completionList->handleKeyDown(event);
                 if (event.handled)
                     return;
-                m_completionTakesChar = true;
+                m_acceptNextChar = true;
             }
             // Tab indents in a box that can be typed into; with Ctrl or Alt held, or right after
             // Escape, it is the form's. See Controls#indents
-            if (event.key == Keys::Tab && writable && !tabLeaves && !event.modifiers.ctrl
+            if (event.key == Keys::Tab && writable && !tabMovesFocus && !event.modifiers.ctrl
                 && !event.modifiers.alt)
             {
                 event.handled = true;
                 if (event.modifiers.shift)
                     outdentLines();
                 else
-                    insertStop();
+                    indentWithTab();
                 return;
             }
             break;
@@ -405,7 +406,7 @@ namespace ClaFi::Controls
                 hideParameterTooltip();
                 return;
             }
-            m_tabLeaves = true;
+            m_nextTabMovesFocus = true;
             break;
 
         case Keys::BackSpace:
@@ -432,9 +433,9 @@ namespace ClaFi::Controls
 
     void CodeBox::charPress(CharPressEvent& event)
     {
-        if (!m_completionTakesChar)
+        if (!m_acceptNextChar)
         {
-            m_completionTakesChar = true;
+            m_acceptNextChar = true;
             return;
         }
         TextBox::charPress(event);
@@ -707,7 +708,7 @@ namespace ClaFi::Controls
         if (const std::optional<Syntax::TitlePlace> title = titlePlace(line))
         {
             const Syntax::CompletionClasses owners = { title->key ? &title->key->entry : nullptr };
-            listCompletion(CompletionScope::Title, owners, title->excludedNames,
+            showFilteredCompletions(CompletionScope::Title, owners, title->excludedNames,
                 line, title->wordStart);
             return;
         }
@@ -735,7 +736,7 @@ namespace ClaFi::Controls
         // The text's own names are read as the list opens, and again on demand; a list up keeps
         // its reading, since the keys that narrow it change no declaration it is about.
         if (!completionShown() || everything)
-            readDeclarations();
+            refreshDeclarationsIfNeeded();
         // After a dot, the members of the subject's classes - and no list where they are not
         // known. See Syntax#completionmemberclasses
         Syntax::CompletionClasses classes;
@@ -753,7 +754,7 @@ namespace ClaFi::Controls
         const CompletionScope scope = place.member
             ? CompletionScope::Member
             : CompletionScope::Global;
-        listCompletion(scope, classes, {}, line, place.wordStart);
+        showFilteredCompletions(scope, classes, {}, line, place.wordStart);
     }
 
     std::optional<Syntax::TitlePlace> CodeBox::titlePlace(const CaretLine& line) const
@@ -764,7 +765,7 @@ namespace ClaFi::Controls
             line.index, line.caret);
     }
 
-    void CodeBox::listCompletion(const CompletionScope scope,
+    void CodeBox::showFilteredCompletions(const CompletionScope scope,
         const Syntax::CompletionClasses& owners, const Syntax::CompletionNames& excludedNames,
         const CaretLine& line, const std::size_t wordStart)
     {
@@ -939,7 +940,7 @@ namespace ClaFi::Controls
         return listItem;
     }
 
-    void CodeBox::readDeclarations()
+    void CodeBox::refreshDeclarationsIfNeeded()
     {
         if (!std::exchange(m_declarationsStale, false))
             return;
@@ -972,7 +973,7 @@ namespace ClaFi::Controls
         // Ten rows and a bar past that, and a width of its own - the caret it stands under has
         // none to give it.
         m_completionList.emplace(*this, [this](const DropListPick& picked) {
-            takeCompletion(m_completionItems[m_filteredCompletionIndices[picked.itemIndex]]);
+            applyCompletion(m_completionItems[m_filteredCompletionIndices[picked.itemIndex]]);
         }, DropListOptions{
             .maxVisibleRows = k_completionRows,
             .minWidth = k_completionMinWidth
@@ -984,7 +985,7 @@ namespace ClaFi::Controls
         });
     }
 
-    void CodeBox::takeCompletion(const CompletionItem& item)
+    void CodeBox::applyCompletion(const CompletionItem& item)
     {
         const CaretLine line = caretLine();
         const bool title = item.scope == CompletionScope::Title;
@@ -1027,7 +1028,7 @@ namespace ClaFi::Controls
         Text stepName{};
         stepName << L"Complete " << ColoredText{ InkWell::accentInk(), item.name };
         {
-            const ScopedPushPop<bool> takingCompletion{ m_takingCompletion, true };
+            const ScopedPushPop<bool> applyingCompletion{ m_applyingCompletion, true };
             setSelection(line.start + wordStart, line.start + line.caret);
             applyEdit(ensureCaret(), Text{ written }, EditKind::Replace, stepName);
         }
@@ -1075,7 +1076,7 @@ namespace ClaFi::Controls
         }
         // The text's own routines are read as the tooltip opens; a tooltip up keeps its reading.
         if (!parameterTooltipShown())
-            readDeclarations();
+            refreshDeclarationsIfNeeded();
         const std::size_t caret = line.start + line.caret;
         const Syntax::CompletionEntry* entry = Syntax::completionCallee(language, *m_completion,
             m_declarations, call->callee, caret);
@@ -1273,7 +1274,7 @@ namespace ClaFi::Controls
         applyEdit(edit->replaced, Text{ edit->inserted }, kind, stepName, landing);
     }
 
-    void CodeBox::insertStop()
+    void CodeBox::indentWithTab()
     {
         const TextRange range = ensureCaret();
         const TextRange selection = selectedRange();
