@@ -308,10 +308,11 @@ entries go too, down to the most recent half by use. A list of a million fixed-s
 gets there, since a fixed size is not measured; a page of that many texts churns the entries
 its paints need, as every page did before.
 
-## HeldLayouts
+## ParagraphLayoutTracker
 
-Which paragraphs of a TextLayout hold their native layout while k_releaseNativeLayouts is on -
-the switch at the top of TextEngine.Layout.cpp - and which of them are given back first.
+When k_releaseNativeLayouts is enabled in TextEngine.Layout.cpp, ParagraphLayoutTracker records
+which paragraphs retain native layouts. TextLayout uses trimToBudget to choose which layouts to
+release. The switch is off by default.
 
 **Every paragraph is still shaped once**, when the text is. Its bounds and its lines go into the
 paragraph record and the pool, and those are what the fit to the box, the extent the bars range
@@ -324,15 +325,15 @@ the width the text was broken at and the event phase it was shaped in, a change 
 reshapes the text. The width ensurePlacement told the held layouts to place their lines in is
 stated to the rebuilt one after the build, the order a held one was told in.
 
-**What is kept** is the paragraphs nearest what the last draw showed, counted in paragraphs, up to
-k_heldLayoutBudget. A shaping keeps the first ones: all a text shorter than the budget has, so a
-label is never built twice, and what the top of a longer one shows. An edit keeps the last
-paragraphs it shaped, where the caret is, and takes the last of them for the view until the next
-draw shows where the view went. The drawn range is kept whatever the budget says, so a
-view taller than the budget holds what it shows. A draw gives nothing back while it runs, since
-a row it has not reached yet could be the one to go, and trims once it is over; a question
-outside a draw makes room before it builds, so the paragraph it answers about is never the one
-given back.
+**The layout budget** is k_nativeLayoutBudget paragraphs. The first shaping retains layouts
+from the start of the text. After an edit, applyParagraphEdit uses the last inserted paragraph
+as the reference point until the next draw. If the edit only removes paragraphs, it uses the
+index where the deletion started.
+
+During a draw, recordDrawnParagraph extends the range of visible paragraphs. Once the draw ends,
+trimToBudget selects paragraphs farthest from that range for release. It keeps the entire drawn
+range even if that exceeds the budget. A draw that shows no paragraphs keeps the previous range.
+Outside a draw, ensureNativeLayout makes room before rebuilding a missing layout.
 
 **What it costs** is a native build, with the allocations inside it, for every paragraph that comes
 into view: a wheel notch builds a few, a thumb dragged across the document a screenful per frame.

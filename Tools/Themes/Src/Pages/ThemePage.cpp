@@ -109,9 +109,9 @@ namespace Themes_App
         UserTheme::loadTheme(themeNode, m_editTheme);
         if (addMissingElements(m_editTheme))
         {
-            updateDocumentTheme();
+            writeThemeToDocument();
         }
-        showEditTheme();
+        syncControlsFromTheme();
         // The theme as the controls now show it, palette hues included, is where undo bottoms out.
         m_history.reset(m_editTheme);
         restoreSelectedView();
@@ -121,11 +121,11 @@ namespace Themes_App
     {
         m_editTheme.properties.requiredElements = required;
         addMissingElements(m_editTheme);
-        m_design.page.rebuildRules();
-        edited(EditPhase::Settled, changeStepName(L"Required elements"));
+        m_designTab.page.rebuildRules();
+        recordThemeEdit(EditPhase::Settled, changeStepName(L"Required elements"));
         if (visible())
         {
-            updateSamples();
+            refreshTabIconAndPreview();
             refreshActiveCodeView();
         }
     }
@@ -142,7 +142,7 @@ namespace Themes_App
 
     void ThemePage::refreshThemePreview()
     {
-        m_darkModeFloorSlider.setBase(elementColor(Elements::Page.token));
+        m_darkModeFloorSlider.setBase(restingSurfaceColor(Elements::Page.token));
         m_pigmentGrid.invalidate();
         Base::refreshThemePreview();
     }
@@ -154,7 +154,7 @@ namespace Themes_App
         updatePigmentSwatches();
         applySelectedPaletteMap();
 
-        edited(phase, m_anchorHueStepName);
+        recordThemeEdit(phase, m_anchorHueStepName);
     }
 
     const ColorHarmonyItem* ThemePage::selectedHarmonyItem() const
@@ -183,13 +183,13 @@ namespace Themes_App
         Text stepName{};
         stepName << ColoredText{ InkWell::accentInk(), L"Harmony" } << L" change to ";
         stepName << ColoredText{ InkWell::accentInk(), harmony.name() };
-        edited(EditPhase::Settled, stepName);
+        recordThemeEdit(EditPhase::Settled, stepName);
     }
 
     void ThemePage::paletteMapChanged()
     {
         applySelectedPaletteMap();
-        edited(EditPhase::Settled, m_paletteMapStepName);
+        recordThemeEdit(EditPhase::Settled, m_paletteMapStepName);
     }
 
     void ThemePage::applySelectedPaletteMap()
@@ -200,7 +200,7 @@ namespace Themes_App
         for (std::size_t i = 0; i != 3; ++i)
             editColors().paletteHues[i] = harmony.color(map[i]).hue();
 
-        updateSamples();
+        refreshTabIconAndPreview();
     }
 
     void ThemePage::updatePigmentSwatches()
@@ -302,7 +302,7 @@ namespace Themes_App
     {
         const PaletteRow descriptor = paletteRow(ink);
         return ruleBaseOn(
-            elementColor(Elements::Section.token),
+            restingSurfaceColor(Elements::Section.token),
             editColors().*descriptor.effect,
             channel,
             themesManager().resolvedColorMode(),
@@ -313,20 +313,20 @@ namespace Themes_App
     // Each ramp reads its rule's other channels, and the preview reads the pigment.
     void ThemePage::pigmentChanged(const EditPhase phase, const Text& stepName)
     {
-        updateSamples();
-        edited(phase, stepName);
+        refreshTabIconAndPreview();
+        recordThemeEdit(phase, stepName);
     }
 
     void ThemePage::darkModeFloorChanged(const EditPhase phase)
     {
         editColors().darkModeFloor = m_darkModeFloorSlider.position();
         // Every swatch and every ramp that stands on a surface moves with the floor.
-        updateSamples();
-        edited(phase, m_darkModeFloorStepName);
+        refreshTabIconAndPreview();
+        recordThemeEdit(phase, m_darkModeFloorStepName);
     }
 
     // m_restoringTheme keeps the control updates out of the undo history.
-    void ThemePage::showEditTheme()
+    void ThemePage::syncControlsFromTheme()
     {
         // Restoring a theme should not trigger a slider change or a tooltip.
         m_anchorHueSlider.syncFromChannel();
@@ -360,27 +360,28 @@ namespace Themes_App
         //
         // TODO: Decide what the selector should show when no map matches. The default
         // theme uses 210/210/260, but its monochromatic harmony has only one hue.
-        updateSamples();
+        refreshTabIconAndPreview();
         bindPigmentEditors();
-        m_design.page.rebuildRules();
+        m_designTab.page.rebuildRules();
     }
 
-    void ThemePage::updateSamples()
+    void ThemePage::refreshTabIconAndPreview()
     {
-        m_tabIcon = ThemeIconColors{ m_editTheme };
+        m_tabIconColors = ThemeIconColors{ m_editTheme };
         refreshThemePreview();
     }
 
-    void ThemePage::edited(const EditPhase phase, const Text& stepName, const RuleSelection& at)
+    void ThemePage::recordThemeEdit(const EditPhase phase, const Text& stepName,
+        const RuleSelection& at)
     {
         // Restoring controls can trigger edit handlers. Skip the document and history
         // updates until the restore is complete.
         if (m_restoringTheme)
             return;
 
-        updateDocumentTheme();
+        writeThemeToDocument();
         m_history.record(m_editTheme, phase, stepName,
-            DesignPlace{ .page = std::wstring{ m_design.page.currentPageAnchor() },
+            DesignPlace{ .page = std::wstring{ m_designTab.page.currentPageAnchor() },
                 .selection = at });
         // A presenter keeps the answer it was last given until it is told to ask again.
         StdActions::invalidateHistory();
@@ -399,32 +400,32 @@ namespace Themes_App
     void ThemePage::undo(const std::size_t steps)
     {
         if (const ThemeHistory::Landing landing = m_history.undo(steps))
-            showHistoryState(landing);
+            restoreHistoryState(landing);
     }
 
     void ThemePage::redo(const std::size_t steps)
     {
         if (const ThemeHistory::Landing landing = m_history.redo(steps))
-            showHistoryState(landing);
+            restoreHistoryState(landing);
     }
 
-    void ThemePage::showHistoryState(const ThemeHistory::Landing& landing)
+    void ThemePage::restoreHistoryState(const ThemeHistory::Landing& landing)
     {
         {
             const ScopedPushPop<bool> restoring{ m_restoringTheme, true };
             m_editTheme = *landing.state;
-            showEditTheme();
+            syncControlsFromTheme();
         }
         // After the sync, which has rebuilt the rows the selection names. The tree's pick reaches
         // the browser as the tab's anchor the way a click on it does - see designSelectionChanged.
-        m_design.page.showPlace(*landing.place);
-        updateDocumentTheme();
+        m_designTab.page.showPlace(*landing.place);
+        writeThemeToDocument();
         // A code page states the theme, and one of them may be the page showing.
         refreshActiveCodeView();
         StdActions::invalidateHistory();
     }
 
-    void ThemePage::updateDocumentTheme() const
+    void ThemePage::writeThemeToDocument() const
     {
         themesManager().saveTheme(m_editTheme, documentNode().as<Dom::Value<AppTheme>>());
     }
@@ -448,7 +449,7 @@ namespace Themes_App
     // The preview follows every pick, the ones showAnchor makes included.
     void ThemePage::designSelectionChanged()
     {
-        showPreview(m_design.page.previewForCurrentEntry());
+        showPreview(m_designTab.page.previewForCurrentEntry());
         if (m_selectingPageByAnchor || !visible())
         {
             return;
@@ -458,13 +459,13 @@ namespace Themes_App
             ? Browser::HistoryAction::Push
             : Browser::HistoryAction::Replace;
         tab().browserControl().goTo(
-            Url{ tab().pageData()->path(), m_design.page.currentPageAnchor() }, historyAction);
+            Url{ tab().pageData()->path(), m_designTab.page.currentPageAnchor() }, historyAction);
     }
 
     void ThemePage::showAnchor(const Browser::ShowAnchorEvent& event)
     {
         const ScopedPushPop<bool> showing{ m_selectingPageByAnchor, true };
-        m_design.page.selectPageByAnchor(event.url.fragment());
+        m_designTab.page.selectPageByAnchor(event.url.fragment());
     }
 
     void ThemePage::followElementLink(LinkClickEvent& event)
@@ -488,16 +489,16 @@ namespace Themes_App
         const RuleSelection& at)
     {
         // A pigment's ramps stand on a surface the rules color.
-        updateSamples();
-        edited(phase, stepName, at);
+        refreshTabIconAndPreview();
+        recordThemeEdit(phase, stepName, at);
     }
 
-    Hsl ThemePage::elementColor(const std::wstring_view style)
+    Hsl ThemePage::restingSurfaceColor(const std::wstring_view style)
     {
         return restingSurface(m_editTheme, style, themesManager().resolvedColorMode());
     }
 
-    Hsl ThemePage::elementTextColor(const std::wstring_view style)
+    Hsl ThemePage::restingTextColor(const std::wstring_view style)
     {
         return restingInk(m_editTheme, style, themesManager().resolvedColorMode());
     }
@@ -520,9 +521,9 @@ namespace Themes_App
         if (shadow)
             result = shadowBaseColor(style);
         else if (rule.output == PaintChannel::Text)
-            result = elementTextColor(style);
+            result = restingTextColor(style);
         else
-            result = elementColor(style);
+            result = restingSurfaceColor(style);
 
         const float lightnessFloor = shadow ? k_noFloor : editColors().darkModeFloor;
         return ruleBaseOn(result, rule.effect, channel, mode, lightnessFloor);

@@ -57,7 +57,7 @@ namespace SeeDocs_App
     {
         const auto mark = [&](const SourceToken* token) -> std::wstring_view {
             if (token && token->type == SourceTokenKind::Punctuator)
-                return source.text(*token);
+                return source.tokenText(*token);
             return {};
         };
         if (mark(peek()) != L"=")
@@ -79,7 +79,7 @@ namespace SeeDocs_App
             last = token;
             ++at;
         }
-        return last ? source.slice(*first, *last) : std::wstring{};
+        return last ? source.declarationText(*first, *last) : std::wstring{};
     }
 
     export template<typename ReadLine, typename IsComment>
@@ -101,7 +101,7 @@ namespace SeeDocs_App
     {
         return continuationCount(tail.line, tail.start, source.lineCount(),
             [&](const std::size_t at) { return source.line(at); },
-            [&](const std::size_t at) { return source.kindOf(at) == LineKind::CommentOnly; });
+            [&](const std::size_t at) { return source.lineKind(at) == LineKind::CommentOnly; });
     }
 
     export template<typename IsComment, typename Continuations>
@@ -120,9 +120,9 @@ namespace SeeDocs_App
     [[nodiscard]] std::size_t commentStartAbove(const Source& source, const std::size_t line)
     {
         return commentStartAbove(line,
-            [&source](std::size_t at) { return source.kindOf(at) == LineKind::CommentOnly; },
+            [&source](std::size_t at) { return source.lineKind(at) == LineKind::CommentOnly; },
             [&source](const std::size_t at) -> std::size_t {
-                const SourceToken* tail = source.trailingToken(at);
+                const SourceToken* tail = source.trailingCommentToken(at);
                 return tail ? continuationCount(source, *tail) : 0;
             });
     }
@@ -245,9 +245,9 @@ namespace SeeDocs_App
     {
         Comment comment;
         std::wstring trailingWords;
-        if (const SourceToken* tail = source.trailingToken(line))
+        if (const SourceToken* tail = source.trailingCommentToken(line))
         {
-            comment.trailing = withoutSeparators(body(source.text(*tail)));
+            comment.trailing = withoutSeparators(body(source.tokenText(*tail)));
             const std::size_t end = line + 1 + continuationCount(source, *tail);
             trailingWords = commentWords(source, line, end, tail->start, language, rules.format);
         }

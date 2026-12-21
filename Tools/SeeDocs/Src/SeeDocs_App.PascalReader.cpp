@@ -319,15 +319,15 @@ namespace SeeDocs_App
         public:
             UnitText(std::wstring_view text, const PascalSymbols&);
             [[nodiscard]] const TokenList& tokens() const { return m_tokens; }
-            [[nodiscard]] std::wstring_view text(const Token&) const;
+            [[nodiscard]] std::wstring_view tokenText(const Token&) const;
             [[nodiscard]] std::size_t lineCount() const { return m_lines.size(); }
-            [[nodiscard]] LineKind kindOf(const std::size_t line) const { return m_kinds[line]; }
+            [[nodiscard]] LineKind lineKind(const std::size_t line) const { return m_kinds[line]; }
             [[nodiscard]] std::wstring_view line(std::size_t index) const;
             // The comment ending a line of code, or nothing.
-            [[nodiscard]] const Token* trailingToken(std::size_t line) const;
+            [[nodiscard]] const Token* trailingCommentToken(std::size_t line) const;
             // The text from one token to another, both included, its comments and directives cut
             // out and its blanks folded.
-            [[nodiscard]] std::wstring slice(const Token& from, const Token& to) const;
+            [[nodiscard]] std::wstring declarationText(const Token& from, const Token& to) const;
             // The text from one token to another as written, each line after the first set back
             // by the first one's indent.
             [[nodiscard]] std::wstring written(const Token& from, const Token& to) const;
@@ -363,7 +363,7 @@ namespace SeeDocs_App
             }
         }
 
-        std::wstring_view UnitText::text(const Token& token) const
+        std::wstring_view UnitText::tokenText(const Token& token) const
         {
             return token.viewOf(m_lines);
         }
@@ -373,7 +373,7 @@ namespace SeeDocs_App
             return m_lines[index];
         }
 
-        std::wstring UnitText::slice(const Token& from, const Token& to) const
+        std::wstring UnitText::declarationText(const Token& from, const Token& to) const
         {
             return declarationSlice(m_lines, m_tokens, m_firstTokens, from, to, SourceLanguage::Pascal, true);
         }
@@ -401,12 +401,12 @@ namespace SeeDocs_App
         // In braces or in (*$ *).
         void UnitText::takeDirective(const Token& token)
         {
-            const std::optional<Directive> directive = directiveOf(text(token));
+            const std::optional<Directive> directive = directiveOf(tokenText(token));
             if (directive)
                 m_conditionals.take(*directive);
         }
 
-        const Token* UnitText::trailingToken(const std::size_t line) const
+        const Token* UnitText::trailingCommentToken(const std::size_t line) const
         {
             if (m_kinds[line] != LineKind::Code)
                 return nullptr;
@@ -537,7 +537,7 @@ namespace SeeDocs_App
 
         std::wstring_view UnitReader::text(const Token& token) const
         {
-            return m_text.text(token);
+            return m_text.tokenText(token);
         }
 
         bool UnitReader::isWord(const Token* token, const std::wstring_view word) const
@@ -1364,7 +1364,7 @@ namespace SeeDocs_App
             std::size_t at = afterLine + 1;
             while (at < beforeLine)
             {
-                if (m_text.kindOf(at) != LineKind::CommentOnly)
+                if (m_text.lineKind(at) != LineKind::CommentOnly)
                 {
                     lines.push_back(paragraphBreak(m_text.line(at)));
                     ++at;
@@ -1373,7 +1373,7 @@ namespace SeeDocs_App
                 if (comment.readAt == 0)
                     comment.readAt = at + 1;
                 std::vector<std::wstring_view> run;
-                for (; at < beforeLine && m_text.kindOf(at) == LineKind::CommentOnly; ++at)
+                for (; at < beforeLine && m_text.lineKind(at) == LineKind::CommentOnly; ++at)
                     run.push_back(m_text.line(at));
                 const CommentLines cut = cutComment(run, ClaFi::leadingBlanks(run.front()),
                     SourceLanguage::Pascal, m_rules.format);
@@ -1585,7 +1585,7 @@ namespace SeeDocs_App
         {
             if (first > last || last >= m_code.size())
                 return {};
-            return m_text.slice(code(first), code(last));
+            return m_text.declarationText(code(first), code(last));
         }
 
         // A type as a page spells it: a unit's dots in a qualified name written the C++ way,

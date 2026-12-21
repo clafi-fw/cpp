@@ -39,10 +39,10 @@ namespace ClaFi
         };
     }
 
-    // Whether a measured paragraph gives its native layout back. See TextEngine-Types#heldlayouts
+    // Release unused native layouts after measurement. See TextEngine-Types#paragraphlayouttracker
     constexpr bool k_releaseNativeLayouts = false;
     // How many native layouts a layout holds between draws, when measured ones are given back.
-    constexpr std::size_t k_heldLayoutBudget = 256;
+    constexpr std::size_t k_nativeLayoutBudget = 256;
 
     // Inline objects arrive in text order as well, and each one occupies a character of its own,
     // so the same walk applies with the object's position in place of a span's range: the cursor
@@ -408,27 +408,28 @@ namespace ClaFi
         return origin;
     }
 
-    // HeldLayouts
+    // ParagraphLayoutTracker
 
-    void HeldLayouts::clear()
+    void ParagraphLayoutTracker::clear()
     {
-        m_paragraphs.clear();
+        m_retainedParagraphIndices.clear();
         m_drawnFirst = k_maxSize;
         m_drawnLast = 0;
     }
 
-    void HeldLayouts::add(std::size_t paragraph)
+    void ParagraphLayoutTracker::trackParagraph(std::size_t paragraph)
     {
-        m_paragraphs.push_back(paragraph);
+        m_retainedParagraphIndices.push_back(paragraph);
     }
 
-    void HeldLayouts::splice(std::size_t first, std::size_t replaced, std::size_t inserted)
+    void ParagraphLayoutTracker::applyParagraphEdit(std::size_t first, std::size_t replaced,
+        std::size_t inserted)
     {
         const std::size_t end = first + replaced;
-        std::erase_if(m_paragraphs, [first, end](std::size_t paragraph){
+        std::erase_if(m_retainedParagraphIndices, [first, end](std::size_t paragraph){
             return paragraph >= first && paragraph < end;
         });
-        for (std::size_t& paragraph : m_paragraphs)
+        for (std::size_t& paragraph : m_retainedParagraphIndices)
         {
             if (paragraph >= end)
                 paragraph = paragraph - replaced + inserted;
@@ -439,56 +440,61 @@ namespace ClaFi
         m_drawnLast = m_drawnFirst;
     }
 
-    void HeldLayouts::beginDraw()
+    void ParagraphLayoutTracker::beginDraw()
     {
         m_drawing = true;
-        m_keptFirst = m_drawnFirst;
-        m_keptLast = m_drawnLast;
+        m_previousFirstDrawn = m_drawnFirst;
+        m_previousLastDrawn = m_drawnLast;
         m_drawnFirst = k_maxSize;
         m_drawnLast = 0;
     }
 
-    void HeldLayouts::drawn(std::size_t paragraph)
+    void ParagraphLayoutTracker::recordDrawnParagraph(std::size_t paragraph)
     {
         m_drawnFirst = std::min(m_drawnFirst, paragraph);
         m_drawnLast = std::max(m_drawnLast, paragraph);
     }
 
-    void HeldLayouts::endDraw()
+    void ParagraphLayoutTracker::endDraw()
     {
         m_drawing = false;
         // A draw clipped out of the view entirely says nothing about where the view is.
         if (m_drawnFirst > m_drawnLast)
         {
-            m_drawnFirst = m_keptFirst;
-            m_drawnLast = m_keptLast;
+            m_drawnFirst = m_previousFirstDrawn;
+            m_drawnLast = m_previousLastDrawn;
         }
     }
 
-    std::span<const std::size_t> HeldLayouts::trim(std::size_t budget)
+    std::span<const std::size_t> ParagraphLayoutTracker::trimToBudget(std::size_t budget)
     {
-        m_released.clear();
-        if (m_paragraphs.size() <= budget)
-            return m_released;
+        m_releasedParagraphIndices.clear();
+        if (m_retainedParagraphIndices.size() <= budget)
+            return m_releasedParagraphIndices;
 
         // The drawn range is kept whatever the budget says, so only what lies outside it competes.
-        const auto covered = std::partition(m_paragraphs.begin(), m_paragraphs.end(),
+        const auto covered = std::partition(
+            m_retainedParagraphIndices.begin(), m_retainedParagraphIndices.end(),
             [this](std::size_t paragraph){
-                return distance(paragraph) != 0;
+                return distanceFromDrawnRange(paragraph) != 0;
             });
-        const std::size_t outside = static_cast<std::size_t>(covered - m_paragraphs.begin());
-        const std::size_t released = std::min(m_paragraphs.size() - budget, outside);
-        std::nth_element(m_paragraphs.begin(), m_paragraphs.begin() + released, covered,
+        const std::size_t outside = static_cast<std::size_t>(
+            covered - m_retainedParagraphIndices.begin());
+        const std::size_t released = std::min(m_retainedParagraphIndices.size() - budget, outside);
+        std::nth_element(m_retainedParagraphIndices.begin(),
+            m_retainedParagraphIndices.begin() + released, covered,
             [this](std::size_t left, std::size_t right){
-                return distance(left) > distance(right);
+                return distanceFromDrawnRange(left) > distanceFromDrawnRange(right);
             });
 
-        m_released.assign(m_paragraphs.begin(), m_paragraphs.begin() + released);
-        m_paragraphs.erase(m_paragraphs.begin(), m_paragraphs.begin() + released);
-        return m_released;
+        m_releasedParagraphIndices.assign(m_retainedParagraphIndices.begin(),
+            m_retainedParagraphIndices.begin() + released);
+        m_retainedParagraphIndices.erase(m_retainedParagraphIndices.begin(),
+            m_retainedParagraphIndices.begin() + released);
+        return m_releasedParagraphIndices;
     }
 
-    std::size_t HeldLayouts::distance(std::size_t paragraph) const
+    std::size_t ParagraphLayoutTracker::distanceFromDrawnRange(std::size_t paragraph) const
     {
         // Before any draw the top of the text stands for the view.
         if (m_drawnFirst > m_drawnLast)
@@ -599,7 +605,7 @@ namespace ClaFi
             // A slice longer than the budget keeps the layouts at its end, where the edit ended.
             if constexpr (k_releaseNativeLayouts)
             {
-                if (newSliceCount - i > k_heldLayoutBudget)
+                if (newSliceCount - i > k_nativeLayoutBudget)
                     state.nativeLayout.reset();
             }
             slice.push_back(std::move(state));
@@ -629,13 +635,13 @@ namespace ClaFi
 
         if constexpr (k_releaseNativeLayouts)
         {
-            m_held.splice(firstIndex, oldSliceCount, newSliceCount);
+            m_layoutTracker.applyParagraphEdit(firstIndex, oldSliceCount, newSliceCount);
             for (std::size_t i = firstIndex; i != firstIndex + newSliceCount; ++i)
             {
                 if (m_paragraphs[i].nativeLayout)
-                    m_held.add(i);
+                    m_layoutTracker.trackParagraph(i);
             }
-            releaseNatives(m_held.trim(k_heldLayoutBudget));
+            releaseNativeLayouts(m_layoutTracker.trimToBudget(k_nativeLayoutBudget));
         }
 
         // The lines likewise: assigned over where the count held, which a re-shaped paragraph
@@ -805,7 +811,7 @@ namespace ClaFi
             }
         }
         if constexpr (k_releaseNativeLayouts)
-            m_held.beginDraw();
+            m_layoutTracker.beginDraw();
         DrawTextResult result{ .drawn = true, .trimmed = !m_globalLineFades.empty() };
 
 
@@ -885,7 +891,7 @@ namespace ClaFi
 
                 if constexpr (k_releaseNativeLayouts)
                 {
-                    m_held.drawn(paragraphIndex);
+                    m_layoutTracker.recordDrawnParagraph(paragraphIndex);
                 }
 
                 // A text with no selection of its own shows the current match as one, which is how a
@@ -987,7 +993,7 @@ namespace ClaFi
                 {
                     FloatRect nativeBounds = paraDrawBounds;
                     nativeBounds.left += paragraphOffset(paragraph);
-                    nativeOf(paragraph).draw(controlContext, nativeBounds,
+                    ensureNativeLayout(paragraph).draw(controlContext, nativeBounds,
                         drawnColors,
                         buffers.scripts,
                         buffers.hits,
@@ -1039,8 +1045,8 @@ namespace ClaFi
         // Trimmed once the draw is over: during it, a row it has not reached yet could go back.
         if constexpr (k_releaseNativeLayouts)
         {
-            m_held.endDraw();
-            releaseNatives(m_held.trim(k_heldLayoutBudget));
+            m_layoutTracker.endDraw();
+            releaseNativeLayouts(m_layoutTracker.trimToBudget(k_nativeLayoutBudget));
         }
 
         return result;
@@ -1146,7 +1152,7 @@ namespace ClaFi
         bool isTrailing = false;
         std::size_t localPos = p.monoFont
             ? p.monoFont->hitTest(paragraphText(p), localPt.x, &isTrailing)
-            : nativeOf(p).hitTestPoint(localPt, &isTrailing);
+            : ensureNativeLayout(p).hitTestPoint(localPt, &isTrailing);
 
         // Map DWrite char index + trailing half to a Logical Insertion Point
         std::size_t offset = localPos + (isTrailing ? 1 : 0);
@@ -1393,7 +1399,7 @@ namespace ClaFi
         m_bakedText.rebuild(*m_text, m_format, m_editable);
         m_paragraphs.clear();
         m_lines.clear();
-        m_held.clear();
+        m_layoutTracker.clear();
         m_paragraphs.reserve(m_bakedText.paragraphs().size());
 
         const float breakAt = breakWidth();
@@ -1407,8 +1413,8 @@ namespace ClaFi
             {
                 if (state.nativeLayout)
                 {
-                    if (m_held.count() < k_heldLayoutBudget)
-                        m_held.add(m_paragraphs.size());
+                    if (m_layoutTracker.count() < k_nativeLayoutBudget)
+                        m_layoutTracker.trackParagraph(m_paragraphs.size());
                     else
                         state.nativeLayout.reset();
                 }
@@ -1657,7 +1663,7 @@ namespace ClaFi
             return;
         // Telling a layout is not free: every setter discards the analysis the build paid for,
         // and the GetMetrics inside setMaxWidth pays for it again. One given back is told when
-        // it is built again - see rebuiltNative.
+        // it is built again. See rebuildNativeLayout.
         if (p.nativeLayout)
             p.nativeLayout->setMaxWidth(placed);
         p.alignedWidth = placed;
@@ -1988,7 +1994,7 @@ namespace ClaFi
         bool trailing = false;
         const std::size_t pos = p.monoFont
             ? p.monoFont->hitTest(paragraphText(p), x, &trailing)
-            : nativeOf(p).hitTestPoint({ x, local.y }, &trailing);
+            : ensureNativeLayout(p).hitTestPoint({ x, local.y }, &trailing);
         // The native hit names the nearest character even past the end of the line.
         if (pos >= p.textLength || !glyphRect(p, pos).contains(local))
         {
@@ -2009,7 +2015,7 @@ namespace ClaFi
     {
         if (!p.monoFont)
         {
-            FloatRect rect = nativeOf(p).getCharRect(localPos, trailing);
+            FloatRect rect = ensureNativeLayout(p).getCharRect(localPos, trailing);
             rect.offset(FloatPoint{ paragraphOffset(p), 0.0f });
             return rect;
         }
@@ -2119,7 +2125,7 @@ namespace ClaFi
         }
         else
         {
-            nativeOf(paragraph).appendInkAcross(localRange, bandTop, bandBottom, result);
+            ensureNativeLayout(paragraph).appendInkAcross(localRange, bandTop, bandBottom, result);
         }
         const float offset = paragraphOffset(paragraph);
         for (std::size_t i = first; i != result.size(); ++i)
@@ -2455,7 +2461,7 @@ namespace ClaFi
         };
     }
 
-    INativeTextLayout& TextLayout::nativeOf(const ParagraphLayoutState& paragraph)
+    INativeTextLayout& TextLayout::ensureNativeLayout(const ParagraphLayoutState& paragraph)
     {
         const std::size_t index = static_cast<std::size_t>(&paragraph - m_paragraphs.data());
         ParagraphLayoutState& held = m_paragraphs[index];
@@ -2465,16 +2471,16 @@ namespace ClaFi
             {
                 // Room is made before it comes in, so the paragraph answered for is not the one
                 // given back. A draw makes none until it is over.
-                if (!m_held.drawing())
-                    releaseNatives(m_held.trim(k_heldLayoutBudget - 1));
-                held.nativeLayout = rebuiltNative(index);
-                m_held.add(index);
+                if (!m_layoutTracker.drawing())
+                    releaseNativeLayouts(m_layoutTracker.trimToBudget(k_nativeLayoutBudget - 1));
+                held.nativeLayout = rebuildNativeLayout(index);
+                m_layoutTracker.trackParagraph(index);
             }
         }
         return *held.nativeLayout;
     }
 
-    std::unique_ptr<INativeTextLayout> TextLayout::rebuiltNative(std::size_t paragraph)
+    std::unique_ptr<INativeTextLayout> TextLayout::rebuildNativeLayout(std::size_t paragraph)
     {
         const ParagraphStyle& style = m_bakedText.paragraphs()[paragraph];
         SpanCursors cursors = cursorsAt(style.range.start);
@@ -2503,7 +2509,7 @@ namespace ClaFi
         };
     }
 
-    void TextLayout::releaseNatives(std::span<const std::size_t> paragraphs)
+    void TextLayout::releaseNativeLayouts(std::span<const std::size_t> paragraphs)
     {
         for (const std::size_t paragraph : paragraphs)
             m_paragraphs[paragraph].nativeLayout.reset();

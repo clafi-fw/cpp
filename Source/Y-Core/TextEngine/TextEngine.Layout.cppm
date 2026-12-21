@@ -147,7 +147,7 @@ namespace ClaFi
     // which holds no native layout at all. See TextEngine-Types#mono-paragraph
     struct ParagraphLayoutState
     {
-        // Null for a paragraph on cells, and for one whose layout was given back - see HeldLayouts.
+        // Null for a cell-based paragraph or one whose native layout was released.
         std::unique_ptr<INativeTextLayout> nativeLayout;
         // The font a paragraph on cells is laid out on, and null for one shaped natively.
         MonoFont* monoFont;
@@ -168,33 +168,33 @@ namespace ClaFi
         bool hidden{ false };
     };
 
-    // The paragraphs of a layout holding their native layout.
-    class HeldLayouts
+    // Track which paragraphs retain native layouts and which were drawn most recently.
+    class ParagraphLayoutTracker
     {
     public:
         void clear();
-        void add(std::size_t paragraph);
+        void trackParagraph(std::size_t paragraph);
         // Paragraphs [first, first + replaced) became inserted others, the last taken as in view.
-        void splice(std::size_t first, std::size_t replaced, std::size_t inserted);
+        void applyParagraphEdit(std::size_t first, std::size_t replaced, std::size_t inserted);
         void beginDraw();
-        void drawn(std::size_t paragraph);
+        void recordDrawnParagraph(std::size_t paragraph);
         void endDraw();
         [[nodiscard]] bool drawing() const { return m_drawing; }
-        [[nodiscard]] std::size_t count() const { return m_paragraphs.size(); }
+        [[nodiscard]] std::size_t count() const { return m_retainedParagraphIndices.size(); }
         // The paragraphs past the budget, taken out farthest first - valid until the next call.
-        [[nodiscard]] std::span<const std::size_t> trim(std::size_t budget);
+        [[nodiscard]] std::span<const std::size_t> trimToBudget(std::size_t budget);
     private:
         // How many paragraphs lie between this one and the drawn range.
-        [[nodiscard]] std::size_t distance(std::size_t paragraph) const;
+        [[nodiscard]] std::size_t distanceFromDrawnRange(std::size_t paragraph) const;
     private:
-        std::vector<std::size_t> m_paragraphs{};
-        std::vector<std::size_t> m_released{};   // what the last trim took out
+        std::vector<std::size_t> m_retainedParagraphIndices{};
+        std::vector<std::size_t> m_releasedParagraphIndices{};
         // The paragraphs the last draw showed - first past last before any draw has shown one.
         std::size_t m_drawnFirst{ k_maxSize };
         std::size_t m_drawnLast{ 0 };
         // The range a draw began over, which a draw showing nothing keeps.
-        std::size_t m_keptFirst{ k_maxSize };
-        std::size_t m_keptLast{ 0 };
+        std::size_t m_previousFirstDrawn{ k_maxSize };
+        std::size_t m_previousLastDrawn{ 0 };
         bool m_drawing{ false };
     };
 
@@ -392,12 +392,12 @@ namespace ClaFi
         [[nodiscard]] ParagraphLayoutState shapeParagraph(const ParagraphStyle&,
             float boundsWidth, SpanCursors&, Lines&);
         // The paragraph's native layout, built again first where it was given back.
-        [[nodiscard]] INativeTextLayout& nativeOf(const ParagraphLayoutState&);
+        [[nodiscard]] INativeTextLayout& ensureNativeLayout(const ParagraphLayoutState&);
         // A native paragraph's layout as the shaping built it, told the box it was told since.
-        [[nodiscard]] std::unique_ptr<INativeTextLayout> rebuiltNative(std::size_t paragraph);
+        [[nodiscard]] std::unique_ptr<INativeTextLayout> rebuildNativeLayout(std::size_t paragraph);
         // The cursors a walk from the first paragraph would carry to pos, found by bisection.
         [[nodiscard]] SpanCursors cursorsAt(std::size_t pos) const;
-        void releaseNatives(std::span<const std::size_t> paragraphs);
+        void releaseNativeLayouts(std::span<const std::size_t> paragraphs);
     private:
         const Text* m_text{ nullptr };
         TextFormat m_format{}; // a copy, so the caller's may change or go
@@ -437,7 +437,7 @@ namespace ClaFi
         float m_globalCollapseBaseline{ -9999.0f };
         float m_collapseXOffset{ 0.0f };
         // The paragraphs holding a native layout, while k_releaseNativeLayouts is on.
-        HeldLayouts m_held;
+        ParagraphLayoutTracker m_layoutTracker;
         Lines m_rebuiltLines;   // the pool a rebuilt paragraph's lines are dropped into
     };
 

@@ -410,39 +410,43 @@ namespace SeeDocs_App
             [[nodiscard]] bool preprocessed() const { return m_preprocess != Preprocess::None; }
             // What the branches read include.
             [[nodiscard]] const Includes& includes() const { return m_includes; }
-            [[nodiscard]] std::wstring_view text(const Token&) const;
+            [[nodiscard]] std::wstring_view tokenText(const Token&) const;
             [[nodiscard]] std::size_t lineCount() const { return m_lines.size(); }
-            [[nodiscard]] LineKind kindOf(const std::size_t line) const { return m_kinds[line]; }
+            [[nodiscard]] LineKind lineKind(const std::size_t line) const
+            {
+                return m_lineKinds[line];
+            }
             [[nodiscard]] std::wstring_view line(const std::size_t index) const
             {
                 return m_lines[index];
             }
             // The line's width with its trailing blanks taken off.
-            [[nodiscard]] std::size_t width(std::size_t line) const;
+            [[nodiscard]] std::size_t lineWidthWithoutTrailingSpace(std::size_t line) const;
             // The comment ending a line of code, or nothing.
-            [[nodiscard]] const Token* trailingToken(std::size_t line) const;
+            [[nodiscard]] const Token* trailingCommentToken(std::size_t line) const;
             // The text from one token to another, both included, comments cut out and lines joined
             // with one blank.
-            [[nodiscard]] std::wstring slice(const Token& from, const Token& to) const;
+            [[nodiscard]] std::wstring declarationText(const Token& from, const Token& to) const;
             // The text from one token to another, both included, as the file has it: its lines
             // and comments kept, each line after the first set back by the first one's indent.
-            [[nodiscard]] std::wstring written(const Token& from, const Token& to) const;
+            [[nodiscard]] std::wstring originalDeclarationText(const Token& from,
+                const Token& to) const;
         private:
             void tokenizeLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void preprocessLine(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void readDirective(std::size_t index, Syntax::LineState&, Syntax::StateStrings&);
             void expandLine(std::size_t index, const Syntax::LineState&,
                 const Syntax::StateStrings&);
-            [[nodiscard]] std::wstring_view writtenLine(std::size_t index) const;
+            [[nodiscard]] std::wstring_view originalLine(std::size_t index) const;
             // Where a character of a line as read stands in the line as written.
-            [[nodiscard]] TextRange writtenRun(std::size_t line, std::size_t column) const;
+            [[nodiscard]] TextRange originalColumnRange(std::size_t line, std::size_t column) const;
         private:
             Lines m_lines;
-            Lines m_writtenLines;          // preprocessed, the lines as the file has them
-            std::vector<TextRanges> m_origins;   // source ranges for lines changed by macros
+            Lines m_originalLines; // saved before macro expansion
+            std::vector<TextRanges> m_originalColumnRanges; // source columns by expanded position
             TokenList m_tokens;
-            std::vector<LineKind> m_kinds;
-            std::vector<std::size_t> m_firstTokens;   // per line, the index of its first token
+            std::vector<LineKind> m_lineKinds;
+            std::vector<std::size_t> m_firstTokenIndexByLine;
             Preprocess m_preprocess{ Preprocess::None };
             Macros* m_macros{ nullptr };
             Branches m_branches;
@@ -466,15 +470,15 @@ namespace SeeDocs_App
             m_lines = splitLines(text, LineBreaks::LfOnly);
             if (preprocessed())
             {
-                m_writtenLines = m_lines;
-                m_origins.resize(m_lines.size());
+                m_originalLines = m_lines;
+                m_originalColumnRanges.resize(m_lines.size());
             }
 
             Syntax::LineState state{};
             Syntax::StateStrings strings;
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
-                m_firstTokens.push_back(m_tokens.size());
+                m_firstTokenIndexByLine.push_back(m_tokens.size());
                 const bool insideComment = state.mode == Syntax::Mode::BlockComment
                     && m_branches.reading();
                 if (m_directiveContinues)
@@ -486,32 +490,33 @@ namespace SeeDocs_App
                     preprocessLine(i, state, strings);
                 else
                     tokenizeLine(i, state, strings);
-                const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, i);
-                m_kinds.push_back(sourceLineKind(tokens, insideComment));
+                const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokenIndexByLine, i);
+                m_lineKinds.push_back(sourceLineKind(tokens, insideComment));
             }
         }
 
-        std::wstring_view SourceText::text(const Token& token) const
+        std::wstring_view SourceText::tokenText(const Token& token) const
         {
             return token.viewOf(m_lines);
         }
 
-        std::size_t SourceText::width(const std::size_t line) const
+        std::size_t SourceText::lineWidthWithoutTrailingSpace(const std::size_t line) const
         {
             return rightTrimmed(m_lines[line]).size();
         }
 
-        std::wstring SourceText::slice(const Token& from, const Token& to) const
+        std::wstring SourceText::declarationText(const Token& from, const Token& to) const
         {
-            return declarationSlice(m_lines, m_tokens, m_firstTokens, from, to, SourceLanguage::Cpp, preprocessed());
+            return declarationSlice(m_lines, m_tokens, m_firstTokenIndexByLine, from, to,
+                SourceLanguage::Cpp, preprocessed());
         }
 
-        std::wstring SourceText::written(const Token& from, const Token& to) const
+        std::wstring SourceText::originalDeclarationText(const Token& from, const Token& to) const
         {
-            const std::size_t start = writtenRun(from.line, from.start).start;
-            const std::size_t end = writtenRun(to.line, to.end() - 1).end();
+            const std::size_t start = originalColumnRange(from.line, from.start).start;
+            const std::size_t end = originalColumnRange(to.line, to.end() - 1).end();
             return writtenDeclaration([this](const std::size_t line) {
-                return writtenLine(line);
+                return originalLine(line);
             }, from.line, to.line, start, end);
         }
 
@@ -619,35 +624,36 @@ namespace SeeDocs_App
             if (expansion.text == line)
                 return;
             line = std::move(expansion.text);
-            m_origins[index] = std::move(expansion.origins);
+            m_originalColumnRanges[index] = std::move(expansion.origins);
         }
 
-        const Token* SourceText::trailingToken(const std::size_t line) const
+        const Token* SourceText::trailingCommentToken(const std::size_t line) const
         {
-            if (m_kinds[line] != LineKind::Code)
+            if (m_lineKinds[line] != LineKind::Code)
                 return nullptr;
-            const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokens, line);
+            const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokenIndexByLine, line);
             if (tokens.size() < 2)
                 return nullptr;
             const Token& tail = tokens.back();
             if (tail.type != TokenType::Comment)
                 return nullptr;
-            const std::wstring_view comment = text(tail);
+            const std::wstring_view comment = tokenText(tail);
             if (!comment.starts_with(k_lineComment) && !comment.starts_with(k_blockComment))
                 return nullptr;
             return &tail;
         }
 
-        std::wstring_view SourceText::writtenLine(const std::size_t index) const
+        std::wstring_view SourceText::originalLine(const std::size_t index) const
         {
-            return m_writtenLines.empty() ? m_lines[index] : m_writtenLines[index];
+            return m_originalLines.empty() ? m_lines[index] : m_originalLines[index];
         }
 
-        TextRange SourceText::writtenRun(const std::size_t line, const std::size_t column) const
+        TextRange SourceText::originalColumnRange(const std::size_t line,
+            const std::size_t column) const
         {
-            if (m_origins.empty() || m_origins[line].empty())
+            if (m_originalColumnRanges.empty() || m_originalColumnRanges[line].empty())
                 return { column, 1 };
-            return m_origins[line][column];
+            return m_originalColumnRanges[line][column];
         }
 
         // The words the reader takes as declaration keywords, and the macros of the routine.
@@ -1047,7 +1053,7 @@ namespace SeeDocs_App
             [[nodiscard]] const Token* peek(std::size_t ahead = 0) const;
             [[nodiscard]] std::wstring_view text(const Token& token) const
             {
-                return m_text.text(token);
+                return m_text.tokenText(token);
             }
             [[nodiscard]] bool isPunctuator(const Token*, std::wstring_view) const;
             [[nodiscard]] bool isName(const Token*, std::wstring_view) const;
@@ -2292,7 +2298,7 @@ namespace SeeDocs_App
             }
             if (text(tokens[signatureEnd]) == L"0")
                 function.isVirtual = true;
-            function.signature = m_text.slice(start, tokens[signatureEnd]);
+            function.signature = m_text.declarationText(start, tokens[signatureEnd]);
 
             if (!qualified)
             {
@@ -2384,7 +2390,7 @@ namespace SeeDocs_App
                 Variable variable;
                 variable.nameSpace = currentNamespace();
                 variable.module = m_module ? m_module->name : std::wstring{};
-                variable.declaration = m_text.written(start, last);
+                variable.declaration = m_text.originalDeclarationText(start, last);
                 variable.exported = true;
                 variable.field = std::move(field);
                 m_surface.addVariable(std::move(variable));
@@ -2734,7 +2740,7 @@ namespace SeeDocs_App
             const TokenList& tokens = m_text.tokens();
             if (first > last || last >= tokens.size())
                 return {};
-            return m_text.slice(tokens[first], tokens[last]);
+            return m_text.declarationText(tokens[first], tokens[last]);
         }
 
         Comment FileReader::commentAt(const std::size_t line,
@@ -2743,7 +2749,8 @@ namespace SeeDocs_App
         {
             Comment comment = declarationComment(m_text, line, name, SourceLanguage::Cpp, m_rules,
                 docCommentBody, [this](Comment& result, std::size_t i) {
-                    result.aboveWidth = std::max(result.aboveWidth, m_text.width(i));
+                    result.aboveWidth = std::max(result.aboveWidth,
+                        m_text.lineWidthWithoutTrailingSpace(i));
                     const std::wstring_view written = trimmed(m_text.line(i));
                     if (!result.above.empty() && written.starts_with(k_blockComment))
                         result.above.emplace_back();

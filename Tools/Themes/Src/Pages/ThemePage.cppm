@@ -136,7 +136,7 @@ namespace Themes_App
         void setRequiredElements(const RequiredElements&);
         // The theme this page's tab stands for - what its icon is drawn from, edits and all.
         [[nodiscard]] const AppTheme& tabTheme() const { return m_editTheme; }
-        [[nodiscard]] const ThemeIconColors& tabIcon() const { return m_tabIcon; }
+        [[nodiscard]] const ThemeIconColors& tabIcon() const { return m_tabIconColors; }
     protected:
         const AppTheme* themeForPreview() override { return &m_editTheme; }
         void visibilityChanged() override;
@@ -182,11 +182,11 @@ namespace Themes_App
         void darkModeFloorChanged(EditPhase);
         //
         // Brings every control up on m_editTheme as it stands - what a restore and an undo share.
-        void showEditTheme();
-        void updateSamples();
+        void syncControlsFromTheme();
+        void refreshTabIconAndPreview();
         // Every edit ends here: the tab node takes the theme, and the history takes the step and
         // where it was made - the picked page, and for a grid edit the cells it was made on.
-        void edited(EditPhase, const Text& stepName, const RuleSelection& at = {});
+        void recordThemeEdit(EditPhase, const Text& stepName, const RuleSelection& at = {});
         // The page's history is the theme's: what the page's Undo and Redo walk.
         [[nodiscard]] std::size_t undoDepth() const override { return m_history.undoDepth(); }
         [[nodiscard]] std::size_t redoDepth() const override { return m_history.redoDepth(); }
@@ -196,8 +196,8 @@ namespace Themes_App
         void redo(std::size_t steps) override;
         // Puts a state of the history on as the theme - on screen and in the tab node - and the
         // selection back where the step was made.
-        void showHistoryState(const ThemeHistory::Landing&);
-        void updateDocumentTheme() const;
+        void restoreHistoryState(const ThemeHistory::Landing&);
+        void writeThemeToDocument() const;
         void saveSelectedView() const;
         void restoreSelectedView();
         void designSelectionChanged(); // updates the preview and browser anchor
@@ -205,10 +205,9 @@ namespace Themes_App
         void followElementLink(LinkClickEvent&);
         // A rule or a size was changed on the Design page, or a style reset.
         void rulesChanged(EditPhase, const Text& stepName, const RuleSelection& at);
-        [[nodiscard]] Hsl elementColor(std::wstring_view style);
-        // The ink a style's text starts from: the same nesting as elementColor, walked through
-        // text rules instead of surface ones.
-        [[nodiscard]] Hsl elementTextColor(std::wstring_view style);
+        [[nodiscard]] Hsl restingSurfaceColor(std::wstring_view style);
+        // Resolve the text color through the same style chain as restingSurfaceColor.
+        [[nodiscard]] Hsl restingTextColor(std::wstring_view style);
         // Black in the hue of a style's resting stroke, where its shadow starts.
         [[nodiscard]] Hsl shadowBaseColor(std::wstring_view style);
         // What a value of a rule is about to change.
@@ -237,15 +236,13 @@ namespace Themes_App
         OnHueRuleChanged m_onPigmentChanged; // what the pigment editors call, held by address
 
         AppTheme m_editTheme{};
-        ThemeIconColors m_tabIcon{};
+        ThemeIconColors m_tabIconColors{};
         ThemeHistory m_history{}; // the states m_editTheme has been through
         // What the palette's edits are called in the history, held rather than spelled per edit.
         const Text m_anchorHueStepName{ changeStepName(L"Anchor hue") };
         const Text m_darkModeFloorStepName{ changeStepName(L"Dark mode floor") };
         const Text m_paletteMapStepName{ changeStepName(L"Palette map") };
-        // Set while showEditTheme brings the controls up on a theme that was read or undone to.
-        // What it calls to do that are the same handlers a user edit calls, and each of them ends
-        // by writing the theme back and recording a step - see edited.
+        // Skip document writes and history entries while restoring the controls from a theme.
         bool m_restoringTheme{ false };
         // Set while showAnchor picks a design page, a pick the tab already stands on.
         bool m_selectingPageByAnchor{ false };
@@ -257,7 +254,7 @@ namespace Themes_App
             TabPlacement::Bottom
         ) };
 
-        const TabbedBox::PageTab<DesignPage> m_design{ m_tabbedBox.addPage<DesignPage>(
+        const TabbedBox::PageTab<DesignPage> m_designTab{ m_tabbedBox.addPage<DesignPage>(
             BodyProps{},
             L"Design",
             IconSize{ 16.0f },
@@ -280,7 +277,7 @@ namespace Themes_App
 
         // One tab per ThemeView, in its order.
         const ViewTabs m_viewTabs{
-            &m_design.tab,
+            &m_designTab.tab,
             &m_cppView.tab,
             &m_claFiView.tab,
             &m_xmlView.tab,
@@ -288,7 +285,7 @@ namespace Themes_App
         };
 
         // As wide as it prefers, or as the page where the page is narrower.
-        StackPanel& m_paletteBody{ m_design.page.paletteView().add<StackPanel>(
+        StackPanel& m_paletteBody{ m_designTab.page.paletteView().add<StackPanel>(
             Orientation::Vertical,
             Padding{ 8.0f, 8.0f },
             PreferredSize{ k_paletteWidth, 0.0f },
@@ -421,7 +418,7 @@ namespace Themes_App
         // The page's Undo and Redo walk the theme's history, wherever the focus stands.
         setEditHistory(*this);
         // A show enters the page at the view it shows, past the tool bar.
-        m_design.tab.select();
+        m_designTab.tab.select();
         setCurrentItem(m_tabbedBox.pageControl());
 
         for (std::size_t i = 0ull; i != m_harmonySelector.harmonyCount(); ++i)
@@ -438,7 +435,7 @@ namespace Themes_App
             anchorHueChanged(event.slider.editPhase());
             });
         m_anchorHueSlider.onSettle([this](SliderSettleEvent&) {
-            edited(EditPhase::Settled, m_anchorHueStepName);
+            recordThemeEdit(EditPhase::Settled, m_anchorHueStepName);
             });
 
         m_darkModeFloorSlider.setMaxPosition(k_maxDarkModeFloor);
@@ -446,7 +443,7 @@ namespace Themes_App
             darkModeFloorChanged(event.slider.editPhase());
             });
         m_darkModeFloorSlider.onSettle([this](SliderSettleEvent&) {
-            edited(EditPhase::Settled, m_darkModeFloorStepName);
+            recordThemeEdit(EditPhase::Settled, m_darkModeFloorStepName);
             });
 
         m_cppView.page.codeBox().setLanguage(Syntax::Languages::Cpp);
@@ -477,12 +474,12 @@ namespace Themes_App
                 saveSelectedView();
             });
 
-        m_design.page.onPagePick(bindEventMethod<CurrentItemChangeEvent>(
+        m_designTab.page.onPagePick(bindEventMethod<CurrentItemChangeEvent>(
             this, &ThemePage::designSelectionChanged));
 
         connectEvent(this, &ThemePage::showAnchor);
 
-        m_design.page.bind(m_editTheme,
+        m_designTab.page.bind(m_editTheme,
             [this](const std::wstring_view style, const ColorRule& rule,
                 const RuleChannel channel) {
                 return elementRuleBase(style, rule, channel);
