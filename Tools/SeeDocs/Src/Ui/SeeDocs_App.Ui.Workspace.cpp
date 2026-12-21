@@ -472,8 +472,9 @@ namespace SeeDocs_App::Ui
             {
                 try
                 {
-                    Articles::followRename(open.project, namesTo(open.project.sidebar, *renamedItem),
-                        namesTo(changed.sidebar, *renamedItem), after->kind);
+                    Articles::followRename(open.project,
+                        itemNamesAlongPath(open.project.sidebar, *renamedItem),
+                        itemNamesAlongPath(changed.sidebar, *renamedItem), after->kind);
                 }
                 catch (const std::filesystem::filesystem_error& failure)
                 {

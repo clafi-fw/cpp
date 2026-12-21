@@ -626,15 +626,18 @@ m_box-&gt;<span class="fn">setFocus</span>();             <span class="cm">// sh
             entered at its current item, the same rule applies to each container on the way, and a container that
             names no current item is entered at its first stop in reading order - see
             <a href="#show-entry">Where a Show Enters</a>.</p>
-            <p><strong>The opening position of a window is set before the window is shown, with
-            <code>makeCurrentItem()</code>.</strong> Called on a control with no focus scope above it, it makes
-            the control the root's current item. A message box opens on its first answer this way, and a caller
-            selects another answer the same way:</p>
+            <p>Call <code>makeCurrentItem()</code> before showing the window to choose the initial focus.
+            If the control has no enclosing focus scope, it becomes the root's current item.
+            A message dialog opens on its first answer button by default. This example opens on No.</p>
 
 <pre><span class="tp">MessageDialog</span> dialog{ initiator, <span class="st">L"Replace the file?"</span>, message, <span class="tp">MessageIcon</span>::Question };
-dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::Yes);
-dialog.<span class="fn">add</span>(<span class="tp">DialogAnswer</span>::No).<span class="fn">makeCurrentItem</span>();   <span class="cm">// opens on No</span>
+dialog.<span class="fn">addAnswerButton</span>(<span class="tp">DialogAnswer</span>::Yes);
+dialog.<span class="fn">addAnswerButton</span>(<span class="tp">DialogAnswer</span>::No).<span class="fn">makeCurrentItem</span>();   <span class="cm">// opens on No</span>
 <span class="kw">return</span> dialog.<span class="fn">execute</span>() == <span class="tp">DialogAnswer</span>::Yes;</pre>
+
+            <p>When the user clicks a button, <code>onAnswer</code> receives a <code>DialogAnswerEvent</code>.
+            Call <code>keepOpen()</code> in the handler to leave the dialog open. The dialog closes with
+            the selected answer if <code>shouldCloseDialog()</code> returns true.</p>
 
             <p>For a custom dialog, import <code>ClaFi.Controls.DialogTitle</code> and add buttons to
             <code>createBottomBar&lt;DialogAnswerBar&gt;().buttons()</code>. The buttons share the width

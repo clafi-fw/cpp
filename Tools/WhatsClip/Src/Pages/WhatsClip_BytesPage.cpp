@@ -79,7 +79,7 @@ namespace ClaFi::Tools::WhatsClip
             else
                 status << std::format(L"{} bytes", m_bytes.size());
 
-            writeStatus(std::move(status));
+            setStatusText(std::move(status));
         }
     }
 
@@ -106,6 +106,6 @@ namespace ClaFi::Tools::WhatsClip
             }
         }
 
-        writeReadout(std::move(reading));
+        setReadoutText(std::move(reading));
     }
 }

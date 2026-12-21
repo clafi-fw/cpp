@@ -1803,9 +1803,9 @@ namespace ClaFi::Documents
         // Under whatever leaving was asked from - the crumb, the Up button, the tab being closed -
         // so the question stands where the user is looking.
         MessageDialog dialog{ initiator, L"Unsaved changes", message, MessageIcon::Question };
-        dialog.add(DialogAnswer::Save);
-        dialog.add(DialogAnswer::Discard);
-        dialog.add(DialogAnswer::Cancel);
+        dialog.addAnswerButton(DialogAnswer::Save);
+        dialog.addAnswerButton(DialogAnswer::Discard);
+        dialog.addAnswerButton(DialogAnswer::Cancel);
         // Answered while the dialog is still standing: a save that did not reach the disk leaves
         // the question up, with what is being left still on screen behind it.
         dialog.onAnswer([page](DialogAnswerEvent& event) {

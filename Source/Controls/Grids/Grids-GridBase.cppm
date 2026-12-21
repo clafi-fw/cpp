@@ -180,7 +180,7 @@ namespace ClaFi::Controls::Grids
         };
         using FieldStops = std::vector<FieldStop>;
         // Whether a search takes the first stop ahead of the source or the last one.
-        enum class FieldReach
+        enum class NavigationStopDistance
         {
             Nearest,
             Furthest
@@ -259,8 +259,9 @@ namespace ClaFi::Controls::Grids
         // Every place a key can land inside window, and the selection's index, k_maxSize off it.
         std::size_t collectFieldIn(const FloatRect& window, FieldStops&);
         // The stop a step from the source lands on, along bands or columns and keeping `line`.
-        [[nodiscard]] static std::size_t stopAlong(const FieldTable&, const FieldStops&,
-            std::size_t sourceIndex, std::size_t line, bool vertical, bool forward, FieldReach);
+        [[nodiscard]] static std::size_t findNavigationStop(const FieldTable&, const FieldStops&,
+            std::size_t sourceIndex, std::size_t line, bool vertical, bool forward,
+            NavigationStopDistance);
         // Gives a stop the focus and records it as the selected cell. Showing it is the caller's
         // business, since a page press has a whole page to show and the stop is only where that
         // page ends.

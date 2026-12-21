@@ -66,35 +66,35 @@ namespace ClaFi::Controls
 
     // TreeDivider
 
-    // Counted in the width as a row's lead is, so the line never ends before it starts.
+    // The divider needs room for its indentation as well as the line.
     ScaledSize TreeDivider::calculateContent(AlignEvent& event)
     {
         ScaledSize result = Divider::calculateContent(event);
-        result.x += event.scale(lead());
+        result.x += event.scale(indentWidth());
         return result;
     }
 
-    // The lead is on the left alone: the line starts where the rows of its level do.
+    // The line starts at the same indentation as rows at this level.
     void TreeDivider::paintSurface(PaintEvent& event)
     {
-        event.defaultPaintSurface(leadingInset());
+        event.defaultPaintSurface(indentedPadding());
     }
 
     void TreeDivider::paintFrame(PaintEvent& event)
     {
-        event.defaultPaintFrame(leadingInset());
+        event.defaultPaintFrame(indentedPadding());
     }
 
-    float TreeDivider::lead() const
+    float TreeDivider::indentWidth() const
     {
         return TreeRows::indent(m_level);
     }
 
-    FloatInset TreeDivider::leadingInset() const
+    FloatInset TreeDivider::indentedPadding() const
     {
         const Padding room = padding();
         return {
-            .left = room.x + lead(),
+            .left = room.x + indentWidth(),
             .top = room.y,
             .right = room.x,
             .bottom = room.y

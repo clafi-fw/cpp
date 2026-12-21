@@ -123,13 +123,13 @@ namespace Themes_App
             [[nodiscard]] bool writeProperties(const DocumentPropertiesTarget&,
                 Control& acceptButton) override;
         private:
-            [[nodiscard]] RequiredElements names() const;
+            [[nodiscard]] RequiredElements requiredElementNames() const;
             [[nodiscard]] bool hasName(std::wstring_view name) const;
             RequiredElementItem& append(std::wstring_view name);
             void acceptElementName(RequiredElementItem&, AcceptEditEvent&);
             void showMenu(ContextPopupEvent&);
             void connectCommands();
-            void addName();
+            void addRequiredElement();
             void copySelection(InputStamp);
             void paste();
             void deleteSelection();
@@ -137,12 +137,12 @@ namespace Themes_App
             BrowserTabs m_tabs;
             Dom::Value<AppTheme> m_saved{ nullptr, AppTheme{} };
             ThemePage* m_openPage{};
-            RequiredElements m_original{};
+            RequiredElements m_originalRequiredElements{};
             bool m_readOnly{};
             Panel& m_page;
             StackView& m_list;
             RequiredElementItem* m_pendingElement{};
-            const Action* m_pending{};
+            const Action* m_pendingAction{};
             UiTimer m_editTimer{};
         };
 
@@ -183,7 +183,7 @@ namespace Themes_App
 
             // Wait for the menu or the edit event to finish before changing the list.
             m_editTimer.onTick([this](TimerEvent&) {
-                const Action* action = std::exchange(m_pending, nullptr);
+                const Action* action = std::exchange(m_pendingAction, nullptr);
                 if (!action && m_pendingElement)
                 {
                     std::exchange(m_pendingElement, nullptr)->deleteSelf();
@@ -191,7 +191,7 @@ namespace Themes_App
                 }
                 else if (action == &s_add)
                 {
-                    addName();
+                    addRequiredElement();
                 }
                 else if (action == &StdActions::rename)
                 {
@@ -215,18 +215,19 @@ namespace Themes_App
             {
                 return false;
             }
-            m_original = m_openPage ? m_openPage->tabTheme().properties.requiredElements
+            m_originalRequiredElements = m_openPage
+                ? m_openPage->tabTheme().properties.requiredElements
                 : m_saved.get().properties.requiredElements;
             m_readOnly = !target.storage.canWriteFile(target.file);
-            for (const std::wstring& name : m_original)
+            for (const std::wstring& name : m_originalRequiredElements)
             {
                 append(name);
             }
             if (m_openPage && !m_readOnly)
             {
                 form().onClose([this](FormCloseEvent&) {
-                    const RequiredElements required = names();
-                    if (required != m_original)
+                    const RequiredElements required = requiredElementNames();
+                    if (required != m_originalRequiredElements)
                     {
                         m_openPage->setRequiredElements(required);
                     }
@@ -237,7 +238,7 @@ namespace Themes_App
 
         bool ThemePropertiesPanel::hasUnsavedEdits() const
         {
-            return names() != m_original;
+            return requiredElementNames() != m_originalRequiredElements;
         }
 
         bool ThemePropertiesPanel::writeProperties(const DocumentPropertiesTarget& target,
@@ -253,7 +254,7 @@ namespace Themes_App
                 target.reportConflict(acceptButton);
                 return false;
             }
-            const RequiredElements required = names();
+            const RequiredElements required = requiredElementNames();
             AppTheme theme = current.get();
             theme.properties.requiredElements = required;
             addMissingElements(theme);
@@ -264,7 +265,7 @@ namespace Themes_App
             });
         }
 
-        RequiredElements ThemePropertiesPanel::names() const
+        RequiredElements ThemePropertiesPanel::requiredElementNames() const
         {
             RequiredElements result{};
             for (const CheckBox& item : m_list.controlsAs<CheckBox>())
@@ -350,7 +351,7 @@ namespace Themes_App
                 }, std::move(run));
             };
             const auto defer = [this](ActionClickEvent& event) {
-                m_pending = &event.action;
+                m_pendingAction = &event.action;
                 m_editTimer.post();
             };
             const auto canRemove = [this] { return !m_readOnly && !m_list.selection().empty(); };
@@ -372,13 +373,13 @@ namespace Themes_App
             }, [this] { paste(); });
         }
 
-        void ThemePropertiesPanel::addName()
+        void ThemePropertiesPanel::addRequiredElement()
         {
             if (!m_page.visible() || m_pendingElement)
             {
                 return;
             }
-            const RequiredElements reserved = names();
+            const RequiredElements reserved = requiredElementNames();
             const std::wstring name = m_openPage
                 ? newElementName(m_openPage->tabTheme().styles, reserved)
                 : newElementName(m_saved.get().styles, reserved);

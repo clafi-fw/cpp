@@ -97,20 +97,20 @@ namespace ClaFi::Controls
             k_dialogBarPadding,
             Text{ title }
         ) },
-        m_content{ createBody<Panel>(
+        m_messagePanel{ createBody<Panel>(
             Elements::Page,
             Radius{ 0.0f },
             Padding{ k_contentPadding },
             Spacing{ k_contentSpacing }
         ) },
-        m_icon{ m_content.createLeftBar<Label>(
+        m_icon{ m_messagePanel.createLeftBar<Label>(
             ButtonLayout::IconOnly,
             IconSize{ k_iconSize },
             // Level with the first line of the text rather than with the middle of a paragraph
             // whose length the icon says nothing about.
             VerticalAlign::Top
         ) },
-        m_box{ m_content.createBody<MessageBoxBody>(
+        m_messageScrollBox{ m_messagePanel.createBody<MessageBoxBody>(
             HostProps{
                 ScrollBars::Vertical,
                 MaxSize{ k_maxFloat, k_maxTextHeight }
@@ -121,7 +121,7 @@ namespace ClaFi::Controls
                 text
             }
         ) },
-        m_answers{ createBottomBar<DialogAnswerBar>().buttons() }
+        m_dialogButtons{ createBottomBar<DialogAnswerBar>().buttons() }
     {
         // The window is whatever the question and its answers came out as. A dialog is never laid
         // out into a size it was given: it has no size until it has been filled.
@@ -160,8 +160,8 @@ namespace ClaFi::Controls
         MenuDialog::wnd_userFrameStarted();
         if (!takingFrame)
             return;
-        m_box.body().setMaxSize({ k_maxFloat, k_maxFloat });
-        m_box.setMaxSize({ k_maxFloat, k_maxFloat });
+        m_messageScrollBox.body().setMaxSize({ k_maxFloat, k_maxFloat });
+        m_messageScrollBox.setMaxSize({ k_maxFloat, k_maxFloat });
         invalidateAlign();
     }
 

@@ -210,7 +210,7 @@ namespace MillScene_App
         if (!m_launch.at && startingScene.offersPlaybackResume())
             m_sceneTime = startingScene.timeAt(startingScene.playbackSeconds());
         restoreSceneTheme();
-        buildCanvasChoices();
+        rebuildCanvasChoices();
         restoreLook();
         // Written as the window closes, while every scene still stands.
         form().onClose(this, &MillSceneForm::storeSceneViews);
@@ -293,7 +293,7 @@ namespace MillScene_App
         }
     }
 
-    void MillSceneForm::buildCanvasChoices()
+    void MillSceneForm::rebuildCanvasChoices()
     {
         m_refreshCanvasChoices.clear();
         m_canvasChoices.clearControls();

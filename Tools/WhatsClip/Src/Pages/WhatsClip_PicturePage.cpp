@@ -133,7 +133,7 @@ namespace ClaFi::Tools::WhatsClip
         else
             status << std::format(L"{} \u00d7 {} pixels", m_picture.width(), m_picture.height());
 
-        writeStatus(std::move(status));
+        setStatusText(std::move(status));
     }
 
     void PicturePage::updatePixelCoordinates()
@@ -142,7 +142,7 @@ namespace ClaFi::Tools::WhatsClip
         if (const std::optional<IntPoint> pixel = body().selection())
             reading << std::format(L"{}, {}", pixel->x, pixel->y);
 
-        writeReadout(std::move(reading));
+        setReadoutText(std::move(reading));
     }
 
     void PicturePage::updateColorReadout()

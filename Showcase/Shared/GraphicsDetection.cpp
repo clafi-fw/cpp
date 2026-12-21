@@ -532,7 +532,7 @@ namespace ClaFiApps
         summary << L"\n\n" << BoldText{ std::format(L"Test on a {} \u00d7 {} display", display.size.x, display.size.y) }
             << std::format(L"\n{:.1f} FPS in the slowest sequence tested.", result->fps);
         MessageDialog confirmation{ owner, L"Recommended graphics settings", summary };
-        Button& apply = confirmation.add(DialogAnswer::Ok, L"Apply");
+        Button& apply = confirmation.addAnswerButton(DialogAnswer::Ok, L"Apply");
         confirmation.focusOnShow(apply);
         if (confirmation.execute() != DialogAnswer::Ok)
             return;

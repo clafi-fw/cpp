@@ -61,9 +61,9 @@ namespace ClaFi::Controls
         void paintSurface(PaintEvent&) override;
         void paintFrame(PaintEvent&) override;
     private:
-        [[nodiscard]] float lead() const; // how far the line stands in past the padding
-        // The padding on every side, the lead added to the left.
-        [[nodiscard]] FloatInset leadingInset() const;
+        [[nodiscard]] float indentWidth() const; // Indentation for the divider level.
+        // Includes the tree indentation in the left padding.
+        [[nodiscard]] FloatInset indentedPadding() const;
     private:
         static constexpr float k_verticalPadding{ 4.0f };
         std::size_t m_level;

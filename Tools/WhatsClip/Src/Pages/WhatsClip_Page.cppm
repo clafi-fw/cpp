@@ -98,9 +98,9 @@ namespace ClaFi::Tools::WhatsClip
         // What this page makes of the format - see show, which sends the view home after it.
         virtual void showContent(Transfer::Offer&, const Transfer::Format&) = 0;
         // What the page is showing, or why it is showing nothing.
-        void writeStatus(Text&&);
+        void setStatusText(Text&&);
         // Where the point of interest stands.
-        void writeReadout(Text&&);
+        void setReadoutText(Text&&);
         // **The corner shortens the horizontal bar by its own width at all times**, so a page whose
         // reading does not fit the default says so and the bar keeps what is left. Called from a
         // page's constructor, which is before there is a pass to invalidate.

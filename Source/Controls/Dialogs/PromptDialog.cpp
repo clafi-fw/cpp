@@ -37,20 +37,20 @@ namespace ClaFi::Controls
         MessageBoxBase{ owner, title, Text{ value }, iconPainter },
         m_acceptButton{ addDialogButtons() }
     {
-        styleInputField(box());
+        styleInputField(promptBox());
 
         // The answer is the text, so the box is where this dialog opens - not on OK, which
         // addAnswer named first. It goes after the answers for that reason: it is the last word
         // on where the dialog opens.
-        box().makeCurrentItem();
+        promptBox().makeCurrentItem();
         // The value arrives selected, so the first character typed replaces it - a name offered
         // to be changed, rather than one to be edited from wherever the caret happened to land.
-        box().selectAll();
+        promptBox().selectAll();
     }
 
     std::wstring PromptDialog::text() const
     {
-        return std::wstring{ box().text().plainText() };
+        return std::wstring{ promptBox().text().plainText() };
     }
 
     bool PromptDialog::execute()
@@ -68,7 +68,7 @@ namespace ClaFi::Controls
         //
         // The box hands a plain Return up rather than breaking the line - see PromptBox::charPress
         // - and keeps Shift+Return for itself.
-        if (consumePromptReturn(event, { &box() }))
+        if (consumePromptReturn(event, { &promptBox() }))
         {
             if (!m_acceptButton.enabled())
             {
@@ -76,12 +76,12 @@ namespace ClaFi::Controls
             }
             // No answer was pressed, so the box is what asked - which is also where the value a
             // handler may have a question about was typed.
-            if (trySubmitText(box()))
+            if (trySubmitText(promptBox()))
             {
                 close();
                 return;
             }
-            box().showErrorMessage();
+            promptBox().showErrorMessage();
             return;
         }
         MessageBoxBase::nestedKeyDown(event);
@@ -89,11 +89,11 @@ namespace ClaFi::Controls
 
     bool PromptDialog::trySubmitText(Control& askedBy)
     {
-        AcceptEditEvent event{ askedBy, box().text() };
+        AcceptEditEvent event{ askedBy, promptBox().text() };
         emitEvent(event);
         // Recorded whichever way it went, so a reason left over from the last attempt is not the
         // one shown for this one.
-        box().setErrorMessage(event.reason());
+        promptBox().setErrorMessage(event.reason());
         if (event.refused())
             return false;
 
@@ -111,7 +111,7 @@ namespace ClaFi::Controls
                 event.closeForm();
                 return;
             }
-            box().showErrorMessage();
+            promptBox().showErrorMessage();
         });
         addAnswer(DialogAnswer::Cancel, [](ClickEvent& event) {
             event.closeForm();

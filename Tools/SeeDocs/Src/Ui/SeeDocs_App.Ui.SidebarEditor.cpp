@@ -178,7 +178,7 @@ namespace SeeDocs_App::Ui
         }, [this, kind]() {
             setKind(kind);
         }, RepeatChoice::Skip, [this, kind]() {
-            return selectedItem() && canBeKind(kind);
+            return selectedItem() && canChangeKindTo(kind);
         });
     }
 
@@ -262,13 +262,13 @@ namespace SeeDocs_App::Ui
     // stands open, the sidebar being small.
     void SidebarEditor::rebuildRows()
     {
-        IndexPath wanted = m_select.value_or(IndexPath{});
-        if (!m_select.has_value())
+        IndexPath wanted = m_pendingSelectionPath.value_or(IndexPath{});
+        if (!m_pendingSelectionPath.has_value())
         {
             if (const Row* selected = selectedRow())
                 wanted = selected->path;
         }
-        m_select.reset();
+        m_pendingSelectionPath.reset();
         m_tree.setCurrentItem(nullptr);
         m_root.rows().clearControls();
         m_rows.clear();
@@ -279,7 +279,7 @@ namespace SeeDocs_App::Ui
         select(std::move(wanted));
         const Row* found = selectedRow();
         const SidebarItem* item = found ? itemAt(m_items, found->path) : nullptr;
-        if (std::exchange(m_renameNext, false) && item)
+        if (std::exchange(m_renameAfterRebuild, false) && item)
         {
             if (found->node)
                 static_cast<SidebarNodeHeader&>(found->node->header()).openEditor();
@@ -339,10 +339,10 @@ namespace SeeDocs_App::Ui
     {
         SidebarItems items = m_items;
         const Row* selected = selectedRow();
-        const IndexPath at = placeToAdd(items, selected ? &selected->path : nullptr);
+        const IndexPath at = insertionPath(items, selected ? &selected->path : nullptr);
         SeeDocs_App::addItem(items, at, kind);
-        m_select = at;
-        m_renameNext = kind != SidebarKind::Divider;
+        m_pendingSelectionPath = at;
+        m_renameAfterRebuild = kind != SidebarKind::Divider;
         edit(std::move(items), true);
     }
 
@@ -366,14 +366,14 @@ namespace SeeDocs_App::Ui
                 return;
         }
         SidebarItems items = m_items;
-        m_select = deleteItem(items, path);
+        m_pendingSelectionPath = deleteItem(items, path);
         edit(std::move(items), true);
     }
 
-    bool SidebarEditor::canBeKind(const SidebarKind kind) const
+    bool SidebarEditor::canChangeKindTo(const SidebarKind kind) const
     {
         const SidebarItem* item = selectedItem();
-        return item && SeeDocs_App::canBeKind(*item, kind);
+        return item && SeeDocs_App::canChangeKindTo(*item, kind);
     }
 
     void SidebarEditor::setKind(const SidebarKind kind)
@@ -383,7 +383,7 @@ namespace SeeDocs_App::Ui
             return;
         SidebarItems items = m_items;
         SeeDocs_App::setKind(items, selected->path, kind);
-        m_select = selected->path;
+        m_pendingSelectionPath = selected->path;
         edit(std::move(items), true);
     }
 
@@ -450,7 +450,7 @@ namespace SeeDocs_App::Ui
         if (!reorder(items, parentPath, originalIndices))
             return;
         if (const Row* selected = selectedRow())
-            m_select = pathAfterReorder(selected->path, parentPath, originalIndices);
+            m_pendingSelectionPath = pathAfterReorder(selected->path, parentPath, originalIndices);
         edit(std::move(items), true);
     }
 

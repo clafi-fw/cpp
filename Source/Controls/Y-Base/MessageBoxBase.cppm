@@ -38,14 +38,12 @@ namespace ClaFi::Controls
     public:
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"MessageBox"; }
     protected:
-        // The text box itself - what a dialog reaches for to say anything about the text in it.
-        [[nodiscard]] PromptBox& box() { return m_box.body(); }
-        [[nodiscard]] const PromptBox& box() const { return m_box.body(); }
-        // The scroll box around it, which is what a dialog reaches for to say anything about the
-        // field rather than about the text: a message stands on the middle's own surface, an
-        // answer is drawn as something to write in.
-        [[nodiscard]] MessageBoxBody& field() { return m_box; }
-        [[nodiscard]] Panel& messagePanel() { return m_content; }
+        // The message or input text.
+        [[nodiscard]] PromptBox& promptBox() { return m_messageScrollBox.body(); }
+        [[nodiscard]] const PromptBox& promptBox() const { return m_messageScrollBox.body(); }
+        // The scroll box that contains the prompt box.
+        [[nodiscard]] MessageBoxBody& messageScrollBox() { return m_messageScrollBox; }
+        [[nodiscard]] Panel& messagePanel() { return m_messagePanel; }
         // Adds an answer to the row. They read left to right in the order they arrive.
         //
         // **The first answer is what the dialog opens on.** Return and Space run the focused
@@ -57,8 +55,8 @@ namespace ClaFi::Controls
         template <typename Handler>
         Button& addAnswer(DialogAnswer answer, Handler&& onClick, std::wstring_view caption = {})
         {
-            const bool isFirst = !m_answers.hasControls();
-            Button& result = m_answers.add<Button>(
+            const bool isFirst = !m_dialogButtons.hasControls();
+            Button& result = m_dialogButtons.add<Button>(
                 caption.empty() ? captionOf(answer) : caption,
                 // The word sits in the middle of the answer. The row divides itself evenly, so an
                 // answer is wider than its own caption and a Left anchored one reads as a word
@@ -79,10 +77,10 @@ namespace ClaFi::Controls
         void wnd_userFrameStarted() override;
     private:
         DialogCaption& m_title;
-        Panel& m_content;
+        Panel& m_messagePanel;
         Label& m_icon;
-        MessageBoxBody& m_box;
-        StackPanel& m_answers;
+        MessageBoxBody& m_messageScrollBox;
+        StackPanel& m_dialogButtons;
     };
 
 }

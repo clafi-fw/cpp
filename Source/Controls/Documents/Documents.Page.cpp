@@ -93,7 +93,7 @@ namespace ClaFi::Documents
                 DropdownMaxSize{ 680.0f, 240.0f }
             ) }
         {
-            box().setMaxSize({ k_maxSaveAsFieldWidth, k_maxFloat });
+            promptBox().setMaxSize({ k_maxSaveAsFieldWidth, k_maxFloat });
             m_fields.createTopBar<Label>(L"Save in");
             m_fields.createBottomBar<Label>(L"Name");
             Button& browse = m_row.createRightBar<Button>(L"Browse...", VerticalAlign::Center);

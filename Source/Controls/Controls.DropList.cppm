@@ -98,8 +98,8 @@ namespace ClaFi::Controls
         // The current row reads selected - the base says so only for a focus scope.
         void getControlState(GetStateEvent&) const override;
     private:
-        [[nodiscard]] std::vector<Control*> shownRows() const;
-        void setCurrentRow(Control*);
+        [[nodiscard]] std::vector<Control*> visibleRows() const;
+        void setHighlightedRow(Control*);
         // Shows or hides the divider under the row at that place, made the first time it is shown.
         void showDivider(std::size_t itemIndex, bool shown);
         // Combined divider height within the row limit, in design units.
@@ -184,6 +184,6 @@ namespace ClaFi::Controls
         std::function<void()> m_placementCallback{};
         DropListItems m_items{};
         std::optional<DropListForm> m_form{};
-        ScopedEventConnection m_aligned{};
+        ScopedEventConnection m_alignmentConnection{};
     };
 }

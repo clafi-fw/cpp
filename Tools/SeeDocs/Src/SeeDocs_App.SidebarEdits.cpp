@@ -102,7 +102,7 @@ namespace SeeDocs_App
         return const_cast<SidebarItem*>(itemAt(std::as_const(items), path));
     }
 
-    SidebarNames namesTo(const SidebarItems& items, const IndexPath& path)
+    SidebarNames itemNamesAlongPath(const SidebarItems& items, const IndexPath& path)
     {
         SidebarNames names;
         const SidebarItems* list = &items;
@@ -115,7 +115,7 @@ namespace SeeDocs_App
         return names;
     }
 
-    IndexPath placeToAdd(const SidebarItems& items, const IndexPath* picked)
+    IndexPath insertionPath(const SidebarItems& items, const IndexPath* picked)
     {
         const SidebarItem* item = picked ? itemAt(items, *picked) : nullptr;
         if (!item)
@@ -149,7 +149,7 @@ namespace SeeDocs_App
         return landing;
     }
 
-    bool canBeKind(const SidebarItem& item, const SidebarKind kind)
+    bool canChangeKindTo(const SidebarItem& item, const SidebarKind kind)
     {
         return item.kind == kind || item.items.empty();
     }

@@ -121,7 +121,7 @@ namespace ClaFi::Tools::WhatsClip
     {
         Text status{};
         status << std::format(L"{} bytes", m_totalByteCount);
-        writeStatus(std::move(status));
+        setStatusText(std::move(status));
 
         Text question{};
         question << std::format(L"This is not a text format: it holds {} bytes of binary data. "
@@ -151,7 +151,7 @@ namespace ClaFi::Tools::WhatsClip
         else
             status << std::format(L"{} characters", decoded->text.size());
 
-        writeStatus(std::move(status));
+        setStatusText(std::move(status));
 
         Text report{};
         if (decoded)

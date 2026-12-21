@@ -95,7 +95,7 @@ namespace ClaFi::Tools::WhatsClip
             status << clipboardReadFailure(error);
         }
 
-        writeStatus(std::move(status));
+        setStatusText(std::move(status));
 
         // Copying the rich text preserves its reference to the preview style sheet.
         Text report{};

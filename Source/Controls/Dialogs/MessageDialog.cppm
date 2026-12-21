@@ -23,7 +23,7 @@ namespace ClaFi::Controls
     /// what makes dismissing it the safe way out.
     export using OptionalDialogAnswer = std::optional<DialogAnswer>;
 
-    // An answer was given, and whether it settles the question. See Controls
+    // An answer button was clicked. Call keepOpen() to leave the dialog open. See Controls
     export class DialogAnswerEvent : public Event
     {
     public:
@@ -35,10 +35,10 @@ namespace ClaFi::Controls
         }
         const DialogAnswer answer;
         Control& button;
-        void keepOpen() { m_settled = false; }
-        [[nodiscard]] bool settled() const { return m_settled; }
+        void keepOpen() { m_shouldCloseDialog = false; }
+        [[nodiscard]] bool shouldCloseDialog() const { return m_shouldCloseDialog; }
     private:
-        bool m_settled{ true };
+        bool m_shouldCloseDialog{ true };
     };
 
     // A short question and a row of answers. See Controls
@@ -50,19 +50,19 @@ namespace ClaFi::Controls
         MessageDialog(Control& owner, std::wstring_view title, const Text& message,
             const DrawIconFunc& iconPainter);
     public:
-        // An answer was given, and whether it settles the question. See Controls
+        // An answer button was clicked. Call keepOpen() to leave the dialog open. See Controls
         DECLARE_EVENT(DialogAnswerEvent, OnAnswer, onAnswer)
         // A link in the message was followed. See Controls#messagedialog-onlinkclick
         DECLARE_EVENT(LinkClickEvent, OnLinkClick, onLinkClick)
-        /// Adds an answer to the row. They read left to right in the order they arrive.
-        Button& add(DialogAnswer, std::wstring_view caption = {});
+        /// Adds an answer button at the right end of the row.
+        Button& addAnswerButton(DialogAnswer, std::wstring_view caption = {});
         /// Shows the question under the owner by default. Returns when the dialog closes.
         OptionalDialogAnswer execute();
         OptionalDialogAnswer executeYesNo(DialogAnswer initial = DialogAnswer::Yes);
         OptionalDialogAnswer executeOk();
         OptionalDialogAnswer executeWithCancel(DialogAnswer affirmative, std::wstring_view caption = {});
     private:
-        OptionalDialogAnswer m_answer{};
+        OptionalDialogAnswer m_selectedAnswer{};
     };
 
 }

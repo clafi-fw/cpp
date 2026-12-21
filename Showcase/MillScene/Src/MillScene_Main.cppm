@@ -168,7 +168,7 @@ namespace MillScene_App
         // Previews a look by its SceneLook index.
         void previewLook(std::size_t index);
         void pickLook(std::size_t index);
-        void buildCanvasChoices();
+        void rebuildCanvasChoices();
         void pickOption(std::size_t sceneIndex, std::size_t choiceIndex, std::size_t option);
         void toggleSceneSwitch(PathArt::Scene&, std::size_t switchIndex);
         // Whether a scene offers an option: themes, a look, a choice, a switch.
@@ -411,7 +411,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
         PathArt::Scene& incoming = sceneAt(m_displayedSceneIndex);
         m_sceneTime = incoming.offersPlaybackResume() ? incoming.timeAt(incoming.playbackSeconds()) : m_loopTime;
         m_lastCycleUpdate = Diagnostic::Clock::now();
-        buildCanvasChoices();
+        rebuildCanvasChoices();
         applySceneColors();
     }
     advanceSceneFade();

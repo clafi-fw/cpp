@@ -85,7 +85,7 @@ namespace SeeDocs_App::Ui
         void addItem(SidebarKind);   // under the selected category, else after the selected item
         void deleteSelected(Control* presenter);
         // Whether the selected item may be of the kind.
-        [[nodiscard]] bool canBeKind(SidebarKind) const;
+        [[nodiscard]] bool canChangeKindTo(SidebarKind) const;
         void setKind(SidebarKind);
         void setSubgroup(bool);
         // Takes the name typed for the item, or refuses it with the reason.
@@ -106,8 +106,8 @@ namespace SeeDocs_App::Ui
 
         const SidebarItems& m_items;   // the project's, read whenever the rows are built
         Rows m_rows{};
-        std::optional<IndexPath> m_select{};   // the row to select once the rows are built
-        bool m_renameNext{ false };   // the row selected then opens its editor
+        std::optional<IndexPath> m_pendingSelectionPath{};
+        bool m_renameAfterRebuild{ false };
         UiTimer m_rebuildTimer{};
         ScrollBox& m_treeBox{ createLeftBar<ScrollBox>(
             PreferredSize{ k_treeWidth, 0.0f },

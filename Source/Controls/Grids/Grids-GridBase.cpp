@@ -450,8 +450,8 @@ namespace ClaFi::Controls::Grids
         const FloatPoint band = m_descriptor.cellBand(sourceRect);
         const bool horizontal = !step.vertical();
         const std::size_t line = horizontal ? table.bandAt(band.y) : table.columnAt(band.x);
-        const std::size_t bestIndex = stopAlong(table, stops, sourceIndex, line, !horizontal,
-            step.forward(), FieldReach::Nearest);
+        const std::size_t bestIndex = findNavigationStop(table, stops, sourceIndex, line,
+            !horizontal, step.forward(), NavigationStopDistance::Nearest);
         if (bestIndex == k_maxSize)
             // Left and Right are the field's own axis, the columns being what they address, so a
             // press at the end of a line rests there rather than leaving the grid sideways. Up
@@ -606,14 +606,14 @@ namespace ClaFi::Controls::Grids
 
         // The next page begins on the stop after it, so nothing is crossed twice and nothing
         // between the two pages is stepped over.
-        const std::size_t nextIndex = stopAlong(table, stops, lastSeenIndex, column, true, forward,
-            FieldReach::Nearest);
+        const std::size_t nextIndex = findNavigationStop(table, stops, lastSeenIndex, column,
+            true, forward, NavigationStopDistance::Nearest);
         if (nextIndex == k_maxSize)
         {
             // The field ends inside this page, so the press comes to rest where a run of arrow
             // presses would: on the last stop this way.
-            const std::size_t endIndex = stopAlong(table, stops, sourceIndex, column, true, forward,
-                FieldReach::Furthest);
+            const std::size_t endIndex = findNavigationStop(table, stops, sourceIndex, column,
+                true, forward, NavigationStopDistance::Furthest);
             if (endIndex == k_maxSize)
                 return true;
             m_descriptor.rememberCellLine(stops[endIndex].rect, band.y, false);
@@ -734,9 +734,9 @@ namespace ClaFi::Controls::Grids
     // kept line still finds the source, since nothing between the two stands on it. A stop is
     // ahead only when it starts past the whole of the source, so a span standing beside the
     // source is never a step down from it.
-    std::size_t GridBase::stopAlong(const FieldTable& table, const FieldStops& stops,
+    std::size_t GridBase::findNavigationStop(const FieldTable& table, const FieldStops& stops,
         const std::size_t sourceIndex, const std::size_t line, const bool vertical,
-        const bool forward, const FieldReach reach)
+        const bool forward, const NavigationStopDistance reach)
     {
         const auto spanOf = [&](const std::size_t index) {
             return vertical ? table.bandsOf(stops[index]) : table.columnsOf(stops[index]);
@@ -752,7 +752,7 @@ namespace ClaFi::Controls::Grids
         const std::size_t end = forward ? count : source.first;
         if (first >= end)
             return k_maxSize;
-        const bool fromFirst = forward == (reach == FieldReach::Nearest);
+        const bool fromFirst = forward == (reach == NavigationStopDistance::Nearest);
         const auto placeAt = [&](const std::size_t step) {
             return fromFirst ? first + step : end - 1 - step;
         };

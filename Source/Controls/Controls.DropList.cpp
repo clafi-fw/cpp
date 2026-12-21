@@ -113,7 +113,8 @@ namespace ClaFi::Controls
 
     void DropListStack::highlightItem(const std::optional<std::size_t> itemIndex)
     {
-        setCurrentRow(itemIndex && *itemIndex < m_list.items().size() ? m_rows[*itemIndex] : nullptr);
+        setHighlightedRow(itemIndex && *itemIndex < m_list.items().size()
+            ? m_rows[*itemIndex] : nullptr);
     }
 
     // **Measured, not assumed**: a row is as tall as its text and padding make it, which a tool
@@ -122,7 +123,7 @@ namespace ClaFi::Controls
     ScaledSize DropListStack::calculateContent(AlignEvent& event)
     {
         const ScaledSize result = StackPanel::calculateContent(event);
-        const std::vector<Control*> shown = shownRows();
+        const std::vector<Control*> shown = visibleRows();
         if (shown.empty())
             return result;
         const float rowHeight = event.unScale(shown.front()->scaledHeight());
@@ -136,7 +137,7 @@ namespace ClaFi::Controls
         const Control* row = currentItem();
         if (!row)
             return std::nullopt;
-        const std::vector<Control*> shown = shownRows();
+        const std::vector<Control*> shown = visibleRows();
         const auto at = std::ranges::find(shown, row);
         if (at == shown.end())
             return std::nullopt;
@@ -147,7 +148,7 @@ namespace ClaFi::Controls
     // when the first item would keep its highlight.
     void DropListStack::moveHighlight(const ScrollDirection direction)
     {
-        const std::vector<Control*> shown = shownRows();
+        const std::vector<Control*> shown = visibleRows();
         if (shown.empty())
             return;
         const bool clearAtFirst = m_list.options().upFromFirst == UpFromFirst::ClearHighlight;
@@ -155,32 +156,32 @@ namespace ClaFi::Controls
         if (at == shown.end())
         {
             if (direction == ScrollDirection::ToEnd)
-                setCurrentRow(shown.front());
+                setHighlightedRow(shown.front());
             else if (!clearAtFirst)
-                setCurrentRow(shown.back());
+                setHighlightedRow(shown.back());
             return;
         }
         if (direction == ScrollDirection::ToEnd)
         {
             if (std::next(at) != shown.end())
-                setCurrentRow(*std::next(at));
+                setHighlightedRow(*std::next(at));
             return;
         }
         if (at != shown.begin())
-            setCurrentRow(*std::prev(at));
+            setHighlightedRow(*std::prev(at));
         else if (clearAtFirst)
-            setCurrentRow(nullptr);
+            setHighlightedRow(nullptr);
     }
 
     void DropListStack::moveHighlightByPage(const ScrollDirection direction)
     {
-        const std::vector<Control*> shown = shownRows();
+        const std::vector<Control*> shown = visibleRows();
         if (shown.empty())
             return;
         const auto at = std::ranges::find(shown, currentItem());
         if (at == shown.end())
         {
-            setCurrentRow(shown.front());
+            setHighlightedRow(shown.front());
             return;
         }
 
@@ -196,7 +197,7 @@ namespace ClaFi::Controls
             return row == shown.begin() ? nullptr : *--row;
         };
         if (Control* target = lastStopOnPage(**at, step, windowInForm().height(), nextRow))
-            setCurrentRow(target);
+            setHighlightedRow(target);
     }
 
     void DropListStack::showCurrentTooltip()
@@ -224,7 +225,7 @@ namespace ClaFi::Controls
         event.stopPropagation();
     }
 
-    std::vector<Control*> DropListStack::shownRows() const
+    std::vector<Control*> DropListStack::visibleRows() const
     {
         std::vector<Control*> shown;
         for (DropListRow* row : m_rows)
@@ -270,7 +271,7 @@ namespace ClaFi::Controls
         return result;
     }
 
-    void DropListStack::setCurrentRow(Control* row)
+    void DropListStack::setHighlightedRow(Control* row)
     {
         setCurrentItem(row);
         // The next pass also places or dismisses the row's tooltip.
@@ -505,7 +506,7 @@ namespace ClaFi::Controls
         m_form->setCloseAction(CloseAction::Hide);
         // The tooltip is placed off the current row's bounds, which the pass that lays the rows out
         // gives, so it is put up from that pass - and the owner told where the list now stands.
-        m_aligned = m_form->onAligned([this](FormAlignedEvent&){
+        m_alignmentConnection = m_form->onAligned([this](FormAlignedEvent&) {
             m_form->content().body().showCurrentTooltip();
             if (m_placementCallback)
                 m_placementCallback();

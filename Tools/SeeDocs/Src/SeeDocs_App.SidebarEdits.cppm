@@ -56,10 +56,10 @@ namespace SeeDocs_App
     export [[nodiscard]] SidebarItem* itemAt(SidebarItems&, const IndexPath&);
     // The names on the way down to the item the path names. The path's indexes name items that
     // are there.
-    export [[nodiscard]] SidebarNames namesTo(const SidebarItems&, const IndexPath&);
+    export [[nodiscard]] SidebarNames itemNamesAlongPath(const SidebarItems&, const IndexPath&);
     // Where an item added with this one picked goes: the end of a category, after any other
     // item, and the end of the top level with none picked. See README
-    export [[nodiscard]] IndexPath placeToAdd(const SidebarItems&, const IndexPath* picked);
+    export [[nodiscard]] IndexPath insertionPath(const SidebarItems&, const IndexPath* picked);
     // Puts an item of the kind at the path, named by its kind - numbered where that is taken,
     // and a divider named nothing.
     export void addItem(SidebarItems&, const IndexPath& at, SidebarKind);
@@ -67,7 +67,7 @@ namespace SeeDocs_App
     // taking its place, else the one before it, else the category it stood in.
     export [[nodiscard]] IndexPath deleteItem(SidebarItems&, const IndexPath&);
     // Whether the item may be of the kind: a category holding items keeps its kind.
-    export [[nodiscard]] bool canBeKind(const SidebarItem&, SidebarKind);
+    export [[nodiscard]] bool canChangeKindTo(const SidebarItem&, SidebarKind);
     // Makes the item of the kind. One made a divider loses its name, and a divider made anything
     // else is named by its new kind.
     export void setKind(SidebarItems&, const IndexPath&, SidebarKind);

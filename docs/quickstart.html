@@ -591,7 +591,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
             <p>Set the dialog's owner, message and placement before calling <code>executeOk()</code> or
             <code>executeYesNo()</code>. To select No initially, call <code>executeYesNo(DialogAnswer::No)</code>.
             Both methods return an empty optional if the dialog closes without an answer.
-            For other buttons, call <code>add</code> for each one and then <code>execute()</code>.</p>
+            For custom buttons, call <code>addAnswerButton()</code> for each button, then call <code>execute()</code>.</p>
 
             <h2 id="builds">The two builds</h2>
             <p>The framework has two builds, one for each platform.</p>

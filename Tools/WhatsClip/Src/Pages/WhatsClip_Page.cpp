@@ -221,12 +221,12 @@ namespace ClaFi::Tools::WhatsClip
         return std::nullopt;
     }
 
-    void RepresentationPage::writeStatus(Text&& value)
+    void RepresentationPage::setStatusText(Text&& value)
     {
         m_status.setDisplayText(std::move(value), TextRefresh::Layout);
     }
 
-    void RepresentationPage::writeReadout(Text&& value)
+    void RepresentationPage::setReadoutText(Text&& value)
     {
         // The width is stated, so a new reading moves nothing on the page: a repaint of the
         // corner is the whole of what a move costs outside the control it moved in.
@@ -323,7 +323,7 @@ namespace ClaFi::Tools::WhatsClip
         // invalidate is a no-op until it stands in one.
         body().setDetectLanguage(DetectLanguage::Yes);
         body().bindCaretReadout([this](std::wstring reading) {
-            writeReadout(Text{ std::move(reading) });
+            setReadoutText(Text{ std::move(reading) });
         }, InitialCaretReadout::Immediately);
     }
 

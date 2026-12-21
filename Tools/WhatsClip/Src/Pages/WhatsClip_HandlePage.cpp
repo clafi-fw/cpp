@@ -102,7 +102,7 @@ namespace ClaFi::Tools::WhatsClip
             status << clipboardReadFailure(offer.readError());
         }
 
-        writeStatus(std::move(status));
+        setStatusText(std::move(status));
 
         Text handleText{};
         if (readSucceeded)
