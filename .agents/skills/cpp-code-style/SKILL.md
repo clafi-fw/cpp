@@ -220,17 +220,29 @@ Converting a tab-indented file is safe only after confirming no tab appears outs
     - Never name a variable by appending a digit to distinguish it from another (`cellFrame2`, `width2`). Name the difference instead.
     - Never use snake_case for a local (`r_bound`). If a short name collides with something, lengthen it into a real word.
 
-- **[MUST] Object Names Are Nouns:** A variable, member or parameter that holds or refers to an object is named with a noun phrase for that object (`clickedControl`, `targetRow`). A bare participle or adjective (`clicked`, `selected`, `maximized`) reads as a flag, and is kept for a `bool`.
+- **[MUST] Object Names Are Nouns.** Use a noun phrase for the object a variable, member or parameter holds or refers to. A `selectedRow` identifies the row. `isSelected` tells whether it is selected.
+
+- **[MUST] Booleans Read as Predicates.** Start the name after any member prefix with `is` for a state (`m_isPanning`), `has` for presence or possession (`hasFormatTab`), `can` for a capability (`canClear`) or `should` for a decision (`shouldRefresh`).
 
 - **[MUST] A Name Says What It Holds:** A name is read without its comment, so it carries what the thing is in the reader's words. A short name that needs a comment to say what it holds is not a shortening - it is the comment cut until it no longer says it. Put the comment's words into the name and strike the comment.
-    - Keep the word for the quantity: a height ends in `Height`, a count in `Count`, an index in `Index`.
+    - Name the value independently of how a caller uses it. `m_themeTransitionProgress` measures how far a theme transition has advanced. Blending colors is one use of that value.
+    - Name the current state. `m_pendingAction` names an action awaiting execution. Use `deferred` only when the code distinguishes deliberately postponed work from other pending work.
+    - Keep the shortest name that preserves the distinction. A timer already schedules work for later, so `m_editTimer` is enough. Keep `bare` in `bareCheckerColorAt()` because it distinguishes that checkerboard from the one drawn for transparency.
     - Never name a thing after the shorthand of the reasoning that produced it. In "every row is one line, so measure the line once", "line" stands for a height inside that sentence only.
     - BAD: `std::optional<float> m_rowLine{}; // the height of every row's text` - read cold, a row line is a line drawn under a row.
     - GOOD: `std::optional<float> m_rowTextHeight{};`
     - BAD: `k_lineProbe = L"0"; // what a row's line is measured on`
     - GOOD: `k_lineHeightSample = L"0";`
-    - The test: cover the comment and the surrounding code, and read the name. If a reader cannot say what it holds, rename it. A comment that says what a name means is the sign.
+    - Read the name in its class or namespace with the comment and implementation hidden. If a reader cannot say what it holds, rename it.
     - A comment on a well-named declaration, if needed at all, carries only what no name can: when it is set, an invariant, a reason.
+
+- **[MUST] Quantities and Representations.** Use `Index` for a position in a collection, `Count` for a number of elements, `Offset` for a distance from an origin and `Length` for an extent. Name the origin when it matters, as in `caretOffsetInLine`.
+    - Follow the C++ half-open range convention `[firstIndex, endIndex)`. Use `endIndex` for the exclusive boundary, like `end()`. Reserve `lastIndex` for the last included element. For `[3, 7)`, `firstIndex` is 3, `lastIndex` is 6 and `endIndex` is 7.
+    - Use `Text` for formatted text (`fileSizeText`), `Name` for an entity's name (`methodName`) and `Path` for a path (`fileSystemPath`). Distinguish the text itself from its length, as in `typedPrefix` and `typedPrefixLength`.
+
+- **[MUST] Scope and Terminology.** Use the same domain term throughout ClaFi and its apps. `ColorNotation` names the way a color is written. `TypeTreeNode` names a node in a type hierarchy. Let the class or namespace supply shared context. In `Checks::Report`, the namespace already tells the reader what produced the report.
+    - When two names are hard to distinguish, check whether they represent separate concepts. If one setting covers all the cases, use it. `ItemDragMode::None` expresses the absence of an item drag operation without a separate reordering flag.
+    - When proposing renames, group them by their owning class or namespace. Identify the function for a local or parameter when needed to distinguish uses of the same name.
 
 - **[MUST] Paint, Draw and the Pixel Verbs:** Each word names one level of putting things on screen.
     - **paint** is a step of the paint pass - what a form or a control does for its own part of the frame: `paintSurface`, `paintFrame`, `paintChildren`, `paintOwnText`, a slider's `paintThumb`, a form's `paintWindow`.
@@ -247,8 +259,8 @@ Converting a tab-indented file is safe only after confirming no tab appears outs
     - Otherwise, always use a descriptive name. This name MUST match exactly between the declaration and the implementation: `void scale(float scaleFactor);`
 
 - **[MUST] Classes/Structs/Enums:** PascalCase (e.g., `SectionNode`, `ColorMode`).
-- **[MUST] Private Class Members:** MUST be prefixed with `m_` followed by camelCase (e.g., `m_childNodes`, `m_bound`).
-- **[MUST] Public Struct Members:** MUST NOT use the `m_` prefix. Use standard camelCase (e.g., `bounds`, `maximized`).
+- **[MUST] Private Class Members:** MUST be prefixed with `m_` followed by camelCase (e.g., `m_childNodes`, `m_isBound`).
+- **[MUST] Public Struct Members:** MUST NOT use the `m_` prefix. Use standard camelCase (e.g., `bounds`, `isMaximized`).
 - **[MUST] Static Fields:** MUST be prefixed with `s_` followed by camelCase (e.g., `s_instanceCount`, `s_globalState`).
 - **[MUST] Compile-Time Constants:** MUST be prefixed with `k_` (e.g., `k_serializedFields`).
     - NAMESPACE EXCEPTION: Grouping a set of constants in its own dedicated namespace is preferred. A constant in such a namespace skips the `k_` prefix - the namespace already provides the scoping context - and is PascalCase.
@@ -260,6 +272,7 @@ Converting a tab-indented file is safe only after confirming no tab appears outs
   }
   ```
 - **[MUST] Concepts:** PascalCase starting with an adjective or verb (e.g., `IsComposite`, `SerializableEnum`).
+- **[MUST] Change Events.** Name each event and its subscription function after the observable change. Give distinct changes separate events even when they often occur together. `TextBox::SelectionChangeEvent` and `onSelectionChange` report changes to the selected range. `CaretMoveEvent` and `onCaretMove` report caret movement.
 - **[MUST] Bubbling Events:** A control event that bubbles up - raised on a control, then handed from it to each parent in turn, any of which may act on it, retarget it or stop it - is named with `nested` (e.g., `nestedControlFocusing`, `nestedControlHovered`, `nestedControlPressed`, `nestedMouseMove`).
 
 ## 6. C++ Modernisms
