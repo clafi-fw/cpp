@@ -2,7 +2,6 @@ module ClaFi.Controls.SearchBox;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.DropList;
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
@@ -43,7 +42,7 @@ namespace ClaFi::Controls
 
     void SearchField::focusChanged()
     {
-        SingleLinePrompt::focusChanged();
+        TextBox::focusChanged();
         if (!isFocused())
             m_box.hideList();
     }
@@ -55,7 +54,7 @@ namespace ClaFi::Controls
         if (m_box.isListOpen() && (event.key == Keys::Up
             || event.key == Keys::Prior || event.key == Keys::Next))
             return;
-        SingleLinePrompt::nestedKeyDown(event);
+        TextBox::nestedKeyDown(event);
     }
 
     // SearchBox
@@ -102,7 +101,7 @@ namespace ClaFi::Controls
     // holds already raises nothing.
     void SearchBox::setSearchText(const std::wstring_view text)
     {
-        if (text == searchText() || !SingleLinePrompt::isValidSingleLine(text))
+        if (text == searchText() || !TextBox::isValidSingleLine(text))
             return;
         m_queryField.replaceAllText(text);
     }

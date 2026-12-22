@@ -181,9 +181,10 @@ namespace ClaFi::Documents
             addModifiedProperty(page, file, L"Modified");
         }
 
-        SingleLinePrompt& addStorageField(Panel& panel, const std::wstring_view value)
+        TextBox& addStorageField(Panel& panel, const std::wstring_view value)
         {
-            return panel.createBody<SingleLinePrompt>(
+            return panel.createBody<TextBox>(
+                AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
                 Elements::Section,
                 Border{ Thickness::Thin },
                 Padding{ 6.0f, 4.0f },
@@ -252,10 +253,10 @@ namespace ClaFi::Documents
             std::wstring m_acceptedName{};
             bool m_useFolderName;
             Panel& m_nameField;
-            SingleLinePrompt& m_name;
+            TextBox& m_name;
             Panel& m_locationField;
             Panel& m_locationRow;
-            SingleLinePrompt& m_location;
+            TextBox& m_location;
             CheckBox& m_readOnly;
             bool m_userReadOnly;
             bool m_requiresReadOnly{};
@@ -399,7 +400,7 @@ namespace ClaFi::Documents
                     return !m_requiresReadOnly;
                 }
             });
-            SingleLinePrompt& first = location.empty() ? m_location : m_name;
+            TextBox& first = location.empty() ? m_location : m_name;
             first.makeCurrentItem();
             first.selectAll();
         }
@@ -457,8 +458,9 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view text = m_location.text().plainText();
-            if (!m_location.validateAndShowError(text, L"Enter a single folder location."))
+            if (!TextBox::isValidSingleLine(text))
             {
+                m_location.showSingleLineError(L"Enter a single folder location.");
                 return;
             }
             std::filesystem::path path{ text };
@@ -470,8 +472,9 @@ namespace ClaFi::Documents
                 return;
             }
             const std::wstring_view name = m_name.text().plainText();
-            if (!m_useFolderName && !m_name.validateAndShowError(name, L"Enter a name on one line."))
+            if (!m_useFolderName && !TextBox::isValidSingleLine(name))
             {
+                m_name.showSingleLineError(L"Enter a name on one line.");
                 return;
             }
             if (!m_useFolderName)
@@ -1417,7 +1420,7 @@ namespace ClaFi::Documents
         {
             return Url{};
         }
-        if (!SingleLinePrompt::isValidSingleLine(address))
+        if (!TextBox::isValidSingleLine(address))
         {
             return std::nullopt;
         }

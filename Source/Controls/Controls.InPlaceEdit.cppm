@@ -91,23 +91,6 @@ namespace ClaFi::Controls
     export [[nodiscard]] bool consumePromptReturn(KeyDownEvent&,
         std::initializer_list<const Control*> fields);
 
-    // A one-line field. See Controls
-    export class SingleLinePrompt : public TextBox
-    {
-    public:
-        template<typename... Args>
-        explicit SingleLinePrompt(const CreateParams& params, Args&&... args);
-    public:
-        [[nodiscard]] static bool isValidSingleLine(std::wstring_view value);
-        [[nodiscard]] bool validateAndShowError(std::wstring_view value,
-            std::wstring_view refusal = {});
-        bool tryReplaceValue(std::wstring_view value);
-        void showSingleLineError(std::wstring_view refusal = {});
-    protected:
-        void editModeCharPress(CharPressEvent&) override;
-        [[nodiscard]] bool acceptPaste(const Text&) override;
-    };
-
     // Whether an edit or an explicit request opened the list.
     export enum class SuggestionRequest { Typed, All };
 
@@ -118,10 +101,11 @@ namespace ClaFi::Controls
     };
 
     // A prompt that lists suggestions as the user types. See Controls#suggestionprompt
-    export class SuggestionPrompt : public SingleLinePrompt
+    export class SuggestionPrompt : public TextBox
     {
     public:
-        using SingleLinePrompt::SingleLinePrompt;
+        template<typename... Args>
+        explicit SuggestionPrompt(const CreateParams& params, Args&&... args);
     public:
         // Request the full list of suggestions for an editable prompt.
         void showAllSuggestions();
@@ -343,9 +327,10 @@ namespace ClaFi::Controls
 
 
     template<typename... Args>
-    SingleLinePrompt::SingleLinePrompt(const CreateParams& params, Args&&... args)
+    SuggestionPrompt::SuggestionPrompt(const CreateParams& params, Args&&... args)
         :
-        TextBox{ params, WordWrap::No, EnterBehavior::Submit, std::forward<Args>(args)... }
+        TextBox{ params, AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
+            std::forward<Args>(args)... }
     {
     }
 

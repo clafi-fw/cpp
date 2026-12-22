@@ -75,7 +75,9 @@ namespace SeeDocs_App::Ui
         ) },
         m_nameGroup{ addGroup(m_column) },
         m_nameCaption{ m_nameGroup.add<Label>(Text{ L"Project name" }) },
-        m_projectNameInput{ m_nameGroup.add<SingleLinePrompt>(VerticalTextAnchor::Center) },
+        m_projectNameInput{ m_nameGroup.add<TextBox>(
+            AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit, VerticalTextAnchor::Center
+        ) },
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },

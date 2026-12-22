@@ -278,8 +278,8 @@ namespace ClaFi::Controls
     public:
         EditableDropdown(const CreateParams&, EditableDropdownOptions);
     public:
-        [[nodiscard]] SingleLinePrompt& inputField() { return m_inputField; }
-        [[nodiscard]] const SingleLinePrompt& inputField() const { return m_inputField; }
+        [[nodiscard]] TextBox& inputField() { return m_inputField; }
+        [[nodiscard]] const TextBox& inputField() const { return m_inputField; }
         // Opens the menu with the current values selected.
         void openDropdown();
     protected:
@@ -288,7 +288,7 @@ namespace ClaFi::Controls
         [[nodiscard]] bool valuesEqual(std::wstring_view left, std::wstring_view right) const;
     private:
         EditableDropdownOptions m_options;
-        SingleLinePrompt& m_inputField;
+        TextBox& m_inputField;
         ToolButton& m_dropdownButton;
     };
 

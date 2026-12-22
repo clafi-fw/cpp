@@ -22,7 +22,6 @@ import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.Context.FormContext;
 
 import ClaFi.Core.Transfer.Clipboard;
-import ClaFi.Core.Transfer.Offer;
 import ClaFi.Core.Transfer.Source;
 import ClaFi.Core.Transfer.Formats;
 
@@ -40,6 +39,13 @@ namespace ClaFi::Controls
 
     // Whether the text the box shows may be changed through the box. See Controls
     export enum class ReadOnly
+    {
+        No,
+        Yes
+    };
+
+    // Whether edits may insert line breaks. See Controls
+    export enum class AllowLineBreaks
     {
         No,
         Yes
@@ -134,7 +140,9 @@ namespace ClaFi::Controls
     public:
         // Whether the text may be changed through the box.
         DECLARE_WRITABLE_PROPERTY(ReadOnly, readOnly, setReadOnly, ReadOnly::No)
-        // Shift+Enter still inserts a line break in a multiline box. See Controls#enterbehavior
+        // Set to No to reject edits that insert line breaks. See Controls#allowlinebreaks
+        DECLARE_PROPERTY(AllowLineBreaks, allowLineBreaks, AllowLineBreaks::Yes)
+        // Shift+Enter requests a line break. See Controls#enterbehavior
         DECLARE_PROPERTY(EnterBehavior, enterBehavior, EnterBehavior::Automatic)
         // What the box shows, muted, while its text is empty.
         DECLARE_REF_PROPERTY(PlaceholderText, placeholderText, PlaceholderText{})
@@ -200,8 +208,10 @@ namespace ClaFi::Controls
         void cutSelectedText(InputStamp);
         void pasteClipboardText();
 
-        void replaceSelectedText(std::wstring_view);
-        void replaceAllText(std::wstring_view value); // one edit in the undo history
+        [[nodiscard]] static bool isValidSingleLine(std::wstring_view value);
+        void showSingleLineError(std::wstring_view refusal = {});
+        bool replaceSelectedText(std::wstring_view value);
+        bool replaceAllText(std::wstring_view value); // one edit in the undo history
         void deleteSelectedText();
 
         // The box's own edits, and none while it is read-only. See Controls#textbox-history
@@ -293,17 +303,8 @@ namespace ClaFi::Controls
         // where a caret that was never placed belongs. Answers the range an edit acts on once
         // there is a caret to answer from: what is selected, which is empty at a bare caret.
         TextRange ensureCaret();
-        // The one door every edit goes through, and what keeps the history whole: a text written
-        // to around this would leave every position recorded in the history naming a string that
-        // is gone. Being that door is also what makes it the whole of what read-only refuses.
-        // The kind is what says whether this edit joins the run before it.
-        //
-        // The range is passed rather than read off the selection, because for the delete keys
-        // the two differ: the key names a range of its own with nothing selected, and the
-        // selection is still where undoing the key has to put the caret back. `landing` is where
-        // the selection stands once the edit is in, and where a redo puts it back; none leaves
-        // the caret collapsed after the inserted text. See TextEngine-Types#step-names
-        void applyEdit(TextRange range, const Text& inserted, EditKind, const Text& stepName = {},
+        // A refused edit leaves the selection and history intact. See TextEngine-Types#step-names
+        bool applyEdit(TextRange range, const Text& inserted, EditKind kind, const Text& stepName = {},
             const std::optional<EditSelection>& landing = std::nullopt);
         // Formats the selection or changes the typing style at a caret. See TextEngine-Types#edits
         void formatSelection(const TextLayer& change, const Text& stepName);
@@ -439,6 +440,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(readOnly),
+        INIT_PROPERTY(allowLineBreaks),
         INIT_PROPERTY(enterBehavior),
         INIT_PROPERTY(placeholderText)
     {
@@ -526,36 +528,6 @@ namespace ClaFi::Controls
             return;
         copySelectedText(stamp);
         applyEdit(range, Text{}, EditKind::Replace, Text{ L"Cut" });
-    }
-
-    void TextBox::pasteClipboardText()
-    {
-        Transfer::Offer* offer = formContext().clipboard().offer();
-        if (!offer)
-            return;
-
-        // Walked in the order pasteFormats states. Each asks for nothing unless the clipboard can
-        // answer it, so at most one of them reads.
-        std::optional<Text> pasted = Transfer::readStyledText(*offer, text().styles().parent());
-        if (!pasted.has_value())
-        {
-            const std::optional<std::wstring> plain =
-                Transfer::readContent<Transfer::PlainText>(*offer);
-            if (plain.has_value())
-                pasted = Text{ plain.value() };
-        }
-        if (!pasted.has_value() || m_readOnly == ReadOnly::Yes || !acceptPaste(*pasted))
-            return;
-
-        const TextRange range = ensureCaret();
-        const std::size_t start = selection().start;
-        applyEdit(range, pasted.value(), EditKind::Replace, Text{ L"Paste" });
-        textPasted({ start, pasted->plainText().size() });
-    }
-
-    void TextBox::replaceSelectedText(std::wstring_view sw)
-    {
-        applyEdit(ensureCaret(), Text{ sw }, EditKind::Replace);
     }
 
     void TextBox::deleteSelectedText()
@@ -722,71 +694,11 @@ namespace ClaFi::Controls
         setSelection(otherPos, caretPos);
     }
 
-    void TextBox::editModeCharPress(CharPressEvent& event)
-    {
-        std::wstring_view sw;
-        if (event.character() == Keys::Return)
-            sw = L"\n";
-        else
-        {
-            if (!std::iswprint(event.character()))
-                return;
-            sw = std::wstring_view{ &event.character(), 1 };
-        }
-        // A run of plain typing is one step to undo. A character written over a selection is a
-        // step of its own: the user drew the boundary it replaced.
-        const TextRange range = ensureCaret();
-        const EditKind kind = range.length
-            ? EditKind::Replace
-            : EditKind::Typing;
-        if (m_typingStyle && !range.length && m_typingStyleAt == range.start)
-        {
-            const Text inserted{ text().styles(), ScopedText<std::wstring_view&>{ typingStyle(), sw } };
-            applyEdit(range, inserted, kind);
-        }
-        else
-        {
-            applyEdit(range, Text{ sw }, kind);
-        }
-    }
-
     TextRange TextBox::ensureCaret()
     {
         if (!m_editProps.hasCaret())
             m_editProps.selRange = { 0, 0 };
         return m_editProps.selRange;
-    }
-
-    void TextBox::applyEdit(TextRange range, const Text& inserted, EditKind kind,
-        const Text& stepName, const std::optional<EditSelection>& landing)
-    {
-        // Every replacement arrives here - the delete keys, typing, the edit
-        // actions and the box's own replace and delete calls - so one refusal covers all of them.
-        // A host still writes the text of a read-only box through setText.
-        if (m_readOnly == ReadOnly::Yes)
-            return;
-
-        const EditSelection before = currentEditSelection();
-
-        // What the text is about to have done to it, clamped the way replaceText clamps it, so the
-        // layout is told the edit that happened rather than the one that was asked for.
-        const TextEdit thisEdit{
-            .replacedRange = range.clampedTo(text().plainText().size()),
-            .insertedLength = inserted.plainText().size(),
-        };
-        // Merged rather than replaced: a held key delivers characters faster than the paint loop
-        // consumes them, so several edits reach the text before anything asks the layout about it.
-        // A record that only carried the last of them would describe a change the text did not
-        // make, and syncedLayout would then state the whole text - which is the freeze a run of
-        // typing used to end in.
-        m_pendingEdit = m_pendingEdit.has_value()
-            ? TextEdit::merged(m_pendingEdit.value(), thisEdit)
-            : thisEdit;
-        adjustJumpHistoryForEdit(thisEdit);
-
-        applySelection(m_history.replaceText(text(), kind, range, inserted, stepName,
-            before, landing));
-        textEdited();
     }
 
     std::size_t TextBox::rowHome(const CaretHit caretHit) const

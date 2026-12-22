@@ -153,10 +153,51 @@ namespace ClaFi::Controls
         invalidateFormAlign();
     }
 
-    void TextBox::replaceAllText(const std::wstring_view value)
+    void TextBox::pasteClipboardText()
+    {
+        Transfer::Offer* offer = formContext().clipboard().offer();
+        if (!offer)
+            return;
+
+        // Walked in the order pasteFormats states. Each asks for nothing unless the clipboard can
+        // answer it, so at most one of them reads.
+        std::optional<Text> pasted = Transfer::readStyledText(*offer, text().styles().parent());
+        if (!pasted.has_value())
+        {
+            const std::optional<std::wstring> plain =
+                Transfer::readContent<Transfer::PlainText>(*offer);
+            if (plain.has_value())
+                pasted = Text{ plain.value() };
+        }
+        if (!pasted.has_value() || m_readOnly == ReadOnly::Yes || !acceptPaste(*pasted))
+            return;
+
+        const TextRange range = selection();
+        if (applyEdit(range, *pasted, EditKind::Replace, Text{ L"Paste" }))
+            textPasted({ range.start, pasted->plainText().size() });
+    }
+
+    bool TextBox::isValidSingleLine(const std::wstring_view value)
+    {
+        return value.find_first_of(L"\r\n\0", 0, 3) == value.npos;
+    }
+
+    void TextBox::showSingleLineError(const std::wstring_view refusal)
+    {
+        setErrorMessage(refusal.empty() ? L"Enter the value on one line." : refusal);
+        if (form().visible())
+            showErrorMessage();
+    }
+
+    bool TextBox::replaceSelectedText(const std::wstring_view value)
+    {
+        return applyEdit(selection(), Text{ value }, EditKind::Replace);
+    }
+
+    bool TextBox::replaceAllText(const std::wstring_view value)
     {
         // Selecting everything first would notify listeners and save that selection for undo.
-        applyEdit({ 0, text().plainText().size() }, Text{ value }, EditKind::Replace);
+        return applyEdit({ 0, text().plainText().size() }, Text{ value }, EditKind::Replace);
     }
 
     std::size_t TextBox::undoDepth() const
@@ -637,6 +678,41 @@ namespace ClaFi::Controls
         return EditResult::Refused;
     }
 
+    void TextBox::editModeCharPress(CharPressEvent& event)
+    {
+        std::wstring_view characters;
+        if (event.character() == Keys::Return)
+        {
+            // SearchBox handles Shift+Enter on key down. Filter only the character here.
+            if (m_allowLineBreaks == AllowLineBreaks::No)
+                return;
+            characters = L"\n";
+        }
+        else
+        {
+            if (!std::iswprint(event.character()))
+                return;
+            characters = std::wstring_view{ &event.character(), 1 };
+        }
+        // A run of plain typing is one step to undo. A character written over a selection is a
+        // step of its own: the user drew the boundary it replaced.
+        const TextRange range = ensureCaret();
+        const EditKind kind = range.length
+            ? EditKind::Replace
+            : EditKind::Typing;
+        if (m_typingStyle && !range.length && m_typingStyleAt == range.start)
+        {
+            const Text inserted{
+                text().styles(), ScopedText<std::wstring_view&>{ typingStyle(), characters }
+            };
+            applyEdit(range, inserted, kind);
+        }
+        else
+        {
+            applyEdit(range, Text{ characters }, kind);
+        }
+    }
+
     void TextBox::editModeEntered(const EditModeTrigger trigger)
     {
         beginEdit();
@@ -663,6 +739,38 @@ namespace ClaFi::Controls
         if (saved && text() != *saved)
             applyEdit({ 0, text().plainText().size() }, *saved, EditKind::Restore,
                 Text{ L"Cancel edit" });
+    }
+
+    bool TextBox::applyEdit(const TextRange range, const Text& inserted, const EditKind kind,
+        const Text& stepName, const std::optional<EditSelection>& landing)
+    {
+        if (m_readOnly == ReadOnly::Yes)
+            return false;
+        // Escape restores the original value supplied by the host.
+        if (m_allowLineBreaks == AllowLineBreaks::No && kind != EditKind::Restore
+            && !isValidSingleLine(inserted.plainText()))
+        {
+            showSingleLineError();
+            return false;
+        }
+
+        const EditSelection before = currentEditSelection();
+
+        // The layout and the history must use the same clamped range.
+        const TextEdit thisEdit{
+            .replacedRange = range.clampedTo(text().plainText().size()),
+            .insertedLength = inserted.plainText().size(),
+        };
+        // A held key can produce several edits between paints. The layout needs their combined range.
+        m_pendingEdit = m_pendingEdit.has_value()
+            ? TextEdit::merged(m_pendingEdit.value(), thisEdit)
+            : thisEdit;
+        adjustJumpHistoryForEdit(thisEdit);
+
+        applySelection(m_history.replaceText(text(), kind, range, inserted, stepName,
+            before, landing));
+        textEdited();
+        return true;
     }
 
     const TextLayer& TextBox::typingStyle() const

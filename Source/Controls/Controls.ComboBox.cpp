@@ -282,7 +282,8 @@ namespace ClaFi::Controls
         :
         Panel{ params, Elements::Section, Border{ Thickness::Thin }, Spacing{ 0.0f } },
         m_options{ std::move(options) },
-        m_inputField{ createBody<ScrollBox>(ScrollBars::None).createBody<SingleLinePrompt>(
+        m_inputField{ createBody<ScrollBox>(ScrollBars::None).createBody<TextBox>(
+            AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
             Padding{ 6.0f, 4.0f }, m_options.readOnly, m_options.fieldTooltip
         ) },
         m_dropdownButton{ createRightBar<ToolButton>(
@@ -329,7 +330,7 @@ namespace ClaFi::Controls
                 ClickEventBase& event) {
                 if (!allowsMultipleValues)
                 {
-                    if (!isSelected(name) && !m_inputField.tryReplaceValue(name))
+                    if (!isSelected(name) && !m_inputField.replaceAllText(name))
                     {
                         return;
                     }
@@ -343,7 +344,7 @@ namespace ClaFi::Controls
                 {
                     proposedValues.push_back(name);
                 }
-                if (m_inputField.tryReplaceValue(m_options.multiValueFormat->format(proposedValues)))
+                if (m_inputField.replaceAllText(m_options.multiValueFormat->format(proposedValues)))
                 {
                     values = std::move(proposedValues);
                     option.invalidateState();

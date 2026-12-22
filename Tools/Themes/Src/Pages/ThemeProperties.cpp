@@ -21,6 +21,7 @@ import ClaFi.Controls.PageControl;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.StackView;
 import ClaFi.Controls.TabbedBox;
 import ClaFi.Controls.ToolBar;
@@ -311,7 +312,7 @@ namespace Themes_App
         {
             const std::wstring_view name = trimmed(event.text.plainText());
             if (name.empty() || name.find(L',') != name.npos
-                || !SingleLinePrompt::isValidSingleLine(name))
+                || !TextBox::isValidSingleLine(name))
             {
                 event.refuse(L"Enter one element name without commas or line breaks.");
                 return;
@@ -450,7 +451,7 @@ namespace Themes_App
             for (const auto field : *line | std::views::split(L','))
             {
                 const std::wstring_view name = trimmed({ field.begin(), field.end() });
-                if (!name.empty() && SingleLinePrompt::isValidSingleLine(name)
+                if (!name.empty() && TextBox::isValidSingleLine(name)
                     && !hasRequiredElement(name))
                 {
                     added.push_back(&appendElementItem(name));

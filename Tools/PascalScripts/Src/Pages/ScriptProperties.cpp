@@ -13,7 +13,6 @@ import ClaFi.Controls.Base.Container;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.ComboBox;
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -61,7 +60,7 @@ namespace PascalScripts_App
         struct TitleField
         {
             const Syntax::TitleKey& key;
-            SingleLinePrompt& inputField;
+            TextBox& inputField;
             std::optional<std::wstring_view> originalValue{};
         };
 
@@ -88,7 +87,7 @@ namespace PascalScripts_App
             void loadTitleFields();
             [[nodiscard]] std::size_t originalTitleBlockLength() const;
             [[nodiscard]] std::optional<std::wstring> buildEditedTitleBlock() const;
-            void applyTitleBlockToEditor(ScriptEditor&, SingleLinePrompt& box);
+            void applyTitleBlockToEditor(ScriptEditor&, TextBox& box);
             [[nodiscard]] bool saveEditedTitleBlock(const DocumentPropertiesTarget&,
                 Control& acceptButton, std::size_t length, std::wstring_view editedTitleBlock);
         private:
@@ -100,7 +99,7 @@ namespace PascalScripts_App
             std::vector<TitleField> m_titleFields{};
             std::vector<TitleLine> m_originalTitleLines{};
             std::wstring m_editorTitleBlock{};
-            SingleLinePrompt* m_lastEditedField{};
+            TextBox* m_lastEditedField{};
             std::size_t m_lastFieldUndoDepth{};
         };
 
@@ -228,7 +227,7 @@ namespace PascalScripts_App
             return saveEditedTitleBlock(target, acceptButton, length, *editedTitleBlock);
         }
 
-        void ScriptPropertiesPanel::applyTitleBlockToEditor(ScriptEditor& editor, SingleLinePrompt& box)
+        void ScriptPropertiesPanel::applyTitleBlockToEditor(ScriptEditor& editor, TextBox& box)
         {
             std::optional<std::wstring> editedTitleBlock = buildEditedTitleBlock();
             if (!editedTitleBlock || *editedTitleBlock == m_editorTitleBlock)
@@ -297,9 +296,12 @@ namespace PascalScripts_App
                 m_titleFields.push_back({ key, picker.inputField() });
                 return;
             }
-            SingleLinePrompt& box = row.createBody<ScrollBox>(
+            TextBox& box = row.createBody<ScrollBox>(
                 Elements::Section, Border{ Thickness::Thin }, ScrollBars::None
-            ).createBody<SingleLinePrompt>(Padding{ 6.0f, 4.0f }, access, help);
+            ).createBody<TextBox>(
+                AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
+                Padding{ 6.0f, 4.0f }, access, help
+            );
             m_titleFields.push_back({ key, box });
         }
 
@@ -335,7 +337,7 @@ namespace PascalScripts_App
             for (const TitleField& field : m_titleFields)
             {
                 const std::wstring_view value = field.inputField.text().plainText();
-                if (!SingleLinePrompt::isValidSingleLine(value))
+                if (!TextBox::isValidSingleLine(value))
                 {
                     m_titleBlockTab.tab.select();
                     field.inputField.showSingleLineError();

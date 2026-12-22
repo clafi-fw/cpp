@@ -103,53 +103,6 @@ namespace ClaFi::Controls
         return event.handled;
     }
 
-    // SingleLinePrompt
-
-    bool SingleLinePrompt::isValidSingleLine(const std::wstring_view value)
-    {
-        return value.find_first_of(L"\r\n\0", 0, 3) == value.npos;
-    }
-
-    bool SingleLinePrompt::validateAndShowError(const std::wstring_view value,
-        const std::wstring_view refusal)
-    {
-        if (isValidSingleLine(value))
-        {
-            return true;
-        }
-        showSingleLineError(refusal);
-        return false;
-    }
-
-    bool SingleLinePrompt::tryReplaceValue(const std::wstring_view value)
-    {
-        if (!validateAndShowError(value))
-        {
-            return false;
-        }
-        replaceAllText(value);
-        return true;
-    }
-
-    void SingleLinePrompt::showSingleLineError(const std::wstring_view refusal)
-    {
-        setErrorMessage(refusal.empty() ? L"Enter the value on one line." : refusal);
-        showErrorMessage();
-    }
-
-    void SingleLinePrompt::editModeCharPress(CharPressEvent& event)
-    {
-        if (event.character() != Keys::Return && event.character() != L'\n' && event.character() != 0)
-        {
-            TextBox::editModeCharPress(event);
-        }
-    }
-
-    bool SingleLinePrompt::acceptPaste(const Text& value)
-    {
-        return validateAndShowError(value.plainText());
-    }
-
     void SuggestionPrompt::showAllSuggestions()
     {
         if (readOnly() == ReadOnly::No)
@@ -165,7 +118,7 @@ namespace ClaFi::Controls
 
     void SuggestionPrompt::textEdited()
     {
-        SingleLinePrompt::textEdited();
+        TextBox::textEdited();
         const TextRange selected = selection();
         if (readOnly() == ReadOnly::No && !selected.length
             && selected.start == text().plainText().size())
@@ -176,7 +129,7 @@ namespace ClaFi::Controls
 
     void SuggestionPrompt::focusChanged()
     {
-        SingleLinePrompt::focusChanged();
+        TextBox::focusChanged();
         if (!isFocused())
             m_suggestionList.hide();
     }
@@ -198,7 +151,7 @@ namespace ClaFi::Controls
             else if (event.key == Keys::Return)
                 m_suggestionList.hide();
         }
-        SingleLinePrompt::nestedKeyDown(event);
+        TextBox::nestedKeyDown(event);
     }
 
     void SuggestionPrompt::showSuggestions(const SuggestionRequest request)
@@ -214,7 +167,7 @@ namespace ClaFi::Controls
             return;
         if (const auto value = suggestionReplacementText(itemIndex))
         {
-            tryReplaceValue(*value);
+            replaceAllText(*value);
         }
     }
 

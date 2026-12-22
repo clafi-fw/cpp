@@ -15,7 +15,6 @@ import ClaFi.Controls.Button;
 import ClaFi.Controls.MessageDialog;
 import ClaFi.Controls.CheckBox;
 import ClaFi.Controls.Expander;
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -72,7 +71,7 @@ namespace ClaFi
             RowCaption(const CreateParams&, std::wstring_view caption);
         };
 
-        class FrameRateField : public SingleLinePrompt
+        class FrameRateField : public TextBox
         {
         public:
             FrameRateField(const CreateParams&, Dom::Value<double>&);
@@ -329,7 +328,8 @@ namespace ClaFi
 
     FrameRateField::FrameRateField(const CreateParams& params, Dom::Value<double>& limit)
         :
-        SingleLinePrompt{ params, Elements::Field, VerticalTextAnchor::Center,
+        TextBox{ params, AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
+            Elements::Field, VerticalTextAnchor::Center,
             TooltipText{ L"Enter 1 to 2000 FPS. Clear the field to follow the playback display." } },
         m_limit{ limit }
     {
@@ -374,7 +374,7 @@ namespace ClaFi
 
     void FrameRateField::focusChanged()
     {
-        SingleLinePrompt::focusChanged();
+        TextBox::focusChanged();
         if (!isFocused())
             showLimit();
     }
@@ -387,7 +387,7 @@ namespace ClaFi
             event.handled = true;
             return;
         }
-        SingleLinePrompt::nestedKeyDown(event);
+        TextBox::nestedKeyDown(event);
     }
 
     RowCaption::RowCaption(const CreateParams& params,

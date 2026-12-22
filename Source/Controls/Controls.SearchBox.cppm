@@ -5,7 +5,6 @@ export module ClaFi.Controls.SearchBox;
 
 import ClaFi.Controls.Button;
 import ClaFi.Controls.DropList;
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.TextBox;
@@ -51,7 +50,7 @@ namespace ClaFi::Controls
         InputStamp stamp{};         // Input that triggered the pick.
     };
 
-    class SearchField : public SingleLinePrompt
+    class SearchField : public TextBox
     {
     public:
         template<typename... Args>
@@ -189,7 +188,8 @@ namespace ClaFi::Controls
     template<typename... Args>
     SearchField::SearchField(const CreateParams& params, SearchBox& box, Args&&... args)
         :
-        SingleLinePrompt{ params, std::forward<Args>(args)... },
+        TextBox{ params, AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
+            std::forward<Args>(args)... },
         m_box{ box }
     {
     }

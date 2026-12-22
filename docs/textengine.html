@@ -586,18 +586,6 @@ style the destination box lays its text out in.</p>
 
 <h3 id="search-results">Search Results</h3>
 
-<p>Use <code>TextBox::setErrorMessage(message)</code> to store a validation message
-for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
-A key or mouse press clears the message.</p>
-
-<p>For a <code>SingleLinePrompt</code>, use <code>isValidSingleLine(value)</code> for a
-silent check or <code>validateAndShowError(value)</code> to display a validation error.
-Call <code>showSingleLineError()</code> to display the error after a separate check.</p>
-
-<p><code>tryReplaceValue(value)</code> replaces the text in one edit. A carriage return,
-line feed or null character causes it to return false and leaves the text, selection and
-undo history unchanged.</p>
-
 <p>Import <code>ClaFi.Core.TextEngine.Searcher</code> to search text directly.
 Use <code>searcher.setQuery(L"red fox", SearchMode::AnyWord)</code> to match either
 word, including occurrences inside longer words. Use <code>SearchMode::Phrase</code>
@@ -1084,21 +1072,44 @@ and copy text. <code>Editable</code> lets the user submit changes. By default,
 preserves the caret on <code>PressOrContextMenu</code>. Calling <code>setEditMode</code>
 to enter edit mode supplies <code>Programmatic</code>.</p>
 
+<p><code>AllowLineBreaks</code> controls which edits a <code>TextBox</code> accepts.
+The default is <code>Yes</code>. Set it to <code>No</code> to keep a value on one logical
+line. <code>WordWrap</code> controls how that line fits the available width. A long name
+can wrap across several rows while the stored value stays on one line.</p>
+
+<pre><code>group.add&lt;<span class="tp">TextBox</span>&gt;(
+    <span class="tp">AllowLineBreaks</span>::No, <span class="tp">WordWrap</span>::Yes, <span class="tp">EnterBehavior</span>::Submit
+);</code></pre>
+
+<p>With <code>AllowLineBreaks::No</code>, a carriage return, line feed or null character
+causes the box to reject the whole paste or replacement. <code>replaceSelectedText</code>
+and <code>replaceAllText</code> return <code>false</code> on refusal. The text, selection
+and undo history stay intact. To check a value before assigning it directly to
+<code>text()</code>, call <code>TextBox::isValidSingleLine(value)</code>.</p>
+
 <p>Set <code>EnterBehavior</code> when creating a <code>TextBox</code>. It controls Enter
 while the user is editing. Enter on a switchable box outside edit mode still starts the edit
 and selects all text.</p>
 
 <ul>
-<li><code>Automatic</code> is the default. Enter submits a switchable box and inserts a
-line break in an always-editable box.</li>
-<li><code>LineBreak</code> inserts a line break even in a switchable box.</li>
+<li><code>Automatic</code> is the default. It uses <code>Submit</code> in a switchable box
+and <code>LineBreak</code> in an always-editable box.</li>
+<li><code>LineBreak</code> requests a line break even in a switchable box.</li>
 <li><code>Submit</code> submits a switchable box. In an always-editable box, the key goes to
 the containing form for submission, as in <code>PromptDialog</code>.</li>
 </ul>
 
-<p>Shift+Enter inserts a line break in a multiline box. <code>SingleLinePrompt</code>
-keeps the text on one line. An open suggestion list can handle keys through
+<p>Shift+Enter requests a line break with any <code>EnterBehavior</code>.
+With <code>AllowLineBreaks::No</code>, the box skips the insertion. The parent can still
+handle the key. For example, <code>SearchBox</code> uses Shift+Enter to select the previous
+match. An open suggestion list can handle keys through
 <code>onEditModeKeyDown</code> before the box moves its caret.</p>
+
+<p>Use <code>TextBox::setErrorMessage(message)</code> to store a validation message
+for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
+A key or mouse press clears the message.</p>
+<p>Call <code>showSingleLineError()</code> for the standard one-line validation message.
+Pass a message to explain the restriction for a specific field.</p>
 
 <p>With <code>EditModeSwitching::Yes</code>, moving focus away or calling
 <code>setEditMode(EditMode::No)</code> submits the edit with either Enter behavior.
@@ -1143,7 +1154,9 @@ respond to the final result. An editor can open after the next layout pass. When
 <code>openEditor()</code> returns true, wait for <code>EditFinishedEvent</code> before
 discarding a provisional value. Refusing Enter keeps the editor open for correction.</p>
 
-<p>For a prompt with suggestions, derive from <code>SuggestionPrompt</code>. Return
+<p>For a prompt with suggestions, derive from <code>SuggestionPrompt</code>.
+Its defaults are <code>AllowLineBreaks::No</code>, <code>WordWrap::No</code> and
+<code>EnterBehavior::Submit</code>. Return
 <code>PromptSuggestions</code> from <code>suggestions(text, request)</code>. Fill
 <code>items</code> and optionally set <code>highlightedIndex</code>.
 An edit with the caret at the end requests <code>SuggestionRequest::Typed</code>. Down with the
@@ -1165,7 +1178,7 @@ the Section style with the theme's button border, radius and padding. In the dia
 when either field has focus. Check that the command is enabled and validate the fields before
 closing the dialog.</p>
 
-<p><code>SingleLinePrompt</code> accepts one line of text. Use <code>EditableDropdown</code>
+<p>Use <code>EditableDropdown</code>
 when the field should stay visible while the user chooses or types a value. Supply
 <code>EditableDropdownOptions::items</code> for a single choice. To show checkboxes, set
 <code>multiValueFormat</code> to a <code>DropdownMultiValueFormat</code> with functions

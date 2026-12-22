@@ -3,10 +3,10 @@ export module SeeDocs_App.Ui.NewProject;
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.DialogTitle;
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
@@ -69,11 +69,11 @@ namespace SeeDocs_App::Ui
         StackPanel& m_column;
         StackPanel& m_nameGroup;
         Label& m_nameCaption;
-        SingleLinePrompt& m_projectNameInput;
+        TextBox& m_projectNameInput;
         StackPanel& m_locationGroup;
         Label& m_locationCaption;
         Panel& m_locationRow;     // the field, and Browse at its end
-        SingleLinePrompt& m_parentFolderInput;
+        TextBox& m_parentFolderInput;
         StackPanel& m_folderGroup;   // the folder, and a reason it cannot be made there
         Label& m_folderCaption;
         Label& m_projectFolderPreview;

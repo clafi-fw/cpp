@@ -438,7 +438,8 @@ namespace ClaFi::Controls
         const wchar_t character = event.character();
         if (character == Keys::Return)
         {
-            indentAfterBreak();
+            if (allowLineBreaks() == AllowLineBreaks::Yes)
+                indentAfterBreak();
             return;
         }
         if (!std::iswprint(character))

@@ -17,6 +17,7 @@ import ClaFi.Controls.Panel;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.TextBox;
 
 import ClaFi.Icons.MessageIcons;
 import ClaFi.Icons.XMark;
@@ -151,7 +152,8 @@ namespace SeeDocs_App::Ui
 
         void addProjectName(StackPanel& group, Workspace& workspace, OpenProject& project)
         {
-            SingleLinePrompt& name = group.add<SingleLinePrompt>(
+            TextBox& name = group.add<TextBox>(
+                AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
                 EditModeSwitching::Yes,
                 MinSize{ k_fieldWidth, 0.0f },
                 TextFormat{ TextStyles::Heading },
@@ -163,7 +165,7 @@ namespace SeeDocs_App::Ui
             name.setSavedText(Text{ project.project.name });
             name.onAcceptEdit([&name, &workspace, &project](AcceptEditEvent& event) {
                 const std::wstring& value = event.text.plainText();
-                if (!SingleLinePrompt::isValidSingleLine(value))
+                if (!TextBox::isValidSingleLine(value))
                     event.refuse(L"Enter the project name on one line.");
                 else if (!workspace.renameProject(project, value, name))
                     event.refuse();
