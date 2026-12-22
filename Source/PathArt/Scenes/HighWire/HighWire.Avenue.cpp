@@ -101,7 +101,7 @@ namespace ClaFi::PathArt::HighWire
             const float crossingY = std::lerp(horizon, height, crossingDepth);
             viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
         }
-        // The rooftop scene extends four road half-widths on either side of the street.
+        // The wire and skyline extend four road half-widths on either side of the street.
         const float halfWidth = streetView ? width * .5f : std::min(width * .5f, 4 * roadHalfWidth);
         // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
         const FloatRect sceneryBounds = cameraBounds(viewport, sideMargin).inflated(1 / sceneScale);

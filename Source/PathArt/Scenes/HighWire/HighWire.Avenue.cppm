@@ -93,6 +93,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_rooftopSignHeight{ 50 };
     export inline constexpr int k_antennaBirdBuilding{ 68 };
     export inline constexpr int k_grayCatBuilding{ 69 };
+    inline constexpr int k_lastLeftBuilding{ 9 };
     inline constexpr int k_lastRightBuilding{ k_grayCatBuilding + 1 };
     export inline constexpr float k_dormerHalfWidth{ 4 };
     export inline constexpr float k_tunnelDarkY{ -36 };
@@ -229,8 +230,11 @@ namespace ClaFi::PathArt::HighWire
         const float railwayBack = avenue.tunnelBackDepth();
         constexpr float k_lotSpacing{ 1.045f };
         constexpr float k_railwayFront{ k_tunnelDepth * k_lotSpacing };
+        // Both outer walls fit inside the manual camera's travel even in portrait views.
+        const float rowEnd = 6.75f * avenue.roadHalfWidth;
         for (const int side : { -1, 1 })
         {
+            const int lastBuilding = side < 0 ? k_lastLeftBuilding : k_lastRightBuilding;
             const float sideLimit = side < 0 ? -avenue.sceneryBounds.left : avenue.sceneryBounds.right;
             float back = side < 0 ? 0.06f : 0.07f;
             const float rowLimit = std::min(sideLimit, avenue.halfWidth);
@@ -240,20 +244,23 @@ namespace ClaFi::PathArt::HighWire
                 const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
                 const float wallBack = front <= railwayBack ? back : std::max(back, k_railwayFront);
                 const float depth = std::midpoint(wallBack, front);
-                if (depth >= nearDepth || (side > 0 && index > k_lastRightBuilding))
+                if (depth >= nearDepth || index > lastBuilding)
                 {
                     break;
                 }
                 if (depth >= farDepth && wallBack < front)
                 {
+                    const float curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6));
+                    const float faceWidth = index == lastBuilding ? rowEnd / front - curb
+                        : 125 + 80 * pseudoRandom(index, 11);
                     const Building building = {
                         .side = side,
                         .index = index,
                         .back = wallBack,
                         .front = front,
-                        .curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6)),
+                        .curb = curb,
                         .roof = buildingRoofElevation(index) - avenue.cameraDrop,
-                        .faceWidth = 125 + 80 * pseudoRandom(index, 11),
+                        .faceWidth = faceWidth,
                         .hasCellTower = index == k_cellTowerBuilding,
                         .hasTvAntenna = index == k_cellTowerBuilding || index == k_grayCatBuilding
                             || (index != k_lowRoofBuilding && pseudoRandom(index, 150) < .40f)

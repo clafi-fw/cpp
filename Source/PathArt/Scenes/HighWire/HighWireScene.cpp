@@ -649,23 +649,6 @@ namespace ClaFi::PathArt
         viewDetail.sampledAt = animation.drawnAt;
         viewDetail.interacting = m_heldView == viewIndex || animation.drawnAt < m_wheelSettles[viewIndex];
         city.sky.draw(frame, {}, viewDetail);
-        // A manual pan can reveal either end of the city. Leave the sky beyond it clear.
-        std::optional<ScopedCanvasClip> cityClip;
-        if (!streetView)
-        {
-            const Matrix3x2& matrix = street.frame.toCanvas;
-            const float middle = matrix.transform({ 0, street.horizon }).x;
-            const float extent = matrix.a * street.halfWidth;
-            const FloatRect cityBounds{ middle - extent, pane.top, middle + extent, pane.bottom };
-            if (cityBounds.right <= pane.left || cityBounds.left >= pane.right)
-            {
-                return;
-            }
-            if (cityBounds.left > pane.left || cityBounds.right < pane.right)
-            {
-                cityClip.emplace(canvas, FloatRect::intersection(pane, cityBounds));
-            }
-        }
         city.buildings.front().draw(frame, citySway * k_horizonParallax, viewDetail);
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);

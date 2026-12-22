@@ -268,7 +268,7 @@ namespace ClaFi::PathArt::HighWire
         for (int layer = 0; layer < std::ssize(k_skylineSpacing); ++layer)
         {
             const float spacing = k_skylineSpacing[layer];
-            const int count = static_cast<int>(std::ceil(avenue.halfWidth / spacing));
+            const int count = static_cast<int>(std::floor(avenue.halfWidth / spacing));
             const int first = std::max(-count, static_cast<int>(std::floor(avenue.sceneryBounds.left / spacing)));
             const int pastLast = std::min(count, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
             const float base = avenue.horizon + layer * 6;
