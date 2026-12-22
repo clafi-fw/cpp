@@ -232,8 +232,7 @@ namespace ClaFi::Controls
         if (!divider && shown)
         {
             divider = &add<Divider>(HorizontalAlign::Fill, Padding{ 0.0f, k_dividerPadding });
-            const ControlSpan children = controls();
-            moveToPosition(children.end() - 1, children.begin() + childIndex);
+            moveControl(controls().size() - 1, childIndex);
         }
         if (divider)
             suppressChild(*divider, !shown);
