@@ -26,6 +26,10 @@ namespace ClaFi::PathArt::HighWire
 
     // The street wall draws a room's light apart from the end wall's.
     constexpr int k_streetWindowSalt{ 131 };
+    constexpr std::array<Color, 5> k_roomLights = {
+        0xFFFF8E52, 0xFFFFBC70, 0xFFFFDA9B, 0xFFFFF1D2, 0xFFC6DEFF
+    };
+
     constexpr Color k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_cellTowerSetback{ .36f };
 
@@ -415,15 +419,64 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(color, 0xFFB89180, .23f * smoothStep(.62f, 1.08f, frontDepth));
     }
 
-    // A floor's own draw of light stretches the building's share, so floors lean together.
-    bool roomIsLit(const int buildingIndex, const int floor, const int bay)
+    struct Room
+    {
+        bool isLit;
+        std::size_t lightIndex;
+        float curtainOpening;
+        float gather;
+    };
+
+    // Both cameras use the same room. The floor sets the odds of finding its light on.
+    Room roomAt(const int facade, const int floor, const int bay)
     {
         constexpr float k_darkFloor{ .6f };
         constexpr float k_floorRange{ .8f };
-        const float floorLight = pseudoRandom(buildingIndex, 60 + static_cast<float>(floor) * 1.7f);
-        const float roomLight = pseudoRandom(buildingIndex,
-            200 + static_cast<float>(floor * k_windowBays + bay));
-        return roomLight < k_litWindowShare * (k_darkFloor + k_floorRange * floorLight);
+        const float floorLight = pseudoRandom(facade, 60 + static_cast<float>(floor) * 1.7f);
+        const float room = static_cast<float>(floor * k_windowBays + bay);
+        const float lightChoice = pseudoRandom(facade, 300 + room) * k_roomLights.size();
+        return {
+            .isLit = pseudoRandom(facade, 200 + room) < k_litWindowShare * (k_darkFloor + k_floorRange * floorLight),
+            .lightIndex = std::min(static_cast<std::size_t>(lightChoice), k_roomLights.size() - 1),
+            .curtainOpening = pseudoRandom(facade, 400 + room),
+            .gather = pseudoRandom(facade, 500 + room)
+        };
+    }
+
+    struct Curtains
+    {
+        PixelPath openings;
+        PixelPath fabric;
+        PixelPath folds;
+    };
+
+    void addCurtains(Curtains& curtains, const Room& room, const auto& point)
+    {
+        const float gap = .34f * room.curtainOpening;
+        const float center = .5f + .16f * (room.gather - .5f);
+        const float tie = .51f + .21f * room.gather;
+        const float pull = room.gather < .45f ? .06f : .70f * room.gather;
+        for (const bool isRightPanel : { false, true })
+        {
+            const float width = (isRightPanel ? 1 - center : center) - gap;
+            const auto fold = [&](const float across, const float down) {
+                const float offset = width * across;
+                return point(isRightPanel ? 1 - offset : offset, down);
+            };
+            const auto addPanel = [&](PixelPath& path, const float outer, const float inner) {
+                path.moveTo(fold(outer, 0));
+                path.lineTo(fold(inner, 0));
+                path.quadTo(fold(inner, tie * .65f), fold(inner * (1 - pull), tie));
+                path.quadTo(fold(inner * (1 - pull * .72f), .83f), fold(inner * .94f, 1));
+                path.lineTo(fold(outer * .94f, 1));
+                path.quadTo(fold(outer * (1 - pull * .72f), .83f), fold(outer * (1 - pull), tie));
+                path.quadTo(fold(outer, tie * .65f), fold(outer, 0));
+                path.close();
+            };
+            addPanel(curtains.fabric, 0, 1);
+            addPanel(curtains.folds, .19f, .37f);
+            addPanel(curtains.folds, .64f, .76f);
+        }
     }
 
     void drawLitEndWindows(const SceneFrame& frame, const PixelPath& openings, const float reach,
@@ -486,7 +539,8 @@ namespace ClaFi::PathArt::HighWire
         PixelPath floorBands;
         PixelPath streetWindows;
         PixelPath unlitStreetWindows;
-        std::array<PixelPath, k_windowBays> litStreetWindows;
+        std::array<PixelPath, k_roomLights.size()> windowsByLight;
+        std::array<PixelPath, k_windowBays> streetGlows;
         std::array<float, k_windowBays> litStreetGlowReaches{};
         std::array<PixelPath, k_windowBays> shopUpperStreetWindows;
         std::array<float, k_windowBays> shopUpperStreetGlowReaches{};
@@ -495,6 +549,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath endWindows;
         PixelPath litEndWindows;
         PixelPath dimEndWindows;
+        Curtains curtains;
         PixelPath windowSills;
         PixelPath rails;
         PixelPath railHighlights;
@@ -529,6 +584,9 @@ namespace ClaFi::PathArt::HighWire
         };
         const auto endWall = [&](const float across, const float elevation) {
             return wall(front, elevation, across);
+        };
+        const auto roomLight = [&](const std::size_t lightIndex) {
+            return Color::between(light, k_roomLights[lightIndex], .32f + .58f * shade);
         };
         for (int floor = 0; floor < upperFloors; ++floor)
         {
@@ -572,11 +630,25 @@ namespace ClaFi::PathArt::HighWire
                 }
                 else
                 {
+                    const Room streetRoom = roomAt(index + k_streetWindowSalt, floor, bay);
+                    const Room endRoom = roomAt(index, floor, bay);
+                    const auto hangCurtains = [&](const Room& room, const auto& point, const float start, const float end) {
+                        if (room.curtainOpening > .82f)
+                        {
+                            return;
+                        }
+                        addWindow(curtains.openings, point, start, end);
+                        addCurtains(curtains, room, [&](const float across, const float down) {
+                            return point(std::lerp(start, end, across), std::lerp(lintel, sill, down));
+                        });
+                    };
+                    hangCurtains(streetRoom, wall, farEdge, nearEdge);
+                    hangCurtains(endRoom, endWall, left, right);
                     addStreetWindow(streetWindows);
-                    const bool streetRoomLit = roomIsLit(index + k_streetWindowSalt, floor, bay);
-                    if (streetRoomLit)
+                    if (streetRoom.isLit)
                     {
-                        addStreetWindow(litStreetWindows[bay]);
+                        addStreetWindow(windowsByLight[streetRoom.lightIndex]);
+                        addStreetWindow(streetGlows[bay]);
                         litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
                             * avenue.camera.projectDepth(std::midpoint(farEdge, nearEdge));
                     }
@@ -584,8 +656,7 @@ namespace ClaFi::PathArt::HighWire
                     {
                         addStreetWindow(unlitStreetWindows);
                     }
-                    const bool endRoomLit = roomIsLit(index, floor, bay);
-                    if (endRoomLit)
+                    if (endRoom.isLit)
                     {
                         const FloatPoint innerHead = wall(front, lintel, left);
                         const FloatPoint outerSill = wall(front, sill, right);
@@ -599,10 +670,14 @@ namespace ClaFi::PathArt::HighWire
                         {
                             addEndWindow(litEndWindows);
                             windowGlowReach = k_windowGlowShare * pane.shortSide();
-                            if (!groupWindowGlows)
+                            if (groupWindowGlows)
                             {
-                                drawLitEndWindows(frame, litEndWindows, windowGlowReach, light, lampGlow,
-                                    k_windowGlowOpacity);
+                                addEndWindow(windowsByLight[endRoom.lightIndex]);
+                            }
+                            else
+                            {
+                                drawLitEndWindows(frame, litEndWindows, windowGlowReach,
+                                    roomLight(endRoom.lightIndex), lampGlow, k_windowGlowOpacity);
                                 litEndWindows.clear();
                             }
                         }
@@ -638,18 +713,24 @@ namespace ClaFi::PathArt::HighWire
                     wall(front, bandBottom, faceWidth), wall(front, bandBottom));
             }
         }
-        // The evenly spaced panes on one end wall share a glow radius and a Direct2D blur.
-        if (!litEndWindows.isEmpty())
-        {
-            drawLitEndWindows(frame, litEndWindows, windowGlowReach, light, lampGlow, k_windowGlowOpacity);
-        }
         drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, windowTint);
+        for (std::size_t i = 0; i < windowsByLight.size(); ++i)
+        {
+            if (!windowsByLight[i].isEmpty())
+            {
+                fillShape(frame, windowsByLight[i], SolidColor{ roomLight(i) });
+            }
+        }
+        // The panes on one end wall share a Direct2D blur even when their lamps differ.
+        const auto spillLight = [&](const PixelPath& panes, const float reach, const Color color) {
+            if (!panes.isEmpty())
+            {
+                frame.canvas.drawPath(panes, { PathDrawLayer::Shadow(color, reach) }, &frame.toCanvas);
+            }
+        };
+        spillLight(litEndWindows, windowGlowReach, lampGlow.withOpacity(k_windowGlowOpacity));
         for (int bay = 0; bay < k_windowBays; ++bay)
         {
-            if (!litStreetWindows[bay].isEmpty())
-            {
-                fillShape(frame, litStreetWindows[bay], SolidColor{ light });
-            }
             if (!shopUpperStreetWindows[bay].isEmpty())
             {
                 fillShape(frame, shopUpperStreetWindows[bay], SolidColor{ displayLight });
@@ -677,6 +758,12 @@ namespace ClaFi::PathArt::HighWire
             drawLitEndWindows(frame, shopUpperEndWindows, shopUpperEndGlowReach, displayLight, displayLight,
                 k_shopWindowGlowOpacity);
         }
+        if (!curtains.openings.isEmpty())
+        {
+            const ScopedCanvasClip clip{ frame.canvas, curtains.openings, &frame.toCanvas };
+            fillShape(frame, curtains.fabric, SolidColor{ k_cityShadow.withOpacity(.13f) });
+            fillShape(frame, curtains.folds, SolidColor{ k_cityShadow.withOpacity(.10f) });
+        }
         addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
             wall(front, eaves, -2), wall(back, eaves, -2));
         addQuad(endLedges, wall(front, roof, -2), wall(front, roof, faceWidth),
@@ -686,15 +773,9 @@ namespace ClaFi::PathArt::HighWire
         fillShape(frame, floorBands, SolidColor{ endGlass.withOpacity(.59f) });
         fillShape(frame, windowSills, SolidColor{ sillStone });
         // A filled glow reaches the mullions across the middle of each lit pane.
-        const auto spillLight = [&](const PixelPath& panes, const float reach, const Color color) {
-            if (!panes.isEmpty())
-            {
-                frame.canvas.drawPath(panes, { PathDrawLayer::Shadow(color, reach) }, &frame.toCanvas);
-            }
-        };
         for (int bay = 0; bay < k_windowBays; ++bay)
         {
-            spillLight(litStreetWindows[bay], litStreetGlowReaches[bay], lampGlow.withOpacity(k_windowGlowOpacity));
+            spillLight(streetGlows[bay], litStreetGlowReaches[bay], lampGlow.withOpacity(k_windowGlowOpacity));
             spillLight(shopUpperStreetWindows[bay], shopUpperStreetGlowReaches[bay],
                 displayLight.withOpacity(k_shopWindowGlowOpacity));
         }
