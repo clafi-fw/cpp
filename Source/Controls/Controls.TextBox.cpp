@@ -45,11 +45,14 @@ namespace ClaFi::Controls
         m_refused = true;
     }
 
-    void TextBox::setDropList(DropListPickHandler onPick, const DropListOptions options)
+    void TextBox::setDropList(DropListPickHandler onPick, const DropListOptions options,
+        std::function<void()> onPlacement)
     {
         hideList();
         m_suggestions.reset();
         m_list = onPick ? std::make_unique<DropList>(*this, std::move(onPick), options) : nullptr;
+        if (m_list)
+            m_list->setPlacementCallback(std::move(onPlacement));
     }
 
     void TextBox::showList(DropListItems items, const std::optional<std::size_t> highlightedIndex,
@@ -58,6 +61,13 @@ namespace ClaFi::Controls
         // A provider can only interpret indices into its own results.
         if (!m_suggestions)
             displayList(std::move(items), highlightedIndex, placement, anchor);
+    }
+
+    void TextBox::showList(DropListItems items, const std::optional<std::size_t> highlightedIndex,
+        const FormPlacement placement, const FloatRect& anchor)
+    {
+        if (!m_suggestions && canShowList())
+            m_list->show(std::move(items), highlightedIndex, placement, anchor);
     }
 
     std::optional<std::size_t> TextBox::highlightedListIndex()
@@ -84,6 +94,11 @@ namespace ClaFi::Controls
         return m_list && m_list->isOpen();
     }
 
+    bool TextBox::isListAboveAnchor() const
+    {
+        return m_list && m_list->isAboveAnchor();
+    }
+
     bool TextBox::hasListItems() const
     {
         return m_list && !m_list->items().empty();
@@ -104,7 +119,7 @@ namespace ClaFi::Controls
 
     void TextBox::showAllSuggestions()
     {
-        if (!m_suggestions || !isInEditMode() || m_readOnly == ReadOnly::Yes)
+        if (!m_suggestions || !canShowList())
             return;
         // A pending refresh would immediately narrow the list.
         m_suggestions->refresh.cancel();
@@ -912,12 +927,16 @@ namespace ClaFi::Controls
         return readOnly() == ReadOnly::No;
     }
 
+    bool TextBox::canShowList() const
+    {
+        return m_list && isInEditMode() && m_readOnly == ReadOnly::No;
+    }
+
     void TextBox::displayList(DropListItems items, const std::optional<std::size_t> highlightedIndex,
         const FormPlacement placement, const Control* anchor)
     {
-        if (!m_list || !isInEditMode() || m_readOnly == ReadOnly::Yes)
-            return;
-        m_list->show(std::move(items), highlightedIndex, placement, anchor ? *anchor : *this);
+        if (canShowList())
+            m_list->show(std::move(items), highlightedIndex, placement, anchor ? *anchor : *this);
     }
 
     void TextBox::handleListKey(KeyDownEvent& event)
@@ -951,7 +970,7 @@ namespace ClaFi::Controls
 
     void TextBox::updateSuggestions()
     {
-        if (!isFocused() || !isInEditMode() || m_readOnly == ReadOnly::Yes)
+        if (!isFocused() || !canShowList())
             return;
         const TextRange selected = selection();
         if (m_suggestions->options.onlyAtEnd

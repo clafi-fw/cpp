@@ -58,6 +58,8 @@ namespace ClaFi::Controls
         KeyModifiers keepOpenModifiers{};   // Hold all specified modifiers to keep the list open.
         UpFromFirst upFromFirst{ UpFromFirst::KeepHighlight };
         DropListDismissal dismissal{ DropListDismissal::OnPick };
+        bool shouldPickOnTab{ false };
+        bool shouldNavigateWithModifiers{ true };   // Up, Down, Page Up and Page Down
     };
 
     export class DropList;

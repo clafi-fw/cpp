@@ -362,16 +362,17 @@ namespace ClaFi::Controls
     {
         if (event.handled || !isOpen())
             return;
+        const bool canNavigate = m_options.shouldNavigateWithModifiers || event.modifiers.empty();
         switch (event.key)
         {
             case Keys::Up:
             case Keys::Down:
-                event.handled = moveHighlight(event.key == Keys::Up
+                event.handled = canNavigate && moveHighlight(event.key == Keys::Up
                     ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
                 return;
             case Keys::Prior:
             case Keys::Next:
-                event.handled = moveHighlightByPage(event.key == Keys::Prior
+                event.handled = canNavigate && moveHighlightByPage(event.key == Keys::Prior
                     ? ScrollDirection::ToBegin : ScrollDirection::ToEnd);
                 return;
             case Keys::Return:
@@ -382,6 +383,11 @@ namespace ClaFi::Controls
                 hide();
                 return;
             case Keys::Tab:
+                if (m_options.shouldPickOnTab && pickHighlightedItem(event.modifiers, event.stamp))
+                {
+                    event.handled = true;
+                    return;
+                }
                 // Closing restores focus to the target. Tab moves it on from there.
                 hide();
                 return;

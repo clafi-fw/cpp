@@ -137,6 +137,8 @@ namespace ClaFi::Controls
         void setTitleBlock(const Syntax::TitleBlock*);
         // Lists what the caret's place can complete to - Ctrl+Space. See Controls#completionlist
         void showCompletion();
+        // Cancel pending completions and close the list.
+        void hideList() override;
         // Shows the signature of the call the caret stands in - Ctrl+Shift+Space. See
         // Controls#parametertooltip
         void showParameterTooltip();
@@ -198,7 +200,6 @@ namespace ClaFi::Controls
         void rebuildSyntaxState(std::wstring_view text) const;
         void paragraphColors(std::size_t paragraph, std::wstring_view paragraphText,
             std::vector<ColorSpan>& out) const override;
-        [[nodiscard]] bool isCompletionListOpen() const;
         // Asks for the list to be brought up to the text, once the input that asked has been
         // delivered. Opening lists a name being typed; otherwise a list up is narrowed or taken
         // down, and none is put up.
@@ -224,9 +225,7 @@ namespace ClaFi::Controls
             std::size_t typedPrefixLength);
         // Marks the completion items for rebuilding if the declarations change.
         void refreshDeclarationsIfNeeded();
-        void hideCompletion();
-        // Makes the list's window, on the first request.
-        void ensureCompletionList();
+        void configureCompletionList();
         // Puts the item's name in place of the name typed, in one edit, with the list down.
         void applyCompletion(const CompletionItem&);
         [[nodiscard]] bool isParameterTooltipVisible() const;
@@ -271,8 +270,6 @@ namespace ClaFi::Controls
         mutable Syntax::LineStates m_lineStates;
         // Reusable token buffer for a single line.
         mutable Syntax::Tokens m_lineTokens;
-        // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
-        std::optional<DropList> m_completionList{};
         CompletionItems m_completionItems{};   // what the list can show, built when stale
         std::vector<std::size_t> m_filteredCompletionIndices{};
         // The list asked for on a key, answered once the input that asked has been delivered.
@@ -341,10 +338,12 @@ namespace ClaFi::Controls
         m_formFocusChangeConnection = form().onFocusChange([this](FormFocusChangeEvent&) {
             if (!form().window().isFocused())
             {
-                hideCompletion();
+                hideList();
                 hideParameterTooltip();
             }
         });
+        if (m_completion || m_titleBlock)
+            configureCompletionList();
         connectCodeActions();
     }
 }

@@ -189,7 +189,7 @@ namespace ClaFi::Controls
     {
         m_completion = entries;
         m_completionItemsStale = true;
-        hideCompletion();
+        configureCompletionList();
         hideParameterTooltip();
     }
 
@@ -197,13 +197,23 @@ namespace ClaFi::Controls
     {
         m_titleBlock = block;
         m_completionItemsStale = true;
-        hideCompletion();
+        configureCompletionList();
     }
 
     void CodeBox::showCompletion()
     {
         m_explicitCompletionRequested = true;
         requestCompletion(true);
+    }
+
+    void CodeBox::hideList()
+    {
+        m_completionRequest.cancel();
+        m_explicitCompletionRequested = false;
+        TextBox::hideList();
+        // A pick may already have closed the list. The signature can move back above the line.
+        if (isParameterTooltipVisible())
+            requestParameterTooltip(false);
     }
 
     void CodeBox::showParameterTooltip()
@@ -298,7 +308,7 @@ namespace ClaFi::Controls
         m_nextTabMovesFocus = false;
         // A list up is about the name as it stood before the edit. A row being taken is the one
         // edit it does not follow: the list has just come down for it.
-        if (isCompletionListOpen() && !m_isApplyingCompletion)
+        if (isListOpen() && !m_isApplyingCompletion)
             requestCompletion(false);
         // A tooltip up is about the call as it stood before the edit.
         if (isParameterTooltipVisible())
@@ -312,7 +322,7 @@ namespace ClaFi::Controls
         // The focus arriving or leaving is a caret move, and it changes what Reindent is about.
         Action::invalidateAll({ StdActions::reindent, StdActions::toggleComment });
         // The caret has left the name the list was about - a click, an arrow key, the focus going.
-        hideCompletion();
+        hideList();
         // The tooltip follows the caret through the call and comes down where it leaves it - and
         // where the focus leaves the box, whatever the caret stands in.
         if (!isFocused())
@@ -333,7 +343,6 @@ namespace ClaFi::Controls
         const bool tabMovesFocus = modifierAlone
             ? m_nextTabMovesFocus : std::exchange(m_nextTabMovesFocus, false);
         const bool writable = readOnly() == ReadOnly::No;
-        const bool shown = isCompletionListOpen();
         switch (event.key)
         {
         case Keys::Space:
@@ -358,24 +367,13 @@ namespace ClaFi::Controls
             }
             break;
 
-        case Keys::Return:
         case Keys::Tab:
-            if (shown)
-            {
-                // Both keys take the completion and suppress the character that follows.
-                m_acceptNextChar = false;
-                if (event.key == Keys::Tab)
-                    event.handled = m_completionList->pickHighlightedItem(event.modifiers, event.stamp);
-                else
-                    m_completionList->handleKeyDown(event);
-                if (event.handled)
-                    return;
-                m_acceptNextChar = true;
-            }
+            // The shared list takes Tab when it has a completion to pick.
+            if (highlightedListIndex())
+                break;
             // Tab indents in a box that can be typed into; with Ctrl or Alt held, or right after
             // Escape, it is the form's. See Controls#indents
-            if (event.key == Keys::Tab && writable && !tabMovesFocus && !event.modifiers.ctrl
-                && !event.modifiers.alt)
+            if (writable && !tabMovesFocus && !event.modifiers.ctrl && !event.modifiers.alt)
             {
                 event.handled = true;
                 if (event.modifiers.shift)
@@ -388,10 +386,10 @@ namespace ClaFi::Controls
 
         case Keys::Escape:
             // The list first, then the tooltip: each press takes one window down.
-            if (shown || m_completionRequest.pending())
+            if (isListOpen() || m_completionRequest.pending())
             {
                 event.handled = true;
-                hideCompletion();
+                hideList();
                 return;
             }
             if (isParameterTooltipVisible() || m_parameterTooltipRequest.pending())
@@ -407,17 +405,6 @@ namespace ClaFi::Controls
             if (writable && event.modifiers.empty() && unindentAtCaret())
             {
                 event.handled = true;
-                return;
-            }
-            break;
-
-        case Keys::Up:
-        case Keys::Down:
-        case Keys::Prior:
-        case Keys::Next:
-            if (shown && event.modifiers.empty())
-            {
-                m_completionList->handleKeyDown(event);
                 return;
             }
             break;
@@ -611,7 +598,7 @@ namespace ClaFi::Controls
 
     void CodeBox::foldsChanged()
     {
-        hideCompletion();
+        hideList();
         hideParameterTooltip();
     }
 
@@ -680,12 +667,6 @@ namespace ClaFi::Controls
         return anchor;
     }
 
-    bool CodeBox::isCompletionListOpen() const
-    {
-        // isActivePopupTarget() also returns true for the context menu.
-        return m_completionList.has_value() && m_completionList->isOpen();
-    }
-
     void CodeBox::requestCompletion(const bool opening)
     {
         // A box with nothing to complete from, or one nothing can be typed into, lists nothing.
@@ -697,7 +678,7 @@ namespace ClaFi::Controls
     void CodeBox::updateCompletion(const bool opening)
     {
         const bool explicitRequest = std::exchange(m_explicitCompletionRequested, false);
-        if (!opening && !isCompletionListOpen())
+        if (!opening && !isListOpen())
             return;
 
         const CaretLine line = caretLine();
@@ -712,7 +693,7 @@ namespace ClaFi::Controls
         }
         if (!m_completion)
         {
-            hideCompletion();
+            hideList();
             return;
         }
 
@@ -728,13 +709,13 @@ namespace ClaFi::Controls
             && !Syntax::completionBlocked(m_lineTokens, line.caretOffsetInLine);
         if (!canShowCompletions)
         {
-            hideCompletion();
+            hideList();
             return;
         }
 
         // The text's own names are read as the list opens, and again on demand; a list up keeps
         // its reading, since the keys that narrow it change no declaration it is about.
-        if (!isCompletionListOpen() || explicitRequest)
+        if (!isListOpen() || explicitRequest)
             refreshDeclarationsIfNeeded();
         // After a dot, the members of the subject's classes - and no list where they are not
         // known. See Syntax#completionmemberclasses
@@ -746,7 +727,7 @@ namespace ClaFi::Controls
                 line.lineStartOffset + line.caretOffsetInLine);
             if (classes.empty())
             {
-                hideCompletion();
+                hideList();
                 return;
             }
         }
@@ -770,7 +751,6 @@ namespace ClaFi::Controls
         const CaretLine& line, const std::size_t wordStart)
     {
         const Syntax::Language& language = m_lineStates.language();
-        ensureCompletionList();
         if (std::exchange(m_completionItemsStale, false))
             buildCompletionItems(language);
         const std::wstring_view typedPrefix = line.text.substr(wordStart,
@@ -779,7 +759,7 @@ namespace ClaFi::Controls
             line.lineStartOffset + line.caretOffsetInLine, excludedNames);
         if (m_filteredCompletionIndices.empty())
         {
-            hideCompletion();
+            hideList();
             return;
         }
         DropListItems listItems;
@@ -792,7 +772,7 @@ namespace ClaFi::Controls
         // coordinates, which a popup's placement is stated in.
         const FloatRect anchor = popupAnchor(line.lineStartOffset + line.caretOffsetInLine,
             line.lineStartOffset + wordStart);
-        m_completionList->show(std::move(listItems), 0, FormPlacement::BottomLeft, anchor);
+        showList(std::move(listItems), 0, FormPlacement::BottomLeft, anchor);
         // The tooltip takes the side of the line the list has left - see updateParameterTooltip.
         if (isParameterTooltipVisible())
             requestParameterTooltip(false);
@@ -957,34 +937,23 @@ namespace ClaFi::Controls
         m_completionItemsStale = true;
     }
 
-    void CodeBox::hideCompletion()
+    void CodeBox::configureCompletionList()
     {
-        // A request still pending would put the list back up after it was taken down.
-        m_completionRequest.cancel();
-        m_explicitCompletionRequested = false;
-        // The tooltip beside the current row goes with the list - see DropList::hide.
-        if (m_completionList.has_value())
-            m_completionList->hide();
-        // And the tooltip over the call comes back to its own side of the line - asked even of a
-        // list already down, as one a click took a line from is. See DropList::pick
-        if (isParameterTooltipVisible())
-            requestParameterTooltip(false);
-    }
-
-    void CodeBox::ensureCompletionList()
-    {
-        if (m_completionList.has_value())
+        if (!m_completion && !m_titleBlock)
+        {
+            setDropList({});
             return;
-        // Ten rows and a bar past that, and a width of its own - the caret it stands under has
-        // none to give it.
-        m_completionList.emplace(*this, [this](const DropListPick& picked) {
-            applyCompletion(m_completionItems[m_filteredCompletionIndices[picked.itemIndex]]);
-        }, DropListOptions{
+        }
+        setDropList([this](const DropListPick& picked) {
+            if (picked.itemIndex < m_filteredCompletionIndices.size())
+                applyCompletion(m_completionItems[m_filteredCompletionIndices[picked.itemIndex]]);
+        }, {
             .maxVisibleRows = k_maxVisibleCompletionRows,
-            .minWidth = k_completionMinWidth
-        });
-        // A pass that sized the list again may have moved it to the other side of the line.
-        m_completionList->setPlacementCallback([this]() {
+            .minWidth = k_completionMinWidth,
+            .shouldPickOnTab = true,
+            .shouldNavigateWithModifiers = false
+        }, [this] {
+            // A layout pass can move the list across the line.
             if (isParameterTooltipVisible())
                 requestParameterTooltip(false);
         });
@@ -1003,7 +972,7 @@ namespace ClaFi::Controls
                 titleCompletionContext(line);
             if (!place)
             {
-                hideCompletion();
+                hideList();
                 return;
             }
             // A key is written with its equals sign where nothing follows the caret, and its
@@ -1029,7 +998,7 @@ namespace ClaFi::Controls
                     line.caretOffsetInLine);
             wordStart = place.wordStart;
         }
-        hideCompletion();
+        hideList();
         // One edit, undone as one: the name as typed goes, and the row's own spelling stands in
         // its place with the caret after it.
         Text stepName{};
@@ -1110,9 +1079,8 @@ namespace ClaFi::Controls
         // that stands above the line, for want of room below it, leaves the tooltip the side below.
         const FloatRect anchor = popupAnchor(caret,
             lines.start(call->openingLineIndex) + call->openingBracketOffset);
-        const bool listAbove = m_completionList.has_value() && m_completionList->isAboveAnchor();
         m_parameterTooltip->placeUnder(anchor, {
-            .placement = listAbove ? FormPlacement::BottomLeft : FormPlacement::Top,
+            .placement = isListAboveAnchor() ? FormPlacement::BottomLeft : FormPlacement::Top,
             .clearance = 2.0f,
             .matchAnchorWidth = false
         });

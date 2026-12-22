@@ -1167,13 +1167,33 @@ box.<span class="fn">showList</span>(std::move(items));</code></pre>
 <p>Pass <code>DropListOptions</code> as the second argument to <code>setDropList</code> to
 control navigation, sizing and dismissal. The optional arguments to <code>showList</code>
 are the initial highlighted index, placement and a pointer to a containing control.
-The default is no highlight and <code>BottomLeft</code> placement under the field.</p>
+The default is no highlight and <code>BottomLeft</code> placement under the field.
+To anchor the list to a word, pass a <code>FloatRect</code> in form coordinates as the
+fourth argument to <code>showList</code>.</p>
+
+<p>Pass a callback as the third argument to <code>setDropList</code> to track placement.
+After each layout pass of the list, the callback can read <code>isListAboveAnchor()</code>.
+A <code>CodeBox</code> uses this to keep the signature tooltip on the opposite side of the
+line from the completion list.</p>
 
 <p>The box keeps focus. The list handles its keys first. <code>onEditModeKeyDown</code>
 receives the remaining keys before the box moves its caret. Use
 <code>highlightedListIndex()</code> and <code>highlightListItem(index)</code> to read and
-move the highlight. Escape, Tab, loss of focus and <code>hideList()</code> close the popup
-and keep the items. Pass an empty list to <code>showList</code> to clear them.</p>
+move the highlight. Escape, loss of focus and <code>hideList()</code> close the popup and
+keep the items. Pass an empty list to <code>showList</code> to clear them.</p>
+
+<p>Two <code>DropListOptions</code> settings control which keys the list takes.</p>
+<ul>
+<li>By default Tab closes the list and moves focus. Set <code>shouldPickOnTab</code>
+to true to pick a highlighted row with Tab. With no highlight, Tab still moves focus.</li>
+<li>By default Up, Down, Page Up and Page Down move the highlight even with modifiers.
+Set <code>shouldNavigateWithModifiers</code> to false to leave modified keys to the editor.</li>
+</ul>
+
+<p><code>CodeBox</code> accepts a completion with Enter or Tab. It replaces the typed
+prefix in one named undo step. Modified navigation keys remain available to move the caret
+or extend the selection. Escape closes the list or cancels a pending request. If the
+signature tooltip is also visible, a second Escape closes it.</p>
 
 <p>A box has one list. Setting a pick handler replaces any suggestion provider.
 Call <code>setDropList({})</code> to detach the handler. Attaching a provider replaces

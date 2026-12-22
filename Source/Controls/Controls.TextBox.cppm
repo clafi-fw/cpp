@@ -197,14 +197,19 @@ namespace ClaFi::Controls
         DECLARE_EVENT(AcceptEditEvent, OnAcceptEdit, onAcceptEdit)
     public:
         // The handler receives the pick without changing the text. See Controls#textbox-setdroplist
-        void setDropList(DropListPickHandler onPick, DropListOptions options = {});
+        void setDropList(DropListPickHandler onPick, DropListOptions options = {},
+            std::function<void()> onPlacement = {});
         void showList(DropListItems, std::optional<std::size_t> highlightedIndex = {},
             FormPlacement placement = FormPlacement::BottomLeft, const Control* anchor = nullptr);
+        // The rectangle is in the box's form coordinates. See Controls#textbox-setdroplist
+        void showList(DropListItems, std::optional<std::size_t> highlightedIndex,
+            FormPlacement placement, const FloatRect& anchor);
         [[nodiscard]] std::optional<std::size_t> highlightedListIndex();
         void highlightListItem(std::size_t itemIndex);
         // Hides the list and cancels any pending suggestion request.
-        void hideList();
+        virtual void hideList();
         [[nodiscard]] bool isListOpen() const;
+        [[nodiscard]] bool isListAboveAnchor() const;
         [[nodiscard]] bool hasListItems() const;
 
         // The host keeps the provider alive until detached. See Controls#editsuggestionprovider
@@ -393,6 +398,7 @@ namespace ClaFi::Controls
         };
         using JumpHistory = std::vector<JumpHistoryEntry>;
     private:
+        [[nodiscard]] bool canShowList() const;
         void displayList(DropListItems, std::optional<std::size_t> highlightedIndex,
             FormPlacement placement, const Control* anchor);
         void handleListKey(KeyDownEvent&);
