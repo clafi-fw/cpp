@@ -99,24 +99,24 @@ namespace ClaFi::Controls
         struct AxisPlacement
         {
             float origin{}; // where the picture was asked to stand, before the floor
-            float pictureAt{};
+            float pictureOffset{};
             float extent{};
             float scroll{};
         };
-        // Where one pixel of the cache reads the picture along an axis: the pixel the sample
-        // falls in, the next one, and how far toward the next it falls, in 256ths.
-        struct Tap
+        // The weight of the second pixel is in 256ths. Nearest-neighbor sampling uses the
+        // same index twice and a weight of zero.
+        struct AxisSample
         {
-            int first{};
-            int second{};
-            int blend{};
+            int firstPixelIndex{};
+            int secondPixelIndex{};
+            int secondPixelWeight{};
         };
     private:
         // The picture as drawn, in device pixels.
         [[nodiscard]] FloatSize zoomedPictureSize() const;
         // Puts the picture's top left at origin, measured from the window's top left, and
         // derives from that what the view measures and where the bars have to stand.
-        void placeAt(FloatPoint origin, float keepInView = k_keepInView);
+        void placeAt(FloatPoint origin, float minVisibleMargin = k_minVisibleMargin);
         void placeAfterResize(FloatPoint previousOrigin, FloatSize windowSize);
         // Along one axis: origin held so a margin stays in the window, where the picture then
         // starts in the view, what the view measures, and where the bar has to stand.
@@ -156,13 +156,14 @@ namespace ClaFi::Controls
         void renderCache(const IntRect& region);
         // Samples pixels [from, to) of one row of the cache into line. Both line and columns
         // start at column at.x of row at.y, in the cache's coordinates.
-        void renderRowSegment(Color* line, const Tap* columns, int from, int to, IntPoint at) const;
-        // Where a pixel of the cache reads the picture along an axis: the nearest pixel from
-        // k_nearestFromZoom up, the two around the sample below.
-        [[nodiscard]] Tap tapAt(int cachePos, int limit) const;
+        void renderRowSegment(Color* line, const AxisSample* columns, int from, int to,
+            IntPoint at) const;
+        // At k_nearestNeighborZoomThreshold and above, use the nearest pixel.
+        [[nodiscard]] AxisSample axisSampleAt(int cachePos, int limit) const;
         [[nodiscard]] const Color* cacheRow(int y) const;
         // The four pixels around a sample blended: tx toward b and d, ty toward c and d.
-        [[nodiscard]] static Color blendOf(Color a, Color b, Color c, Color d, int tx, int ty);
+        [[nodiscard]] static Color bilinearColor(Color a, Color b, Color c, Color d,
+            int tx, int ty);
         [[nodiscard]] Color pixelClamped(int x, int y) const;
         // The crosshair's pixel at a device point: the contrast of the picture or the square there.
         [[nodiscard]] Color crosshairPixelAt(IntPoint devicePoint, IntPoint pictureAt,
@@ -171,13 +172,13 @@ namespace ClaFi::Controls
         // whatever it crosses.
         [[nodiscard]] static Color contrasted(Color);
         // The square under a translucent pixel this far from the picture's top left pixel.
-        [[nodiscard]] static Color squareAt(IntPoint offset);
+        [[nodiscard]] static Color transparencyCheckerColorAt(IntPoint offset);
         // The square the bare view shows this far from the picture's top left pixel.
-        [[nodiscard]] static Color bareSquareAt(IntPoint offset);
-        [[nodiscard]] static bool inOddBand(int offset); // in an odd row or column of squares
+        [[nodiscard]] static Color bareCheckerColorAt(IntPoint offset);
+        [[nodiscard]] static bool isOddCheckerBand(int offset);
     private:
         // From this zoom up a picture pixel is drawn as the block it is.
-        static constexpr float k_nearestFromZoom = 4.0f;
+        static constexpr float k_nearestNeighborZoomThreshold = 4.0f;
         // The crosshair's reach from the pixel it stands on, each way, in design units.
         static constexpr float k_crosshairArm = 24.0f;
         // Where a channel turns: below it the contrast is near white, from it near black.
@@ -194,7 +195,7 @@ namespace ClaFi::Controls
         // How far a press travels before it pans rather than clicks, in design units.
         static constexpr float k_panThreshold = 3.0f;
         // The margin of the picture kept visible when panning or zooming, in design units.
-        static constexpr float k_keepInView = 48.0f;
+        static constexpr float k_minVisibleMargin = 48.0f;
     private:
         const Graphics::Bitmap* m_picture{ nullptr };
         float m_zoom{ 1.0f };
@@ -220,10 +221,10 @@ namespace ClaFi::Controls
         float m_cacheZoom{ 0.0f };
         std::optional<FloatPoint> m_crosshairPosition{};
         // Where the pressed pointer last stood, from which the next move pans.
-        PointInForm m_dragPos{};
-        bool m_panning{ false };
+        PointInForm m_lastDragPosition{};
+        bool m_isPanning{ false };
         // A saved maximized window can be laid out at its normal size before the first paint.
-        bool m_fitUntilPaint{ false };
+        bool m_isInitialFitPending{ false };
         // Disconnect before destroying the other members. The form outlives this control.
         ScopedEventConnection m_alignmentConnection{};
     };

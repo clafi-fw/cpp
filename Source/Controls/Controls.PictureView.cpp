@@ -36,7 +36,7 @@ namespace ClaFi::Controls
         m_pendingScrollOffset.reset();
         m_cache = Graphics::Bitmap{};
         m_cacheZoom = 0.0f;
-        m_panning = false;
+        m_isPanning = false;
         const bool shown = picture && !picture->empty();
         if (shown)
         {
@@ -49,7 +49,7 @@ namespace ClaFi::Controls
             m_originFraction = {};
             m_contentSize = {};
         }
-        m_fitUntilPaint = shown;
+        m_isInitialFitPending = shown;
         invalidateFormAlign();
         notifySelectionChange();
     }
@@ -90,7 +90,7 @@ namespace ClaFi::Controls
             return;
 
         const Anchor anchor = anchorAtSelection();
-        m_fitUntilPaint = false;
+        m_isInitialFitPending = false;
         m_zoom = clamped;
         const FloatPoint origin = anchor.formPoint - windowInForm().topLeft()
             - anchor.picturePoint * m_zoom;
@@ -172,7 +172,7 @@ namespace ClaFi::Controls
         if (!m_picture || m_picture->empty())
             return;
 
-        m_fitUntilPaint = false;
+        m_isInitialFitPending = false;
         const FloatRect bounds = event.controlBounds();
         const FloatRect pictureRect = FloatRect::FromDimensions(bounds.topLeft() + m_pictureOffset,
             zoomedPictureSize());
@@ -195,8 +195,8 @@ namespace ClaFi::Controls
         if (event.propagationStopped())
             return;
 
-        m_dragPos = event.clickPos();
-        m_panning = false;
+        m_lastDragPosition = event.clickPos();
+        m_isPanning = false;
         selectAt(event.clickPos());
     }
 
@@ -220,16 +220,16 @@ namespace ClaFi::Controls
         if (!m_picture || m_picture->empty())
             return;
 
-        if (!m_panning && event.unscaledDistance() < k_panThreshold)
+        if (!m_isPanning && event.unscaledDistance() < k_panThreshold)
             return;
 
-        m_panning = true;
-        m_fitUntilPaint = false;
+        m_isPanning = true;
+        m_isInitialFitPending = false;
         event.stopPropagation();
 
         const PointInForm current = event.currentPos();
-        const FloatPoint delta = current - m_dragPos;
-        m_dragPos = current;
+        const FloatPoint delta = current - m_lastDragPosition;
+        m_lastDragPosition = current;
         if (delta != FloatPoint{})
             placeAt(pictureOriginInWindow() + delta);
     }
@@ -273,14 +273,14 @@ namespace ClaFi::Controls
     // the picture, and any strip of the window it leaves bare while hanging out the other
     // side. The bars range over that, so nothing pulls the picture in to cover the window,
     // and the anchor can stay in place as the picture grows past the window.
-    void PictureView::placeAt(const FloatPoint origin, const float keepInView)
+    void PictureView::placeAt(const FloatPoint origin, const float minVisibleMargin)
     {
         const FloatRect window = windowInForm();
         const FloatSize size = zoomedPictureSize();
-        const float margin = scaler().scale(keepInView);
+        const float margin = scaler().scale(minVisibleMargin);
         const AxisPlacement x = placeAlong(origin.x, size.x, window.width(), margin);
         const AxisPlacement y = placeAlong(origin.y, size.y, window.height(), margin);
-        m_pictureOffset = { x.pictureAt, y.pictureAt };
+        m_pictureOffset = { x.pictureOffset, y.pictureOffset };
         m_originFraction = {
             fractionalPart(x.origin),
             fractionalPart(y.origin)
@@ -320,7 +320,8 @@ namespace ClaFi::Controls
         const FloatPoint targetFraction = target / m_windowSize;
         // A visible target near an edge can leave less than the usual pan margin after a resize.
         const bool targetVisible = FloatRect::FromSize(m_windowSize).contains(target);
-        placeAt(previousOrigin + growth * targetFraction, targetVisible ? 0.0f : k_keepInView);
+        placeAt(previousOrigin + growth * targetFraction,
+            targetVisible ? 0.0f : k_minVisibleMargin);
     }
 
     PictureView::AxisPlacement PictureView::placeAlong(const float origin, const float size,
@@ -452,7 +453,7 @@ namespace ClaFi::Controls
         const std::optional<FloatPoint> scrollBeforeAlign =
             std::exchange(m_scrollBeforeAlign, std::nullopt);
         const FloatSize windowSize = window.dimensions();
-        if (m_fitUntilPaint && windowSize != m_windowSize)
+        if (m_isInitialFitPending && windowSize != m_windowSize)
         {
             m_pendingScrollOffset.reset();
             const float fit = fitZoom();
@@ -572,13 +573,15 @@ namespace ClaFi::Controls
             for (int i = 0; i < width; ++i)
             {
                 const int x = span.left - pictureAt.x + i;
-                rows[static_cast<std::size_t>(i)] = bareSquareAt({ x, 0 });
-                rows[static_cast<std::size_t>(width + i)] = bareSquareAt({ x, k_checkerSize });
+                rows[static_cast<std::size_t>(i)] = bareCheckerColorAt({ x, 0 });
+                rows[static_cast<std::size_t>(width + i)] =
+                    bareCheckerColorAt({ x, k_checkerSize });
             }
 
             for (int y = span.top; y < span.bottom; ++y)
             {
-                const Color* squares = rows.data() + (inOddBand(y - pictureAt.y) ? width : 0);
+                const Color* squares = rows.data()
+                    + (isOddCheckerBand(y - pictureAt.y) ? width : 0);
                 Color* line = view.scanLineAbs({ span.left, y });
                 std::copy_n(squares, width, line);
             }
@@ -642,10 +645,11 @@ namespace ClaFi::Controls
             kept = {};
 
         const int width = region.width();
-        std::vector<Tap> columns(static_cast<std::size_t>(width));
+        std::vector<AxisSample> columns(static_cast<std::size_t>(width));
         for (int i = 0; i < width; ++i)
         {
-            columns[static_cast<std::size_t>(i)] = tapAt(region.left + i, m_picture->width());
+            columns[static_cast<std::size_t>(i)] =
+                axisSampleAt(region.left + i, m_picture->width());
         }
 
         Graphics::Bitmap fresh{ region.dimensions() };
@@ -670,26 +674,27 @@ namespace ClaFi::Controls
         m_cacheZoom = m_zoom;
     }
 
-    void PictureView::renderRowSegment(Color* line, const Tap* columns, const int from, const int to,
-        const IntPoint at) const
+    void PictureView::renderRowSegment(Color* line, const AxisSample* columns, const int from,
+        const int to, const IntPoint at) const
     {
-        const Tap row = tapAt(at.y, m_picture->height());
-        const Color* first = m_picture->pixel(0, row.first);
-        const Color* second = m_picture->pixel(0, row.second);
-        const bool nearest = m_zoom >= k_nearestFromZoom;
+        const AxisSample row = axisSampleAt(at.y, m_picture->height());
+        const Color* first = m_picture->pixel(0, row.firstPixelIndex);
+        const Color* second = m_picture->pixel(0, row.secondPixelIndex);
+        const bool nearest = m_zoom >= k_nearestNeighborZoomThreshold;
         for (int i = from; i < to; ++i)
         {
-            const Tap& column = columns[i];
+            const AxisSample& column = columns[i];
             Color color = nearest
-                ? first[column.first]
-                : blendOf(first[column.first], first[column.second], second[column.first],
-                    second[column.second], column.blend, row.blend);
+                ? first[column.firstPixelIndex]
+                : bilinearColor(first[column.firstPixelIndex], first[column.secondPixelIndex],
+                    second[column.firstPixelIndex], second[column.secondPixelIndex],
+                    column.secondPixelWeight, row.secondPixelWeight);
             if (!color.isFullyOpaque())
             {
                 // **A translucent pixel is laid over squares**, and what leaves here is opaque: the
                 // staging view the cache is copied into is premultiplied, and a straight color
                 // at partial alpha would be added to the surface rather than blended into it.
-                Color square = squareAt({ at.x + i, at.y });
+                Color square = transparencyCheckerColorAt({ at.x + i, at.y });
                 square.paintOverGeneral(color);
                 color = square;
             }
@@ -697,10 +702,10 @@ namespace ClaFi::Controls
         }
     }
 
-    PictureView::Tap PictureView::tapAt(const int cachePos, const int limit) const
+    PictureView::AxisSample PictureView::axisSampleAt(const int cachePos, const int limit) const
     {
         const float center = (static_cast<float>(cachePos) + 0.5f) / m_zoom;
-        if (m_zoom >= k_nearestFromZoom)
+        if (m_zoom >= k_nearestNeighborZoomThreshold)
         {
             const int at = std::clamp(static_cast<int>(std::floor(center)), 0, limit - 1);
             return { at, at, 0 };
@@ -722,7 +727,7 @@ namespace ClaFi::Controls
         return m_cache.pixel(0, y - m_cacheRect.top);
     }
 
-    Color PictureView::blendOf(const Color a, const Color b, const Color c, const Color d,
+    Color PictureView::bilinearColor(const Color a, const Color b, const Color c, const Color d,
         const int tx, const int ty)
     {
         const auto mix = [](const int p, const int q, const int t) {
@@ -753,7 +758,7 @@ namespace ClaFi::Controls
     {
         const IntPoint offset = devicePoint - pictureAt;
         if (!covered.contains(devicePoint))
-            return contrasted(bareSquareAt(offset));
+            return contrasted(bareCheckerColorAt(offset));
 
         return contrasted(cacheRow(offset.y)[offset.x - m_cacheRect.left]);
     }
@@ -766,19 +771,21 @@ namespace ClaFi::Controls
         return { channel(pixel.red), channel(pixel.green), channel(pixel.blue) };
     }
 
-    Color PictureView::squareAt(const IntPoint offset)
+    Color PictureView::transparencyCheckerColorAt(const IntPoint offset)
     {
-        return inOddBand(offset.x) != inOddBand(offset.y) ? k_checkerDark : k_checkerLight;
+        return isOddCheckerBand(offset.x) != isOddCheckerBand(offset.y)
+            ? k_checkerDark : k_checkerLight;
     }
 
-    Color PictureView::bareSquareAt(const IntPoint offset)
+    Color PictureView::bareCheckerColorAt(const IntPoint offset)
     {
-        return inOddBand(offset.x) != inOddBand(offset.y) ? k_bareDark : k_bareLight;
+        return isOddCheckerBand(offset.x) != isOddCheckerBand(offset.y)
+            ? k_bareDark : k_bareLight;
     }
 
     // Counted on both sides of the picture's top left pixel, so the band just before it is odd
     // rather than a second band 0.
-    bool PictureView::inOddBand(const int offset)
+    bool PictureView::isOddCheckerBand(const int offset)
     {
         constexpr int k_period = k_checkerSize * 2;
         return wrappedIndex(offset, k_period) >= k_checkerSize;

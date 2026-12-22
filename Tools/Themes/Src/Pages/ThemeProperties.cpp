@@ -124,24 +124,24 @@ namespace Themes_App
                 Control& acceptButton) override;
         private:
             [[nodiscard]] RequiredElements requiredElementNames() const;
-            [[nodiscard]] bool hasName(std::wstring_view name) const;
-            RequiredElementItem& append(std::wstring_view name);
+            [[nodiscard]] bool hasRequiredElement(std::wstring_view name) const;
+            RequiredElementItem& appendElementItem(std::wstring_view name);
             void acceptElementName(RequiredElementItem&, AcceptEditEvent&);
-            void showMenu(ContextPopupEvent&);
+            void showElementMenu(ContextPopupEvent&);
             void connectCommands();
             void addRequiredElement();
-            void copySelection(InputStamp);
-            void paste();
-            void deleteSelection();
+            void copySelectedElementNames(InputStamp);
+            void pasteElementNames();
+            void deleteSelectedElements();
         private:
             BrowserTabs m_tabs;
-            Dom::Value<AppTheme> m_saved{ nullptr, AppTheme{} };
-            ThemePage* m_openPage{};
+            Dom::Value<AppTheme> m_originalFileTheme{ nullptr, AppTheme{} };
+            ThemePage* m_openThemePage{};
             RequiredElements m_originalRequiredElements{};
-            bool m_readOnly{};
-            Panel& m_page;
-            StackView& m_list;
-            RequiredElementItem* m_pendingElement{};
+            bool m_isReadOnly{};
+            Panel& m_requiredElementsPage;
+            StackView& m_requiredElementsList;
+            RequiredElementItem* m_pendingNewElement{};
             const Action* m_pendingAction{};
             UiTimer m_editTimer{};
         };
@@ -150,10 +150,10 @@ namespace Themes_App
             :
             DocumentPropertiesPanel{ params },
             m_tabs{ tabs },
-            m_page{ addPage<Panel>(
+            m_requiredElementsPage{ addPage<Panel>(
                 BodyProps{ Padding{ 12.0f, 8.0f }, Spacing{ 0.0f, 8.0f } }, L"Required elements"
             ).page },
-            m_list{ m_page.createBody<ScrollBox>(
+            m_requiredElementsList{ m_requiredElementsPage.createBody<ScrollBox>(
                 ScrollBars::Vertical, Elements::Section, Border{ Thickness::Thin }
             ).createBody<StackView>(
                 Orientation::HorizontalWrap, SelectionMode::Multi,
@@ -161,33 +161,34 @@ namespace Themes_App
             ) }
         {
             pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&) {
-                if (m_page.visible())
+                if (m_requiredElementsPage.visible())
                 {
-                    m_list.setFocus();
+                    m_requiredElementsList.setFocus();
                 }
             });
-            ToolBar& tools = m_page.createTopBar<ToolBar>();
+            ToolBar& tools = m_requiredElementsPage.createTopBar<ToolBar>();
             for (Action* action : s_commands)
             {
                 tools.add<ToolButton>(IconSize{ 18.0f }, ButtonLayout::IconOnly, *action);
             }
-            m_page.createBottomBar<Label>(
+            m_requiredElementsPage.createBottomBar<Label>(
                 WordWrap::Yes,
                 Text{ L"Paste the Theme compatibility list from Information." }
             );
-            m_list.onSelectionChange([](StackView::SelectionChangeEvent&) {
+            m_requiredElementsList.onSelectionChange([](StackView::SelectionChangeEvent&) {
                 Action::invalidateAll({ StdActions::cut, StdActions::copy, StdActions::rename, StdActions::del });
             });
-            m_list.parentAs<ScrollBox>().connectEvent(this, &ThemePropertiesPanel::showMenu);
+            m_requiredElementsList.parentAs<ScrollBox>().connectEvent(
+                this, &ThemePropertiesPanel::showElementMenu);
             connectCommands();
 
             // Wait for the menu or the edit event to finish before changing the list.
             m_editTimer.onTick([this](TimerEvent&) {
                 const Action* action = std::exchange(m_pendingAction, nullptr);
-                if (!action && m_pendingElement)
+                if (!action && m_pendingNewElement)
                 {
-                    std::exchange(m_pendingElement, nullptr)->deleteSelf();
-                    m_page.topBar()->invalidateChildrenStates();
+                    std::exchange(m_pendingNewElement, nullptr)->deleteSelf();
+                    m_requiredElementsPage.topBar()->invalidateChildrenStates();
                 }
                 else if (action == &s_add)
                 {
@@ -195,14 +196,14 @@ namespace Themes_App
                 }
                 else if (action == &StdActions::rename)
                 {
-                    if (Control* item = m_list.selection().singleItem())
+                    if (Control* item = m_requiredElementsList.selection().singleItem())
                     {
                         static_cast<RequiredElementItem*>(item)->openEditor();
                     }
                 }
                 else if (action == &StdActions::cut || action == &StdActions::del)
                 {
-                    deleteSelection();
+                    deleteSelectedElements();
                 }
             });
         }
@@ -210,26 +211,26 @@ namespace Themes_App
         bool ThemePropertiesPanel::readProperties(const DocumentPropertiesTarget& target,
             Control& owner)
         {
-            m_openPage = static_cast<ThemePage*>(target.page);
-            if (!m_openPage && !readTheme(target.file, m_saved, owner))
+            m_openThemePage = static_cast<ThemePage*>(target.page);
+            if (!m_openThemePage && !readTheme(target.file, m_originalFileTheme, owner))
             {
                 return false;
             }
-            m_originalRequiredElements = m_openPage
-                ? m_openPage->tabTheme().properties.requiredElements
-                : m_saved.get().properties.requiredElements;
-            m_readOnly = !target.storage.canWriteFile(target.file);
+            m_originalRequiredElements = m_openThemePage
+                ? m_openThemePage->tabTheme().properties.requiredElements
+                : m_originalFileTheme.get().properties.requiredElements;
+            m_isReadOnly = !target.storage.canWriteFile(target.file);
             for (const std::wstring& name : m_originalRequiredElements)
             {
-                append(name);
+                appendElementItem(name);
             }
-            if (m_openPage && !m_readOnly)
+            if (m_openThemePage && !m_isReadOnly)
             {
                 form().onClose([this](FormCloseEvent&) {
                     const RequiredElements required = requiredElementNames();
                     if (required != m_originalRequiredElements)
                     {
-                        m_openPage->setRequiredElements(required);
+                        m_openThemePage->setRequiredElements(required);
                     }
                 });
             }
@@ -249,7 +250,7 @@ namespace Themes_App
             {
                 return false;
             }
-            if (!Dom::sameValue(current, m_saved))
+            if (!Dom::sameValue(current, m_originalFileTheme))
             {
                 target.reportConflict(acceptButton);
                 return false;
@@ -260,7 +261,7 @@ namespace Themes_App
             addMissingElements(theme);
             current.set(theme);
             return target.save(acceptButton, current, m_tabs, [&](Documents::DocumentPage& document) {
-                if (Dom::sameValue(document.documentNode(), m_saved))
+                if (Dom::sameValue(document.documentNode(), m_originalFileTheme))
                     static_cast<ThemePage&>(document).setRequiredElements(required);
             });
         }
@@ -268,9 +269,9 @@ namespace Themes_App
         RequiredElements ThemePropertiesPanel::requiredElementNames() const
         {
             RequiredElements result{};
-            for (const CheckBox& item : m_list.controlsAs<CheckBox>())
+            for (const CheckBox& item : m_requiredElementsList.controlsAs<CheckBox>())
             {
-                if (&item != m_pendingElement)
+                if (&item != m_pendingNewElement)
                 {
                     result.push_back(item.text().plainText());
                 }
@@ -278,28 +279,30 @@ namespace Themes_App
             return result;
         }
 
-        bool ThemePropertiesPanel::hasName(const std::wstring_view name) const
+        bool ThemePropertiesPanel::hasRequiredElement(const std::wstring_view name) const
         {
-            return std::ranges::any_of(m_list.controlsAs<CheckBox>(), [name](const CheckBox& item) {
-                return item.text().plainText() == name;
-            });
+            return std::ranges::any_of(m_requiredElementsList.controlsAs<CheckBox>(),
+                [name](const CheckBox& item) {
+                    return item.text().plainText() == name;
+                });
         }
 
-        RequiredElementItem& ThemePropertiesPanel::append(const std::wstring_view name)
+        RequiredElementItem& ThemePropertiesPanel::appendElementItem(const std::wstring_view name)
         {
-            RequiredElementItem& item = m_list.add<RequiredElementItem>(Text{ name }, HorizontalAlign::Left);
-            if (!m_readOnly)
+            RequiredElementItem& item = m_requiredElementsList.add<RequiredElementItem>(
+                Text{ name }, HorizontalAlign::Left);
+            if (!m_isReadOnly)
             {
                 item.onAcceptEdit([this, &item](AcceptEditEvent& event) {
                     acceptElementName(item, event);
                 });
             }
             item.onContextPopup([this, &item](ContextPopupEvent& event) {
-                if (!m_list.selection().contains(&item))
+                if (!m_requiredElementsList.selection().contains(&item))
                 {
-                    m_list.setCurrentItem(item);
+                    m_requiredElementsList.setCurrentItem(item);
                 }
-                showMenu(event);
+                showElementMenu(event);
             });
             return item;
         }
@@ -318,7 +321,7 @@ namespace Themes_App
             {
                 return;
             }
-            if (changed && hasName(name))
+            if (changed && hasRequiredElement(name))
             {
                 event.refuse(L"This element is already required.");
                 return;
@@ -327,16 +330,16 @@ namespace Themes_App
             if (item.isNewElement)
             {
                 item.isNewElement = false;
-                m_pendingElement = nullptr;
-                m_list.setCurrentItem(item);
+                m_pendingNewElement = nullptr;
+                m_requiredElementsList.setCurrentItem(item);
             }
             item.invalidateFormAlign();
             propertiesChanged();
         }
 
-        void ThemePropertiesPanel::showMenu(ContextPopupEvent& event)
+        void ThemePropertiesPanel::showElementMenu(ContextPopupEvent& event)
         {
-            Menu::executeContext(m_list, event, s_commands, {
+            Menu::executeContext(m_requiredElementsList, event, s_commands, {
                 .propagation = ContextPropagation::StopAlways
             });
         }
@@ -345,9 +348,9 @@ namespace Themes_App
         {
             const auto bind = [this](Action& action, auto enabled, auto run) {
                 bindAction(*this, action, [this, enabled](GetActionStateEvent& event) {
-                    if (m_page.visible())
+                    if (m_requiredElementsPage.visible())
                     {
-                        event.claim({ .enabled = !m_pendingElement && enabled() });
+                        event.claim({ .enabled = !m_pendingNewElement && enabled() });
                     }
                 }, std::move(run));
             };
@@ -355,58 +358,70 @@ namespace Themes_App
                 m_pendingAction = &event.action;
                 m_editTimer.post();
             };
-            const auto canRemove = [this] { return !m_readOnly && !m_list.selection().empty(); };
-            bind(s_add, [this] { return !m_readOnly; }, [this, defer](ActionClickEvent& event) {
-                m_list.setFocus();
+            const auto canRemove = [this] {
+                return !m_isReadOnly && !m_requiredElementsList.selection().empty();
+            };
+            bind(s_add, [this] {
+                return !m_isReadOnly;
+            }, [this, defer](ActionClickEvent& event) {
+                m_requiredElementsList.setFocus();
                 defer(event);
             });
-            bind(StdActions::copy, [this] { return !m_list.selection().empty(); },
-                [this](ActionClickEvent& event) { copySelection(event.stamp); });
+            bind(StdActions::copy, [this] {
+                return !m_requiredElementsList.selection().empty();
+            }, [this](ActionClickEvent& event) {
+                copySelectedElementNames(event.stamp);
+            });
             bind(StdActions::cut, canRemove, [this, defer](ActionClickEvent& event) {
-                copySelection(event.stamp);
+                copySelectedElementNames(event.stamp);
                 defer(event);
             });
             bind(StdActions::del, canRemove, defer);
-            bind(StdActions::rename, [this] { return !m_readOnly && m_list.selection().singleItem(); }, defer);
+            bind(StdActions::rename, [this] {
+                return !m_isReadOnly && m_requiredElementsList.selection().singleItem();
+            }, defer);
             bind(StdActions::paste, [this] {
                 const Transfer::FormatList formats{ Transfer::PlainText::format() };
-                return !m_readOnly
+                return !m_isReadOnly
                     && formContext().clipboard().findFormatMatch(formats).has_value();
-            }, [this] { paste(); });
+            }, [this] {
+                pasteElementNames();
+            });
         }
 
         void ThemePropertiesPanel::addRequiredElement()
         {
-            if (!m_page.visible() || m_pendingElement)
+            if (!m_requiredElementsPage.visible() || m_pendingNewElement)
             {
                 return;
             }
             const RequiredElements reserved = requiredElementNames();
-            const std::wstring name = m_openPage
-                ? newElementName(m_openPage->tabTheme().styles, reserved)
-                : newElementName(m_saved.get().styles, reserved);
-            m_pendingElement = &append(name);
-            m_pendingElement->isNewElement = true;
-            m_pendingElement->onEditFinished([this, item = m_pendingElement](EditFinishedEvent& event) {
-                if (event.result != EditResult::Accepted && m_pendingElement == item)
-                {
-                    // The row owns the event handler. Delete it after dispatch.
-                    m_editTimer.post();
-                }
-            });
-            m_pendingElement->scrollIntoViewOnAlign();
-            if (!m_pendingElement->openEditor())
+            const std::wstring name = m_openThemePage
+                ? newElementName(m_openThemePage->tabTheme().styles, reserved)
+                : newElementName(m_originalFileTheme.get().styles, reserved);
+            m_pendingNewElement = &appendElementItem(name);
+            m_pendingNewElement->isNewElement = true;
+            m_pendingNewElement->onEditFinished(
+                [this, item = m_pendingNewElement](EditFinishedEvent& event) {
+                    if (event.result != EditResult::Accepted && m_pendingNewElement == item)
+                    {
+                        // The row owns the event handler. Delete it after dispatch.
+                        m_editTimer.post();
+                    }
+                });
+            m_pendingNewElement->scrollIntoViewOnAlign();
+            if (!m_pendingNewElement->openEditor())
             {
                 m_editTimer.post();
             }
         }
 
-        void ThemePropertiesPanel::copySelection(const InputStamp stamp)
+        void ThemePropertiesPanel::copySelectedElementNames(const InputStamp stamp)
         {
             std::wstring line{};
-            for (const CheckBox& item : m_list.controlsAs<CheckBox>())
+            for (const CheckBox& item : m_requiredElementsList.controlsAs<CheckBox>())
             {
-                if (m_list.selection().contains(&item))
+                if (m_requiredElementsList.selection().contains(&item))
                 {
                     if (!line.empty())
                     {
@@ -418,7 +433,7 @@ namespace Themes_App
             formContext().clipboard().setText(std::move(line), stamp);
         }
 
-        void ThemePropertiesPanel::paste()
+        void ThemePropertiesPanel::pasteElementNames()
         {
             Transfer::Offer* offer = formContext().clipboard().offer();
             if (!offer)
@@ -435,22 +450,23 @@ namespace Themes_App
             for (const auto field : *line | std::views::split(L','))
             {
                 const std::wstring_view name = trimmed({ field.begin(), field.end() });
-                if (!name.empty() && SingleLinePrompt::isValidSingleLine(name) && !hasName(name))
+                if (!name.empty() && SingleLinePrompt::isValidSingleLine(name)
+                    && !hasRequiredElement(name))
                 {
-                    added.push_back(&append(name));
+                    added.push_back(&appendElementItem(name));
                 }
             }
             if (!added.empty())
             {
-                m_list.setCurrentItem(added.front());
-                m_list.setSelection(added);
+                m_requiredElementsList.setCurrentItem(added.front());
+                m_requiredElementsList.setSelection(added);
                 propertiesChanged();
             }
         }
 
-        void ThemePropertiesPanel::deleteSelection()
+        void ThemePropertiesPanel::deleteSelectedElements()
         {
-            const ItemsViewSelection& selected = m_list.selection();
+            const ItemsViewSelection& selected = m_requiredElementsList.selection();
             const std::vector<Control*> items{ selected.begin(), selected.end() };
             for (Control* item : items)
             {

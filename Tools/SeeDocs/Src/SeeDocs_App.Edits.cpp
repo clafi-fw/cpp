@@ -736,22 +736,23 @@ namespace SeeDocs_App
 
         // A run of a comment's lines in one shape: lines of one line comment's marks, or one
         // block from its opener to its closer.
-        struct Segment
+        struct CommentSegment
         {
             std::size_t first{ 0 };
             std::size_t end{ 0 };
-            bool block{ false };
-            std::wstring firstLead;       // the lead of its first line, the opener in it
-            std::wstring innerLead;       // the lead of a line inside it
-            std::wstring blankLead;       // a line between two of its paragraphs
+            bool isBlockComment{ false };
+            std::wstring firstLinePrefix;
+            std::wstring continuationPrefix;
+            std::wstring blankLinePrefix;
             std::wstring lastHintLineSuffix;
             bool firstHintLineHasOpener{ false };
         };
 
-        using Segments = std::vector<Segment>;
+        using CommentSegments = std::vector<CommentSegment>;
 
         // The marks a lead opens a comment with past its indent; none for a line inside a block.
-        [[nodiscard]] std::optional<CommentOpener> leadMarks(const std::wstring_view lead)
+        [[nodiscard]] std::optional<CommentOpener> commentOpenerAfterIndent(
+            const std::wstring_view lead)
         {
             return commentOpenerAt(lead, ClaFi::countLeadingBlanks(lead));
         }
@@ -764,9 +765,9 @@ namespace SeeDocs_App
         // The lead a line inside a segment takes where no later line of it shows one, made after
         // its first line's: the slashes again, a block's dressing star, or blanks setting the
         // words in under the first line's.
-        [[nodiscard]] std::wstring madeInnerLead(const std::wstring_view lead)
+        [[nodiscard]] std::wstring inferContinuationPrefix(const std::wstring_view lead)
         {
-            const std::optional<CommentOpener> marks = leadMarks(lead);
+            const std::optional<CommentOpener> marks = commentOpenerAfterIndent(lead);
             if (!marks)
                 return std::wstring{ lead };
             const std::wstring_view opener = lead.substr(marks->start, marks->end - marks->start);
@@ -779,11 +780,11 @@ namespace SeeDocs_App
         }
 
         // The comment's lines cut into segments, and the segment each line is in.
-        [[nodiscard]] Segments segmentsOf(const CommentLines& lines,
-            std::vector<std::size_t>& segmentOf)
+        [[nodiscard]] CommentSegments splitCommentIntoSegments(const CommentLines& lines,
+            std::vector<std::size_t>& segmentIndexByLine)
         {
-            Segments segments;
-            segmentOf.assign(lines.size(), 0);
+            CommentSegments segments;
+            segmentIndexByLine.assign(lines.size(), 0);
             bool insideBlock = false;
             std::wstring lineMarks;   // the marks of the line comment the last segment is made of
             for (std::size_t i = 0; i != lines.size(); ++i)
@@ -791,13 +792,13 @@ namespace SeeDocs_App
                 const CommentLine& line = lines[i];
                 const std::optional<CommentOpener> marks = insideBlock
                     ? std::nullopt
-                    : leadMarks(line.lead);
+                    : commentOpenerAfterIndent(line.lead);
                 bool opens = !insideBlock;
                 if (marks && marks->closingDelimiter.empty())
                 {
                     const std::wstring own = line.lead.substr(marks->start,
                         marks->end - marks->start);
-                    opens = segments.empty() || segments.back().block || own != lineMarks;
+                    opens = segments.empty() || segments.back().isBlockComment || own != lineMarks;
                     lineMarks = own;
                 }
                 else if (!insideBlock)
@@ -807,24 +808,25 @@ namespace SeeDocs_App
                 if (opens)
                 {
                     const bool block = marks && !marks->closingDelimiter.empty();
-                    segments.push_back({ .first = i, .end = i, .block = block });
+                    segments.push_back({ .first = i, .end = i, .isBlockComment = block });
                 }
                 segments.back().end = i + 1;
-                segmentOf[i] = segments.size() - 1;
+                segmentIndexByLine[i] = segments.size() - 1;
                 if (marks && !marks->closingDelimiter.empty())
                     insideBlock = line.tail.empty();
                 else if (insideBlock && !line.tail.empty())
                     insideBlock = false;
             }
-            for (Segment& segment : segments)
+            for (CommentSegment& segment : segments)
             {
                 // Prefer a hint line's prefix. Fall back to a TODO line or the opening line.
-                segment.firstLead = lines[segment.first].lead;
-                segment.innerLead = madeInnerLead(segment.firstLead);
+                segment.firstLinePrefix = lines[segment.first].lead;
+                segment.continuationPrefix = inferContinuationPrefix(segment.firstLinePrefix);
                 std::optional<std::size_t> inner;
                 for (std::size_t i = segment.first + 1; i < segment.end; ++i)
                 {
-                    const bool opener = leadMarks(lines[i].lead).has_value() && segment.block;
+                    const bool opener = commentOpenerAfterIndent(lines[i].lead).has_value()
+                        && segment.isBlockComment;
                     if (opener || isBlank(lines[i].words))
                         continue;
                     if (hasHintText(lines[i]))
@@ -836,10 +838,10 @@ namespace SeeDocs_App
                         inner = i;
                 }
                 if (inner)
-                    segment.innerLead = leadWithoutBrief(lines[*inner].lead);
+                    segment.continuationPrefix = leadWithoutBrief(lines[*inner].lead);
                 segment.firstHintLineHasOpener = hasHintText(lines[segment.first])
-                    && segment.firstLead != segment.innerLead;
-                segment.blankLead = withoutTrailingBlanks(segment.innerLead);
+                    && segment.firstLinePrefix != segment.continuationPrefix;
+                segment.blankLinePrefix = withoutTrailingBlanks(segment.continuationPrefix);
                 for (std::size_t i = segment.first; i < segment.end; ++i)
                 {
                     const CommentLine& line = lines[i];
@@ -847,7 +849,7 @@ namespace SeeDocs_App
                         && line.tail.empty() && leadWithoutBrief(line.lead) == line.lead;
                     if (blank)
                     {
-                        segment.blankLead = withoutTrailingBlanks(line.lead);
+                        segment.blankLinePrefix = withoutTrailingBlanks(line.lead);
                         break;
                     }
                 }
@@ -869,11 +871,11 @@ namespace SeeDocs_App
             std::wstring lead;
             std::wstring words;
             std::wstring tail;
-            std::wstring asWritten;
-            std::size_t from{ std::wstring::npos };   // the comment line it is; npos for a new one
+            std::wstring originalText;
+            std::size_t originalLineIndex{ std::wstring::npos };   // npos for an inserted line
             std::size_t segment{ 0 };
             bool hasHintText{ false };
-            bool remade{ false };   // written from its lead, words and tail, not as it stood
+            bool isRebuilt{ false };
         };
 
         using WrittenLines = std::vector<WrittenLine>;
@@ -881,8 +883,8 @@ namespace SeeDocs_App
         // One step of the old blocks set against the new ones.
         struct BlockStep
         {
-            std::size_t before{ std::wstring::npos };   // the old block; npos for one put in
-            std::size_t after{ std::wstring::npos };    // the new block; npos for one taken out
+            std::size_t originalBlockIndex{ std::wstring::npos };   // npos for an insertion
+            std::size_t editedBlockIndex{ std::wstring::npos };     // npos for a deletion
         };
 
         // The longest run of blocks the two texts share, in order, and the steps between them.
@@ -910,15 +912,21 @@ namespace SeeDocs_App
             {
                 if (row < rows && column < columns && before[row] == after[column])
                 {
-                    steps.push_back({ .before = row++, .after = column++ });
+                    steps.push_back({ .originalBlockIndex = row++, .editedBlockIndex = column++ });
                     continue;
                 }
                 const bool takeOut = column == columns
                     || (row < rows && lengths[at(row + 1, column)] >= lengths[at(row, column + 1)]);
                 if (takeOut)
-                    steps.push_back({ .before = row++, .after = std::wstring::npos });
+                    steps.push_back({
+                        .originalBlockIndex = row++,
+                        .editedBlockIndex = std::wstring::npos
+                    });
                 else
-                    steps.push_back({ .before = std::wstring::npos, .after = column++ });
+                    steps.push_back({
+                        .originalBlockIndex = std::wstring::npos,
+                        .editedBlockIndex = column++
+                    });
             }
             // Blocks taken out where others are put in are those blocks changed, in their places
             // and in order; what is left of either run follows them.
@@ -927,10 +935,12 @@ namespace SeeDocs_App
             while (run != steps.size())
             {
                 std::size_t takenEnd = run;
-                while (takenEnd != steps.size() && steps[takenEnd].after == std::wstring::npos)
+                while (takenEnd != steps.size()
+                    && steps[takenEnd].editedBlockIndex == std::wstring::npos)
                     ++takenEnd;
                 std::size_t putEnd = takenEnd;
-                while (putEnd != steps.size() && steps[putEnd].before == std::wstring::npos)
+                while (putEnd != steps.size()
+                    && steps[putEnd].originalBlockIndex == std::wstring::npos)
                     ++putEnd;
                 if (takenEnd == run && putEnd == takenEnd)
                 {
@@ -943,8 +953,8 @@ namespace SeeDocs_App
                 for (std::size_t i = 0; i != paired; ++i)
                 {
                     merged.push_back({
-                        .before = steps[run + i].before,
-                        .after = steps[takenEnd + i].after
+                        .originalBlockIndex = steps[run + i].originalBlockIndex,
+                        .editedBlockIndex = steps[takenEnd + i].editedBlockIndex
                     });
                 }
                 for (std::size_t i = paired; i < taken; ++i)
@@ -957,7 +967,7 @@ namespace SeeDocs_App
         }
 
         // A block of a comment's words and the comment lines it stands on.
-        struct OldBlock
+        struct OriginalCommentBlock
         {
             std::wstring flowed;
             std::size_t first{ 0 };
@@ -970,13 +980,13 @@ namespace SeeDocs_App
             const std::wstring_view words, const std::wstring_view indent)
         {
             const CommentLines& lines = comment.lines;
-            std::vector<std::size_t> segmentOf;
-            Segments segments = segmentsOf(lines, segmentOf);
+            std::vector<std::size_t> segmentIndexByLine;
+            CommentSegments segments = splitCommentIntoSegments(lines, segmentIndexByLine);
             const CommentTextLines text = extractHintLines(lines);
             Lines oldWords;
             for (const CommentTextLine& line : text)
                 oldWords.push_back(line.words);
-            std::vector<OldBlock> before;
+            std::vector<OriginalCommentBlock> before;
             for (const NoteBlock& block : noteBlocks(oldWords))
             {
                 if (block.kind == NoteBlockKind::Blank)
@@ -1008,9 +1018,9 @@ namespace SeeDocs_App
                     .lead = line.lead,
                     .words = line.words,
                     .tail = line.tail,
-                    .asWritten = file.lines[comment.first + index].text,
-                    .from = index,
-                    .segment = segmentOf[index],
+                    .originalText = file.lines[comment.first + index].text,
+                    .originalLineIndex = index,
+                    .segment = segmentIndexByLine[index],
                     .hasHintText = hasHintText(line)
                 };
             };
@@ -1041,7 +1051,7 @@ namespace SeeDocs_App
                 {
                     written.push_back({
                         .segment = segment,
-                        .remade = true
+                        .isRebuilt = true
                     });
                 }
             };
@@ -1049,7 +1059,7 @@ namespace SeeDocs_App
             // tag the old one opened with.
             const auto newLines = [&](const std::size_t newBlock, const std::size_t segment,
                 const std::size_t oldFirst = std::wstring::npos) {
-                const Segment& part = segments[segment];
+                const CommentSegment& part = segments[segment];
                 const bool firstInPart = std::ranges::none_of(written,
                     [segment](const WrittenLine& line) {
                         return line.hasHintText && line.segment == segment;
@@ -1058,27 +1068,27 @@ namespace SeeDocs_App
                 if (oldFirst != std::wstring::npos)
                 {
                     const std::wstring_view old = lines[oldFirst].lead;
-                    const std::optional<CommentOpener> marks = leadMarks(old);
+                    const std::optional<CommentOpener> marks = commentOpenerAfterIndent(old);
                     briefed = leadWithoutBrief(old).size() != old.size()
                         && (!marks || marks->closingDelimiter.empty());
                 }
-                std::wstring lead = part.innerLead;
+                std::wstring lead = part.continuationPrefix;
                 if (firstInPart && part.firstHintLineHasOpener)
-                    lead = part.firstLead;
+                    lead = part.firstLinePrefix;
                 else if (briefed)
                     lead = lines[oldFirst].lead;
-                const Lines made = wordLines(after[newBlock].flowed, lead, part.innerLead,
-                    part.blankLead);
+                const Lines made = wordLines(after[newBlock].flowed, lead, part.continuationPrefix,
+                    part.blankLinePrefix);
                 for (std::size_t i = 0; i != made.size(); ++i)
                 {
-                    const std::wstring& prefix = i == 0 ? lead : part.innerLead;
+                    const std::wstring& prefix = i == 0 ? lead : part.continuationPrefix;
                     const std::size_t cut = made[i].starts_with(prefix) ? prefix.size() : 0;
                     written.push_back({
                         .lead = made[i].substr(0, cut),
                         .words = made[i].substr(cut),
                         .segment = segment,
                         .hasHintText = true,
-                        .remade = true
+                        .isRebuilt = true
                     });
                 }
             };
@@ -1087,16 +1097,16 @@ namespace SeeDocs_App
             const std::size_t prefixEnd = before.empty() ? 0 : before.front().first;
             const std::size_t firstSegment = before.empty()
                 ? segments.size()
-                : segmentOf[prefixEnd];
+                : segmentIndexByLine[prefixEnd];
             if (before.empty())
             {
                 const std::wstring marks = std::wstring{ indent } + std::wstring{ k_newMarks };
                 segments.push_back({
                     .first = 0,
                     .end = 0,
-                    .firstLead = marks + L" ",
-                    .innerLead = marks + L" ",
-                    .blankLead = marks
+                    .firstLinePrefix = marks + L" ",
+                    .continuationPrefix = marks + L" ",
+                    .blankLinePrefix = marks
                 });
             }
             for (std::size_t i = 0; i != prefixEnd; ++i)
@@ -1106,25 +1116,25 @@ namespace SeeDocs_App
             // the next old block stand as they did.
             std::size_t lastOld = std::wstring::npos;
             Lines beforeFlowed;
-            for (const OldBlock& block : before)
+            for (const OriginalCommentBlock& block : before)
                 beforeFlowed.push_back(block.flowed);
             Lines afterFlowed;
             for (const NoteBlock& block : after)
                 afterFlowed.push_back(block.flowed);
             for (const BlockStep& step : alignBlocks(beforeFlowed, afterFlowed))
             {
-                if (step.before == std::wstring::npos)
+                if (step.originalBlockIndex == std::wstring::npos)
                 {
                     const std::size_t segment = lastHintSegment().value_or(firstSegment);
-                    openBlock(step.after, segment);
-                    newLines(step.after, segment);
+                    openBlock(step.editedBlockIndex, segment);
+                    newLines(step.editedBlockIndex, segment);
                     lastOld = std::wstring::npos;
                     continue;
                 }
-                const std::size_t index = step.before;
-                const std::size_t segment = segmentOf[before[index].first];
+                const std::size_t index = step.originalBlockIndex;
+                const std::size_t segment = segmentIndexByLine[before[index].first];
                 const bool follows = index != 0 && lastOld == index - 1
-                    && step.after != std::wstring::npos;
+                    && step.editedBlockIndex != std::wstring::npos;
                 if (index != 0)
                 {
                     const std::size_t gapFirst = before[index - 1].end;
@@ -1139,22 +1149,22 @@ namespace SeeDocs_App
                         preserveExcludedLines(gapFirst, gapEnd);
                     }
                 }
-                if (step.after == std::wstring::npos)
+                if (step.editedBlockIndex == std::wstring::npos)
                 {
                     preserveExcludedLines(before[index].first, before[index].end);
                     lastOld = std::wstring::npos;
                     continue;
                 }
                 if (!follows)
-                    openBlock(step.after, segment);
-                if (before[index].flowed == after[step.after].flowed)
+                    openBlock(step.editedBlockIndex, segment);
+                if (before[index].flowed == after[step.editedBlockIndex].flowed)
                 {
                     for (std::size_t i = before[index].first; i < before[index].end; ++i)
                         written.push_back(kept(i));
                 }
                 else
                 {
-                    newLines(step.after, segment, before[index].first);
+                    newLines(step.editedBlockIndex, segment, before[index].first);
                     preserveExcludedLines(before[index].first, before[index].end);
                 }
                 lastOld = index;
@@ -1170,7 +1180,7 @@ namespace SeeDocs_App
             std::vector<bool> dropped(written.size(), false);
             for (std::size_t segment = 0; segment != segments.size(); ++segment)
             {
-                const Segment& part = segments[segment];
+                const CommentSegment& part = segments[segment];
                 std::vector<std::size_t> hintLineIndices;
                 for (std::size_t i = 0; i != written.size(); ++i)
                 {
@@ -1181,7 +1191,7 @@ namespace SeeDocs_App
                 {
                     const bool hadHintText = std::ranges::any_of(
                         std::span{ lines }.subspan(part.first, part.end - part.first), hasHintText);
-                    if (!part.block || !hadHintText)
+                    if (!part.isBlockComment || !hadHintText)
                         continue;
                     for (std::size_t i = 0; i != written.size(); ++i)
                         dropped[i] = dropped[i] || written[i].segment == segment;
@@ -1193,18 +1203,18 @@ namespace SeeDocs_App
                     const bool first = n == 0;
                     const bool last = n + 1 == hintLineIndices.size();
                     const bool leadWrong = part.firstHintLineHasOpener
-                        && (line.lead == part.firstLead) != first;
+                        && (line.lead == part.firstLinePrefix) != first;
                     if (leadWrong)
                     {
-                        line.lead = first ? part.firstLead : part.innerLead;
-                        line.remade = true;
+                        line.lead = first ? part.firstLinePrefix : part.continuationPrefix;
+                        line.isRebuilt = true;
                     }
                     const bool tailWrong = !part.lastHintLineSuffix.empty()
                         && (line.tail == part.lastHintLineSuffix) != last;
                     if (tailWrong)
                     {
                         line.tail = last ? part.lastHintLineSuffix : std::wstring{};
-                        line.remade = true;
+                        line.isRebuilt = true;
                     }
                 }
             }
@@ -1214,10 +1224,10 @@ namespace SeeDocs_App
                 const WrittenLine& line = written[i];
                 if (dropped[i])
                     continue;
-                if (!line.remade)
-                    result.push_back(line.asWritten);
-                else if (!line.hasHintText && line.from == std::wstring::npos)
-                    result.push_back(segments[line.segment].blankLead);
+                if (!line.isRebuilt)
+                    result.push_back(line.originalText);
+                else if (!line.hasHintText && line.originalLineIndex == std::wstring::npos)
+                    result.push_back(segments[line.segment].blankLinePrefix);
                 else
                     result.push_back(withoutTrailingBlanks(line.lead + line.words + line.tail));
             }
@@ -1335,7 +1345,7 @@ namespace SeeDocs_App
             {
                 if (!line.includedInHint || !line.tail.empty())
                     return false;
-                const std::optional<CommentOpener> marks = leadMarks(line.lead);
+                const std::optional<CommentOpener> marks = commentOpenerAfterIndent(line.lead);
                 if (!marks || !marks->closingDelimiter.empty())
                     return false;
                 const std::wstring own = line.lead.substr(marks->start, marks->end - marks->start);
@@ -1359,7 +1369,7 @@ namespace SeeDocs_App
                     result.push_back(file.lines[comment.first + i].text);
                     continue;
                 }
-                const std::optional<CommentOpener> marks = leadMarks(line.lead);
+                const std::optional<CommentOpener> marks = commentOpenerAfterIndent(line.lead);
                 const bool lineComment = marks && marks->closingDelimiter.empty()
                     && line.tail.empty();
                 if (!lineComment && comment.place != CommentPlace::Body)
@@ -1461,7 +1471,7 @@ namespace SeeDocs_App
                     if (oneLine && mayRide && free && isPlainLineComment(comment))
                     {
                         const std::wstring_view lead = comment.lines.front().lead;
-                        const std::optional<CommentOpener> marks = leadMarks(lead);
+                        const std::optional<CommentOpener> marks = commentOpenerAfterIndent(lead);
                         const std::wstring own{ lead.substr(marks->start, marks->end - marks->start) };
                         const std::optional<std::wstring> riding = tryFormatTrailingComment(
                             found.code, alignedGap(lines, line, found.code),
