@@ -5,8 +5,8 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    bool ContainerBase::hasVisibleChild() const
+    bool ContainerBase::hasShownChild() const
     {
-        return std::ranges::any_of(controls(), &Control::visible);
+        return std::ranges::any_of(controls(), &Control::shown);
     }
 }

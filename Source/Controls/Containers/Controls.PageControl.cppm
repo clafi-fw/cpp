@@ -12,8 +12,8 @@ namespace ClaFi::Controls
     // Which pages contribute to the control's size. See Item-Containers#pagesizing
     export enum class PageSizing
     {
-        CurrentPage,   // only the visible page
-        AllPages       // maximum width and maximum height across all pages
+        CurrentPage,   // the current page when shown
+        AllPages       // maximum width and height across pages the caller has left visible
     };
 
     // A stack showing one of its pages at a time. See Item-Containers
@@ -31,10 +31,12 @@ namespace ClaFi::Controls
         void setPageSizing(PageSizing);
     protected:
         // No page open. The pages are kept whether or not one shows, so the count cannot say.
-        [[nodiscard]] bool isEmpty() const override { return !currentItem(); }
+        [[nodiscard]] bool isEmpty() const override { return !isNotNullAndShown(currentItem()); }
         void controlAdded(Control&) override;
         void nestedControlDeleted(Control*) override;
         void childVisibilityChanged(Control&) override;
+        [[nodiscard]] bool isChildSearchable(const Control&) const override;
+        void revealChild(Control&) override;
         bool defaultCanFocusItem(Control&) override;
         void currentItemChanged(CurrentItemChangeEvent&) override;
         void calculateChildren(FormBase&) override;
@@ -42,7 +44,7 @@ namespace ClaFi::Controls
         void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
     private:
         PageSizing m_pageSizing{ PageSizing::CurrentPage };
-        // The scale the hidden pages were last measured at. Unset until they have been, and unset
+        // The scale the inactive pages were last measured at. Unset until they have been, and unset
         // again whenever the set of pages changes - see calculateChildren.
         std::optional<ScaleFactor> m_measuredScale{};
         // The text engine's layout generation they were last measured at.
@@ -65,7 +67,7 @@ namespace ClaFi::Controls
     void PageControl::controlAdded(Control& control)
     {
         StackBase::controlAdded(control);
-        control.hide();
+        suppressChild(control, true);
         // A page arriving is a page nobody has measured.
         m_measuredScale.reset();
     }
@@ -79,47 +81,42 @@ namespace ClaFi::Controls
     void PageControl::childVisibilityChanged(Control& control)
     {
         StackBase::childVisibilityChanged(control);
-
-        if (control.visible())
-            recordCurrentItem(control);
-        else
-            if (currentItem() == &control)
-                recordCurrentItem(nullptr);
+        m_measuredScale.reset();
     }
 
-    // Every page qualifies. A PageControl does not follow the user - the tab strip decides
-    // which page shows - so the base rule would turn all of them down.
+    bool PageControl::isChildSearchable(const Control& child) const
+    {
+        return &child == currentItem();
+    }
+
+    void PageControl::revealChild(Control& child)
+    {
+        recordCurrentItem(child);
+    }
+
+    // A page can be selected even though PageControl is outside the navigation order.
     bool PageControl::defaultCanFocusItem(Control&)
     {
         return true;
     }
 
-    // A hidden page is no place for the focus, so the page that shows takes it over.
+    // Transfer focus only when the outgoing page had it.
     void PageControl::currentItemChanged(CurrentItemChangeEvent& event)
     {
         const bool focused = isFocused();
         StackBase::currentItemChanged(event);
         if (event.previousItem)
-            event.previousItem->hide();
-        if (currentItem())
+            suppressChild(*event.previousItem, true);
+        if (Control* page = currentItem())
         {
-            currentItem()->show();
-            if (focused)
-                FocusNavigator{ form() }.enterShown(*currentItem());
+            suppressChild(*page, false);
+            if (focused && page->shown())
+                FocusNavigator{ form() }.enterShown(*page);
         }
-        // And align is invalidated in the base updateVisibility()
     }
 
-    // **A control is calculated while it is visible**, and a page control shows one page - so the
-    // pages nobody is looking at are never measured, and most of what makes this cheap is that
-    // they are not. Asking for their size is asking for a layout of each, so it is asked **once**:
-    // again when a page is added or taken away, again when the scale they were measured at is no
-    // longer the form's, again when the text engine's layout generation has moved - a style
-    // sheet's edit moves it - and not on the passes in between.
-    //
-    // The stale case that leaves: a page that grows on its own after it was measured, while it
-    // is hidden and the scale holds. A page control rebuilt every time it opens - the
-    // application menu is - never meets it.
+    // AllPages measures inactive pages once per scale and text layout generation. Adding,
+    // removing or changing the visibility of a page also clears the cached measurement.
     void PageControl::calculateChildren(FormBase& form)
     {
         StackBase::calculateChildren(form);
@@ -132,7 +129,7 @@ namespace ClaFi::Controls
             return;
 
         for (const ControlPtr& page : controls())
-            if (!page->visible())
+            if (page->visible() && !page->shown())
                 calculateControl(*page, form);
         m_measuredScale = scale;
         m_measuredGeneration = generation;
@@ -155,7 +152,7 @@ namespace ClaFi::Controls
         ScaledSize result = StackBase::calculateContent(event);
         if (m_pageSizing == PageSizing::CurrentPage)
         {
-            if (const Control* page = currentItem(); Control::isNotNullAndVisible(page))
+            if (const Control* page = currentItem(); Control::isNotNullAndShown(page))
             {
                 result = result.componentMax(page->scaledSize());
                 event.composedMinSize = page->composedMinSize();
@@ -165,6 +162,8 @@ namespace ClaFi::Controls
 
         for (const ControlPtr& page : controls())
         {
+            if (!page->visible())
+                continue;
             result = result.componentMax(page->scaledSize());
             event.composedMinSize = event.composedMinSize.componentMax(page->composedMinSize());
         }
@@ -173,7 +172,7 @@ namespace ClaFi::Controls
 
     void PageControl::alignContent(AlignEvent& event, ScaledPosition, ScaledSize& contentDimensions)
     {
-        if (currentItem())
+        if (isNotNullAndShown(currentItem()))
         {
             alignControl(currentItem(), event, { 0, 0 }, contentDimensions);
             contentDimensions = currentItem()->scaledSize();

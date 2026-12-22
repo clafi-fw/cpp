@@ -32,7 +32,7 @@ namespace ClaFi::Diagnostic
     public:
         std::wstring_view diagnosticText() const override { return L"FpsPage"; }
     protected:
-        void visibilityChanged() override;
+        void shownChanged() override;
     private:
         using Grid = Controls::Grids::Dt::Grid;
         using CellSet = Controls::Grids::Dt::CellSet;

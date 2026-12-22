@@ -232,7 +232,7 @@ namespace ClaFi::Controls
     void WithEditMode<HostClass>::animateEditModeIndicator()
     {
         const float target = isInEditMode() ? 1.0f : 0.0f;
-        if (!HostClass::isPainted() || !HostClass::visible())
+        if (!HostClass::isPainted() || !HostClass::shown())
         {
             m_editModeIndicatorFactor = target;
             return;

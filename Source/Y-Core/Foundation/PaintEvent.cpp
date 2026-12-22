@@ -439,7 +439,7 @@ namespace ClaFi
     // one painted anyway is drawn over whatever took its place.
     void PaintEvent::paintChild(Control& control) const
     {
-        if (!control.visible())
+        if (!control.shown())
             return;
 
         TraversalContext childContext{ m_context, control };

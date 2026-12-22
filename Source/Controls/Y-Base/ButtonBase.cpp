@@ -503,7 +503,7 @@ namespace ClaFi::Controls
 
     void ButtonSurface::alignContent(AlignEvent& event, ScaledPosition position, ScaledSize& dimensions)
     {
-        if (Control::isNotNullAndVisible(m_indicator))
+        if (Control::isNotNullAndShown(m_indicator))
         {
             switch (m_indicatorPlacement)
             {
@@ -623,15 +623,15 @@ namespace ClaFi::Controls
         if (m_indicatorVisibility == IndicatorVisibility::None)
         {
             if (m_indicator)
-                m_indicator->hide();
+                suppressChild(*m_indicator, true);
 
             return;
         }
         if (!m_indicator)
             m_indicator = &insertIndicator();
 
-        if (!m_indicator->visible())
-            m_indicator->show();
+        if (!m_indicator->shown())
+            suppressChild(*m_indicator, false);
         else
             m_indicator->invalidate();
     }

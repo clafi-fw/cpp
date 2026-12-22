@@ -139,7 +139,7 @@ namespace Themes_App
         [[nodiscard]] const ThemeIconColors& tabIcon() const { return m_tabIconColors; }
     protected:
         const AppTheme* themeForPreview() override { return &m_editTheme; }
-        void visibilityChanged() override;
+        void shownChanged() override;
         void refreshThemePreview() override;
     private:
         using Base = WithPreview<Documents::DocumentPage>;

@@ -201,7 +201,7 @@ namespace ClaFi::Controls
         if (branch != m_nodes.end() && &(*branch)->header() == &row)
         {
             TreeNode& node = **branch;
-            if (node.header().expanded() && node.rows().hasVisibleChild())
+            if (node.header().expanded() && node.rows().hasShownChild())
             {
                 return nullptr;
             }

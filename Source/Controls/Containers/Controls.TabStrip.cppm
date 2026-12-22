@@ -24,6 +24,7 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Stack;
+import ClaFi.Controls.PageControl;
 
 namespace ClaFi::Controls
 {
@@ -141,6 +142,8 @@ namespace ClaFi::Controls
         void setTabPlacement(TabPlacement placement);
         [[nodiscard]] Thickness tabLineThickness() const { return m_tabLineThickness; }
         void setOverlayHost(ContainerBase&);
+        // Keep the selected tab and the current page together, including pages revealed by focus.
+        void bindPages(PageControl&);
         void fitTabs(float delta);
         void tabCreated(Tab*);
     protected:
@@ -168,8 +171,11 @@ namespace ClaFi::Controls
         // What a non-tab keeps clear of the tab line: the Spacing across - none in ToolButton mode.
         [[nodiscard]] float lineGap(const AlignEvent&) const;
         [[nodiscard]] bool isTab(const Control&) const;
+        [[nodiscard]] Control* pageOf(Control* item) const;
     private:
         ContainerBase* m_overlayHost{};
+        PageControl* m_pages{};
+        ScopedEventConnection m_pageChange{};
         TabPlacement m_tabPlacement;
         Thickness m_tabLineThickness{ Thickness::Thin };
         std::vector<Tab*> m_tabsInPaintOrder{};
@@ -634,7 +640,7 @@ namespace ClaFi::Controls
         {
             for (const ControlPtr& item : controls())
             {
-                if (!item->visible() || isTab(*item))
+                if (!item->shown() || isTab(*item))
                     continue;
                 const float itemExtent = horizontal ? item->scaledHeight() : item->scaledWidth();
                 const ScaledSize itemMin = item->composedMinSize();
@@ -796,20 +802,44 @@ namespace ClaFi::Controls
         return m_allTabs.contains(&item);
     }
 
+    Control* TabStripBase::pageOf(Control* item) const
+    {
+        return m_allTabs.contains(item) ? static_cast<Tab*>(item)->page() : nullptr;
+    }
+
+    void TabStripBase::bindPages(PageControl& pages)
+    {
+        m_pages = &pages;
+        m_pageChange = pages.onCurrentItemChange([this](CurrentItemChangeEvent&) {
+            Control* page = m_pages->currentItem();
+            if (!page || pageOf(currentItem()) == page)
+                return;
+            for (Control* item : m_allTabs)
+            {
+                if (static_cast<Tab*>(item)->page() == page)
+                {
+                    recordCurrentItem(item);
+                    return;
+                }
+            }
+        });
+    }
+
     void TabStripBase::currentItemChanged(CurrentItemChangeEvent& event)
     {
-        Control* newPage{ nullptr };
-        auto it = m_allTabs.find(currentItem());
-        if (it != m_allTabs.end())
-            if ((newPage = static_cast<Tab*>(*it)->page()))
-                newPage->show();
-        if (event.previousItem)
+        Control* page = pageOf(currentItem());
+        Control* previous = pageOf(event.previousItem);
+        if (m_pages)
         {
-            it = m_allTabs.find(event.previousItem);
-            if (it != m_allTabs.end())
-                if (Control* prevPage = static_cast<Tab*>(*it)->page())
-                    if (prevPage != newPage)
-                        prevPage->hide();
+            if ((page || previous) && m_pages->currentItem() != page)
+                m_pages->setCurrentItem(page, ScrollIntoView::No);
+        }
+        else
+        {
+            if (previous && previous != page)
+                suppressChild(*previous, true);
+            if (page)
+                suppressChild(*page, false);
         }
         TabStripBaseClass::currentItemChanged(event);
         if (m_overlayHost)

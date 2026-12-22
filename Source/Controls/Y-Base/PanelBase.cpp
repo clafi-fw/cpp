@@ -126,7 +126,7 @@ namespace ClaFi::Controls
         Splitter& result = add<Splitter>(slotId);
         sizing.splitter = &result;
         addOverlayControl(result, ClippingMode::Standard);
-        result.setVisible(slot(slotId)->visible());
+        suppressChild(result, !slot(slotId)->shown());
         return result;
     }
 
@@ -195,7 +195,7 @@ namespace ClaFi::Controls
             break;
         }
 
-        if (isNotNullAndVisible(topBar()))
+        if (isNotNullAndShown(topBar()))
         {
             result.x = std::max(result.x, topBar()->scaledWidth());
             if (result.y)
@@ -206,7 +206,7 @@ namespace ClaFi::Controls
         float lrcWidth = 0.0f;
         float lrcHeight = 0.0f;
 
-        if (isNotNullAndVisible(leftBar()))
+        if (isNotNullAndShown(leftBar()))
         {
             lrcWidth = leftBar()->scaledWidth();
             lrcHeight = leftBar()->scaledHeight();
@@ -223,7 +223,7 @@ namespace ClaFi::Controls
             m_bodyRect.setDimensions({ 0.0f, 0.0f });
         }
 
-        if (isNotNullAndVisible(body()))
+        if (isNotNullAndShown(body()))
         {
             m_bodyRect.right = std::max(m_bodyRect.right, body()->scaledWidth());
             m_bodyRect.bottom = std::max(m_bodyRect.bottom, body()->scaledHeight());
@@ -238,7 +238,7 @@ namespace ClaFi::Controls
         if (m_bodyRect.bottom)
             lrcHeight = std::max(lrcHeight, m_bodyRect.bottom);
 
-        if (isNotNullAndVisible(rightBar()))
+        if (isNotNullAndShown(rightBar()))
         {
             if (lrcWidth)
                 lrcWidth += splitterGap(PanelSlot::Right, event.scaledSpacingX());
@@ -254,7 +254,7 @@ namespace ClaFi::Controls
         }
         result.x = std::max(result.x, lrcWidth);
 
-        if (isNotNullAndVisible(bottomBar()))
+        if (isNotNullAndShown(bottomBar()))
         {
             if (result.y)
                 result.y += splitterGap(PanelSlot::Bottom, event.scaledSpacingY());
@@ -282,16 +282,16 @@ namespace ClaFi::Controls
 
     ScaledSize PanelBase::composeMinSize(const AlignEvent& event, ScaledSize bodyMin) const
     {
-        const ScaledSize topMin = isNotNullAndVisible(topBar())
+        const ScaledSize topMin = isNotNullAndShown(topBar())
             ? topBar()->composedMinSize()
             : ScaledSize{ 0.0f, 0.0f };
-        const ScaledSize leftMin = isNotNullAndVisible(leftBar())
+        const ScaledSize leftMin = isNotNullAndShown(leftBar())
             ? leftBar()->composedMinSize()
             : ScaledSize{ 0.0f, 0.0f };
-        const ScaledSize rightMin = isNotNullAndVisible(rightBar())
+        const ScaledSize rightMin = isNotNullAndShown(rightBar())
             ? rightBar()->composedMinSize()
             : ScaledSize{ 0.0f, 0.0f };
-        const ScaledSize bottomMin = isNotNullAndVisible(bottomBar())
+        const ScaledSize bottomMin = isNotNullAndShown(bottomBar())
             ? bottomBar()->composedMinSize()
             : ScaledSize{ 0.0f, 0.0f };
 
@@ -317,7 +317,7 @@ namespace ClaFi::Controls
 
     ScaledSize PanelBase::bodyMinSize() const
     {
-        if (!isNotNullAndVisible(body()))
+        if (!isNotNullAndShown(body()))
             return { 0.0f, 0.0f };
         return body()->composedMinSize();
     }
@@ -346,7 +346,7 @@ namespace ClaFi::Controls
             break;
         }
         m_bodyRect = m_contentRect;
-        if (isNotNullAndVisible(topBar()))
+        if (isNotNullAndShown(topBar()))
         {
             if (m_contentRect.top)
                 m_contentRect.top += event.scaledSpacingY();
@@ -365,7 +365,7 @@ namespace ClaFi::Controls
             placeSplitter(PanelSlot::Top, event, m_bodyRect.top, gap);
             m_bodyRect.top += gap;
         }
-        if (isNotNullAndVisible(bottomBar()))
+        if (isNotNullAndShown(bottomBar()))
         {
             FloatRect itsRect = m_contentRect;
             const float height = laidBarExtent(PanelSlot::Bottom, {}, event);
@@ -383,7 +383,7 @@ namespace ClaFi::Controls
                 placeSplitter(PanelSlot::Bottom, event, m_bodyRect.bottom, gap);
             }
         }
-        if (isNotNullAndVisible(leftBar()))
+        if (isNotNullAndShown(leftBar()))
         {
             alignControl(
                 leftBar(),
@@ -399,7 +399,7 @@ namespace ClaFi::Controls
                 m_bodyRect.left += gap;
             }
         }
-        if (isNotNullAndVisible(rightBar()))
+        if (isNotNullAndShown(rightBar()))
         {
             FloatRect itsRect = m_bodyRect;
             alignControl(
@@ -425,7 +425,7 @@ namespace ClaFi::Controls
         if (m_textPlacement == TextPlacement::Body && wordWrap() && m_textSize.y > 0.0f)
             rememberTextWidth(event, m_bodyRect.width());
 
-        if (isNotNullAndVisible(body()))
+        if (isNotNullAndShown(body()))
         {
             // A body coming out taller than the slot it was offered grows this panel to hold it -
             // unless the panel's own height is dictated from outside, in which case growing fights
@@ -452,7 +452,7 @@ namespace ClaFi::Controls
                 m_contentRect.bottom += delta;
                 m_bodyRect.bottom += delta;
                 contentSize.y += delta;
-                if (isNotNullAndVisible(bottomBar()))
+                if (isNotNullAndShown(bottomBar()))
                     offsetControl(bottomBar(), { 0.0f, delta });
                 if (Splitter* splitter = shownSplitter(PanelSlot::Bottom))
                     offsetControl(splitter, { 0.0f, delta });
@@ -498,14 +498,14 @@ namespace ClaFi::Controls
     }
 
     // A splitter shows with its bar.
-    void PanelBase::childVisibilityChanged(Control& child)
+    void PanelBase::childShownChanged(Control& child)
     {
-        Container::childVisibilityChanged(child);
+        Container::childShownChanged(child);
         const std::optional<PanelSlot> slotId = slotOf(child);
         if (!slotId)
             return;
         if (Splitter* splitter = barSizing(*slotId).splitter)
-            splitter->setVisible(child.visible());
+            suppressChild(*splitter, !child.shown());
     }
 
     void PanelBase::swapTopWithLeftAndBottomWithRight()
@@ -613,7 +613,7 @@ namespace ClaFi::Controls
     Splitter* PanelBase::shownSplitter(const PanelSlot slotId)
     {
         Splitter* splitter = barSizing(slotId).splitter;
-        if (!splitter || !isNotNullAndVisible(slot(slotId)))
+        if (!isNotNullAndShown(splitter) || !isNotNullAndShown(slot(slotId)))
             return nullptr;
         return splitter;
     }
@@ -669,7 +669,7 @@ namespace ClaFi::Controls
         const ScaledSize bodyMin = bodyMinSize();
         float room = upright ? m_bodyRect.width() - bodyMin.x : m_bodyRect.height() - bodyMin.y;
         room -= splitterGap(slotId, spacing);
-        if (oppositeSlot && isNotNullAndVisible(slot(*oppositeSlot)))
+        if (oppositeSlot && isNotNullAndShown(slot(*oppositeSlot)))
         {
             const Control& opposite = *slot(*oppositeSlot);
             const float extent = upright ? opposite.scaledWidth() : opposite.scaledHeight();

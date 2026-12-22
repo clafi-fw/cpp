@@ -345,7 +345,7 @@ namespace ClaFi::Browser
             bool hasHiddenAncestors = false;
             for (BreadcrumbItem& crumb : bar.controlsAs<BreadcrumbItem>())
             {
-                if (!crumb.visible() && crumb.m_page && crumb.m_page != m_nextPageOnPath)
+                if (!crumb.shown() && crumb.m_page && crumb.m_page != m_nextPageOnPath)
                 {
                     addPageToMenu(crumb.m_page);
                     hasHiddenAncestors = true;
@@ -430,7 +430,7 @@ namespace ClaFi::Browser
     {
         // The strip is what says there is a list under this crumb, so a page with nothing under it
         // has none - and the mark, the two keys and the room all go with it, being the strip's.
-        secondaryPart()->setVisible(m_page && m_page->hasChildMenu());
+        suppressChild(*secondaryPart(), !m_page || !m_page->hasChildMenu());
     }
 
     // BreadcrumbBar
@@ -475,7 +475,7 @@ namespace ClaFi::Browser
         const std::size_t tail = static_cast<std::size_t>(std::max(1.0f, room / event.scale(70.0f)));
         for (std::size_t i = 1; i < controls().size(); ++i)
         {
-            controls()[i]->setVisible(controls().size() - i <= tail);
+            suppressChild(*controls()[i], controls().size() - i > tail);
         }
 
         // Read off the crumbs as they stand, which is what alignSingleRow places: their titles'
@@ -484,7 +484,7 @@ namespace ClaFi::Browser
         bool first = true;
         for (const ControlPtr& control : controls())
         {
-            if (!control->visible())
+            if (!control->shown())
                 continue;
             if (!first)
                 taken += event.scaledSpacingX();
@@ -541,7 +541,7 @@ namespace ClaFi::Browser
     {
         for (BreadcrumbItem& crumb : controlsAs<BreadcrumbItem>())
         {
-            if (crumb.visible())
+            if (crumb.shown())
                 visit(crumb);
         }
     }

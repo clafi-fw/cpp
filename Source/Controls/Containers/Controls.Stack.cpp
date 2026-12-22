@@ -66,7 +66,7 @@ namespace ClaFi::Controls
 
     bool StackPanelBase::defaultCanDragItem(Control& item)
     {
-        return item.visible() && (m_itemDragMode == ItemDragMode::ReorderSiblings
+        return item.shown() && (m_itemDragMode == ItemDragMode::ReorderSiblings
             || m_itemDragMode == ItemDragMode::ZoneDrop);
     }
 

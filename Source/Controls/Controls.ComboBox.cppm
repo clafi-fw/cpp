@@ -204,7 +204,6 @@ namespace ClaFi::Controls
         [[nodiscard]] EditorAccess editorAccess() const override { return m_editorAccess; }
         [[nodiscard]] float dropdownWidth() const override;
     protected:
-        void childVisibilityChanged(Control&) override;
         // Whether a click on the face opens the list.
         [[nodiscard]] bool openDropdownOnPrimaryClick() const override;
         void showDropdown(Control&) override;
@@ -475,6 +474,8 @@ namespace ClaFi::Controls
         // How large that list may become.
         m_dropdownMaxSize{ READ_PROPERTY(DropdownMaxSize, k_defaultDropdownMaxSize) }
     {
+        if (editorAccess() == EditorAccess::Editable)
+            adjustChildVisibility(*secondaryPart(), true);
     }
 
     void ComboBox::adjustItemText(const TextItem& item, Text& text, EventPhase phase) const

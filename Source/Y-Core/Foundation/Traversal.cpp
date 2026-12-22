@@ -182,7 +182,7 @@ namespace ClaFi
         for (; it != end; ++it)
         {
             Control& child = **it;
-            if (child.visible())
+            if (child.shown())
             {
                 if (clipped && child.isViewportEnd(order, localViewPort))
                     break;

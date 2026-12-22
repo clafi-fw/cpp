@@ -1041,7 +1041,7 @@ namespace ClaFi::Documents
         const DocumentListViewMode next)
     {
         Control* viewport = parent();
-        if (!viewport || !itemPanel().visible() || !form().contentAligned())
+        if (!viewport || !itemPanel().shown() || !form().contentAligned())
         {
             return;
         }
@@ -1098,7 +1098,7 @@ namespace ClaFi::Documents
         const std::wstring name = std::exchange(m_scrollAnchorFileName, {});
         const DocumentTile* anchor = tileByFileName(name);
         Control* viewport = parent();
-        if (anchor && viewport && itemPanel().visible())
+        if (anchor && viewport && itemPanel().shown())
         {
             if (std::optional<FloatPoint> position = viewport->scrollPosition())
             {

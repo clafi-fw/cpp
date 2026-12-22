@@ -45,7 +45,7 @@ namespace ClaFi::Controls::Grids
             // Visibility before the end test, the order traverseChildren uses: a hidden row
             // keeps whatever position it last had, and reading that as the end of the range
             // would hide every row after it.
-            if (!child.visible())
+            if (!child.shown())
                 continue;
             if (child.isViewportEnd(order, window))
                 break;
@@ -57,12 +57,12 @@ namespace ClaFi::Controls::Grids
             // A group's span stands beside the rows it holds rather than above them, so it
             // belongs to the same field: reaching it is a step sideways out of a child row.
             if (RowBase* span = row.spanRow())
-                if (span->visible())
+                if (span->shown())
                     visitor(*span, span->layoutOriginInForm());
             // A collapsed expander keeps its rows, hidden. They paint nothing and no click can
             // reach them, so no key may either.
             if (GridBase* nested = row.subGrid())
-                if (nested->visible())
+                if (nested->shown())
                     nested->traverseRows(windowInForm, visitor);
         }
     }
@@ -712,7 +712,7 @@ namespace ClaFi::Controls::Grids
                 });
             }
             const RowStop stop = row.navigationStop();
-            if (stop.control && stop.control->visible())
+            if (stop.control && stop.control->shown())
             {
                 if (stop.control == sourceStop)
                     result = stops.size();
@@ -860,16 +860,16 @@ namespace ClaFi::Controls::Grids
         {
             // Every child of a grid is a row.
             RowBase& row = static_cast<RowBase&>(*rows[toBegin ? i : rows.size() - 1 - i]);
-            if (!row.visible() || !row.enabled(true))
+            if (!row.shown() || !row.enabled(true))
                 continue;
             RowBase* span = row.spanRow();
             GridBase* nested = row.subGrid();
             // A row comes before the span standing beside the rows it spans, and both come
             // before those rows. Read the other way round when the search runs from the end.
-            const bool spanCounts = Control::isNotNullAndVisible(span) && rowHoldsCellStops(*span);
+            const bool spanCounts = Control::isNotNullAndShown(span) && rowHoldsCellStops(*span);
             // The rows of a collapsed expander are hidden, so the end of the grid is the last
             // one still shown.
-            const bool nestedCounts = Control::isNotNullAndVisible(nested);
+            const bool nestedCounts = Control::isNotNullAndShown(nested);
             if (toBegin)
             {
                 if (rowHoldsCellStops(row))

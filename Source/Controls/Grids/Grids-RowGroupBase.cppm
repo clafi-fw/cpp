@@ -26,7 +26,6 @@ namespace ClaFi::Controls::Grids
         [[nodiscard]] bool setBodyExpanded(bool expanded);
         ControlSpan controls() override { return { m_controls }; }
         bool hasContent(const Column&) const override { return false; }
-        [[nodiscard]] ChildSearchPolicy childSearchPolicy(const Control&) const override;
         void preCalcColumn(const FormContext& formContext, Column& column) override;
         void calculateCellControls(FormBase&) override;
         GridBase* subGrid() override;

@@ -27,7 +27,13 @@ namespace ClaFi::Controls
     export class Expander : public ExpanderBaseClass
     {
     public:
-        using PanelBase::createBody;
+        template<IsControl BodyType, typename... Args>
+        BodyType& createBody(Args&&... args)
+        {
+            BodyType& result = PanelBase::createBody<BodyType>(std::forward<Args>(args)...);
+            suppressChild(result, !m_header.expanded());
+            return result;
+        }
         using PanelBase::createBottomBar;
         using PanelBase::topBar;
         using PanelBase::body;
@@ -45,8 +51,7 @@ namespace ClaFi::Controls
         template<std::derived_from<ExpanderHeader> Header, typename... Args>
         Expander(const CreateParams& params, std::type_identity<Header>, Args&&...);
         [[nodiscard]] const Control* headedBody() const override { return body(); }
-        // The body is read shut or open, and opened to show a match in it.
-        [[nodiscard]] ChildSearchPolicy childSearchPolicy(const Control&) const override;
+        // Open the body for a focus request or a search match.
         void revealChild(Control&) override;
     private:
         void bodyToggled(ToggleExpandedEvent&);
@@ -111,22 +116,18 @@ namespace ClaFi::Controls
             }, std::forward<Args>(args)...);
     }
 
-    ChildSearchPolicy Expander::childSearchPolicy(const Control& child) const
+    void Expander::revealChild(Control& child)
     {
         if (isChildBody(child))
-            return ChildSearchPolicy::RevealOnMatch;
-        return ExpanderBaseClass::childSearchPolicy(child);
-    }
-
-    void Expander::revealChild(Control&)
-    {
-        m_header.setExpanded(true);
+            m_header.setExpanded(true);
     }
 
     // A section shut over the container's current item leaves its header standing for it.
     void Expander::bodyToggled(ToggleExpandedEvent& event)
     {
-        body()->setVisible(event.expanded());
+        if (!body())
+            return;
+        suppressChild(*body(), !event.expanded());
         if (event.expanded())
             return;
         if (body()->containsNested(containerCurrentItem(CheckSelf::No)))

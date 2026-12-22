@@ -105,7 +105,7 @@ namespace ClaFi::Controls::Grids
         for (Control* control = m_menuControl; control && control != this;
             control = control->parent())
         {
-            if (!control->visible())
+            if (!control->shown())
                 shown = control->parent();
         }
         shown->scrollIntoViewOnAlign();

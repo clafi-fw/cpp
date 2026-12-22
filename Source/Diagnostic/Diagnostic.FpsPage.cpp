@@ -219,10 +219,10 @@ namespace ClaFi::Diagnostic
     }
 
     // Hiding the page stops both frame requests and polling for a target.
-    void FpsPage::visibilityChanged()
+    void FpsPage::shownChanged()
     {
-        ScrollBoxWith::visibilityChanged();
-        if (visible())
+        ScrollBoxWith::shownChanged();
+        if (shown())
         {
             m_frameRequestRepeater.setIntervals(k_frameRequestInterval, k_frameRequestInterval);
             m_frameRequestRepeater.start();

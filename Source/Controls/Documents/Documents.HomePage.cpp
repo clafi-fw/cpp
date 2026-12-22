@@ -80,7 +80,7 @@ namespace ClaFi::Documents
     void DocumentsHomePageBase::alignContent(AlignEvent& event, const ScaledPosition position, ScaledSize& size)
     {
         const Control* actions = topPanel().rightBar();
-        const float room = size.x - (Control::isNotNullAndVisible(actions) ? actions->scaledWidth() : 0.0f);
+        const float room = size.x - (Control::isNotNullAndShown(actions) ? actions->scaledWidth() : 0.0f);
         const auto layoutForWidth = [&](const float captionThreshold) {
             const float extraButtonWidth = m_storageTiles ? 0.0f : 150.0f;
             return room < event.scale(captionThreshold + extraButtonWidth)

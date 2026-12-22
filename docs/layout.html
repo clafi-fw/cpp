@@ -844,7 +844,15 @@ different way:</p>
 <tr><td><code>Grid</code></td><td>columns shared by every row</td><td>values line up across rows</td></tr>
 </table>
 
-<p><code>ContainerBase::hasVisibleChild()</code> checks the direct children.
+<p><code>visible()</code> returns the setting you control with <code>show()</code>,
+<code>hide()</code> or <code>setVisible()</code>. <code>shown()</code> includes the parent's
+decision. For example, folding an expander makes its body return false from <code>shown()</code>
+and leaves <code>visible()</code> unchanged. Opening the expander again keeps a body you
+hid out of the layout.</p>
+
+<p>Use <code>shown()</code> when walking the tree from the root. Starting at a descendant,
+use <code>shownInTree()</code> to include its ancestors. Pass an ancestor to stop before it.
+<code>ContainerBase::hasShownChild()</code> checks the direct children.
 For keyboard navigation, <code>step.lineInContent(container)</code> gives the navigation
 line relative to the origin the container uses to lay out its children.</p>
 
@@ -1355,20 +1363,21 @@ in expansion. The <code>ExpanderHeader</code> sends a <code>ToggleExpandedEvent<
 with the new state in <code>event.expanded()</code>.</p>
 
 <p><strong><code>PageControl</code></strong> - a stack showing one of its pages at a time.
-Pages are hidden as they are added and the current one is shown, and a hidden control is not
-measured - so under the default sizing a page that is not shown costs no layout at all.
-<code>PageSizing</code> states what the control reports for its own size:</p>
+Call <code>setCurrentItem(page)</code> to select a page. Selecting a page preserves each
+page's <code>visible()</code> setting. Both sizing modes exclude pages you hide.</p>
 
 <table>
 <tr><th><code>PageSizing</code></th><th>Means</th></tr>
-<tr><td><code>CurrentPage</code></td><td>Measure only the visible page. This is the default.</td></tr>
-<tr><td><code>AllPages</code></td><td>Use the maximum width and maximum height across all pages. The widest and tallest pages can be different. Switching pages keeps the same size.</td></tr>
+<tr><td><code>CurrentPage</code></td><td>Measure only the current page when shown. This is the default.</td></tr>
+<tr><td><code>AllPages</code></td><td>Use the maximum width and maximum height across the pages with <code>visible()</code> set. The widest and tallest pages can be different. Switching pages keeps the same size.</td></tr>
 </table>
 
 <p><strong><code>TabbedBox</code></strong> shows the page bound to the selected tab.
 Choose <code>TabPlacement::Left</code> (the default), <code>Top</code> or <code>Bottom</code>
 when you create the box. A standalone <code>TabStrip</code> defaults to <code>Top</code> and
-also supports <code>Right</code>.</p>
+also supports <code>Right</code>. Call <code>strip.bindPages(pages)</code> to keep a
+standalone strip in sync with a <code>PageControl</code>. Focusing a control on another
+page also selects its tab.</p>
 
 <p>Use <code>tabStrip()</code> to access the strip. Call <code>addTabFor(page, caption)</code>
 to bind a tab to an existing page, or pass <code>TabPageBinding{ page }</code> to

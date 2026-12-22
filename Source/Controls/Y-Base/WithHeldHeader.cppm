@@ -58,7 +58,7 @@ namespace ClaFi::Controls
     {
         for (const ControlPtr& child : std::views::reverse(this->childrenOf(*this)))
         {
-            if (child.get() != m_heldHeader && child->visible())
+            if (child.get() != m_heldHeader && child->shown())
             {
                 return child.get();
             }
@@ -71,7 +71,7 @@ namespace ClaFi::Controls
     {
         for (ControlPtr& child : this->controls())
         {
-            if (child.get() != m_heldHeader && child->visible())
+            if (child.get() != m_heldHeader && child->shown())
             {
                 event.paintChild(*child);
             }
@@ -81,10 +81,10 @@ namespace ClaFi::Controls
     template<IsControl Base, IsHeldHeader Header>
     const Control* WithHeldHeader<Base, Header>::heldBody() const
     {
-        if (!m_headerHost || !m_heldHeader->visible())
+        if (!m_headerHost || !m_heldHeader->shown())
             return nullptr;
         const Control* body = headedBody();
-        return Control::isNotNullAndVisible(body) ? body : nullptr;
+        return Control::isNotNullAndShown(body) ? body : nullptr;
     }
 
     template<IsControl Base, IsHeldHeader Header>
@@ -106,7 +106,7 @@ namespace ClaFi::Controls
         paintHeadedChildren(event);
         if (!event.overlayStage() || event.overlayHost() != m_headerHost)
             return;
-        if (!m_heldHeader->visible())
+        if (!m_heldHeader->shown())
             return;
         const float travel = overlayChildOffset(*m_heldHeader).y;
         if (travel != 0.0f)

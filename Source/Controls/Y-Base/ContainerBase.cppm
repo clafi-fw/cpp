@@ -70,7 +70,7 @@ namespace ClaFi::Controls
         // first selected item instead of the view being asked to search itself.
         template<typename Predicate>
         [[nodiscard]] std::optional<std::size_t> indexOfFirst(Predicate&&) const;
-        [[nodiscard]] bool hasVisibleChild() const;
+        [[nodiscard]] bool hasShownChild() const;
     protected:
         //  - gives an ICE, so reimplementing both controls()
         // using FormControlBase::controls;

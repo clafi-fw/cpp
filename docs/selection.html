@@ -585,15 +585,16 @@
             <p><strong>The result is the same from any handler.</strong> The keys the user holds and the device
             used last have no effect: a container treats the control as the target of a key press with no
             modifier held.</p>
-            <p><strong><code>setFocus()</code> throws <code>std::logic_error</code> for a control that cannot
-            take the focus</strong> - one that is hidden or is inside a hidden control, one whose window is not
-            up, one that is disabled, and one that answers neither <code>NavigationReach::Yes</code> nor
-            <code>MouseFocus::Self</code>. <code>trySetFocus()</code> moves the focus if the control can take it,
-            leaves the focus unchanged if it cannot, and returns whether the move happened. It suits a control
-            obtained some time before the call, which may have been hidden or disabled since.</p>
+            <p><code>setFocus()</code> and <code>trySetFocus()</code> ask enclosing controls to reveal
+            the target. They select its page and open folded sections from the outside in.
+            Hiding the target or any ancestor with <code>hide()</code> blocks the request.</p>
+            <p>The form must be visible and the control must be enabled and accept focus through
+            <code>NavigationReach::Yes</code> or <code>MouseFocus::Self</code>. If the control cannot
+            take focus, <code>setFocus()</code> throws <code>std::logic_error</code> and
+            <code>trySetFocus()</code> returns false.</p>
             <p>Pass <code>ScrollIntoView::Yes</code> to <code>trySetFocus</code> to scroll the control into view
-            immediately after it takes focus. The default is <code>ScrollIntoView::No</code>. A failed
-            attempt leaves the scroll position alone.</p>
+            on success. Scrolling waits for layout when revealing the target changes its position.
+            The default is <code>ScrollIntoView::No</code>.</p>
             <p><strong>The focus is only on a control that is on screen.</strong> A window that is built but not
             yet shown opens at its root's current item - see
             <a href="#window-shown">When a Window Comes Up</a>.</p>
@@ -767,12 +768,12 @@ dialog.<span class="fn">addAnswerButton</span>(<span class="tp">DialogAnswer</sp
 
             <p><code>container.directChildContaining(hit)</code> returns the immediate child containing the hit.
             The result is null for the container itself, an outside control or a null hit.
-            <code>Control::isNotNullAndVisible(child)</code> checks the pointer and the child's own visibility
-            flag. Use <code>visibleInTree</code> to include ancestor visibility.</p>
+            <code>Control::isNotNullAndShown(child)</code> checks the pointer and the child's
+            <code>shown()</code> state.</p>
 
             <p>To find the row under a pointer, call <code>container.findAncestor(hit, matches)</code>.
             The search tests the hit control first and stops before the container. A hit outside
-            the container gives <code>nullptr</code>. Use <code>control.visibleInTree()</code> to
+            the container gives <code>nullptr</code>. Use <code>control.shownInTree()</code> to
             check the control and its parents. Pass an ancestor to exclude it and its parents.
             Focus also requires a visible form.</p>
 

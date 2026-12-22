@@ -161,7 +161,7 @@ namespace Themes_App
             ) }
         {
             pageControl().onCurrentItemChange([this](CurrentItemChangeEvent&) {
-                if (m_requiredElementsPage.visible())
+                if (m_requiredElementsPage.shown())
                 {
                     m_requiredElementsList.setFocus();
                 }
@@ -348,7 +348,7 @@ namespace Themes_App
         {
             const auto bind = [this](Action& action, auto enabled, auto run) {
                 bindAction(*this, action, [this, enabled](GetActionStateEvent& event) {
-                    if (m_requiredElementsPage.visible())
+                    if (m_requiredElementsPage.shown())
                     {
                         event.claim({ .enabled = !m_pendingNewElement && enabled() });
                     }
@@ -391,7 +391,7 @@ namespace Themes_App
 
         void ThemePropertiesPanel::addRequiredElement()
         {
-            if (!m_requiredElementsPage.visible() || m_pendingNewElement)
+            if (!m_requiredElementsPage.shown() || m_pendingNewElement)
             {
                 return;
             }

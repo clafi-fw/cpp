@@ -356,7 +356,7 @@ namespace ClaFi::Controls
     {
         for (const ControlPtr& child : panel.controls())
         {
-            if (!child->visible())
+            if (!child->shown())
                 continue;
             MenuItem::GetMenuItemEvent event;
             child->emitEvent(event);

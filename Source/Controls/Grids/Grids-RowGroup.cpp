@@ -194,7 +194,7 @@ namespace ClaFi::Controls::Grids
     ScaledSize RowGroup::calculateContent(AlignEvent& event)
     {
         // Closed, the group is its span alone, which is what the base makes of a hidden body.
-        if (!span().expanded())
+        if (!body().shown())
             return RowGroupBase::calculateContent(event);
         // The body alone states the group's size. The span is drawn across its rows rather
         // than above them, and alignContent stretches it to their height, so a cell of the
@@ -216,7 +216,7 @@ namespace ClaFi::Controls::Grids
         // The base has just stacked them, so undo the stacking here.
         RowGroupBase::alignContent(event, position, dimensions);
         // A closed group is its span alone, which the stack already is.
-        if (!span().expanded())
+        if (!body().shown())
             return;
         // Read before setControlHeight() below overwrites it.
         const float stackedSpanHeight = span().scaledHeight();

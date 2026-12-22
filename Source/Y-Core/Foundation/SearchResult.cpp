@@ -213,10 +213,7 @@ namespace ClaFi
         });
         for (ControlPtr& child : control.controls())
         {
-            const ChildSearchPolicy search = control.childSearchPolicy(*child);
-            if (search == ChildSearchPolicy::Skip)
-                continue;
-            if (search == ChildSearchPolicy::VisibleOnly && !child->visible())
+            if (!child->visible() || !control.isChildSearchable(*child))
                 continue;
             const SearchResult* own = child->searchResult();
             if (own && own != this)

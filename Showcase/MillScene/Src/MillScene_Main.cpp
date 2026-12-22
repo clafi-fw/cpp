@@ -383,7 +383,7 @@ namespace MillScene_App
             registerChoiceRefresh(box);
         }
         m_refreshCanvasChoices.emplace_back([this, &lowerChoices]() {
-            const bool split = lowerChoices.hasVisibleChild();
+            const bool split = lowerChoices.hasShownChild();
             lowerChoices.setVisible(split);
             m_canvasChoices.setVerticalAlign(split ? VerticalAlign::Fill : VerticalAlign::Top);
         });

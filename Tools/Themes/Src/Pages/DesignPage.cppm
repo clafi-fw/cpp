@@ -58,7 +58,7 @@ namespace Themes_App
             const OnFollowElementLink&);
         void rebuildRules();
     protected:
-        void visibilityChanged() override;
+        void shownChanged() override;
     private:
         struct TreeEntry
         {

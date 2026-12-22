@@ -61,7 +61,7 @@ namespace Themes_App
         // Shows the page the node names, and the sizes note where the node edits sizes.
         void showPreview(const NodePreview&);
         virtual const AppTheme* themeForPreview() { return nullptr; }
-        void visibilityChanged() override;
+        void shownChanged() override;
     private:
         [[nodiscard]] bool previewInApp() const;
         void refreshColorMode(AnimationMode);
@@ -176,7 +176,7 @@ namespace Themes_App
             });
         // The application menu restores the saved theme when it closes.
         m_appMenuConnection = appMenuAction().onClick([this](ActionClickEvent& event) {
-            if (&event.form == &this->form() && this->visible() && previewInApp())
+            if (&event.form == &this->form() && this->shown() && previewInApp())
             {
                 refreshThemePreview();
             }
@@ -227,9 +227,9 @@ namespace Themes_App
     }
 
     template<IsDocumentsPage PageBase>
-    void WithPreview<PageBase>::visibilityChanged()
+    void WithPreview<PageBase>::shownChanged()
     {
-        if (!this->visible())
+        if (!this->shown())
         {
             return;
         }
@@ -252,7 +252,7 @@ namespace Themes_App
     template<IsDocumentsPage PageBase>
     void WithPreview<PageBase>::refreshColorMode(const AnimationMode animation)
     {
-        if (!this->visible())
+        if (!this->shown())
         {
             return;
         }

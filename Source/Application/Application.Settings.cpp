@@ -418,7 +418,7 @@ namespace ClaFi
     static SingleSelectionStackView& addGraphicsRow(StackPanel& panel, const bool available,
         const CurrentItemSync sync = CurrentItemSync::Manual)
     {
-        if (available && panel.hasVisibleChild())
+        if (available && panel.hasShownChild())
         {
             panel.add<Divider>();
         }
@@ -567,7 +567,7 @@ namespace ClaFi
                 anchors->anchorOption(L"frame-limit", m_frameLimitRow);
             }
         }
-        if (m_detectionRow.visible())
+        if (m_detectionRow.shown())
         {
             m_detectButton = &m_detectionRow.add<Button>(L"Detect optimal settings");
             m_detectButton->onAdjustTooltip([this](AdjustTooltipEvent& event) {
@@ -607,7 +607,7 @@ namespace ClaFi
         bool pastFocus = false;
         for (SingleSelectionStackView* row : rows)
         {
-            if (pastFocus && row->visible() && row->enabled(true))
+            if (pastFocus && row->shown() && row->enabled(true))
             {
                 target = row == &m_detectionRow ? m_detectButton : row->currentItem();
                 if (!target && row->hasControls())

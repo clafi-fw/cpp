@@ -123,20 +123,20 @@ namespace Themes_App
         addMissingElements(m_editTheme);
         m_designTab.page.rebuildRules();
         recordThemeEdit(EditPhase::Settled, changeStepName(L"Required elements"));
-        if (visible())
+        if (shown())
         {
             refreshTabIconAndPreview();
             refreshActiveCodeView();
         }
     }
 
-    void ThemePage::visibilityChanged()
+    void ThemePage::shownChanged()
     {
-        Base::visibilityChanged();
+        Base::shownChanged();
         // The answer is the application's, so another theme tab may have moved it while this page
         // was off screen, and the document this page holds would state the choice it was left
         // with. The buttons need nothing: the actions refreshed them where they stand.
-        if (visible())
+        if (shown())
             refreshActiveCodeView();
     }
 
@@ -450,7 +450,7 @@ namespace Themes_App
     void ThemePage::designSelectionChanged()
     {
         showPreview(m_designTab.page.previewForCurrentEntry());
-        if (m_selectingPageByAnchor || !visible())
+        if (m_selectingPageByAnchor || !shown())
         {
             return;
         }

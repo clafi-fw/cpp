@@ -157,7 +157,7 @@ namespace ClaFi::Controls
         if (countLabel != m_matchCountLabel.text())
         {
             m_matchCountLabel.setDisplayText(std::move(countLabel), InvalidationScope::Layout);
-            m_matchCountLabel.setVisible(!m_matchCountLabel.text().empty());
+            suppressChild(m_matchCountLabel, m_matchCountLabel.text().empty());
         }
         if (!m_findActionConnections.empty())
         {
@@ -208,8 +208,8 @@ namespace ClaFi::Controls
 
     void SearchBox::connectSearchControls()
     {
-        m_tools.hide();
-        m_matchCountLabel.hide();
+        suppressChild(m_tools, true);
+        suppressChild(m_matchCountLabel, true);
         m_queryField.onTextEdit(this, &SearchBox::textEdited);
         m_previousMatchButton.onClick([this](ClickEvent& event) {
             requestMatchStep(SearchRequest::PreviousMatch, event.modifiers);
@@ -229,7 +229,7 @@ namespace ClaFi::Controls
 
     void SearchBox::textEdited()
     {
-        m_tools.setVisible(!searchText().empty());
+        suppressChild(m_tools, searchText().empty());
         emitSearchRequest(SearchRequest::RunQuery);
     }
 

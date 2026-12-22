@@ -62,7 +62,7 @@ namespace ClaFi
 
             for (ControlPtr& item : controls)
             {
-                if (!item->visible())
+                if (!item->shown())
                     continue;
 
                 float sizeWithSpacing = mainSize(item);
@@ -137,7 +137,7 @@ namespace ClaFi
 
         for (const ControlPtr& item : controls)
         {
-            if (!item->visible())
+            if (!item->shown())
                 continue;
             const ScaledSize itemMin = item->composedMinSize();
             const float itemMain = mainIsX ? itemMin.x : itemMin.y;
@@ -690,7 +690,7 @@ namespace ClaFi
         {
             do p->nestedControlDeleted(this);
             while ((p = p->m_parent));
-            if (visible())
+            if (shown())
                 invalidateFormAlign();
         }
 
@@ -859,7 +859,7 @@ namespace ClaFi
     void Control::invalidateState(AnimationMode animationMode)
     {
         VisualState state = visualState();
-        const bool painted = isPainted() && visible();
+        const bool painted = isPainted() && shown();
         const bool animates = painted && animationMode == AnimationMode::On;
         for (std::size_t el = 0ull; el != static_cast<std::size_t>(VisualStateIndex::Count); el++)
         {
@@ -984,16 +984,16 @@ namespace ClaFi
     // a child its navigationEntry can name.
     bool Control::holdsNavigationStop() const
     {
-        if (!visible() || !enabled(true))
+        if (!shown() || !enabled(true))
             return false;
         return isNavigationStop() || firstNavigableChild();
     }
 
-    bool Control::visibleInTree(const Control* until) const
+    bool Control::shownInTree(const Control* until) const
     {
         for (const Control* level = this; level && level != until; level = level->parent())
         {
-            if (!level->visible())
+            if (!level->shown())
                 return false;
         }
         return true;
@@ -1007,11 +1007,17 @@ namespace ClaFi
 
     bool Control::trySetFocus(const ScrollIntoView scroll)
     {
-        if (!canTakeFocus() || !visibleInTree() || !form().visible())
+        bool revealed = false;
+        if (!canTakeFocus() || !form().visible() || !revealPath(nullptr, revealed))
             return false;
         setFocusUnchecked();
         if (scroll == ScrollIntoView::Yes)
-            scrollIntoView();
+        {
+            if (revealed || !form().contentAligned())
+                scrollIntoViewOnAlign();
+            else
+                scrollIntoView();
+        }
         return true;
     }
 
@@ -1065,12 +1071,27 @@ namespace ClaFi
     {
         if (visible() == value)
             return;
+        const bool wasShown = shown();
         setFlag(m_flags, cfHidden, !value);
-        doVisibilityChanged();
-        // A popup standing on this control, or on anything inside it, goes down with it.
-        if (!value)
-            form().controlHidden(*this);
-        invalidateFormAlign();
+        if (m_parent)
+            m_parent->childVisibilityChanged(*this);
+        if (shown() != wasShown)
+            doShownChanged();
+        else
+            invalidateFormAlign();
+    }
+
+    void Control::suppressChild(Control& child, const bool suppress)
+    {
+        adjustChildVisibility(child, suppress ? std::optional{ false } : std::nullopt);
+    }
+
+    void Control::adjustChildVisibility(Control& child, const std::optional<bool> shown)
+    {
+        const bool wasShown = child.shown();
+        child.m_visibilityOverride = shown;
+        if (child.shown() != wasShown)
+            child.doShownChanged();
     }
 
     void Control::scrollIntoView()
@@ -1098,19 +1119,32 @@ namespace ClaFi
         form().scrollIntoViewOnAlign(*this);
     }
 
-    // From the host down, so that an outer body is opened ahead of one inside it.
     bool Control::reveal(const Control& host)
     {
-        Control* parent = m_parent;
-        if (this == &host || !parent)
+        bool revealed = false;
+        revealPath(&host, revealed);
+        return revealed;
+    }
+
+    // Check the caller's visibility on the way up. Open the outermost container first.
+    bool Control::revealPath(const Control* until, bool& revealed)
+    {
+        if (this == until)
+            return true;
+        if (!visible() && !shown())
             return false;
-        bool revealed = parent->reveal(host);
-        if (!visible() && parent->childSearchPolicy(*this) == ChildSearchPolicy::RevealOnMatch)
+        if (!m_parent)
+            return shown();
+        if (!m_parent->revealPath(until, revealed))
+            return false;
+        if (!shown())
         {
-            parent->revealChild(*this);
+            m_parent->revealChild(*this);
+            if (!shown())
+                return false;
             revealed = true;
         }
-        return revealed;
+        return true;
     }
 
     bool Control::enabled(const bool deep) const
@@ -1453,7 +1487,7 @@ namespace ClaFi
         {
             for (++it; it != siblings.end(); ++it)
             {
-                if (*it && (*it)->visible())
+                if (*it && (*it)->shown())
                 {
                     return it->get();
                 }
@@ -2256,7 +2290,7 @@ namespace ClaFi
     {
         ControlSpan span = controls();
         for (ControlPtr& item : span)
-            if (item->visible())
+            if (item->shown())
                 item->calculate(form);
     }
 
@@ -2480,7 +2514,7 @@ namespace ClaFi
         for (ControlSpan::iterator it = begin; it != end; ++it)
         {
             const Control& control = **it;
-            if (!control.visible())
+            if (!control.shown())
                 continue;
             // Counted off the items rather than off their number: a filling item measures nothing
             // and the gap before it is real, so a count times the spacing would be a gap short.
@@ -2519,7 +2553,7 @@ namespace ClaFi
         for (ControlSpan::iterator it2 = rowBegin; it2 != rowEnd; ++it2)
         {
             Control& control = **it2;
-            if (!control.visible())
+            if (!control.shown())
                 continue;
             const float width = control.scaledWidth() + (control.fillsLane() ? share : 0.0f);
             const FloatRect itemRect = FloatRect::FromDimensions(position, { width, rowSize.y });
@@ -2548,7 +2582,7 @@ namespace ClaFi
         for (ControlSpan::iterator it2 = colBegin; it2 != colEnd; ++it2)
         {
             Control& control = **it2;
-            if (!control.visible())
+            if (!control.shown())
                 continue;
             const float height = control.scaledHeight() + (control.fillsLane() ? share : 0.0f);
             const FloatRect itemRect = FloatRect::FromDimensions(position, { colSize.x, height });
@@ -2743,15 +2777,17 @@ namespace ClaFi
         m_flags = static_cast<ControlFlags>((m_flags & ~cfVerticalAlignMask) | static_cast<FlagByte>(value));
     }
 
-    void Control::doVisibilityChanged()
+    void Control::doShownChanged()
     {
-        if (Control::m_parent)
+        if (m_parent)
         {
-            // Ahead of the virtual, so no override can leave the flag behind by not chaining.
-            Control::m_parent->noteChildVisibility(*this);
-            Control::m_parent->childVisibilityChanged(*this);
+            m_parent->noteChildVisibility(*this);
+            m_parent->childShownChanged(*this);
         }
-        visibilityChanged();
+        shownChanged();
+        if (!shown())
+            form().controlHidden(*this);
+        invalidateFormAlign();
     }
 
     // **What the search over the children stands on** - see firstChildInViewport, which reads this
@@ -2760,14 +2796,14 @@ namespace ClaFi
     // gesture rather than a frame.
     void Control::noteChildVisibility(const Control& child)
     {
-        if (!child.visible())
+        if (!child.shown())
         {
             m_flags |= cfChildHidden;
             return;
         }
         for (const ControlPtr& item : controls())
         {
-            if (!item->visible())
+            if (!item->shown())
                 return;
         }
         m_flags &= ~cfChildHidden;

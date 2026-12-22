@@ -285,8 +285,8 @@ namespace ClaFi::Controls
 
     void SliderBase::setScrollButtons(ScrollButtons value)
     {
-        m_beginButton.setVisible(value == ScrollButtons::Yes);
-        m_endButton.setVisible(value == ScrollButtons::Yes);
+        suppressChild(m_beginButton, value != ScrollButtons::Yes);
+        suppressChild(m_endButton, value != ScrollButtons::Yes);
     }
 
     // The position itself, now. A glide is a bid for where the position is going to be, so

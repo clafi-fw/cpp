@@ -90,8 +90,9 @@ namespace ClaFi::Controls
         void childPainted(PaintEvent& event) override;
 
         void scrollChildIntoView(Control&, FloatRect) override;
-        // The bars and the corner are the box's own, not what it shows.
-        [[nodiscard]] ChildSearchPolicy childSearchPolicy(const Control&) const override;
+        void childShownChanged(Control&) override;
+        // Search the content and the top bar. The scroll bars and corner are outside the search.
+        [[nodiscard]] bool isChildSearchable(const Control&) const override;
         // user input
         void nestedMouseWheel(MouseWheelEvent&) override;
         void nestedMouseHWheel(MouseWheelEvent&) override;
@@ -107,8 +108,6 @@ namespace ClaFi::Controls
         [[nodiscard]] bool barsPaintedByBody() const;
         // Whether the box allows the body to scroll along this axis.
         [[nodiscard]] bool allowsScrolling(ScrollAxis axis) const;
-        // One place the three visibilities are settled together: the corner is the square the
-        // two bars leave between them, so it belongs to whether **both** are up.
         void showBars(bool verticalVisible, bool horizontalVisible) const;
         // Whether Auto wants the vertical bar beside content this tall. See Controls#auto
         [[nodiscard]] bool autoVerticalBarNeeded(const AlignEvent&, float contentHeight) const;
@@ -259,8 +258,8 @@ namespace ClaFi::Controls
             // answers only until there is one - see settleAutoVerticalBar.
             bool verticalNeeded = autoVerticalBarNeeded(event, result.y);
             bool horizontalNeeded = autoHorizontalBarNeeded(event, result.x);
-            if (verticalNeeded != m_verticalScrollBar.visible()
-                || horizontalNeeded != m_bottomBar.visible())
+            if (verticalNeeded != m_verticalScrollBar.shown()
+                || horizontalNeeded != m_bottomBar.shown())
             {
                 result = remeasureWithBars(event, verticalNeeded, horizontalNeeded);
                 // **A bar takes its strip from the other axis**, so what fitted beside no bar is
@@ -268,8 +267,8 @@ namespace ClaFi::Controls
                 // See Controls#auto
                 verticalNeeded = verticalNeeded || autoVerticalBarNeeded(event, result.y);
                 horizontalNeeded = horizontalNeeded || autoHorizontalBarNeeded(event, result.x);
-                if (verticalNeeded != m_verticalScrollBar.visible()
-                    || horizontalNeeded != m_bottomBar.visible())
+                if (verticalNeeded != m_verticalScrollBar.shown()
+                    || horizontalNeeded != m_bottomBar.shown())
                     result = remeasureWithBars(event, verticalNeeded, horizontalNeeded);
             }
         }
@@ -477,7 +476,7 @@ namespace ClaFi::Controls
         if (isVerticalBar)
         {
             event.setCornerRadius(Corner::TopRight, m_bodyCornerRadii.topRight);
-            if (!m_bottomBar.visible())
+            if (!m_bottomBar.shown())
                 event.setCornerRadius(Corner::BottomRight, m_bodyCornerRadii.bottomRight);
         }
         else
@@ -547,12 +546,12 @@ namespace ClaFi::Controls
             corners.topRight = 0.0f;
         }
         // A corner of the view a bar stands beside is not one of the frame's.
-        if (m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.shown())
         {
             corners.topRight = 0.0f;
             corners.bottomRight = 0.0f;
         }
-        if (m_bottomBar.visible())
+        if (m_bottomBar.shown())
         {
             corners.bottomRight = 0.0f;
             corners.bottomLeft = 0.0f;
@@ -569,7 +568,7 @@ namespace ClaFi::Controls
                 baseColor.withOpacity(intensity));
         };
 
-        if (m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.shown())
         {
             const float y = m_verticalScrollBar.position();
             const float maxY = m_verticalScrollBar.maxPosition();
@@ -584,7 +583,7 @@ namespace ClaFi::Controls
             drawFade(RectSide::Bottom, endY - y, fadeY);
         }
 
-        if (m_horizontalScrollBar.visible())
+        if (m_bottomBar.shown() && m_horizontalScrollBar.shown())
         {
             float x = m_horizontalScrollBar.position();
             float maxX = m_horizontalScrollBar.maxPosition();
@@ -625,7 +624,7 @@ namespace ClaFi::Controls
         // it: this scroll answers a control asking to be seen, not a drag or a wheel.
         m_scrolledInDragOrByWheel = false;
 
-        const bool glide = isPainted() && visible();
+        const bool glide = isPainted() && shown();
         auto sendTo = [glide](ScrollBar& bar, float newPosition) {
             if (glide)
                 bar.animatePosition(newPosition);
@@ -661,7 +660,7 @@ namespace ClaFi::Controls
                 &item);
         }
 
-        if (m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.shown())
         {
             if (itemRect.top < viewport.top && bottomOverlap < 0.0f)
             {
@@ -674,7 +673,7 @@ namespace ClaFi::Controls
                     m_verticalScrollBar.positionTarget() + std::min(-topOverlap, bottomOverlap));
             }
         }
-        if (m_horizontalScrollBar.visible())
+        if (m_bottomBar.shown() && m_horizontalScrollBar.shown())
         {
             if (itemRect.left < viewport.left && rightOverlap < 0.0f)
             {
@@ -691,24 +690,30 @@ namespace ClaFi::Controls
         scrollIntoView();
     }
 
-    ChildSearchPolicy ScrollBox::childSearchPolicy(const Control& child) const
+    void ScrollBox::childShownChanged(Control& child)
     {
-        if (&child == &m_verticalScrollBar || &child == &m_bottomBar)
-            return ChildSearchPolicy::Skip;
-        return PanelBase::childSearchPolicy(child);
+        PanelBase::childShownChanged(child);
+        // The corner already follows its parent, the bottom bar.
+        if (&child == &m_verticalScrollBar)
+            suppressChild(m_corner, !child.shown());
+    }
+
+    bool ScrollBox::isChildSearchable(const Control& child) const
+    {
+        return &child != &m_verticalScrollBar && &child != &m_bottomBar;
     }
 
     void ScrollBox::nestedMouseWheel(MouseWheelEvent& event)
     {
-        if (m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.shown())
             return wheelScrolled(event, m_verticalScrollBar, -event.delta);
-        if (m_horizontalScrollBar.visible())
+        if (m_bottomBar.shown() && m_horizontalScrollBar.shown())
             return wheelScrolled(event, m_horizontalScrollBar, -event.delta);
     }
 
     void ScrollBox::nestedMouseHWheel(MouseWheelEvent& event)
     {
-        if (m_horizontalScrollBar.visible())
+        if (m_bottomBar.shown() && m_horizontalScrollBar.shown())
             return wheelScrolled(event, m_horizontalScrollBar, event.delta);
     }
 
@@ -733,14 +738,14 @@ namespace ClaFi::Controls
         bounds.inflate(enlargement.componentMax({}));
 
         const ScopedPushPop<bool> dragging{ m_inDrag, true };
-        if (m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.shown())
         {
             startOrStopAutoScrolling(m_verticalScrollBar.endButton(),
                 event.currentPos().y, bounds.bottom);
             startOrStopAutoScrolling(m_verticalScrollBar.beginButton(),
                 event.currentPos().y, bounds.top);
         }
-        if (m_horizontalScrollBar.visible())
+        if (m_bottomBar.shown() && m_horizontalScrollBar.shown())
         {
             startOrStopAutoScrolling(m_horizontalScrollBar.endButton(),
                 event.currentPos().x, bounds.right);
@@ -762,12 +767,12 @@ namespace ClaFi::Controls
             event.handled.preventClick = true;
         }
 
-        if (m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.shown())
         {
             m_verticalScrollBar.endButton().stopAutoScroll();
             m_verticalScrollBar.beginButton().stopAutoScroll();
         }
-        if (m_horizontalScrollBar.visible())
+        if (m_bottomBar.shown() && m_horizontalScrollBar.shown())
         {
             m_horizontalScrollBar.endButton().stopAutoScroll();
             m_horizontalScrollBar.beginButton().stopAutoScroll();
@@ -788,14 +793,13 @@ namespace ClaFi::Controls
     bool ScrollBox::barsPaintedByBody() const
     {
         const Control* content = body();
-        return Control::isNotNullAndVisible(content);
+        return Control::isNotNullAndShown(content);
     }
 
     void ScrollBox::showBars(bool verticalVisible, bool horizontalVisible) const
     {
-        m_verticalScrollBar.setVisible(verticalVisible);
-        m_bottomBar.setVisible(horizontalVisible);
-        m_corner.setVisible(verticalVisible && horizontalVisible);
+        suppressChild(m_verticalScrollBar, !verticalVisible);
+        suppressChild(m_bottomBar, !horizontalVisible);
         invalidate();
     }
 
@@ -806,7 +810,7 @@ namespace ClaFi::Controls
             return *m_bodyOverranSlot;
         if (event.scaledMaxHeight() != k_maxFloat)
             return contentHeight > event.maxContentHeight();
-        return m_verticalScrollBar.visible();
+        return m_verticalScrollBar.shown();
     }
 
     bool ScrollBox::autoHorizontalBarNeeded(const AlignEvent& event,
@@ -814,7 +818,7 @@ namespace ClaFi::Controls
     {
         if (event.scaledMaxWidth() != k_maxFloat)
             return contentWidth > event.maxContentWidth();
-        return m_bottomBar.visible();
+        return m_bottomBar.shown();
     }
 
     ScaledSize ScrollBox::remeasureWithBars(AlignEvent& event, const bool verticalVisible,
@@ -842,12 +846,12 @@ namespace ClaFi::Controls
             return;
         const Control* content = body();
         const bool overran = content
-            && content->visible()
+            && content->shown()
             && content->scaledHeight() > bodyRect().height() + k_overrunTolerance;
         m_bodyOverranSlot = overran;
         // The pass this asks for stands the bar the answer names, and the body it lays out gives
         // the same answer: a body laid out narrower is never shorter, nor a wider one taller.
-        if (overran != m_verticalScrollBar.visible())
+        if (m_verticalScrollBar.visible() && overran != m_verticalScrollBar.shown())
             event.invalidatePass();
     }
 

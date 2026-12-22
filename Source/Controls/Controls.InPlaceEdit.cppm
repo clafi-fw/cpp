@@ -470,7 +470,7 @@ namespace ClaFi::Controls
         if (!form.contentAligned())
         {
             m_editAfterLayout.post(form, [this, text = std::wstring{ typed }] {
-                if (!this->visibleInTree() || !openEditor(text))
+                if (!this->shownInTree() || !openEditor(text))
                     this->template emitEvent<EditFinishedEvent>(EditResult::Canceled);
             });
             return true;
@@ -719,7 +719,7 @@ namespace ClaFi::Controls
         if (m_editAfterLayout.pending())
             return;
         m_editAfterLayout.post(this->form(), [this] {
-            if (this->visibleInTree())
+            if (this->trySetFocus())
                 openEditor();
         });
     }

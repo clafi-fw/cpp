@@ -17,7 +17,7 @@ namespace ClaFi::Controls
     void ExpanderButton::setExpanded(Control& host, const bool expanded)
     {
         const float target = expanded ? 1.0f : 0.0f;
-        if (!host.isPainted() || !host.visibleInTree())
+        if (!host.isPainted() || !host.shownInTree())
         {
             host.stopAnimation(AnimationSlots::Expander);
             m_factor = target;
@@ -54,7 +54,7 @@ namespace ClaFi::Controls
             swapLeftAndRightBars();
         setTextPlacement(textPlacementFor(layout));
         if (m_viewMode == ExpanderViewMode::Divider)
-            body()->setVisible(!indent);
+            suppressChild(*body(), indent.has_value());
         invalidateFormAlign();
     }
 

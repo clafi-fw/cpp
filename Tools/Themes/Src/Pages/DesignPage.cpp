@@ -202,7 +202,7 @@ namespace Themes_App
         const TreeEntry* entry = currentTreeEntry();
         if (!entry)
             return;
-        const TakeFocus takeFocus = visible() ? TakeFocus::Yes : TakeFocus::No;
+        const TakeFocus takeFocus = shown() ? TakeFocus::Yes : TakeFocus::No;
         if (entry != before && takeFocus == TakeFocus::Yes)
             entry->row->setFocus();
         if (entry->elementPage)
@@ -241,9 +241,9 @@ namespace Themes_App
         }
     }
 
-    void DesignPage::visibilityChanged()
+    void DesignPage::shownChanged()
     {
-        if (visible() && m_tree.currentItem())
+        if (shown() && m_tree.currentItem())
             m_tree.currentItem()->scrollIntoViewOnAlign();
     }
 

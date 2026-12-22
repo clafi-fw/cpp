@@ -136,6 +136,7 @@ namespace ClaFi::Controls
     {
         // Apply explicit padding and spacing after createTabStrip sets the defaults.
         m_tabStrip.setOverlayHost(*this);
+        m_tabStrip.bindPages(m_pageControl);
         // Padding inside the tab strip. See Item-Containers#tabplacement
         BIND_PROPERTY_CALL(TabStripPadding, m_tabStrip.setPadding);
         // Spacing between items in the tab strip. See Item-Containers#tabplacement
@@ -216,7 +217,7 @@ namespace ClaFi::Controls
         m_tabScrollBox->setScrollBarSurface(m_pageSurface.hsl);
         for (ControlPtr& control : controls())
         {
-            if (&*control != &m_pageControl && control->visible())
+            if (&*control != &m_pageControl && control->shown())
                 event.paintChild(*control);
         }
     }

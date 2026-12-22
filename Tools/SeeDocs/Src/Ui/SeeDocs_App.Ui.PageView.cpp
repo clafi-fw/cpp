@@ -633,14 +633,13 @@ namespace SeeDocs_App::Ui
         return found == m_targetsByAnchor.end() ? nullptr : found->second.control;
     }
 
-    // A match whose section was shut since stands hidden, and is passed over.
+    // Focusing the match reopens a section folded since the search.
     bool PageView::focusCurrentMatch() const
     {
         Control* holder = m_pageMatches.currentMatchControl();
         return holder && holder->trySetFocus(ScrollIntoView::Yes);
     }
 
-    // A row in a section shut since, or in a group folded, stands hidden and is passed over.
     void PageView::focusContent()
     {
         if (focusCurrentMatch())

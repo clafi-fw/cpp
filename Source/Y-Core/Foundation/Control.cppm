@@ -97,14 +97,6 @@ namespace ClaFi
     export template<typename T>
         concept IsControl = std::derived_from<T, Control>;
 
-    // When a search visits a child control.
-    export enum class ChildSearchPolicy
-    {
-        VisibleOnly,     // Search the child only while visible.
-        RevealOnMatch,   // Search even when hidden. Reveal the child to show a match.
-        Skip             // Skip the child and its descendants.
-    };
-
     // Takes one text a control shows: which of its texts, the text, and the selection in it.
     export using SearchTextVisitor = std::function<void(std::size_t part, std::wstring_view,
         const TextRange* selection)>;
@@ -886,7 +878,7 @@ namespace ClaFi
         [[nodiscard]] bool holdsNavigationStop() const;
         // Moves the focus to this control, which must be able to take it. See Control-Foundation
         void setFocus();
-        // Tries to focus this control. Only a successful move can request scrolling.
+        // Asks parents to reveal this control before focusing it. See Control-Foundation#control-trysetfocus
         bool trySetFocus(ScrollIntoView = ScrollIntoView::No);
         // Makes this control the current item of the container above it. The focus stays put.
         void makeCurrentItem(ScrollIntoView = ScrollIntoView::Yes);
@@ -902,10 +894,13 @@ namespace ClaFi
         // The control a popup opened from this one belongs to. See Control-Foundation#popup-owner
         [[nodiscard]] virtual Control& popupOwner() { return *this; }
         //
+        // The visibility set by the caller. See Control-Foundation#control-visible
         [[nodiscard]] bool visible() const { return !(cfHidden & m_flags); }
-        static bool isNotNullAndVisible(const Control* item) { return item && item->visible(); }
-        // Check the control and its parents up to the given ancestor, excluding that ancestor.
-        [[nodiscard]] bool visibleInTree(const Control* until = nullptr) const;
+        // Includes the parent's visibility adjustment. See Control-Foundation#control-shown
+        [[nodiscard]] bool shown() const { return m_visibilityOverride.value_or(visible()); }
+        static bool isNotNullAndShown(const Control* item) { return item && item->shown(); }
+        // Checks shown() up to but excluding until. See Control-Foundation#control-shownintree
+        [[nodiscard]] bool shownInTree(const Control* until = nullptr) const;
         void setVisible(const bool value);
         void toggleVisible() { setVisible(!visible()); }
         void show() { setVisible(true); }
@@ -1200,7 +1195,12 @@ namespace ClaFi
             return result;
         }
         virtual void nestedControlDeleted(Control*) {};
+        // Leave the caller's visible setting intact while the parent suppresses a child.
+        static void suppressChild(Control& child, bool suppress);
+        // A required part can be forced on. Pass nullopt to follow the caller's setting again.
+        static void adjustChildVisibility(Control& child, std::optional<bool> shown);
         virtual void childVisibilityChanged(Control&) {}
+        virtual void childShownChanged(Control&) {}
         virtual void adjustNestedControlVisualState(const Control&, VisualState&) const {}
         virtual void adjustChildMetrics(AdjustMetricsEvent& event) const { event.control.adjustMetrics(event); }
         virtual void adjustChildViewport(AdjustViewportEvent& event) const { event.control.adjustViewPort(event); }
@@ -1325,7 +1325,7 @@ namespace ClaFi
         virtual FormBase* getForm();
         const FormBase* getForm() const;
         Control* navigationContainer(CheckSelf);
-        virtual void visibilityChanged() {}
+        virtual void shownChanged() {}
         // The control this one answers for while it holds the focus. A focus scope answers with the
         // item inside it; everything else answers with itself, which is the default. It is what
         // Input::focusDelegate() answers, and where isFocused() walks up from.
@@ -1468,10 +1468,9 @@ namespace ClaFi
         virtual void showSearchMatch(std::size_t part, TextRange);
         // Clears the previous match display when the search moves to another text.
         virtual void hideSearchMatch(std::size_t, TextRange) {}
-        // How a search reads that child of the control.
-        [[nodiscard]] virtual ChildSearchPolicy childSearchPolicy(const Control&) const
-            { return ChildSearchPolicy::VisibleOnly; }
-        // Opens a hidden child a search reads, to show a match in it.
+        // Search skips children hidden by the caller. A folded section can still contain matches.
+        [[nodiscard]] virtual bool isChildSearchable(const Control&) const { return true; }
+        // Opens a folded section or selects a page for focus or a search match.
         virtual void revealChild(Control&) {}
         // Keeps the search over the control and what it holds; only a container keeps one.
         virtual void setSearchResult(SearchResult*);
@@ -1616,7 +1615,8 @@ namespace ClaFi
         // ask a layout for; the setters ask on top of them.
         void storeHorizontalAlign(HorizontalAlign);
         void storeVerticalAlign(VerticalAlign);
-        void doVisibilityChanged();
+        void doShownChanged();
+        bool revealPath(const Control* until, bool& revealed);
         // Keeps cfChildHidden as the children stand - see firstChildInViewport.
         void noteChildVisibility(const Control& child);
         void doPressUp(PressUpEvent&);
@@ -1669,6 +1669,7 @@ namespace ClaFi
         StateFactors m_factors{};
         ControlFlags m_flags{};
         ControlFlags2 m_flags2{ cfDefaultFlags2 };
+        std::optional<bool> m_visibilityOverride{};
         float m_textWidthInDesign{}; // the width the last align broke the own text at, zero before
         FloatPoint m_topLeft{};
         ScaledSize m_scaledSize{};

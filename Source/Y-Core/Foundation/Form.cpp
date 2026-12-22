@@ -2805,7 +2805,7 @@ namespace ClaFi
             for (const OverlayEntry& entry : currentControl.overlayControls())
             {
                 Control& item = *Control::overlayControlOf(entry);
-                if (!item.m_parent || !item.visibleInTree(&currentControl))
+                if (!item.m_parent || !item.shownInTree(&currentControl))
                     continue;
                 const FloatPoint step = contentOriginOfControl(item.m_parent) - contentOriginOfControl(&currentControl);
                 FloatRect itemClip = clipRect;
@@ -2818,7 +2818,7 @@ namespace ClaFi
             const TraversalOrder order = currentControl.traversalOrder();
             for (ControlSpan::iterator it = rangeBegin; it != children.end(); ++it)
             {
-                if (Control& item = **it; item.visible())
+                if (Control& item = **it; item.shown())
                 {
                     if (item.isViewportEnd(order, clipRect))
                         break;

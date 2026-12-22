@@ -127,7 +127,7 @@ namespace ClaFi::Controls
 
     bool DropdownControlBase::canOpenDropdown() const
     {
-        return secondaryPart()->visible();
+        return secondaryPart()->shown();
     }
 
     void DropdownControlBase::openDropdown()

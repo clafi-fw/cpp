@@ -23,15 +23,8 @@ namespace ClaFi::Controls::Grids
     bool RowGroupBase::setBodyExpanded(const bool expanded)
     {
         const bool selected = !expanded && body().containsNested(m_descriptor.selectedRow());
-        body().setVisible(expanded);
+        suppressChild(body(), !expanded);
         return selected;
-    }
-
-    ChildSearchPolicy RowGroupBase::childSearchPolicy(const Control& child) const
-    {
-        if (&child == m_controls[k_body].get())
-            return ChildSearchPolicy::RevealOnMatch;
-        return RowBase::childSearchPolicy(child);
     }
 
     void RowGroupBase::preCalcColumn(const FormContext& formContext, Column& column)

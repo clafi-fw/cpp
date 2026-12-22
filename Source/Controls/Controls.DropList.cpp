@@ -102,7 +102,7 @@ namespace ClaFi::Controls
         }
         for (std::size_t i = 0; i != m_rows.size(); ++i)
         {
-            m_rows[i]->setVisible(i < count);
+            suppressChild(*m_rows[i], i >= count);
             // Skip the divider after the last item.
             showDivider(i, i + 1 < count && items[i].dividerBelow);
         }
@@ -230,7 +230,7 @@ namespace ClaFi::Controls
         std::vector<Control*> shown;
         for (DropListRow* row : m_rows)
         {
-            if (row->visible())
+            if (row->shown())
                 shown.push_back(row);
         }
         return shown;
@@ -252,7 +252,7 @@ namespace ClaFi::Controls
             moveControl(*divider, rowIndex + 1);
             m_dividers[itemIndex] = divider;
         }
-        divider->setVisible(shown);
+        suppressChild(*divider, !shown);
     }
 
     // Exclude the divider below the last visible row from the height limit.
@@ -265,7 +265,7 @@ namespace ClaFi::Controls
             if (static_cast<float>(i + 1) >= rowLimit)
                 break;
             const Divider* divider = m_dividers[i];
-            if (Control::isNotNullAndVisible(divider))
+            if (Control::isNotNullAndShown(divider))
                 result += event.unScale(divider->scaledHeight()) + spacing().y;
         }
         return result;

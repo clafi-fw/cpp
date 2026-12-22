@@ -854,6 +854,7 @@ namespace ClaFi::Browser
         };
 
         m_tabs.setOverlayHost(m_title);
+        m_tabs.bindPages(m_pageControl);
 
         m_tabs.onCurrentItemChange(this, &BrowserControl::handleTabSelect);
 
@@ -1208,10 +1209,7 @@ namespace ClaFi::Browser
             {
                 const ScopedPushPop<bool> showingPage{ m_showingPage, true };
                 showPage(*tab);
-                if (BrowserPage* page = tab->browserPage())
-                    page->show();
-                else
-                    m_pageControl.setCurrentItem(nullptr);
+                m_pageControl.setCurrentItem(tab->browserPage(), ScrollIntoView::No);
                 tab->updateIconMode();
                 // The outgoing page still owns its focus when PageControl shows its successor.
                 if (pageBefore && pageBefore != tab->browserPage()

@@ -916,7 +916,7 @@ namespace ClaFi::Documents
         m_rows.clear();
         setCurrentItem(nullptr);
         clearControls();
-        if (parent()->visible())
+        if (parent()->shown())
         {
             TreeItem& home = addItem(Text{ InTextIcon{ 16.0f, Icons::HomeIcon::drawBlock }, Space{ 6.0f }, L"Home" });
             connectRow(home, {});

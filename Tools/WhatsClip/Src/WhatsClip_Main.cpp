@@ -394,12 +394,12 @@ namespace ClaFi::Tools::WhatsClip
                     return;
                 }
                 m_colorEditor.setColorNotation(notation);
-                if (m_colorPreviewTab.visible() && m_colorEditor.hasColorEdits())
+                if (m_colorPreviewTab.shown() && m_colorEditor.hasColorEdits())
                 {
                     return;
                 }
                 updateColorPreview(m_clipboardTabs.formContext().clipboard().offer());
-                if (!m_colorPreviewTab.visible() && m_clipboardTabs.currentPage() == &m_colorEditor)
+                if (!m_colorPreviewTab.shown() && m_clipboardTabs.currentPage() == &m_colorEditor)
                 {
                     selectFirstVisibleTab();
                 }
@@ -459,7 +459,7 @@ namespace ClaFi::Tools::WhatsClip
         // tab is made. A hidden tab stands for a format this clipboard does not carry.
         for (const FormatTab& entry : m_formatTabs)
         {
-            if (!entry.tab->visible())
+            if (!entry.tab->shown())
                 continue;
 
             const std::wstring name = formatDisplayName(entry.format);
@@ -474,9 +474,9 @@ namespace ClaFi::Tools::WhatsClip
         const Control* selectedPage = m_clipboardTabs.currentPage();
         const PreviewTab* preview = previewTabForPage(selectedPage);
         const FormatTab* entry = formatTabForPage(selectedPage);
-        const bool selectedTabVisible = (selectedPage == &m_colorEditor && m_colorPreviewTab.visible())
-            || (preview && preview->tab->visible())
-            || (entry && entry->tab->visible());
+        const bool selectedTabVisible = (selectedPage == &m_colorEditor && m_colorPreviewTab.shown())
+            || (preview && preview->tab->shown())
+            || (entry && entry->tab->shown());
         if (!selectedTabVisible)
             selectFirstVisibleTab();
 
@@ -579,7 +579,7 @@ namespace ClaFi::Tools::WhatsClip
     void MainForm::ClipboardViewer::updatePreviewTabs(const Transfer::Offer* offer,
         const Transfer::FormatList& formats)
     {
-        bool anyShown = m_colorPreviewTab.visible();
+        bool anyShown = m_colorPreviewTab.shown();
         for (PreviewTab& entry : m_previewTabs)
         {
             entry.source = offer
@@ -632,7 +632,7 @@ namespace ClaFi::Tools::WhatsClip
     // Open the first available preview, then the first native format.
     void MainForm::ClipboardViewer::selectFirstVisibleTab()
     {
-        if (m_colorPreviewTab.visible())
+        if (m_colorPreviewTab.shown())
         {
             m_colorPreviewTab.select();
             return;
@@ -640,7 +640,7 @@ namespace ClaFi::Tools::WhatsClip
 
         for (const PreviewTab& entry : m_previewTabs)
         {
-            if (!entry.tab->visible())
+            if (!entry.tab->shown())
                 continue;
 
             entry.tab->select();
@@ -649,7 +649,7 @@ namespace ClaFi::Tools::WhatsClip
 
         for (const FormatTab& entry : m_formatTabs)
         {
-            if (!entry.tab->visible())
+            if (!entry.tab->shown())
                 continue;
 
             entry.tab->select();

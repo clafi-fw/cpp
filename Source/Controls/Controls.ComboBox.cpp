@@ -129,13 +129,6 @@ namespace ClaFi::Controls
         return width;
     }
 
-    void ComboBox::childVisibilityChanged(Control& child)
-    {
-        ComboBoxBaseClass::childVisibilityChanged(child);
-        if (&child == secondaryPart() && !child.visible() && editorAccess() == EditorAccess::Editable)
-            child.show();
-    }
-
     bool ComboBox::openDropdownOnPrimaryClick() const
     {
         return !editingIsPrimaryAction();

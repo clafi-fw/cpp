@@ -793,7 +793,7 @@ namespace ClaFi::Controls
             // Hidden items are passed over here as the measure passes over them, or a lane holds
             // fewer than it was measured to hold. Taken into the open lane rather than left to
             // start the next one, which would begin on something that is never placed.
-            if (!item.visible())
+            if (!item.shown())
             {
                 lane.end = std::next(it);
                 continue;
@@ -892,7 +892,7 @@ namespace ClaFi::Controls
         for (ControlSpan::iterator it = lane.begin; it != lane.end; ++it)
         {
             Control& control = **it;
-            if (!control.visible())
+            if (!control.shown())
                 continue;
             const ScaledSize size = control.scaledSize();
             float handedNext = handed;
@@ -948,7 +948,7 @@ namespace ClaFi::Controls
         std::size_t result = 0ull;
         for (const ControlPtr& item : controls())
         {
-            if (item->visible())
+            if (item->shown())
                 ++result;
         }
         return result;
@@ -971,7 +971,7 @@ namespace ClaFi::Controls
     bool StackPanelBase::hasFillingItem() const
     {
         for (const ControlPtr& item : controls())
-            if (item->visible() && item->fillsLane())
+            if (item->shown() && item->fillsLane())
                 return true;
         return false;
     }
@@ -981,7 +981,7 @@ namespace ClaFi::Controls
         LaneFill result{ 0ull, 0.0f };
         for (const ControlPtr& item : controls())
         {
-            if (!item->visible())
+            if (!item->shown())
                 continue;
             ++result.count;
             result.largest = std::max(result.largest, ((*item).*extent)());
@@ -1031,7 +1031,7 @@ namespace ClaFi::Controls
         for (ControlSpan::iterator it = laneBegin; it != laneEnd; ++it)
         {
             Control& control = **it;
-            if (!control.visible())
+            if (!control.shown())
                 continue;
             const float from = std::round(step * static_cast<float>(index));
             const float to = std::round(step * static_cast<float>(index + 1ull)) - spacingMain;
@@ -1120,7 +1120,7 @@ namespace ClaFi::Controls
         {
             const std::size_t at = forward ? from + i : from - i;
             const Control& item = *children[at];
-            if (!item.visible())
+            if (!item.shown())
                 continue;
             const bool lanePassed = previousShown && (forward
                 ? startsLane(*previousShown, item)
@@ -1177,7 +1177,7 @@ namespace ClaFi::Controls
         for (std::size_t at = 0ull; at != children.size(); ++at)
         {
             const Control& item = *children[at];
-            if (!item.visible())
+            if (!item.shown())
                 continue;
             const AxisSpan cross = crossSpanOf(item);
             if (!previousShown || startsLane(*previousShown, item))

@@ -134,7 +134,7 @@ namespace ClaFi::Controls
         const FloatRect& contentRect() const { return m_contentRect; }
         void adjustTextRect(AdjustTextRectEvent&) const override;
         void adjustChildMetrics(AdjustMetricsEvent&) const override;
-        void childVisibilityChanged(Control&) override;
+        void childShownChanged(Control&) override;
         void swapTopWithLeftAndBottomWithRight();
         void swapTopWithRightAndBottomWithLeft();
         void swapLeftAndRightBars();

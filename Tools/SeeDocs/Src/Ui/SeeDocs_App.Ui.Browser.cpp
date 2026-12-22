@@ -2523,15 +2523,17 @@ namespace SeeDocs_App::Ui
         updateMatchStatus();
     }
 
-    // **What was searched for takes the focus first**: the page's current match. A tab not
-    // selected keeps its tree and its page, hidden, so a control there is passed over, and a page
-    // with nothing to take the focus leaves it in the box.
+    // A tab switch can leave the search box focused. Restore only a target on the current page
+    // or in the browser outside the pages.
     void SurfaceBrowser::restoreFocusAfterSearch()
     {
+        if (!m_searchBox.containsNested(Input::focusHolder()))
+            return;
         SurfacePage* page = surfacePage();
         if (page && page->view().focusCurrentMatch())
             return;
-        if (m_focusBeforeSearch && m_focusBeforeSearch->trySetFocus())
+        if (m_focusBeforeSearch && (!pageControl().containsNested(m_focusBeforeSearch)
+            || (page && page->containsNested(m_focusBeforeSearch))) && m_focusBeforeSearch->trySetFocus())
             return;
         if (page)
             page->view().focusContent();
