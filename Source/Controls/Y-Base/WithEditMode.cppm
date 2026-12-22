@@ -38,7 +38,7 @@ namespace ClaFi::Controls
         // The mode has turned off; accepted is false for Escape alone.
         virtual void editModeLeft(bool /*accepted*/) {}
         // Whether Return is a line break the host types, which the mode then leaves to it.
-        [[nodiscard]] virtual bool takesLineBreaks() const { return false; }
+        [[nodiscard]] virtual bool takesLineBreaks(KeyModifiers) const { return false; }
         // Whether a mouse press turns the mode on - yes where it places a caret, no where it drags.
         [[nodiscard]] virtual bool mousePressEntersEditMode() const { return true; }
         void adjustPaint(AdjustPaintEvent&) override;
@@ -57,7 +57,7 @@ namespace ClaFi::Controls
         void leaveEditMode(bool accepted);
         void animateEditModeIndicator();
     private:
-        // A Return used to enter or submit has its character still to come.
+        // Only a Return used as a line break should insert its queued character.
         bool m_skipReturnChar{ false };
         float m_editModeIndicatorFactor{ 0.0f }; // stays 0 under EditModeSwitching::No
     };
@@ -128,7 +128,7 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithEditMode<HostClass>::nestedKeyDown(KeyDownEvent& event)
     {
-        m_skipReturnChar = false;
+        m_skipReturnChar = event.key == Keys::Return;
         HostClass::nestedKeyDown(event);
         if (event.handled || event.propagationStopped())
             return;
@@ -137,7 +137,6 @@ namespace ClaFi::Controls
             if (Shortcut{ Keys::Return }.matches(event))
             {
                 enterEditMode(EditModeTrigger::ReturnKey);
-                m_skipReturnChar = true;
                 event.handled = true;
             }
             return;
@@ -145,14 +144,16 @@ namespace ClaFi::Controls
         editModeKeyDown(event);
         if (event.handled || event.propagationStopped())
             return;
+        if (event.key == Keys::Return && takesLineBreaks(event.modifiers))
+        {
+            m_skipReturnChar = false;
+            return;
+        }
         if (m_editModeSwitching == EditModeSwitching::No)
             return;
         switch (event.key)
         {
         case Keys::Return:
-            if (takesLineBreaks())
-                break;
-            m_skipReturnChar = true;
             leaveEditMode(true);
             event.handled = true;
             break;

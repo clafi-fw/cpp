@@ -873,6 +873,9 @@ namespace ClaFi
         m_visible = value;
         if (m_visible)
         {
+            // The key opening an owned window belongs to its owner. Its character can
+            // arrive inside the new window's loop before the first key press there.
+            m_skipQueuedChar = m_popupTargetForm != nullptr;
             updateWindowFrame();
         }
         updateVisibility();
@@ -1405,7 +1408,7 @@ namespace ClaFi
         // Cleared first, and unconditionally. The flag stands for one press; a press the system
         // translates to no character at all would otherwise leave it standing for the next one,
         // and that one would lose a character it was owed.
-        m_popupTookKey = false;
+        m_skipQueuedChar = false;
 
         if (m_activePopup)
         {
@@ -1425,7 +1428,7 @@ namespace ClaFi
             // Left standing costs nothing. wnd_char spends it only after declining to forward
             // the character to a popup that is still up, and the next press clears it at the top
             // of this function.
-            m_popupTookKey = true;
+            m_skipQueuedChar = true;
             m_activePopup->wnd_keyDown(key, modifiers, isRepeat, handled, stamp);
             return;
         }
@@ -1636,9 +1639,9 @@ namespace ClaFi
         // the focus took nothing: its walk started from the control that holds it, which is a
         // control of this form, and the character belongs where the press already went. An
         // in-place editor with its suggestion list up is that shape on every key typed.
-        if (m_popupTookKey)
+        if (m_skipQueuedChar)
         {
-            m_popupTookKey = false;
+            m_skipQueuedChar = false;
             if (!m_activePopup)
                 return;
         }

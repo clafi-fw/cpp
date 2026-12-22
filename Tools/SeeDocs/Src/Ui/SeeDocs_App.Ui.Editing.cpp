@@ -6,7 +6,6 @@ import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
 import ClaFi.Controls.Button;
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Spacer;
 import ClaFi.Controls.Stack;

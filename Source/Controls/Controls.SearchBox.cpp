@@ -51,9 +51,10 @@ namespace ClaFi::Controls
     void SearchField::nestedKeyDown(KeyDownEvent& event)
     {
         if (event.key == Keys::Down && m_box.hasListItems())
-        {
             return;
-        }
+        if (m_box.isListOpen() && (event.key == Keys::Up
+            || event.key == Keys::Prior || event.key == Keys::Next))
+            return;
         SingleLinePrompt::nestedKeyDown(event);
     }
 

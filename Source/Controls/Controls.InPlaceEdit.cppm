@@ -91,28 +91,8 @@ namespace ClaFi::Controls
     export [[nodiscard]] bool consumePromptReturn(KeyDownEvent&,
         std::initializer_list<const Control*> fields);
 
-    // A field where Return submits and Shift+Return inserts a line break. See Controls
-    export class PromptBox : public TextBox
-    {
-    public:
-        using TextBox::TextBox;
-        // Where the first glyph is drawn, in the form's coordinates. Read out of the layout the
-        // box was given rather than assembled from paddings, so an inset added anywhere between
-        // the box's edge and its text is already counted.
-        [[nodiscard]] FloatPoint textOriginInForm() const;
-    protected:
-        void nestedKeyDown(KeyDownEvent&) override;
-        void editModeCharPress(CharPressEvent&) override;
-        [[nodiscard]] bool takesLineBreaks() const override { return m_acceptNextLineBreak; }
-    private:
-        // Shift+Return allows the queued line break through. Return submits the form.
-        bool m_acceptNextLineBreak{ false };
-        // Ignore characters queued by the key that opened the editor.
-        bool m_receivedKeyDown{ false };
-    };
-
     // A one-line field. See Controls
-    export class SingleLinePrompt : public PromptBox
+    export class SingleLinePrompt : public TextBox
     {
     public:
         template<typename... Args>
@@ -169,7 +149,7 @@ namespace ClaFi::Controls
     // The root of an in-place edit form: a frame with one text box in it. The box holds a **copy**
     // of the text being edited - the control underneath keeps showing its own until the sink
     // takes the new one, and keeps it unchanged when nothing does.
-    class InPlaceEditRoot : public WithBody<Panel, PromptBox>
+    class InPlaceEditRoot : public WithBody<Panel, TextBox>
     {
     public:
         explicit InPlaceEditRoot(const CreateParams&);
@@ -187,12 +167,13 @@ namespace ClaFi::Controls
         void adjustNestedControlVisualState(const Control&, VisualState&) const override;
         void nestedKeyDown(KeyDownEvent&) override;
     private:
-        using Base = WithBody<Panel, PromptBox>;
+        using Base = WithBody<Panel, TextBox>;
     private:
         // Ends the edit with the text taken, or keeps the window up with the reason over it.
         void acceptText();
         // Lists the items the box's text names, or takes the list down. See Controls#suggestionlist
         void updateSuggestions();
+        void handleSuggestionKey(KeyDownEvent&);
         // Lists every item, whatever is typed - what F4 and Alt+Down ask for.
         void showAllSuggestions();
         // Lists the items the text names, or takes the list down while none is.
@@ -364,7 +345,7 @@ namespace ClaFi::Controls
     template<typename... Args>
     SingleLinePrompt::SingleLinePrompt(const CreateParams& params, Args&&... args)
         :
-        PromptBox{ params, WordWrap::No, std::forward<Args>(args)... }
+        TextBox{ params, WordWrap::No, EnterBehavior::Submit, std::forward<Args>(args)... }
     {
     }
 

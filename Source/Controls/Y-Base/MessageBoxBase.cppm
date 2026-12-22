@@ -3,7 +3,7 @@ export module ClaFi.Controls.Base.MessageBoxBase;
 import ClaFi.Controls.Base.PanelBase;
 
 import ClaFi.Controls.Button;
-import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -26,7 +26,7 @@ namespace ClaFi::Controls
     /// @brief What a dialog's text stands in: a text box inside a scroll box. One line of text or
     /// fifty, the window comes out the same width, and past a height the text scrolls instead of
     /// taking the screen.
-    export using MessageBoxBody = ScrollBoxWith<PromptBox>;
+    export using MessageBoxBody = ScrollBoxWith<TextBox>;
 
     // The shell every dialog of this family is - title, middle, answers. See Controls-Base
     export class MessageBoxBase : public MenuDialog
@@ -39,8 +39,8 @@ namespace ClaFi::Controls
         [[nodiscard]] std::wstring_view diagnosticText() const override { return L"MessageBox"; }
     protected:
         // The message or input text.
-        [[nodiscard]] PromptBox& promptBox() { return m_messageScrollBox.body(); }
-        [[nodiscard]] const PromptBox& promptBox() const { return m_messageScrollBox.body(); }
+        [[nodiscard]] TextBox& promptBox() { return m_messageScrollBox.body(); }
+        [[nodiscard]] const TextBox& promptBox() const { return m_messageScrollBox.body(); }
         // The scroll box that contains the prompt box.
         [[nodiscard]] MessageBoxBody& messageScrollBox() { return m_messageScrollBox; }
         [[nodiscard]] Panel& messagePanel() { return m_messagePanel; }

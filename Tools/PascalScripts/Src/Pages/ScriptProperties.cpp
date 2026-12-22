@@ -88,7 +88,7 @@ namespace PascalScripts_App
             void loadTitleFields();
             [[nodiscard]] std::size_t originalTitleBlockLength() const;
             [[nodiscard]] std::optional<std::wstring> buildEditedTitleBlock() const;
-            void applyTitleBlockToEditor(ScriptEditor&, PromptBox& box);
+            void applyTitleBlockToEditor(ScriptEditor&, SingleLinePrompt& box);
             [[nodiscard]] bool saveEditedTitleBlock(const DocumentPropertiesTarget&,
                 Control& acceptButton, std::size_t length, std::wstring_view editedTitleBlock);
         private:
@@ -100,7 +100,7 @@ namespace PascalScripts_App
             std::vector<TitleField> m_titleFields{};
             std::vector<TitleLine> m_originalTitleLines{};
             std::wstring m_editorTitleBlock{};
-            PromptBox* m_lastEditedField{};
+            SingleLinePrompt* m_lastEditedField{};
             std::size_t m_lastFieldUndoDepth{};
         };
 
@@ -228,7 +228,7 @@ namespace PascalScripts_App
             return saveEditedTitleBlock(target, acceptButton, length, *editedTitleBlock);
         }
 
-        void ScriptPropertiesPanel::applyTitleBlockToEditor(ScriptEditor& editor, PromptBox& box)
+        void ScriptPropertiesPanel::applyTitleBlockToEditor(ScriptEditor& editor, SingleLinePrompt& box)
         {
             std::optional<std::wstring> editedTitleBlock = buildEditedTitleBlock();
             if (!editedTitleBlock || *editedTitleBlock == m_editorTitleBlock)

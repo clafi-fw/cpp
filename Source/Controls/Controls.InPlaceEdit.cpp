@@ -103,42 +103,7 @@ namespace ClaFi::Controls
         return event.handled;
     }
 
-    // PromptBox
-
-    FloatPoint PromptBox::textOriginInForm() const
-    {
-        return textBounds(formContext(), boundsInForm()).topLeft();
-    }
-
-    void PromptBox::nestedKeyDown(KeyDownEvent& event)
-    {
-        m_receivedKeyDown = true;
-        if (event.key == Keys::Return)
-            m_acceptNextLineBreak = event.modifiers.shift;
-        // Leave list navigation to the root before the box moves its caret.
-        const bool arrow = event.key == Keys::Up || event.key == Keys::Down;
-        const bool page = event.key == Keys::Prior || event.key == Keys::Next;
-        const bool dropsList = isDropdownKey(event);
-        if (dropsList || ((arrow || page) && isActivePopupTarget()))
-            return;
-        TextBox::nestedKeyDown(event);
-    }
-
-    void PromptBox::editModeCharPress(CharPressEvent& event)
-    {
-        // The press that opened this box's window has its character queued behind it, and the
-        // window's own loop delivers it here. It is not the box's: a Space that opened an editor
-        // would replace the value with a space.
-        if (!m_receivedKeyDown)
-            return;
-        if (event.character() == Keys::Return)
-        {
-            if (!m_acceptNextLineBreak)
-                return;
-            m_acceptNextLineBreak = false;
-        }
-        TextBox::editModeCharPress(event);
-    }
+    // SingleLinePrompt
 
     bool SingleLinePrompt::isValidSingleLine(const std::wstring_view value)
     {
@@ -176,7 +141,7 @@ namespace ClaFi::Controls
     {
         if (event.character() != Keys::Return && event.character() != L'\n' && event.character() != 0)
         {
-            PromptBox::editModeCharPress(event);
+            TextBox::editModeCharPress(event);
         }
     }
 
@@ -277,6 +242,7 @@ namespace ClaFi::Controls
             // control it covers.
             BodyProps{
                 Elements::Section,
+                EnterBehavior::Submit,
                 Border{ params.styleMetrics(params.indices().menu).border },
                 Padding{ params.styleMetrics(params.indices().menu).padding },
                 Radius{ params.styleMetrics(params.indices().menu).radius }
@@ -289,7 +255,7 @@ namespace ClaFi::Controls
     {
         m_submitUnchanged = target.submitUnchanged;
 
-        PromptBox& box = body();
+        TextBox& box = body();
         box.setHorizontalTextAnchor(target.textAnchor);
         box.setTextFormat(target.textFormat ? *target.textFormat : TextFormat{});
         box.setReadOnly(target.readOnly);
@@ -317,6 +283,7 @@ namespace ClaFi::Controls
                 .clearance = 1.0f,
                 .upFromFirst = UpFromFirst::ClearHighlight
             });
+            box.onEditModeKeyDown(this, &InPlaceEditRoot::handleSuggestionKey);
             m_textEditConnection = box.onTextEdit([this](TextEditEvent&){
                 m_suggestionRefreshRequest.post(form(), [this] { updateSuggestions(); });
             });
@@ -420,25 +387,24 @@ namespace ClaFi::Controls
         state.current = true;
     }
 
+    void InPlaceEditRoot::handleSuggestionKey(KeyDownEvent& event)
+    {
+        if (event.key == Keys::Return && event.modifiers.shift)
+            return;
+        if (isDropdownKey(event))
+        {
+            event.handled = true;
+            showAllSuggestions();
+            return;
+        }
+        if (event.key == Keys::Escape || event.key == Keys::Tab)
+            m_suggestionRefreshRequest.cancel();
+        m_suggestionList->handleKeyDown(event);
+    }
+
     void InPlaceEditRoot::nestedKeyDown(KeyDownEvent& event)
     {
-        const bool lineBreak = event.key == Keys::Return && event.modifiers.shift;
-        if (m_suggestionList && !lineBreak)
-        {
-            if (isDropdownKey(event))
-            {
-                event.handled = true;
-                showAllSuggestions();
-                return;
-            }
-            if (event.key == Keys::Escape || event.key == Keys::Tab)
-                m_suggestionRefreshRequest.cancel();
-            m_suggestionList->handleKeyDown(event);
-            if (event.handled)
-                return;
-        }
-
-        if (event.key == Keys::Return && !lineBreak)
+        if (event.key == Keys::Return && !event.modifiers.shift)
         {
             // With no row current, Return offers the text as typed.
             event.handled = true;

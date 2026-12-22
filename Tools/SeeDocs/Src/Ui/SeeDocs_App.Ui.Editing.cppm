@@ -4,7 +4,6 @@ import SeeDocs_App.Edits;
 import SeeDocs_App.Pages;
 import SeeDocs_App.Surface;
 
-import ClaFi.Controls.InPlaceEdit;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.TextBox;
@@ -67,7 +66,7 @@ namespace SeeDocs_App::Ui
             std::wstring_view text) = 0;
     };
 
-    export class HintBox : public PromptBox
+    export class HintBox : public TextBox
     {
     public:
         template<typename... Args>
@@ -124,7 +123,13 @@ namespace SeeDocs_App::Ui
     template<typename... Args>
     HintBox::HintBox(const CreateParams& params, Args&&... args)
         :
-        PromptBox{ params, EditModeSwitching::Yes, ReadOnly::Yes, std::forward<Args>(args)... }
+        TextBox{
+            params,
+            EditModeSwitching::Yes,
+            EnterBehavior::Submit,
+            ReadOnly::Yes,
+            std::forward<Args>(args)...
+        }
     {
     }
 

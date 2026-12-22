@@ -4,7 +4,7 @@ import ClaFi.Icons.MessageIcons;
 
 import ClaFi.Controls.Base.ButtonBase;
 import ClaFi.Controls.Base.PanelBase;
-import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -116,6 +116,7 @@ namespace ClaFi::Controls
                 MaxSize{ k_maxFloat, k_maxTextHeight }
             },
             BodyProps{
+                EnterBehavior::Submit,
                 MinSize{ k_minTextWidth, 0.0f },
                 MaxSize{ k_maxTextWidth, k_maxFloat },
                 text

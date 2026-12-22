@@ -749,13 +749,8 @@ namespace ClaFi
         bool m_isKeyboardClick{};
         // What the next arrow press reads. See Control-Foundation#navigationstep
         NavigationLine m_navigationLine{};
-        // A press this form handed to a popup. **The character of a press is queued before the
-        // press is answered** - TranslateMessage runs ahead of the dispatch - so if that popup goes
-        // down on the press, its character still arrives here, at the control the focus has just
-        // been handed back to, and marking the press handled cannot stop it. It stands for one
-        // press and no other; see wnd_keyDown, which raises it and clears it, and wnd_char, which
-        // spends it once the popup has had its chance at the character.
-        bool m_popupTookKey{};
+        // A key that opened or closed a popup may still have a character in the queue.
+        bool m_skipQueuedChar{};
         Control* m_contentFocusBeforeTopLayer{ nullptr };
         // The control holding the focus when this form's popup came up - see updateVisibility.
         Control* m_focusBeforePopup{ nullptr };

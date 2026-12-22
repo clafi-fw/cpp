@@ -69,11 +69,11 @@ namespace SeeDocs_App::Ui
         StackPanel& m_column;
         StackPanel& m_nameGroup;
         Label& m_nameCaption;
-        PromptBox& m_projectNameInput;
+        SingleLinePrompt& m_projectNameInput;
         StackPanel& m_locationGroup;
         Label& m_locationCaption;
         Panel& m_locationRow;     // the field, and Browse at its end
-        PromptBox& m_parentFolderInput;
+        SingleLinePrompt& m_parentFolderInput;
         StackPanel& m_folderGroup;   // the folder, and a reason it cannot be made there
         Label& m_folderCaption;
         Label& m_projectFolderPreview;

@@ -76,6 +76,20 @@ namespace ClaFi::Controls
         Tooltip::stopAndHide();
     }
 
+    FloatPoint TextBox::textOriginInForm() const
+    {
+        return textBounds(formContext(), boundsInForm()).topLeft();
+    }
+
+    bool TextBox::takesLineBreaks(const KeyModifiers modifiers) const
+    {
+        if (m_readOnly == ReadOnly::Yes)
+            return false;
+        return modifiers.shift || m_enterBehavior == EnterBehavior::LineBreak
+            || (m_enterBehavior == EnterBehavior::Automatic
+                && editModeSwitching() == EditModeSwitching::No);
+    }
+
     void TextBox::nestedKeyDown(KeyDownEvent& event)
     {
         clearErrorMessage();
@@ -335,6 +349,9 @@ namespace ClaFi::Controls
     void TextBox::editModeKeyDown(KeyDownEvent& event)
     {
         TextBoxBase::editModeKeyDown(event);
+        emitEvent(event);
+        if (event.handled || event.propagationStopped())
+            return;
 
         // The jump history. With nothing to go back or forward to the key is left unhandled, so
         // it carries on to whatever stands above the box.

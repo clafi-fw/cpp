@@ -1084,9 +1084,24 @@ and copy text. <code>Editable</code> lets the user submit changes. By default,
 preserves the caret on <code>PressOrContextMenu</code>. Calling <code>setEditMode</code>
 to enter edit mode supplies <code>Programmatic</code>.</p>
 
-<p>With <code>EditModeSwitching::Yes</code>, entering edit mode starts an edit in the box.
-Enter submits the text unless the box handles the key itself or takes a line break.
-Moving focus away or calling <code>setEditMode(EditMode::No)</code> also submits.
+<p>Set <code>EnterBehavior</code> when creating a <code>TextBox</code>. It controls Enter
+while the user is editing. Enter on a switchable box outside edit mode still starts the edit
+and selects all text.</p>
+
+<ul>
+<li><code>Automatic</code> is the default. Enter submits a switchable box and inserts a
+line break in an always-editable box.</li>
+<li><code>LineBreak</code> inserts a line break even in a switchable box.</li>
+<li><code>Submit</code> submits a switchable box. In an always-editable box, the key goes to
+the containing form for submission, as in <code>PromptDialog</code>.</li>
+</ul>
+
+<p>Shift+Enter inserts a line break in a multiline box. <code>SingleLinePrompt</code>
+keeps the text on one line. An open suggestion list can handle keys through
+<code>onEditModeKeyDown</code> before the box moves its caret.</p>
+
+<p>With <code>EditModeSwitching::Yes</code>, moving focus away or calling
+<code>setEditMode(EditMode::No)</code> submits the edit with either Enter behavior.
 Escape restores the original text and formatting in one undo step.</p>
 
 <p>Connect <code>onAcceptEdit</code> to write the value. The box skips unchanged values.

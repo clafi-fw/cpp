@@ -399,7 +399,7 @@ namespace ClaFi::Documents
                     return !m_requiresReadOnly;
                 }
             });
-            PromptBox& first = location.empty() ? m_location : m_name;
+            SingleLinePrompt& first = location.empty() ? m_location : m_name;
             first.makeCurrentItem();
             first.selectAll();
         }

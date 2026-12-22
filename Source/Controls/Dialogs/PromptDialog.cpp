@@ -70,7 +70,7 @@ namespace ClaFi::Controls
         // this root sees every Return in the dialog before the answer the user is standing on
         // does: claimed unconditionally, Return on Cancel would commit the text.
         //
-        // PromptBox keeps Shift+Return for a line break.
+        // Shift+Return inserts a line break in the field.
         if (consumePromptReturn(event, { &promptBox() }))
         {
             if (!m_acceptButton.enabled())

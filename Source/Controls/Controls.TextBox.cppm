@@ -45,6 +45,14 @@ namespace ClaFi::Controls
         Yes
     };
 
+    // How the box handles Enter while editing. See Controls
+    export enum class EnterBehavior
+    {
+        Automatic, // submit in a switchable box, insert a line break in an always-editable box
+        LineBreak,
+        Submit
+    };
+
     // The outcome of submitting or canceling an edit. See Controls
     export enum class EditResult
     {
@@ -126,6 +134,8 @@ namespace ClaFi::Controls
     public:
         // Whether the text may be changed through the box.
         DECLARE_WRITABLE_PROPERTY(ReadOnly, readOnly, setReadOnly, ReadOnly::No)
+        // Shift+Enter still inserts a line break in a multiline box. See Controls#enterbehavior
+        DECLARE_PROPERTY(EnterBehavior, enterBehavior, EnterBehavior::Automatic)
         // What the box shows, muted, while its text is empty.
         DECLARE_REF_PROPERTY(PlaceholderText, placeholderText, PlaceholderText{})
     public:
@@ -133,6 +143,8 @@ namespace ClaFi::Controls
         DECLARE_EVENT(CaretMoveEvent, OnCaretMove, onCaretMove)
         // Moving a bare caret leaves the range empty. See Controls#textbox-selectionchangeevent
         DECLARE_EVENT(TextBox::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
+        // A suggestion list can handle a key before it moves the caret.
+        DECLARE_EVENT(KeyDownEvent, OnEditModeKeyDown, onEditModeKeyDown)
         // The text has been changed through the box. See Controls
         DECLARE_EVENT(TextEditEvent, OnTextEdit, onTextEdit)
         // Offered on submission. A handler can refuse the value and give a reason. See Controls
@@ -150,6 +162,7 @@ namespace ClaFi::Controls
         // setCaretPosFromMouse Is calling from nestedPressDown, nestedContextPopup
         // and on popping in in-place edit form
         void setCaretPosFromMouse();
+        [[nodiscard]] FloatPoint textOriginInForm() const; // top left of the text layout
         // Puts the caret where a host names it, with nothing selected.
         void setCaretPos(std::size_t pos);
         // Selects from one position to the caret's, where a host names them.
@@ -257,6 +270,7 @@ namespace ClaFi::Controls
         void nestedDrag(DragEvent&) override;
         // Keyboard events
         void editModeKeyDown(KeyDownEvent&) override;
+        [[nodiscard]] bool takesLineBreaks(KeyModifiers) const override;
         void editModeCharPress(CharPressEvent&) override;
         // Return selects all text. An editable box also saves the text for Escape.
         void editModeEntered(EditModeTrigger trigger) override;
@@ -425,6 +439,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         },
         INIT_PROPERTY(readOnly),
+        INIT_PROPERTY(enterBehavior),
         INIT_PROPERTY(placeholderText)
     {
         m_caretTimer.onTick(this, &TextBox::blinkCaret);

@@ -232,7 +232,7 @@ controlHidden hands the focus back.
 
 Not handled, named as a risk and not yet seen: Return or Space on an answer hands the focus back
 inside the key-down, and the character of that press, queued before the dispatch, then reaches
-the control the focus went back to - a space typed into a text box. m_popupTookKey answers the
+the control the focus went back to - a space typed into a text box. m_skipQueuedChar answers the
 same shape for a popup.
 
 2026-11-01, later. The form root was described as a focus scope from the first public tree - so
