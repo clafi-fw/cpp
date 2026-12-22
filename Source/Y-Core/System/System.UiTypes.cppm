@@ -742,13 +742,6 @@ namespace ClaFi
         }
     };
 
-    // Whether the control looks as a slider or as a scroll bar.
-    export enum class SliderViewMode
-    {
-        Slider,
-        ScrollBar
-    };
-
     // The picture a dialog leads with, one name per kind of thing a dialog is about. See UI-Types
     export enum class MessageIcon
     {

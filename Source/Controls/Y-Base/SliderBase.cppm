@@ -140,9 +140,6 @@ namespace ClaFi::Controls
             // Then we still need to have that separate BodySpacer, so let's leave it alone.
         };
     public:
-        template<typename... Args>
-        explicit SliderBase(const CreateParams&, SliderViewMode, Args&&...);
-    public:
         // Which way the slider runs.
         DECLARE_WRITABLE_PROPERTY(ScrollAxis, axis, setAxis, ScrollAxis::Vertical)
     public:
@@ -183,9 +180,16 @@ namespace ClaFi::Controls
         }
     protected:
         using ContainerBase::add;
-        // Fixed for the whole life of the control, and known before its parts are built: which
-        // end of a vertical range sits at the top is what places the scroll buttons, and they are
-        // placed as they are created.
+        // The base needs the vertical direction when it creates the two end buttons.
+        enum class SliderViewMode
+        {
+            Slider,   // Increases upward when vertical. A track click sets the value immediately.
+            ScrollBar // Increases downward when vertical. A track click animates the thumb.
+        };
+    protected:
+        template<typename... Args>
+        explicit SliderBase(const CreateParams&, SliderViewMode, Args&&...);
+        // Determines button placement, thumb shape and movement.
         [[nodiscard]] SliderViewMode viewMode() const { return m_viewMode; }
         // A scroll bar's slot and buttons name a place to send the view to, so the content travels
         // there and is watched on the way. A slider's name a value, and a value takes effect when
@@ -296,7 +300,7 @@ namespace ClaFi::Controls
     // caller instantiates it from this interface. Every other body lives in SliderBase.cpp.
 
     template<typename ...Args>
-    SliderBase::SliderBase(const CreateParams& params, SliderViewMode viewMode, Args&& ... args )
+    SliderBase::SliderBase(const CreateParams& params, SliderViewMode viewMode, Args&&... args)
         :
         SliderBaseClass{ params, TextPlacement::Top, std::forward<Args>(args)... },
         m_viewMode{ viewMode },

@@ -321,6 +321,9 @@ namespace SeeDocs_App::Checks
                 const bool valueType = type.kind == TypeKind::Enum || type.kind == TypeKind::Struct;
                 if (!type.isPublic() || !valueType || type.name.ends_with(k_eventSuffix))
                     continue;
+                // Only derived classes can use a protected type. They already import the base.
+                if (type.access == Access::Protected)
+                    continue;
                 if (!m_surface.files()[type.place.file].relative.starts_with(k_baseFolder))
                     continue;
                 m_report.add(Level::Warning, type.place, type.name
