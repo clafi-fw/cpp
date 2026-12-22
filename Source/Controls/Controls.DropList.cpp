@@ -103,17 +103,21 @@ namespace ClaFi::Controls
     void DropListStack::refreshRows(const std::optional<std::size_t> highlightedIndex)
     {
         const DropListItems& items = m_list.items();
-        const std::size_t count = items.size();
-        for (std::size_t i = m_rows.size(); i < count; ++i)
+        const std::size_t rowCount = std::max(m_rows.size(), items.size());
+        std::size_t childIndex = 0;
+        for (std::size_t i = 0; i != rowCount; ++i)
         {
-            m_rows.push_back(&add<DropListRow>(m_list, i));
-            m_dividers.push_back(nullptr);
-        }
-        for (std::size_t i = 0; i != m_rows.size(); ++i)
-        {
-            suppressChild(*m_rows[i], i >= count);
-            // Skip the divider after the last item.
-            showDivider(i, i + 1 < count && items[i].dividerBelow);
+            if (i == m_rows.size())
+            {
+                m_rows.push_back(&add<DropListRow>(m_list, i));
+                m_dividers.push_back(nullptr);
+            }
+            suppressChild(*m_rows[i], i >= items.size());
+            ++childIndex;
+            showDivider(i, childIndex, i + 1 < items.size() && items[i].dividerBelow);
+            // Hidden dividers still occupy a place in the child list.
+            if (m_dividers[i])
+                ++childIndex;
         }
         highlightItem(highlightedIndex);
         // The text at any index can change when the list is refreshed.
@@ -221,23 +225,18 @@ namespace ClaFi::Controls
         });
     }
 
-    // **Made where one is first shown**, and moved up to stand right under its row: most lists
-    // show none, and a row made later goes in after every divider there is.
-    void DropListStack::showDivider(const std::size_t itemIndex, const bool shown)
+    void DropListStack::showDivider(const std::size_t itemIndex, const std::size_t childIndex,
+        const bool shown)
     {
-        Divider* divider = m_dividers[itemIndex];
-        if (!divider)
+        Divider*& divider = m_dividers[itemIndex];
+        if (!divider && shown)
         {
-            if (!shown)
-                return;
-            const std::size_t rowIndex = indexOfFirst([row = m_rows[itemIndex]](const Control& item) {
-                return &item == row;
-            }).value();
             divider = &add<Divider>(HorizontalAlign::Fill, Padding{ 0.0f, k_dividerPadding });
-            moveControl(*divider, rowIndex + 1);
-            m_dividers[itemIndex] = divider;
+            const ControlSpan children = controls();
+            moveToPosition(children.end() - 1, children.begin() + childIndex);
         }
-        suppressChild(*divider, !shown);
+        if (divider)
+            suppressChild(*divider, !shown);
     }
 
     // Exclude the divider below the last visible row from the height limit.

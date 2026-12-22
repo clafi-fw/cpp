@@ -104,8 +104,7 @@ namespace ClaFi::Controls
         [[nodiscard]] std::optional<std::size_t> rowIndex(const Control*) const;
         [[nodiscard]] Control* nextRow(const Control* from, bool forward);
         void setHighlightedRow(Control*);
-        // Shows or hides the divider under the row at that place, made the first time it is shown.
-        void showDivider(std::size_t itemIndex, bool shown);
+        void showDivider(std::size_t itemIndex, std::size_t childIndex, bool shown);
         // Combined divider height within the row limit, in design units.
         [[nodiscard]] float totalVisibleDividerHeight(const AlignEvent&) const;
     private:
