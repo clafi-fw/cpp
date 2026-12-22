@@ -441,7 +441,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     m_sceneBackground = background;
     if (coversMostOfScene)
     {
-        m_fpsBenchmark.run([this, &event, background]() {
+        m_fpsBenchmark.measureFrame([this, &event, background]() {
             drawScene(sceneAt(m_displayedSceneIndex), event.canvas(), event.controlBounds(),
                 background, m_sceneTime, appContext().renderScalePercent());
             });
@@ -1014,10 +1014,11 @@ void MillSceneForm::updateMetricsReadout()
 // FpsPage::frameRateOf. A window with no frame in it reads zero.
 MillSceneForm::RecentFrameMetrics MillSceneForm::recentFrameMetrics() const
 {
-    const Diagnostic::FpsBenchmark::Recent recent =
-        m_fpsBenchmark.recent(Diagnostic::FpsBenchmark::k_historySpan, Diagnostic::Clock::now());
+    const Diagnostic::FpsBenchmark::FrameSummary recent =
+        m_fpsBenchmark.recentFrameSummary(Diagnostic::FpsBenchmark::k_historySpan,
+            Diagnostic::Clock::now());
     RecentFrameMetrics result;
-    result.averagePaintTimeMs = recent.wholePaintMs;
+    result.averagePaintTimeMs = recent.averagePaintTimeMs;
     result.fps = recent.fps;
     return result;
 }

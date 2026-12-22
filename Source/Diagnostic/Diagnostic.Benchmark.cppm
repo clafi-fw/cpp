@@ -13,25 +13,25 @@ namespace ClaFi::Diagnostic
     export using Clock = std::chrono::steady_clock;
     export using TimePoint = Clock::time_point;
 
-    // BenchmarkValue
+    // SampleStatistics
 
-    // A running aggregate of one measured quantity - last, extremes, mean. See Diagnostic
-    export class BenchmarkValue
+    // Count, last value, minimum, maximum and mean of a series of samples. See Diagnostic
+    export class SampleStatistics
     {
     public:
         void reset();
-        void aggregate(float value);
-        [[nodiscard]] int timesNum() const { return m_timesNum; }
+        void addSample(float value);
+        [[nodiscard]] int sampleCount() const { return m_sampleCount; }
         [[nodiscard]] float lastValue() const { return m_lastValue; }
         [[nodiscard]] float minValue() const { return m_minValue; }
         [[nodiscard]] float maxValue() const { return m_maxValue; }
-        [[nodiscard]] float avgValue() const { return m_avgValue; }
+        [[nodiscard]] float averageValue() const { return m_averageValue; }
     private:
-        int m_timesNum{ 0 };
+        int m_sampleCount{ 0 };
         float m_lastValue{ k_maxFloat };
         float m_minValue{ k_maxFloat };
         float m_maxValue{ -1.0f };
-        float m_avgValue{ 0.0f };
+        float m_averageValue{ 0.0f };
     };
 
     // CpuUsage
@@ -40,19 +40,17 @@ namespace ClaFi::Diagnostic
     export class CpuUsage
     {
     public:
-        /// @brief Takes the baseline the first sample is measured against. Everything sampled
-        /// before is forgotten.
+        // Clears all samples and sets the baseline for the first measurement.
         void start();
-        /// @brief Takes a sample if the interval has passed, and answers whether it did.
-        bool tick(TimePoint now);
-        [[nodiscard]] const BenchmarkValue& cpu() const { return m_cpu; }
-        /// @brief The mean of the last k_recentSamples samples - the last ten seconds of the
-        /// share, against the aggregate's whole run. None until the first sample.
-        [[nodiscard]] std::optional<float> recentAverage() const;
+        // Returns true when at least one second has elapsed and a sample was added.
+        bool sampleIfDue(TimePoint now);
+        [[nodiscard]] const SampleStatistics& usageStatistics() const { return m_usageStatistics; }
+        // Mean of up to ten samples, or nullopt before the first sample.
+        [[nodiscard]] std::optional<float> recentAveragePercent() const;
     private:
         using Samples = RingBuffer<float>;
     private:
-        static constexpr std::size_t k_recentSamples{ 10 };
+        static constexpr std::size_t k_recentSampleCapacity{ 10 };
         // A sample taken over a shorter span than this says little: a platform accounts a
         // process's CPU time in steps of its own, and a span near the width of one of those steps
         // reads as a whole core or as none.
@@ -60,8 +58,8 @@ namespace ClaFi::Diagnostic
     private:
         std::chrono::nanoseconds m_prevCpuTime{ 0 };
         TimePoint m_prevSampleTime{};
-        BenchmarkValue m_cpu{};
-        Samples m_recent{ k_recentSamples };
+        SampleStatistics m_usageStatistics{};
+        Samples m_recentSamples{ k_recentSampleCapacity };
     };
 
     // FrameExtent
@@ -80,11 +78,10 @@ namespace ClaFi::Diagnostic
     {
         explicit FpsBucket(TimePoint start);
 
-        /// @brief What one whole frame in this slice cost to **draw**. Zero while it holds none.
-        [[nodiscard]] float avgDurationInMilliSeconds() const;
-        /// @brief How long one frame in this slice took **end to end** - the drawing and everything
-        /// the frame then waited on.
-        [[nodiscard]] float avgFrameIntervalMs() const;
+        // Average paint time for whole frames, or zero when there are none.
+        [[nodiscard]] float averagePaintTimeMs() const;
+        // Mean time between the starts of successive frames, including partial frames.
+        [[nodiscard]] float averageFrameIntervalMs() const;
 
         TimePoint startedAt{};
         // Of the whole frames alone - see FrameExtent.
@@ -100,18 +97,18 @@ namespace ClaFi::Diagnostic
 
     // FpsBenchmark
 
-    // Times a piece of work, keeping a running aggregate and the last two seconds. See Diagnostic
+    // Measures frame intervals and the time spent painting whole frames. See Diagnostic
     export class FpsBenchmark
     {
     public:
-        /// @brief How far back the slices reach: what a chart of them spans, and what a reading
-        /// "over the history" is taken over.
+        // Default time span for the frame chart and recent measurements.
         static constexpr std::chrono::milliseconds k_historySpan{ 2000 };
-        struct Recent
+        // Counts all measured frames and averages paint time over whole frames only.
+        struct FrameSummary
         {
-            int frames{ 0 };
-            int wholeFrames{ 0 };
-            float wholePaintMs{ 0.0f };
+            int frameCount{ 0 };
+            int wholeFrameCount{ 0 };
+            float averagePaintTimeMs{ 0.0f };
             double fps{ 0.0 };
         };
     public:
@@ -121,40 +118,32 @@ namespace ClaFi::Diagnostic
         /// time taken at one size says nothing about another.
         void setDimensions(ScaledSize value);
         [[nodiscard]] ScaledSize dimensions() const { return m_dimensions; }
-        /// @brief What the measured work cost. **This is not a frame rate** - see frameInterval.
-        [[nodiscard]] const BenchmarkValue& paintTime() const { return m_paintTime; }
-        /// @brief From one frame's start to the next one's, which is the rate anything is
-        /// actually seen at.
-        ///
-        /// @note The difference between this and paintTime is everything a frame waits on that
-        /// the measured work is not: the rest of the form's paint, the copy to the screen, and
-        /// whatever pace the display server keeps. A drawing time far under the interval says the
-        /// drawing is not what the rate is limited by.
-        [[nodiscard]] const BenchmarkValue& frameInterval() const { return m_frameInterval; }
-        [[nodiscard]] const BenchmarkValue& cpuUsage() const { return m_cpuUsage.cpu(); }
-        /// @brief The CPU share over its last ten samples - see CpuUsage::recentAverage.
-        [[nodiscard]] std::optional<float> recentCpuUsage() const { return m_cpuUsage.recentAverage(); }
-        /// @brief Forgets the CPU share measured so far and takes a fresh baseline. Neither
-        /// reset nor restart touches it: the share is the process's, not the work's.
+        // Paint times in milliseconds for whole frames.
+        [[nodiscard]] const SampleStatistics& paintTime() const { return m_paintTime; }
+        // Milliseconds between successive frame starts, including time spent waiting.
+        [[nodiscard]] const SampleStatistics& frameInterval() const { return m_frameInterval; }
+        [[nodiscard]] const SampleStatistics& cpuUsage() const
+            { return m_cpuUsage.usageStatistics(); }
+        // Mean process CPU usage over the last ten samples, as a percentage of one core.
+        [[nodiscard]] std::optional<float> recentCpuUsage() const
+            { return m_cpuUsage.recentAveragePercent(); }
+        // Resets CPU samples independently of frame measurements.
         void resetCpuUsage() { m_cpuUsage.start(); }
         [[nodiscard]] const FpsBuckets& buckets() const { return m_buckets; }
-        /// @brief Drops the aggregates. The slices and the clock stand - see the definition.
+        // Clears the frame statistics and keeps the history and timing baseline.
         void reset();
-        /// @brief Forgets everything measured: the aggregates, the slices and the clock. For a
-        /// change of what is being measured, which a reset is not.
+        // Clears frame statistics, history and timing baseline. CPU samples remain available.
         void restart();
-        /// @brief Ends the run of frames. The readings stand; the next frame is a first one and
-        /// states no interval, so a gap in which no frame was asked for is not read as one that
-        /// took that long.
-        void interrupt();
-        /// @brief Runs the work and measures how long it took, as a whole frame.
-        void run(const std::function<void()>& measuredWork);
-        /// @brief Takes a frame timed by somebody else, as run takes the one it timed itself.
-        /// The extent says whether its duration is a paint time - see FrameExtent.
-        void record(TimePoint startedAt, TimePoint finishedAt, FrameExtent = FrameExtent::Whole);
-        /// @brief Counts all frames in the requested span and averages the paint time of whole frames.
-        /// The rate is zero for a nonpositive span. See Diagnostic
-        [[nodiscard]] Recent recent(std::chrono::milliseconds span, TimePoint now) const;
+        // The next frame sets a new baseline so the pause contributes no frame interval.
+        void breakFrameSequence();
+        // Times the callback as a whole frame.
+        void measureFrame(const std::function<void()>& measuredWork);
+        // Records a frame timed by the caller.
+        void recordFrame(TimePoint startedAt, TimePoint finishedAt,
+            FrameExtent = FrameExtent::Whole);
+        // A nonpositive span gives a frame rate of zero. See Diagnostic
+        [[nodiscard]] FrameSummary recentFrameSummary(std::chrono::milliseconds span,
+            TimePoint now) const;
     private:
         // The slice `startedAt` falls in: the newest one while that is younger than a slice, and
         // a new one after it otherwise.
@@ -167,12 +156,12 @@ namespace ClaFi::Diagnostic
     private:
         FpsBuckets m_buckets{ k_bucketCount };
         ScaledSize m_dimensions{ 0.0f, 0.0f };
-        BenchmarkValue m_paintTime{};
-        BenchmarkValue m_frameInterval{};
+        SampleStatistics m_paintTime{};
+        SampleStatistics m_frameInterval{};
         // When the previous frame started, and whether there has been one. An interval is between
         // two frames, so the first one establishes the clock and states nothing.
-        TimePoint m_prevRunStart{};
-        bool m_hasPrevRun{ false };
+        TimePoint m_previousFrameStart{};
+        bool m_hasPreviousFrame{ false };
         CpuUsage m_cpuUsage{};
     };
 
@@ -180,20 +169,20 @@ namespace ClaFi::Diagnostic
 //-----------------------------------------------------------------------------
 
 
-    // BenchmarkValue
+    // SampleStatistics
 
     // Every default stands at its declaration, so a reset is a fresh value rather than a second
     // statement of the same numbers.
-    void BenchmarkValue::reset()
+    void SampleStatistics::reset()
     {
-        *this = BenchmarkValue{};
+        *this = SampleStatistics{};
     }
 
-    void BenchmarkValue::aggregate(const float value)
+    void SampleStatistics::addSample(const float value)
     {
         m_lastValue = value;
-        ++m_timesNum;
-        m_avgValue += (m_lastValue - m_avgValue) / m_timesNum;
+        ++m_sampleCount;
+        m_averageValue += (m_lastValue - m_averageValue) / m_sampleCount;
         m_minValue = std::min(m_minValue, m_lastValue);
         m_maxValue = std::max(m_maxValue, m_lastValue);
     }
@@ -204,11 +193,11 @@ namespace ClaFi::Diagnostic
     {
         m_prevSampleTime = Clock::now();
         m_prevCpuTime = Platform::processCpuTime();
-        m_cpu.reset();
-        m_recent.clear();
+        m_usageStatistics.reset();
+        m_recentSamples.clear();
     }
 
-    bool CpuUsage::tick(TimePoint now)
+    bool CpuUsage::sampleIfDue(TimePoint now)
     {
         const std::chrono::nanoseconds sinceSample = now - m_prevSampleTime;
         if (sinceSample < k_minSampleInterval)
@@ -221,20 +210,20 @@ namespace ClaFi::Diagnostic
 
         const float share = static_cast<float>(cpuStep.count())
             / static_cast<float>(sinceSample.count());
-        m_cpu.aggregate(share * 100.0f);
-        m_recent.push_back(share * 100.0f);
+        m_usageStatistics.addSample(share * 100.0f);
+        m_recentSamples.push_back(share * 100.0f);
         return true;
     }
 
-    std::optional<float> CpuUsage::recentAverage() const
+    std::optional<float> CpuUsage::recentAveragePercent() const
     {
-        if (m_recent.empty())
+        if (m_recentSamples.empty())
             return std::nullopt;
 
         float total = 0.0f;
-        for (const float sample : m_recent)
+        for (const float sample : m_recentSamples)
             total += sample;
-        return total / static_cast<float>(m_recent.size());
+        return total / static_cast<float>(m_recentSamples.size());
     }
 
     // FpsBucket
@@ -245,7 +234,7 @@ namespace ClaFi::Diagnostic
     {
     }
 
-    float FpsBucket::avgDurationInMilliSeconds() const
+    float FpsBucket::averagePaintTimeMs() const
     {
         if (wholeFrameCount == 0)
             return 0.0f;
@@ -253,7 +242,7 @@ namespace ClaFi::Diagnostic
         return totalPaintTimeMs / wholeFrameCount;
     }
 
-    float FpsBucket::avgFrameIntervalMs() const
+    float FpsBucket::averageFrameIntervalMs() const
     {
         if (frameCount == 0)
             return 0.0f;
@@ -277,11 +266,7 @@ namespace ClaFi::Diagnostic
         reset();
     }
 
-    // The slices stand. They are the last two seconds of the rate, which is what a chart of them
-    // shows, and the rate itself did not change because the aggregates were dropped.
-    //
-    // m_prevRunStart stands too: the clock did not stop, and the next frame's interval is still
-    // measured from the last one that ran.
+    // Keep the frame history and the previous frame start so the chart continues across a reset.
     void FpsBenchmark::reset()
     {
         m_paintTime.reset();
@@ -292,35 +277,35 @@ namespace ClaFi::Diagnostic
     {
         reset();
         m_buckets.clear();
-        m_hasPrevRun = false;
+        m_hasPreviousFrame = false;
     }
 
-    void FpsBenchmark::interrupt()
+    void FpsBenchmark::breakFrameSequence()
     {
-        m_hasPrevRun = false;
+        m_hasPreviousFrame = false;
     }
 
-    void FpsBenchmark::run(const std::function<void()>& measuredWork)
+    void FpsBenchmark::measureFrame(const std::function<void()>& measuredWork)
     {
         const TimePoint startedAt = Clock::now();
         measuredWork();
-        record(startedAt, Clock::now(), FrameExtent::Whole);
+        recordFrame(startedAt, Clock::now(), FrameExtent::Whole);
     }
 
-    void FpsBenchmark::record(TimePoint startedAt, TimePoint finishedAt, FrameExtent extent)
+    void FpsBenchmark::recordFrame(TimePoint startedAt, TimePoint finishedAt, FrameExtent extent)
     {
         using namespace std::chrono;
 
-        m_cpuUsage.tick(finishedAt);
+        m_cpuUsage.sampleIfDue(finishedAt);
 
-        const TimePoint prevRunStart = m_prevRunStart;
-        const bool hadPrevRun = m_hasPrevRun;
-        m_prevRunStart = startedAt;
-        m_hasPrevRun = true;
+        const TimePoint previousFrameStart = m_previousFrameStart;
+        const bool hadPreviousFrame = m_hasPreviousFrame;
+        m_previousFrameStart = startedAt;
+        m_hasPreviousFrame = true;
 
         // **The first frame states nothing.** An interval is between two frames, and taking the
         // drawing time for it would report a rate this has never run at.
-        if (!hadPrevRun)
+        if (!hadPreviousFrame)
             return;
 
         const float durationMs =
@@ -329,13 +314,13 @@ namespace ClaFi::Diagnostic
         // **Measured start to start**, not end to start. A frame is the whole turn of the loop, and
         // an interval taken from where the drawing finished would leave the drawing out of it.
         const float intervalMs =
-            static_cast<float>(duration_cast<microseconds>(startedAt - prevRunStart).count())
+            static_cast<float>(duration_cast<microseconds>(startedAt - previousFrameStart).count())
             / 1000.0f;
 
         const bool whole = extent == FrameExtent::Whole;
         if (whole)
-            m_paintTime.aggregate(durationMs);
-        m_frameInterval.aggregate(intervalMs);
+            m_paintTime.addSample(durationMs);
+        m_frameInterval.addSample(intervalMs);
 
         FpsBucket& bucket = bucketFor(startedAt);
         bucket.totalFrameIntervalMs += intervalMs;
@@ -347,22 +332,23 @@ namespace ClaFi::Diagnostic
         }
     }
 
-    FpsBenchmark::Recent FpsBenchmark::recent(std::chrono::milliseconds span, TimePoint now) const
+    FpsBenchmark::FrameSummary FpsBenchmark::recentFrameSummary(
+        std::chrono::milliseconds span, TimePoint now) const
     {
-        Recent result{};
+        FrameSummary result{};
         const TimePoint since = now - span;
         for (const FpsBucket& bucket : m_buckets)
         {
             if (bucket.startedAt < since)
                 continue;
-            result.frames += bucket.frameCount;
-            result.wholeFrames += bucket.wholeFrameCount;
-            result.wholePaintMs += bucket.totalPaintTimeMs;
+            result.frameCount += bucket.frameCount;
+            result.wholeFrameCount += bucket.wholeFrameCount;
+            result.averagePaintTimeMs += bucket.totalPaintTimeMs;
         }
-        if (result.wholeFrames > 0)
-            result.wholePaintMs /= static_cast<float>(result.wholeFrames);
+        if (result.wholeFrameCount > 0)
+            result.averagePaintTimeMs /= static_cast<float>(result.wholeFrameCount);
         if (span.count() > 0)
-            result.fps = result.frames * 1000.0 / static_cast<double>(span.count());
+            result.fps = result.frameCount * 1000.0 / static_cast<double>(span.count());
         return result;
     }
 

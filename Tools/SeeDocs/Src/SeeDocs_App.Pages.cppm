@@ -241,16 +241,15 @@ namespace SeeDocs_App
         [[nodiscard]] std::size_t rowCount() const;   // at every level
     };
 
-    // A branch of a tree: its words, the type it names where the surface has one, and what
-    // hangs under it.
-    export struct Branch
+    // A type in the hierarchy. Its children are the types directly derived from it.
+    export struct TypeTreeNode
     {
         Runs text;
         const Type* type{ nullptr };
-        std::vector<Branch> children;
+        std::vector<TypeTreeNode> children;
     };
 
-    export using Branches = std::vector<Branch>;
+    export using TypeTreeNodes = std::vector<TypeTreeNode>;
 
     // A declaration on a method's, a function's or a constant's page: its code, hint and note.
     export struct Signature
@@ -281,7 +280,7 @@ namespace SeeDocs_App
         std::wstring tooltip;   // over the heading: what the section holds, counted; empty for none
         std::filesystem::path tooltipFile;   // the note named before the heading in its tooltip
         Excerpt excerpt;
-        Branches branches;
+        TypeTreeNodes typeTreeRoots;
         bool treeOpen{ false };   // whether the tree's nodes start open
         Table table;
         Signatures signatures;

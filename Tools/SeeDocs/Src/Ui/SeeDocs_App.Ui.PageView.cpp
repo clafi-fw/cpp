@@ -85,7 +85,7 @@ namespace SeeDocs_App::Ui
         // Whether a page built again can take the controls of the one shown: the same sections,
         // the same rows in the same groups, and a footnote and a hint's comment where there were.
 
-        [[nodiscard]] bool sameShape(const Branches& left, const Branches& right)
+        [[nodiscard]] bool sameShape(const TypeTreeNodes& left, const TypeTreeNodes& right)
         {
             if (left.size() != right.size())
                 return false;
@@ -154,7 +154,7 @@ namespace SeeDocs_App::Ui
                 && leftTable.header == rightTable.header
                 && leftTable.groups.size() == rightTable.groups.size()
                 && left.signatures.size() == right.signatures.size();
-            if (!counts || !sameShape(left.branches, right.branches))
+            if (!counts || !sameShape(left.typeTreeRoots, right.typeTreeRoots))
                 return false;
             for (std::size_t i = 0; i != leftTable.groups.size(); ++i)
             {
@@ -217,7 +217,7 @@ namespace SeeDocs_App::Ui
         // A page of the same shape moved into the one shown object by object, so a control
         // holding a reference into the page shown reads the new words through it.
 
-        void moveWords(Branches& to, Branches& from)
+        void moveWords(TypeTreeNodes& to, TypeTreeNodes& from)
         {
             for (std::size_t i = 0; i != to.size(); ++i)
             {
@@ -243,7 +243,7 @@ namespace SeeDocs_App::Ui
             to.tooltip = std::move(from.tooltip);
             to.tooltipFile = std::move(from.tooltipFile);
             to.excerpt = std::move(from.excerpt);
-            moveWords(to.branches, from.branches);
+            moveWords(to.typeTreeRoots, from.typeTreeRoots);
             to.treeOpen = from.treeOpen;
             to.table.columns = std::move(from.table.columns);
             for (std::size_t i = 0; i != to.table.groups.size(); ++i)
@@ -524,7 +524,7 @@ namespace SeeDocs_App::Ui
                     addProse(expander, section);
                     break;
                 case SectionKind::Tree:
-                    addTree(expander, section.branches, section.treeOpen);
+                    addTree(expander, section.typeTreeRoots, section.treeOpen);
                     break;
                 case SectionKind::Table:
                     addTable(expander.createBody<StackPanel>(
@@ -862,7 +862,7 @@ namespace SeeDocs_App::Ui
         anchorItem(wordsOf(section.heading), {}, slot.renderedTextBox());
     }
 
-    void PageView::addTree(Expander& expander, const Branches& branches, const bool nodesOpen)
+    void PageView::addTree(Expander& expander, const TypeTreeNodes& branches, const bool nodesOpen)
     {
         TreeView& tree = expander.createBody<TreeView>(
             Padding{ k_treePadding },
@@ -876,9 +876,9 @@ namespace SeeDocs_App::Ui
     }
 
     // A branch is anchored by its type's name, or by its words where it names no type.
-    void PageView::anchorBranches(const Branches& branches, const Branch* parent)
+    void PageView::anchorBranches(const TypeTreeNodes& branches, const TypeTreeNode* parent)
     {
-        for (const Branch& branch : branches)
+        for (const TypeTreeNode& branch : branches)
         {
             std::wstring name = branch.type ? branch.type->name : std::wstring{};
             if (name.empty())
@@ -900,7 +900,7 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    void PageView::rowBuilt(const Branch& branch, Control& row, Controls::TreeNode* node)
+    void PageView::rowBuilt(const TypeTreeNode& branch, Control& row, Controls::TreeNode* node)
     {
         const BranchRows::iterator found = m_branchRows.find(&branch);
         if (found == m_branchRows.end())
@@ -917,7 +917,7 @@ namespace SeeDocs_App::Ui
 
     // Opening a node builds the rows under it at once, so the branch's row stands by the time
     // the node over it has been opened; a branch at the top of its tree stands with the tree.
-    Control* PageView::buildBranchRow(const Branch& branch)
+    Control* PageView::buildBranchRow(const TypeTreeNode& branch)
     {
         const BranchRows::iterator found = m_branchRows.find(&branch);
         if (found == m_branchRows.end())
@@ -933,7 +933,7 @@ namespace SeeDocs_App::Ui
     }
 
     // A row leads with the mark of the type's kind where it names one, and ends with its kind word.
-    Text PageView::treeRowText(const Branch& branch) const
+    Text PageView::treeRowText(const TypeTreeNode& branch) const
     {
         Text text{ *m_styles };
         if (branch.type)
@@ -944,7 +944,7 @@ namespace SeeDocs_App::Ui
         return text;
     }
 
-    HeaderText PageView::treeHeaderText(const Branch& branch) const
+    HeaderText PageView::treeHeaderText(const TypeTreeNode& branch) const
     {
         HeaderText header{ *m_styles };
         header << treeRowText(branch);

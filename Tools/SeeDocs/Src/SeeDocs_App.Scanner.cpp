@@ -449,7 +449,7 @@ namespace SeeDocs_App
             std::vector<std::size_t> m_firstTokenIndexByLine;
             Preprocess m_preprocess{ Preprocess::None };
             Macros* m_macros{ nullptr };
-            Branches m_branches;
+            ConditionalBranchStack m_conditionalBranches;
             Includes m_includes;
             bool m_directiveContinues{ false };   // the line ended a directive with a backslash
             int m_dropDepth{ 0 };                 // brackets a dropped macro call still holds open
@@ -480,7 +480,7 @@ namespace SeeDocs_App
             {
                 m_firstTokenIndexByLine.push_back(m_tokens.size());
                 const bool insideComment = state.mode == Syntax::Mode::BlockComment
-                    && m_branches.reading();
+                    && m_conditionalBranches.isBranchActive();
                 if (m_directiveContinues)
                 {
                     addSourceToken(m_tokens, TokenType::Directive, i, 0, m_lines[i].size());
@@ -542,7 +542,7 @@ namespace SeeDocs_App
                 m_directiveContinues = continuesDirective(line);
                 return;
             }
-            if (!m_branches.reading())
+            if (!m_conditionalBranches.isBranchActive())
             {
                 // A raw string or comment can hide a directive even in a skipped branch.
                 state = Syntax::lexLine(Cpp, line, state, strings, nullptr);
@@ -578,13 +578,13 @@ namespace SeeDocs_App
             if (directive.word == L"define")
             {
                 if (m_preprocess == Preprocess::Gather && m_macros)
-                    m_macros->define(clean, m_branches.reading());
+                    m_macros->define(clean, m_conditionalBranches.isBranchActive());
                 return;
             }
             if (directive.word == L"undef")
             {
                 if (m_preprocess == Preprocess::Gather && m_macros)
-                    m_macros->undefine(clean, m_branches.reading());
+                    m_macros->undefine(clean, m_conditionalBranches.isBranchActive());
                 return;
             }
             if (directive.word == L"include")
@@ -592,7 +592,8 @@ namespace SeeDocs_App
                 const std::wstring_view named = directive.rest;
                 const bool quoted = named.starts_with(L'"') || named.starts_with(L'<');
                 const std::size_t close = named.find_first_of(L"\">", 1);
-                if (m_branches.reading() && quoted && close != std::wstring_view::npos)
+                if (m_conditionalBranches.isBranchActive() && quoted
+                    && close != std::wstring_view::npos)
                 {
                     m_includes.push_back({
                         .line = index,
@@ -601,7 +602,7 @@ namespace SeeDocs_App
                 }
                 return;
             }
-            m_branches.take(directive.word, directive.rest);
+            m_conditionalBranches.processDirective(directive.word, directive.rest);
         }
 
         // The line is lexed once to find what expansion leaves alone - comments and literals -

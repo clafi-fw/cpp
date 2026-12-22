@@ -377,30 +377,32 @@ namespace SeeDocs_App
         return std::nullopt;
     }
 
-    // Branches
+    // ConditionalBranchStack
 
-    void Branches::take(const std::wstring_view word, const std::wstring_view condition)
+    void ConditionalBranchStack::processDirective(const std::wstring_view word,
+        const std::wstring_view condition)
     {
         const bool zero = condition == L"0";
         if (word == L"if" || word == L"ifdef" || word == L"ifndef")
         {
-            const bool outer = reading();
+            const bool outer = isBranchActive();
             const bool read = outer && !(word == L"if" && zero);
-            m_frames.push_back({ .outerReading = outer, .reading = read, .taken = read });
+            m_frames.push_back({ .parentActive = outer, .active = read, .branchSelected = read });
             return;
         }
         if (m_frames.empty())
             return;
-        Frame& frame = m_frames.back();
+        ConditionalState& frame = m_frames.back();
         if (word == L"elif" || word == L"elifdef" || word == L"elifndef")
         {
-            frame.reading = frame.outerReading && !frame.taken && !(word == L"elif" && zero);
-            frame.taken = frame.taken || frame.reading;
+            frame.active = frame.parentActive && !frame.branchSelected
+                && !(word == L"elif" && zero);
+            frame.branchSelected = frame.branchSelected || frame.active;
         }
         else if (word == L"else")
         {
-            frame.reading = frame.outerReading && !frame.taken;
-            frame.taken = true;
+            frame.active = frame.parentActive && !frame.branchSelected;
+            frame.branchSelected = true;
         }
         else if (word == L"endif")
         {
@@ -408,9 +410,9 @@ namespace SeeDocs_App
         }
     }
 
-    bool Branches::reading() const
+    bool ConditionalBranchStack::isBranchActive() const
     {
-        return m_frames.empty() || m_frames.back().reading;
+        return m_frames.empty() || m_frames.back().active;
     }
 
     // **A comment opens on the first line at the column given**; on the others it opens where the

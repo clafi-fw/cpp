@@ -219,9 +219,9 @@ namespace ClaFi::Diagnostic
 
         for (const FpsBucket& bucket : buckets)
         {
-            const float intervalMs = bucket.avgFrameIntervalMs();
+            const float intervalMs = bucket.averageFrameIntervalMs();
             const float fps = intervalMs > 0.0f ? 1000.0f / intervalMs : 0.0f;
-            const float drawMs = bucket.avgDurationInMilliSeconds();
+            const float drawMs = bucket.averagePaintTimeMs();
             if (drawMs > 0.0f)
             {
                 carriedDrawFps = 1000.0f / drawMs;

@@ -154,26 +154,22 @@ namespace SeeDocs_App
         return result;
     }
 
-    // **The first branch of a conditional is read**, and one whose condition is a plain 0 gives way
-    // to the next; the branches after the one read are left out. A library declares the same
-    // things in every branch as a rule, and reading one keeps the brackets the branches open
-    // balanced.
-    export class Branches
+    // Scans the first eligible branch at each nesting level, skipping literal zero conditions.
+    export class ConditionalBranchStack
     {
     public:
-        // A conditional's word - if, ifdef, ifndef, elif, elifdef, elifndef, else, endif - and
-        // its condition; any other word is no conditional.
-        void take(std::wstring_view word, std::wstring_view condition);
-        [[nodiscard]] bool reading() const;
+        // Ignores directives outside the if, elif, else and endif families.
+        void processDirective(std::wstring_view word, std::wstring_view condition);
+        [[nodiscard]] bool isBranchActive() const;
     private:
-        struct Frame
+        struct ConditionalState
         {
-            bool outerReading{ true };
-            bool reading{ true };
-            bool taken{ false };
+            bool parentActive{ true };
+            bool active{ true };
+            bool branchSelected{ false };
         };
     private:
-        std::vector<Frame> m_frames;
+        std::vector<ConditionalState> m_frames;
     };
 
     export struct CommentMarks

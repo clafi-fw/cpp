@@ -216,31 +216,30 @@ namespace SeeDocs_App
             return false;
         }
 
-        // The branches a text's conditionals leave read - {$IFDEF X}, {$IF ...}, {$IFOPT ...},
-        // {$ELSEIF ...}, {$ELSE}, {$ENDIF}, {$IFEND} - by the symbols defined. A conditional
-        // that cannot hold is taken as one on a plain 0 is.
-        class Conditionals
+        // Translates Pascal directives and checks symbol tests before selecting a branch.
+        class PascalConditionals
         {
         public:
-            explicit Conditionals(const PascalSymbols&);
-            // Any other directive steers nothing.
-            void take(const Directive&);
-            [[nodiscard]] bool reading() const { return m_branches.reading(); }
+            explicit PascalConditionals(const PascalSymbols&);
+            void processDirective(const Directive&);
+            [[nodiscard]] bool isBranchActive() const
+                { return m_conditionalBranches.isBranchActive(); }
         private:
-            // Whether a conditional can be read true: it tests no symbol nothing defines.
-            [[nodiscard]] bool mayHold(std::wstring_view word, std::wstring_view condition) const;
+            // An unrecognized expression remains eligible for scanning.
+            [[nodiscard]] bool conditionMayMatch(std::wstring_view word,
+                std::wstring_view condition) const;
         private:
             const PascalSymbols& m_symbols;
-            Branches m_branches;
+            ConditionalBranchStack m_conditionalBranches;
         };
 
-        Conditionals::Conditionals(const PascalSymbols& symbols)
+        PascalConditionals::PascalConditionals(const PascalSymbols& symbols)
             :
             m_symbols{ symbols }
         {
         }
 
-        void Conditionals::take(const Directive& directive)
+        void PascalConditionals::processDirective(const Directive& directive)
         {
             std::wstring_view word = directive.word;
             if (word == L"ifopt")
@@ -249,13 +248,13 @@ namespace SeeDocs_App
                 word = L"elif";
             else if (word == L"ifend")
                 word = L"endif";
-            if (mayHold(word, directive.rest))
-                m_branches.take(word, directive.rest);
+            if (conditionMayMatch(word, directive.rest))
+                m_conditionalBranches.processDirective(word, directive.rest);
             else
-                m_branches.take(word == L"elif" ? L"elif" : L"if", L"0");
+                m_conditionalBranches.processDirective(word == L"elif" ? L"elif" : L"if", L"0");
         }
 
-        bool Conditionals::mayHold(const std::wstring_view word,
+        bool PascalConditionals::conditionMayMatch(const std::wstring_view word,
             const std::wstring_view condition) const
         {
             std::wstring_view symbol;
@@ -273,7 +272,7 @@ namespace SeeDocs_App
         // the symbols seen so far: those gathered before and those the text defines above it.
         void gatherFrom(const std::wstring_view text, PascalSymbols& seen, PascalSymbols& found)
         {
-            Conditionals conditionals{ seen };
+            PascalConditionals conditionals{ seen };
             Syntax::visitTokens(Pascal, text, [&](const Syntax::Token& token) {
                 if (token.kind != Syntax::TokenKind::Directive)
                     return;
@@ -282,11 +281,11 @@ namespace SeeDocs_App
                     return;
                 if (directive->word != L"define")
                 {
-                    conditionals.take(*directive);
+                    conditionals.processDirective(*directive);
                     return;
                 }
                 const std::wstring_view symbol = leadingName(directive->rest);
-                if (symbol.empty() || !conditionals.reading())
+                if (symbol.empty() || !conditionals.isBranchActive())
                     return;
                 const std::wstring name = ClaFi::lowered(symbol);
                 seen.insert(name);
@@ -311,9 +310,7 @@ namespace SeeDocs_App
             return result;
         }
 
-        // A unit as lines and tokens, lexed with the framework's Pascal lexer. A token in a
-        // branch left out is never taken - see Conditionals - so a directive inside a line steers
-        // the reading as one on a line of its own does.
+        // Inline directives can switch branches within a line. Keep only active tokens.
         class UnitText
         {
         public:
@@ -343,7 +340,7 @@ namespace SeeDocs_App
             TokenList m_tokens;
             std::vector<LineKind> m_lineKinds;
             std::vector<std::size_t> m_firstTokenIndexByLine;
-            Conditionals m_conditionals;
+            PascalConditionals m_conditionals;
         };
 
         UnitText::UnitText(const std::wstring_view text, const PascalSymbols& symbols)
@@ -359,7 +356,7 @@ namespace SeeDocs_App
             for (std::size_t i = 0; i != m_lines.size(); ++i)
             {
                 m_firstTokenIndexByLine.push_back(m_tokens.size());
-                const bool insideComment = m_conditionals.reading()
+                const bool insideComment = m_conditionals.isBranchActive()
                     && state.mode == Syntax::Mode::BlockComment;
                 lexLine(i, state, strings);
                 const SourceLineTokens tokens = tokensOnLine(m_tokens, m_firstTokenIndexByLine, i);
@@ -397,9 +394,9 @@ namespace SeeDocs_App
             Syntax::Tokens lexed;
             state = Syntax::lexLine(Pascal, line, state, strings, &lexed, Syntax::TokenMode::WithIdentifiers);
             readSourceTokens(m_tokens, index, line, lexed, SourceLanguage::Pascal,
-                m_conditionals.reading(), [this](const Token& directive) {
+                m_conditionals.isBranchActive(), [this](const Token& directive) {
                     processDirective(directive);
-                    return m_conditionals.reading();
+                    return m_conditionals.isBranchActive();
                 });
         }
 
@@ -408,7 +405,7 @@ namespace SeeDocs_App
         {
             const std::optional<Directive> directive = directiveOf(tokenText(token));
             if (directive)
-                m_conditionals.take(*directive);
+                m_conditionals.processDirective(*directive);
         }
 
         const Token* UnitText::trailingCommentToken(const std::size_t line) const

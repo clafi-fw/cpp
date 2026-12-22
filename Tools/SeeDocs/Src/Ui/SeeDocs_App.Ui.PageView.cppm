@@ -207,14 +207,14 @@ namespace SeeDocs_App::Ui
             Control* control{ nullptr };
             Grids::GridBase* grid{ nullptr };
             Grids::Row* row{ nullptr };
-            const Branch* branch{ nullptr };
+            const TypeTreeNode* branch{ nullptr };
         };
         // A branch of one of the page's trees: its anchor, the branch over it, and once its node
         // has opened its row - the item, or the node whose header is the row.
         struct BranchRow
         {
             std::wstring anchor;
-            const Branch* parent{ nullptr };
+            const TypeTreeNode* parent{ nullptr };
             Control* control{ nullptr };
             Controls::TreeNode* node{ nullptr };
         };
@@ -223,7 +223,7 @@ namespace SeeDocs_App::Ui
         using PageFootnotes = std::vector<PageFootnote>;
         using TargetsByAnchor = std::map<std::wstring, AnchorTarget, std::less<>>;
         using AnchorsByControl = std::unordered_map<const Control*, std::wstring>;
-        using BranchRows = std::unordered_map<const Branch*, BranchRow>;
+        using BranchRows = std::unordered_map<const TypeTreeNode*, BranchRow>;
     private:
         void clear();
         void addHead();
@@ -232,7 +232,7 @@ namespace SeeDocs_App::Ui
         void addFacts();
         [[nodiscard]] Expander& addSection(const Section&);
         void addProse(Expander&, const Section&);
-        void addTree(Expander&, const Branches&, bool nodesOpen);
+        void addTree(Expander&, const TypeTreeNodes&, bool nodesOpen);
         void addTable(StackPanel& body, const Table&);   // the grid, and the footnotes under it
         void addSignatures(const Section&);
         // A button per command in the bar, the bar shown where there are any.
@@ -240,19 +240,19 @@ namespace SeeDocs_App::Ui
         // Under the tree or a node of it: a branch with nothing under it is an item, any other
         // a node whose rows are built as it opens; a click on either opens the type it names.
         template<typename Holder>
-        void addTreeRows(Holder&, const Branches&, bool nodesOpen);
+        void addTreeRows(Holder&, const TypeTreeNodes&, bool nodesOpen);
         // A box the page walks as one of its items, at a list item's padding and radius.
         template<typename BoxClass, typename Holder, typename... Args>
         BoxClass& addItemBox(Holder&, Args&&...);
         // Anchors every branch of a tree ahead of its rows, in the tree's order, so a row built
         // as its node opens is named the same whatever opened first.
-        void anchorBranches(const Branches&, const Branch* parent);
+        void anchorBranches(const TypeTreeNodes&, const TypeTreeNode* parent);
         // The branch's row stands: the item, or the node and its header.
-        void rowBuilt(const Branch&, Control& row, Controls::TreeNode*);
+        void rowBuilt(const TypeTreeNode&, Control& row, Controls::TreeNode*);
         // The branch's row, the nodes over it opened in turn until it stands; null where none can.
-        Control* buildBranchRow(const Branch&);
-        [[nodiscard]] Text treeRowText(const Branch&) const;
-        [[nodiscard]] HeaderText treeHeaderText(const Branch&) const;
+        Control* buildBranchRow(const TypeTreeNode&);
+        [[nodiscard]] Text treeRowText(const TypeTreeNode&) const;
+        [[nodiscard]] HeaderText treeHeaderText(const TypeTreeNode&) const;
         // The column at the end holding the rows' buttons; null where no row has a command. The
         // owner is the enclosing group's, for a group that names none of its own.
         void addTableRows(Grids::GridBase&, const Table&, const TableGroup&,
@@ -442,9 +442,9 @@ namespace SeeDocs_App::Ui
     }
 
     template<typename Holder>
-    void PageView::addTreeRows(Holder& holder, const Branches& branches, const bool nodesOpen)
+    void PageView::addTreeRows(Holder& holder, const TypeTreeNodes& branches, const bool nodesOpen)
     {
-        for (const Branch& branch : branches)
+        for (const TypeTreeNode& branch : branches)
         {
             const Type* type = branch.type;
             if (branch.children.empty())

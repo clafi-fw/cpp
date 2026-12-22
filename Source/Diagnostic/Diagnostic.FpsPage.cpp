@@ -262,15 +262,14 @@ namespace ClaFi::Diagnostic
         target->content().invalidate();
     }
 
-    // The run of frames ends here. Whatever paints the window makes on its own from now on are
-    // not counted, and the next driven frame states no interval - see FpsBenchmark::interrupt.
+    // Exclude the pause from the next measurement. See FpsBenchmark::breakFrameSequence
     void FpsPage::stopDriving()
     {
         if (!m_driving)
             return;
 
         m_driving = false;
-        m_benchmark.interrupt();
+        m_benchmark.breakFrameSequence();
     }
 
     void FpsPage::formPainted(FormPaintedEvent& event)
@@ -288,7 +287,7 @@ namespace ClaFi::Diagnostic
             : FrameExtent::Whole;
 
         m_benchmark.setDimensions(window.dimensions());
-        m_benchmark.record(event.startedAt(), event.finishedAt(), extent);
+        m_benchmark.recordFrame(event.startedAt(), event.finishedAt(), extent);
 
         if (event.finishedAt() - m_chartShownAt >= k_chartInterval)
         {
@@ -451,8 +450,8 @@ namespace ClaFi::Diagnostic
     {
         Text words;
         const std::wstring measured = std::format(L"Measured {} frames, {} whole",
-            m_benchmark.frameInterval().timesNum(),
-            m_benchmark.paintTime().timesNum());
+            m_benchmark.frameInterval().sampleCount(),
+            m_benchmark.paintTime().sampleCount());
         words << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, measured } };
         m_footer.setDisplayText(std::move(words), TextRefresh::Paint);
     }
@@ -540,9 +539,10 @@ namespace ClaFi::Diagnostic
         if (reading != Reading::Stats)
             return aggregateOf(m_benchmark.paintTime(), reading);
 
-        const FpsBenchmark::Recent recent = m_benchmark.recent(FpsBenchmark::k_historySpan, Clock::now());
-        if (recent.wholeFrames > 0)
-            return recent.wholePaintMs;
+        const FpsBenchmark::FrameSummary recent =
+            m_benchmark.recentFrameSummary(FpsBenchmark::k_historySpan, Clock::now());
+        if (recent.wholeFrameCount > 0)
+            return recent.averagePaintTimeMs;
         return aggregateOf(m_benchmark.paintTime(), Reading::Last);
     }
 
@@ -553,14 +553,15 @@ namespace ClaFi::Diagnostic
         if (reading != Reading::Stats)
             return rateOf(aggregateOf(m_benchmark.frameInterval(), reading));
 
-        if (m_benchmark.frameInterval().timesNum() == 0)
+        if (m_benchmark.frameInterval().sampleCount() == 0)
             return std::nullopt;
-        const FpsBenchmark::Recent recent = m_benchmark.recent(FpsBenchmark::k_historySpan, Clock::now());
+        const FpsBenchmark::FrameSummary recent =
+            m_benchmark.recentFrameSummary(FpsBenchmark::k_historySpan, Clock::now());
         return recent.fps;
     }
 
     // The share is sampled once a second, so its window is its last ten samples - see
-    // CpuUsage::recentAverage.
+    // CpuUsage::recentAveragePercent.
     std::optional<double> FpsPage::cpuUsageOf(const Reading reading) const
     {
         if (reading != Reading::Stats)
@@ -569,9 +570,9 @@ namespace ClaFi::Diagnostic
         return m_benchmark.recentCpuUsage();
     }
 
-    std::optional<double> FpsPage::aggregateOf(const BenchmarkValue& value, const Reading reading)
+    std::optional<double> FpsPage::aggregateOf(const SampleStatistics& value, const Reading reading)
     {
-        if (value.timesNum() == 0)
+        if (value.sampleCount() == 0)
             return std::nullopt;
         switch (reading)
         {

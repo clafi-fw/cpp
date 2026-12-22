@@ -825,7 +825,7 @@ namespace SeeDocs_App
         struct BaseWalk
         {
             BaseNodes bases;
-            std::vector<WayStep> way;
+            std::vector<WayStep> inheritancePath;
             ReachedBases reached;
         };
 
@@ -935,7 +935,7 @@ namespace SeeDocs_App
         [[nodiscard]] bool closesRing(const BaseWalk& walk, const Type& type,
             const std::wstring_view spelling)
         {
-            return std::ranges::any_of(walk.way, [&](const WayStep& step) {
+            return std::ranges::any_of(walk.inheritancePath, [&](const WayStep& step) {
                 return step.type == &type
                     && (type.templateParameters.empty() || step.spelling == spelling);
             });
@@ -964,10 +964,11 @@ namespace SeeDocs_App
                 reachBase(walk.reached, std::move(base));
                 if (depth < k_maxBaseDepth)
                 {
-                    walk.way.push_back({ .type = type, .spelling = target.reading.spelling });
+                    walk.inheritancePath.push_back(
+                        { .type = type, .spelling = target.reading.spelling });
                     addBaseNodes(walk, node.bases, surface, *type, target.reading, depth + 1,
                         beyond);
-                    walk.way.pop_back();
+                    walk.inheritancePath.pop_back();
                 }
             }
             into.push_back(std::move(node));
@@ -1004,7 +1005,7 @@ namespace SeeDocs_App
             BaseWalk walk;
             if (!derives(type))
                 return walk;
-            walk.way.push_back({ .type = &type, .spelling = type.name });
+            walk.inheritancePath.push_back({ .type = &type, .spelling = type.name });
             addBaseNodes(walk, walk.bases, surface, type, { type.name, type.enclosingScope(), type.module },
                 0, Flow{ .constructors = true });
             return walk;
@@ -1080,7 +1081,7 @@ namespace SeeDocs_App
         // The derived types
 
         // The public types standing directly on each base, not nested in another, in reading order.
-        using DerivedIndex = std::unordered_map<const Type*, TypeList>;
+        using DerivedTypesByBase = std::unordered_map<const Type*, TypeList>;
 
         // A mixin can pass its host through another template before naming it as a base.
         // Follow only forwarded arguments here. Ordinary ancestors have their own derived lists.
@@ -1112,9 +1113,9 @@ namespace SeeDocs_App
             return bases;
         }
 
-        [[nodiscard]] DerivedIndex derivedIndexOf(const Surface& surface)
+        [[nodiscard]] DerivedTypesByBase indexDerivedTypesByBase(const Surface& surface)
         {
-            DerivedIndex index;
+            DerivedTypesByBase index;
             for (const Type& type : surface.types())
             {
                 if (!type.isPublic() || isNested(type))
@@ -1133,38 +1134,38 @@ namespace SeeDocs_App
 
         // The types derived from a base, each with its own under it; a type the tree has come
         // down through already - a ring of names - stands under it no more.
-        void addDerived(Branches& branches, const DerivedIndex& index, const Type& base,
-            TypeList& way)
+        void appendDerivedTypes(TypeTreeNodes& branches, const DerivedTypesByBase& index,
+            const Type& base, TypeList& inheritancePath)
         {
             const auto derived = index.find(&base);
             if (derived == index.end())
                 return;
             for (const Type* type : derived->second)
             {
-                if (std::ranges::find(way, type) != way.end())
+                if (std::ranges::find(inheritancePath, type) != inheritancePath.end())
                     continue;
-                Branch branch{ .text = { code(type->name) }, .type = type };
-                if (way.size() <= k_maxBaseDepth)
+                TypeTreeNode branch{ .text = { code(type->name) }, .type = type };
+                if (inheritancePath.size() <= k_maxBaseDepth)
                 {
-                    way.push_back(type);
-                    addDerived(branch.children, index, *type, way);
-                    way.pop_back();
+                    inheritancePath.push_back(type);
+                    appendDerivedTypes(branch.children, index, *type, inheritancePath);
+                    inheritancePath.pop_back();
                 }
                 branches.push_back(std::move(branch));
             }
         }
 
-        void addDerivedTypes(Page& page, const DerivedIndex& index, const Type& type)
+        void addDerivedTypesSection(Page& page, const DerivedTypesByBase& index, const Type& type)
         {
             if (!derives(type))
                 return;
-            Branches derived;
-            TypeList way = { &type };
-            addDerived(derived, index, type, way);
+            TypeTreeNodes derived;
+            TypeList inheritancePath = { &type };
+            appendDerivedTypes(derived, index, type, inheritancePath);
             if (derived.empty())
                 return;
             Section& section = addSection(page, SectionKind::Tree, { plain(L"Derived types") });
-            section.branches = std::move(derived);
+            section.typeTreeRoots = std::move(derived);
         }
 
         // The bases under the title
@@ -1211,8 +1212,8 @@ namespace SeeDocs_App
 
         // The types standing directly on a base: by the type it names, or by what it is known by
         // where the surface does not have it; null for none.
-        [[nodiscard]] const TypeList* derivedOf(const BaseNode& base, const DerivedIndex& index,
-            const UnknownBaseIndex& unknown)
+        [[nodiscard]] const TypeList* derivedOf(const BaseNode& base,
+            const DerivedTypesByBase& index, const UnknownBaseIndex& unknown)
         {
             if (base.type)
             {
@@ -1225,35 +1226,35 @@ namespace SeeDocs_App
 
         // Each base's derived types, and among them the one the way up came through last - the
         // way holds the types from the page's own up to the base's.
-        void addDerivedLists(BaseNodes& bases, const DerivedIndex& index,
-            const UnknownBaseIndex& unknown, TypeList& way)
+        void addDerivedLists(BaseNodes& bases, const DerivedTypesByBase& index,
+            const UnknownBaseIndex& unknown, TypeList& inheritancePath)
         {
             for (BaseNode& base : bases)
             {
                 if (const TypeList* derived = derivedOf(base, index, unknown))
                 {
                     base.derived = *derived;
-                    const std::ranges::reverse_view nearestFirst{ way };
+                    const std::ranges::reverse_view nearestFirst{ inheritancePath };
                     const auto from = std::ranges::find_first_of(nearestFirst, base.derived);
                     if (from != nearestFirst.end())
                         base.from = *from;
                 }
-                way.push_back(base.type);
-                addDerivedLists(base.bases, index, unknown, way);
-                way.pop_back();
+                inheritancePath.push_back(base.type);
+                addDerivedLists(base.bases, index, unknown, inheritancePath);
+                inheritancePath.pop_back();
             }
         }
 
         // The tree of bases under the title; answers the bases it reaches, whose members the
         // tables carry.
         [[nodiscard]] ReachedBases addTypeBases(Page& page, const Surface& surface,
-            const DerivedIndex& index, const Type& type)
+            const DerivedTypesByBase& index, const Type& type)
         {
             BaseWalk walk = baseWalkOf(surface, type);
             foldRepeats(walk.bases);
             const UnknownBaseIndex unknown = unknownBaseIndexOf(surface);
-            TypeList way = { &type };
-            addDerivedLists(walk.bases, index, unknown, way);
+            TypeList inheritancePath = { &type };
+            addDerivedLists(walk.bases, index, unknown, inheritancePath);
             page.bases = std::move(walk.bases);
             return std::move(walk.reached);
         }
@@ -2059,7 +2060,7 @@ namespace SeeDocs_App
         // A tree of the types that have the type as a member of some kind, each with the types
         // derived from it under it, since they have the member too; the nodes start closed.
         template<typename Has>
-        void addOwnersTree(Page& page, const Surface& surface, const DerivedIndex& index,
+        void addOwnersTree(Page& page, const Surface& surface, const DerivedTypesByBase& index,
             std::wstring heading, const Has& has)
         {
             TypeList owners;
@@ -2076,14 +2077,14 @@ namespace SeeDocs_App
             Section& section = addSection(page, SectionKind::Tree, { plain(std::move(heading)) });
             for (const Type* owner : owners)
             {
-                Branch branch{ .text = { code(owner->name) }, .type = owner };
-                TypeList way = { owner };
-                addDerived(branch.children, index, *owner, way);
-                section.branches.push_back(std::move(branch));
+                TypeTreeNode branch{ .text = { code(owner->name) }, .type = owner };
+                TypeList inheritancePath = { owner };
+                appendDerivedTypes(branch.children, index, *owner, inheritancePath);
+                section.typeTreeRoots.push_back(std::move(branch));
             }
         }
 
-        void addPropertyOf(Page& page, const Surface& surface, const DerivedIndex& index,
+        void addPropertyOf(Page& page, const Surface& surface, const DerivedTypesByBase& index,
             const Type& type)
         {
             addOwnersTree(page, surface, index, L"Property of", [&](const Type& owner) {
@@ -2091,7 +2092,7 @@ namespace SeeDocs_App
             });
         }
 
-        void addEventOf(Page& page, const Surface& surface, const DerivedIndex& index,
+        void addEventOf(Page& page, const Surface& surface, const DerivedTypesByBase& index,
             const Type& type)
         {
             addOwnersTree(page, surface, index, L"Event of", [&](const Type& owner) {
@@ -3651,9 +3652,9 @@ namespace SeeDocs_App
         page.type = &type;
         addTypeHead(page, surface, roots, type);
         page.footnoteHome = typeFootnoteHome(surface, notes, type);
-        const DerivedIndex derived = derivedIndexOf(surface);
+        const DerivedTypesByBase derived = indexDerivedTypesByBase(surface);
         const ReachedBases bases = addTypeBases(page, surface, derived, type);
-        addDerivedTypes(page, derived, type);
+        addDerivedTypesSection(page, derived, type);
         addProperties(page, surface, notes, type, bases);
         addEvents(page, surface, notes, type, bases);
         if (type.isStructOrUnion())

@@ -123,7 +123,7 @@ namespace ClaFi::Diagnostic
         [[nodiscard]] std::optional<double> frameRateOf(Reading) const;
         [[nodiscard]] std::optional<double> cpuUsageOf(Reading) const;
         // Last, Worst and Best of an aggregate. Stats is each metric's own and never asked here.
-        [[nodiscard]] static std::optional<double> aggregateOf(const BenchmarkValue&, Reading);
+        [[nodiscard]] static std::optional<double> aggregateOf(const SampleStatistics&, Reading);
         [[nodiscard]] static std::optional<double> rateOf(std::optional<double> milliseconds);
     private:
         // The share of the window a paint has to cover to be a whole frame of it.

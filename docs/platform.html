@@ -344,6 +344,7 @@
                     <li><a href="#first-and-last">First Up, Last Down</a></li>
                     <li><a href="#lifetime">The Whole Lifetime</a></li>
                     <li><a href="#app-context">AppContext</a></li>
+                    <li><a href="#frame-measurements">Frame and CPU Measurements</a></li>
                     <li><a href="#backend">The Backend</a></li>
                 </ul>
             </li>
@@ -796,6 +797,27 @@
             control requests from the platform directly, the clipboard, as <code>clipboard()</code>. The returned
             reference is not <code>const</code>: the clipboard is the process's state rather than the context's,
             and a copy made from a const context is still a copy.</p>
+            <h3 id="frame-measurements">Frame and CPU Measurements</h3>
+            <p>Import <code>ClaFi.Diagnostic.Benchmark</code> for the measurement types in
+            <code>ClaFi::Diagnostic</code>. Call <code>FpsBenchmark::measureFrame(callback)</code>
+            to time a whole frame, or <code>recordFrame(start, finish, extent)</code> to supply
+            your own timestamps. The first frame establishes the baseline for the next interval.
+            Call <code>breakFrameSequence()</code> before a pause to exclude it from the timing.</p>
+            <p><code>recentFrameSummary(span, now)</code> returns an
+            <code>FpsBenchmark::FrameSummary</code>. Its <code>frameCount</code> includes partial
+            frames. The frame rate <code>fps</code> uses the requested span in seconds.
+            <code>wholeFrameCount</code> counts the frames used for <code>averagePaintTimeMs</code>.
+            For a single <code>FpsBucket</code>, use <code>averagePaintTimeMs()</code> for whole
+            frames and <code>averageFrameIntervalMs()</code> for all measured frames.</p>
+            <p>For process CPU usage, call <code>CpuUsage::start()</code>, then
+            <code>sampleIfDue(now)</code>. It returns true when it adds a sample.
+            <code>usageStatistics()</code> covers all samples since the last start.
+            <code>recentAveragePercent()</code> averages up to ten recent samples as a
+            percentage of one core and returns an empty optional before the first sample.</p>
+            <p><code>SampleStatistics::addSample(value)</code> updates the running statistics.
+            Check <code>sampleCount()</code> before reading <code>averageValue()</code>,
+            <code>lastValue()</code>, <code>minValue()</code> or <code>maxValue()</code>.</p>
+
             <h3 id="backend">The Backend</h3>
             <p>The platform creates a form's window; a <strong>backend</strong> draws into it. A form requests one
             from the context as it is constructed - <code>AppContext::createBackend(window, size)</code> - and
