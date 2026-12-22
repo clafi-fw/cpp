@@ -105,13 +105,13 @@ namespace ClaFi
         virtual ~IPlatformServices() = default;
     };
 
-    // What a control does for an action it presents. See UI-Types
-    export enum class PresenterRole
+    // How a control presents an action. See UI-Types
+    export enum class ActionPresenterRole
     {
-        Button,   // delivers the click and shows nothing of the command but its face
-        Line,     // delivers the click and writes the name and the key itself
-        Display,  // shows the command without delivering it
-        Opener    // shows the command name and opens its list
+        Button,       // Invokes the action on click and includes its shortcut in the tooltip.
+        MenuItem,     // Shows the shortcut in the menu and invokes the action on click.
+        DisplayOnly,  // Shows the action and leaves invocation to another control.
+        SubmenuOpener // Opens a submenu of the action's child commands.
     };
 
 

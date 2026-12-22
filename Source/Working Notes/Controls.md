@@ -111,7 +111,7 @@ dropped-down control as selected - so it keeps that surface while the pointer is
 ## MenuContentBuilder
 
 **The menu owns the builder** (2026-11-11, for the MillScene theme picker). `Action` lives
-in ClaFi.Core.Foundation and cannot refer to `Menu`. A `SubmenuItem` created with a builder
+in ClaFi.Core.Foundation and cannot refer to `Menu`. A `SubmenuOpener` created with a builder
 takes its caption and icon from the arguments to `addSubmenu`. It has no action.
 `Menu::openSubmenu` calls `buildSubmenu` for both kinds of item. An item created from an
 action fills the submenu from that action's child commands.

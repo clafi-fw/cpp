@@ -174,7 +174,7 @@ namespace Themes_App
     {
         const ColorHarmonyItem* item = selectedHarmonyItem();
         editColors().harmonyKind = item ? item->harmony().kind() : k_defaultHarmonyKind;
-        m_harmonyPanel.setDisplayText(harmonyCaption(), TextRefresh::Paint);
+        m_harmonyPanel.setDisplayText(harmonyCaption(), InvalidationScope::Paint);
         updatePigmentSwatches();
         applySelectedPaletteMap();
 
@@ -213,7 +213,7 @@ namespace Themes_App
         Text words{ k_labelPush, L"Other pigments:", m_paletteLabelTabStop, k_labelPop };
         for (const PaletteColor& color : harmony.pigmentColors())
             writeColorDot(words, color.rgb());
-        m_otherPigmentsLabel.setDisplayText(std::move(words), TextRefresh::Paint);
+        m_otherPigmentsLabel.setDisplayText(std::move(words), InvalidationScope::Paint);
     }
 
     Row ThemePage::pigmentRow(const InkColor ink) const
@@ -591,7 +591,7 @@ namespace Themes_App
 
     void ThemePage::showCode(const std::wstring& code, CodeBox& box)
     {
-        box.setPlainDisplayText(code, TextRefresh::Layout);
+        box.setPlainDisplayText(code, InvalidationScope::Layout);
     }
 
     void ThemePage::codeContentOptionPicked(ClickEvent&)

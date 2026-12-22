@@ -184,7 +184,7 @@ namespace SeeDocs_App::Ui
         const std::filesystem::path place = parentFolder();
         const std::filesystem::path folder = name.empty() ? place : place / name;
         m_projectFolderPreview.setDisplayText(Text{ appContext().fileLink(folder) },
-            TextRefresh::Layout);
+            InvalidationScope::Layout);
         m_errorLabel.hide();
     }
 
@@ -244,7 +244,7 @@ namespace SeeDocs_App::Ui
         m_errorLabel.setDisplayText(Text{ ColoredText{
             InkWell::redInk(InkGrade::Strong),
             Icons::messageText(MessageIcon::Error, reason)
-        } }, TextRefresh::Layout);
+        } }, InvalidationScope::Layout);
         m_errorLabel.show();
     }
 }

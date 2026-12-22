@@ -118,7 +118,7 @@ namespace ClaFi::Controls
         }
         m_color = color;
         m_colorNotation = notation;
-        setDisplayText(colorReadoutText(color, notation), TextRefresh::Paint);
+        setDisplayText(colorReadoutText(color, notation), InvalidationScope::Paint);
     }
 
     void ColorNotationPicker::showDropdown(Control&)

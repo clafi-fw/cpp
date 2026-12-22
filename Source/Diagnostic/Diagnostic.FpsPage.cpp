@@ -454,7 +454,7 @@ namespace ClaFi::Diagnostic
             m_benchmark.frameInterval().sampleCount(),
             m_benchmark.paintTime().sampleCount());
         words << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, measured } };
-        m_frameCountLabel.setDisplayText(std::move(words), TextRefresh::Paint);
+        m_frameCountLabel.setDisplayText(std::move(words), InvalidationScope::Paint);
     }
 
     // Both columns of a row say the same thing: the row is one fact about the window.

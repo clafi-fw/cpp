@@ -323,7 +323,7 @@ namespace PascalScripts_App
             {
                 status << L"No hits";
             }
-            m_resultsStatusLabel.setDisplayText(std::move(status), TextRefresh::Layout);
+            m_resultsStatusLabel.setDisplayText(std::move(status), InvalidationScope::Layout);
             m_previousPageButton.setVisible(firstMatchIndex != 0);
             m_nextPageButton.setVisible(pastLastMatchIndex < total);
             m_resultsScrollBox.resetScrollPosition();

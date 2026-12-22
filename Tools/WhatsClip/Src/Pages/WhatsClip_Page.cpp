@@ -224,14 +224,14 @@ namespace ClaFi::Tools::WhatsClip
 
     void RepresentationPage::setStatusText(Text&& value)
     {
-        m_statusLabel.setDisplayText(std::move(value), TextRefresh::Layout);
+        m_statusLabel.setDisplayText(std::move(value), InvalidationScope::Layout);
     }
 
     void RepresentationPage::setReadoutText(Text&& value)
     {
         // The width is stated, so a new reading moves nothing on the page: a repaint of the
         // corner is the whole of what a move costs outside the control it moved in.
-        m_readoutLabel.setDisplayText(std::move(value), TextRefresh::Paint);
+        m_readoutLabel.setDisplayText(std::move(value), InvalidationScope::Paint);
     }
 
     void RepresentationPage::setReadoutWidth(const float value)
@@ -398,7 +398,7 @@ namespace ClaFi::Tools::WhatsClip
 
     void TextPageBase::setTextAndResetCaret(Text&& value)
     {
-        body().setDisplayText(std::move(value), TextRefresh::Layout);
+        body().setDisplayText(std::move(value), InvalidationScope::Layout);
         // The caret stood in the text before this one. Sending it back to the start announces the
         // move, and the corner is written from that announcement - see the constructor.
         body().setCaretPos(0);

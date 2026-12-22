@@ -156,7 +156,7 @@ namespace ClaFi::Controls
         }
         if (countLabel != m_matchCountLabel.text())
         {
-            m_matchCountLabel.setDisplayText(std::move(countLabel), TextRefresh::Layout);
+            m_matchCountLabel.setDisplayText(std::move(countLabel), InvalidationScope::Layout);
             m_matchCountLabel.setVisible(!m_matchCountLabel.text().empty());
         }
         if (!m_findActionConnections.empty())

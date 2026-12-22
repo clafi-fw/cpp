@@ -24,7 +24,7 @@ namespace ClaFi::Controls
             ? ButtonLayout::TextOnly
             : ButtonLayout::IconLeft;
         setButtonLayout(layout);
-        setDisplayText(message, TextRefresh::Layout);
+        setDisplayText(message, InvalidationScope::Layout);
     }
 
     // The icon and answers take their share before the message wraps.

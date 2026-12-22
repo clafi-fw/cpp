@@ -227,14 +227,14 @@ namespace ClaFi
     void OutputPage::hoverEnter()
     {
         m_stopped = true;
-        m_statusLabel.setDisplayText(Text{ L"Stopped" }, TextRefresh::Paint);
+        m_statusLabel.setDisplayText(Text{ L"Stopped" }, InvalidationScope::Paint);
         ScrollBox::hoverEnter();
     }
 
     void OutputPage::hoverLeave()
     {
         m_stopped = false;
-        m_statusLabel.setDisplayText(Text{ L"Active" }, TextRefresh::Paint);
+        m_statusLabel.setDisplayText(Text{ L"Active" }, InvalidationScope::Paint);
         ScrollBox::hoverLeave();
     }
 

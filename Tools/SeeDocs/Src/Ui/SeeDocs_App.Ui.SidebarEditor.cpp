@@ -427,11 +427,11 @@ namespace SeeDocs_App::Ui
             if (row->categoryNode)
             {
                 ExpanderHeader& header = row->categoryNode->header();
-                header.setDisplayText(HeaderText{ name }, TextRefresh::Layout);
+                header.setDisplayText(HeaderText{ name }, InvalidationScope::Layout);
             }
             else
             {
-                row->leafItem->setDisplayText(Text{ name }, TextRefresh::Layout);
+                row->leafItem->setDisplayText(Text{ name }, InvalidationScope::Layout);
             }
         }
         submitSidebarEdit(std::move(items), false, path);

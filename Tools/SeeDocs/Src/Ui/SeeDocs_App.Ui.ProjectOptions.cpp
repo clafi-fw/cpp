@@ -240,7 +240,7 @@ namespace SeeDocs_App::Ui
             VerticalAlign::Center
         );
         const auto refreshScanTime = [&project, &lastScanLabel]() {
-            lastScanLabel.setDisplayText(lastScanText(project), TextRefresh::Layout);
+            lastScanLabel.setDisplayText(lastScanText(project), InvalidationScope::Layout);
         };
 
         scanRow.add<FlexSpacer>();

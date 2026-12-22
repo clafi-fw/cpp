@@ -98,7 +98,7 @@ namespace ClaFi::Tools::WhatsClip
             m_settingChangeConnection = setting.onChange([&picker, &name](Dom::ChangeEvent& event) {
                 const ColorNotation notation = event.sender().get<ColorNotation>();
                 picker.setReadout(k_colorNotationSample, notation);
-                name.setDisplayText(Text{ nameOf(notation) }, TextRefresh::Layout);
+                name.setDisplayText(Text{ nameOf(notation) }, InvalidationScope::Layout);
             });
         }
 
@@ -294,7 +294,7 @@ namespace ClaFi::Tools::WhatsClip
                 caption << ColoredText{ InkGrade::Muted, SizedText{ k_tabNoteSize, note } };
             }
 
-            setDisplayText(std::move(caption), TextRefresh::Layout);
+            setDisplayText(std::move(caption), InvalidationScope::Layout);
         }
     }
 

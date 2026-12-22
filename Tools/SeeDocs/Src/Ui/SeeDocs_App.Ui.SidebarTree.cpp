@@ -149,7 +149,7 @@ namespace SeeDocs_App::Ui
         if (ProjectRows* rows = findProjectRows(id))
         {
             ExpanderHeader& header = rows->node->header();
-            header.setDisplayText(projectText(*rows->styles, name), TextRefresh::Layout);
+            header.setDisplayText(projectText(*rows->styles, name), InvalidationScope::Layout);
         }
     }
 

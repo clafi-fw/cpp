@@ -853,7 +853,7 @@ namespace ClaFi::Controls
             HorizontalTextAnchor::Left, VerticalTextAnchor::Center
         },
         m_move{ box.bindCaretReadout([this, format = std::move(format)](std::wstring reading) {
-            setDisplayText(format(std::move(reading)), TextRefresh::Paint);
+            setDisplayText(format(std::move(reading)), InvalidationScope::Paint);
         }) }
     {
     }

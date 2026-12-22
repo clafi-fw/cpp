@@ -223,7 +223,7 @@ namespace ClaFi
         return true;
     }
 
-    void Action::attach(RichControl& presenter, const PresenterRole role)
+    void Action::attach(RichControl& presenter, const ActionPresenterRole role)
     {
         m_attachments.push_back(Attachment{ .control = &presenter });
         connectPresenter(m_attachments.back(), role);
@@ -296,7 +296,7 @@ namespace ClaFi
         {
             if (!attachment.holdsWords)
                 continue;
-            attachment.control->setDisplayText(m_text, TextRefresh::Layout);
+            attachment.control->setDisplayText(m_text, InvalidationScope::Layout);
         }
     }
 
@@ -374,7 +374,7 @@ namespace ClaFi
         return entries;
     }
 
-    void Action::connectPresenter(Attachment& attachment, const PresenterRole role)
+    void Action::connectPresenter(Attachment& attachment, const ActionPresenterRole role)
     {
         RichControl& presenter = *attachment.control;
         Control* control = attachment.control;
@@ -408,18 +408,17 @@ namespace ClaFi
             emitEvent(event);
         }));
 
-        // A Display presenter is shown the command and does not deliver it. Its press belongs to
-        // whatever routes it - a strip's goes to the button it is part of - and connecting here
-        // as well would run the command twice off one press. An Opener's press opens the
-        // command's list, which the presenter does for itself.
+        // A split button routes presses on its DisplayOnly strip. Connecting the strip's
+        // click here would invoke the action twice. A SubmenuOpener opens its own submenu.
         // Only a button that delivers a command defers outside dismissal until the click.
-        if (role == PresenterRole::Button)
+        if (role == ActionPresenterRole::Button)
         {
             connections.push_back(presenter.connectEvent([](KeepInPlaceEditEvent& event) {
                 event.keep = true;
             }));
         }
-        const bool delivers = role == PresenterRole::Button || role == PresenterRole::Line;
+        const bool delivers = role == ActionPresenterRole::Button ||
+            role == ActionPresenterRole::MenuItem;
         if (delivers)
             connections.push_back(presenter.onClick([this, control](ClickEvent& event) {
                 // Answered from the presenter, so the click acts on whatever its own state said
@@ -437,7 +436,7 @@ namespace ClaFi
             // on its way up, and a control that hard-codes its answers - a Grid Row does - never
             // puts them in the property pack either. A state query is the earliest moment the
             // answer is the control's own, and it comes before the first paint.
-            if (role != PresenterRole::Display && !control->isInteractive())
+            if (role != ActionPresenterRole::DisplayOnly && !control->isInteractive())
                 noReach("An action was attached to a control that never delivers a click");
             event.state = state(control->form(), control);
         }));

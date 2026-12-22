@@ -226,7 +226,7 @@ namespace MillScene_App
         // button it left as well as the one it took, and the stack is what the preview returns to.
         SingleSelectionStackView* m_pageScenePicker{};
         SingleSelectionStackView* m_submenuScenePicker{}; // Set while the submenu is open.
-        SubmenuItem* m_sceneOptionsSubmenuItem{};
+        SubmenuOpener* m_sceneOptionsSubmenuOpener{};
         std::optional<std::size_t> m_optionsMenuSceneIndex{};
         // Limit frame metrics on stderr to one line per second.
         Diagnostic::TimePoint m_lastMetricsTrace{ Diagnostic::Clock::now() };
@@ -759,9 +759,9 @@ void MillSceneForm::pickScene(const std::size_t index)
             picker->syncCurrentItemToSelection(ScrollIntoView::Yes);
         }
     }
-    if (previousSceneIndex != index && m_sceneOptionsSubmenuItem)
+    if (previousSceneIndex != index && m_sceneOptionsSubmenuOpener)
     {
-        m_sceneOptionsSubmenuItem->invalidateState(AnimationMode::Off);
+        m_sceneOptionsSubmenuOpener->invalidateState(AnimationMode::Off);
     }
 }
 
@@ -1144,7 +1144,7 @@ void MillSceneForm::showSceneContextMenu(ContextPopupEvent& event, Action& fulls
         Text{ L"Scene" },
         MenuItem::OnDrawIcon{ drawSceneIcon }
     );
-    SubmenuItem& sceneOptions = menu.addSubmenu(
+    SubmenuOpener& sceneOptions = menu.addSubmenu(
         [this](Menu& list) {
             populateSceneOptionsMenu(list, m_selectedSceneIndex);
         },
@@ -1156,7 +1156,8 @@ void MillSceneForm::showSceneContextMenu(ContextPopupEvent& event, Action& fulls
             sceneAt(m_selectedSceneIndex).drawIcon(iconEvent.canvas(), iconEvent.iconRect());
         } }
     );
-    const ScopedPushPop<SubmenuItem*> optionsWhileOpen{ m_sceneOptionsSubmenuItem, &sceneOptions };
+    const ScopedPushPop<SubmenuOpener*> optionsWhileOpen{
+        m_sceneOptionsSubmenuOpener, &sceneOptions };
     if (GraphicsSettings::available(appContext()))
     {
         menu.addSubmenu([](Menu& list) {

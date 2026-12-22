@@ -368,9 +368,9 @@ namespace ClaFi::Controls
         // The overflown text is a tooltip of its own: the control's own lines, with no header.
         if (event.placement == FormPlacement::OverText)
             return;
-        // A line and a group state their caption and their key in the line itself.
-        const PresenterRole role = presenterRole();
-        if (role == PresenterRole::Line || role == PresenterRole::Opener)
+        // Menu items already show the caption and shortcut in the menu.
+        const ActionPresenterRole role = actionPresenterRole();
+        if (role == ActionPresenterRole::MenuItem || role == ActionPresenterRole::SubmenuOpener)
             return;
 
         GetShortcutEvent shortcutEvent{ *this };

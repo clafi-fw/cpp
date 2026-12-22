@@ -289,12 +289,11 @@ requires.</p>
 
 <p>For a display control, <code>setDisplayText</code> assigns a complete <code>Text</code>.
 Use <code>setPlainDisplayText</code> for a string that should keep the control's parent style
-sheet. Both methods request a refresh in the same call. Use <code>TextRefresh::Layout</code>
-when the text can change the size of the control. Use <code>TextRefresh::Paint</code> for
-a reading with a fixed place.</p>
+sheet. Use <code>InvalidationScope::Layout</code> when the new text can change the size
+of the control. Use <code>InvalidationScope::Paint</code> to repaint within the current bounds.</p>
 
-<pre><code>m_status.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(status), <span class="tp">TextRefresh</span>::Layout);
-m_readout.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(reading), <span class="tp">TextRefresh</span>::Paint);</code></pre>
+<pre><code>m_status.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(status), <span class="tp">InvalidationScope</span>::Layout);
+m_readout.<span class="fn">setDisplayText</span>(std::<span class="fn">move</span>(reading), <span class="tp">InvalidationScope</span>::Paint);</code></pre>
 
 <div class="warning">
 <strong>Write through <code>text()</code>, never through a <code>Text&amp;</code> taken from it.</strong>

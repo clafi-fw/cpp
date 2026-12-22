@@ -566,7 +566,7 @@ namespace ClaFi::Documents
         // the watch behind that waits out a quiet period first. The rebuild replaces this tile
         // with one that reads the same.
         // A new name can wrap to a different height in the tile's fixed width.
-        tile.setPlainDisplayText(event.text.plainText(), TextRefresh::Layout);
+        tile.setPlainDisplayText(event.text.plainText(), InvalidationScope::Layout);
         // **A rename moves the tile the list remembers.** The file name is the whole of a tile's
         // identity here, so the one to come back to after the rebuild is under the new name.
         m_tiles->selectFileNameAfterRebuild(newName);

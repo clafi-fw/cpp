@@ -489,14 +489,22 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             point.</div>
 
             <h3 id="presenter-roles">The Presenter's Role</h3>
-            <p>A <code>PresenterRole</code> property states what the control does for the action, and a control
-            that states no role takes <code>Button</code>:</p>
+            <p><code>Action::attach</code> accepts an <code>ActionPresenterRole</code> as its second
+            argument. The default is <code>Button</code>. When you pass an action to a control's constructor,
+            you can also pass a role. <code>RichControl::actionPresenterRole()</code> returns the control's
+            role.</p>
             <table>
                 <tr><th>Role</th><th>What the presenter does</th></tr>
-                <tr><td><code>Button</code></td><td>Delivers the click, and shows only the command's face: the icon, and the name where the control has no text of its own. Its tooltip states the caption and the key over the body.</td></tr>
-                <tr><td><code>Line</code></td><td>Delivers the click and displays the command name and shortcut. It adds neither to the tooltip.</td></tr>
-                <tr><td><code>Display</code></td><td>Shows the command without delivering it. A split button's face uses this role: its press belongs to the button that routes it.</td></tr>
-                <tr><td><code>Opener</code></td><td>Writes the name itself and opens the command's own list instead of delivering the command - the line a menu shows for a command holding commands, see <a href="#holding">below</a>. Its tooltip is that of a Line.</td></tr>
+                <tr><td><code>Button</code></td><td>Invokes the action on click. Its tooltip includes
+                the caption and shortcut.</td></tr>
+                <tr><td><code>MenuItem</code></td><td>Invokes the action on click. It shows the name
+                and shortcut in the menu and omits them from the tooltip.</td></tr>
+                <tr><td><code>DisplayOnly</code></td><td>Shows the action and leaves invocation to
+                another control. A split button uses this role for the dropdown strip and handles
+                the press itself.</td></tr>
+                <tr><td><code>SubmenuOpener</code></td><td>Opens a submenu of the action's
+                <a href="#holding">child commands</a> without invoking the parent action. It shows
+                the name and shortcut in the menu.</td></tr>
             </table>
 
             <h3 id="presenter-rules">What a Presenter Has to Be</h3>
@@ -517,15 +525,13 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
                         <li>Make a subject-taking presenter focusable. Pressing it moves the focus off the subject,
                         so the action resolves to the button itself or to nothing, and that press disables the
                         button.</li>
-                        <li>Attach to a control that is never clicked; see below.</li>
+                        <li>Give a noninteractive control any role other than <code>DisplayOnly</code>.</li>
                     </ul>
                 </div>
             </div>
-            <div class="warning">A presenter that is not interactive - <code>isInteractive()</code> returns false,
-            as for a label - never delivers a click, so attaching an action to it is an error. The error is
-            reported on that control's first state query, which happens before its first paint, with
-            <code>noReach("An action was attached to a control that never delivers a click")</code>, which throws
-            <code>std::logic_error</code>.</div>
+            <div class="warning">If <code>isInteractive()</code> returns false, as it does for a label,
+            use <code>ActionPresenterRole::DisplayOnly</code>. With any other role, the first state query
+            throws <code>std::logic_error</code> before the control's first paint.</div>
 
             <h3 id="state">State</h3>
             <p>An action's state consists of <code>enabled</code> and <code>selected</code>.
@@ -829,13 +835,13 @@ view.<span class="fn">onActionClick</span>([&amp;](<span class="tp">ActionClickE
             reallocates.</div>
 
             <h2 id="holding">A Command Holding Commands</h2>
-            <p>An action holds a list of actions with <code>setItems</code>, where a null parts two groups as it
-            does in a context menu's list. A menu given such an action shows it as a line with the list beside it:
-            the list opens when the pointer rests on the line, when the line is pressed, and on Right, and it closes
-            when the pointer rests on another line, on Left and on Escape. A command run in the list closes every
-            menu the list stands beside, and a list holds lines of its own the same way. The holding command's own
-            click is not run, because its line presents it in the <code>Opener</code> role, and its state grays the
-            line like any other.</p>
+            <p>Use <code>setItems</code> to give an action a list of child commands. A null entry
+            separates groups. The menu creates a <code>SubmenuOpener</code> with the
+            <code>ActionPresenterRole::SubmenuOpener</code> role. The parent action's state determines
+            whether the item is enabled. Opening the submenu does not invoke the parent action.</p>
+            <p>Hover over the item, click it or press Right to open the submenu. Hover over another
+            item or press Left or Escape to close it. Choosing a command closes the submenu and its
+            parent menus. Child commands can have submenus of their own.</p>
 <pre><span class="tp">Action</span> kind{ <span class="tp">Text</span>{ L<span class="st">"Kind"</span> } };
 <span class="tp">Action</span> asFolder{ <span class="tp">Text</span>{ L<span class="st">"Folder"</span> } };
 <span class="tp">Action</span> asPage{ <span class="tp">Text</span>{ L<span class="st">"Page"</span> } };

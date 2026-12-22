@@ -426,7 +426,7 @@ namespace ClaFi::Documents
             m_readOnly.invalidateState();
             if (m_useFolderName)
             {
-                m_name.setDisplayText(Text{ storageName(location) }, TextRefresh::Layout);
+                m_name.setDisplayText(Text{ storageName(location) }, InvalidationScope::Layout);
             }
             acceptButton().invalidateState();
         }
@@ -445,7 +445,7 @@ namespace ClaFi::Documents
             if (picked)
             {
                 m_location.setErrorMessage({});
-                m_location.setDisplayText(Text{ picked->wstring() }, TextRefresh::Layout);
+                m_location.setDisplayText(Text{ picked->wstring() }, InvalidationScope::Layout);
                 locationChanged();
             }
         }
@@ -637,7 +637,7 @@ namespace ClaFi::Documents
                     label.setPlainDisplayText(std::format(
                         L"{} of {} items completed, {} files copied, {} KiB",
                         index.load(), items.size(), progress.files.load(), progress.bytes.load() / 1024),
-                        TextRefresh::Layout);
+                        InvalidationScope::Layout);
                     timer.start(MilliSeconds{ 90u });
                 });
                 timer.post();

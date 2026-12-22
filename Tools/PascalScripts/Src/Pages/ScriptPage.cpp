@@ -57,7 +57,8 @@ namespace PascalScripts_App
 
     void ScriptPage::restoreViewState()
     {
-        m_scriptEditor.setPlainDisplayText(documentNode().get<std::wstring>(), TextRefresh::Layout);
+        m_scriptEditor.setPlainDisplayText(documentNode().get<std::wstring>(),
+            InvalidationScope::Layout);
     }
 
     void ScriptPage::updateDocumentText() const

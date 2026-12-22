@@ -292,7 +292,7 @@ namespace ClaFi::Controls
     {
         Text reading{};
         slider.appendValueText(reading, EventPhase::Paint);
-        valueLabel.setDisplayText(std::move(reading), TextRefresh::Paint);
+        valueLabel.setDisplayText(std::move(reading), InvalidationScope::Paint);
     }
 
     template<typename TSlider, typename... Args>

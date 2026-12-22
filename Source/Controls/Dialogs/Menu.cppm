@@ -119,18 +119,18 @@ namespace ClaFi::Controls
     export using MenuContentBuilder = std::function<void(Menu& list)>;
 
     // A menu item that opens a submenu beside the current menu. See Controls
-    export class SubmenuItem : public MenuItem
+    export class SubmenuOpener : public MenuItem
     {
         friend class Menu;
     public:
         // Builds the submenu from the action's child commands.
         template<typename... Args>
-        SubmenuItem(const CreateParams&, Menu&, Action&, Args&&...);
+        SubmenuOpener(const CreateParams&, Menu&, Action&, Args&&...);
         // Calls the builder when the submenu opens.
         template<typename... Args>
-        SubmenuItem(const CreateParams&, Menu&, MenuContentBuilder, Args&&...);
+        SubmenuOpener(const CreateParams&, Menu&, MenuContentBuilder, Args&&...);
     public:
-        std::wstring_view diagnosticText() const override { return L"SubmenuItem"; }
+        std::wstring_view diagnosticText() const override { return L"SubmenuOpener"; }
     protected:
         void click(ClickEvent&) override;
         void nestedKeyDown(KeyDownEvent&) override;   // Right opens the submenu
@@ -160,7 +160,7 @@ namespace ClaFi::Controls
     // A popup list of commands, owned by the control it was opened from. See Controls
     export class Menu : public BaseMenuForm
     {
-        friend class SubmenuItem;
+        friend class SubmenuOpener;
     public:
         explicit Menu(Control& owner);
     public:
@@ -205,10 +205,10 @@ namespace ClaFi::Controls
         template<typename... Args>
         MenuItem& add(Args&&...);
         // Adds a submenu for the action's child commands. See Controls
-        SubmenuItem& addSubmenu(Action&);
+        SubmenuOpener& addSubmenu(Action&);
         // Adds a submenu that calls the builder when opened. See Controls
         template<typename... Args>
-        SubmenuItem& addSubmenu(MenuContentBuilder, Args&&...);
+        SubmenuOpener& addSubmenu(MenuContentBuilder, Args&&...);
         // A control of the caller's own, standing in the menu as a line does. See Controls
         template<typename ControlType, typename... Args>
         ControlType& addControl(Args&&...);
@@ -222,10 +222,10 @@ namespace ClaFi::Controls
         template<typename Item, typename... Args>
         Item& appendItem(Args&&...);
         // Opens the submenu and any subsequent submenu selected by hovering.
-        void openSubmenu(SubmenuItem&);
+        void openSubmenu(SubmenuOpener&);
         // Opens or closes a submenu after the pointer rests on an item.
         void updateSubmenuOnHover();
-        [[nodiscard]] SubmenuItem* submenuItemFor(const Control&) const;
+        [[nodiscard]] SubmenuOpener* submenuOpenerFor(const Control&) const;
         // The lines standing in the panel, which share the menu's columns.
         static void collectVisibleItems(StackPanel&, std::vector<MenuItem*>&);
     private:
@@ -239,7 +239,7 @@ namespace ClaFi::Controls
         StackPanel* m_commandBar{ nullptr };
         // Held by address, which is how an action is recognized everywhere else.
         std::vector<const Action*> m_commandBarActions;
-        std::vector<SubmenuItem*> m_submenuItems;
+        std::vector<SubmenuOpener*> m_submenuOpeners;
         // The panel standing the menu's columns side by side, made by the first addColumn.
         StackPanel* m_columnContainer{ nullptr };
         // Each column uses the same item measurements.
@@ -252,7 +252,7 @@ namespace ClaFi::Controls
         bool m_separatorPending{ false };
         bool m_isSubmenu{ false };       // Opened beside an item in another menu.
         bool m_commandRan{ false };   // a command was run from a line, or from a list under one
-        SubmenuItem* m_pendingSubmenuItem{ nullptr };   // Opens after the current submenu closes.
+        SubmenuOpener* m_pendingSubmenuOpener{ nullptr };  // Opens after the current submenu closes.
         UiTimer m_submenuHoverTimer{};
     };
 
@@ -328,10 +328,10 @@ namespace ClaFi::Controls
         }
     }
 
-    SubmenuItem& Menu::addSubmenu(Action& action)
+    SubmenuOpener& Menu::addSubmenu(Action& action)
     {
-        SubmenuItem& item = appendItem<SubmenuItem>(*this, action);
-        m_submenuItems.push_back(&item);
+        SubmenuOpener& item = appendItem<SubmenuOpener>(*this, action);
+        m_submenuOpeners.push_back(&item);
         return item;
     }
 
@@ -429,17 +429,17 @@ namespace ClaFi::Controls
         Control* hovered = Input::hoveredControl();
         if (!hovered || &hovered->form() != this)
             return;
-        SubmenuItem* group = submenuItemFor(*hovered);
+        SubmenuOpener* group = submenuOpenerFor(*hovered);
         if (const FormBase* list = activePopup())
         {
             const Control* target = list->popupTarget();
             // Only openSubmenu can open a pending submenu after the current one closes.
-            if (!target || !submenuItemFor(*target) || target == group)
+            if (!target || !submenuOpenerFor(*target) || target == group)
             {
                 return;
             }
             // Closing the popup returns control to the loop in openSubmenu.
-            m_pendingSubmenuItem = group;
+            m_pendingSubmenuOpener = group;
             closeActivePopup();
             return;
         }
@@ -447,9 +447,9 @@ namespace ClaFi::Controls
             openSubmenu(*group);
     }
 
-    SubmenuItem* Menu::submenuItemFor(const Control& control) const
+    SubmenuOpener* Menu::submenuOpenerFor(const Control& control) const
     {
-        for (SubmenuItem* group : m_submenuItems)
+        for (SubmenuOpener* group : m_submenuOpeners)
         {
             if (group == &control)
                 return group;
@@ -471,11 +471,11 @@ namespace ClaFi::Controls
     }
 
     template<typename... Args>
-    SubmenuItem& Menu::addSubmenu(MenuContentBuilder buildSubmenu, Args&&... args)
+    SubmenuOpener& Menu::addSubmenu(MenuContentBuilder buildSubmenu, Args&&... args)
     {
-        SubmenuItem& item = appendItem<SubmenuItem>(*this, std::move(buildSubmenu),
+        SubmenuOpener& item = appendItem<SubmenuOpener>(*this, std::move(buildSubmenu),
             std::forward<Args>(args)...);
-        m_submenuItems.push_back(&item);
+        m_submenuOpeners.push_back(&item);
         return item;
     }
 
@@ -551,7 +551,7 @@ namespace ClaFi::Controls
             HorizontalTextAnchor::Left,
             HorizontalAlign::Fill,
             MaxSize{ k_maxItemWidth, k_maxFloat },
-            PresenterRole::Line,
+            ActionPresenterRole::MenuItem,
             // A selected command's line, and a group's while its list is up, wear the selection.
             ShowSelectionOnSurface::Yes,
             std::forward<Args>(args)...
@@ -571,17 +571,17 @@ namespace ClaFi::Controls
     //-----------------------------------------------------------------------------
 
 
-    // SubmenuItem
+    // SubmenuOpener
 
     template<typename... Args>
-    SubmenuItem::SubmenuItem(const CreateParams& params, Menu& menu, Action& action,
+    SubmenuOpener::SubmenuOpener(const CreateParams& params, Menu& menu, Action& action,
         Args&&... args)
         :
         MenuItem{
             params,
             EndIcon::OpensList,
-            // Shown the command and left to open it: the action connects no click of its own.
-            PresenterRole::Opener,
+            // The item opens the submenu. Its click leaves the parent action uninvoked.
+            ActionPresenterRole::SubmenuOpener,
             action,
             std::forward<Args>(args)...
         },
@@ -593,7 +593,7 @@ namespace ClaFi::Controls
     }
 
     template<typename... Args>
-    SubmenuItem::SubmenuItem(const CreateParams& params, Menu& menu,
+    SubmenuOpener::SubmenuOpener(const CreateParams& params, Menu& menu,
         MenuContentBuilder buildSubmenu, Args&&... args)
         :
         MenuItem{
@@ -607,13 +607,13 @@ namespace ClaFi::Controls
     }
 
     // The list opens, and the menu stays: nothing closes behind this press.
-    void SubmenuItem::click(ClickEvent& event)
+    void SubmenuOpener::click(ClickEvent& event)
     {
         Button::click(event);
         m_menu.openSubmenu(*this);
     }
 
-    void SubmenuItem::nestedKeyDown(KeyDownEvent& event)
+    void SubmenuOpener::nestedKeyDown(KeyDownEvent& event)
     {
         if (Shortcut{ Keys::Right }.matches(event))
         {

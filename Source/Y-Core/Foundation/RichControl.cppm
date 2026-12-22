@@ -37,11 +37,11 @@ namespace ClaFi
     //export class GetStateEvent;
     ////
 
-    // Whether a display text change needs a repaint or a new layout.
-    export enum class TextRefresh
+    // How much of the display to update after a change.
+    export enum class InvalidationScope
     {
-        Paint,
-        Layout
+        Paint,  // Repaint within the current bounds.
+        Layout  // Recalculate the form layout.
     };
 
     // Uses the dialog style for the radius and window shadow.
@@ -91,8 +91,8 @@ namespace ClaFi
         DECLARE_PROPERTY_STORAGE(ClickTarget, clickTarget, ClickTarget::Parent)
         // Whether the control holds the focus for its current item. See UI-Types
         DECLARE_PROPERTY_STORAGE(FocusScope, focusScope, FocusScope::No)
-        // What the control does for an action it presents. See UI-Types
-        DECLARE_PROPERTY(PresenterRole, presenterRole, PresenterRole::Button)
+        // How the control presents an action. See UI-Types
+        DECLARE_PROPERTY(ActionPresenterRole, actionPresenterRole, ActionPresenterRole::Button)
     public:
         // The style the control wears: its rules in paint, its sizes in layout. See Control-Foundation
         [[nodiscard]] OptionalElementIndex style() const { return m_style; }
@@ -101,9 +101,9 @@ namespace ClaFi
         // The control's own text, handed out live. See Control-Foundation#control-text
         ControlText& text() { return m_text; }
         const ControlText& text() const { return m_text; }
-        void setDisplayText(Text, TextRefresh);
+        void setDisplayText(Text, InvalidationScope);
         // Replaces the words and keeps the parent style sheet. See Control-Foundation#control-text
-        void setPlainDisplayText(std::wstring text, TextRefresh);
+        void setPlainDisplayText(std::wstring text, InvalidationScope);
         TooltipText& tooltipText() { return m_tooltipText; }
         // What the control's text is laid out over, or none.
         [[nodiscard]] const TextFormat* textFormat() const override;
@@ -167,7 +167,7 @@ namespace ClaFi
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void styleMetricsChanged() override;
     private:
-        void refreshDisplayText(TextRefresh);
+        void invalidateAfterTextChange(InvalidationScope);
         // Takes the style's sizes, with the stated ones kept over them.
         void takeStyleMetrics(const ControlMetrics& resolved);
         void applyFixedWidth(FixedWidth size);
@@ -186,7 +186,8 @@ namespace ClaFi
 
     // Takes an action given to a control as a construction property. Declared here and defined
     // in the implementation unit, so this interface needs no more than the action's name.
-    export void attachAction(Action&, RichControl&, PresenterRole = PresenterRole::Button);
+    export void attachAction(Action&, RichControl&,
+        ActionPresenterRole = ActionPresenterRole::Button);
 
 
     template<typename ...Args>
@@ -197,7 +198,7 @@ namespace ClaFi
         INIT_PROPERTY(mouseFocus),
         INIT_PROPERTY(clickTarget),
         INIT_PROPERTY(focusScope),
-        INIT_PROPERTY(presenterRole)
+        INIT_PROPERTY(actionPresenterRole)
     {
         // A resolved index takes precedence over an identifier supplied by the control.
         BIND_PROPERTY_MEMBER(ElementIndex, m_style);
@@ -261,7 +262,7 @@ namespace ClaFi
         // The control's own text, as a literal.
         BIND_PROPERTY_ACTION(const wchar_t*, appendText(p));
         // The action supplies a caption only if the control has none. See Control-Foundation
-        BIND_PROPERTY_ACTION(Action, attachAction(p, *this, presenterRole()));
+        BIND_PROPERTY_ACTION(Action, attachAction(p, *this, actionPresenterRole()));
 
         // The On... handler properties are bound by Control's constructor.
     }

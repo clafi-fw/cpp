@@ -65,16 +65,16 @@ namespace ClaFi
 
     // RichControl
 
-    void RichControl::setDisplayText(Text value, const TextRefresh refresh)
+    void RichControl::setDisplayText(Text value, const InvalidationScope scope)
     {
         m_text = std::move(value);
-        refreshDisplayText(refresh);
+        invalidateAfterTextChange(scope);
     }
 
-    void RichControl::setPlainDisplayText(std::wstring text, const TextRefresh refresh)
+    void RichControl::setPlainDisplayText(std::wstring text, const InvalidationScope scope)
     {
         m_text = text;
-        refreshDisplayText(refresh);
+        invalidateAfterTextChange(scope);
     }
 
     // None where the format is empty, so the cache keys an unformatted text the one way.
@@ -202,7 +202,7 @@ namespace ClaFi
         Control::adjustPaint(event);
     }
 
-    void attachAction(Action& action, RichControl& control, const PresenterRole role)
+    void attachAction(Action& action, RichControl& control, const ActionPresenterRole role)
     {
         action.attach(control, role);
     }
@@ -229,9 +229,9 @@ namespace ClaFi
             takeStyleMetrics(styleMetrics(*m_style));
     }
 
-    void RichControl::refreshDisplayText(const TextRefresh refresh)
+    void RichControl::invalidateAfterTextChange(const InvalidationScope scope)
     {
-        if (refresh == TextRefresh::Layout)
+        if (scope == InvalidationScope::Layout)
             invalidateFormAlign();
         else
             invalidate();

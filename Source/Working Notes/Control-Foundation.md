@@ -87,9 +87,9 @@ query.
 
 **A command holding commands is available while nothing claims it** (2026-11-11, found by the
 MillScene showcase's Theme line, the first group line in an application). Action::resolve fell
-back to whether the action had an OnClick handler. A group action has none - its line is an
-Opener and opens the list itself - so the line came out disabled: grayed, and opening nothing on a
-rest of the pointer, a press or Right. opensList() joins the fallback.
+back to whether the action had an OnClick handler. A group action has no click handler.
+Its SubmenuOpener opens the submenu itself. The fallback disabled the item, so hovering,
+clicking and pressing Right all failed to open the submenu. The fallback now checks opensList().
 
 ## Tooltip
 

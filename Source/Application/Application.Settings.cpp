@@ -362,7 +362,7 @@ namespace ClaFi
         const std::wstring value = AppContext::validFrameRate(fps) ? std::format(L"{}", fps) : std::wstring{};
         if (text().plainText() != value)
         {
-            setDisplayText(Text{ value }, TextRefresh::Paint);
+            setDisplayText(Text{ value }, InvalidationScope::Paint);
         }
     }
 
@@ -818,7 +818,7 @@ namespace ClaFi
     {
         Text reading{};
         reading << appContext().scalePercent() << L'%';
-        m_scaleReadout.setDisplayText(std::move(reading), TextRefresh::Paint);
+        m_scaleReadout.setDisplayText(std::move(reading), InvalidationScope::Paint);
     }
 
 }

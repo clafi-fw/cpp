@@ -103,7 +103,7 @@ namespace ClaFi::Controls
         m_highlightedStepCount = value;
         Control::invalidateStates(std::span<Control* const>{ m_items }.subspan(first, last - first));
         // A different count can change the width of the footer.
-        m_footerItem.setDisplayText(footerText(), TextRefresh::Layout);
+        m_footerItem.setDisplayText(footerText(), InvalidationScope::Layout);
     }
 
     // MenuItem closes the popup after the click handler records the selection.

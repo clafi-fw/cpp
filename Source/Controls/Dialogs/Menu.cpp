@@ -86,7 +86,7 @@ namespace ClaFi::Controls
         menu.execute();
     }
 
-    void Menu::openSubmenu(SubmenuItem& group)
+    void Menu::openSubmenu(SubmenuOpener& group)
     {
         if (activePopup() && activePopup()->popupTarget() == &group)
         {
@@ -97,9 +97,9 @@ namespace ClaFi::Controls
         {
             return;
         }
-        for (SubmenuItem* next = &group; next;)
+        for (SubmenuOpener* next = &group; next;)
         {
-            m_pendingSubmenuItem = nullptr;
+            m_pendingSubmenuOpener = nullptr;
             if (!visible() || !next->canTakeFocus())
             {
                 return;
@@ -117,7 +117,7 @@ namespace ClaFi::Controls
                 close();
                 return;
             }
-            next = m_pendingSubmenuItem;
+            next = m_pendingSubmenuOpener;
         }
     }
 
