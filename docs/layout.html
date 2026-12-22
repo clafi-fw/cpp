@@ -1364,7 +1364,10 @@ with the new state in <code>event.expanded()</code>.</p>
 
 <p><strong><code>PageControl</code></strong> - a stack showing one of its pages at a time.
 Call <code>setCurrentItem(page)</code> to select a page. Selecting a page preserves each
-page's <code>visible()</code> setting. Both sizing modes exclude pages you hide.</p>
+page's <code>visible()</code> setting. Both sizing modes exclude pages you hide.
+Only the current page can be painted. Call <code>setCurrentItem(nullptr)</code> to clear
+the selection. <code>PageControl::parentOf(child)</code> returns the page control that
+owns a direct child, or <code>nullptr</code> if the child has another kind of parent.</p>
 
 <table>
 <tr><th><code>PageSizing</code></th><th>Means</th></tr>
@@ -1375,13 +1378,14 @@ page's <code>visible()</code> setting. Both sizing modes exclude pages you hide.
 <p><strong><code>TabbedBox</code></strong> shows the page bound to the selected tab.
 Choose <code>TabPlacement::Left</code> (the default), <code>Top</code> or <code>Bottom</code>
 when you create the box. A standalone <code>TabStrip</code> defaults to <code>Top</code> and
-also supports <code>Right</code>. Call <code>strip.bindPages(pages)</code> to keep a
-standalone strip in sync with a <code>PageControl</code>. Focusing a control on another
-page also selects its tab.</p>
+also supports <code>Right</code>. When the tab's page belongs to a <code>PageControl</code>,
+selecting the tab selects that page automatically. Selecting the page directly or focusing
+a control on it also selects its tab.</p>
 
 <p>Use <code>tabStrip()</code> to access the strip. Call <code>addTabFor(page, caption)</code>
-to bind a tab to an existing page, or pass <code>TabPageBinding{ page }</code> to
-<code>addTab()</code>. Pass <code>TabStripPadding</code> and <code>TabStripSpacing</code> to
+to bind a tab to an existing page, or pass <code>Page{ page }</code> to
+<code>addTab()</code>. Use <code>tab.setPage(page)</code> to assign a page later.
+Pass <code>TabStripPadding</code> and <code>TabStripSpacing</code> to
 <code>TabbedBox</code> to override the strip's default padding and spacing.</p>
 
 <p><code>TabViewMode::Tab</code> joins the selected tab to the page with a line.

@@ -24,13 +24,12 @@ import ClaFi.Core.Graphics.Canvas;
 import ClaFi.StdLib;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Stack;
-import ClaFi.Controls.PageControl;
 
 namespace ClaFi::Controls
 {
 
     // The page to show when the tab is selected. See Item-Containers#tabplacement
-    export struct TabPageBinding
+    export struct Page
     {
         RichControl& value;
     };
@@ -107,6 +106,8 @@ namespace ClaFi::Controls
         // The page's surface under the pointer and on the open tab, as the tab's own rule.
         BakedColorRule m_pageRule{ .inputs{ RuleInput::Hot, RuleInput::Selected } };
         ScopedEventConnection m_pageConnection{};
+        ScopedEventConnection m_pageChange{};
+        ScopedEventConnection m_pageDestruction{};
     };
 
     using TabStripBaseClass = SingleSelectionStackView;
@@ -135,15 +136,13 @@ namespace ClaFi::Controls
         template<typename...Args>
         Tab& addTab(Args&&... args) { return add<Tab>(std::forward<Args>(args)...); }
         template<typename TabType = Tab, typename... Args>
-            requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, TabPageBinding> && ...)
+            requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, Page> && ...)
         TabType& addTabFor(RichControl& page, Args&&... args);
         virtual Thickness pageBorder() const = 0;
         [[nodiscard]] TabPlacement tabPlacement() const;
         void setTabPlacement(TabPlacement placement);
         [[nodiscard]] Thickness tabLineThickness() const { return m_tabLineThickness; }
         void setOverlayHost(ContainerBase&);
-        // Keep the selected tab and the current page together, including pages revealed by focus.
-        void bindPages(PageControl&);
         void fitTabs(float delta);
         void tabCreated(Tab*);
     protected:
@@ -172,10 +171,9 @@ namespace ClaFi::Controls
         [[nodiscard]] float lineGap(const AlignEvent&) const;
         [[nodiscard]] bool isTab(const Control&) const;
         [[nodiscard]] Control* pageOf(Control* item) const;
+        void switchPage(Control* previous, Control* page);
     private:
         ContainerBase* m_overlayHost{};
-        PageControl* m_pages{};
-        ScopedEventConnection m_pageChange{};
         TabPlacement m_tabPlacement;
         Thickness m_tabLineThickness{ Thickness::Thin };
         std::vector<Tab*> m_tabsInPaintOrder{};
@@ -212,7 +210,7 @@ namespace ClaFi::Controls
             std::forward<Args>(args)...
         }
     {
-        Props::ifThereIs<TabPageBinding>([&](const auto& p) {
+        Props::ifThereIs<Page>([&](const auto& p) {
             setPage(&p.value);
             }, std::forward<Args>(args)...);
         tabCreated(params.parent);
@@ -231,26 +229,6 @@ namespace ClaFi::Controls
         setScaledWidth(scaledWidth() - value);
         Control& strip = parent();
         setControlScaledWidth(strip, strip.scaledWidth() - value);
-    }
-
-    void Tab::setPage(RichControl* page)
-    {
-        if (m_page == page)
-            return;
-
-        m_page = page;
-        m_actualPageColor.clear();
-        m_actualPageRadii = {};
-
-        if (RichControl* pageSurface = visualPage(m_page))
-            m_pageConnection = pageSurface->onPaint(
-                [this](PaintEvent& event) {
-                    m_actualPageColor = event.surfaceRgb().fullyOpaque();
-                    m_actualPageHsl = event.surfaceHsl();
-                    m_actualPageTextHsl = event.textHsl();
-                    m_actualPageLightness = event.lightness();
-                    m_actualPageRadii = event.cornerRadii();
-                });
     }
 
     TabStripBase& Tab::parent() const
@@ -588,10 +566,10 @@ namespace ClaFi::Controls
     }
 
     template<typename TabType, typename... Args>
-        requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, TabPageBinding> && ...)
+        requires std::derived_from<TabType, Tab> && (!std::same_as<std::decay_t<Args>, Page> && ...)
     TabType& TabStripBase::addTabFor(RichControl& page, Args&&... args)
     {
-        return add<TabType>(std::forward<Args>(args)..., TabPageBinding{ page });
+        return add<TabType>(std::forward<Args>(args)..., Page{ page });
     }
 
     void TabStripBase::tabCreated(Tab* tab)
@@ -800,60 +778,6 @@ namespace ClaFi::Controls
     bool TabStripBase::defaultCanFocusItem(Control& item)
     {
         return m_allTabs.contains(&item);
-    }
-
-    Control* TabStripBase::pageOf(Control* item) const
-    {
-        return m_allTabs.contains(item) ? static_cast<Tab*>(item)->page() : nullptr;
-    }
-
-    void TabStripBase::bindPages(PageControl& pages)
-    {
-        m_pages = &pages;
-        m_pageChange = pages.onCurrentItemChange([this](CurrentItemChangeEvent&) {
-            Control* page = m_pages->currentItem();
-            if (!page || pageOf(currentItem()) == page)
-                return;
-            for (Control* item : m_allTabs)
-            {
-                if (static_cast<Tab*>(item)->page() == page)
-                {
-                    recordCurrentItem(item);
-                    return;
-                }
-            }
-        });
-    }
-
-    void TabStripBase::currentItemChanged(CurrentItemChangeEvent& event)
-    {
-        Control* page = pageOf(currentItem());
-        Control* previous = pageOf(event.previousItem);
-        if (m_pages)
-        {
-            if ((page || previous) && m_pages->currentItem() != page)
-                m_pages->setCurrentItem(page, ScrollIntoView::No);
-        }
-        else
-        {
-            if (previous && previous != page)
-                suppressChild(*previous, true);
-            if (page)
-                suppressChild(*page, false);
-        }
-        TabStripBaseClass::currentItemChanged(event);
-        if (m_overlayHost)
-        {
-            if (event.previousItem)
-                m_overlayHost->removeOverlayControl(*event.previousItem);
-            if (currentItem())
-                m_overlayHost->addOverlayControl(*currentItem(), ClippingMode::Unbounded);
-        }
-        // A tab opened while the strip has it cut off is held from that moment. The strip brings
-        // it to its place here, whatever path made it current; a request made of the tab itself
-        // answers the same way - see Control::scrollIntoView.
-        if (Control* item = currentItem(); item && item->isHeldInView())
-            scrollChildIntoView(*item, item->boundsInParent());
     }
 
     float TabStripBase::outerPadding() const

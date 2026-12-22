@@ -854,7 +854,6 @@ namespace ClaFi::Browser
         };
 
         m_tabs.setOverlayHost(m_title);
-        m_tabs.bindPages(m_pageControl);
 
         m_tabs.onCurrentItemChange(this, &BrowserControl::handleTabSelect);
 

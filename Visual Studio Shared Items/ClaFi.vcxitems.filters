@@ -2053,6 +2053,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Expander.cppm">
       <Filter>Controls\Containers</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.PageControl.cpp">
+      <Filter>Controls\Containers</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.PageControl.cppm">
       <Filter>Controls\Containers</Filter>
     </ClCompile>
