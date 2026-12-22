@@ -540,7 +540,9 @@ namespace Themes_App
     void ElementPage::addLocalRuleRow(const std::size_t index)
     {
         Grids::RowContainer& row = m_grid.addControlRow(Tag{ index });
-        m_grid.moveControl(row, m_localRuleRows.size() + 1ull);
+        const ControlSpan rows = m_grid.controls();
+        if (moveToPosition(rows.end() - 1, rows.begin() + m_localRuleRows.size() + 1))
+            m_grid.invalidateFormAlign();
         const ControlMetrics& item = styleMetrics(indices().listItem);
         const Padding padding = item.padding;
         const Spacing spacing = item.spacing;

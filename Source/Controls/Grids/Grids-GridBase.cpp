@@ -286,8 +286,16 @@ namespace ClaFi::Controls::Grids
     {
         StackView::controlAdded(control);
         m_rowAdded = &control;
-        if (m_newItemRow && &control != m_newItemRow)
-            moveControl(*m_newItemRow, controls().size());
+        if (!m_newItemRow || &control == m_newItemRow)
+            return;
+        const ControlSpan rows = controls();
+        if (rows.size() < 2 || rows[rows.size() - 2].get() != m_newItemRow)
+        {
+            moveControl(*m_newItemRow, rows.size());
+            return;
+        }
+        moveToPosition(rows.end() - 2, rows.end() - 1);
+        invalidateFormAlign();
     }
 
     bool GridBase::defaultCanSelectItem(const Control& value) const

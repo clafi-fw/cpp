@@ -191,10 +191,19 @@ namespace SeeDocs_App::Ui
                 rows.dividerAbove->deleteSelf();
                 rows.dividerAbove = nullptr;
             }
-            if (i != 0ull && !rows.dividerAbove)
-                rows.dividerAbove = &addDivider(Thickness::Heavy);
-            if (rows.dividerAbove)
-                moveControl(*rows.dividerAbove, place++);
+            if (i != 0ull)
+            {
+                if (rows.dividerAbove)
+                    moveControl(*rows.dividerAbove, place);
+                else
+                {
+                    rows.dividerAbove = &addDivider(Thickness::Heavy);
+                    const ControlSpan children = controls();
+                    if (moveToPosition(children.end() - 1, children.begin() + place))
+                        invalidateFormAlign();
+                }
+                ++place;
+            }
             moveControl(*rows.node, place++);
         }
     }
