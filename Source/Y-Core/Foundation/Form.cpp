@@ -402,17 +402,6 @@ namespace ClaFi
 
     void FormBase::controlHidden(const Control& control)
     {
-        // **The focus a hidden top layer control held goes back to the content**, to the control
-        // it came from, or where showing the form would put it when that control cannot take it.
-        // A notice answered from the keyboard hides its card under the focus.
-        if (m_topLayer && m_topLayer->containsNested(&control)
-            && control.containsNested(Input::focusHolder()))
-        {
-            Control* origin = std::exchange(m_contentFocusBeforeTopLayer, nullptr);
-            if (!origin || !origin->trySetFocus())
-                focusEntryPoint();
-        }
-
         // **A hidden target is as gone as a deleted one.** The popup was placed on where the
         // control stood, and a hidden control stands nowhere: followPopupTarget has no rect to
         // carry it to, so the window stays over the place the control left, with its loop running.
@@ -424,8 +413,25 @@ namespace ClaFi
         // offered.
         const bool popupDropped = m_activePopup
             && control.containsNested(m_activePopup->m_popupTarget);
+        // Follow focus through the popup only when closing it. A menu on another control
+        // keeps the keyboard when the control behind it disappears.
+        const bool hadPopupFocus = popupDropped && control.isFocused();
         if (popupDropped)
             dropActivePopup();
+
+        // **The focus a hidden top layer control held goes back to the content**, to the control
+        // it came from, or where showing the form would put it when that control cannot take it.
+        // A notice answered from the keyboard hides its card under the focus.
+        bool focusHidden = control.containsNested(Input::focusHolder());
+        if ((focusHidden || hadPopupFocus) && m_topLayer && m_topLayer->containsNested(&control))
+        {
+            Control* origin = std::exchange(m_contentFocusBeforeTopLayer, nullptr);
+            if (!origin || !origin->trySetFocus())
+                focusEntryPoint();
+            focusHidden = control.containsNested(Input::focusHolder());
+            if (!focusHidden)
+                return;
+        }
 
         // **The focus is only ever on something on screen**, so the focus a hidden control holds
         // leaves it - MillScene hiding its title bar for fullscreen under a focused button is the
@@ -434,7 +440,6 @@ namespace ClaFi
         // focus a dropped popup hands back, which cannot go to its hidden target. Where nothing
         // over it can, the focus the hidden control holds goes to nobody, and the next key starts
         // at the root.
-        const bool focusHidden = control.containsNested(Input::focusHolder());
         if (!popupDropped && !focusHidden)
             return;
         for (Control* over = control.parent(); over; over = over->parent())
@@ -2141,11 +2146,12 @@ namespace ClaFi
     // coming from nowhere, or from another window, keeps none.
     void FormBase::rememberContentFocus()
     {
-        Control* holder = Input::focusHolder();
-        if (holder && m_topLayer->containsNested(holder))
+        if (m_topLayer->isFocused())
             return;
-        const bool fromContent = holder && m_content.containsNested(holder);
-        m_contentFocusBeforeTopLayer = fromContent ? holder : nullptr;
+        Control* holder = Input::focusHolder();
+        if (holder && isNestedPopup(holder->getForm()))
+            holder = m_focusBeforePopup;
+        m_contentFocusBeforeTopLayer = m_content.containsNested(holder) ? holder : nullptr;
     }
 
     WindowFrame FormBase::designFrame() const

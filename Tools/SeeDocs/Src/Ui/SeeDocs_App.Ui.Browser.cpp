@@ -2470,7 +2470,7 @@ namespace SeeDocs_App::Ui
             if (BrowserPage* page = currentPage())
                 page->invalidate();
         }
-        if (m_searchBox.containsNested(Input::focusHolder()))
+        if (m_searchBox.isFocused())
             showSearchSuggestions();
         else
             clearSearchSuggestions();
@@ -2491,9 +2491,9 @@ namespace SeeDocs_App::Ui
         SurfacePage* page = surfacePage();
         if (!page)
             return;
-        const bool fromPage = page->containsNested(Input::focusHolder());
+        const bool shouldFocusMatch = page->isFocused();
         page->view().pageMatches().moveToMatch(target);
-        if (fromPage)
+        if (shouldFocusMatch)
             page->view().focusCurrentMatch();
         updateMatchStatus();
     }
@@ -2527,7 +2527,7 @@ namespace SeeDocs_App::Ui
     // or in the browser outside the pages.
     void SurfaceBrowser::restoreFocusAfterSearch()
     {
-        if (!m_searchBox.containsNested(Input::focusHolder()))
+        if (!m_searchBox.isFocused())
             return;
         SurfacePage* page = surfacePage();
         if (page && page->view().focusCurrentMatch())
@@ -2539,16 +2539,17 @@ namespace SeeDocs_App::Ui
             page->view().focusContent();
     }
 
-    // Read before the walk ends, while the focus is still where it comes from - and only inside the
-    // browser, which is told of its controls' deletion.
+    // Find can run while a menu still holds the keyboard. Save the control behind it for
+    // Escape, and only inside the browser, which is told when that control is deleted.
     void SurfaceBrowser::nestedControlFocusing(FocusEvent& event)
     {
-        Control* from = Input::focusHolder();
-        if (m_searchBox.containsNested(event.control)
-            && containsNested(from)
-            && !m_searchBox.containsNested(from))
+        if (m_searchBox.containsNested(event.control) && !m_searchBox.isFocused())
         {
-            m_focusBeforeSearch = from;
+            Control* from = Input::focusHolder();
+            if (from && form().isNestedPopup(&from->form()))
+                from = form().focusBeforePopup();
+            if (containsNested(from))
+                m_focusBeforeSearch = from;
         }
         BrowserControl::nestedControlFocusing(event);
     }

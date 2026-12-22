@@ -304,7 +304,7 @@ namespace PascalScripts_App
         const std::size_t firstMatchIndex =
             m_currentMatchIndex / k_matchesPerPage * k_matchesPerPage;
         const std::size_t pastLastMatchIndex = std::min(firstMatchIndex + k_matchesPerPage, total);
-        const bool focusInResults = m_resultsPanel.containsNested(Input::focusDelegate());
+        const bool shouldFocusMatch = m_resultsPanel.isFocused();
         if (m_firstMatchIndexOnPage != firstMatchIndex)
         {
             m_firstMatchIndexOnPage = firstMatchIndex;
@@ -339,7 +339,7 @@ namespace PascalScripts_App
                     ScrollIntoView::No);
             }
             setCurrentItem(row);
-            if (focusInResults)
+            if (shouldFocusMatch)
             {
                 row.setFocus();
             }

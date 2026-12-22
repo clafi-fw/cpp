@@ -398,7 +398,7 @@ namespace SeeDocs_App::Ui
                 m_workspace.removeSource(m_project, row->writtenPath());
                 const SourceRows::iterator next =
                     m_sourceRows.erase(std::ranges::find(m_sourceRows, row));
-                const bool hadFocusOrSelection = row->containsNested(Input::focusHolder())
+                const bool hadFocusOrSelection = row->isFocused()
                     || descriptor().selectedRow() == row;
                 row->deleteSelf();
                 if (hadFocusOrSelection)
