@@ -495,7 +495,6 @@ namespace ClaFi::PathArt::HighWire
         PixelPath endWindows;
         PixelPath litEndWindows;
         PixelPath dimEndWindows;
-        PixelPath endGlints;
         PixelPath windowSills;
         PixelPath rails;
         PixelPath railHighlights;
@@ -611,12 +610,6 @@ namespace ClaFi::PathArt::HighWire
                     else
                     {
                         addEndWindow(endWindows);
-                        if ((floor + bay) % 3 == 0)
-                        {
-                            const float glintTop = arched ? spring : lintel;
-                            addQuad(endGlints, endWall(left, glintTop), endWall(left + 2, glintTop),
-                                endWall(left + 2, sill), endWall(left, sill));
-                        }
                     }
                 }
                 const float mullion = std::lerp(farEdge, nearEdge, 0.5f);
@@ -684,7 +677,6 @@ namespace ClaFi::PathArt::HighWire
             drawLitEndWindows(frame, shopUpperEndWindows, shopUpperEndGlowReach, displayLight, displayLight,
                 k_shopWindowGlowOpacity);
         }
-        fillShape(frame, endGlints, SolidColor{ Color::between(trimHighlight, shadow, k_endShade) });
         addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
             wall(front, eaves, -2), wall(back, eaves, -2));
         addQuad(endLedges, wall(front, roof, -2), wall(front, roof, faceWidth),
