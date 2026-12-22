@@ -12,6 +12,7 @@ import ClaFi.Controls.Stack;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
 
@@ -28,6 +29,9 @@ namespace ClaFi::Documents
         template<typename... Args>
         explicit DocumentsBasePage(const CreateParams&, Args&&...);
     public:
+        // Returns a page of the requested type or null. See Documents#documentsbasepage-pageas
+        template<typename Page, typename Source>
+        [[nodiscard]] static auto* pageAs(Source* source);
         [[nodiscard]] DocumentsFolder& folder() const { return m_folder; }
         [[nodiscard]] DocumentsFolder& storageFolder() const { return *m_storage.folder; }
         [[nodiscard]] bool primaryStorage() const { return m_storage.primary; }
@@ -43,9 +47,18 @@ namespace ClaFi::Documents
         // page's own stands under the initiator - the crumb, the Up button, the tab being closed.
         [[nodiscard]] virtual bool saveEdits(Control& /*initiator*/) const { return true; }
     protected:
+        // Makes this page type available to pageAs. See Documents#documentsbasepage-pageas
+        template<typename Page>
+        static void identifyPage(Page& page);
         [[nodiscard]] StackPanel& toolBar() const { return m_toolBar; }
         // The panel the tool bar is the body of, for a page adding a bar of its own beside it.
         [[nodiscard]] Panel& topPanel() const { return m_topPanel; }
+    private:
+        template<typename Page>
+        struct GetPageEvent : Event
+        {
+            Page* page{};
+        };
     private:
         DocumentsFolder& m_folder;
         DocumentStorageView m_storage;
@@ -88,5 +101,24 @@ namespace ClaFi::Documents
         // A page built without a storage prop uses its app folder as the primary view.
         m_storage{ READ_PROPERTY(DocumentStorageView, (DocumentStorageView{ &m_folder, true })) }
     {
+        identifyPage(*this);
+    }
+
+    template<typename Page, typename Source>
+    auto* DocumentsBasePage::pageAs(Source* source)
+    {
+        GetPageEvent<std::remove_const_t<Page>> event;
+        if (source)
+            source->emitEvent(event);
+        using Target = std::conditional_t<std::is_const_v<Source>, const Page, Page>;
+        return static_cast<Target*>(event.page);
+    }
+
+    template<typename Page>
+    void DocumentsBasePage::identifyPage(Page& page)
+    {
+        page.connectEvent([&page](GetPageEvent<Page>& event) {
+            event.page = &page;
+        });
     }
 }

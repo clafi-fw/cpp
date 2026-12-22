@@ -237,6 +237,7 @@ namespace ClaFi::Documents
         // The application home is the listing over the browser's registered folders.
         m_storageTiles{ READ_PROPERTY(StorageTilesView, StorageTilesView{}).tiles }
     {
+        identifyPage(*this);
         if (!m_storageTiles && folder().templates().size() > 1)
         {
             m_newButton.connectEvent(this, &DocumentsHomePageBase::showTemplates);

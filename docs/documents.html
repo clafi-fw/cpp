@@ -367,11 +367,14 @@ page below the root. The root itself returns the root.</p>
 <code>currentHomePage()</code> and <code>currentDocumentPage()</code> return the current page
 of that kind. On a <code>DocumentsBrowser</code> they return the configured page types.
 Use <code>homePageOf(tab.page())</code> and <code>documentPageOf(tab.page())</code> for
-a particular tab of this browser. Each returns null for an absent page or a different tag.</p>
-<p>In a <code>DocumentsBrowserBase</code> subclass, use
-<code>taggedPage&lt;Page&gt;(page, tag)</code> for a page type you supply. Reserve a
-distinct tag for that type. The helper checks the tag before casting and returns null for
-a missing page or a different tag. Use <code>const Page</code> for a const page pointer.</p>
+a particular tab of this browser. Each returns null if the tab has no page or the page
+is of another kind.</p>
+<p><strong>To look up a custom page type, call <code>identifyPage(*this)</code> in its
+constructor.</strong> For example, a <code>SearchPage</code> derived from
+<code>DocumentsBasePage</code> can then be found with
+<code>DocumentsBasePage::pageAs&lt;SearchPage&gt;(tab.page())</code>. The result is a
+<code>SearchPage*</code> or null. A const source gives a pointer to a const page.
+The browser leaves <code>Tag</code> available for application data.</p>
 <p>Connect the home page's tiles before calling <code>documentTiles()</code>.
 <code>storageTiles()</code> identifies a storage listing. <code>selectFiles(paths)</code>
 and <code>refreshCutItems()</code> update the displayed file selection and cut marks.

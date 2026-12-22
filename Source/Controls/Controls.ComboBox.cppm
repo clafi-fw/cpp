@@ -120,6 +120,7 @@ namespace ClaFi::Controls
     {
         friend class ComboBoxItemList;
     public:
+        // The index selects the item to display. Tag is available for application data.
         ComboBoxItemControl(const CreateParams&, ComboBox&, std::size_t itemIndex);
         // The index of this row in the combo box.
         [[nodiscard]] std::size_t itemIndex() const { return m_itemIndex; }
@@ -341,8 +342,7 @@ namespace ClaFi::Controls
             Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
             comboBox.dropdownItemLayout().buttonLayout,
-            comboBox.m_dropdownItemIconSize,
-            Tag{ itemIndex }
+            comboBox.m_dropdownItemIconSize
         },
         m_comboBox{ comboBox },
         m_itemIndex{ itemIndex }

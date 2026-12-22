@@ -38,10 +38,6 @@ namespace ClaFi::Documents
     using namespace Controls;
     using namespace Browser;
 
-    // The tags a browser tells its two kinds of page apart by.
-    export constexpr TagValue k_homePageTag = 1ull;
-    export constexpr TagValue k_documentPageTag = 2ull;
-
     export template<typename T>
         concept IsDocumentsHomePage = std::derived_from<T, DocumentsHomePageBase>;
     export template<typename T>
@@ -108,8 +104,6 @@ namespace ClaFi::Documents
         void removeStorage(Control& owner, DocumentsFolder& storage);
         void showDocumentProperties(Control& owner, DocumentPropertiesTarget target);
     protected:
-        template<typename Page, typename T>
-        [[nodiscard]] static Page* taggedPage(T* page, TagValue tag);
         void paintOverlay(PaintEvent&) override;
         void pathChanged(const PageData*) override;
         void nestedKeyDown(KeyDownEvent&) override;
@@ -125,7 +119,6 @@ namespace ClaFi::Documents
         bool canRenamePage(PageData&) override;
         std::wstring renamePage(PageData&, AcceptEditEvent&) override;
         void showPage(BrowserTab&) override;
-        // The pages, built on the tab under the tag that tells them apart.
         [[nodiscard]] virtual DocumentsHomePageBase& createHomePage(BrowserTab&) = 0;
         [[nodiscard]] virtual DocumentPage& createDocumentPage(BrowserTab&) = 0;
         [[nodiscard]] static bool isHomePage(const PageData&);
@@ -241,12 +234,6 @@ namespace ClaFi::Documents
     export [[nodiscard]] DocumentsBrowserBase& documentsBrowserOf(DocumentsBasePage& page);
     export [[nodiscard]] const DocumentsBrowserBase& documentsBrowserOf(const DocumentsBasePage& page);
 
-    template<typename Page, typename T>
-    Page* DocumentsBrowserBase::taggedPage(T* page, const TagValue tag)
-    {
-        return page && page->tag() == tag ? static_cast<Page*>(page) : nullptr;
-    }
-
     export template<IsDocumentsHomePage HomePageType, IsDocumentPage DocumentPageType>
         // The browser with its two page types named. See Documents
         class DocumentsBrowser : public DocumentsBrowserBase
@@ -289,7 +276,6 @@ namespace ClaFi::Documents
         BrowserTab& tab)
     {
         return tab.createPage<HomePageType>(
-            Tag{ k_homePageTag },
             &folder(),
             listingView(*tab.pageData()),
             StorageTilesView{ storageTilesFor(*tab.pageData()) }
@@ -301,7 +287,6 @@ namespace ClaFi::Documents
         BrowserTab& tab)
     {
         return tab.createPage<DocumentPageType>(
-            Tag{ k_documentPageTag },
             &folder(),
             DocumentStorageView{ &storageFolder(*tab.pageData()), isHomePage(*tab.pageData()->parent) }
         );

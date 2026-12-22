@@ -126,6 +126,7 @@ namespace ClaFi::Documents
         :
         DocumentsBasePage{ params, std::forward<Args>(args)... }
     {
+        identifyPage(*this);
         // The second half of the button **is** Save as: behind the strip the command names itself
         // in the strip's tooltip and runs off one press.
         m_saveButton.dropdownAction(StdActions::saveAs);

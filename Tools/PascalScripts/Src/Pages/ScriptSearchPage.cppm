@@ -103,6 +103,7 @@ namespace PascalScripts_App
         :
         DocumentsBasePage{ params, std::forward<Args>(args)... }
     {
+        identifyPage(*this);
         setCurrentItem(m_resultsPanel);
         m_previousPageButton.hide();
         m_nextPageButton.hide();

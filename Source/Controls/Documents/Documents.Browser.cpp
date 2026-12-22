@@ -1159,22 +1159,22 @@ namespace ClaFi::Documents
 
     DocumentsHomePageBase* DocumentsBrowserBase::homePageOf(RichControl* page)
     {
-        return taggedPage<DocumentsHomePageBase>(page, k_homePageTag);
+        return DocumentsBasePage::pageAs<DocumentsHomePageBase>(page);
     }
 
     const DocumentsHomePageBase* DocumentsBrowserBase::homePageOf(const RichControl* page)
     {
-        return taggedPage<const DocumentsHomePageBase>(page, k_homePageTag);
+        return DocumentsBasePage::pageAs<DocumentsHomePageBase>(page);
     }
 
     DocumentPage* DocumentsBrowserBase::documentPageOf(RichControl* page)
     {
-        return taggedPage<DocumentPage>(page, k_documentPageTag);
+        return DocumentsBasePage::pageAs<DocumentPage>(page);
     }
 
     const DocumentPage* DocumentsBrowserBase::documentPageOf(const RichControl* page)
     {
-        return taggedPage<const DocumentPage>(page, k_documentPageTag);
+        return DocumentsBasePage::pageAs<DocumentPage>(page);
     }
 
     void DocumentsBrowserBase::initialize(BrowserSettings& settings)
@@ -1794,7 +1794,7 @@ namespace ClaFi::Documents
 
     bool DocumentsBrowserBase::canLeavePage(BrowserTab& tab, Control& initiator)
     {
-        const DocumentsBasePage* page = static_cast<const DocumentsBasePage*>(tab.browserPage());
+        const auto* page = DocumentsBasePage::pageAs<DocumentsBasePage>(tab.browserPage());
         // A tab restored from settings and never opened has no page.
         if (!page || !page->hasUnsavedEdits())
             return true;
@@ -1871,37 +1871,41 @@ namespace ClaFi::Documents
 
     void DocumentsBrowserBase::showPage(BrowserTab& tab)
     {
-        TagValue needTag = 0ull;
+        enum class PageKind { Other, Home, Document };
+
         const PageData& data = *tab.pageData();
-        auto* tabPage = static_cast<DocumentsBasePage*>(tab.browserPage());
+        auto* tabPage = DocumentsBasePage::pageAs<DocumentsBasePage>(tab.browserPage());
+        DocumentsHomePageBase* home = homePageOf(tabPage);
+        const PageKind current = home ? PageKind::Home
+            : documentPageOf(tabPage) ? PageKind::Document : PageKind::Other;
+        PageKind needed = PageKind::Other;
         if (isDocumentPage(data))
         {
             const bool hasRetainedDocument = tab.isOnRestoredPage()
-                || (documentPageOf(tabPage) && &tabPage->pageData() == &data);
+                || (current == PageKind::Document && &tabPage->pageData() == &data);
             const bool filePage = data.name.ends_with(m_folder.kind().extension);
-            needTag = storageFolder(data).available() || !filePage || hasRetainedDocument
-                ? k_documentPageTag : k_homePageTag;
+            needed = storageFolder(data).available() || !filePage || hasRetainedDocument
+                ? PageKind::Document : PageKind::Home;
         }
         else if (isHomePage(data) || isFolderPage(data))
         {
-            needTag = k_homePageTag;
+            needed = PageKind::Home;
         }
 
         std::wstring pathToSelect{};
         if (tabPage)
         {
-            const TagValue tabTag = tabPage->tag<TagValue>();
             // **A page is built for one page data and holds it by reference**, so a tab that has
             // moved to a different one needs a new page even where the kind of page is the same.
             // Kept, the editor would go on showing the document it was built for, and saving to
             // that document's file, while the caption, the path and the tab all named the one
             // chosen.
             const bool pageDataChanged = &tabPage->pageData() != tab.pageData();
-            if (tabTag != needTag || pageDataChanged)
+            if (current != needed || pageDataChanged)
             {
                 // Only the home page lands on an item, and only it reads this.
-                if ((tabTag == k_documentPageTag || isFolderPage(tabPage->pageData()))
-                    && needTag == k_homePageTag
+                if ((current == PageKind::Document || isFolderPage(tabPage->pageData()))
+                    && needed == PageKind::Home
                     && tabPage->pageData().parent == tab.pageData())
                     pathToSelect = tabPage->pageData().path();
                 tabPage = nullptr;
@@ -1910,9 +1914,9 @@ namespace ClaFi::Documents
 
         if (!tabPage)
         {
-            switch (needTag)
+            switch (needed)
             {
-                case k_homePageTag:
+                case PageKind::Home:
                 {
                     DocumentsHomePageBase& homePage = createHomePage(tab);
                     // The page a tab is coming up from is the item to land on.
@@ -1921,7 +1925,7 @@ namespace ClaFi::Documents
                     tabPage = &homePage;
                     break;
                 }
-                case k_documentPageTag:
+                case PageKind::Document:
                 {
                     DocumentPage& documentPage = createDocumentPage(tab);
                     // The page reads its document out of the tab's view state, so the saved one
@@ -1939,7 +1943,7 @@ namespace ClaFi::Documents
             if (tabPage)
                 tabPage->restoreViewState();
         }
-        else if (DocumentsHomePageBase* home = homePageOf(tabPage))
+        else if (home)
         {
             home->restoreListViewMode();
         }

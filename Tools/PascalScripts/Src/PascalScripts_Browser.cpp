@@ -8,6 +8,7 @@ import ClaFi.Controls.DropList;
 import ClaFi.Controls.SearchBox;
 import ClaFi.Controls.CodeBox;
 import ClaFi.Controls.TextBox;
+import ClaFi.Documents.BasePage;
 import ClaFi.Documents.Browser;
 import ClaFi.Documents.Folder;
 import ClaFi.Documents.HomePage;
@@ -28,7 +29,6 @@ namespace PascalScripts_App
 {
     namespace
     {
-        constexpr TagValue k_searchPageTag = 3;
         constexpr std::wstring_view k_searchPrefix = L".search=";
         constexpr std::size_t k_maxFileSuggestions = 10;
 
@@ -92,10 +92,11 @@ namespace PascalScripts_App
         const std::wstring query = searchQueryFromPage(pageData);
         if (!query.empty() && pageData.parent)
         {
-            const Browser::BrowserPage* loadedPage = tab.browserPage();
+            const auto* loadedPage = Documents::DocumentsBasePage::pageAs<ScriptSearchPage>(
+                tab.browserPage());
             if (!loadedPage || &loadedPage->pageData() != &pageData)
             {
-                auto& page = tab.createPage<ScriptSearchPage>(Tag{ k_searchPageTag }, &folder());
+                auto& page = tab.createPage<ScriptSearchPage>(&folder());
                 const auto& storages = *storageTilesFor(homePageData());
                 const auto selectionChanged = [this]() {
                     updateMatchStatus();
@@ -142,7 +143,7 @@ namespace PascalScripts_App
 
     ScriptSearchPage* ScriptsBrowser::currentSearchResultsPage()
     {
-        return taggedPage<ScriptSearchPage>(currentPage(), k_searchPageTag);
+        return Documents::DocumentsBasePage::pageAs<ScriptSearchPage>(currentPage());
     }
 
     const Documents::StorageTile* ScriptsBrowser::currentStorageTile()
