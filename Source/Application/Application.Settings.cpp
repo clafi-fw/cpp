@@ -695,7 +695,7 @@ namespace ClaFi
     {
         const auto addMode = [this, &themes](const std::wstring_view caption, const ColorModeSetting mode,
             DrawIconFunc drawIcon) -> ToolButton& {
-            ToolButton& button = m_colorModes.add<ToolButton>(Text{ caption }, Tag{ mode },
+            ToolButton& button = m_colorModes.add<ToolButton>(Text{ caption },
                 MouseFocus::Self, ButtonLayout::IconOnly, k_themeIconSize,
                 ShowSelectionOnSurface::Yes, VerticalAlign::Center);
             button.onDrawIcon(std::move(drawIcon));
