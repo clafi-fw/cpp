@@ -172,14 +172,14 @@ namespace SeeDocs_App
         std::vector<ConditionalState> m_frames;
     };
 
-    export struct CommentMarks
+    export struct CommentOpener
     {
         std::size_t start;
         std::size_t end;
-        std::wstring_view closer;
+        std::wstring_view closingDelimiter;
     };
 
-    export [[nodiscard]] std::optional<CommentMarks> commentMarksAt(std::wstring_view text,
+    export [[nodiscard]] std::optional<CommentOpener> commentOpenerAt(std::wstring_view text,
         std::size_t at, std::optional<SourceLanguage> language = std::nullopt);
 
     // One line of a comment cut in three: what stands before its words, the words, what after.
@@ -200,17 +200,17 @@ namespace SeeDocs_App
     export struct CommentTextLine
     {
         std::wstring words;
-        std::size_t line{ 0 };   // npos for the empty line ending a paragraph
+        std::size_t commentLineIndex{ 0 };   // npos for an inserted paragraph break
     };
 
     export using CommentTextLines = std::vector<CommentTextLine>;
 
     // A comment's lines as the file holds them, cut into what each says. The comment opens at the
     // column given on the first line, and on every other line it is the line's whole. See README
-    export [[nodiscard]] CommentLines cutComment(std::span<const std::wstring_view> lines,
+    export [[nodiscard]] CommentLines parseCommentLines(std::span<const std::wstring_view> lines,
         std::size_t start, SourceLanguage, HintFormat);
     // An empty line separates adjacent paragraphs.
-    export [[nodiscard]] CommentTextLines textLinesOf(const CommentLines&);
+    export [[nodiscard]] CommentTextLines extractHintLines(const CommentLines&);
     export [[nodiscard]] std::wstring commentText(const CommentLines&);
 
     export template<typename Source>
@@ -220,18 +220,18 @@ namespace SeeDocs_App
         std::vector<std::wstring_view> lines;
         for (std::size_t i = first; i != end; ++i)
             lines.push_back(source.line(i));
-        return commentText(cutComment(lines, start, language, format));
+        return commentText(parseCommentLines(lines, start, language, format));
     }
 
     // Whether words opening a line of a comment start a part of it of their own: a doc command
     // such as @param, or a doc tag such as <summary>.
-    export [[nodiscard]] bool opensPart(std::wstring_view words);
+    export [[nodiscard]] bool startsWithDocCommandOrTag(std::wstring_view words);
     // A comment line's lead without the brief's command or the summary's tag it may end with.
     export [[nodiscard]] std::wstring_view leadWithoutBrief(std::wstring_view lead);
 
     // A comment line's words with its separators taken out: a run of three or more of one mark
     // - ---, ===, ***, ~~~, ###, ___, +++ - draws a line and says nothing.
-    export [[nodiscard]] std::wstring withoutSeparators(std::wstring_view words);
+    export [[nodiscard]] std::wstring removeCommentSeparators(std::wstring_view words);
 
     export template<typename Source, typename Body, typename AppendLine>
     [[nodiscard]] Comment declarationComment(const Source& source, const std::size_t line,
@@ -243,7 +243,7 @@ namespace SeeDocs_App
         std::wstring trailingWords;
         if (const SourceToken* tail = source.trailingCommentToken(line))
         {
-            comment.trailing = withoutSeparators(body(source.tokenText(*tail)));
+            comment.trailing = removeCommentSeparators(body(source.tokenText(*tail)));
             const std::size_t end = line + 1 + continuationCount(source, *tail);
             trailingWords = commentWords(source, line, end, tail->start, language, rules.format);
         }

@@ -122,7 +122,7 @@ namespace SeeDocs_App
         // marks, a TODO, a doc command or tag.
         [[nodiscard]] bool opensMarkup(const std::wstring_view word)
         {
-            if (word == L"-" || word.starts_with(k_todo) || opensPart(word))
+            if (word == L"-" || word.starts_with(k_todo) || startsWithDocCommandOrTag(word))
                 return true;
             return !word.empty() && word.find_first_not_of(L'#') == std::wstring_view::npos;
         }
@@ -509,7 +509,7 @@ namespace SeeDocs_App
             for (std::size_t i = first; i != end; ++i)
                 views.push_back(file.lines[i].text);
             FoundComment found{ .place = place, .first = first };
-            found.lines = cutComment(views, start, language, format);
+            found.lines = parseCommentLines(views, start, language, format);
             found.words = commentText(found.lines);
             return found;
         }
@@ -743,9 +743,9 @@ namespace SeeDocs_App
         using Segments = std::vector<Segment>;
 
         // The marks a lead opens a comment with past its indent; none for a line inside a block.
-        [[nodiscard]] std::optional<CommentMarks> leadMarks(const std::wstring_view lead)
+        [[nodiscard]] std::optional<CommentOpener> leadMarks(const std::wstring_view lead)
         {
-            return commentMarksAt(lead, ClaFi::countLeadingBlanks(lead));
+            return commentOpenerAt(lead, ClaFi::countLeadingBlanks(lead));
         }
 
         [[nodiscard]] bool hasHintText(const CommentLine& line)
@@ -758,12 +758,12 @@ namespace SeeDocs_App
         // words in under the first line's.
         [[nodiscard]] std::wstring madeInnerLead(const std::wstring_view lead)
         {
-            const std::optional<CommentMarks> marks = leadMarks(lead);
+            const std::optional<CommentOpener> marks = leadMarks(lead);
             if (!marks)
                 return std::wstring{ lead };
             const std::wstring_view opener = lead.substr(marks->start, marks->end - marks->start);
             const std::wstring before{ lead.substr(0, marks->start) };
-            if (marks->closer.empty())
+            if (marks->closingDelimiter.empty())
                 return before + std::wstring{ opener } + L" ";
             if (opener.starts_with(L"/**") || opener.starts_with(L"/*!"))
                 return before + L" * ";
@@ -781,11 +781,11 @@ namespace SeeDocs_App
             for (std::size_t i = 0; i != lines.size(); ++i)
             {
                 const CommentLine& line = lines[i];
-                const std::optional<CommentMarks> marks = insideBlock
+                const std::optional<CommentOpener> marks = insideBlock
                     ? std::nullopt
                     : leadMarks(line.lead);
                 bool opens = !insideBlock;
-                if (marks && marks->closer.empty())
+                if (marks && marks->closingDelimiter.empty())
                 {
                     const std::wstring own = line.lead.substr(marks->start,
                         marks->end - marks->start);
@@ -798,12 +798,12 @@ namespace SeeDocs_App
                 }
                 if (opens)
                 {
-                    const bool block = marks && !marks->closer.empty();
+                    const bool block = marks && !marks->closingDelimiter.empty();
                     segments.push_back({ .first = i, .end = i, .block = block });
                 }
                 segments.back().end = i + 1;
                 segmentOf[i] = segments.size() - 1;
-                if (marks && !marks->closer.empty())
+                if (marks && !marks->closingDelimiter.empty())
                     insideBlock = line.tail.empty();
                 else if (insideBlock && !line.tail.empty())
                     insideBlock = false;
@@ -964,7 +964,7 @@ namespace SeeDocs_App
             const CommentLines& lines = comment.lines;
             std::vector<std::size_t> segmentOf;
             Segments segments = segmentsOf(lines, segmentOf);
-            const CommentTextLines text = textLinesOf(lines);
+            const CommentTextLines text = extractHintLines(lines);
             Lines oldWords;
             for (const CommentTextLine& line : text)
                 oldWords.push_back(line.words);
@@ -973,10 +973,10 @@ namespace SeeDocs_App
             {
                 if (block.kind == NoteBlockKind::Blank)
                     continue;
-                const std::size_t last = text[block.end - 1].line;
+                const std::size_t last = text[block.end - 1].commentLineIndex;
                 before.push_back({
                     .flowed = block.flowed,
-                    .first = text[block.first].line,
+                    .first = text[block.first].commentLineIndex,
                     .end = last + 1
                 });
             }
@@ -1050,9 +1050,9 @@ namespace SeeDocs_App
                 if (oldFirst != std::wstring::npos)
                 {
                     const std::wstring_view old = lines[oldFirst].lead;
-                    const std::optional<CommentMarks> marks = leadMarks(old);
+                    const std::optional<CommentOpener> marks = leadMarks(old);
                     briefed = leadWithoutBrief(old).size() != old.size()
-                        && (!marks || marks->closer.empty());
+                        && (!marks || marks->closingDelimiter.empty());
                 }
                 std::wstring lead = part.innerLead;
                 if (firstInPart && part.firstHintLineHasOpener)
@@ -1298,10 +1298,10 @@ namespace SeeDocs_App
         // dressing the lines between, and a Delphi block's words set in under its opener with the
         // closer after the last of them.
         [[nodiscard]] Lines newComment(const std::wstring& indent, const std::wstring_view marks,
-            const std::wstring_view closer, const std::wstring_view words)
+            const std::wstring_view closingDelimiter, const std::wstring_view words)
         {
             const std::wstring opener = indent + std::wstring{ marks };
-            if (closer.empty())
+            if (closingDelimiter.empty())
                 return wordLines(words, opener + L" ", opener + L" ", opener);
             if (marks.starts_with(k_blockComment))
             {
@@ -1309,12 +1309,12 @@ namespace SeeDocs_App
                 const std::wstring dressed = indent + L" * ";
                 for (std::wstring& line : wordLines(words, dressed, dressed, indent + L" *"))
                     result.push_back(std::move(line));
-                result.push_back(indent + L" " + std::wstring{ closer });
+                result.push_back(indent + L" " + std::wstring{ closingDelimiter });
                 return result;
             }
             const std::wstring setIn = indent + std::wstring(marks.size() + 1, L' ');
             Lines result = wordLines(words, opener + L" ", setIn, {});
-            result.back() += L" " + std::wstring{ closer };
+            result.back() += L" " + std::wstring{ closingDelimiter };
             return result;
         }
 
@@ -1326,8 +1326,8 @@ namespace SeeDocs_App
             {
                 if (!line.includedInHint || !line.tail.empty())
                     return false;
-                const std::optional<CommentMarks> marks = leadMarks(line.lead);
-                if (!marks || !marks->closer.empty())
+                const std::optional<CommentOpener> marks = leadMarks(line.lead);
+                if (!marks || !marks->closingDelimiter.empty())
                     return false;
                 const std::wstring own = line.lead.substr(marks->start, marks->end - marks->start);
                 if (shared && *shared != own)
@@ -1350,8 +1350,9 @@ namespace SeeDocs_App
                     result.push_back(file.lines[comment.first + i].text);
                     continue;
                 }
-                const std::optional<CommentMarks> marks = leadMarks(line.lead);
-                const bool lineComment = marks && marks->closer.empty() && line.tail.empty();
+                const std::optional<CommentOpener> marks = leadMarks(line.lead);
+                const bool lineComment = marks && marks->closingDelimiter.empty()
+                    && line.tail.empty();
                 if (!lineComment && comment.place != CommentPlace::Body)
                     return {};
                 const bool todo = !line.includedInHint && !line.opensParagraph;
@@ -1397,7 +1398,8 @@ namespace SeeDocs_App
                 {
                     const CommentLine& first = comment.lines.front();
                     const std::size_t start = lines[line].trailing;
-                    const std::optional<CommentMarks> marks = commentMarksAt(file.lines[line].text, start);
+                    const std::optional<CommentOpener> marks =
+                        commentOpenerAt(file.lines[line].text, start);
                     const std::wstring own = marks
                         ? file.lines[line].text.substr(start, marks->end - start)
                         : std::wstring{ k_lineComment };
@@ -1430,10 +1432,11 @@ namespace SeeDocs_App
                             L"its line, so words that take more than its line would run into it.";
                         return std::nullopt;
                     }
-                    const std::wstring_view closer = marks ? marks->closer : std::wstring_view{};
+                    const std::wstring_view closingDelimiter =
+                        marks ? marks->closingDelimiter : std::wstring_view{};
                     result.push_back(onLine);
                     result.push_back({ found.head, 0,
-                        newComment(indent, marksAbove(own), closer, words) });
+                        newComment(indent, marksAbove(own), closingDelimiter, words) });
                     return result;
                 }
                 case CommentPlace::Above:
@@ -1449,7 +1452,7 @@ namespace SeeDocs_App
                     if (oneLine && mayRide && free && isPlainLineComment(comment))
                     {
                         const std::wstring_view lead = comment.lines.front().lead;
-                        const std::optional<CommentMarks> marks = leadMarks(lead);
+                        const std::optional<CommentOpener> marks = leadMarks(lead);
                         const std::wstring own{ lead.substr(marks->start, marks->end - marks->start) };
                         const std::optional<std::wstring> riding = ridingLine(found.code,
                             alignedGap(lines, line, found.code),

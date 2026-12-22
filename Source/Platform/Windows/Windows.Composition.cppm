@@ -44,7 +44,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // The same from the frame texture.
         [[nodiscard]] bool presentSurface(const IntRect& sourceRect, IntPoint destination);
         void setOpacity(float);
-        void setMeasuringFrames(bool value) { m_measuringFrames = value; }
+        void setMeasuringFrames(bool value) { m_isMeasuringFrames = value; }
         [[nodiscard]] bool usingHardware() const { return m_hardware; }
         void stageNextFrame() { m_stageFrame = true; }
         [[nodiscard]] bool publishStagedFrame() { return !m_stageFrame || commit(); }
@@ -75,7 +75,7 @@ namespace ClaFi::PlatformImplementation::Windows
         IntRect m_stale{};
         UINT m_wholeUploadsLeft{ k_bufferCount };
         bool m_stageFrame{ false };
-        bool m_measuringFrames{};
+        bool m_isMeasuringFrames{};
         bool m_hardware{};
         HANDLE m_frameComplete{};
         ComPtr<IDXGIDevice2> m_timedDevice;
@@ -447,7 +447,7 @@ namespace ClaFi::PlatformImplementation::Windows
             {
                 copy(*backBuffer.Get(), *m_frameTexture.Get(), copySource, copyTarget.topLeft());
             }
-            const UINT syncInterval = !m_measuringFrames && i + 1 == presents ? 1 : 0;
+            const UINT syncInterval = !m_isMeasuringFrames && i + 1 == presents ? 1 : 0;
             result = timedCall(L"Present1", m_window, [&]() {
                 return swapChain->Present1(syncInterval, 0, &parameters);
             });
@@ -462,7 +462,7 @@ namespace ClaFi::PlatformImplementation::Windows
             }
         }
         m_stale = chainTarget;
-        if (m_measuringFrames)
+        if (m_isMeasuringFrames)
         {
             if (!bitmap && !m_hardware)
                 return false;

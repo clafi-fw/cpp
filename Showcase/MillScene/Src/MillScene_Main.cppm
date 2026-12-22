@@ -1010,7 +1010,7 @@ void MillSceneForm::updateMetricsReadout()
     m_metricsReadout.text() = Text{ TextAlign::Right, StyledText{ TextStyles::Code, lines } };
 }
 
-// The same window and the same sums as the FPS page - see FpsPage::paintTimeOf and
+// The same window and the same sums as the FPS page - see FpsPage::paintTimeMs and
 // FpsPage::frameRateOf. A window with no frame in it reads zero.
 MillSceneForm::RecentFrameMetrics MillSceneForm::recentFrameMetrics() const
 {

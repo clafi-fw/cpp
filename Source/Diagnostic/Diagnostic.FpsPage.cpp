@@ -196,7 +196,7 @@ namespace ClaFi::Diagnostic
             L"Start the measurement over",
             makeOnEvent<ClickEvent>(this, &FpsPage::restartMeasurement)
         ) },
-        m_footer{ m_footerBar.add<LabelWithTextLayout>(
+        m_frameCountLabel{ m_footerBar.add<LabelWithTextLayout>(
             FixedWidth{ k_footerWidth },
             WordWrap::No,
             VerticalAlign::Center
@@ -207,42 +207,43 @@ namespace ClaFi::Diagnostic
                 writeChartTooltip(event);
             } }
         ) },
-        m_drive{ bindEventMethod<RepeatEvent>(this, &FpsPage::drive), k_driveInterval },
+        m_frameRequestRepeater{
+            bindEventMethod<RepeatEvent>(this, &FpsPage::requestTargetFrame),
+            k_frameRequestInterval
+        },
         m_paintConnection{
             appContext().events().connect(this, &FpsPage::formPainted)
         }
     {
-        writeFooter();
+        updateFrameCountLabel();
     }
 
-    // The page drives only while it shows. Hidden - another tab in front of it - it asks nothing
-    // of anyone, and the window it was driving is left to paint at its own pace.
+    // Hiding the page stops both frame requests and polling for a target.
     void FpsPage::visibilityChanged()
     {
         ScrollBoxWith::visibilityChanged();
         if (visible())
         {
-            m_drive.setIntervals(k_driveInterval, k_driveInterval);
-            m_drive.start();
+            m_frameRequestRepeater.setIntervals(k_frameRequestInterval, k_frameRequestInterval);
+            m_frameRequestRepeater.start();
             return;
         }
 
-        m_drive.stop();
-        stopDriving();
+        m_frameRequestRepeater.stop();
+        pauseFrameMeasurement();
     }
 
-    void FpsPage::drive()
+    void FpsPage::requestTargetFrame()
     {
         FormBase* target = formUnderPointer();
 
-        // With no window under the pointer the repeater looks again after a pause rather than
-        // spinning on nothing. An interval set here is the one the **next** re-arm takes.
-        const MilliSeconds interval = target ? k_driveInterval : k_lookInterval;
-        m_drive.setIntervals(interval, interval);
+        // The new interval takes effect on the next tick.
+        const MilliSeconds interval = target ? k_frameRequestInterval : k_targetPollInterval;
+        m_frameRequestRepeater.setIntervals(interval, interval);
 
         if (!target)
         {
-            stopDriving();
+            pauseFrameMeasurement();
             return;
         }
 
@@ -252,10 +253,10 @@ namespace ClaFi::Diagnostic
         {
             m_target = target;
             m_benchmark.restart();
-            takeTargetFacts(*target);
+            captureTargetWindowDetails(*target);
             m_windowGrid.invalidate();
         }
-        m_driving = true;
+        m_isMeasuringFrames = true;
         // The root's bounds are the window's geometry. The form's own invalidate is the whole
         // surface, margins included, which is a resize frame: it lays the shadow band down and
         // no interaction ever pays for one.
@@ -263,18 +264,18 @@ namespace ClaFi::Diagnostic
     }
 
     // Exclude the pause from the next measurement. See FpsBenchmark::breakFrameSequence
-    void FpsPage::stopDriving()
+    void FpsPage::pauseFrameMeasurement()
     {
-        if (!m_driving)
+        if (!m_isMeasuringFrames)
             return;
 
-        m_driving = false;
+        m_isMeasuringFrames = false;
         m_benchmark.breakFrameSequence();
     }
 
     void FpsPage::formPainted(FormPaintedEvent& event)
     {
-        if (!m_driving || &event.sender() != m_target)
+        if (!m_isMeasuringFrames || &event.sender() != m_target)
             return;
 
         // Every paint is an arrival; one covering the window is a whole frame - see the class note.
@@ -282,7 +283,7 @@ namespace ClaFi::Diagnostic
         const FloatRect window = event.sender().geometry();
         const double paintedArea = painted.area();
         const double windowArea = window.area();
-        const FrameExtent extent = paintedArea < windowArea * k_wholePaintShare
+        const FrameExtent extent = paintedArea < windowArea * k_minWholeFrameCoverage
             ? FrameExtent::Partial
             : FrameExtent::Whole;
 
@@ -299,10 +300,10 @@ namespace ClaFi::Diagnostic
         m_readoutShownAt = event.finishedAt();
         // The sender is live for the length of this call, which is what a title or a scale that
         // moved is read on.
-        takeTargetFacts(event.sender());
+        captureTargetWindowDetails(event.sender());
         m_windowGrid.invalidate();
         m_metricsGrid.invalidate();
-        writeFooter();
+        updateFrameCountLabel();
     }
 
     FormBase* FpsPage::formUnderPointer()
@@ -322,12 +323,12 @@ namespace ClaFi::Diagnostic
 
     // Read while the target is **live** - handed in by whoever holds it as such, never reached
     // through m_target.
-    void FpsPage::takeTargetFacts(FormBase& target)
+    void FpsPage::captureTargetWindowDetails(FormBase& target)
     {
-        m_facts.role = target.windowRole();
-        m_facts.title = target.windowTitle();
-        m_facts.root = target.content().diagnosticText();
-        m_facts.scalePercent = target.scaler().systemPercent();
+        m_targetWindowDetails.role = target.windowRole();
+        m_targetWindowDetails.title = target.windowTitle();
+        m_targetWindowDetails.rootControlDescription = target.content().diagnosticText();
+        m_targetWindowDetails.systemScalePercent = target.scaler().systemPercent();
     }
 
     // The frame side and the CPU share both, which a change of target is not: the share is the
@@ -336,7 +337,7 @@ namespace ClaFi::Diagnostic
     {
         m_benchmark.restart();
         m_benchmark.resetCpuUsage();
-        writeFooter();
+        updateFrameCountLabel();
         invalidate();
     }
 
@@ -369,22 +370,22 @@ namespace ClaFi::Diagnostic
         switch (event.row().tag<WindowRow>())
         {
             case WindowRow::Role:
-                text << (m_facts.role
-                    ? enumName(k_windowRoleNames, *m_facts.role)
+                text << (m_targetWindowDetails.role
+                    ? enumName(k_windowRoleNames, *m_targetWindowDetails.role)
                     : k_noReading);
                 break;
             case WindowRow::Title:
-                text << orNoReading(m_facts.title);
+                text << orNoReading(m_targetWindowDetails.title);
                 break;
             case WindowRow::Root:
-                text << orNoReading(m_facts.root);
+                text << orNoReading(m_targetWindowDetails.rootControlDescription);
                 break;
             case WindowRow::Size:
                 writeSize(text);
                 break;
             case WindowRow::Scale:
-                if (m_facts.scalePercent > 0)
-                    text << m_facts.scalePercent << L'%';
+                if (m_targetWindowDetails.systemScalePercent > 0)
+                    text << m_targetWindowDetails.systemScalePercent << L'%';
                 else
                     text << k_noReading;
                 break;
@@ -446,14 +447,14 @@ namespace ClaFi::Diagnostic
         event.text() << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, spec.name } };
     }
 
-    void FpsPage::writeFooter()
+    void FpsPage::updateFrameCountLabel()
     {
         Text words;
         const std::wstring measured = std::format(L"Measured {} frames, {} whole",
             m_benchmark.frameInterval().sampleCount(),
             m_benchmark.paintTime().sampleCount());
         words << StyledText{ TextStyles::SubBody, ColoredText{ InkGrade::Muted, measured } };
-        m_footer.setDisplayText(std::move(words), TextRefresh::Paint);
+        m_frameCountLabel.setDisplayText(std::move(words), TextRefresh::Paint);
     }
 
     // Both columns of a row say the same thing: the row is one fact about the window.
@@ -521,9 +522,9 @@ namespace ClaFi::Diagnostic
         switch (metric)
         {
             case Metric::PaintTime:
-                return paintTimeOf(reading);
+                return paintTimeMs(reading);
             case Metric::DrawRate:
-                return rateOf(paintTimeOf(reading));
+                return fpsFromMilliseconds(paintTimeMs(reading));
             case Metric::FrameRate:
                 return frameRateOf(reading);
             case Metric::CpuCore:
@@ -534,7 +535,7 @@ namespace ClaFi::Diagnostic
 
     // Over the history, the whole frames in it - or with none there the last whole frame there
     // was. The rest is the aggregate.
-    std::optional<double> FpsPage::paintTimeOf(const Reading reading) const
+    std::optional<double> FpsPage::paintTimeMs(const Reading reading) const
     {
         if (reading != Reading::Stats)
             return aggregateOf(m_benchmark.paintTime(), reading);
@@ -551,7 +552,7 @@ namespace ClaFi::Diagnostic
     std::optional<double> FpsPage::frameRateOf(const Reading reading) const
     {
         if (reading != Reading::Stats)
-            return rateOf(aggregateOf(m_benchmark.frameInterval(), reading));
+            return fpsFromMilliseconds(aggregateOf(m_benchmark.frameInterval(), reading));
 
         if (m_benchmark.frameInterval().sampleCount() == 0)
             return std::nullopt;
@@ -588,7 +589,7 @@ namespace ClaFi::Diagnostic
         noReach("FpsPage: Stats is read over each metric's own window, never off the aggregate");
     }
 
-    std::optional<double> FpsPage::rateOf(const std::optional<double> milliseconds)
+    std::optional<double> FpsPage::fpsFromMilliseconds(const std::optional<double> milliseconds)
     {
         if (!milliseconds || *milliseconds <= 0.0)
             return std::nullopt;

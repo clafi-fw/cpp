@@ -74,12 +74,12 @@ namespace ClaFi::Diagnostic
         };
         // What the window grid says about the target. Copied while the target is live - see
         // the class note.
-        struct TargetFacts
+        struct TargetWindowDetails
         {
             std::optional<WindowRole> role{};
             std::wstring title{};
-            std::wstring root{};
-            int scalePercent{ 0 };
+            std::wstring rootControlDescription{};
+            int systemScalePercent{ 0 };
         };
         // How a metric is named and written. The unit is spelled as it follows the number,
         // gap included: a percent sign closes on its number, a word stands off it.
@@ -90,13 +90,13 @@ namespace ClaFi::Diagnostic
             int decimals;
         };
     private:
-        // One tick of the drive: finds the window under the pointer and asks it for a frame.
-        void drive();
-        void stopDriving();
+        // Each tick requests a frame from the window under the pointer.
+        void requestTargetFrame();
+        void pauseFrameMeasurement();
         void formPainted(FormPaintedEvent&);
         // The form under the pointer, unless it is this page's own. nullptr for none.
         [[nodiscard]] FormBase* formUnderPointer();
-        void takeTargetFacts(FormBase&);
+        void captureTargetWindowDetails(FormBase&);
         // Starts the measurement over: the readings, the chart and the CPU share.
         void restartMeasurement();
         // The rows of the two grids, built once by the constructor.
@@ -110,7 +110,7 @@ namespace ClaFi::Diagnostic
         void writeBackend(Text&) const;
         void writeReading(GetCellTextEvent&) const;
         // The frame counts, written as the readings are and when the measurement starts over.
-        void writeFooter();
+        void updateFrameCountLabel();
         // The tooltips: one per cell of each grid, the method on the caption, the curves on the
         // chart.
         void writeWindowTooltip(GetCellTooltipEvent&) const;
@@ -119,18 +119,18 @@ namespace ClaFi::Diagnostic
         static void writeChartTooltip(AdjustTooltipEvent&);
         // The readings themselves. A metric that has measured nothing answers none.
         [[nodiscard]] std::optional<double> readingOf(Metric, Reading) const;
-        [[nodiscard]] std::optional<double> paintTimeOf(Reading) const;
+        [[nodiscard]] std::optional<double> paintTimeMs(Reading) const;
         [[nodiscard]] std::optional<double> frameRateOf(Reading) const;
         [[nodiscard]] std::optional<double> cpuUsageOf(Reading) const;
         // Last, Worst and Best of an aggregate. Stats is each metric's own and never asked here.
         [[nodiscard]] static std::optional<double> aggregateOf(const SampleStatistics&, Reading);
-        [[nodiscard]] static std::optional<double> rateOf(std::optional<double> milliseconds);
+        [[nodiscard]] static std::optional<double> fpsFromMilliseconds(
+            std::optional<double> milliseconds);
     private:
-        // The share of the window a paint has to cover to be a whole frame of it.
-        static constexpr double k_wholePaintShare{ 0.8 };
-        // Between ticks with a window under the pointer, and between looks without one.
-        static constexpr MilliSeconds k_driveInterval{ 0 };
-        static constexpr MilliSeconds k_lookInterval{ 100 };
+        // A paint covering this fraction of the window counts as a whole frame.
+        static constexpr double k_minWholeFrameCoverage{ 0.8 };
+        static constexpr MilliSeconds k_frameRequestInterval{ 0 };
+        static constexpr MilliSeconds k_targetPollInterval{ 100 };
         // How often the readings are repainted, and how often the chart is. Each repaint is a
         // paint of this window inside an interval it reports, so the readings - two grids of
         // text - wait; the chart is the one picture of time here, a frame it skipped is a frame
@@ -162,11 +162,11 @@ namespace ClaFi::Diagnostic
         FpsBenchmark m_benchmark{};
         // The window the readings are of, **for identity only** - see the class note.
         const FormBase* m_target{ nullptr };
-        // Whether the last tick found a window to drive.
-        bool m_driving{ false };
+        // The visible page keeps polling for a target while measurement is paused.
+        bool m_isMeasuringFrames{ false };
         TimePoint m_readoutShownAt{};
         TimePoint m_chartShownAt{};
-        TargetFacts m_facts{};
+        TargetWindowDetails m_targetWindowDetails{};
         // The four reading cells every metric row shares, built ahead of the grid that
         // references them.
         CellSet m_readingCells;
@@ -177,9 +177,9 @@ namespace ClaFi::Diagnostic
         // The restart button and the count of what it would discard, on one line.
         StackPanel& m_footerBar;
         ToolButton& m_restartButton;
-        LabelWithTextLayout& m_footer;
+        LabelWithTextLayout& m_frameCountLabel;
         FpsChart& m_chart;
-        EventRepeater m_drive;
+        EventRepeater m_frameRequestRepeater;
         // On the application's dispatcher, which outlives this page - see FormPaintedEvent.
         ScopedEventConnection m_paintConnection;
     };

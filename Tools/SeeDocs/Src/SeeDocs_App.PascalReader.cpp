@@ -604,7 +604,7 @@ namespace SeeDocs_App
                 [](std::wstring_view written) {
                     return commentWords(written);
                 }, [this](Comment& result, std::size_t i) {
-                    result.above.push_back(withoutSeparators(commentWords(m_text.line(i))));
+                    result.above.push_back(removeCommentSeparators(commentWords(m_text.line(i))));
                 });
             if (equalIgnoringCase(comment.text, name))
                 comment.text.clear();
@@ -1383,8 +1383,8 @@ namespace SeeDocs_App
                 std::vector<std::wstring_view> run;
                 for (; at < beforeLine && m_text.lineKind(at) == LineKind::CommentOnly; ++at)
                     run.push_back(m_text.line(at));
-                const CommentLines cut = cutComment(run, ClaFi::countLeadingBlanks(run.front()),
-                    SourceLanguage::Pascal, m_rules.format);
+                const CommentLines cut = parseCommentLines(run,
+                    ClaFi::countLeadingBlanks(run.front()), SourceLanguage::Pascal, m_rules.format);
                 lines.insert(lines.end(), cut.begin(), cut.end());
             }
             comment.text = commentText(lines);

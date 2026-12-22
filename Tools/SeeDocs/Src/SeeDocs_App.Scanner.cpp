@@ -2767,7 +2767,7 @@ namespace SeeDocs_App
                     const std::wstring_view written = trimmed(m_sourceText.line(i));
                     if (!result.above.empty() && written.starts_with(k_blockComment))
                         result.above.emplace_back();
-                    const std::wstring body = withoutSeparators(docCommentBody(written));
+                    const std::wstring body = removeCommentSeparators(docCommentBody(written));
                     if (!body.starts_with(k_todo))
                         result.above.push_back(body);
                 }, aboveCounts, fallback);

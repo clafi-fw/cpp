@@ -55,9 +55,9 @@ namespace PascalScripts_App
         }
 
         using Sections = Dom::Sequence<Dom::Section>;
-        constexpr std::wstring_view k_version = L"{version}";
+        constexpr std::wstring_view k_versionPlaceholder = L"{version}";
 
-        [[nodiscard]] std::wstring stringOf(const Dom::DomNodeBase& item,
+        [[nodiscard]] std::wstring readString(const Dom::DomNodeBase& item,
             const std::wstring_view key)
         {
             return (item / key).get<std::wstring>();
@@ -77,7 +77,7 @@ namespace PascalScripts_App
             return {};
         }
 
-        [[nodiscard]] std::filesystem::path storageLocation(std::wstring location)
+        [[nodiscard]] std::filesystem::path resolveStoragePath(std::wstring location)
         {
             std::ranges::replace(location, L'\\', L'/');
             const std::filesystem::path path{ location };
@@ -102,7 +102,7 @@ namespace PascalScripts_App
             return root / path.lexically_relative(token);
         }
 
-        [[nodiscard]] bool isVersion(const std::wstring_view name)
+        [[nodiscard]] bool isVersionFolderName(const std::wstring_view name)
         {
             bool hasDigit = false;
             for (const wchar_t ch : name)
@@ -123,38 +123,41 @@ namespace PascalScripts_App
             return hasDigit;
         }
 
-        void readStorage(const Dom::Section& entry, std::vector<Documents::StorageDefault>& storages)
+        void appendStorageDefaults(const Dom::Section& entry,
+            std::vector<Documents::StorageDefault>& storages)
         {
-            const std::filesystem::path location = storageLocation(stringOf(entry, Keys::Location));
+            const std::filesystem::path location =
+                resolveStoragePath(readString(entry, Keys::Location));
             if (location.empty())
             {
                 return;
             }
-            const std::wstring name = stringOf(entry, Keys::Name);
+            const std::wstring name = readString(entry, Keys::Name);
             const bool readOnly = (entry / Keys::ReadOnly).get<bool>();
-            const auto version = std::find(location.begin(), location.end(), k_version);
-            if (version == location.end())
+            const auto versionPlaceholderComponent =
+                std::find(location.begin(), location.end(), k_versionPlaceholder);
+            if (versionPlaceholderComponent == location.end())
             {
                 storages.push_back({ location.lexically_normal(), name, readOnly });
                 return;
             }
             std::filesystem::path parent;
-            for (auto part = location.begin(); part != version; ++part)
+            for (auto part = location.begin(); part != versionPlaceholderComponent; ++part)
             {
                 parent /= *part;
             }
             std::filesystem::path suffix;
-            for (auto part = std::next(version); part != location.end(); ++part)
+            for (auto part = std::next(versionPlaceholderComponent); part != location.end(); ++part)
             {
                 suffix /= *part;
             }
-            const std::size_t first = storages.size();
+            const std::size_t firstNewStorageIndex = storages.size();
             std::error_code error;
             for (std::filesystem::directory_iterator dir{ parent, error }, end;
                 !error && dir != end; dir.increment(error))
             {
-                const std::wstring number = dir->path().filename().wstring();
-                if (!isVersion(number))
+                const std::wstring versionFolderName = dir->path().filename().wstring();
+                if (!isVersionFolderName(versionFolderName))
                 {
                     continue;
                 }
@@ -163,19 +166,21 @@ namespace PascalScripts_App
                 if (std::filesystem::is_directory(folder, statusError))
                 {
                     std::wstring label = name;
-                    const std::size_t slot = label.find(k_version);
-                    if (slot != std::wstring::npos)
+                    const std::size_t versionPlaceholderOffset = label.find(k_versionPlaceholder);
+                    if (versionPlaceholderOffset != std::wstring::npos)
                     {
-                        label.replace(slot, k_version.size(), number);
+                        label.replace(versionPlaceholderOffset, k_versionPlaceholder.size(),
+                            versionFolderName);
                     }
                     storages.push_back({ folder, std::move(label), readOnly });
                 }
             }
-            std::ranges::sort(std::span{ storages }.subspan(first), {}, &Documents::StorageDefault::location);
+            std::ranges::sort(std::span{ storages }.subspan(firstNewStorageIndex), {},
+                &Documents::StorageDefault::location);
         }
 
         // What every completion entry states, at either level.
-        [[nodiscard]] Dom::Dt::Section entryLayout()
+        [[nodiscard]] Dom::Dt::Section completionEntrySchema()
         {
             using namespace Dom::Dt;
             return {
@@ -187,31 +192,30 @@ namespace PascalScripts_App
             };
         }
 
-        // Reads the entries under a list, leaving out those with no name - nothing to match on,
-        // nothing to list. The top level reads a class's parent, methods and properties as well;
-        // a member states none of them, and the layout has no such keys to ask for there. An
-        // entry stating no kind, or one the framework does not know, is of the list's kind.
-        void readEntries(const Dom::DomNodeBase& list, const bool withMembers,
-            const Syntax::CompletionKind listKind, Syntax::CompletionEntries& into)
+        // Skip entries without a name. Only top-level entries can specify a parent, methods
+        // and properties. A missing or unknown kind takes the default for the list.
+        void appendCompletionEntries(const Dom::DomNodeBase& list, const bool includeClassDetails,
+            const Syntax::CompletionKind defaultKind, Syntax::CompletionEntries& into)
         {
             for (const Dom::Section& item : list.as<Sections>())
             {
                 Syntax::CompletionEntry entry = {
-                    .name = stringOf(item, Keys::Name),
-                    .kind = Syntax::completionKindOf(stringOf(item, Keys::Kind)).value_or(listKind),
-                    .signature = stringOf(item, Keys::Signature),
-                    .hint = stringOf(item, Keys::Hint),
-                    .type = stringOf(item, Keys::Type)
+                    .name = readString(item, Keys::Name),
+                    .kind = Syntax::completionKindOf(readString(item, Keys::Kind))
+                        .value_or(defaultKind),
+                    .signature = readString(item, Keys::Signature),
+                    .hint = readString(item, Keys::Hint),
+                    .type = readString(item, Keys::Type)
                 };
                 if (entry.name.empty())
                     continue;
-                if (withMembers)
+                if (includeClassDetails)
                 {
-                    entry.parent = stringOf(item, Keys::Parent);
-                    readEntries(item / Keys::Methods, false, Syntax::CompletionKind::Procedure,
-                        entry.methods);
-                    readEntries(item / Keys::Properties, false, Syntax::CompletionKind::Property,
-                        entry.properties);
+                    entry.parent = readString(item, Keys::Parent);
+                    appendCompletionEntries(item / Keys::Methods, false,
+                        Syntax::CompletionKind::Procedure, entry.methods);
+                    appendCompletionEntries(item / Keys::Properties, false,
+                        Syntax::CompletionKind::Property, entry.properties);
                 }
                 into.push_back(std::move(entry));
             }
@@ -224,10 +228,10 @@ namespace PascalScripts_App
             {
                 Syntax::TitleKey key = {
                     .entry = {
-                        .name = stringOf(item, Keys::Name),
+                        .name = readString(item, Keys::Name),
                         .kind = Syntax::CompletionKind::Key,
-                        .signature = stringOf(item, Keys::Signature),
-                        .hint = stringOf(item, Keys::Hint)
+                        .signature = readString(item, Keys::Signature),
+                        .hint = readString(item, Keys::Hint)
                     },
                     .allowsMultipleValues = (item / Keys::List).get<bool>()
                 };
@@ -236,9 +240,9 @@ namespace PascalScripts_App
                 for (const Dom::Section& value : (item / Keys::Values).as<Sections>())
                 {
                     Syntax::CompletionEntry entry = {
-                        .name = stringOf(value, Keys::Name),
+                        .name = readString(value, Keys::Name),
                         .kind = Syntax::CompletionKind::Value,
-                        .hint = stringOf(value, Keys::Hint)
+                        .hint = readString(value, Keys::Hint)
                     };
                     if (!entry.name.empty())
                         key.values.push_back(std::move(entry));
@@ -308,10 +312,10 @@ namespace PascalScripts_App
                 Keys::Completion,
                 Section
                 {
-                    entryLayout(),
+                    completionEntrySchema(),
                     Value{ Keys::Parent, std::wstring{} },
-                    Sequence{ Keys::Methods, entryLayout() },
-                    Sequence{ Keys::Properties, entryLayout() }
+                    Sequence{ Keys::Methods, completionEntrySchema() },
+                    Sequence{ Keys::Properties, completionEntrySchema() }
                 }
             },
             Value{ Keys::TitlePrefix, std::wstring{} },
@@ -346,34 +350,34 @@ namespace PascalScripts_App
             return;
 
         // A stated extension replaces the compiled-in one; a file saying nothing keeps it.
-        const std::wstring extension = stringOf(document, Keys::Extension);
+        const std::wstring extension = readString(document, Keys::Extension);
         if (!extension.empty())
         {
             m_scriptExtension = extension;
             m_documentKind.extension = m_scriptExtension;
         }
-        m_windowTitle = stringOf(document, Keys::WindowTitle);
-        m_information = stringOf(document, Keys::Information);
+        m_windowTitle = readString(document, Keys::WindowTitle);
+        m_information = readString(document, Keys::Information);
         for (const Dom::Section& item : (document / Keys::Storages).as<Sections>())
         {
-            readStorage(item, m_defaultStorages);
+            appendStorageDefaults(item, m_defaultStorages);
         }
 
         // A template with no name could not be listed, so it is left out.
         for (const Dom::Section& item : (document / Keys::Templates).as<Sections>())
         {
-            std::wstring name = stringOf(item, Keys::Name);
+            std::wstring name = readString(item, Keys::Name);
             if (name.empty())
                 continue;
             m_templates.push_back({
                 .name = std::move(name),
-                .defaultFileStem = stringOf(item, Keys::NewStem),
-                .text = stringOf(item, Keys::Text)
+                .defaultFileStem = readString(item, Keys::NewStem),
+                .text = readString(item, Keys::Text)
             });
         }
-        readEntries(document / Keys::Completion, true, Syntax::CompletionKind::Variable,
+        appendCompletionEntries(document / Keys::Completion, true, Syntax::CompletionKind::Variable,
             m_completionEntries);
-        m_titleBlock.prefix = stringOf(document, Keys::TitlePrefix);
+        m_titleBlock.prefix = readString(document, Keys::TitlePrefix);
         readTitleKeys(document / Keys::TitleKeys, m_titleBlock.keys);
     }
 }

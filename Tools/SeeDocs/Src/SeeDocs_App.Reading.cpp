@@ -221,11 +221,11 @@ namespace SeeDocs_App
         }
 
         // The marks a doc comment adds after the opening ones: stars, then ! and <.
-        [[nodiscard]] std::size_t docMarksEnd(const std::wstring_view text, std::size_t at,
-            const std::wstring_view closer, const wchar_t repeated)
+        [[nodiscard]] std::size_t commentOpenerEnd(const std::wstring_view text, std::size_t at,
+            const std::wstring_view closingDelimiter, const wchar_t repeated)
         {
             while (at < text.size() && text[at] == repeated
-                && (closer.empty() || !text.substr(at).starts_with(closer)))
+                && (closingDelimiter.empty() || !text.substr(at).starts_with(closingDelimiter)))
             {
                 ++at;
             }
@@ -236,8 +236,7 @@ namespace SeeDocs_App
             return at;
         }
 
-        // Three slashes and no fourth: //// and longer runs are no doc comment.
-        [[nodiscard]] bool opensTripleSlash(const std::wstring_view rest)
+        [[nodiscard]] bool startsWithExactlyThreeSlashes(const std::wstring_view rest)
         {
             return rest.starts_with(k_tripleSlash)
                 && !rest.substr(k_tripleSlash.size()).starts_with(L'/');
@@ -245,7 +244,8 @@ namespace SeeDocs_App
 
         // Where the marks closing a block start in a text: at the closer, or at the stars and the
         // blanks standing right before it - the words end there.
-        [[nodiscard]] std::size_t tailStart(const std::wstring_view text, const std::size_t close)
+        [[nodiscard]] std::size_t commentSuffixStart(const std::wstring_view text,
+            const std::size_t close)
         {
             const std::wstring_view body = ClaFi::rightTrimmedView(text.substr(0, close), L"*");
             return ClaFi::rightTrimmedView(body, L" \t").size();
@@ -253,7 +253,7 @@ namespace SeeDocs_App
 
         // Moves what the words open with into the lead and what they end with into the tail,
         // where those are marks: a brief's command, a summary's tags.
-        void takeMarks(CommentLine& line)
+        void extractBriefAndSummaryMarkers(CommentLine& line)
         {
             const std::size_t blanks = ClaFi::countLeadingBlanks(line.words);
             const std::wstring_view words = std::wstring_view{ line.words }.substr(blanks);
@@ -282,7 +282,8 @@ namespace SeeDocs_App
             const std::wstring_view left = rightTrimmed(line.words);
             if (ClaFi::endsWithIgnoringCase(left, k_summaryCloser))
             {
-                const std::size_t cut = tailStart(left, left.size() - k_summaryCloser.size());
+                const std::size_t cut =
+                    commentSuffixStart(left, left.size() - k_summaryCloser.size());
                 line.tail.insert(0, line.words.substr(cut));
                 line.words.erase(cut);
             }
@@ -306,8 +307,8 @@ namespace SeeDocs_App
                 line.opensParagraph = false;
                 return;
             }
-            takeMarks(line);
-            std::wstring cleaned = withoutSeparators(line.words);
+            extractBriefAndSummaryMarkers(line);
+            std::wstring cleaned = removeCommentSeparators(line.words);
             const bool separator = trimmedText(cleaned).empty() && !trimmedText(line.words).empty();
             if (separator)
             {
@@ -316,7 +317,7 @@ namespace SeeDocs_App
                 return;
             }
             line.words = std::move(cleaned);
-            if (opensPart(trimmedText(line.words)))
+            if (startsWithDocCommandOrTag(trimmedText(line.words)))
                 line.opensParagraph = true;
             if (trimmedText(line.words).empty() && !line.tail.empty())
             {
@@ -349,18 +350,18 @@ namespace SeeDocs_App
         }
     }
 
-    std::optional<CommentMarks> commentMarksAt(const std::wstring_view text,
+    std::optional<CommentOpener> commentOpenerAt(const std::wstring_view text,
         const std::size_t at, const std::optional<SourceLanguage> language)
     {
         if (at >= text.size())
             return std::nullopt;
         const std::wstring_view rest = text.substr(at);
-        const auto marks = [&](const std::wstring_view opener, const std::wstring_view closer,
-            const wchar_t repeated) {
-            return CommentMarks{
+        const auto marks = [&](const std::wstring_view opener,
+            const std::wstring_view closingDelimiter, const wchar_t repeated) {
+            return CommentOpener{
                 at,
-                docMarksEnd(text, at + opener.size(), closer, repeated),
-                closer
+                commentOpenerEnd(text, at + opener.size(), closingDelimiter, repeated),
+                closingDelimiter
             };
         };
         if (rest.starts_with(k_lineComment))
@@ -419,21 +420,21 @@ namespace SeeDocs_App
     // line does, or carries on the block a line before left open. A line comment's marks are its
     // slashes and the ! and the < a doc comment adds; a block's are its opener, the stars after
     // it and those dressing a line inside it, and its closer.
-    CommentLines cutComment(const std::span<const std::wstring_view> lines, const std::size_t start,
-        const SourceLanguage language, const HintFormat format)
+    CommentLines parseCommentLines(const std::span<const std::wstring_view> lines,
+        const std::size_t start, const SourceLanguage language, const HintFormat format)
     {
         CommentLines result;
-        std::wstring_view closer;          // what closes the block a line ended inside
+        std::wstring_view closingDelimiter;   // Empty outside a block comment.
         bool blockMatchesHintFormat = true;
         std::vector<std::size_t> unstarredLineIndices;
         for (std::size_t i = 0; i != lines.size(); ++i)
         {
             const std::wstring_view line = rightTrimmed(lines[i]);
             CommentLine entry;
-            if (closer.empty())
+            if (closingDelimiter.empty())
             {
                 const std::size_t at = i == 0 ? start : ClaFi::countLeadingBlanks(line);
-                const auto opener = commentMarksAt(line, at, language);
+                const auto opener = commentOpenerAt(line, at, language);
                 if (!opener)
                 {
                     entry.lead = std::wstring{ line };
@@ -442,21 +443,22 @@ namespace SeeDocs_App
                     result.push_back(std::move(entry));
                     continue;
                 }
-                std::size_t wordsAt = opener->end;
-                if (wordsAt < line.size() && ClaFi::isHorizontalBlank(line[wordsAt]))
-                    ++wordsAt;
-                const std::wstring_view body = line.substr(wordsAt);
-                entry.lead = std::wstring{ line.substr(0, wordsAt) };
+                std::size_t commentTextStart = opener->end;
+                if (commentTextStart < line.size()
+                    && ClaFi::isHorizontalBlank(line[commentTextStart]))
+                    ++commentTextStart;
+                const std::wstring_view body = line.substr(commentTextStart);
+                entry.lead = std::wstring{ line.substr(0, commentTextStart) };
                 entry.words = std::wstring{ body };
                 entry.matchesHintFormat = format == HintFormat::AnyComment
-                    || opensTripleSlash(line.substr(at));
-                if (!opener->closer.empty())
+                    || startsWithExactlyThreeSlashes(line.substr(at));
+                if (!opener->closingDelimiter.empty())
                 {
                     entry.opensParagraph = !result.empty();
-                    const std::size_t close = body.find(opener->closer);
+                    const std::size_t close = body.find(opener->closingDelimiter);
                     if (close == std::wstring_view::npos)
                     {
-                        closer = opener->closer;
+                        closingDelimiter = opener->closingDelimiter;
                         blockMatchesHintFormat = entry.matchesHintFormat;
                         unstarredLineIndices.clear();
                         if (trimmedText(body).empty())
@@ -467,7 +469,7 @@ namespace SeeDocs_App
                     }
                     else
                     {
-                        const std::size_t cut = tailStart(body, close);
+                        const std::size_t cut = commentSuffixStart(body, close);
                         entry.words = std::wstring{ body.substr(0, cut) };
                         entry.tail = std::wstring{ body.substr(cut) };
                     }
@@ -476,21 +478,22 @@ namespace SeeDocs_App
             else
             {
                 entry.matchesHintFormat = blockMatchesHintFormat;
-                const std::size_t close = line.find(closer);
+                const std::size_t close = line.find(closingDelimiter);
                 const std::size_t end = close == std::wstring_view::npos
                     ? line.size()
-                    : tailStart(line, close);
+                    : commentSuffixStart(line, close);
                 const std::wstring_view inside = line.substr(0, end);
                 const std::size_t at = ClaFi::countLeadingBlanks(inside);
                 if (at < inside.size() && inside[at] == L'*')
                 {
-                    std::size_t wordsAt = at;
-                    while (wordsAt < inside.size() && inside[wordsAt] == L'*')
-                        ++wordsAt;
-                    if (wordsAt < inside.size() && ClaFi::isHorizontalBlank(inside[wordsAt]))
-                        ++wordsAt;
-                    entry.lead = std::wstring{ inside.substr(0, wordsAt) };
-                    entry.words = std::wstring{ inside.substr(wordsAt) };
+                    std::size_t commentTextStart = at;
+                    while (commentTextStart < inside.size() && inside[commentTextStart] == L'*')
+                        ++commentTextStart;
+                    if (commentTextStart < inside.size()
+                        && ClaFi::isHorizontalBlank(inside[commentTextStart]))
+                        ++commentTextStart;
+                    entry.lead = std::wstring{ inside.substr(0, commentTextStart) };
+                    entry.words = std::wstring{ inside.substr(commentTextStart) };
                 }
                 else
                 {
@@ -500,7 +503,7 @@ namespace SeeDocs_App
                 entry.tail = std::wstring{ line.substr(end) };
                 if (close != std::wstring_view::npos)
                 {
-                    closer = {};
+                    closingDelimiter = {};
                     result.push_back(std::move(entry));
                     extractCommonIndent(result, unstarredLineIndices);
                     unstarredLineIndices.clear();
@@ -537,7 +540,7 @@ namespace SeeDocs_App
     }
 
     // Skip TODOs and separate code from prose even without an intervening blank line.
-    CommentTextLines textLinesOf(const CommentLines& lines)
+    CommentTextLines extractHintLines(const CommentLines& lines)
     {
         CommentTextLines result;
         bool parted = false;
@@ -553,10 +556,10 @@ namespace SeeDocs_App
             const bool code = isCodeLine(line.words);
             const bool apart = parted || line.opensParagraph || code != afterCode;
             if (!result.empty() && apart)
-                result.push_back({ .words = {}, .line = std::wstring::npos });
+                result.push_back({ .words = {}, .commentLineIndex = std::wstring::npos });
             parted = false;
             afterCode = code;
-            result.push_back({ .words = line.words, .line = i });
+            result.push_back({ .words = line.words, .commentLineIndex = i });
         }
         return result;
     }
@@ -564,9 +567,9 @@ namespace SeeDocs_App
     std::wstring commentText(const CommentLines& lines)
     {
         std::wstring result;
-        for (const CommentTextLine& line : textLinesOf(lines))
+        for (const CommentTextLine& line : extractHintLines(lines))
         {
-            if (!result.empty() || line.line == std::wstring::npos)
+            if (!result.empty() || line.commentLineIndex == std::wstring::npos)
                 result += L'\n';
             result += line.words;
         }
@@ -575,7 +578,7 @@ namespace SeeDocs_App
 
     // A doc command is @ or \\ and a letter or a brace; a doc tag opens with < and a tag's name,
     // or </ and one.
-    bool opensPart(const std::wstring_view words)
+    bool startsWithDocCommandOrTag(const std::wstring_view words)
     {
         if (words.size() >= 2 && (words.front() == L'@' || words.front() == L'\\'))
         {
@@ -611,7 +614,7 @@ namespace SeeDocs_App
     }
 
     // The blanks around a separator fold into one, which stands only between words.
-    std::wstring withoutSeparators(const std::wstring_view words)
+    std::wstring removeCommentSeparators(const std::wstring_view words)
     {
         std::wstring result;
         bool cut = false;
