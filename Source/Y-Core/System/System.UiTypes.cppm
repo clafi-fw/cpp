@@ -105,16 +105,6 @@ namespace ClaFi
         virtual ~IPlatformServices() = default;
     };
 
-    // How a control presents an action. See UI-Types
-    export enum class ActionPresenterRole
-    {
-        Button,          // Invokes the action on click and includes its shortcut in the tooltip.
-        MenuItem,        // Shows the shortcut in the menu and invokes the action on click.
-        SecondaryButton, // The split button invokes the action for its dropdown strip.
-        SubmenuOpener    // Opens a submenu of the action's child commands.
-    };
-
-
     export using ScaleFactor = float;
 
     template<typename Value, typename Tag>

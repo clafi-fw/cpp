@@ -121,6 +121,12 @@ namespace ClaFi::Controls
         }
     }
 
+    void MenuItem::nestedAdjustTooltip(AdjustTooltipEvent& event)
+    {
+        // The menu already shows the caption and shortcut.
+        RichControl::nestedAdjustTooltip(event);
+    }
+
     FloatRect MenuItem::iconRect(const PaintEvent& event) const
     {
         FloatRect bounds = MenuItemBase::iconRect(event);

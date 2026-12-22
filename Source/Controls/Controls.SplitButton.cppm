@@ -51,12 +51,9 @@ namespace ClaFi::Controls
         DECLARE_EVENT(DropdownEvent, OnDropdown, onDropdown)
     public:
         std::wstring_view diagnosticText() const override { return L"SplitButton"; }
-        /// Puts a command behind the strip. The strip takes the action's tooltip, its key and
-        /// its availability - an unavailable command grays its own half of the button - and
-        /// pressing the strip runs it, by mouse and by the dropdown keys alike.
-        ///
-        /// The strip uses ActionPresenterRole::SecondaryButton. The split button handles
-        /// the press and invokes the action once.
+        /// Assigns an independent action to the dropdown strip. The strip shows the action's
+        /// tooltip, shortcut and availability. The split button invokes the action when the
+        /// user clicks the strip or presses a dropdown key.
         void dropdownAction(Action&);
         [[nodiscard]] const Action* dropdownAction() const { return m_dropdownAction; }
     protected:
@@ -110,7 +107,7 @@ namespace ClaFi::Controls
         m_dropdownAction = &action;
         if (!part)
             return;
-        action.attach(*part, ActionPresenterRole::SecondaryButton);
+        action.attach(*part);
         // Recheck availability now that the strip has its own action.
         part->invalidateState();
     }

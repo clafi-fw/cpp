@@ -320,7 +320,7 @@
                     <li><a href="#ownership">Who Owns an Action</a></li>
                     <li><a href="#giving-to-control">Handing It to a Control</a></li>
                     <li><a href="#what-it-supplies">What the Control Takes From It</a></li>
-                    <li><a href="#presenter-roles">The Presenter's Role</a></li>
+                    <li><a href="#presenter-clicks">How Controls Handle Clicks</a></li>
                     <li><a href="#presenter-rules">What a Presenter Has to Be</a></li>
                     <li><a href="#state">State</a></li>
                     <li><a href="#invalidating">Saying the Answer Changed</a></li>
@@ -471,7 +471,6 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
                 <tr><td><code>tooltipText()</code></td><td>The tooltip's body, under the caption and the key the presenter states.</td></tr>
                 <tr><td><code>OnDrawIcon</code></td><td>Icon, wherever the control paints one.</td></tr>
                 <tr><td>state</td><td>Enabled and selected.</td></tr>
-                <tr><td>-</td><td>A click on the presenter runs the action.</td></tr>
                 <tr><td><code>shortcut()</code></td><td>The key the presenter shows in the tooltip's caption line, and that a menu line prints at its end.</td></tr>
             </table>
             <div class="info"><strong>A tooltip has a caption and a body.</strong> A button shows its
@@ -488,23 +487,20 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             text is bound, and <code>attach</code> called afterwards reads whatever the control's text is at that
             point.</div>
 
-            <h3 id="presenter-roles">The Presenter's Role</h3>
-            <p><code>Action::attach</code> accepts an <code>ActionPresenterRole</code> as its second
-            argument. The default is <code>Button</code>. When you pass an action to a control's constructor,
-            you can also pass a role. <code>RichControl::actionPresenterRole()</code> returns the control's
-            role.</p>
+            <h3 id="presenter-clicks">How Controls Handle Clicks</h3>
+            <p>The control handles clicks the same way whether you pass the action to the
+            constructor or call <code>action.attach(control)</code> later.</p>
             <table>
-                <tr><th>Role</th><th>What the presenter does</th></tr>
-                <tr><td><code>Button</code></td><td>Invokes the action on click. Its tooltip includes
-                the caption and shortcut.</td></tr>
-                <tr><td><code>MenuItem</code></td><td>Invokes the action on click. It shows the name
-                and shortcut in the menu and omits them from the tooltip.</td></tr>
-                <tr><td><code>SecondaryButton</code></td><td>Shows the action on a split button's
-                dropdown strip. The split button invokes the action when the strip is pressed.
-                For example, the main button can run Save and the strip can run Save As.</td></tr>
+                <tr><th>Control</th><th>What happens on click</th></tr>
+                <tr><td><code>Button</code>, <code>MenuCommand</code></td><td>Invokes the action.
+                The tooltip includes the caption and shortcut.</td></tr>
+                <tr><td><code>MenuItem</code></td><td>Invokes the action. The menu displays
+                the caption and shortcut, so the item omits them from the tooltip.</td></tr>
                 <tr><td><code>SubmenuOpener</code></td><td>Opens a submenu of the action's
-                <a href="#holding">child commands</a> without invoking the parent action. It shows
-                the name and shortcut in the menu.</td></tr>
+                <a href="#holding">child commands</a> without invoking the parent action.</td></tr>
+                <tr><td><code>SplitButton</code></td><td>The main button invokes its own action.
+                Use <code>dropdownAction()</code> to assign a separate command to the strip.
+                For example, the main button can run Save and the strip can run Save As.</td></tr>
             </table>
 
             <h3 id="presenter-rules">What a Presenter Has to Be</h3>
@@ -530,10 +526,9 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
                     </ul>
                 </div>
             </div>
-            <div class="warning">If a presenter returns false from <code>isInteractive()</code>,
-            its first state query throws <code>std::logic_error</code> before the first paint.
-            The exception is <code>ActionPresenterRole::SecondaryButton</code>, because the split
-            button handles the press.</div>
+            <div class="warning">Attach actions only to interactive controls. If a presenter
+            returns false from <code>isInteractive()</code>, the first state query reports
+            a logic error before the control's first paint.</div>
 
             <h3 id="state">State</h3>
             <p>An action's state consists of <code>enabled</code> and <code>selected</code>.
@@ -838,9 +833,9 @@ view.<span class="fn">onActionClick</span>([&amp;](<span class="tp">ActionClickE
 
             <h2 id="holding">A Command Holding Commands</h2>
             <p>Use <code>setItems</code> to give an action a list of child commands. A null entry
-            separates groups. The menu creates a <code>SubmenuOpener</code> with the
-            <code>ActionPresenterRole::SubmenuOpener</code> role. The parent action's state determines
-            whether the item is enabled. Opening the submenu does not invoke the parent action.</p>
+            separates groups. The menu creates a <code>SubmenuOpener</code> for the parent action.
+            The parent action's state determines whether the item is enabled. Opening the submenu
+            does not invoke the parent action.</p>
             <p>Hover over the item, click it or press Right to open the submenu. Hover over another
             item or press Left or Escape to close it. Choosing a command closes the submenu and its
             parent menus. Child commands can have submenus of their own.</p>

@@ -160,14 +160,8 @@ namespace ClaFi
         // nothing from a menu on any display server that authorises the request.
         bool invoke(FormBase&, Control* presenter, InputStamp);
     public:
-        // Takes a presenter: a control that shows this action and delivers its click. The
-        // subject is not attached - it is found - so this is the only side that is wired.
-        //
-        // Callable from the presenter's own constructor, which is where a control given an
-        // action as a property attaches itself once its text is bound. Connecting only inserts
-        // into the dispatcher the control has already contributed, and nothing is asked of the
-        // control until its first state query. See Control-Foundation#action-presenter-words
-        void attach(RichControl& presenter, ActionPresenterRole role = ActionPresenterRole::Button);
+        // Connects a control to this action. See Control-Foundation#action-presenter-words
+        void attach(RichControl& presenter);
         void detach(const Control& presenter);
         [[nodiscard]] std::size_t attachedCount() const { return m_attachments.size(); }
         // Whether this press leaves the editor open for a button's command. See Control-Foundation
@@ -207,7 +201,7 @@ namespace ClaFi
         // Where the walk may start, nearest first. Every one of them is tried, so a form that
         // is not what it looks like from any single one of them still answers.
         [[nodiscard]] static EntryControls entryControls(FormBase&, Control* presenter);
-        void connectPresenter(Attachment&, ActionPresenterRole);
+        void connectPresenter(Attachment&);
         [[nodiscard]] AttachmentCollection::iterator findAttachment(const Control&);
         // Forgets a presenter without unwiring it, which is what a presenter being destroyed
         // needs: its dispatcher is inside the object running this, and disconnecting there would

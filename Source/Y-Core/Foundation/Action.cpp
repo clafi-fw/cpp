@@ -223,10 +223,10 @@ namespace ClaFi
         return true;
     }
 
-    void Action::attach(RichControl& presenter, const ActionPresenterRole role)
+    void Action::attach(RichControl& presenter)
     {
         m_attachments.push_back(Attachment{ .control = &presenter });
-        connectPresenter(m_attachments.back(), role);
+        connectPresenter(m_attachments.back());
     }
 
     // The words go with the action, so a presenter handed to another action next takes that
@@ -374,10 +374,10 @@ namespace ClaFi
         return entries;
     }
 
-    void Action::connectPresenter(Attachment& attachment, const ActionPresenterRole role)
+    void Action::connectPresenter(Attachment& attachment)
     {
         RichControl& presenter = *attachment.control;
-        Control* control = attachment.control;
+        RichControl* control = attachment.control;
         ConnectionCollection& connections = attachment.connections;
         connections.reserve(k_presenterChannels);
 
@@ -399,44 +399,23 @@ namespace ClaFi
             attachment.holdsWords = true;
         }
 
-        // **Every presenter is asked, and the role decides what its answer means.** The action
-        // states the body; the caption and key are the presenter's own - see
-        // Action::adjustTooltip and Control-Foundation#action-tooltip.
+        // The action supplies the tooltip body. The control supplies any header.
         connections.push_back(presenter.connectEvent(this, &Action::adjustTooltip));
 
         connections.push_back(presenter.onDrawIcon([this](DrawIconEvent& event) {
             emitEvent(event);
         }));
 
-        // A split button handles presses on its dropdown strip. Connecting the strip's
-        // click here would invoke the action twice. A SubmenuOpener opens its own submenu.
-        // Only a button that delivers a command defers outside dismissal until the click.
-        if (role == ActionPresenterRole::Button)
-        {
-            connections.push_back(presenter.connectEvent([](KeepInPlaceEditEvent& event) {
-                event.keep = true;
-            }));
-        }
-        const bool delivers = role == ActionPresenterRole::Button ||
-            role == ActionPresenterRole::MenuItem;
-        if (delivers)
-            connections.push_back(presenter.onClick([this, control](ClickEvent& event) {
-                // Answered from the presenter, so the click acts on whatever its own state said
-                // it would. Resolved from the focus alone the two can differ: pressing a
-                // presenter takes the focus, so the click would ask a question the state was
-                // never asked.
-                invoke(event.form, control, event.stamp);
-            }));
-
-        // The presenter is captured rather than read off the event, which carries it as a
-        // const reference. It is the same control either way, and this side already holds it.
-        connections.push_back(presenter.onGetState([this, control, role](GetStateEvent& event) {
-            // Asked here rather than in attach, because attach runs from the presenter's own
-            // constructor: isInteractive() answers for Control while the derived part is still
-            // on its way up, and a control that hard-codes its answers - a Grid Row does - never
-            // puts them in the property pack either. A state query is the earliest moment the
-            // answer is the control's own, and it comes before the first paint.
-            if (role != ActionPresenterRole::SecondaryButton && !control->isInteractive())
+        // Construction can attach the action before the derived control exists. Ask the
+        // control how to handle each event when it arrives.
+        connections.push_back(presenter.connectEvent([control](KeepInPlaceEditEvent& event) {
+            event.keep = control->keepsInPlaceEditForAction();
+        }));
+        connections.push_back(presenter.onClick([this, control](ClickEvent& event) {
+            control->invokeActionOnClick(*this, event);
+        }));
+        connections.push_back(presenter.onGetState([this, control](GetStateEvent& event) {
+            if (!control->isInteractive())
                 noReach("An action was attached to a control that never delivers a click");
             event.state = state(control->form(), control);
         }));

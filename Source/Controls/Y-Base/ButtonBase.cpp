@@ -368,10 +368,6 @@ namespace ClaFi::Controls
         // The overflown text is a tooltip of its own: the control's own lines, with no header.
         if (event.placement == FormPlacement::OverText)
             return;
-        // Menu items already show the caption and shortcut in the menu.
-        const ActionPresenterRole role = actionPresenterRole();
-        if (role == ActionPresenterRole::MenuItem || role == ActionPresenterRole::SubmenuOpener)
-            return;
 
         GetShortcutEvent shortcutEvent{ *this };
         emitEvent(shortcutEvent);

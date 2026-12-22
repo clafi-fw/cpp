@@ -52,6 +52,9 @@ namespace ClaFi::Controls
         [[nodiscard]] bool enabled(bool deep = false) const override;
         [[nodiscard]] Control& popupOwner() override;
     protected:
+        // The owner handles both strip clicks and dropdown keys.
+        void invokeActionOnClick(Action&, const ClickEvent&) override {}
+        [[nodiscard]] bool keepsInPlaceEditForAction() const override { return false; }
         void getControlState(GetStateEvent&) const override;
         void adjustText(AdjustTextEvent&) const override;
         void drawIcon(DrawIconEvent&) override;

@@ -64,6 +64,8 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"MenuItem"; }
     protected:
+        [[nodiscard]] bool keepsInPlaceEditForAction() const override { return false; }
+        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         FloatRect iconRect(const PaintEvent&) const override;
         void adjustText(AdjustTextEvent&) const override;
         void adjustTextRect(AdjustTextRectEvent&) const override;
@@ -132,6 +134,8 @@ namespace ClaFi::Controls
     public:
         std::wstring_view diagnosticText() const override { return L"SubmenuOpener"; }
     protected:
+        // The click opens the submenu without invoking the parent action.
+        void invokeActionOnClick(Action&, const ClickEvent&) override {}
         void click(ClickEvent&) override;
         void nestedKeyDown(KeyDownEvent&) override;   // Right opens the submenu
     private:
@@ -551,7 +555,6 @@ namespace ClaFi::Controls
             HorizontalTextAnchor::Left,
             HorizontalAlign::Fill,
             MaxSize{ k_maxItemWidth, k_maxFloat },
-            ActionPresenterRole::MenuItem,
             // A selected command's line, and a group's while its list is up, wear the selection.
             ShowSelectionOnSurface::Yes,
             std::forward<Args>(args)...
@@ -580,8 +583,6 @@ namespace ClaFi::Controls
         MenuItem{
             params,
             EndIcon::OpensList,
-            // The item opens the submenu. Its click leaves the parent action uninvoked.
-            ActionPresenterRole::SubmenuOpener,
             action,
             std::forward<Args>(args)...
         },

@@ -116,12 +116,16 @@ tooltip of its own. Asked which a button that draws its caption should put in th
 Word's answer - repeat it, because the line titles the body - with the exception that a face
 already saying its caption, with no key and no body, raises no tooltip at all.
 
-`AdjustTooltipEvent` carries a `TooltipHeader` beside its body text, and the presenter fills it:
-`ButtonBase::nestedAdjustTooltip` writes the control's caption and the key `GetShortcutEvent`
-answers, which is the one place that knows both the face and what it hides. `Action::adjustTooltip`
-now states the body alone - its `TooltipText` - and its channel is connected for every role, so a
-menu line with a stated tooltip shows that text under no caption, and one without shows nothing.
-`TooltipForm::composeText` lays the two out, bold header, body on the line under it.
+`ButtonSurface::nestedAdjustTooltip` adds the caption and shortcut to the header after
+`RichControl::nestedAdjustTooltip` collects the body. `MenuItem` calls the latter directly.
+The caption and shortcut already appear in the menu. A `MenuCommand` on the command bar
+keeps the button header.
+
+`RichControl` can attach an action before its derived constructor runs. `Action` connects
+the handlers at attachment and calls the control's overrides when the events arrive.
+This also covers a later call to `Action::attach`. The dropdown strip and submenu opener
+leave the click to their existing handlers. Invoking the action in the shared handler
+would run the strip's command twice or run a parent command when its submenu opens.
 
 **The overflown text got its own window, 2026-11-19.** Oj, after seeing it share the tooltip's
 window: a second window object per form, working independently, with no slots or events, and always

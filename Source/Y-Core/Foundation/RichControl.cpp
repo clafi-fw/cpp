@@ -202,9 +202,15 @@ namespace ClaFi
         Control::adjustPaint(event);
     }
 
-    void attachAction(Action& action, RichControl& control, const ActionPresenterRole role)
+    void attachAction(Action& action, RichControl& control)
     {
-        action.attach(control, role);
+        action.attach(control);
+    }
+
+    void RichControl::invokeActionOnClick(Action& action, const ClickEvent& event)
+    {
+        // Resolve the command from the same presenter that supplied its enabled state.
+        action.invoke(event.form, this, event.stamp);
     }
 
     void RichControl::adjustText(AdjustTextEvent& event) const
