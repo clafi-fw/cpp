@@ -302,13 +302,16 @@ namespace Themes_App
         if (const Control* row = descriptor.selectedRow())
         {
             if (const std::optional<std::size_t> index = findLocalRuleIndex(*row))
-                result.cell = RuleSelection::Cell{ .rule = *index };
-            for (const InheritedRow& inherited : m_inheritedRows)
             {
-                if (inherited.row == row)
+                result.cell = RuleSelection::Cell{ .rule = *index };
+            }
+            else
+            {
+                const auto found = std::ranges::find(m_inheritedRows, row, &InheritedRow::row);
+                if (found != m_inheritedRows.end())
                     result.cell = RuleSelection::Cell{
-                        .level = inherited.level,
-                        .rule = inherited.rule
+                        .level = found->level,
+                        .rule = found->rule
                     };
             }
             if (result.cell)
@@ -330,17 +333,24 @@ namespace Themes_App
         if (at.cell)
         {
             Grids::RowBase* row = nullptr;
-            for (const InheritedRow& inherited : m_inheritedRows)
+            if (at.cell->level == 0ull)
             {
-                if (inherited.level == at.cell->level && inherited.rule == at.cell->rule)
-                    row = inherited.row;
+                if (at.cell->rule < m_localRuleRows.size())
+                    row = m_localRuleRows[at.cell->rule];
+            }
+            else
+            {
+                for (const InheritedRow& inherited : m_inheritedRows)
+                {
+                    if (inherited.level == at.cell->level && inherited.rule == at.cell->rule)
+                    {
+                        row = inherited.row;
+                        break;
+                    }
+                }
             }
             if (!row && !m_localRuleRows.empty())
-            {
-                const std::size_t last = m_localRuleRows.size() - 1ull;
-                const std::size_t index = at.cell->level == 0ull ? at.cell->rule : last;
-                row = m_localRuleRows[std::min(index, last)];
-            }
+                row = m_localRuleRows.back();
             if (row)
             {
                 const Grids::Column* column = at.cell->column
@@ -612,9 +622,7 @@ namespace Themes_App
 
     bool ElementPage::isLocalRuleRow(const Control& row) const
     {
-        return std::ranges::any_of(m_localRuleRows, [&row](const Grids::RowContainer* candidate) {
-            return candidate == &row;
-        });
+        return findLocalRuleIndex(row).has_value();
     }
 
     // The chain is walked from the style's own base up, so the nearest base's group stands
