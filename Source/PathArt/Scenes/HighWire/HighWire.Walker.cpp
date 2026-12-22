@@ -394,8 +394,83 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void drawEye(const SceneFrame& frame, const FloatPoint inner, const FloatPoint outer,
+        const float side, const float heading, const float blink)
+    {
+        const float width = side * (outer.x - inner.x);
+        const float visibility = smoothStep(.36f, 1.85f, width);
+        if (visibility <= 0)
+        {
+            return;
+        }
+
+        const float height = std::min(1.0f, width / 3.70f);
+        const auto ink = [&](Color color) {
+            return SolidColor{ color.withOpacity(visibility) };
+        };
+        const auto point = [&](float across, float down) {
+            return FloatPoint::between(inner, outer, across) + FloatPoint{ 0, down };
+        };
+        const auto lid = [&](float across, float closed, float open) {
+            return point(across, height * std::lerp(closed, open, blink));
+        };
+        const FloatPoint upperInner = lid(.24f, .72f, -2.05f);
+        const FloatPoint upperOuter = lid(.72f, .86f, -2.00f);
+        const FloatPoint lowerInner = lid(.24f, .72f, 1.28f);
+        const FloatPoint lowerOuter = lid(.72f, .86f, 1.55f);
+        if (blink > 0)
+        {
+            PixelPath eye;
+            eye.moveTo(inner);
+            eye.cubicTo(upperInner, upperOuter, outer);
+            eye.cubicTo(lowerOuter, lowerInner, inner);
+            eye.close();
+            fillShape(frame, eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
+                Color(0xFFBD9E98).withOpacity(visibility), Color(0xFFFFEFDA).withOpacity(visibility)));
+
+            // The lids slide over the iris as she blinks.
+            const ScopedCanvasClip lids{ frame.canvas, eye, &frame.toCanvas };
+            const FloatPoint center = point(.48f + .19f * side * heading, -.33f * height);
+            const float radius = std::min(1.52f - .32f * heading * heading, .30f * width);
+            fillOval(frame, center, radius, 1.52f, ink(0xFF39212C));
+            fillOval(frame, center, .85f * radius, 1.29f, LinearGradient::Simple({ 0, -.85f }, { 0, 1.20f },
+                Color(0xFF43202D).withOpacity(visibility), Color(0xFFFFBE58).withOpacity(visibility)));
+            fillOval(frame, center, .56f * radius, .85f, ink(0xFF211824));
+
+            // The figure reverses at the end of the wire. The light stays on the same side.
+            const float lightOffset = std::copysign(radius, frame.toCanvas.a);
+            fillOval(frame, center - FloatPoint{ .34f * lightOffset, .39f }, .22f * radius, .33f, ink(0xFFFFFBEC));
+            fillOval(frame, center + FloatPoint{ .39f * lightOffset, .70f }, .10f * radius, .15f, ink(0xFFFFDF9A));
+        }
+
+        const float wing = .13f * (1 - std::max(0.0f, side * heading));
+        PixelPath lashes;
+        lashes.moveTo(inner);
+        lashes.cubicTo(upperInner, upperOuter, outer);
+        lashes.quadTo(point(1 + wing, -.38f * height), point(1 + wing, -.94f * height));
+        lashes.quadTo(lid(1.04f, -.32f, -.66f), lid(.97f, -.24f, -.81f));
+        lashes.quadTo(lid(1.02f, -.48f, -.98f), lid(1.04f, -.90f, -1.29f));
+        lashes.quadTo(lid(.95f, -.03f, -.89f), lid(.80f, .12f, -1.46f));
+        lashes.cubicTo(lid(.52f, .40f, -2.56f), lid(.16f, .38f, -2.40f), inner);
+        lashes.close();
+        fillShape(frame, lashes, ink(0xFF30202B));
+
+        PixelPath lowerLid;
+        lowerLid.moveTo(inner);
+        lowerLid.cubicTo(lowerInner, lowerOuter, outer);
+        strokeShape(frame, lowerLid, SolidColor{ Color(0xFF492934).withOpacity(.56f * visibility) }, .13f);
+
+        PixelPath brow;
+        brow.moveTo(point(.06f, -2.78f));
+        brow.cubicTo(point(.39f, -3.39f), point(.82f, -3.10f), point(1.02f, -2.16f));
+        brow.quadTo(point(.62f, -2.85f), point(.12f, -2.30f));
+        brow.quadTo(point(.01f, -2.20f), point(.06f, -2.78f));
+        brow.close();
+        fillShape(frame, brow, SolidColor{ Color(0xFF412A32).withOpacity(.87f * visibility) });
+    }
+
     void drawFace(const SceneFrame& frame, const float heading, const float facingViewer,
-        const float breeze, const float blink, const Color skin)
+        const float blink, const Color skin)
     {
         const auto project = [&](float across, float forward, float y) {
             return FloatPoint{ across * facingViewer + forward * heading, y };
@@ -506,8 +581,7 @@ namespace ClaFi::PathArt::HighWire
             fillShape(frame, lips, SolidColor{ lipstick.withOpacity(lipVisibility) });
         }
 
-        const float pulse = .82f + .18f * (breeze / 2.25f);
-        constexpr float k_eyeY{ -129.35f };
+        constexpr float k_eyeY = -128.77f;
         for (const float side : { -1.0f, 1.0f })
         {
             const float farSide = std::max(0.0f, side * heading);
@@ -529,38 +603,10 @@ namespace ClaFi::PathArt::HighWire
                 }
                 return FloatPoint{ std::copysign(std::hypot(across, forward), heading), y };
             };
-            const FloatPoint inner = eyePoint(2.55f, 9.45f, k_eyeY + .15f);
-            const FloatPoint outer = eyePoint(6.75f, 7.1f, k_eyeY - .15f);
-            const float width = side * (outer.x - inner.x);
-            const float visibility = smoothStep(.05f, farSide > 0 ? 1.35f : 1.65f, width);
-            if (visibility <= 0)
-            {
-                continue;
-            }
-
-            const float opening = blink * (farSide > 0 ? std::min(visibility, width / 2) : visibility);
-            const FloatPoint middle = FloatPoint::between(inner, outer, .5f);
-            const FloatPoint upperLid = middle + FloatPoint{ 0, -1.96f * opening };
-            const FloatPoint lowerLid = middle + FloatPoint{ 0, 1.52f * opening };
-            if (opening > 0)
-            {
-                drawGlow(frame, middle, 2.68f * visibility, Color(0xFFFFC451).withOpacity(.58f * pulse * opening),
-                    1 + 1.4f * foreshortening);
-                PixelPath eye;
-                eye.moveTo(inner);
-                eye.quadTo(upperLid, outer);
-                eye.quadTo(lowerLid, inner);
-                eye.close();
-                fillShape(frame, eye, SolidColor{ Color(0xFFFFE6A0).withOpacity(visibility) });
-            }
-            PixelPath lid;
-            lid.moveTo(inner);
-            lid.quadTo(upperLid, outer);
-            strokeShape(frame, lid, SolidColor{ Color(0xFF493239).withOpacity(.88f * visibility) }, .43f);
-            PixelPath brow;
-            brow.moveTo(eyePoint(2.65f, 9.25f, k_eyeY - 1.84f));
-            brow.quadTo(eyePoint(4.55f, 8.65f, k_eyeY - 2.70f), eyePoint(6.95f, 6.9f, k_eyeY - 2.20f));
-            strokeShape(frame, brow, SolidColor{ Color(0xFF493239).withOpacity(.80f * visibility) }, .55f);
+            const FloatPoint inner = eyePoint(1.98f, 9.78f, k_eyeY + .20f);
+            const float temple = 7.36f - (farSide > 0 ? 0 : .70f * oblique);
+            const FloatPoint outer = eyePoint(temple, 6.45f, k_eyeY - .16f);
+            drawEye(frame, inner, outer, side, heading, blink);
         }
     }
 
@@ -623,7 +669,7 @@ namespace ClaFi::PathArt::HighWire
         fillShape(f, neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
             Color::between(skin, 0xFF49343D, .40f * (1 - smoothStep(0, .65f, back))), skin));
 
-        drawFace(f, c, facingViewer, breeze, blink, skin);
+        drawFace(f, c, facingViewer, blink, skin);
 
         const float threeQuarterView = 2 * c * facingViewer;
         const FloatPoint farEdge = point(12, -134, 11.5f, -128.7f) +
