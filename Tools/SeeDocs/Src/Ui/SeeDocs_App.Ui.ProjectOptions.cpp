@@ -1,7 +1,6 @@
 module SeeDocs_App.Ui.ProjectOptions;
 
 import SeeDocs_App.Ui.Browser;
-import SeeDocs_App.Ui.Editing;
 import SeeDocs_App.Ui.FolderBox;
 import SeeDocs_App.Ui.Workspace;
 import SeeDocs_App.Project;
@@ -67,17 +66,6 @@ namespace SeeDocs_App::Ui
         class SourceChangeEvent : public ::ClaFi::Event
         {
             //using Event::Event;
-        };
-
-        class ProjectNameBox : public ProjectTextBox<SingleLinePrompt>
-        {
-        public:
-            ProjectNameBox(const CreateParams&, Workspace&, OpenProject&);
-        protected:
-            [[nodiscard]] bool saveText() override;
-        private:
-            Workspace& m_workspace;
-            OpenProject& m_project;
         };
 
         class SourceRow;
@@ -161,33 +149,27 @@ namespace SeeDocs_App::Ui
             return Text{ L"Last scan: " + formatTimeAgo(*scanned, now) };
         }
 
-        ProjectNameBox::ProjectNameBox(const CreateParams& params, Workspace& workspace,
-            OpenProject& project)
-            :
-            ProjectTextBox{
-                params,
+        void addProjectName(StackPanel& group, Workspace& workspace, OpenProject& project)
+        {
+            SingleLinePrompt& name = group.add<SingleLinePrompt>(
+                EditModeSwitching::Yes,
                 MinSize{ k_fieldWidth, 0.0f },
                 TextFormat{ TextStyles::Heading },
                 VerticalTextAnchor::Center,
                 PlaceholderText{ project.project.folderName() },
                 TooltipText{ L"Name the project. An empty name uses the folder name" }
-            },
-            m_workspace{ workspace },
-            m_project{ project }
-        {
-            styleInputField(*this);
-            setSavedText(Text{ project.project.name });
-        }
-
-        bool ProjectNameBox::saveText()
-        {
-            const std::wstring& name = text().plainText();
-            if (!validateAndShowError(name, L"Enter the project name on one line."))
-                return false;
-            if (!m_workspace.renameProject(m_project, name, *this))
-                return false;
-            text() = Text{ m_project.project.name };
-            return true;
+            );
+            styleInputField(name);
+            name.setSavedText(Text{ project.project.name });
+            name.onAcceptEdit([&name, &workspace, &project](AcceptEditEvent& event) {
+                const std::wstring& value = event.text.plainText();
+                if (!SingleLinePrompt::isValidSingleLine(value))
+                    event.refuse(L"Enter the project name on one line.");
+                else if (!workspace.renameProject(project, value, name))
+                    event.refuse();
+                else
+                    name.setSavedText(Text{ project.project.name });
+            });
         }
 
         // The syntax's examples in the spot ink, the words round them plain.
@@ -234,7 +216,7 @@ namespace SeeDocs_App::Ui
     void buildProjectOptions(AppMenuPage& page, Workspace& workspace, OpenProject& project)
     {
         StackPanel& group = page.addGroup(L"Project name");
-        group.add<ProjectNameBox>(workspace, project);
+        addProjectName(group, workspace, project);
         group.add<LabelWithTextLayout>(
             page.appContext().fileLink(project.project.folder),
             TextFormat{ InkGrade::Muted },

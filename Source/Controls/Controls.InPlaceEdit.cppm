@@ -4,7 +4,7 @@ export module ClaFi.Controls.InPlaceEdit;
 
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.TextItems;
-import ClaFi.Controls.TextBox;
+export import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Panel;
 
 import ClaFi.StdActions;
@@ -21,14 +21,6 @@ import ClaFi.Core.Context.FormContext;
 
 namespace ClaFi::Controls
 {
-    /// @brief How an in-place edit ended.
-    export enum class EditResult
-    {
-        Accepted,   // the sink was offered the text and did not refuse it
-        Refused,    // the sink was offered the text and would not have it
-        Canceled   // Escape, or an untouched value the target did not ask for
-    };
-
     // The final result after the editor closes. See Controls
     export class EditFinishedEvent : public Event
     {
@@ -36,31 +28,6 @@ namespace ClaFi::Controls
         explicit EditFinishedEvent(EditResult);
     public:
         const EditResult result;
-    };
-
-    // The text the user is committing, and the sink's answer to it. See Controls
-    export class AcceptEditEvent : public Event
-    {
-    public:
-        AcceptEditEvent(Control& askedBy, const Text&);
-        /// The control that asked for this text to be taken - the answer that was pressed, or
-        /// the box a Return was pressed in. **A sink with a question of its own owns it by this**,
-        /// so the question stands on top of the editor with the value still on screen behind it.
-        Control& askedBy;
-        const Text& text;
-        /// Refuses the text and says why, in a sentence the user reads.
-        void refuse(std::wstring_view why);
-        /// Refuses it with nothing to say, for a sink that has **already** had its say: one that
-        /// put a question of its own to the user and was told no. A reason there would only repeat
-        /// what they have just answered.
-        void refuse();
-        [[nodiscard]] bool refused() const { return m_refused; }
-        [[nodiscard]] const std::wstring& reason() const { return m_reason; }
-    private:
-        // Its own answer rather than whether there is a reason: a refusal with nothing to say is
-        // still a refusal, and it is the one a sink that has already asked gives.
-        bool m_refused{ false };
-        std::wstring m_reason{};
     };
 
     export using AcceptEditFunc = std::function<void(AcceptEditEvent&)>;
@@ -124,7 +91,7 @@ namespace ClaFi::Controls
     export [[nodiscard]] bool consumePromptReturn(KeyDownEvent&,
         std::initializer_list<const Control*> fields);
 
-    // A text box that can refuse the value typed into it and say why. See Controls
+    // A field where Return submits and Shift+Return inserts a line break. See Controls
     export class PromptBox : public TextBox
     {
     public:
@@ -133,23 +100,15 @@ namespace ClaFi::Controls
         // box was given rather than assembled from paddings, so an inset added anywhere between
         // the box's edge and its text is already counted.
         [[nodiscard]] FloatPoint textOriginInForm() const;
-        // Stores the message for the tooltip. Pass an empty string to clear it.
-        void setErrorMessage(std::wstring_view);
-        // Shows the stored error below the box if there is one.
-        void showErrorMessage();
     protected:
-        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void nestedKeyDown(KeyDownEvent&) override;
-        void nestedPressDown(PressDownEvent&) override;
-        void charPress(CharPressEvent&) override;
-    private:
-        void clearErrorMessage();
+        void editModeCharPress(CharPressEvent&) override;
+        [[nodiscard]] bool takesLineBreaks() const override { return m_acceptNextLineBreak; }
     private:
         // Shift+Return allows the queued line break through. Return submits the form.
         bool m_acceptNextLineBreak{ false };
         // Ignore characters queued by the key that opened the editor.
         bool m_receivedKeyDown{ false };
-        std::wstring m_errorMessage{};
     };
 
     // A one-line field. See Controls
@@ -165,7 +124,7 @@ namespace ClaFi::Controls
         bool tryReplaceValue(std::wstring_view value);
         void showSingleLineError(std::wstring_view refusal = {});
     protected:
-        void charPress(CharPressEvent&) override;
+        void editModeCharPress(CharPressEvent&) override;
         [[nodiscard]] bool acceptPaste(const Text&) override;
     };
 
@@ -215,28 +174,14 @@ namespace ClaFi::Controls
     public:
         explicit InPlaceEditRoot(const CreateParams&);
     public:
-        [[nodiscard]] EditResult result() const { return m_result; }
+        [[nodiscard]] EditResult result() const { return m_result.value_or(EditResult::Canceled); }
         // Shapes the box to the text it covers, fills it with a copy of that text and selects
         // the whole of it, so the first character typed replaces the value the way a rename
         // does.
         void setTarget(const EditTarget&, const Text& source, AcceptEditFunc);
-        // Offers the text to the sink, and answers whether the edit is over. Called by the
-        // endings the user drives - Enter, and a click outside.
-        //
-        // **A refusal does not settle**: it leaves an edit still to be corrected or abandoned, so a
-        // later ending offers the corrected value again. The reason is recorded on the box
-        // rather than shown, because only the caller knows whether there is still an editor to
-        // show it over.
-        bool trySubmitEdit();
-        // Offers the text only if the sink has never been asked. This is for the endings **nobody**
-        // drove - a loop that ended underneath the editor - and it is the one place that must
-        // not ask again: a sink is not obliged to be idempotent, and a rename that failed the
-        // first time would otherwise get a retry the user never asked for, after they had
-        // given up.
+        bool trySubmitEdit(); // Return and an outside click can both be refused
+        // If the window closed on its own, submit once. Never retry a refused write here.
         void submitEditIfNotAttempted();
-        // Puts the recorded reason on screen. Called by the endings that leave the editor
-        // standing, and by no others.
-        void showErrorMessage() { body().showErrorMessage(); }
     protected:
         [[nodiscard]] FloatPoint textOrigin() const override;
         void adjustNestedControlVisualState(const Control&, VisualState&) const override;
@@ -256,14 +201,8 @@ namespace ClaFi::Controls
         // Inserts the replacement and submits it if the provider requests it.
         void applySuggestion(std::size_t itemIndex);
     private:
-        AcceptEditFunc m_acceptEditHandler{};
-        // Canceled until something says otherwise: an edit nobody took is an edit that did not
-        // happen.
-        EditResult m_result{ EditResult::Canceled };
-        // An accepted or canceled edit is finished. A rejected edit can still be corrected.
-        bool m_editFinished{ false };
-        // Prevent a second submission during cleanup, even after a rejection.
-        bool m_submissionAttempted{ false };
+        // No result until the first attempt. Only a refusal permits another attempt.
+        std::optional<EditResult> m_result{};
         bool m_submitUnchanged{ false };
         // What the list is filled from: the target's own, or one made over the items it named.
         std::unique_ptr<EditSuggestionProvider> m_ownedSuggestionProvider{};

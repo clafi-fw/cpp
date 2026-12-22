@@ -761,8 +761,8 @@ How the rows behave:
   whether hints come from every recognizable comment or only from comments starting with `///`. A
   new project starts on the first of each. Use SeeLinks syntax, under them, reads a `See` ending a
   comment as a link to a footnote, and starts unticked.
-- **Edit hints** asks whether a hint edited on a page is not written at all, or written directly
-  into the source, with no undo.
+- **Edit hints** controls whether you can edit hints on a page. SeeDocs writes saved hints
+  directly into the source. It has no project command to undo a write.
 
 Every change reads the sources again, except Edit hints, which builds the pages again. The page
 stays where it stands while the sources are read again.
@@ -1100,6 +1100,8 @@ writes them into the sources, in either hints format, in C++ and in Delphi alike
 - **If SeeDocs refuses a write**, the box keeps the draft and shows the reason. Correct the
   text and press Enter to retry. Escape restores the saved hint. If you left the box, click
   in it first.
+- **Undo and Redo** apply to the text while you edit. To recover a draft after pressing
+  Escape, enter the box again and press Ctrl+Z. Press Enter to save the restored text.
 - **The source comment.** SeeDocs keeps the trailing `See` reference. It rejects text that would
   read back differently, such as a TODO, a separator or a `See` reference to a footnote.
   SeeDocs only writes to UTF-8 files.

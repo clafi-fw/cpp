@@ -33,6 +33,8 @@ namespace ClaFi::Controls
         virtual void editModeKeyDown(KeyDownEvent&) {}
         // The mode has turned on; what Escape puts back is read here.
         virtual void editModeEntered(EditModeTrigger) {}
+        // Return, focus loss and a request from code ask before turning the mode off.
+        [[nodiscard]] virtual bool tryAcceptEdit() { return true; }
         // The mode has turned off; accepted is false for Escape alone.
         virtual void editModeLeft(bool /*accepted*/) {}
         // Whether Return is a line break the host types, which the mode then leaves to it.
@@ -45,6 +47,8 @@ namespace ClaFi::Controls
         void paintEditModeIndicator(PaintEvent&, Color tipColor);
         void nestedKeyDown(KeyDownEvent&) override;
         void charPress(CharPressEvent&) override;
+        // A character typed while editing, excluding the Return that switched modes.
+        virtual void editModeCharPress(CharPressEvent& event) { HostClass::charPress(event); }
         void nestedPressDown(PressDownEvent&) override;
         void nestedContextPopup(ContextPopupEvent&) override;
         void focusChanged() override;
@@ -53,8 +57,8 @@ namespace ClaFi::Controls
         void leaveEditMode(bool accepted);
         void animateEditModeIndicator();
     private:
-        // The Return that turned the mode on has its character still to come.
-        bool m_entryCharPending{ false };
+        // A Return used to enter or submit has its character still to come.
+        bool m_skipReturnChar{ false };
         float m_editModeIndicatorFactor{ 0.0f }; // stays 0 under EditModeSwitching::No
     };
 
@@ -124,7 +128,7 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithEditMode<HostClass>::nestedKeyDown(KeyDownEvent& event)
     {
-        m_entryCharPending = false;
+        m_skipReturnChar = false;
         HostClass::nestedKeyDown(event);
         if (event.handled || event.propagationStopped())
             return;
@@ -133,7 +137,7 @@ namespace ClaFi::Controls
             if (Shortcut{ Keys::Return }.matches(event))
             {
                 enterEditMode(EditModeTrigger::ReturnKey);
-                m_entryCharPending = true;
+                m_skipReturnChar = true;
                 event.handled = true;
             }
             return;
@@ -148,6 +152,7 @@ namespace ClaFi::Controls
         case Keys::Return:
             if (takesLineBreaks())
                 break;
+            m_skipReturnChar = true;
             leaveEditMode(true);
             event.handled = true;
             break;
@@ -160,19 +165,13 @@ namespace ClaFi::Controls
         }
     }
 
-    // A character typed outside the mode is not the host's, and neither is the one the Return
-    // that turned the mode on leaves behind.
+    // A refused Return can leave the mode on when its queued character arrives.
     template <IsControl HostClass>
     void WithEditMode<HostClass>::charPress(CharPressEvent& event)
     {
-        if (m_entryCharPending)
-        {
-            m_entryCharPending = false;
+        if (!isInEditMode() || (m_skipReturnChar && event.character() == Keys::Return))
             return;
-        }
-        if (!isInEditMode())
-            return;
-        HostClass::charPress(event);
+        editModeCharPress(event);
     }
 
     // A mouse press is the pointer's Return, for a host that takes it as one.
@@ -193,8 +192,7 @@ namespace ClaFi::Controls
         HostClass::nestedContextPopup(event);
     }
 
-    // Leaving accepts. A popup opened on the control - an edit menu, a link's menu - keeps it on
-    // the focus path, and the mode with it.
+    // A popup opened on the control keeps it on the focus path and in edit mode.
     template <IsControl HostClass>
     void WithEditMode<HostClass>::focusChanged()
     {
@@ -218,6 +216,8 @@ namespace ClaFi::Controls
     void WithEditMode<HostClass>::leaveEditMode(const bool accepted)
     {
         if (!isInEditMode() || m_editModeSwitching == EditModeSwitching::No)
+            return;
+        if (accepted && !tryAcceptEdit())
             return;
         m_editMode = EditMode::No;
         animateEditModeIndicator();

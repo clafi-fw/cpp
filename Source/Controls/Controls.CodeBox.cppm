@@ -159,7 +159,7 @@ namespace ClaFi::Controls
         void textEdited() override;
         void caretMoved() override;
         void nestedKeyDown(KeyDownEvent&) override;
-        void charPress(CharPressEvent&) override;
+        void editModeCharPress(CharPressEvent&) override;
         // Past the blanks the line opens with, and to the line's start from there.
         [[nodiscard]] std::size_t rowHome(CaretHit) const override;
         // A paste of several lines moved as one block to where the language places it.

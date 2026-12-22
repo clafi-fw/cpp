@@ -425,14 +425,14 @@ namespace ClaFi::Controls
         TextBox::nestedKeyDown(event);
     }
 
-    void CodeBox::charPress(CharPressEvent& event)
+    void CodeBox::editModeCharPress(CharPressEvent& event)
     {
         if (!m_acceptNextChar)
         {
             m_acceptNextChar = true;
             return;
         }
-        TextBox::charPress(event);
+        TextBox::editModeCharPress(event);
         if (readOnly() == ReadOnly::Yes)
             return;
         const wchar_t character = event.character();

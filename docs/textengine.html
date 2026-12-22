@@ -514,7 +514,8 @@ links, anchors, inline objects and paragraph settings stay in place. The call re
 
 <p>The <code>stepName</code> argument to <code>TextHistory::replaceText</code> supplies the label
 for undo and redo. With an empty name, the history uses Type or Delete followed by the text
-that was inserted or removed.</p>
+that was inserted or removed. Use <code>EditKind::Restore</code> to put saved text back
+with its own formatting and links.</p>
 
 <p>A <code>TextBox</code> subclass can call <code>formatSelection(layer, stepName)</code> to make one
 undoable change. It keeps both selection endpoints, the caret affinity and Select All. At a bare caret
@@ -585,7 +586,7 @@ style the destination box lays its text out in.</p>
 
 <h3 id="search-results">Search Results</h3>
 
-<p>Use <code>PromptBox::setErrorMessage(message)</code> to store a validation message
+<p>Use <code>TextBox::setErrorMessage(message)</code> to store a validation message
 for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
 A key or mouse press clears the message.</p>
 
@@ -1083,10 +1084,25 @@ and copy text. <code>Editable</code> lets the user submit changes. By default,
 preserves the caret on <code>PressOrContextMenu</code>. Calling <code>setEditMode</code>
 to enter edit mode supplies <code>Programmatic</code>.</p>
 
-<p>With <code>EditModeSwitching::Yes</code>, Enter starts editing in the text box itself.
-The box handles keys first. If it leaves Enter unhandled and <code>takesLineBreaks()</code>
-returns <code>false</code>, Enter accepts the edit. Leaving the box also accepts the edit.
-Escape cancels it.</p>
+<p>With <code>EditModeSwitching::Yes</code>, entering edit mode starts an edit in the box.
+Enter submits the text unless the box handles the key itself or takes a line break.
+Moving focus away or calling <code>setEditMode(EditMode::No)</code> also submits.
+Escape restores the original text and formatting in one undo step.</p>
+
+<p>Connect <code>onAcceptEdit</code> to write the value. The box skips unchanged values.
+Call <code>event.refuse(message)</code> to keep the draft and show the reason.
+Use <code>event.refuse()</code> if the handler already showed the error.
+After a refused Enter the user can keep typing. After a refused focus change the draft
+remains in the box. Re-entering lets the user correct it or press Escape.</p>
+
+<p>Undo and Redo use the box's history while it is in edit mode, even when the history is
+empty. Outside edit mode the parent can answer both actions. A box with
+<code>EditModeSwitching::No</code>, the default, stays in edit mode throughout.</p>
+
+<p>An in-place editor calls <code>beginEdit()</code> on its box before inserting the opening
+keystroke. A dialog can use the same routine on an always-editable box. Call
+<code>submitEdit(askedBy, true)</code> to offer even an unchanged value, as
+<code>PromptDialog</code> does. A visible box displays the reason for a refusal.</p>
 
 <p>On a control with a separate in-place editor, Enter and Space trigger a click. On a document
 tile either key opens the document. On an editable combo box either key opens the editor with

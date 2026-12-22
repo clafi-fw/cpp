@@ -38,6 +38,10 @@ namespace ClaFi::Controls
         m_acceptButton{ addDialogButtons() }
     {
         styleInputField(promptBox());
+        promptBox().beginEdit();
+        promptBox().onAcceptEdit([this](AcceptEditEvent& event) {
+            emitEvent(event);
+        });
 
         // The answer is the text, so the box is where this dialog opens - not on OK, which
         // addAnswer named first. It goes after the answers for that reason: it is the last word
@@ -66,8 +70,7 @@ namespace ClaFi::Controls
         // this root sees every Return in the dialog before the answer the user is standing on
         // does: claimed unconditionally, Return on Cancel would commit the text.
         //
-        // The box hands a plain Return up rather than breaking the line - see PromptBox::charPress
-        // - and keeps Shift+Return for itself.
+        // PromptBox keeps Shift+Return for a line break.
         if (consumePromptReturn(event, { &promptBox() }))
         {
             if (!m_acceptButton.enabled())
@@ -77,11 +80,7 @@ namespace ClaFi::Controls
             // No answer was pressed, so the box is what asked - which is also where the value a
             // handler may have a question about was typed.
             if (trySubmitText(promptBox()))
-            {
                 close();
-                return;
-            }
-            promptBox().showErrorMessage();
             return;
         }
         MessageBoxBase::nestedKeyDown(event);
@@ -89,16 +88,8 @@ namespace ClaFi::Controls
 
     bool PromptDialog::trySubmitText(Control& askedBy)
     {
-        AcceptEditEvent event{ askedBy, promptBox().text() };
-        emitEvent(event);
-        // Recorded whichever way it went, so a reason left over from the last attempt is not the
-        // one shown for this one.
-        promptBox().setErrorMessage(event.reason());
-        if (event.refused())
-            return false;
-
-        m_accepted = true;
-        return true;
+        m_accepted = promptBox().submitEdit(askedBy, true) == EditResult::Accepted;
+        return m_accepted;
     }
 
     Button& PromptDialog::addDialogButtons()
@@ -107,11 +98,7 @@ namespace ClaFi::Controls
             // The answer that was pressed is what asked, so a handler with a question of its own
             // hangs it there - on top of this dialog, at the button the user just pressed.
             if (trySubmitText(*event.control))
-            {
                 event.closeForm();
-                return;
-            }
-            promptBox().showErrorMessage();
         });
         addAnswer(DialogAnswer::Cancel, [](ClickEvent& event) {
             event.closeForm();

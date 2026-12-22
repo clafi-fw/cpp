@@ -45,6 +45,30 @@ namespace ClaFi::Controls
         Yes
     };
 
+    // The outcome of submitting or canceling an edit. See Controls
+    export enum class EditResult
+    {
+        Accepted,
+        Refused,
+        Canceled   // Escape, or an unchanged value the target did not ask for
+    };
+
+    // The proposed text and the handler's response. See Controls
+    export class AcceptEditEvent : public Event
+    {
+    public:
+        AcceptEditEvent(Control& askedBy, const Text&);
+        Control& askedBy; // the box or the dialog button that requested submission
+        const Text& text;
+        void refuse(std::wstring_view why);
+        void refuse(); // the handler already showed a message
+        [[nodiscard]] bool refused() const { return m_refused; }
+        [[nodiscard]] const std::wstring& reason() const { return m_reason; }
+    private:
+        bool m_refused{ false };
+        std::wstring m_reason{};
+    };
+
     // When the caret readout receives its first position.
     export enum class InitialCaretReadout
     {
@@ -111,6 +135,17 @@ namespace ClaFi::Controls
         DECLARE_EVENT(TextBox::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
         // The text has been changed through the box. See Controls
         DECLARE_EVENT(TextEditEvent, OnTextEdit, onTextEdit)
+        // Offered on submission. A handler can refuse the value and give a reason. See Controls
+        DECLARE_EVENT(AcceptEditEvent, OnAcceptEdit, onAcceptEdit)
+    public:
+        // Refresh the saved value without overwriting a draft of that same value.
+        void setSavedText(const Text&);
+        // Remember the value for submission and Escape. Switchable boxes do this on entry.
+        void beginEdit();
+        // Offer the text and show any reason for refusal on the box. See Controls#textbox
+        [[nodiscard]] EditResult submitEdit(Control& askedBy, bool submitUnchanged = false);
+        void setErrorMessage(std::wstring_view); // empty clears the tooltip
+        void showErrorMessage(); // display the stored message immediately
     public:
         // setCaretPosFromMouse Is calling from nestedPressDown, nestedContextPopup
         // and on popping in in-place edit form
@@ -210,6 +245,8 @@ namespace ClaFi::Controls
         // Called after layout receives the text. A null edit means a full update.
         virtual void layoutTextChanged(const Text&, const TextEdit*) const {}
         void focusChanged() override;
+        void nestedAdjustTooltip(AdjustTooltipEvent&) override;
+        void nestedKeyDown(KeyDownEvent&) override;
         void nestedPressDown(PressDownEvent&) override;
         void doubleClick(DoubleClickEvent&) override;
         void tripleClick(TripleClickEvent&) override;
@@ -220,9 +257,10 @@ namespace ClaFi::Controls
         void nestedDrag(DragEvent&) override;
         // Keyboard events
         void editModeKeyDown(KeyDownEvent&) override;
-        void charPress(CharPressEvent&) override;
+        void editModeCharPress(CharPressEvent&) override;
         // Return selects all text. An editable box also saves the text for Escape.
         void editModeEntered(EditModeTrigger trigger) override;
+        [[nodiscard]] bool tryAcceptEdit() override;
         void editModeLeft(bool accepted) override;   // Escape puts that text back
         // The tail every edit shares. The caret is asked for after the pass rather than now: an
         // edit can add or drop a row, and the box's height and the scroll range that follows it
@@ -284,6 +322,7 @@ namespace ClaFi::Controls
         // answered in nestedKeyDown. Defined in TextBox.cpp, which is what keeps the standard
         // actions out of the interface every user of a text box imports.
         void connectEditActions();
+        void clearErrorMessage();
         // The rect the text is laid out in, in this control's own coordinates. Everything the
         // keyboard measures goes through here rather than through boundsInForm: targetX below
         // outlives a single press, while the box's place on the form does not, so a scroll under
@@ -335,7 +374,10 @@ namespace ClaFi::Controls
     private:
         EditProps m_editProps;
         TextRange m_reportedSelection{};
-        Text m_textAtEntry{};   // what Escape puts back, held while a typing box is in edit mode
+        // A refused draft keeps its original value across a change of focus.
+        std::optional<Text> m_textAtEntry{};
+        bool m_submitting{ false };
+        std::wstring m_errorMessage{};
         // Deltas, not snapshots - see TextHistory. It holds no reference to the box's text, so
         // it may stand anywhere among these members.
         TextHistory m_history;
@@ -391,6 +433,8 @@ namespace ClaFi::Controls
         m_layout.setEventPhase(EventPhase::Paint);
         m_layout.setEditable(true);
         connectEditActions();
+        if (editModeSwitching() == EditModeSwitching::Yes && isInEditMode())
+            beginEdit();
     }
 
     void TextBox::setCaretPosFromMouse()
@@ -604,6 +648,7 @@ namespace ClaFi::Controls
 
     void TextBox::nestedPressDown(PressDownEvent& event)
     {
+        clearErrorMessage();
         setCaretPosFromMouse();
         TextBoxBase::nestedPressDown(event);
     }
@@ -662,7 +707,7 @@ namespace ClaFi::Controls
         setSelection(otherPos, caretPos);
     }
 
-    void TextBox::charPress(CharPressEvent& event)
+    void TextBox::editModeCharPress(CharPressEvent& event)
     {
         std::wstring_view sw;
         if (event.character() == Keys::Return)

@@ -1,7 +1,5 @@
 module ClaFi.Controls.InPlaceEdit;
 
-import ClaFi.Icons.MessageIcons;
-
 import ClaFi.Controls.Base.DropdownControlBase;
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.TextItems;
@@ -86,26 +84,6 @@ namespace ClaFi::Controls
     {
     }
 
-    // AcceptEditEvent
-
-    AcceptEditEvent::AcceptEditEvent(Control& askedBy, const Text& text)
-        :
-        askedBy{ askedBy },
-        text{ text }
-    {
-    }
-
-    void AcceptEditEvent::refuse(const std::wstring_view why)
-    {
-        m_refused = true;
-        m_reason = why;
-    }
-
-    void AcceptEditEvent::refuse()
-    {
-        m_refused = true;
-    }
-
     void styleInputField(RichControl& field)
     {
         const ControlMetrics& button = field.styleMetrics(field.indices().button);
@@ -132,43 +110,8 @@ namespace ClaFi::Controls
         return textBounds(formContext(), boundsInForm()).topLeft();
     }
 
-    void PromptBox::setErrorMessage(std::wstring_view value)
-    {
-        m_errorMessage = value;
-    }
-
-    void PromptBox::showErrorMessage()
-    {
-        if (m_errorMessage.empty())
-            return;
-        // Raised rather than waited for. A message is shown at once and goes as any tooltip goes,
-        // which is what puts the reason in front of a user who is looking at the keyboard;
-        // nestedAdjustTooltip below is what answers every hover after that, for as long as the
-        // value is still refused.
-        ContextMessage::show(*this, Icons::messageText(MessageIcon::Error, m_errorMessage));
-    }
-
-    void PromptBox::nestedAdjustTooltip(AdjustTooltipEvent& event)
-    {
-        if (m_errorMessage.empty())
-        {
-            TextBox::nestedAdjustTooltip(event);
-            return;
-        }
-        // A refusal stands in front of anything else this box would say, and it is placed under
-        // the box rather than at the pointer: it answers what was **typed**, and the user reaching
-        // for Enter has left the pointer wherever it happened to be.
-        event.text << Icons::messageText(MessageIcon::Error, m_errorMessage);
-        event.placement = FormPlacement::BottomLeft;
-        event.anchorRect = boundsInForm();
-    }
-
     void PromptBox::nestedKeyDown(KeyDownEvent& event)
     {
-        // Any press at all answers a refusal - reading it is what makes it stale, and the user
-        // is now doing something about it. This runs before the root sees the key, so a Return
-        // that is refused again puts the reason back up afterwards.
-        clearErrorMessage();
         m_receivedKeyDown = true;
         if (event.key == Keys::Return)
             m_acceptNextLineBreak = event.modifiers.shift;
@@ -181,16 +124,7 @@ namespace ClaFi::Controls
         TextBox::nestedKeyDown(event);
     }
 
-    void PromptBox::nestedPressDown(PressDownEvent& event)
-    {
-        // Clicking into the box to correct the value answers the refusal as much as typing
-        // does. The tooltip window is hidden by the form's own mouse handling; what has to go
-        // here is the box's memory of it, or every later hover reads the stale reason back.
-        clearErrorMessage();
-        TextBox::nestedPressDown(event);
-    }
-
-    void PromptBox::charPress(CharPressEvent& event)
+    void PromptBox::editModeCharPress(CharPressEvent& event)
     {
         // The press that opened this box's window has its character queued behind it, and the
         // window's own loop delivers it here. It is not the box's: a Space that opened an editor
@@ -203,15 +137,7 @@ namespace ClaFi::Controls
                 return;
             m_acceptNextLineBreak = false;
         }
-        TextBox::charPress(event);
-    }
-
-    void PromptBox::clearErrorMessage()
-    {
-        if (m_errorMessage.empty())
-            return;
-        m_errorMessage.clear();
-        Tooltip::stopAndHide();
+        TextBox::editModeCharPress(event);
     }
 
     bool SingleLinePrompt::isValidSingleLine(const std::wstring_view value)
@@ -246,11 +172,11 @@ namespace ClaFi::Controls
         showErrorMessage();
     }
 
-    void SingleLinePrompt::charPress(CharPressEvent& event)
+    void SingleLinePrompt::editModeCharPress(CharPressEvent& event)
     {
         if (event.character() != Keys::Return && event.character() != L'\n' && event.character() != 0)
         {
-            PromptBox::charPress(event);
+            PromptBox::editModeCharPress(event);
         }
     }
 
@@ -361,7 +287,6 @@ namespace ClaFi::Controls
 
     void InPlaceEditRoot::setTarget(const EditTarget& target, const Text& source, AcceptEditFunc accept)
     {
-        m_acceptEditHandler = std::move(accept);
         m_submitUnchanged = target.submitUnchanged;
 
         PromptBox& box = body();
@@ -424,7 +349,10 @@ namespace ClaFi::Controls
                 ? scaler().unScale(target.maxTextSize.y) + boxInset.y * 2.0f : k_maxFloat
         });
 
+        if (accept)
+            box.onAcceptEdit(std::move(accept));
         box.text() = source;
+        box.beginEdit();
         if (target.typed.empty())
             box.selectAll();
         else
@@ -433,56 +361,20 @@ namespace ClaFi::Controls
 
     bool InPlaceEditRoot::trySubmitEdit()
     {
-        if (m_editFinished)
+        if (m_result && *m_result != EditResult::Refused)
             return true;
-        // **The control the sink was built to write to may be gone.** The editor pumps messages for
-        // as long as the user wants it up, and a list rebuilt behind it takes its items with it.
-        // The form clears a dead control out of its popup's target - see FormBase::forgetControl
-        // - and this popup's target **is** that control, so a target still here is a control still
-        // here. It is set at every point a sink is offered the text and nulled only afterwards.
-        //
-        // Nothing to write to means nothing to refuse either: the edit is simply over. This is
-        // what lets a sink capture the control it belongs to and use it without a guard of its
-        // own - see WithInPlaceEdit.
-        //
-        // **A read-only box has nothing to offer**: what it holds is the value the caller handed
-        // in, and asking a sink to take its own value back invites a refusal the user cannot
-        // answer, since nothing in the box can be corrected. Enter and a click away would then both
-        // be vetoed and only Escape would close the reader.
-        if (!m_acceptEditHandler || body().readOnly() == ReadOnly::Yes || !form().popupTarget())
-        {
-            m_editFinished = true;
-            m_result = EditResult::Accepted;
-            return true;
-        }
-
-        // Undoing every edit also leaves the original value untouched.
-        if (!m_submitUnchanged && !body().canUndo())
-        {
-            m_editFinished = true;
-            m_result = EditResult::Canceled;
-            return true;
-        }
-
-        AcceptEditEvent event{ body(), body().text() };
-        m_submissionAttempted = true;
-        m_acceptEditHandler(event);
-        if (event.refused())
-        {
-            m_result = EditResult::Refused;
-            body().setErrorMessage(event.reason());
-            return false;
-        }
-        m_editFinished = true;
-        m_result = EditResult::Accepted;
-        return true;
+        // A list rebuilt during the popup loop may have destroyed the control the handler
+        // writes to. The form clears its target when that happens.
+        m_result = form().popupTarget()
+            ? body().submitEdit(body(), m_submitUnchanged)
+            : EditResult::Accepted;
+        return *m_result != EditResult::Refused;
     }
 
     void InPlaceEditRoot::submitEditIfNotAttempted()
     {
-        if (m_submissionAttempted)
-            return;
-        trySubmitEdit();
+        if (!m_result)
+            trySubmitEdit();
     }
 
     void InPlaceEditRoot::applySuggestion(const std::size_t itemIndex)
@@ -558,7 +450,6 @@ namespace ClaFi::Controls
         {
             // The first Escape closes an open list. Only a press with the list down cancels.
             event.handled = true;
-            m_editFinished = true;
             m_result = EditResult::Canceled;
             form().close();
             return;
@@ -569,13 +460,7 @@ namespace ClaFi::Controls
     void InPlaceEditRoot::acceptText()
     {
         if (trySubmitEdit())
-        {
             form().close();
-            return;
-        }
-        // Refused, so the editor stays and the reason goes over it. This is the one
-        // ending that can be vetoed - the window is still here to argue in.
-        body().showErrorMessage();
     }
 
     void InPlaceEditRoot::updateSuggestions()
@@ -632,13 +517,7 @@ namespace ClaFi::Controls
 
     bool InPlaceEditForm::readyToClose()
     {
-        if (content().trySubmitEdit())
-            return true;
-        // The value is refused, so the click that would have dismissed the editor leaves it
-        // standing with the reason over it. This is what makes clicking away as vetoable as
-        // Enter, and it is the whole of "an edit is never lost to a value nothing would take".
-        content().showErrorMessage();
-        return false;
+        return content().trySubmitEdit();
     }
 
     bool InPlaceEditForm::keepsPopupOpenForClick(const Control& control) const

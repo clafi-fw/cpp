@@ -57,30 +57,14 @@ namespace SeeDocs_App::Ui
 
     void HintBox::bindHintSource(IPageWriter& writer, const CommentSite& site)
     {
-        m_pageWriter = &writer;
-        m_site = &site;
         setReadOnly(ReadOnly::No);
-    }
-
-    void HintBox::editModeKeyDown(KeyDownEvent& event)
-    {
-        PromptBox::editModeKeyDown(event);
-        // PromptBox inserts the line break when the queued character arrives.
-        if (!event.handled && event.key == Keys::Return && event.modifiers.shift
-            && readOnly() == ReadOnly::No)
-            event.handled = true;
-    }
-
-    bool HintBox::saveText()
-    {
-        // A successful write refreshes the page and replaces the site.
-        const CommentSite current = *m_site;
-        const std::wstring refusal = m_pageWriter->writeHint(current, markdownOf(text()));
-        if (refusal.empty())
-            return true;
-        setErrorMessage(refusal);
-        showErrorMessage();
-        return false;
+        onAcceptEdit([&writer, &site](AcceptEditEvent& event) {
+            // A successful write refreshes the page and replaces the site.
+            const CommentSite current = site;
+            const std::wstring refusal = writer.writeHint(current, markdownOf(event.text));
+            if (!refusal.empty())
+                event.refuse(refusal);
+        });
     }
 
     // FootnoteSlot

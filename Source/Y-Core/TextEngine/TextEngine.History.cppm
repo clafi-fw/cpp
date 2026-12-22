@@ -23,6 +23,7 @@ namespace ClaFi
     export enum class EditKind
     {
         Replace, // a paste, or anything written over a selection. See TextEngine-Types
+        Restore, // restore the saved formatting without inheriting the surrounding style
         Typing,
         DeletingBack,
         DeletingForward,

@@ -1,6 +1,7 @@
 module ClaFi.Controls.TextBox;
 
 import ClaFi.Controls.Menu;
+import ClaFi.Icons.MessageIcons;
 import ClaFi.StdActions;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Foundation.EditHistory;
@@ -22,6 +23,65 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
+    // AcceptEditEvent
+
+    AcceptEditEvent::AcceptEditEvent(Control& askedBy, const Text& text)
+        :
+        askedBy{ askedBy },
+        text{ text }
+    {
+    }
+
+    void AcceptEditEvent::refuse(const std::wstring_view why)
+    {
+        m_refused = true;
+        m_reason = why;
+    }
+
+    void AcceptEditEvent::refuse()
+    {
+        m_refused = true;
+    }
+
+    void TextBox::setErrorMessage(std::wstring_view value)
+    {
+        m_errorMessage = value;
+    }
+
+    void TextBox::showErrorMessage()
+    {
+        if (m_errorMessage.empty())
+            return;
+        ContextMessage::show(*this, Icons::messageText(MessageIcon::Error, m_errorMessage));
+    }
+
+    void TextBox::nestedAdjustTooltip(AdjustTooltipEvent& event)
+    {
+        if (m_errorMessage.empty())
+        {
+            TextBoxBase::nestedAdjustTooltip(event);
+            return;
+        }
+        // A refusal refers to the field even when the pointer is over a link inside it.
+        event.text << Icons::messageText(MessageIcon::Error, m_errorMessage);
+        event.placement = FormPlacement::BottomLeft;
+        event.anchorRect = boundsInForm();
+    }
+
+    void TextBox::clearErrorMessage()
+    {
+        if (m_errorMessage.empty())
+            return;
+        m_errorMessage.clear();
+        Tooltip::stopAndHide();
+    }
+
+    void TextBox::nestedKeyDown(KeyDownEvent& event)
+    {
+        clearErrorMessage();
+        TextBoxBase::nestedKeyDown(event);
+    }
+
     // **Clamped**, because a position is only ever a position in some text. A host writing a new
     // text into the box names one against the text it is writing, and the box holds that text only
     // once the write has happened. The remembered column belongs to a run of vertical presses, and
@@ -66,6 +126,10 @@ namespace ClaFi::Controls
         if (value == m_readOnly)
             return;
         m_readOnly = value;
+        if (value == ReadOnly::Yes)
+            m_textAtEntry.reset();
+        else if (isInEditMode() && editModeSwitching() == EditModeSwitching::Yes)
+            beginEdit();
         invalidateEditActions();
     }
 
@@ -504,24 +568,84 @@ namespace ClaFi::Controls
         }
     }
 
-    // A read-only box has nothing to put back, and a prose box's text is not copied for nothing.
-    // A key names no place in the text, so the box opens with the whole of it selected.
+    void TextBox::setSavedText(const Text& value)
+    {
+        // A refresh of a form can repeat the original value while a draft awaits correction.
+        if (m_textAtEntry)
+        {
+            if (value == *m_textAtEntry)
+                return;
+            m_textAtEntry = value;
+        }
+        clearErrorMessage();
+        if (value != text())
+        {
+            text() = value;
+            m_history.clear();
+            invalidateEditActions();
+        }
+    }
+
+    void TextBox::beginEdit()
+    {
+        m_history.endEditRun();
+        if (readOnly() == ReadOnly::No && !m_textAtEntry)
+            m_textAtEntry = text();
+    }
+
+    EditResult TextBox::submitEdit(Control& askedBy, const bool submitUnchanged)
+    {
+        // A handler may open a question of its own. Losing focus there is not a second offer.
+        if (m_submitting)
+            return EditResult::Refused;
+        // A successful handler may refresh the box with the value it actually saved.
+        auto original = std::exchange(m_textAtEntry, std::nullopt);
+        if (readOnly() == ReadOnly::Yes || !hasEventListeners<AcceptEditEvent>())
+            return EditResult::Accepted;
+        if (!submitUnchanged && original && text() == *original)
+            return EditResult::Canceled;
+
+        AcceptEditEvent event{ askedBy, text() };
+        m_submitting = true;
+        emitEvent(event);
+        m_submitting = false;
+        setErrorMessage(event.reason());
+        if (!event.refused())
+            return EditResult::Accepted;
+
+        m_textAtEntry = std::move(original);
+        // A popup can make its first submission after its window has closed.
+        if (form().visible())
+            showErrorMessage();
+        return EditResult::Refused;
+    }
+
     void TextBox::editModeEntered(const EditModeTrigger trigger)
     {
-        if (readOnly() == ReadOnly::No)
-            m_textAtEntry = text();
+        beginEdit();
+        invalidateEditActions();
         if (trigger == EditModeTrigger::ReturnKey)
             selectAll();
     }
 
-    // An edit of the box's own, so Ctrl+Z brings the words typed back.
+    bool TextBox::tryAcceptEdit()
+    {
+        if (m_submitting)
+            return false;
+        // On focus loss leave the draft for the next entry. Escape still restores the original.
+        return submitEdit(*this) != EditResult::Refused || !isFocused();
+    }
+
     void TextBox::editModeLeft(const bool accepted)
     {
-        const bool putsBack = !accepted && readOnly() == ReadOnly::No
-            && text().plainText() != m_textAtEntry.plainText();
-        if (putsBack)
-            applyEdit({ 0, text().plainText().size() }, m_textAtEntry, EditKind::Replace);
-        m_textAtEntry = {};
+        invalidateEditActions();
+        if (accepted)
+            return;
+        clearErrorMessage();
+        const auto saved = std::exchange(m_textAtEntry, std::nullopt);
+        if (saved && text() != *saved)
+            applyEdit({ 0, text().plainText().size() }, *saved, EditKind::Restore,
+                Text{ L"Cancel edit" });
     }
 
     const TextLayer& TextBox::typingStyle() const
@@ -591,7 +715,7 @@ namespace ClaFi::Controls
         // Copy asks only that there is text to take. With nothing selected the click selects
         // all of it first, so an empty selection means the whole box rather than nothing.
         const auto canRemove = [this] {
-            return m_readOnly == ReadOnly::No && selection().hasText();
+            return isInEditMode() && m_readOnly == ReadOnly::No && selection().hasText();
         };
         const auto hasText = [this] { return !text().empty(); };
         bindAction(*this, StdActions::cut, canRemove, [this](ActionClickEvent& event) {
@@ -605,12 +729,15 @@ namespace ClaFi::Controls
             copySelectedText(event.stamp);
         });
         bindAction(*this, StdActions::paste, [this] {
-            return m_readOnly == ReadOnly::No
+            return isInEditMode() && m_readOnly == ReadOnly::No
                 && formContext().clipboard().findFormatMatch(pasteFormats()).has_value();
         }, [this] { pasteClipboardText(); });
         bindAction(*this, StdActions::del, canRemove, [this] { deleteSelectedText(); });
         bindAction(*this, StdActions::selectAll, hasText, [this] { selectAll(); });
-        StdActions::bindHistoryActions(*this, [this] { return this; });
+        // An empty history disables both commands. No history lets the parent answer.
+        StdActions::bindHistoryActions(*this, [this] {
+            return isInEditMode() ? this : nullptr;
+        });
     }
 
     bool TextBox::followsLinks(KeyModifiers modifiers) const

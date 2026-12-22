@@ -93,6 +93,14 @@ namespace ClaFi::StdActions
                 {
                     return;
                 }
+                // A toolbar can reach the page before the focus path reaches its editor.
+                // Let the same child answer the button, its step list and the shortcut.
+                if (owner.findAncestor(Input::focusDelegate(), [](Control& child) {
+                    return child.hasEventListeners<GetEditHistoryEvent>() && historyOf(child);
+                }))
+                {
+                    return;
+                }
                 if (editor)
                 {
                     editor->emitEvent(event);

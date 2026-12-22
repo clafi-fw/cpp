@@ -75,7 +75,10 @@ namespace ClaFi
         Text removed = text.restorableText(range);
         // A paragraph an edit empties takes the look of what goes in, and undo puts its own back.
         const ParagraphLook lookBefore = text.paragraphLookAt(start);
-        text.replaceText(range, inserted);
+        if (kind == EditKind::Restore)
+            text.restoreText(range, inserted, inserted.paragraphLookAt(0));
+        else
+            text.replaceText(range, inserted);
         m_expectedTextLength = text.plainText().size();
         const std::optional<ParagraphLook> replacedLook = text.paragraphLookAt(start) != lookBefore
             ? std::optional<ParagraphLook>{ lookBefore }
@@ -113,8 +116,8 @@ namespace ClaFi
 
         // A step that replaced a selection is a boundary the user drew, and one that states where
         // it lands is a step of its own, so nothing joins either.
-        const bool opensRun = kind != EditKind::Replace && kind != EditKind::Automatic
-            && !after.has_value();
+        const bool opensRun = !after.has_value() && (kind == EditKind::Typing
+            || kind == EditKind::DeletingBack || kind == EditKind::DeletingForward);
         m_records.push(Record{
             .kind = kind,
             .change = Change{
