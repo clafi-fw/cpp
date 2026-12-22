@@ -85,14 +85,14 @@ namespace Themes_App
     private:
         ValueRuleControl& m_owner;
         RuleSlider* m_slider{};
-        std::vector<Control*> m_stateItems{}; // the tiles and the slider
+        std::vector<Control*> m_operationTilesAndSlider{};
     };
 
     // One operation in the popup: its mark on a blob over the value it gives the rule.
-    class OperationItem : public RadioButton
+    class ValueOperationTile : public RadioButton
     {
     public:
-        OperationItem(const CreateParams&, ValueRulePopup&, ColorRuleOp);
+        ValueOperationTile(const CreateParams&, ValueRulePopup&, ColorRuleOp);
     protected:
         void adjustText(AdjustTextEvent&) const override;
         void drawIcon(DrawIconEvent&) override;
@@ -108,7 +108,7 @@ namespace Themes_App
         OnGetRuleBase ruleBaseProvider, OnValueRuleChanged onChanged,
         const ValueRuleOperations operations, Text stepName)
     {
-        m_value = &value;
+        m_ruleValue = &value;
         m_channel = channel;
         m_ruleBaseProvider = std::move(ruleBaseProvider);
         m_onValueRuleChanged = std::move(onChanged);
@@ -124,12 +124,12 @@ namespace Themes_App
 
     ColorRuleOp ValueRuleControl::operation() const
     {
-        return m_value->operation();
+        return m_ruleValue->operation();
     }
 
     float ValueRuleControl::normalizedValue() const
     {
-        return m_value->normalizedValue();
+        return m_ruleValue->normalizedValue();
     }
 
     // Another operation is another run on the face, so the row is laid out again.
@@ -137,7 +137,7 @@ namespace Themes_App
     {
         if (operation() == value)
             return;
-        m_value->setOperation(value);
+        m_ruleValue->setOperation(value);
         invalidateFormAlign();
         notifyRuleChange(EditPhase::Settled);
     }
@@ -148,42 +148,42 @@ namespace Themes_App
     {
         if (requiresSetOperation() && operation() != ColorRuleOp::Set)
         {
-            m_value->setOperation(ColorRuleOp::Set);
+            m_ruleValue->setOperation(ColorRuleOp::Set);
             invalidateFormAlign();
         }
-        m_value->setNormalizedValue(value);
+        m_ruleValue->setNormalizedValue(value);
         notifyRuleChange(phase);
     }
 
     EditorAccess ValueRuleControl::editorAccess() const
     {
-        return m_value ? EditorAccess::Editable : EditorAccess::None;
+        return m_ruleValue ? EditorAccess::Editable : EditorAccess::None;
     }
 
     void ValueRuleControl::showDropdown(Control&)
     {
-        if (!m_value)
+        if (!m_ruleValue)
             return;
         dropPopup<ValueRulePopup>(form(), *this);
     }
 
     void ValueRuleControl::adjustMainText(AdjustTextEvent& event) const
     {
-        if (m_value)
-            writeValueRule(event.text, *m_value, RuleTextStyle::Editor);
+        if (m_ruleValue)
+            writeValueRule(event.text, *m_ruleValue, RuleTextStyle::Editor);
     }
 
     void ValueRuleControl::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        if (m_value)
+        if (m_ruleValue)
             event.text << operationName(operation());
         DropdownControlBase::nestedAdjustTooltip(event);
     }
 
     void ValueRuleControl::getEditorText(Text& text) const
     {
-        if (m_value)
-            text << typedValue(*m_value);
+        if (m_ruleValue)
+            text << typedValue(*m_ruleValue);
     }
 
     // A value left as it reads is not taken, or the two decimals it shows would round the rule.
@@ -191,13 +191,13 @@ namespace Themes_App
     // mark and an empty text, which would clear it.
     void ValueRuleControl::acceptEditorText(AcceptEditEvent& event)
     {
-        if (!m_value)
+        if (!m_ruleValue)
             return;
-        std::wstring_view typed = event.text.plainText();
-        trim(typed);
-        if (typed == typedValue(*m_value))
+        std::wstring_view enteredText = event.text.plainText();
+        trim(enteredText);
+        if (enteredText == typedValue(*m_ruleValue))
             return;
-        if (typed.empty())
+        if (enteredText.empty())
         {
             if (requiresSetOperation())
                 event.refuse(L"Type a value, such as 0.66.");
@@ -205,11 +205,11 @@ namespace Themes_App
                 setOperation(ColorRuleOp::NoChange);
             return;
         }
-        ColorRuleValue current = *m_value;
+        ColorRuleValue current = *m_ruleValue;
         if (requiresSetOperation())
             current.setOperation(ColorRuleOp::Set);
-        const std::optional<ColorRuleValue> rule = parseValueRuleEdit(event, current);
-        if (!rule.has_value())
+        const std::optional<ColorRuleValue> parsedRule = parseValueRuleEdit(event, current);
+        if (!parsedRule.has_value())
         {
             if (!event.refused())
                 event.refuse(requiresSetOperation()
@@ -217,12 +217,12 @@ namespace Themes_App
                     : L"Type a mark and a value, such as +0.02 or =0.66.");
             return;
         }
-        if (requiresSetOperation() && rule->operation() != ColorRuleOp::Set)
+        if (requiresSetOperation() && parsedRule->operation() != ColorRuleOp::Set)
         {
             event.refuse(L"Only a stated value can be typed here, such as 0.66 or =0.66.");
             return;
         }
-        *m_value = rule.value();
+        *m_ruleValue = parsedRule.value();
         invalidateFormAlign();
         notifyRuleChange(EditPhase::Settled);
     }
@@ -265,8 +265,8 @@ namespace Themes_App
             // The popup opens on the operation the rule names - see HueRulePopup.
             for (const ColorRuleOp operation : k_tileOperations)
             {
-                OperationItem& tile = tileRow->add<OperationItem>(*this, operation);
-                m_stateItems.push_back(&tile);
+                ValueOperationTile& tile = tileRow->add<ValueOperationTile>(*this, operation);
+                m_operationTilesAndSlider.push_back(&tile);
                 if (m_owner.operation() == operation)
                     tile.makeCurrentItem();
             }
@@ -303,7 +303,7 @@ namespace Themes_App
         slider.onSettle([this, &slider](SliderSettleEvent&) {
             m_owner.setNormalizedValue(slider.relativePosition(), EditPhase::Settled);
         });
-        m_stateItems.push_back(&slider);
+        m_operationTilesAndSlider.push_back(&slider);
 
         addCommands(!m_owner.requiresSetOperation(), [this]() {
             selectOperation(ColorRuleOp::NoChange);
@@ -326,17 +326,17 @@ namespace Themes_App
     // The ramp is drawn through the operation, so the slider is painted again as well.
     void ValueRulePopup::refreshOperationTilesAndSlider()
     {
-        for (Control* item : m_stateItems)
+        for (Control* item : m_operationTilesAndSlider)
         {
             item->invalidateState();
             item->invalidate();
         }
     }
 
-    // OperationItem
+    // ValueOperationTile
 
     // As wide as the harmony picker's tile, and as tall as the blob and its caption come to.
-    OperationItem::OperationItem(const CreateParams& params, ValueRulePopup& popup,
+    ValueOperationTile::ValueOperationTile(const CreateParams& params, ValueRulePopup& popup,
         const ColorRuleOp operation)
         :
         RadioButton{ params,
@@ -360,18 +360,18 @@ namespace Themes_App
     }
 
     // The value the rule takes under this operation, sign included - the blob holds only the mark.
-    void OperationItem::adjustText(AdjustTextEvent& event) const
+    void ValueOperationTile::adjustText(AdjustTextEvent& event) const
     {
         const float value = m_popup.owner().value().value(m_operation);
         writeValueRule(event.text, ColorRuleValue{ m_operation, value }, RuleTextStyle::Editor);
     }
 
-    void OperationItem::drawIcon(DrawIconEvent& event)
+    void ValueOperationTile::drawIcon(DrawIconEvent& event)
     {
         drawOperationBlob(event, m_operation);
     }
 
-    void OperationItem::nestedAdjustTooltip(AdjustTooltipEvent& event)
+    void ValueOperationTile::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
         event.text << operationName(m_operation);
         RadioButton::nestedAdjustTooltip(event);

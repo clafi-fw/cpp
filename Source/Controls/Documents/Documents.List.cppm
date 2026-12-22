@@ -53,20 +53,20 @@ namespace ClaFi::Documents
     struct DocumentItemLayout;
     struct DocumentMetadata
     {
-        enum class Caption
+        enum class SecondaryTextKind
         {
             Unread,
             Description,
             FileInfo
         };
 
-        std::wstring secondLine{};
-        std::wstring modified{};
-        std::wstring size{};
+        std::wstring secondaryText{};
+        std::wstring modifiedTimeText{};
+        std::wstring fileSizeText{};
         std::error_code descriptionError{};
-        std::error_code timeError{};
+        std::error_code modifiedTimeError{};
         std::error_code sizeError{};
-        Caption caption{ Caption::Unread };
+        SecondaryTextKind secondaryTextKind{ SecondaryTextKind::Unread };
         bool detailsReady{};
     };
 
@@ -157,16 +157,16 @@ namespace ClaFi::Documents
         void initializeLayout();
         void applyItemLayout(const DocumentItemLayout&);
         [[nodiscard]] TextRegions textRegions(AdjustTextRectEvent&) const;
-        [[nodiscard]] FloatRect secondaryBounds() const;
+        [[nodiscard]] FloatRect secondaryTextBounds() const;
         void drawFields(PaintEvent&, const TextRegions&, bool header) const;
     private:
         const DocumentTileData m_data;
-        bool m_cut{};
-        const DocumentItemLayout* m_layout{};
+        bool m_isCut{};
+        const DocumentItemLayout* m_itemLayout{};
         std::unique_ptr<DocumentMetadata> m_metadata{};
         DocumentsListBase* m_list{};
         bool m_tooltipRequested{};
-        bool m_overSecondary{};
+        bool m_isPointerOverSecondaryText{};
     };
 
     export using DocumentTiles = std::vector<DocumentTile*>;
@@ -243,8 +243,8 @@ namespace ClaFi::Documents
         void updateVisibility();
     private:
         IDocumentTiles& m_items;
-        ScopedEventConnection m_modeChanged{};
-        ScopedEventConnection m_rebuilt{};
+        ScopedEventConnection m_viewModeChangeConnection{};
+        ScopedEventConnection m_documentsRebuiltConnection{};
     };
 
     // Builds the tiles of a folder and restores selection by name. See Documents
@@ -309,7 +309,7 @@ namespace ClaFi::Documents
         DocumentEditHandler m_editDocument{};
         DocumentMenuHandler m_tileMenu{};
         StackPanel* m_tileGroup{};
-        std::wstring m_fileNameToSelect{};
+        std::wstring m_pendingSelectionFileName{};
         DocumentDescriptionReader m_descriptionReader{};
         std::unique_ptr<MetadataReader, StopReader> m_metadataReader{};
         UiTimer m_metadataPollTimer{};
@@ -317,7 +317,7 @@ namespace ClaFi::Documents
         ScopedEventConnection m_editFinishedConnection{};
         ScopedEventConnection m_editedTileDestroyConnection{};
         std::optional<DocumentListViewMode> m_pendingViewMode{};
-        bool m_changingViewMode{};
+        bool m_isChangingViewMode{};
         bool m_trackingPosition{};
         ScopedEventConnection m_formAlignedConnection{};
         std::wstring m_scrollAnchorFileName{};

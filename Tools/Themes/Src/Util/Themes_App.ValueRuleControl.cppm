@@ -44,7 +44,7 @@ namespace Themes_App
         // operations the value may take and what to call the edit by.
         void bind(ColorRuleValue&, RuleChannel, OnGetRuleBase, OnValueRuleChanged,
             ValueRuleOperations, Text stepName);
-        [[nodiscard]] const ColorRuleValue& value() const { return *m_value; }
+        [[nodiscard]] const ColorRuleValue& value() const { return *m_ruleValue; }
         [[nodiscard]] RuleChannel channel() const { return m_channel; }
         [[nodiscard]] const OnGetRuleBase& ruleBaseProvider() const { return m_ruleBaseProvider; }
         [[nodiscard]] bool requiresSetOperation() const;
@@ -69,7 +69,7 @@ namespace Themes_App
     private:
         void notifyRuleChange(EditPhase);
     private:
-        ColorRuleValue* m_value{}; // null until bound
+        ColorRuleValue* m_ruleValue{}; // null until bound
         RuleChannel m_channel{};
         OnGetRuleBase m_ruleBaseProvider{};
         OnValueRuleChanged m_onValueRuleChanged{};

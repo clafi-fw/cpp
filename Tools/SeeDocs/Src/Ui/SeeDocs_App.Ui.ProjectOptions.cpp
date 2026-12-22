@@ -103,15 +103,15 @@ namespace SeeDocs_App::Ui
             bool defaultCanDragItem(Control& item) override;   // the empty row stays last
             void itemsReordered(ItemReorderEvent&) override;
         private:
-            using Rows = std::vector<SourceRow*>;
+            using SourceRows = std::vector<SourceRow*>;
         private:
             void removeQueuedRows();
         private:
             Workspace& m_workspace;
             OpenProject& m_project;
-            Rows m_rows{};
-            Rows m_rowsPendingRemoval{};
-            UiTimer m_removeTimer{};
+            SourceRows m_sourceRows{};
+            SourceRows m_rowsPendingRemoval{};
+            UiTimer m_rowRemovalTimer{};
         };
 
         // A source folder or the empty row below the folders. See README
@@ -120,8 +120,8 @@ namespace SeeDocs_App::Ui
         public:
             SourceRow(const CreateParams&, Grids::GridDescriptor&,  SourceList&, std::wstring source);
         public:
-            [[nodiscard]] const std::wstring& source() const { return m_source; }
-            [[nodiscard]] bool isEmptySourceRow() const { return m_source.empty(); }
+            [[nodiscard]] const std::wstring& writtenPath() const { return m_writtenPath; }
+            [[nodiscard]] bool isEmptySourceRow() const { return m_writtenPath.empty(); }
             // Add or replace a folder. Return an empty string on success or the reason for refusal.
             [[nodiscard]] std::wstring trySetSourcePath(std::wstring_view written);
         protected:
@@ -133,8 +133,8 @@ namespace SeeDocs_App::Ui
             void browseForSourceFolder();
             [[nodiscard]] bool isPathColumn(const Grids::Column&) const;
         private:
-            SourceList& m_list;
-            std::wstring m_source;   // as entered, before resolving a relative path
+            SourceList& m_sourceList;
+            std::wstring m_writtenPath;   // as entered, before resolving a relative path
             FolderSuggestionProvider m_folderSuggestions{};   // what the path's editor completes from
         };
 
@@ -357,10 +357,10 @@ namespace SeeDocs_App::Ui
             columns().add(Tag{ SourceColumn::Browse }, Grids::CellHighlightMode::Control);
             columns().add(Tag{ SourceColumn::Subfolders });
             columns().add(Tag{ SourceColumn::Remove });
-            m_removeTimer.onTick(this, &SourceList::removeQueuedRows);
+            m_rowRemovalTimer.onTick(this, &SourceList::removeQueuedRows);
             for (const ProjectSource& source : m_project.project.sources)
-                m_rows.push_back(&add<SourceRow>(*this, source.written));
-            m_rows.push_back(&add<SourceRow>(*this, std::wstring{}));
+                m_sourceRows.push_back(&add<SourceRow>(*this, source.written));
+            m_sourceRows.push_back(&add<SourceRow>(*this, std::wstring{}));
         }
 
         bool SourceList::readsSubfolders(const std::wstring_view source) const
@@ -375,7 +375,7 @@ namespace SeeDocs_App::Ui
 
         void SourceList::addEmptySourceRow()
         {
-            m_rows.push_back(&add<SourceRow>(*this, std::wstring{}));
+            m_sourceRows.push_back(&add<SourceRow>(*this, std::wstring{}));
             invalidateFormAlign();
         }
 
@@ -384,22 +384,23 @@ namespace SeeDocs_App::Ui
             if (std::ranges::find(m_rowsPendingRemoval, &row) != m_rowsPendingRemoval.end())
                 return;
             m_rowsPendingRemoval.push_back(&row);
-            m_removeTimer.post();
+            m_rowRemovalTimer.post();
         }
 
         // The empty row stays last, so the selection can always move to the next row.
         void SourceList::removeQueuedRows()
         {
-            Rows going{};
-            std::swap(going, m_rowsPendingRemoval);
-            for (SourceRow* row : going)
+            SourceRows rowsToRemove{};
+            std::swap(rowsToRemove, m_rowsPendingRemoval);
+            for (SourceRow* row : rowsToRemove)
             {
-                m_workspace.removeSource(m_project, row->source());
-                const Rows::iterator next = m_rows.erase(std::ranges::find(m_rows, row));
-                const bool held = row->containsNested(Input::focusHolder())
+                m_workspace.removeSource(m_project, row->writtenPath());
+                const SourceRows::iterator next =
+                    m_sourceRows.erase(std::ranges::find(m_sourceRows, row));
+                const bool hadFocusOrSelection = row->containsNested(Input::focusHolder())
                     || descriptor().selectedRow() == row;
                 row->deleteSelf();
-                if (held)
+                if (hadFocusOrSelection)
                     selectCell(**next, &column(SourceColumn::Path));
             }
             invalidateFormAlign();
@@ -415,18 +416,18 @@ namespace SeeDocs_App::Ui
 
         void SourceList::itemsReordered(ItemReorderEvent&)
         {
-            Rows rows{};
-            std::vector<std::wstring_view> order{};
-            rows.reserve(m_rows.size());
-            order.reserve(m_rows.size());
+            SourceRows reorderedRows{};
+            std::vector<std::wstring_view> orderedSourcePaths{};
+            reorderedRows.reserve(m_sourceRows.size());
+            orderedSourcePaths.reserve(m_sourceRows.size());
             for (SourceRow& row : controlsAs<SourceRow>())
             {
-                rows.push_back(&row);
+                reorderedRows.push_back(&row);
                 if (!row.isEmptySourceRow())
-                    order.push_back(row.source());
+                    orderedSourcePaths.push_back(row.writtenPath());
             }
-            m_rows = std::move(rows);
-            m_workspace.orderSources(m_project, order);
+            m_sourceRows = std::move(reorderedRows);
+            m_workspace.orderSources(m_project, orderedSourcePaths);
             emitSourceChange();
         }
     }
@@ -439,12 +440,12 @@ namespace SeeDocs_App::Ui
             SourceList& list, std::wstring source)
             :
             Grids::RowContainer{ params, descriptor },
-            m_list{ list },
-            m_source{ std::move(source) }
+            m_sourceList{ list },
+            m_writtenPath{ std::move(source) }
         {
-            m_folderSuggestions.setBaseFolder(m_list.project().project.folder);
+            m_folderSuggestions.setBaseFolder(m_sourceList.project().project.folder);
             addControl<Button>(
-                m_list.column(SourceList::SourceColumn::Browse),
+                m_sourceList.column(SourceList::SourceColumn::Browse),
                 k_browseText,
                 VerticalAlign::Center,
                 HorizontalTextAnchor::Center,
@@ -460,21 +461,21 @@ namespace SeeDocs_App::Ui
         void SourceRow::addSubfolderAndRemoveControls()
         {
             addControl<CheckBox>(
-                m_list.column(SourceList::SourceColumn::Subfolders),
+                m_sourceList.column(SourceList::SourceColumn::Subfolders),
                 L"Include subfolders",
                 VerticalAlign::Center,
                 TooltipText{ L"Scan this folder recursively" },
                 styleMetrics(indices().listItem).padding
             ).bindChoice([this]() {
-                return m_list.readsSubfolders(m_source);
+                return m_sourceList.readsSubfolders(m_writtenPath);
             }, [this](ClickEventBase& event) {
-                m_list.workspace().setIncludeSubfolders(m_list.project(), m_source,
-                    !m_list.readsSubfolders(m_source));
+                m_sourceList.workspace().setIncludeSubfolders(m_sourceList.project(), m_writtenPath,
+                    !m_sourceList.readsSubfolders(m_writtenPath));
                 event.control->invalidateState();
-                m_list.emitSourceChange();
+                m_sourceList.emitSourceChange();
             });
             addControl<ToolButton>(
-                m_list.column(SourceList::SourceColumn::Remove),
+                m_sourceList.column(SourceList::SourceColumn::Remove),
                 L"Remove",
                 FixedSize{ k_removeSize },
                 ButtonLayout::IconOnly,
@@ -483,7 +484,7 @@ namespace SeeDocs_App::Ui
                 ButtonBase::OnDrawIcon{ Icons::XMark::draw },
                 TooltipText{ L"Remove source" },
                 Button::OnClick{ [this](ClickEvent&) {
-                    m_list.scheduleRowRemoval(*this);
+                    m_sourceList.scheduleRowRemoval(*this);
                 } }
             );
             invalidateFormAlign();
@@ -504,7 +505,8 @@ namespace SeeDocs_App::Ui
             if (isEmptySourceRow())
                 text << ColoredText{ InkGrade::Muted, k_stubText };
             else
-                text << appContext().fileLink(m_list.project().project.readSource(m_source));
+                text << appContext().fileLink(
+                    m_sourceList.project().project.readSource(m_writtenPath));
         }
 
         void SourceRow::getCellEditorText(Grids::GetCellEditorTextEvent& event)
@@ -514,7 +516,7 @@ namespace SeeDocs_App::Ui
                 Grids::RowContainer::getCellEditorText(event);
                 return;
             }
-            event.text = Text{ m_source };
+            event.text = Text{ m_writtenPath };
             event.suggestionProvider = &m_folderSuggestions;
             event.stopPropagation();
         }
@@ -525,52 +527,53 @@ namespace SeeDocs_App::Ui
             if (!isPathColumn(event.column()))
                 return;
             event.stopPropagation();
-            const std::wstring typed{ trimmed(event.text().plainText()) };
-            if (typed.empty())
+            const std::wstring enteredPath{ trimmed(event.text().plainText()) };
+            if (enteredPath.empty())
             {
                 if (!isEmptySourceRow())
-                    m_list.scheduleRowRemoval(*this);
+                    m_sourceList.scheduleRowRemoval(*this);
                 return;
             }
-            const std::wstring refusal = trySetSourcePath(typed);
+            const std::wstring refusal = trySetSourcePath(enteredPath);
             if (!refusal.empty())
                 event.refuse(refusal);
         }
 
         std::wstring SourceRow::trySetSourcePath(const std::wstring_view written)
         {
-            Workspace& workspace = m_list.workspace();
-            OpenProject& project = m_list.project();
-            const bool stub = isEmptySourceRow();
-            std::wstring refusal = stub
+            Workspace& workspace = m_sourceList.workspace();
+            OpenProject& project = m_sourceList.project();
+            const bool wasEmptyRow = isEmptySourceRow();
+            std::wstring refusal = wasEmptyRow
                 ? workspace.addSource(project, written)
-                : workspace.replaceSource(project, m_source, written);
+                : workspace.replaceSource(project, m_writtenPath, written);
             if (!refusal.empty())
                 return refusal;
-            m_source = written;
+            m_writtenPath = written;
             invalidate();
-            if (stub)
+            if (wasEmptyRow)
             {
                 addSubfolderAndRemoveControls();
-                m_list.addEmptySourceRow();
+                m_sourceList.addEmptySourceRow();
             }
-            m_list.emitSourceChange();
+            m_sourceList.emitSourceChange();
             return {};
         }
 
         // A folder refused - one read already - is said at the row, the way a box would say it.
         void SourceRow::browseForSourceFolder()
         {
-            const Project& project = m_list.project().project;
-            std::filesystem::path start = project.folder;
+            const Project& project = m_sourceList.project().project;
+            std::filesystem::path initialFolder = project.folder;
             if (!isEmptySourceRow())
-                start = project.readSource(m_source);
+                initialFolder = project.readSource(m_writtenPath);
             else if (!project.sources.empty())
-                start = project.readSource(project.sources.back().written);
-            const std::optional<std::filesystem::path> picked = pickFolder(form(), k_pickTitle, std::move(start));
-            if (!picked)
+                initialFolder = project.readSource(project.sources.back().written);
+            const std::optional<std::filesystem::path> selectedFolder =
+                pickFolder(form(), k_pickTitle, std::move(initialFolder));
+            if (!selectedFolder)
                 return;
-            const std::wstring refusal = trySetSourcePath(project.writtenSource(*picked));
+            const std::wstring refusal = trySetSourcePath(project.writtenSource(*selectedFolder));
             if (!refusal.empty())
                 ContextMessage::show(*this, Icons::messageText(MessageIcon::Error, refusal));
         }

@@ -43,20 +43,20 @@ namespace Themes_App
     };
 
     // An output in the popup, marked while the rule writes to it.
-    class OutputRadioButton : public RadioButton
+    class OutputChannelRadioButton : public RadioButton
     {
     public:
-        OutputRadioButton(const CreateParams&, ApplyToPopup&, PaintChannel);
+        OutputChannelRadioButton(const CreateParams&, ApplyToPopup&, PaintChannel);
     private:
         ApplyToPopup& m_popup;
-        PaintChannel m_channel;
+        PaintChannel m_outputChannel;
     };
 
     // An input in the popup, checked while the rule's set reads it.
-    class InputCheckBox : public CheckBox
+    class RuleInputCheckBox : public CheckBox
     {
     public:
-        InputCheckBox(const CreateParams&, ApplyToPopup&, RuleClause, RuleInput);
+        RuleInputCheckBox(const CreateParams&, ApplyToPopup&, RuleClause, RuleInput);
     private:
         ApplyToPopup& m_popup;
         RuleClause m_clause;
@@ -65,13 +65,13 @@ namespace Themes_App
 
     // ApplyToControl
 
-    void ApplyToControl::bind(ColorRules& rules, const std::size_t index,
-        const PaintChannels outputs, OnRuleChanged onChanged, Text stepName)
+    void ApplyToControl::bind(ColorRules& rules, const std::size_t ruleIndex,
+        const PaintChannels allowedOutputChannels, OnRuleChanged onChanged, Text stepName)
     {
-        m_rules = &rules;
-        m_ruleIndex = index;
-        m_allowedOutputChannels = outputs;
-        m_onChanged = std::move(onChanged);
+        m_colorRules = &rules;
+        m_ruleIndex = ruleIndex;
+        m_allowedOutputChannels = allowedOutputChannels;
+        m_onRuleChanged = std::move(onChanged);
         m_stepName = std::move(stepName);
         invalidate();
     }
@@ -117,7 +117,7 @@ namespace Themes_App
 
     void ApplyToControl::showDropdown(Control&)
     {
-        if (!m_rules)
+        if (!m_colorRules)
             return;
         dropPopup<ApplyToPopup>(form(), *this);
     }
@@ -125,7 +125,7 @@ namespace Themes_App
     // Measured as two lines whatever the rule reads, so every row of the grid stands at one height.
     void ApplyToControl::adjustMainText(AdjustTextEvent& event) const
     {
-        if (!m_rules)
+        if (!m_colorRules)
             return;
         writeApplyTo(event.text, rule(), RuleTextStyle::Editor,
             event.phase() == EventPhase::Calculate);
@@ -133,20 +133,20 @@ namespace Themes_App
 
     const ColorRule& ApplyToControl::rule() const
     {
-        return (*m_rules)[m_ruleIndex];
+        return (*m_colorRules)[m_ruleIndex];
     }
 
     ColorRule& ApplyToControl::rule()
     {
-        return (*m_rules)[m_ruleIndex];
+        return (*m_colorRules)[m_ruleIndex];
     }
 
     // The face's text changes length, so the row is laid out again.
     void ApplyToControl::notifyRuleChange()
     {
         invalidateFormAlign();
-        if (m_onChanged)
-            m_onChanged(EditPhase::Settled, m_stepName);
+        if (m_onRuleChanged)
+            m_onRuleChanged(EditPhase::Settled, m_stepName);
     }
 
     // ApplyToPopup
@@ -164,7 +164,7 @@ namespace Themes_App
     {
         StackPanel& outputs = addColumn(L"Apply to");
         for (std::size_t i = 0ull; i != static_cast<std::size_t>(PaintChannel::Count); ++i)
-            m_choiceControls.push_back(&outputs.add<OutputRadioButton>(
+            m_choiceControls.push_back(&outputs.add<OutputChannelRadioButton>(
                 *this, static_cast<PaintChannel>(i)));
         addInputColumn(L"When", &ColorRule::inputs);
         addInputColumn(L"And", &ColorRule::andInputs);
@@ -201,7 +201,7 @@ namespace Themes_App
     {
         StackPanel& column = addColumn(header);
         for (std::size_t i = 0ull; i != static_cast<std::size_t>(RuleInput::Count); ++i)
-            m_choiceControls.push_back(&column.add<InputCheckBox>(
+            m_choiceControls.push_back(&column.add<RuleInputCheckBox>(
                 *this, clause, static_cast<RuleInput>(i)));
     }
 
@@ -211,33 +211,33 @@ namespace Themes_App
         Control::invalidateStates(m_choiceControls);
     }
 
-    // OutputRadioButton
+    // OutputChannelRadioButton
 
-    OutputRadioButton::OutputRadioButton(const CreateParams& params, ApplyToPopup& popup,
-        const PaintChannel channel)
+    OutputChannelRadioButton::OutputChannelRadioButton(const CreateParams& params,
+        ApplyToPopup& popup, const PaintChannel channel)
         :
         RadioButton{ params,
             Text{ ClaFi::capitalized(channelLabel(channel)) }
         },
         m_popup{ popup },
-        m_channel{ channel }
+        m_outputChannel{ channel }
     {
         ButtonBase::bindChoice([this]() {
-            return m_popup.owner().outputChannel() == m_channel;
+            return m_popup.owner().outputChannel() == m_outputChannel;
         }, [this]() {
-            m_popup.setOutputChannel(m_channel);
+            m_popup.setOutputChannel(m_outputChannel);
         }, {
             .propagation = StatePropagation::Stop,
             .enabled = [this]() {
-                return m_popup.owner().allowsOutputChannel(m_channel);
+                return m_popup.owner().allowsOutputChannel(m_outputChannel);
             }
         });
     }
 
-    // InputCheckBox
+    // RuleInputCheckBox
 
-    InputCheckBox::InputCheckBox(const CreateParams& params, ApplyToPopup& popup, const RuleClause clause,
-        const RuleInput input)
+    RuleInputCheckBox::RuleInputCheckBox(const CreateParams& params, ApplyToPopup& popup,
+        const RuleClause clause, const RuleInput input)
         :
         CheckBox{ params,
             Text{ ClaFi::capitalized(inputLabel(input)) }

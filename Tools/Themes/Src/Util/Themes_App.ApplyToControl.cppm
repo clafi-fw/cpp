@@ -33,8 +33,8 @@ namespace Themes_App
         explicit ApplyToControl(const CreateParams&, Args&&...);
     public:
         // Takes the rule by its place, the channels it may write, what to call and the edit's name.
-        void bind(ColorRules&, std::size_t index, PaintChannels outputs, OnRuleChanged,
-            Text stepName);
+        void bind(ColorRules&, std::size_t ruleIndex, PaintChannels allowedOutputChannels,
+            OnRuleChanged, Text stepName);
         [[nodiscard]] PaintChannel outputChannel() const;
         [[nodiscard]] bool allowsOutputChannel(PaintChannel) const;
         [[nodiscard]] bool hasInput(RuleClause, RuleInput) const;
@@ -50,10 +50,10 @@ namespace Themes_App
         [[nodiscard]] ColorRule& rule();
         void notifyRuleChange();
     private:
-        ColorRules* m_rules{}; // null until bound
+        ColorRules* m_colorRules{}; // null until bound
         std::size_t m_ruleIndex{};
         PaintChannels m_allowedOutputChannels{};   // empty allows every channel
-        OnRuleChanged m_onChanged{};
+        OnRuleChanged m_onRuleChanged{};
         Text m_stepName{};
     };
 
