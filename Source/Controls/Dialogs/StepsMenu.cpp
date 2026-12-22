@@ -37,19 +37,18 @@ namespace ClaFi::Controls
 
     void StepsMenu::addStep(const Text& step)
     {
-        const std::size_t index = m_items.size();
         MenuItem& item = m_list.add<MenuItem>(
+            Tag{ m_list.controls().size() },
             WordWrap::No,
             step,
-            OnClick{ [this, index](ClickEvent&) {
-                setSelectedStepCount(index + 1ull);
+            OnClick{ [this](ClickEvent& event) {
+                setSelectedStepCount(stepCountForItem(event.control));
             } }
         );
         // The hover target already identifies the next step, if any.
         item.onHoverLeave([this](HoverLeaveEvent&) {
             setHighlightedStepCount(stepCountForItem(Input::hoveredControl()));
         });
-        m_items.push_back(&item);
     }
 
     std::size_t StepsMenu::executeUnder(const Control& control)
@@ -87,10 +86,13 @@ namespace ClaFi::Controls
 
     std::size_t StepsMenu::stepCountForItem(const Control* control) const
     {
-        for (std::size_t i = 0ull; i != m_items.size(); ++i)
-            if (m_items[i] == control)
-                return i + 1ull;
-        return 0ull;
+        if (!control)
+            return 0ull;
+        const std::size_t index = control->tag().get<std::size_t>();
+        const ControlSpanC items = m_list.controls();
+        if (index >= items.size() || items[index].get() != control)
+            return 0ull;
+        return index + 1ull;
     }
 
     // Only the steps between the previous and current counts changed state.
@@ -101,7 +103,8 @@ namespace ClaFi::Controls
         const std::size_t first = std::min(m_highlightedStepCount, value);
         const std::size_t last = std::max(m_highlightedStepCount, value);
         m_highlightedStepCount = value;
-        Control::invalidateStates(std::span<Control* const>{ m_items }.subspan(first, last - first));
+        for (const ControlPtr& item : m_list.controls().subspan(first, last - first))
+            item->invalidateState();
         // A different count can change the width of the footer.
         m_footerItem.setDisplayText(footerText(), InvalidationScope::Layout);
     }

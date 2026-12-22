@@ -25,15 +25,13 @@ namespace ClaFi::Controls
         StepsMenu(Control& owner, Text verb);
     public:
         void addStep(const Text& step); // Appends a step to the bottom of the list.
-        [[nodiscard]] bool empty() const { return m_items.empty(); }
+        [[nodiscard]] bool empty() const { return !m_list.hasControls(); }
         // Returns the selected step count, or zero if the user dismisses the menu.
         [[nodiscard]] std::size_t executeUnder(const Control&);
     protected:
         void adjustNestedControlVisualState(const Control&, VisualState&) const override;
         void nestedControlHovered(Control* hovered) override;
         void nestedControlFocusing(FocusEvent&) override;
-    private:
-        using Items = std::vector<Control*>;
     private:
         // Counts steps through this item, or returns zero for controls outside the list.
         [[nodiscard]] std::size_t stepCountForItem(const Control*) const;
@@ -45,7 +43,6 @@ namespace ClaFi::Controls
         static constexpr float k_maxListHeight = 400.0f;
     private:
         Text m_verb;
-        Items m_items{};
         std::size_t m_highlightedStepCount{ 0 };
         std::size_t m_selectedStepCount{ 0 };
 
