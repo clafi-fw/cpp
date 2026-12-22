@@ -80,13 +80,6 @@ namespace Themes_App
             std::size_t inheritanceDepth{};
             std::wstring inheritedStyleName{};
         };
-        // A row of one size, known by the control the grid selects.
-        struct SizeRowEntry
-        {
-            Grids::RowBase* row{};
-            SizeRow size{};
-        };
-        using SizeRowEntries = std::vector<SizeRowEntry>;
     private:
         // Whether the cell stands on a size this style states, which Delete puts back.
         [[nodiscard]] bool canClearSelectedOverride() const;
@@ -131,17 +124,19 @@ namespace Themes_App
         [[nodiscard]] bool hasCell(SizeRow, const Grids::Column&) const;
         [[nodiscard]] static bool isLength(SizeRow);
     private:
+        static constexpr std::size_t k_sizeRowCount =
+            static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1;
+
         ThemeStyles* m_styles{}; // the theme's styles, null until bound
         std::wstring m_styleToken{}; // the name of the style the rows show
         ElementMetricsRule m_metricsRule{};
         bool m_squareMinimum{};
         ControlMetrics m_resolvedMetrics{};
-        std::array<MetricOrigin, static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1>
-            m_metricOrigins{};
+        std::array<MetricOrigin, k_sizeRowCount> m_metricOrigins{};
         OnGetStyleName m_getStyleDisplayName{};
         OnMetricsChanged m_onMetricsChanged{};
         std::vector<Grids::RowBase*> m_rows{}; // every row the grid holds outright, groups too
-        SizeRowEntries m_sizeRows{}; // every row of a size, the groups' rows too
+        std::array<Grids::Row*, k_sizeRowCount> m_sizeRows{};
         ComboBox* m_borderThicknessPicker{};
         bool m_updatingBorderPicker{ false };
         UiTimer m_refreshTimer{}; // builds the rows again outside the pick or the editor that asked

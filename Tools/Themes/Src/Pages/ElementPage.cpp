@@ -667,7 +667,7 @@ namespace Themes_App
                 ? RuleInclusion::ExcludedHere : RuleInclusion::ExcludedByBase;
             excludingStyle = styleDisplayName(chain[*exclusionLevel]->name);
         }
-        InheritedRuleRow& row = body.add<InheritedRuleRow>(Tag{ rule });
+        InheritedRuleRow& row = body.add<InheritedRuleRow>();
         row.bind(inherited, *m_binding.colors, state, excludingStyle);
         row.onLinkClick([this, level, rule](Grids::CellLinkClickEvent& event) {
             if (event.target == k_restoreLink)

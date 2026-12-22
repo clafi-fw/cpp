@@ -52,10 +52,10 @@ namespace Themes_App
     // and a base picked on the page may bring a window's shadow with it or take it away.
     void MetricsGrid::refresh()
     {
+        m_sizeRows.fill(nullptr);
         for (Grids::RowBase* row : m_rows)
             row->deleteSelf();
         m_rows.clear();
-        m_sizeRows.clear();
         m_borderThicknessPicker = nullptr;
         if (!m_styles)
         {
@@ -117,9 +117,8 @@ namespace Themes_App
 
     void MetricsGrid::addBorderRow()
     {
-        Grids::RowContainer& row = m_grid.addControlRow(Tag{ SizeRow::Border });
+        Grids::RowContainer& row = m_grid.addControlRow();
         m_rows.push_back(&row);
-        m_sizeRows.push_back({ .row = &row, .size = SizeRow::Border });
         connectRow(row, SizeRow::Border);
         TextItems weights{};
         for (const wchar_t* name : k_thicknessNames)
@@ -137,9 +136,8 @@ namespace Themes_App
 
     void MetricsGrid::addRow(Grids::GridBase& target, const SizeRow size)
     {
-        Grids::Row& row = target.addRow(Tag{ size });
+        Grids::Row& row = target.addRow();
         m_rows.push_back(&row);
-        m_sizeRows.push_back({ .row = &row, .size = size });
         connectRow(row, size);
     }
 
@@ -150,14 +148,14 @@ namespace Themes_App
         group.header().setHeaderText(Text{ name });
         for (const SizeRow size : sizes)
         {
-            Grids::Row& row = group.body().addRow(Tag{ size });
-            m_sizeRows.push_back({ .row = &row, .size = size });
-            connectRow(row, size);
+            connectRow(group.body().addRow(), size);
         }
     }
 
     void MetricsGrid::connectRow(Grids::Row& row, const SizeRow size)
     {
+        row.setTag(Tag{ size });
+        m_sizeRows[static_cast<std::size_t>(size)] = &row;
         row.onCellContent([this, size](Grids::CellContentEvent& event) {
             event.hasContent = hasCell(size, event.column());
             event.stopPropagation();
@@ -360,15 +358,8 @@ namespace Themes_App
     {
         if (!size)
             return;
-        for (const SizeRowEntry& entry : m_sizeRows)
-        {
-            if (entry.size == *size)
-            {
-                m_grid.selectCell(*entry.row, m_grid.descriptor().selectedColumn(),
-                    ScrollIntoView::No);
-                return;
-            }
-        }
+        if (Grids::Row* row = m_sizeRows[static_cast<std::size_t>(*size)])
+            m_grid.selectCell(*row, m_grid.descriptor().selectedColumn(), ScrollIntoView::No);
     }
 
     StatedMetrics& MetricsGrid::statedMetrics()
@@ -462,7 +453,7 @@ namespace Themes_App
             MetricsField::ShadowBlur, MetricsField::ShadowOffset, MetricsField::ShadowSpread,
             MetricsField::ShadowOpacity
         };
-        static_assert(fields.size() == static_cast<std::size_t>(SizeRow::ShadowOpacity) + 1);
+        static_assert(fields.size() == k_sizeRowCount);
         MetricSources sources;
         m_resolvedMetrics = resolveControlMetrics(*m_styles, m_styleToken, m_metricsRule, &sources);
         for (std::size_t index = 0; index < fields.size(); ++index)
@@ -565,14 +556,16 @@ namespace Themes_App
         return {};
     }
 
-    // A group's header is a row of no size.
     std::optional<MetricsGrid::SizeRow> MetricsGrid::selectedSizeRow() const
     {
         const Control* row = m_grid.descriptor().selectedRow();
-        for (const SizeRowEntry& entry : m_sizeRows)
-            if (entry.row == row)
-                return entry.size;
-        return std::nullopt;
+        if (!row)
+            return std::nullopt;
+        // An untagged header and the Border row both have tag zero.
+        const std::size_t index = row->tag<std::size_t>();
+        if (index >= m_sizeRows.size() || m_sizeRows[index] != row)
+            return std::nullopt;
+        return static_cast<SizeRow>(index);
     }
 
     bool MetricsGrid::castsShadow() const

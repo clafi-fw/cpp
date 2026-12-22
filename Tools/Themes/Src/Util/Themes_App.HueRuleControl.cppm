@@ -328,7 +328,6 @@ namespace Themes_App
         RadioButton{ params,
             Elements::ToolButton,
             ShowSelectionOnSurface::Yes,
-            Tag{ operation },
             std::forward<Args>(args)...
         },
         m_popup{ popup },
