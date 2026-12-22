@@ -254,6 +254,8 @@ Converting a tab-indented file is safe only after confirming no tab appears outs
 - **[MUST] Functions/Methods:** camelCase (e.g., `writeIndent`, `childValue`).
     - FACTORY EXCEPTION: A factory method - a static member function that makes an object of its own class out of arguments of other types - is PascalCase (e.g., `Rect::FromDimensions`, `CornerRadii::Uniform`). A static function that combines objects of its own class stays camelCase (`Color::blend`, `Rect::intersection`), and so does one that builds an object of another type (`createConfigSchema`) or an instance member that creates something (`createWindow`).
 
+- **[MUST] Deferred actions.** Use `doSomethingLater()` for a function that schedules a specific action. Start with the action verb and append `Later`. For example, `rebuildRowsLater()` schedules a call to `rebuildRows()`. Avoid the `schedule` prefix.
+
 - **[MUST] Argument Naming in Declarations:** In separated function declarations:
     - If the argument name exactly reflects its type name, strip the argument name entirely: `void scale(ScaleFactor);`
     - Otherwise, always use a descriptive name. This name MUST match exactly between the declaration and the implementation: `void scale(float scaleFactor);`

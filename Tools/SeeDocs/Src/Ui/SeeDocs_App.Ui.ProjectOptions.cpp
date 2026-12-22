@@ -98,7 +98,7 @@ namespace SeeDocs_App::Ui
             void addEmptySourceRow();
             // Stops reading the row's folder and takes the row out on the next tick, outside the
             // edit or the click that asked; the selection lands on the row under it.
-            void scheduleRowRemoval(SourceRow&);
+            void removeRowLater(SourceRow&);
         protected:
             bool defaultCanDragItem(Control& item) override;   // the empty row stays last
             void itemsReordered(ItemReorderEvent&) override;
@@ -380,7 +380,7 @@ namespace SeeDocs_App::Ui
             invalidateFormAlign();
         }
 
-        void SourceList::scheduleRowRemoval(SourceRow& row)
+        void SourceList::removeRowLater(SourceRow& row)
         {
             if (std::ranges::find(m_rowsPendingRemoval, &row) != m_rowsPendingRemoval.end())
                 return;
@@ -485,7 +485,7 @@ namespace SeeDocs_App::Ui
                 ButtonBase::OnDrawIcon{ Icons::XMark::draw },
                 TooltipText{ L"Remove source" },
                 Button::OnClick{ [this](ClickEvent&) {
-                    m_sourceList.scheduleRowRemoval(*this);
+                    m_sourceList.removeRowLater(*this);
                 } }
             );
             invalidateFormAlign();
@@ -533,7 +533,7 @@ namespace SeeDocs_App::Ui
             if (enteredPath.empty())
             {
                 if (!isEmptySourceRow())
-                    m_sourceList.scheduleRowRemoval(*this);
+                    m_sourceList.removeRowLater(*this);
                 return;
             }
             const std::wstring refusal = trySetSourcePath(enteredPath);

@@ -418,7 +418,7 @@ namespace ClaFi::Controls
         void hideDropTooltip();
         void onDropHoverTimer();
         void onItemPreviewTimer();
-        void scheduleItemPreview(Control& item);
+        void previewItemLater(Control& item);
     private:
         static constexpr MilliSeconds k_itemPreviewDelay{ 110 };
         std::unique_ptr<ZoneDrag> m_zoneDrag{};

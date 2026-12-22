@@ -157,13 +157,13 @@ namespace SeeDocs_App::Ui
             updateWindowTitle();
         });
         m_closeProjectConnection = m_browser.onCloseProject([this](CloseProjectEvent& event) {
-            scheduleProjectClose(event.project);
+            closeProjectLater(event.project);
         });
         m_newProjectConnection = m_browser.onNewProject([this](NewProjectEvent& event) {
             showNewProjectDialog({}, event.stamp);
         });
         m_openFolderConnection = m_browser.onOpenFolder([this](OpenFolderEvent& event) {
-            scheduleProjectOpen(event.folder, event.openAction);
+            openProjectLater(event.folder, event.openAction);
         });
         m_orderProjectsConnection = m_browser.onOrderProjects([this](OrderProjectsEvent& event) {
             orderProjects(event.projects);
@@ -494,7 +494,7 @@ namespace SeeDocs_App::Ui
         m_browser.rebindSidebar(open);
     }
 
-    void Workspace::scheduleProjectClose(OpenProject& open)
+    void Workspace::closeProjectLater(OpenProject& open)
     {
         m_projectToClose = &open;
         m_closeProjectTimer.post();
@@ -564,7 +564,7 @@ namespace SeeDocs_App::Ui
 
     // **The page the click was on may be the root**, which a project opened or forgotten builds
     // again, so the folder waits on a timer for the click to unwind.
-    void Workspace::scheduleProjectOpen(const std::filesystem::path& folder,
+    void Workspace::openProjectLater(const std::filesystem::path& folder,
         const ProjectOpenAction openAction)
     {
         m_pendingOpenFolder = folder;

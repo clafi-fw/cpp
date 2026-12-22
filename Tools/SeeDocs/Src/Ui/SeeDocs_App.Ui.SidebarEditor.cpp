@@ -130,7 +130,7 @@ namespace SeeDocs_App::Ui
 
     // **The rows stand until whatever asked has unwound**: a carry is still unwinding on the row
     // it moved, and a click on a row's menu line on the menu. A tick comes after both.
-    void SidebarEditor::scheduleRowRebuild()
+    void SidebarEditor::rebuildRowsLater()
     {
         m_rebuildTimer.post();
     }
@@ -461,7 +461,7 @@ namespace SeeDocs_App::Ui
     {
         emitEvent<SidebarEditEvent>(std::move(items), std::move(renamedAt));
         if (rebuild)
-            scheduleRowRebuild();
+            rebuildRowsLater();
     }
 
     // The kind set shows for an item, and Delete reads the selection again.

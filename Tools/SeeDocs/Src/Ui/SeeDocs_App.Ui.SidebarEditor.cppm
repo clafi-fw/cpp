@@ -49,7 +49,7 @@ namespace SeeDocs_App::Ui
         // Puts Add and Delete into the bar, which the editor reads the selected item for.
         void addCommands(StackPanel& bar);
         // Rebuilds the rows after the current event handler returns.
-        void scheduleRowRebuild();
+        void rebuildRowsLater();
         // Selects the row at the path or its nearest existing ancestor.
         void selectPathOrAncestor(IndexPath);
     private:

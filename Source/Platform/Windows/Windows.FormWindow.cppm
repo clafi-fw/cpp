@@ -116,9 +116,9 @@ namespace ClaFi::PlatformImplementation::Windows
         void paint();
         // The form laid out, painted, presented and shadowed for the rect the window takes next.
         void stateBounds(const IntRect&);
-        void schedulePaint();
+        void paintLater();
         void displayBroadcast(const WinApiMsg&);
-        void scheduleDisplayUpdate(DisplayUpdate);
+        void updateDisplayLater(DisplayUpdate);
         void applyDisplayUpdate();
         void fitToDisplay();
     private:

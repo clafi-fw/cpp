@@ -94,7 +94,7 @@ namespace ClaFi::Documents
         void showProperties();
         [[nodiscard]] bool canDeleteSelectedFiles() const;
         // Asks for the tile under `fileName` to be renamed once the pass that lays it out has run.
-        void scheduleRenameAfterLayout(std::wstring_view fileName);
+        void openRenameEditorLater(std::wstring_view fileName);
         void openPendingRenameEditor();
         // Puts the name an editor was left with on the document's file, and says where the tiles
         // are to come back to once the folder reports.

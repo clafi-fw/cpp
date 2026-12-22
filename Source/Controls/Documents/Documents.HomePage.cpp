@@ -399,7 +399,7 @@ namespace ClaFi::Documents
             browser.m_pendingTransferSelection.clear();
         }
         if (!m_pendingRenameFileName.empty())
-            scheduleRenameAfterLayout(m_pendingRenameFileName);
+            openRenameEditorLater(m_pendingRenameFileName);
     }
 
     std::wstring DocumentsHomePageBase::tilePagePath(const std::wstring_view fileName) const
@@ -525,7 +525,7 @@ namespace ClaFi::Documents
     // holds the list this tile is in, and clears it, and the editor runs a message loop of its
     // own. The tile has no layout yet either, so the editor waits for the form to settle by
     // itself - see WithInPlaceEdit::openEditor.
-    void DocumentsHomePageBase::scheduleRenameAfterLayout(const std::wstring_view fileName)
+    void DocumentsHomePageBase::openRenameEditorLater(const std::wstring_view fileName)
     {
         m_pendingRenameFileName = fileName;
         m_renameTimer.post();

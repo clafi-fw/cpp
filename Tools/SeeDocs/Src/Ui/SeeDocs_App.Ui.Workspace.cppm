@@ -78,7 +78,7 @@ namespace SeeDocs_App::Ui
         void setSidebar(OpenProject&, SidebarItems, const std::optional<IndexPath>& renamedItem);
         // Closes the project and every tab on it once the click that asked has unwound - the
         // page it was pressed on may be one of those going. What the browser's pages ask for.
-        void scheduleProjectClose(OpenProject&);
+        void closeProjectLater(OpenProject&);
     public:
         // What the config keeps the open projects' folders under, in the order they were opened.
         static constexpr std::wstring_view k_openNodeName = L"OpenProjects";
@@ -112,7 +112,7 @@ namespace SeeDocs_App::Ui
             const std::filesystem::path& folder) const;
         void closeProject(OpenProject&);
         // Wait for the click handler to return before opening a project or asking for a folder.
-        void scheduleProjectOpen(const std::filesystem::path& folder, ProjectOpenAction openAction);
+        void openProjectLater(const std::filesystem::path& folder, ProjectOpenAction openAction);
         // Keeps the projects in this order, which the browser shows and the next start reads.
         void orderProjects(std::span<OpenProject* const>);
         // Asks whether to make a project that reads a folder that stands for none.

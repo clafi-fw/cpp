@@ -376,7 +376,7 @@ namespace ClaFi
             m_surfaceWholeDirty = true;
         else
             m_surfaceDirty.unionWith(*value);
-        schedulePaint();
+        paintLater();
     }
 
     ColorByte FormWindow::alpha()
@@ -920,7 +920,7 @@ namespace ClaFi
                 if (m_fitOnRestore)
                 {
                     m_fitOnRestore = false;
-                    scheduleDisplayUpdate(DisplayUpdate::Fit);
+                    updateDisplayLater(DisplayUpdate::Fit);
                 }
                 const IntSize client{ LOWORD(msg.lParam), HIWORD(msg.lParam) };
                 m_form.wnd_resize(surfaceSize(client), appliedFrame());
@@ -960,7 +960,7 @@ namespace ClaFi
             // What the system made of the rect, which the WM_SIZE that follows is measured against.
             m_statedBounds = bounds();
             syncShadow(nullptr);
-            scheduleDisplayUpdate(DisplayUpdate::Position);
+            updateDisplayLater(DisplayUpdate::Position);
             m_form.wnd_posChanged();
             break;
 
@@ -1001,7 +1001,7 @@ namespace ClaFi
             m_form.wnd_setScalePercent(newPercent);
             if (!m_lockDpiChange && !m_inSizeMove)
             {
-                scheduleDisplayUpdate(DisplayUpdate::Fit);
+                updateDisplayLater(DisplayUpdate::Fit);
             }
             break;
         }
@@ -1262,7 +1262,7 @@ namespace ClaFi
     // **One posted message for any number of invalidations.** Posted rather than left to WM_PAINT:
     // a posted message is taken in its turn among the input, where WM_PAINT waits for an empty
     // queue, and the paint it raises covers whatever accumulated by then.
-    void FormWindow::schedulePaint()
+    void FormWindow::paintLater()
     {
         if (m_paintScheduled || !handle())
             return;
@@ -1273,13 +1273,13 @@ namespace ClaFi
     void FormWindow::displayBroadcast(const WinApiMsg& msg)
     {
         if (msg.msg == WM_DISPLAYCHANGE || (msg.msg == WM_SETTINGCHANGE && msg.wParam == SPI_SETWORKAREA))
-            scheduleDisplayUpdate(DisplayUpdate::Configuration);
+            updateDisplayLater(DisplayUpdate::Configuration);
         else if (msg.msg == WM_DEVICECHANGE && m_displayObserver)
-            scheduleDisplayUpdate(DisplayUpdate::Devices);
+            updateDisplayLater(DisplayUpdate::Devices);
     }
 
     // Let Windows finish moving windows and updating monitor work areas before measuring them.
-    void FormWindow::scheduleDisplayUpdate(const DisplayUpdate update)
+    void FormWindow::updateDisplayLater(const DisplayUpdate update)
     {
         if (!handle())
             return;
