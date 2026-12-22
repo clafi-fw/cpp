@@ -37,8 +37,6 @@ namespace ClaFi::Controls
         virtual void editModeLeft(bool /*accepted*/) {}
         // Whether Return is a line break the host types, which the mode then leaves to it.
         [[nodiscard]] virtual bool takesLineBreaks() const { return false; }
-        // A field with a separate in-place editor leaves Enter to the keyboard click.
-        [[nodiscard]] virtual bool returnSwitchesEditMode() const { return true; }
         // Whether a mouse press turns the mode on - yes where it places a caret, no where it drags.
         [[nodiscard]] virtual bool mousePressEntersEditMode() const { return true; }
         void adjustPaint(AdjustPaintEvent&) override;
@@ -132,7 +130,7 @@ namespace ClaFi::Controls
             return;
         if (!isInEditMode())
         {
-            if (Shortcut{ Keys::Return }.matches(event) && returnSwitchesEditMode())
+            if (Shortcut{ Keys::Return }.matches(event))
             {
                 enterEditMode(EditModeTrigger::ReturnKey);
                 m_entryCharPending = true;
@@ -148,7 +146,7 @@ namespace ClaFi::Controls
         switch (event.key)
         {
         case Keys::Return:
-            if (!returnSwitchesEditMode() || takesLineBreaks())
+            if (takesLineBreaks())
                 break;
             leaveEditMode(true);
             event.handled = true;

@@ -665,8 +665,9 @@ tree as well.
 
 The options page is titled Project options. Under the title stand:
 
-- **The project's name.** Click the name or press Enter or F2 to edit it. Press Enter or click
-  elsewhere to save. Escape cancels the edit. Clear the name to use the folder's name.
+- **The project's name.** Click to place the caret or press Enter to select the name. Press
+  Enter again or leave the box to save. Clear the name to use the folder's name. If saving
+  fails, the box keeps the typed name and shows the error. Escape restores the saved name.
 - **The project's folder.**
 - **How long ago it was scanned**, with a Rescan button that reads the sources and the styles
   again.
@@ -1091,12 +1092,14 @@ writes them into the sources, in either hints format, in C++ and in Delphi alike
   lines, and its tooltip the whole of it.
 - **A hint cell** opens its editor with F2, Enter or a double click, on the comment's own words -
   each paragraph and each item on one line, its types unlinked, a missing hint empty.
-- **Page and method hints.** Click the hint under the page title or a method declaration, or
-  press Enter, Space or F2 to edit it. An empty box shows `no hint`. Ctrl+click follows a link.
-  SeeDocs writes bold text, code, list items and paragraphs back with their Markdown marks.
-- **Saving.** Press Enter or click elsewhere to write the hint into its source comment.
-  Shift+Enter starts a paragraph. If SeeDocs refuses the edit, the editor stays open and shows
-  the reason. Correct the text or press Escape to cancel.
+- **Page and method hints.** Click in the hint under the page title or a method declaration to
+  place the caret. Press Enter on a focused hint to select its text. An empty box shows `no hint`.
+  Shift+Enter starts a paragraph. Ctrl+click or Ctrl+Enter follows a link.
+- **Saving.** Press Enter or leave the box to write the hint into its source comment. SeeDocs
+  writes bold text, code, list items and paragraphs back with their Markdown marks.
+- **If SeeDocs refuses a write**, the box keeps the draft and shows the reason. Correct the
+  text and press Enter to retry. Escape restores the saved hint. If you left the box, click
+  in it first.
 - **The source comment.** SeeDocs keeps the trailing `See` reference. It rejects text that would
   read back differently, such as a TODO, a separator or a `See` reference to a footnote.
   SeeDocs only writes to UTF-8 files.
@@ -1164,7 +1167,7 @@ colored.
 
 **Following a link**
 
-- A mouse click follows a link.
+- A mouse click follows a link. In an editable hint, use Ctrl+click.
 - Return follows it too, on the grid cell or the header holding it, or with the caret standing in
   it. In a hint box that edits, Return writes the words, so Ctrl+Return follows the link.
 - A right click on a link, or the menu key on a grid cell holding one or with the caret in one,
@@ -1205,10 +1208,10 @@ base's crumb - and the keys walk the page as one.
   to its first base, Left back to the crumb it is a base of.
 - **Tab** leaves the page as a whole.
 
-**A box of text is walked past like a row** until Return or a mouse click opens it for the caret.
-The arrows then move the caret, Return follows the link the caret stands in, and Escape closes the
-box again. A hint box typed into writes its words on Return and on leaving, and Escape puts the
-words back.
+**The arrows move between boxes** until Enter or a mouse click places the caret in a box.
+The arrows then move the caret. In a read-only box, Enter follows the link at the caret.
+In an editable hint, Ctrl+Enter follows the link and Enter saves the hint. Escape leaves the
+box's edit mode and cancels any unsaved changes.
 
 A section or a tree's node shut over the selected row selects its header.
 

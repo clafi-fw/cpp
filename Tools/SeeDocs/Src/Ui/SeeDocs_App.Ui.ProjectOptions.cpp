@@ -69,6 +69,17 @@ namespace SeeDocs_App::Ui
             //using Event::Event;
         };
 
+        class ProjectNameBox : public ProjectTextBox<SingleLinePrompt>
+        {
+        public:
+            ProjectNameBox(const CreateParams&, Workspace&, OpenProject&);
+        protected:
+            [[nodiscard]] bool saveText() override;
+        private:
+            Workspace& m_workspace;
+            OpenProject& m_project;
+        };
+
         class SourceRow;
 
         // The last row stays empty so the user can add another source folder.
@@ -150,6 +161,35 @@ namespace SeeDocs_App::Ui
             return Text{ L"Last scan: " + formatTimeAgo(*scanned, now) };
         }
 
+        ProjectNameBox::ProjectNameBox(const CreateParams& params, Workspace& workspace,
+            OpenProject& project)
+            :
+            ProjectTextBox{
+                params,
+                MinSize{ k_fieldWidth, 0.0f },
+                TextFormat{ TextStyles::Heading },
+                VerticalTextAnchor::Center,
+                PlaceholderText{ project.project.folderName() },
+                TooltipText{ L"Name the project. An empty name uses the folder name" }
+            },
+            m_workspace{ workspace },
+            m_project{ project }
+        {
+            styleInputField(*this);
+            setSavedText(Text{ project.project.name });
+        }
+
+        bool ProjectNameBox::saveText()
+        {
+            const std::wstring& name = text().plainText();
+            if (!validateAndShowError(name, L"Enter the project name on one line."))
+                return false;
+            if (!m_workspace.renameProject(m_project, name, *this))
+                return false;
+            text() = Text{ m_project.project.name };
+            return true;
+        }
+
         // The syntax's examples in the spot ink, the words round them plain.
         [[nodiscard]] TooltipText seeLinksTooltip()
         {
@@ -194,30 +234,7 @@ namespace SeeDocs_App::Ui
     void buildProjectOptions(AppMenuPage& page, Workspace& workspace, OpenProject& project)
     {
         StackPanel& group = page.addGroup(L"Project name");
-        InPlaceTextBox& name = group.add<InPlaceTextBox>(
-            MinSize{ k_fieldWidth, 0.0f },
-            TextFormat{ TextStyles::Heading },
-            WordWrap::No,
-            VerticalTextAnchor::Center,
-            PlaceholderText{ project.project.folderName() },
-            TooltipText{ L"Name the project. An empty name uses the folder name" }
-        );
-        styleInputField(name);
-        name.text() = Text{ project.project.name };
-        name.onAcceptEdit([&workspace, &project, &name](AcceptEditEvent& event) {
-            const std::wstring& typed = event.text.plainText();
-            if (!SingleLinePrompt::isValidSingleLine(typed))
-            {
-                event.refuse(L"Enter the project name on one line.");
-                return;
-            }
-            if (!workspace.renameProject(project, typed, event.askedBy))
-            {
-                event.refuse();
-                return;
-            }
-            name.text() = Text{ project.project.name };
-        });
+        group.add<ProjectNameBox>(workspace, project);
         group.add<LabelWithTextLayout>(
             page.appContext().fileLink(project.project.folder),
             TextFormat{ InkGrade::Muted },

@@ -1083,9 +1083,14 @@ and copy text. <code>Editable</code> lets the user submit changes. By default,
 preserves the caret on <code>PressOrContextMenu</code>. Calling <code>setEditMode</code>
 to enter edit mode supplies <code>Programmatic</code>.</p>
 
-<p>Enter and Space click the focused control. On a document tile either key opens the document.
-On an editable combo box either key opens the editor with the current value. F2 requests the
-editor directly when access permits it.</p>
+<p>With <code>EditModeSwitching::Yes</code>, Enter starts editing in the text box itself.
+The box handles keys first. If it leaves Enter unhandled and <code>takesLineBreaks()</code>
+returns <code>false</code>, Enter accepts the edit. Leaving the box also accepts the edit.
+Escape cancels it.</p>
+
+<p>On a control with a separate in-place editor, Enter and Space trigger a click. On a document
+tile either key opens the document. On an editable combo box either key opens the editor with
+the current value. F2 requests the editor directly when access permits it.</p>
 
 <p>Override <code>editingIsPrimaryAction()</code> to return <code>true</code> for a field that
 edits on the first click. With <code>EditorAccess::Editable</code>, typing a printable

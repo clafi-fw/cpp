@@ -732,7 +732,7 @@ namespace SeeDocs_App::Ui
         m_pageControls.push_back(&box);
         anchorItem(std::wstring{ k_leadAnchor }, {}, box);
         m_renderCallbacks.push_back([this, &box]() {
-            box.text() = textOf(m_page.lead, *m_styles);
+            box.setSavedText(textOf(m_page.lead, *m_styles));
         });
     }
 
@@ -1099,7 +1099,7 @@ namespace SeeDocs_App::Ui
                 connectHintBox(lead, signature.site);
                 anchorItem(name, {}, lead);
                 m_renderCallbacks.push_back([this, &lead, &signature]() {
-                    lead.text() = textOf(signature.lead, *m_styles);
+                    lead.setSavedText(textOf(signature.lead, *m_styles));
                 });
             }
             if (signature.excerpt.has_value())

@@ -53,39 +53,34 @@ namespace SeeDocs_App::Ui
         }
     }
 
-    // InPlaceTextBox
-
-    // A first click can edit even an empty box. Ctrl+click follows a link.
-    bool InPlaceTextBox::clickOpensEditor() const
-    {
-        return !Platform::keyModifiers().ctrl && !selection().length;
-    }
-
-    // The press puts a caret in the read-only text for selection. A click that opens
-    // the editor leaves the caret to the editor.
-    void InPlaceTextBox::click(ClickEvent& event)
-    {
-        if (editorAccess() == EditorAccess::Editable && !selection().length)
-            setEditMode(EditMode::No);
-        WithInPlaceEdit::click(event);
-    }
-
     // HintBox
 
     void HintBox::bindHintSource(IPageWriter& writer, const CommentSite& site)
     {
-        onAcceptEdit([&writer, &site](AcceptEditEvent& event) {
-            // A successful write refreshes the page and replaces the site.
-            const CommentSite current = site;
-            const std::wstring refusal = writer.writeHint(current, markdownOf(event.text));
-            if (!refusal.empty())
-                event.refuse(refusal);
-        });
+        m_pageWriter = &writer;
+        m_site = &site;
+        setReadOnly(ReadOnly::No);
     }
 
-    bool HintBox::linksRequireCtrl() const
+    void HintBox::editModeKeyDown(KeyDownEvent& event)
     {
-        return editorAccess() == EditorAccess::Editable;
+        PromptBox::editModeKeyDown(event);
+        // PromptBox inserts the line break when the queued character arrives.
+        if (!event.handled && event.key == Keys::Return && event.modifiers.shift
+            && readOnly() == ReadOnly::No)
+            event.handled = true;
+    }
+
+    bool HintBox::saveText()
+    {
+        // A successful write refreshes the page and replaces the site.
+        const CommentSite current = *m_site;
+        const std::wstring refusal = m_pageWriter->writeHint(current, markdownOf(text()));
+        if (refusal.empty())
+            return true;
+        setErrorMessage(refusal);
+        showErrorMessage();
+        return false;
     }
 
     // FootnoteSlot

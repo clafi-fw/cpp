@@ -53,7 +53,7 @@ namespace SeeDocs_App::Ui
         void showNewProjectDialog(const std::filesystem::path& source = {}, InputStamp = {});
         [[nodiscard]] static ScanStamp lastScanTime(const OpenProject&);
         // An empty name uses the folder name. False if saving or reading the project failed.
-        [[nodiscard]] bool renameProject(OpenProject&, std::wstring_view name, Control& askedBy);
+        [[nodiscard]] bool renameProject(OpenProject&, std::wstring_view name, Control& nameBox);
         // Reads the project's styles and sources again and shows what was read, the tabs standing.
         void rescanProject(OpenProject&);
         // Reads the folder written as one more source and scans again; the reason where refused.
@@ -117,10 +117,12 @@ namespace SeeDocs_App::Ui
         void orderProjects(std::span<OpenProject* const>);
         // Asks whether to make a project that reads a folder that stands for none.
         [[nodiscard]] bool confirmProjectCreation(const std::filesystem::path& folder);
-        bool saveProperties(const Project&, Control& askedBy);
-        [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path&,
-            Control& askedBy);
-        static void showErrorDialog(Control& askedBy, std::wstring_view title, const Text& message);
+        bool saveProperties(const Project&, Control* field = nullptr);
+        [[nodiscard]] std::optional<Project> readSavedProperties(const std::filesystem::path& folder,
+            Control* field = nullptr);
+        void showPropertiesError(Control* field, std::wstring_view title, std::wstring_view operation,
+            const std::filesystem::path& folder, const std::error_code& error);
+        void showErrorDialog(std::wstring_view title, const Text& message);
         // Saves the edited properties and refreshes the project.
         void applyProjectChanges(OpenProject&, const std::function<void(Project&)>& edit,
             ProjectRefresh);
