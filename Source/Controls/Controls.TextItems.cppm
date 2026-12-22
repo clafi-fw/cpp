@@ -61,8 +61,7 @@ namespace ClaFi::Controls
     public:
         [[nodiscard]] const TextItem* selectedItem() const;
         void setSelectedItemIndex(std::size_t index);
-        [[nodiscard]] std::optional<std::size_t> selectedItemIndex() const
-            { return m_selectedItemIndex; }
+        [[nodiscard]] std::optional<std::size_t> selectedItemIndex() const;
         const TextItems& items() const { return m_items; }
     protected:
         virtual void selectedItemIndexChanged() = 0;

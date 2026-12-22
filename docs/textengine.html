@@ -1083,19 +1083,16 @@ and copy text. <code>Editable</code> lets the user submit changes. By default,
 preserves the caret on <code>PressOrContextMenu</code>. Calling <code>setEditMode</code>
 to enter edit mode supplies <code>Programmatic</code>.</p>
 
-<p>Override <code>editorStartKeys()</code> to choose which keys request the editor.
-F2 works in all three settings when access permits it.</p>
+<p>Enter and Space click the focused control. On a document tile either key opens the document.
+On an editable combo box either key opens the editor with the current value. F2 requests the
+editor directly when access permits it.</p>
 
-<ul>
-<li><code>EditorStartKeys::F2Only</code> leaves Return and typing to the host. This is the default.</li>
-<li><code>EditorStartKeys::ValueEntry</code> also accepts Return and printable characters
-except Space when access is <code>Editable</code>. A combo box uses this setting.</li>
-<li><code>EditorStartKeys::TextEntry</code> also accepts unmodified Return and every
-printable character, including Space.</li>
-</ul>
+<p>Override <code>editingIsPrimaryAction()</code> to return <code>true</code> for a field that
+edits on the first click. With <code>EditorAccess::Editable</code>, typing a printable
+character other than Space starts an edit with that character. The default is
+<code>false</code>. The host then handles typing.</p>
 
-<p>Typing starts the edit with that character. The host receives any input the editor declines.
-For controls such as tabs, override <code>useSelectionForClickEdit()</code> to return
+<p>For controls such as tabs, override <code>useSelectionForClickEdit()</code> to return
 <code>true</code> when the click should depend on selection before the press. The default uses
 focus before the press.</p>
 

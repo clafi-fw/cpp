@@ -202,7 +202,9 @@ namespace ClaFi::Controls
     public:
         void setDropdownItemLayout(DropdownItemLayout layout);
         [[nodiscard]] EditorAccess editorAccess() const override { return m_editorAccess; }
+        [[nodiscard]] float dropdownWidth() const override;
     protected:
+        void childVisibilityChanged(Control&) override;
         // Whether a click on the face opens the list.
         [[nodiscard]] bool openDropdownOnPrimaryClick() const override;
         void showDropdown(Control&) override;
@@ -219,9 +221,9 @@ namespace ClaFi::Controls
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect&) const override;
         // The items, listed under the editor as their names are typed.
         [[nodiscard]] const TextItems* editorSuggestions() const override;
-        [[nodiscard]] EditorStartKeys editorStartKeys() const override
+        [[nodiscard]] bool editingIsPrimaryAction() const override
         {
-            return EditorStartKeys::ValueEntry;
+            return editorAccess() == EditorAccess::Editable;
         }
     private:
         template <typename... Args>
@@ -240,6 +242,7 @@ namespace ClaFi::Controls
         {
         };
     private:
+        inline static constexpr std::wstring_view k_noItems = L"No items";
         inline static constexpr IconSize k_defaultIconSize{ 16.0f, 16.0f };
         inline static constexpr DropdownMaxSize k_defaultDropdownMaxSize{ k_maxFloat, k_maxFloat };
         inline static constexpr ButtonLayout k_defaultButtonLayout = ButtonLayout::TextOnly;
@@ -412,6 +415,8 @@ namespace ClaFi::Controls
         // is the base's business.
         if (const TextItem* item = selectedItem())
             appendItemDisplayText(*item, event.text, event.phase());
+        else if (items().empty() && m_placeholderText.empty() && editorAccess() == EditorAccess::Editable)
+            event.text << ColoredText{ InkGrade::Muted, k_noItems };
         else
             event.text << m_placeholderText;
     }

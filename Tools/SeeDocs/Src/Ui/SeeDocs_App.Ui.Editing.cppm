@@ -76,10 +76,11 @@ namespace SeeDocs_App::Ui
     protected:
         [[nodiscard]] bool clickOpensEditor() const override;
         void click(ClickEvent&) override;
-        [[nodiscard]] EditorStartKeys editorStartKeys() const override
+        [[nodiscard]] bool editingIsPrimaryAction() const override
         {
-            return EditorStartKeys::TextEntry;
+            return editorAccess() == EditorAccess::Editable;
         }
+        [[nodiscard]] bool returnSwitchesEditMode() const override { return !editingIsPrimaryAction(); }
     };
 
     // A hint and the comment it is written to.

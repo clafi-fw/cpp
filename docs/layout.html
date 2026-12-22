@@ -1488,6 +1488,10 @@ The following call puts an icon beside each dropdown caption and keeps the curre
 selection and face layout.</p>
 <pre><code>combo.setDropdownItemLayout(DropdownItemLayout{ ButtonLayout::IconLeft });</code></pre>
 
+<p>With <code>EditorAccess::Editable</code>, press the face to edit the value or the strip
+to open the list. The strip stays visible. An empty list shows “No items”. The face shows
+the same message unless you supply <code>PlaceholderText</code>.</p>
+
 <p>Controls derived from <code>DropdownControlBase</code> take their strip placement from
 <code>SecondaryPartPlacement</code> and <code>ButtonLayout</code>. The strip sits on the
 right by default. Pass <code>SecondaryPartPlacement::Left</code> to put it on the left.

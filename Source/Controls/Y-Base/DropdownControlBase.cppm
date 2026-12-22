@@ -78,7 +78,7 @@ namespace ClaFi::Controls
         /// Whether the control's own text has moved onto the strip, which is what a ribbon layout
         /// does. Read by the strip as it is built, to settle what it shows.
         [[nodiscard]] bool textOnDropdown() const { return m_config.textOnDropdown; }
-        [[nodiscard]] float dropdownWidth() const { return m_config.dropdownWidth; }
+        [[nodiscard]] virtual float dropdownWidth() const { return m_config.dropdownWidth; }
         void setDropdownWidth(const float value);
         // Whether this control's dropdown is open.
         [[nodiscard]] bool isDropdownOpen() const { return m_dropdownOpen; }

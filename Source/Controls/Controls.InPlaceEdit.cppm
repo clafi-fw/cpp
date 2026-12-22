@@ -333,14 +333,6 @@ namespace ClaFi::Controls
         inline static const Control* s_target{};
     };
 
-    // Keyboard shortcuts for opening the in-place editor. See Controls#editorstartkeys
-    export enum class EditorStartKeys
-    {
-        F2Only,      // F2
-        ValueEntry,  // also Return and printable characters except Space when editable
-        TextEntry    // also unmodified Return and every printable character
-    };
-
     /// A control's own text given an in-place editor, and the gestures that open one. See Controls
     export template <IsControl HostClass>
     class WithInPlaceEdit : public HostClass
@@ -385,28 +377,14 @@ namespace ClaFi::Controls
         [[nodiscard]] virtual FloatPoint editorMaxTextSize(const FloatRect& textRect) const;
         /// What the editor completes from - a combo box, its items.
         [[nodiscard]] virtual const TextItems* editorSuggestions() const;
-        /// Whether the click being answered opens the editor. It is asked once per click, before
-        /// anything is dispatched, and only for a press on this control itself: a press on a part
-        /// of it - a dropdown strip, a close button - is that part's. A control above may still
-        /// prevent the editor from opening. See Control::canOpenPopupImplicitly.
-        ///
-        /// The default is **a click on the text of a control the user is already on**: the click
-        /// that **picks** a control never edits it, or a control could never be picked without
-        /// editing it, and the pointer has to be over the text rather than over an icon or a check
-        /// mark.
-        ///
-        /// A control a click cannot pick answers on the first press instead - it already stands
-        /// for the one thing it names, so the press has no other meaning to be kept apart from.
-        /// A control that wants a condition of its own **on top** of the default says it with the
-        /// base's answer as well, the way editorAccess is written.
+        // Whether a click or typing starts an edit. See Controls#withinplaceedit-editingisprimaryaction
+        [[nodiscard]] virtual bool editingIsPrimaryAction() const { return false; }
+        /// A click on a field requests editing. A secondary edit needs a mouse click on the
+        /// text of the current control. A parent can decline either request.
+        /// See Control::canOpenPopupImplicitly.
         [[nodiscard]] virtual bool clickOpensEditor() const;
         // Use the selection before the press to decide whether a click can open the editor.
         [[nodiscard]] virtual bool useSelectionForClickEdit() const { return false; }
-        // The keys that request an editor. See Controls#withinplaceedit-editorstartkeys
-        [[nodiscard]] virtual EditorStartKeys editorStartKeys() const
-        {
-            return EditorStartKeys::F2Only;
-        }
         void nestedKeyDown(KeyDownEvent&) override;
         void charPress(CharPressEvent&) override;
         void nestedControlFocusing(FocusEvent&) override;
@@ -564,7 +542,8 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     bool WithInPlaceEdit<HostClass>::clickOpensEditor() const
     {
-        return m_wasCurrentBeforePress && this->isTextHovered();
+        return editingIsPrimaryAction()
+            || (!this->form().isKeyboardClick() && m_wasCurrentBeforePress && this->isTextHovered());
     }
 
     template <IsControl HostClass>
@@ -584,12 +563,7 @@ namespace ClaFi::Controls
         // that a menu line prints it.
         //
         // The editor opens from inside the press, which the focused-control walk allows for.
-        const EditorStartKeys startKeys = editorStartKeys();
-        const bool returnOpensEditor = event.key == Keys::Return
-            && ((startKeys == EditorStartKeys::ValueEntry
-                    && editorAccess() == EditorAccess::Editable)
-                || (startKeys == EditorStartKeys::TextEntry && event.modifiers.empty()));
-        if ((event.key == Keys::F2 || returnOpensEditor) && openEditor())
+        if (event.key == Keys::F2 && openEditor())
         {
             event.handled = true;
             return;
@@ -600,13 +574,13 @@ namespace ClaFi::Controls
     template <IsControl HostClass>
     void WithInPlaceEdit<HostClass>::charPress(CharPressEvent& event)
     {
-        const EditorStartKeys startKeys = editorStartKeys();
+        // Space already pressed the control. Its queued character must leave the value intact.
         const wchar_t character = event.character();
-        const bool typingOpensEditor = startKeys == EditorStartKeys::TextEntry
-            || (startKeys == EditorStartKeys::ValueEntry && character != L' '
-                && editorAccess() == EditorAccess::Editable);
-        if (typingOpensEditor && std::iswprint(character) && openEditor({ &character, 1 }))
+        if (character != L' ' && std::iswprint(character) && editingIsPrimaryAction()
+            && editorAccess() == EditorAccess::Editable && openEditor({ &character, 1 }))
+        {
             return;
+        }
         HostClass::charPress(event);
     }
 

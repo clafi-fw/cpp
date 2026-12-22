@@ -32,9 +32,17 @@ namespace ClaFi::Controls
 
     const TextItem* TextItemsContainer::selectedItem() const
     {
-        if (m_selectedItemIndex)
-            return &m_items[m_selectedItemIndex.value()];
+        if (const std::optional<std::size_t> index = selectedItemIndex())
+            return &m_items[*index];
         return nullptr;
+    }
+
+    std::optional<std::size_t> TextItemsContainer::selectedItemIndex() const
+    {
+        // The owner of a shared list can remove the selected item between reads.
+        if (m_selectedItemIndex && *m_selectedItemIndex < m_items.size())
+            return m_selectedItemIndex;
+        return std::nullopt;
     }
 
     void TextItemsContainer::setSelectedItemIndex(const std::size_t index)

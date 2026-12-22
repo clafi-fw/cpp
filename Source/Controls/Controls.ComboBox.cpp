@@ -44,7 +44,7 @@ namespace ClaFi::Controls
         :
         StackView{ params,
             Orientation::VerticalWrap,
-            PlaceholderText{ L"No items" },
+            PlaceholderText{ ComboBox::k_noItems },
             LaneSize{
                 comboBox.m_dropdownLaneSize.itemsPerLane,
                 comboBox.m_dropdownLaneSize.sizing
@@ -121,11 +121,24 @@ namespace ClaFi::Controls
         emitEvent<DropdownItemLayoutChangeEvent>();
     }
 
+    float ComboBox::dropdownWidth() const
+    {
+        const float width = ComboBoxBaseClass::dropdownWidth();
+        if (editorAccess() == EditorAccess::Editable && width <= 0.0f)
+            return DropdownWidth{}.value;
+        return width;
+    }
+
+    void ComboBox::childVisibilityChanged(Control& child)
+    {
+        ComboBoxBaseClass::childVisibilityChanged(child);
+        if (&child == secondaryPart() && !child.visible() && editorAccess() == EditorAccess::Editable)
+            child.show();
+    }
+
     bool ComboBox::openDropdownOnPrimaryClick() const
     {
-        // Where a value is typed on the face, the strip keeps the list. Without a strip the face
-        // keeps it, and the editor is the keyboard's.
-        return m_editorAccess != EditorAccess::Editable || !shownSecondaryPart();
+        return !editingIsPrimaryAction();
     }
 
     void ComboBox::showDropdown(Control&)
@@ -155,8 +168,7 @@ namespace ClaFi::Controls
 
     bool ComboBox::clickOpensEditor() const
     {
-        // The first press already: the face holds nothing to pick before it is typed over.
-        return !openDropdownOnPrimaryClick();
+        return editingIsPrimaryAction();
     }
 
     void ComboBox::getEditorText(Text& text) const

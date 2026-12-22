@@ -1092,7 +1092,7 @@ writes them into the sources, in either hints format, in C++ and in Delphi alike
 - **A hint cell** opens its editor with F2, Enter or a double click, on the comment's own words -
   each paragraph and each item on one line, its types unlinked, a missing hint empty.
 - **Page and method hints.** Click the hint under the page title or a method declaration, or
-  press Enter or F2 to edit it. An empty box shows `no hint`. Ctrl+click follows a link.
+  press Enter, Space or F2 to edit it. An empty box shows `no hint`. Ctrl+click follows a link.
   SeeDocs writes bold text, code, list items and paragraphs back with their Markdown marks.
 - **Saving.** Press Enter or click elsewhere to write the hint into its source comment.
   Shift+Enter starts a paragraph. If SeeDocs refuses the edit, the editor stays open and shows

@@ -55,17 +55,13 @@ namespace Themes_App
     protected:
         [[nodiscard]] EditorAccess editorAccess() const override;
         // The face is typed over on any press the grid leaves it, and the strip drops the popup.
-        [[nodiscard]] bool clickOpensEditor() const override { return true; }
+        [[nodiscard]] bool editingIsPrimaryAction() const override { return true; }
         void showDropdown(Control&) override;
         void adjustMainText(AdjustTextEvent&) const override;
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void getEditorText(Text&) const override;
         void acceptEditorText(AcceptEditEvent&) override;
         [[nodiscard]] FloatPoint editorMaxTextSize(const FloatRect& textRect) const override;
-        [[nodiscard]] EditorStartKeys editorStartKeys() const override
-        {
-            return EditorStartKeys::ValueEntry;
-        }
     private:
         void notifyRuleChange(EditPhase);
     private:
