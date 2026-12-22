@@ -299,6 +299,13 @@ namespace ClaFi::Controls
         {
             noReach("A dropdown list format needs both parse and format");
         }
+        m_inputField.onEditModeKeyDown([this](KeyDownEvent& event) {
+            if (!event.handled && isDropdownKey(event))
+            {
+                event.handled = true;
+                openDropdown();
+            }
+        });
         m_dropdownButton.onClick(this, &EditableDropdown::openDropdown);
     }
 
@@ -377,17 +384,6 @@ namespace ClaFi::Controls
             menu.setPlaceholderText(Text{ L"Not set" });
         }
         menu.executeUnder(*this);
-    }
-
-    void EditableDropdown::nestedKeyDown(KeyDownEvent& event)
-    {
-        if (!event.handled && isDropdownKey(event))
-        {
-            event.handled = true;
-            openDropdown();
-            return;
-        }
-        Panel::nestedKeyDown(event);
     }
 
     bool EditableDropdown::valuesEqual(const std::wstring_view left,

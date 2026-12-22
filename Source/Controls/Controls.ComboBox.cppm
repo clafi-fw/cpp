@@ -282,8 +282,6 @@ namespace ClaFi::Controls
         [[nodiscard]] const TextBox& inputField() const { return m_inputField; }
         // Opens the menu with the current values selected.
         void openDropdown();
-    protected:
-        void nestedKeyDown(KeyDownEvent&) override;
     private:
         [[nodiscard]] bool valuesEqual(std::wstring_view left, std::wstring_view right) const;
     private:
