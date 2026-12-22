@@ -134,7 +134,12 @@ namespace Themes_App
         [[nodiscard]] bool canDelete() const;
     private:
         using RuleRows = std::vector<Grids::RowContainer*>;
-        using Groups = std::vector<Grids::RowExpander*>;
+        struct InheritedGroup
+        {
+            Grids::RowExpander* expander{};
+            std::size_t firstRowIndex{};
+        };
+        using InheritedGroups = std::vector<InheritedGroup>;
         // The row of a rule a base gives the style: the base's level in the chain, the rule's
         // place in its list, and whether a style below has dropped it.
         struct InheritedRow
@@ -147,6 +152,8 @@ namespace Themes_App
         using InheritedRows = std::vector<InheritedRow>;
     private:
         [[nodiscard]] std::optional<std::size_t> findLocalRuleIndex(const Control& row) const;
+        [[nodiscard]] const InheritedRow* findInheritedRow(const Control* row) const;
+        [[nodiscard]] Grids::RowBase* findRuleRow(const RuleSelection::Cell& cell);
         // Returns null if the bound style is absent from the theme.
         [[nodiscard]] ControlStyle* findBoundStyle() const;
         // The style's own rules, and nullptr while the theme states no style of that name.
@@ -206,7 +213,7 @@ namespace Themes_App
         UiTimer m_rebuildTimer{};
         RuleSelection m_pendingSelection{}; // what the rows held before they were rebuilt
         RuleRows m_localRuleRows{}; // one per own rule, the header aside
-        Groups m_inheritedRuleGroups{}; // one per base of the chain, the nearest first
+        InheritedGroups m_inheritedRuleGroups{}; // level 1 first, including bases with no rules
         std::set<std::wstring> m_collapsedBaseStyles{}; // Survives a grid rebuild.
         InheritedRows m_inheritedRows{}; // Includes excluded rules.
         StyleNames m_styleNames{};

@@ -268,8 +268,8 @@ namespace Themes_App
         for (Grids::RowContainer* row : m_localRuleRows)
             row->deleteSelf();
         m_localRuleRows.clear();
-        for (Grids::RowExpander* group : m_inheritedRuleGroups)
-            group->deleteSelf();
+        for (const InheritedGroup& group : m_inheritedRuleGroups)
+            group.expander->deleteSelf();
         m_inheritedRuleGroups.clear();
         m_inheritedRows.clear();
         if (!m_binding.styles)
@@ -295,6 +295,31 @@ namespace Themes_App
         return std::nullopt;
     }
 
+    const ElementPage::InheritedRow* ElementPage::findInheritedRow(const Control* row) const
+    {
+        if (!row)
+            return nullptr;
+        const std::size_t index = row->tag<std::size_t>();
+        if (index >= m_inheritedRows.size() || m_inheritedRows[index].row != row)
+            return nullptr;
+        return &m_inheritedRows[index];
+    }
+
+    Grids::RowBase* ElementPage::findRuleRow(const RuleSelection::Cell& cell)
+    {
+        if (cell.level == 0ull)
+            return cell.rule < m_localRuleRows.size() ? m_localRuleRows[cell.rule] : nullptr;
+        if (cell.level > m_inheritedRuleGroups.size())
+            return nullptr;
+        const std::size_t first = m_inheritedRuleGroups[cell.level - 1].firstRowIndex;
+        const std::size_t end = cell.level < m_inheritedRuleGroups.size()
+            ? m_inheritedRuleGroups[cell.level].firstRowIndex
+            : m_inheritedRows.size();
+        if (cell.rule >= end - first)
+            return nullptr;
+        return m_inheritedRows[first + cell.rule].row;
+    }
+
     RuleSelection ElementPage::selection() const
     {
         RuleSelection result{};
@@ -305,14 +330,12 @@ namespace Themes_App
             {
                 result.cell = RuleSelection::Cell{ .rule = *index };
             }
-            else
+            else if (const InheritedRow* inherited = findInheritedRow(row))
             {
-                const auto found = std::ranges::find(m_inheritedRows, row, &InheritedRow::row);
-                if (found != m_inheritedRows.end())
-                    result.cell = RuleSelection::Cell{
-                        .level = found->level,
-                        .rule = found->rule
-                    };
+                result.cell = RuleSelection::Cell{
+                    .level = inherited->level,
+                    .rule = inherited->rule
+                };
             }
             if (result.cell)
             {
@@ -332,23 +355,7 @@ namespace Themes_App
     {
         if (at.cell)
         {
-            Grids::RowBase* row = nullptr;
-            if (at.cell->level == 0ull)
-            {
-                if (at.cell->rule < m_localRuleRows.size())
-                    row = m_localRuleRows[at.cell->rule];
-            }
-            else
-            {
-                for (const InheritedRow& inherited : m_inheritedRows)
-                {
-                    if (inherited.level == at.cell->level && inherited.rule == at.cell->rule)
-                    {
-                        row = inherited.row;
-                        break;
-                    }
-                }
-            }
+            Grids::RowBase* row = findRuleRow(*at.cell);
             if (!row && !m_localRuleRows.empty())
                 row = m_localRuleRows.back();
             if (row)
@@ -371,17 +378,10 @@ namespace Themes_App
 
     bool ElementPage::canDelete() const
     {
-        const RuleSelection at = selection();
-        if (!at.selectedLocalRuleIndices.empty())
+        if (!m_pageBox.body().selection().empty())
             return true;
-        if (!at.cell || at.cell->level == 0ull)
-            return false;
-        for (const InheritedRow& inherited : m_inheritedRows)
-        {
-            if (inherited.level == at.cell->level && inherited.rule == at.cell->rule)
-                return !inherited.excluded;
-        }
-        return false;
+        const InheritedRow* inherited = findInheritedRow(m_grid.descriptor().selectedRow());
+        return inherited && !inherited->excluded;
     }
 
     ControlStyle* ElementPage::findBoundStyle() const
@@ -646,7 +646,10 @@ namespace Themes_App
             {
                 group.header().onLinkClick(m_binding.onFollowElementLink);
             }
-            m_inheritedRuleGroups.push_back(&group);
+            m_inheritedRuleGroups.push_back({
+                .expander = &group,
+                .firstRowIndex = m_inheritedRows.size()
+            });
             for (std::size_t rule = 0ull; rule != base.rules.size(); ++rule)
                 addInheritedRow(group.body(), chain, level, rule);
             // Shut again where the user shut it, before the toggles are listened to.
@@ -675,7 +678,7 @@ namespace Themes_App
                 ? RuleInclusion::ExcludedHere : RuleInclusion::ExcludedByBase;
             excludingStyle = styleDisplayName(chain[*exclusionLevel]->name);
         }
-        InheritedRuleRow& row = body.add<InheritedRuleRow>();
+        InheritedRuleRow& row = body.add<InheritedRuleRow>(Tag{ m_inheritedRows.size() });
         row.bind(inherited, *m_binding.colors, state, excludingStyle);
         row.onLinkClick([this, level, rule](Grids::CellLinkClickEvent& event) {
             if (event.target == k_restoreLink)
