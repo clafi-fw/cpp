@@ -45,21 +45,21 @@ namespace ClaFi::Controls
             // Every row is as wide as the list, which is what a flex space in a line spans to.
             HorizontalAlign::Fill,
             // Reached by the pointer and never focused - the caret stays in the target.
-            NavigationReach::No
+            NavigationReach::No,
+            Tag{ itemIndex }
         },
-        m_list{ list },
-        m_itemIndex{ itemIndex }
+        m_list{ list }
     {
     }
 
     void DropListRow::adjustText(AdjustTextEvent& event) const
     {
-        event.text << m_list.items()[m_itemIndex].text;
+        event.text << m_list.items()[itemIndex()].text;
     }
 
     void DropListRow::nestedAdjustTooltip(AdjustTooltipEvent& event)
     {
-        const Text& tooltip = m_list.items()[m_itemIndex].tooltip;
+        const Text& tooltip = m_list.items()[itemIndex()].tooltip;
         if (tooltip.empty())
             return;
         // Beside the list at this row's height, on a rect spanning it so either side stands clear
@@ -74,7 +74,16 @@ namespace ClaFi::Controls
 
     void DropListRow::click(ClickEvent& event)
     {
-        m_list.pick({ .itemIndex = m_itemIndex, .modifiers = event.modifiers, .stamp = event.stamp });
+        m_list.pick({
+            .itemIndex = itemIndex(),
+            .modifiers = event.modifiers,
+            .stamp = event.stamp
+        });
+    }
+
+    std::size_t DropListRow::itemIndex() const
+    {
+        return tag().get<std::size_t>();
     }
 
     // DropListStack
@@ -123,10 +132,9 @@ namespace ClaFi::Controls
     ScaledSize DropListStack::calculateContent(AlignEvent& event)
     {
         const ScaledSize result = StackPanel::calculateContent(event);
-        const std::vector<Control*> shown = visibleRows();
-        if (shown.empty())
+        if (m_list.items().empty())
             return result;
-        const float rowHeight = event.unScale(shown.front()->scaledHeight());
+        const float rowHeight = event.unScale(m_rows.front()->scaledHeight());
         if (m_list.updateHeightLimit(rowHeight, totalVisibleDividerHeight(event)))
             event.invalidatePass();
         return result;
@@ -134,54 +142,29 @@ namespace ClaFi::Controls
 
     std::optional<std::size_t> DropListStack::highlightedIndex() const
     {
-        const Control* row = currentItem();
-        if (!row)
-            return std::nullopt;
-        const std::vector<Control*> shown = visibleRows();
-        const auto at = std::ranges::find(shown, row);
-        if (at == shown.end())
-            return std::nullopt;
-        return static_cast<std::size_t>(at - shown.begin());
+        return rowIndex(currentItem());
     }
 
-    // With no highlight, Down starts at the first item. Up starts at the last item only
-    // when the first item would keep its highlight.
     void DropListStack::moveHighlight(const ScrollDirection direction)
     {
-        const std::vector<Control*> shown = visibleRows();
-        if (shown.empty())
+        const bool forward = direction == ScrollDirection::ToEnd;
+        const bool clearAtFirst = !forward
+            && m_list.options().upFromFirst == UpFromFirst::ClearHighlight;
+        const Control* row = currentItem();
+        if (!row && clearAtFirst)
             return;
-        const bool clearAtFirst = m_list.options().upFromFirst == UpFromFirst::ClearHighlight;
-        const auto at = std::ranges::find(shown, currentItem());
-        if (at == shown.end())
-        {
-            if (direction == ScrollDirection::ToEnd)
-                setHighlightedRow(shown.front());
-            else if (!clearAtFirst)
-                setHighlightedRow(shown.back());
-            return;
-        }
-        if (direction == ScrollDirection::ToEnd)
-        {
-            if (std::next(at) != shown.end())
-                setHighlightedRow(*std::next(at));
-            return;
-        }
-        if (at != shown.begin())
-            setHighlightedRow(*std::prev(at));
-        else if (clearAtFirst)
-            setHighlightedRow(nullptr);
+        Control* next = nextRow(row, forward);
+        if (next || clearAtFirst)
+            setHighlightedRow(next);
     }
 
     void DropListStack::moveHighlightByPage(const ScrollDirection direction)
     {
-        const std::vector<Control*> shown = visibleRows();
-        if (shown.empty())
-            return;
-        const auto at = std::ranges::find(shown, currentItem());
-        if (at == shown.end())
+        Control* row = currentItem();
+        if (!row)
         {
-            setHighlightedRow(shown.front());
+            // Both page keys start on the first row.
+            setHighlightedRow(nextRow(nullptr, true));
             return;
         }
 
@@ -190,13 +173,8 @@ namespace ClaFi::Controls
             forward ? NavigationDirection::Down : NavigationDirection::Up,
             NavigationSource::Page
         };
-        auto row = at;
-        const auto nextRow = [&](Control&) -> Control* {
-            if (forward)
-                return ++row == shown.end() ? nullptr : *row;
-            return row == shown.begin() ? nullptr : *--row;
-        };
-        if (Control* target = lastStopOnPage(**at, step, windowInForm().height(), nextRow))
+        const auto advance = [&](Control& from) { return nextRow(&from, forward); };
+        if (Control* target = lastStopOnPage(*row, step, windowInForm().height(), advance))
             setHighlightedRow(target);
     }
 
@@ -213,7 +191,7 @@ namespace ClaFi::Controls
 
     bool DropListStack::defaultCanFocusItem(Control& value)
     {
-        return value.parent() == this;
+        return rowIndex(&value).has_value();
     }
 
     void DropListStack::getControlState(GetStateEvent& event) const
@@ -225,15 +203,22 @@ namespace ClaFi::Controls
         event.stopPropagation();
     }
 
-    std::vector<Control*> DropListStack::visibleRows() const
+    // A row keeps its item index as dividers are inserted among the stack's children.
+    std::optional<std::size_t> DropListStack::rowIndex(const Control* item) const
     {
-        std::vector<Control*> shown;
-        for (DropListRow* row : m_rows)
-        {
-            if (row->shown())
-                shown.push_back(row);
-        }
-        return shown;
+        if (!Control::isNotNullAndShown(item))
+            return std::nullopt;
+        const std::size_t index = item->tag().get<std::size_t>();
+        if (index >= m_rows.size() || m_rows[index] != item)
+            return std::nullopt;
+        return index;
+    }
+
+    Control* DropListStack::nextRow(const Control* from, const bool forward)
+    {
+        return nextItem(from, forward, [this](const Control& item) {
+            return rowIndex(&item).has_value();
+        });
     }
 
     // **Made where one is first shown**, and moved up to stand right under its row: most lists

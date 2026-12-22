@@ -157,6 +157,9 @@ namespace ClaFi::Controls
         [[nodiscard]] Control* navigationNeighbor(const Control& child,
             const NavigationStep&) override;
         [[nodiscard]] Control* navigationEntry(const NavigationStep&) override;
+        // Finds the next match in stack order. See Item-Containers#stackpanelbase-nextitem
+        template<typename Predicate>
+        [[nodiscard]] Control* nextItem(const Control* from, bool forward, Predicate matches);
         // Includes the decision of any onCanDragItem handlers.
         [[nodiscard]] bool canDragItem(Control& item);
         // The initial decision before handlers run.
@@ -303,10 +306,6 @@ namespace ClaFi::Controls
         [[nodiscard]] bool startsLane(const Control& previous, const Control& item) const;
         // The index of child, read first at the item the last step landed on.
         [[nodiscard]] std::size_t navigationIndexOf(const Control& child) const;
-        // The next item past index holding a stop, the way forward says.
-        [[nodiscard]] std::size_t adjacentStop(std::size_t index, bool forward) const;
-        // The first or the last item holding a stop.
-        [[nodiscard]] std::size_t endStop(bool atStart) const;
         // The stop nearest the line along the lanes, in the first lane past the skipped ones.
         [[nodiscard]] std::size_t stopNearLine(std::size_t from, bool forward, float line,
             std::size_t lanesToSkip) const;
@@ -624,12 +623,12 @@ namespace ClaFi::Controls
     // line, and leaves a stack of one lane. See Item-Containers#navigation
     Control* StackPanelBase::navigationNeighbor(const Control& child, const NavigationStep& step)
     {
+        if (runsAlongLanes(step))
+            return nextItem(&child, step.forward(), &Control::holdsNavigationStop);
+        if (!wraps())
+            return nullptr;
         const std::size_t index = navigationIndexOf(child);
         if (index == controls().size())
-            return nullptr;
-        if (runsAlongLanes(step))
-            return answerStep(adjacentStop(index, step.forward()));
-        if (!wraps())
             return nullptr;
         const FloatPoint line = step.lineInContent(*this);
         return answerStep(stopNearLine(index, step.forward(), mainOf(line), 1ull));
@@ -645,9 +644,32 @@ namespace ClaFi::Controls
         const FloatPoint line = step.lineInContent(*this);
         const bool forward = step.forward();
         if (runsAlongLanes(step))
-            return answerStep(wraps() ? laneEndNearLine(forward, crossOf(line)) : endStop(forward));
+            return wraps() ? answerStep(laneEndNearLine(forward, crossOf(line)))
+                : nextItem(nullptr, forward, &Control::holdsNavigationStop);
         const std::size_t from = forward ? 0ull : children.size() - 1ull;
         return answerStep(stopNearLine(from, forward, mainOf(line), 0ull));
+    }
+
+    template<typename Predicate>
+    Control* StackPanelBase::nextItem(const Control* from, const bool forward, Predicate matches)
+    {
+        const ControlSpanC children = controls();
+        std::size_t at = forward ? 0 : children.size();
+        if (from)
+        {
+            at = navigationIndexOf(*from);
+            if (at == children.size())
+                return nullptr;
+            if (forward)
+                ++at;
+        }
+        while (forward ? at < children.size() : at > 0)
+        {
+            const std::size_t index = forward ? at++ : --at;
+            if (std::invoke(matches, *children[index]))
+                return answerStep(index);
+        }
+        return nullptr;
     }
 
     // **One routine, read through main and cross.** A wrapping stack does the same four things
@@ -1077,31 +1099,6 @@ namespace ClaFi::Controls
         if (m_navigationIndex < children.size() && children[m_navigationIndex].get() == &child)
             return m_navigationIndex;
         return childIndexOf(child);
-    }
-
-    std::size_t StackPanelBase::adjacentStop(const std::size_t index, const bool forward) const
-    {
-        const ControlSpanC children = controls();
-        std::size_t at = index;
-        while (forward ? at + 1ull < children.size() : at > 0ull)
-        {
-            at = forward ? at + 1ull : at - 1ull;
-            if (children[at]->holdsNavigationStop())
-                return at;
-        }
-        return children.size();
-    }
-
-    std::size_t StackPanelBase::endStop(const bool atStart) const
-    {
-        const ControlSpanC children = controls();
-        for (std::size_t i = 0ull; i != children.size(); ++i)
-        {
-            const std::size_t at = atStart ? i : children.size() - 1ull - i;
-            if (children[at]->holdsNavigationStop())
-                return at;
-        }
-        return children.size();
     }
 
     // Walks from `from` the way forward says, past the lanes it is told to skip - the one a step

@@ -75,8 +75,9 @@ namespace ClaFi::Controls
         void nestedAdjustTooltip(AdjustTooltipEvent&) override;
         void click(ClickEvent&) override;
     private:
+        [[nodiscard]] std::size_t itemIndex() const;
+    private:
         DropList& m_list;
-        std::size_t m_itemIndex;
     };
 
     // Manages the rows, dividers and keyboard highlight.
@@ -95,12 +96,13 @@ namespace ClaFi::Controls
     protected:
         // Uses the measured row height to apply maxVisibleRows. See Controls#droplistoptions
         ScaledSize calculateContent(AlignEvent&) override;
-        // Every row may be current: the owner moves it, and the base's answer would rule that out.
+        // Only a shown row can be current, even though it never takes keyboard focus.
         bool defaultCanFocusItem(Control&) override;
         // The current row reads selected - the base says so only for a focus scope.
         void getControlState(GetStateEvent&) const override;
     private:
-        [[nodiscard]] std::vector<Control*> visibleRows() const;
+        [[nodiscard]] std::optional<std::size_t> rowIndex(const Control*) const;
+        [[nodiscard]] Control* nextRow(const Control* from, bool forward);
         void setHighlightedRow(Control*);
         // Shows or hides the divider under the row at that place, made the first time it is shown.
         void showDivider(std::size_t itemIndex, bool shown);

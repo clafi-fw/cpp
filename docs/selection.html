@@ -832,6 +832,12 @@ dialog.<span class="fn">addAnswerButton</span>(<span class="tp">DialogAnswer</sp
             or null to pass the step to the parent. The default returns null: a control must describe how its
             children are placed before a step moves among them.</p>
 
+            <p><strong>A stack can find the next item without moving focus.</strong> In a class derived
+            from <code>StackPanelBase</code>, call <code>nextItem(from, forward, matches)</code> to search
+            in stack order. Pass <code>&amp;Control::holdsNavigationStop</code> for keyboard navigation.
+            A drop list uses a predicate that accepts only shown rows. It uses the same predicate for
+            each step of a page. Dividers take up space on the page but never receive the highlight.</p>
+
 <p>Use <code>AxisSpan</code> from <code>ClaFi.Core.Foundation</code> to track a
 row or column along one axis. Start with the first item's span. For each additional
 item, <code>span.unionWith(other)</code> extends the span to cover both intervals.
@@ -1151,6 +1157,7 @@ sceneList.<span class="fn">onItemPreview</span>([<span class="kw">this</span>](<
                 <tr><td><code>StackViewBase::OnItemPreview</code></td><td><code>StackViewBase::ItemPreviewEvent</code> carries the stack and the item to preview.</td></tr>
                 <tr><td><code>Control::multiSelectionState()</code></td><td>The nearest focus scope reports <code>Selected</code> or <code>Unselected</code> for eligible items. Other items return <code>NotApplicable</code>.</td></tr>
                 <tr><td><code>StackView::selectionMode()</code></td><td><code>SelectionMode::None</code> or <code>Multi</code>.</td></tr>
+                <tr><td><code>StackPanelBase::nextItem(from, forward, matches)</code></td><td>The next matching child in stack order, or null if none matches.</td></tr>
                 <tr><td><code>StackPanelBase::itemDragMode()</code></td><td>How the stack handles a drag that starts on an item.</td></tr>
                 <tr><td><code>StackView::selection()</code>, <code>setSelection()</code></td><td>The selected set, and a way to state it.</td></tr>
                 <tr><td><code>StackView::OnSelectionChange</code>, <code>OnCanSelectItem</code></td><td>The set changed; may this item join it.</td></tr>
