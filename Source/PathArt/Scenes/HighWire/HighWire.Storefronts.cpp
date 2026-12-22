@@ -271,6 +271,7 @@ namespace ClaFi::PathArt::HighWire
         const float windowHead = shopFloors - k_shopWindowHeadInset;
         const float archCrown = shopFloors - .17f;
         const float transom = windowHead - (shopFloors == 2 ? .34f : .12f);
+        const float transomTop = transom + .028f;
         const auto drawFace = [&](const auto& point, const Color paint) {
             const auto atHeight = [&](const float along, const float height) {
                 return point(along, ground - height * story);
@@ -301,7 +302,7 @@ namespace ClaFi::PathArt::HighWire
                     addPanel(displayWindows, start, end, sill, windowHead);
                     return;
                 }
-                const float spring = std::max(transom + .028f, sill);
+                const float spring = std::max(transomTop, sill);
                 addArchedWindow(displayWindows, atHeight, start, end, sill, spring, archCrown);
             };
             addWindow(.05f, .36f, .15f);
@@ -314,10 +315,6 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint top = atHeight(.5f, archedStorefront ? archCrown : windowHead);
             const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
             const FloatPoint bottom = top + normal * ((atHeight(.5f, .15f).y - top.y) * normal.y);
-            frame.canvas.drawPath(displayWindows, { PathDrawLayer::OuterGlow(
-                displayLight.withOpacity(k_shopWindowGlowOpacity),
-                k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) },
-                &frame.toCanvas);
             fillShape(frame, displayWindows, LinearGradient{ top, bottom, {
                 { 0, Color::between(displayLight, paint, .51f) }, { .64f, displayLight },
                 { 1, Color::between(displayLight, accent, .58f) }
@@ -412,10 +409,20 @@ namespace ClaFi::PathArt::HighWire
             addPanel(fittings, .57f, .95f, .15f, k_counterHeight);
             if (shop.kind != ShopKind::Records || shopFloors == 2)
             {
-                addPanel(fittings, .05f, .36f, transom, transom + .028f);
-                addPanel(fittings, .57f, .95f, transom, transom + .028f);
+                const float middle = std::midpoint(transom, transomTop);
+                const auto addTransom = [&](const float start, const float end) {
+                    addPanel(fittings, start, end, transom, transomTop);
+                    displayWindows.moveTo(atHeight(start, middle));
+                    displayWindows.lineTo(atHeight(end, middle));
+                };
+                addTransom(.05f, .36f);
+                addTransom(.57f, .95f);
             }
             fillShape(frame, fittings, SolidColor{ ink });
+            frame.canvas.drawPath(displayWindows, { PathDrawLayer::OuterGlow(
+                displayLight.withOpacity(k_shopWindowGlowOpacity),
+                k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) },
+                &frame.toCanvas);
 
             addPanel(brass, k_shopDoorEnd - .032f, k_shopDoorEnd - .022f, .25f, .40f);
             fillShape(frame, brass, SolidColor{ ivory });
