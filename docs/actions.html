@@ -499,9 +499,9 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
                 the caption and shortcut.</td></tr>
                 <tr><td><code>MenuItem</code></td><td>Invokes the action on click. It shows the name
                 and shortcut in the menu and omits them from the tooltip.</td></tr>
-                <tr><td><code>DisplayOnly</code></td><td>Shows the action and leaves invocation to
-                another control. A split button uses this role for the dropdown strip and handles
-                the press itself.</td></tr>
+                <tr><td><code>SecondaryButton</code></td><td>Shows the action on a split button's
+                dropdown strip. The split button invokes the action when the strip is pressed.
+                For example, the main button can run Save and the strip can run Save As.</td></tr>
                 <tr><td><code>SubmenuOpener</code></td><td>Opens a submenu of the action's
                 <a href="#holding">child commands</a> without invoking the parent action. It shows
                 the name and shortcut in the menu.</td></tr>
@@ -525,13 +525,15 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
                         <li>Make a subject-taking presenter focusable. Pressing it moves the focus off the subject,
                         so the action resolves to the button itself or to nothing, and that press disables the
                         button.</li>
-                        <li>Give a noninteractive control any role other than <code>DisplayOnly</code>.</li>
+                        <li>Invoke the strip's action in a click handler if you already bound it with
+                        <code>SplitButton::dropdownAction</code>. The action would run twice.</li>
                     </ul>
                 </div>
             </div>
-            <div class="warning">If <code>isInteractive()</code> returns false, as it does for a label,
-            use <code>ActionPresenterRole::DisplayOnly</code>. With any other role, the first state query
-            throws <code>std::logic_error</code> before the control's first paint.</div>
+            <div class="warning">If a presenter returns false from <code>isInteractive()</code>,
+            its first state query throws <code>std::logic_error</code> before the first paint.
+            The exception is <code>ActionPresenterRole::SecondaryButton</code>, because the split
+            button handles the press.</div>
 
             <h3 id="state">State</h3>
             <p>An action's state consists of <code>enabled</code> and <code>selected</code>.

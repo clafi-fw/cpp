@@ -408,7 +408,7 @@ namespace ClaFi
             emitEvent(event);
         }));
 
-        // A split button routes presses on its DisplayOnly strip. Connecting the strip's
+        // A split button handles presses on its dropdown strip. Connecting the strip's
         // click here would invoke the action twice. A SubmenuOpener opens its own submenu.
         // Only a button that delivers a command defers outside dismissal until the click.
         if (role == ActionPresenterRole::Button)
@@ -436,7 +436,7 @@ namespace ClaFi
             // on its way up, and a control that hard-codes its answers - a Grid Row does - never
             // puts them in the property pack either. A state query is the earliest moment the
             // answer is the control's own, and it comes before the first paint.
-            if (role != ActionPresenterRole::DisplayOnly && !control->isInteractive())
+            if (role != ActionPresenterRole::SecondaryButton && !control->isInteractive())
                 noReach("An action was attached to a control that never delivers a click");
             event.state = state(control->form(), control);
         }));

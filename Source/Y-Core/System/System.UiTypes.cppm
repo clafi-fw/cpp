@@ -108,10 +108,10 @@ namespace ClaFi
     // How a control presents an action. See UI-Types
     export enum class ActionPresenterRole
     {
-        Button,       // Invokes the action on click and includes its shortcut in the tooltip.
-        MenuItem,     // Shows the shortcut in the menu and invokes the action on click.
-        DisplayOnly,  // Shows the action and leaves invocation to another control.
-        SubmenuOpener // Opens a submenu of the action's child commands.
+        Button,          // Invokes the action on click and includes its shortcut in the tooltip.
+        MenuItem,        // Shows the shortcut in the menu and invokes the action on click.
+        SecondaryButton, // The split button invokes the action for its dropdown strip.
+        SubmenuOpener    // Opens a submenu of the action's child commands.
     };
 
 

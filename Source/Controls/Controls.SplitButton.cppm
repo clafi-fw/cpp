@@ -55,8 +55,8 @@ namespace ClaFi::Controls
         /// its availability - an unavailable command grays its own half of the button - and
         /// pressing the strip runs it, by mouse and by the dropdown keys alike.
         ///
-        /// The strip uses ActionPresenterRole::DisplayOnly. The split button handles the
-        /// press and invokes the action once.
+        /// The strip uses ActionPresenterRole::SecondaryButton. The split button handles
+        /// the press and invokes the action once.
         void dropdownAction(Action&);
         [[nodiscard]] const Action* dropdownAction() const { return m_dropdownAction; }
     protected:
@@ -110,7 +110,7 @@ namespace ClaFi::Controls
         m_dropdownAction = &action;
         if (!part)
             return;
-        action.attach(*part, ActionPresenterRole::DisplayOnly);
+        action.attach(*part, ActionPresenterRole::SecondaryButton);
         // Recheck availability now that the strip has its own action.
         part->invalidateState();
     }
