@@ -270,7 +270,7 @@ namespace ClaFi::PathArt::HighWire
             const float spacing = k_skylineSpacing[layer];
             const int count = static_cast<int>(std::ceil(avenue.halfWidth / spacing));
             const int first = std::max(-count, static_cast<int>(std::floor(avenue.sceneryBounds.left / spacing)));
-            const int pastLast = std::min(count + 1, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
+            const int pastLast = std::min(count, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
             const float base = avenue.horizon + layer * 6;
             const SolidColor masonry{ ambientColor(avenue.theme, layer == 0 ? k_farSkylineStone : k_nearSkylineStone) };
             PixelPath roofs;

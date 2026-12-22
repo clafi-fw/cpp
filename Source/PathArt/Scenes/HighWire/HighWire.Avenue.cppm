@@ -93,6 +93,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_rooftopSignHeight{ 50 };
     export inline constexpr int k_antennaBirdBuilding{ 68 };
     export inline constexpr int k_grayCatBuilding{ 69 };
+    inline constexpr int k_lastRightBuilding{ k_grayCatBuilding + 1 };
     export inline constexpr float k_dormerHalfWidth{ 4 };
     export inline constexpr float k_tunnelDarkY{ -36 };
 
@@ -239,7 +240,7 @@ namespace ClaFi::PathArt::HighWire
                 const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
                 const float wallBack = front <= railwayBack ? back : std::max(back, k_railwayFront);
                 const float depth = std::midpoint(wallBack, front);
-                if (depth >= nearDepth)
+                if (depth >= nearDepth || (side > 0 && index > k_lastRightBuilding))
                 {
                     break;
                 }
@@ -264,7 +265,7 @@ namespace ClaFi::PathArt::HighWire
                     const float overhang = std::max(k_shopSignProjection + 12,
                         building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
                     const float backScale = avenue.camera.projectDepth(wallBack);
-                    if (backScale * (building.curb - overhang) <= sideLimit
+                    if (backScale * (building.curb - overhang) <= rowLimit
                         && avenue.horizon + backScale * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                     {
                         visit(building);

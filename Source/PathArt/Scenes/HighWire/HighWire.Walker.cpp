@@ -38,8 +38,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_maxWalkHalfWidth{ k_walkHeight * 8 / 9 };
     constexpr float k_figureHeightShare{ .00074f };
     constexpr float k_walkScale{ k_walkHeight * k_figureHeightShare };
-    constexpr float k_leftTurnShare{ .38f };
-    constexpr float k_rightTurnShare{ .46f };
+    constexpr float k_turnShare{ .38f };
 
     struct WireSpan
     {
@@ -966,8 +965,9 @@ namespace ClaFi::PathArt::HighWire
     {
         const float strideCount = std::round(range.halfWidth / (range.zoom * k_strideLength));
         const float halfWidth = std::min(k_maxWalkHalfWidth, strideCount * k_strideLength * k_walkScale);
-        const float leftLimit = range.center - k_leftTurnShare * halfWidth / k_walkScale - range.extension;
-        const float rightLimit = range.center + k_rightTurnShare * halfWidth / k_walkScale + range.extension;
+        const float turnDistance = k_turnShare * halfWidth / k_walkScale + range.extension;
+        const float leftLimit = range.center - turnDistance;
+        const float rightLimit = range.center + turnDistance;
         constexpr float k_shortOfSun{ k_sunRadius / k_walkScale + .5f * k_strideLength };
         const float sunX = std::clamp(sunCenterX / k_walkScale, leftLimit, rightLimit);
         const auto passCount = static_cast<std::uint32_t>(passes.size());
@@ -978,12 +978,15 @@ namespace ClaFi::PathArt::HighWire
         const bool startOnStep = start && paneHalfWidth < 1.25f * k_strideLength &&
             std::abs(std::remainder(start->position - range.center, k_strideLength)) < .25f * k_strideLength;
         const float firstOffset = startOnStep ? .5f * k_strideLength : 0;
+        // Center whole strides between the two limits. A resize keeps the foot already on the wire.
+        const float spanInStrides = std::round(2 * turnDistance / k_strideLength);
+        const float strideOrigin = start ? start->position + firstOffset
+            : range.center - .5f * spanInStrides * k_strideLength;
         const auto turnPoint = [&](float x) {
             // On a short crossing a fractional stride can double the length of the middle step.
             if (start || range.extension > 0 || halfWidth < k_maxWalkHalfWidth)
             {
-                const float origin = start ? start->position + firstOffset : leftLimit;
-                return origin + std::round((x - origin) / k_strideLength) * k_strideLength;
+                return strideOrigin + std::round((x - strideOrigin) / k_strideLength) * k_strideLength;
             }
             return x;
         };
@@ -1046,8 +1049,8 @@ namespace ClaFi::PathArt::HighWire
         auto shortenedPass = walk.shortenedPass;
         if (seconds < current.walkSeconds)
         {
-            const float share = direction > 0 ? k_rightTurnShare : k_leftTurnShare;
-            const float limit = share * range.halfWidth / range.zoom + range.extension + direction * (range.center - shift);
+            const float limit = k_turnShare * range.halfWidth / range.zoom + range.extension
+                + direction * (range.center - shift);
             shortenedPass.reset();
             if (pass.turnX() > limit)
             {

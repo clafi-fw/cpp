@@ -593,15 +593,23 @@ namespace ClaFi::PathArt
         const FloatPoint center{ view.width * .5f, view.height * .5f };
         const FloatPoint panSize = zoomPanSize(wide, city.position);
         const Matrix3x2 turn = cameraTurn(framing.aim, bounds);
-        SceneFrame frame = view.within(Matrix3x2::Translation(center)
-            * Matrix3x2::Scale(framing.zoom) * turn
-            * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll)
-            * Matrix3x2::Translation(-center));
+        const Matrix3x2 pose = turn * Matrix3x2::Translation(camera.aim) * Matrix3x2::Rotation(camera.roll);
         const float margin = 2.0f * maxCameraTravel(bounds.dimensions()) + 1.0f;
+        const Avenue layout = avenueIn(view, city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);
+        const float wireHalfWidth = layout.halfWidth * layout.scale;
+        float zoom = framing.zoom;
+        if (followsWalker && wireHalfWidth > margin)
+        {
+            // Fit a wide split pane between the anchors while following the walker.
+            const float halfView = .5f * pose.inverseAxes().transformExtent(cropSize).x;
+            zoom = std::max(zoom, halfView / (wireHalfWidth - margin));
+        }
+        SceneFrame frame = view.within(Matrix3x2::Translation(center)
+            * Matrix3x2::Scale(zoom) * pose * Matrix3x2::Translation(-center));
         std::optional<float> followShiftX;
         if (followsWalker)
         {
-            const Avenue rooftops = avenueIn(frame, city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);
+            const Avenue& rooftops = layout;
             constexpr float k_forwardShare{ .69f };
             const Matrix3x2& matrix = frame.toCanvas;
             // Project the pane back onto the city layers so tracking cannot pan past their edges.
@@ -610,15 +618,13 @@ namespace ClaFi::PathArt
             const float halfWidth = .5f * (std::abs(matrix.d) * pane.width() + std::abs(matrix.c) * pane.height()) / determinant;
             const FloatRect panBounds = FloatRect::FromDimensions(center - panSize * .5f, panSize);
             // Keep the ends of the wire outside the pane, including the room needed for sway.
-            const float wireLeft = rooftops.anchorAt(-1, 0).x * rooftops.scale;
-            const float wireRight = rooftops.anchorAt(1, 0).x * rooftops.scale;
-            const float left = std::min(0.0f, std::max(panBounds.left - middle, wireLeft) + halfWidth + margin);
-            const float right = std::max(0.0f, std::min(panBounds.right - middle, wireRight) - halfWidth - margin);
+            const float left = std::min(0.0f, std::max(panBounds.left - middle, -wireHalfWidth) + halfWidth + margin);
+            const float right = std::max(0.0f, std::min(panBounds.right - middle, wireHalfWidth) - halfWidth - margin);
             const float clearance = walkerClearance(halfWidth, rooftops.height * rooftops.scale);
             const float travel = halfWidth - clearance;
             const float lead = std::min(travel, (k_forwardShare - .5f) * pane.width() / matrix.a);
             const float target = followTargetX(rooftops, animation, lead / rooftops.scale) * rooftops.scale;
-            const float share = followPanShare(framing.zoom, halfWidth, rooftops.halfWidth * rooftops.scale);
+            const float share = followPanShare(zoom, halfWidth, wireHalfWidth);
             float trackingPan = std::clamp(target * share, left, right);
             if (m_followCamera)
             {
@@ -627,7 +633,7 @@ namespace ClaFi::PathArt
                 trackingPan = std::clamp(pan, left, right);
             }
             const float turnShift = (m_followDragX * m_visibleFollowReturnShare - framing.aim.x)
-                * bounds.width() * turn.a * scale * framing.zoom;
+                * bounds.width() * turn.a * scale * zoom;
             followShiftX = turnShift - matrix.a * trackingPan;
         }
         applyZoomPan(frame, panSize, pane, viewIndex, followShiftX, margin, animation);
@@ -643,6 +649,23 @@ namespace ClaFi::PathArt
         viewDetail.sampledAt = animation.drawnAt;
         viewDetail.interacting = m_heldView == viewIndex || animation.drawnAt < m_wheelSettles[viewIndex];
         city.sky.draw(frame, {}, viewDetail);
+        // A manual pan can reveal either end of the city. Leave the sky beyond it clear.
+        std::optional<ScopedCanvasClip> cityClip;
+        if (!streetView)
+        {
+            const Matrix3x2& matrix = street.frame.toCanvas;
+            const float middle = matrix.transform({ 0, street.horizon }).x;
+            const float extent = matrix.a * street.halfWidth;
+            const FloatRect cityBounds{ middle - extent, pane.top, middle + extent, pane.bottom };
+            if (cityBounds.right <= pane.left || cityBounds.left >= pane.right)
+            {
+                return;
+            }
+            if (cityBounds.left > pane.left || cityBounds.right < pane.right)
+            {
+                cityClip.emplace(canvas, FloatRect::intersection(pane, cityBounds));
+            }
+        }
         city.buildings.front().draw(frame, citySway * k_horizonParallax, viewDetail);
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.position, m_theme, k_wideCameraCoverage, k_turnSideMargin);

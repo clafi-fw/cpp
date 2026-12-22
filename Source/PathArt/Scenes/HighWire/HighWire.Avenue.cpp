@@ -52,9 +52,7 @@ namespace ClaFi::PathArt::HighWire
 
     FloatPoint Avenue::anchorAt(const int side, const float centerHeightFraction) const
     {
-        const float along = side < 0 ? -0.91f : 0.94f;
-        const float extension = halfWidth - walkHalfWidth;
-        return { along * walkHalfWidth + side * extension, height * (centerHeightFraction - 0.045f * along * along) };
+        return { side * halfWidth, height * (centerHeightFraction - .045f) };
     }
 
     float Avenue::tunnelBackDepth() const
@@ -77,7 +75,8 @@ namespace ClaFi::PathArt::HighWire
         const float viewportWidth = frame.width / (1 + 2 * sideMargin);
         const float viewportHeight = frame.height / (1 + 2 * k_verticalCameraMargin);
         // Extra scenery on the sides shares the lens and street layout of the single-camera view.
-        const float singleWidth = viewportWidth / std::max(horizontalCoverage, 1.0f);
+        const float coverage = std::max(horizontalCoverage, 1.0f);
+        const float singleWidth = viewportWidth / coverage;
         const float scale = std::min(singleWidth / 510, viewportHeight / 670);
         const float width = viewportWidth / scale;
         const float height = viewportHeight / scale;
@@ -102,6 +101,8 @@ namespace ClaFi::PathArt::HighWire
             const float crossingY = std::lerp(horizon, height, crossingDepth);
             viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
         }
+        // The rooftop scene extends four road half-widths on either side of the street.
+        const float halfWidth = streetView ? width * .5f : std::min(width * .5f, 4 * roadHalfWidth);
         // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
         const FloatRect sceneryBounds = cameraBounds(viewport, sideMargin).inflated(1 / sceneScale);
         const float pavementGradientBottom = viewport.bottom + viewport.height() / 32 + 1 / sceneScale;
@@ -109,8 +110,8 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {
-            frame.within(view), theme, sceneryBounds, width * 0.5f, height, horizon, cameraDrop, camera,
-            roadHalfWidth, sceneScale, layoutWidth * .5f, pavementGradientBottom
+            frame.within(view), theme, sceneryBounds, halfWidth, height, horizon, cameraDrop, camera,
+            roadHalfWidth, sceneScale, halfWidth / coverage, pavementGradientBottom
         };
     }
 

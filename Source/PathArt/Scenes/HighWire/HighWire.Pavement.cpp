@@ -61,21 +61,18 @@ namespace ClaFi::PathArt::HighWire
             }
         }
         const Brush crossingPaint = SolidColor{ avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint };
-        for (const float depth : { k_signalCrossingDepth, 0.52f, 0.89f })
+        const float farDepth = avenue.camera.projectDepth(k_signalCrossingDepth);
+        const float nearDepth = avenue.camera.projectDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan));
+        const float farY = base + (height - base) * farDepth;
+        const float nearY = base + (height - base) * nearDepth;
+        PixelPath stripes;
+        for (int stripe = -8; stripe < 8; ++stripe)
         {
-            const float farDepth = avenue.camera.projectDepth(depth);
-            const float nearDepth = avenue.camera.projectDepth(depth * (1 + k_crosswalkDepthSpan));
-            const float farY = base + (height - base) * farDepth;
-            const float nearY = base + (height - base) * nearDepth;
-            PixelPath stripes;
-            for (int stripe = -8; stripe < 8; ++stripe)
-            {
-                const float x = road * stripe / 8;
-                addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
-                    { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
-            }
-            fillShape(ground, stripes, depth == k_signalCrossingDepth ? crossingPaint : roadPaint);
+            const float x = road * stripe / 8;
+            addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
+                { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
         }
+        fillShape(ground, stripes, crossingPaint);
     }
 
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
