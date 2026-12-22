@@ -24,6 +24,8 @@ __pycache__/
 
 # What a SeeDocs scan keeps of each file it read, for the next scan on the same PC
 Scan.cache
+# The old SeeDocs scan output location
+/Tools/SeeDocs/Surface.cfg
 # A file SeeDocs is writing, renamed over its target once whole
 *.writing
 
