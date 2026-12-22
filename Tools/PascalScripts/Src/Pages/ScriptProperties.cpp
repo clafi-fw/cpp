@@ -84,24 +84,24 @@ namespace PascalScripts_App
             [[nodiscard]] bool writeProperties(const DocumentPropertiesTarget&,
                 Control& acceptButton) override;
         private:
-            void addField(const Syntax::TitleKey& key, bool readOnly);
-            void readTitleLines();
-            [[nodiscard]] std::size_t originalHeaderLength() const;
-            [[nodiscard]] std::optional<std::wstring> buildEditedHeader() const;
-            void updateEditor(ScriptEditor&, PromptBox& box);
-            [[nodiscard]] bool saveFile(const DocumentPropertiesTarget&, Control& acceptButton,
-                std::size_t length, std::wstring_view header);
+            void addTitleField(const Syntax::TitleKey& key, bool readOnly);
+            void loadTitleFields();
+            [[nodiscard]] std::size_t originalTitleBlockLength() const;
+            [[nodiscard]] std::optional<std::wstring> buildEditedTitleBlock() const;
+            void applyTitleBlockToEditor(ScriptEditor&, PromptBox& box);
+            [[nodiscard]] bool saveEditedTitleBlock(const DocumentPropertiesTarget&,
+                Control& acceptButton, std::size_t length, std::wstring_view editedTitleBlock);
         private:
             const Syntax::TitleBlock& m_titleBlockDefinition;
             BrowserTabs m_tabs;
             const PageTab<ScrollBox> m_titleBlockTab;
             StackPanel& m_fieldsPanel;
-            std::wstring m_script{};
+            std::wstring m_originalScript{};
             std::vector<TitleField> m_titleFields{};
-            std::vector<TitleLine> m_titleLines{};
-            std::wstring m_liveHeader{};
+            std::vector<TitleLine> m_originalTitleLines{};
+            std::wstring m_editorTitleBlock{};
             PromptBox* m_lastEditedField{};
-            std::size_t m_lastUndoDepth{};
+            std::size_t m_lastFieldUndoDepth{};
         };
 
         [[nodiscard]] DropdownValues parseTitleValues(const std::wstring_view value)
@@ -161,7 +161,8 @@ namespace PascalScripts_App
         {
             if (target.page)
             {
-                m_script = static_cast<ScriptPage&>(*target.page).editor().text().plainText();
+                m_originalScript =
+                    static_cast<ScriptPage&>(*target.page).editor().text().plainText();
             }
             else
             {
@@ -170,14 +171,14 @@ namespace PascalScripts_App
                 {
                     return false;
                 }
-                m_script = std::move(*script);
+                m_originalScript = std::move(*script);
             }
             const bool readOnly = !target.storage.canWriteFile(target.file);
             for (const Syntax::TitleKey& key : m_titleBlockDefinition.keys)
             {
-                addField(key, readOnly);
+                addTitleField(key, readOnly);
             }
-            readTitleLines();
+            loadTitleFields();
             if (readOnly)
             {
                 return true;
@@ -185,11 +186,11 @@ namespace PascalScripts_App
             if (target.page)
             {
                 ScriptEditor& editor = static_cast<ScriptPage&>(*target.page).editor();
-                m_liveHeader = m_script.substr(0, originalHeaderLength());
+                m_editorTitleBlock = m_originalScript.substr(0, originalTitleBlockLength());
                 for (const TitleField& field : m_titleFields)
                 {
                     field.inputField.onTextEdit([this, &editor, &field](TextEditEvent&) {
-                        updateEditor(editor, field.inputField);
+                        applyTitleBlockToEditor(editor, field.inputField);
                     });
                 }
             }
@@ -214,27 +215,27 @@ namespace PascalScripts_App
         bool ScriptPropertiesPanel::writeProperties(const DocumentPropertiesTarget& target,
             Control& acceptButton)
         {
-            const std::optional<std::wstring> header = buildEditedHeader();
-            if (!header)
+            const std::optional<std::wstring> editedTitleBlock = buildEditedTitleBlock();
+            if (!editedTitleBlock)
             {
                 return false;
             }
-            const std::size_t length = originalHeaderLength();
-            if (std::wstring_view{ m_script }.substr(0, length) == *header)
+            const std::size_t length = originalTitleBlockLength();
+            if (std::wstring_view{ m_originalScript }.substr(0, length) == *editedTitleBlock)
             {
                 return true;
             }
-            return saveFile(target, acceptButton, length, *header);
+            return saveEditedTitleBlock(target, acceptButton, length, *editedTitleBlock);
         }
 
-        void ScriptPropertiesPanel::updateEditor(ScriptEditor& editor, PromptBox& box)
+        void ScriptPropertiesPanel::applyTitleBlockToEditor(ScriptEditor& editor, PromptBox& box)
         {
-            std::optional<std::wstring> header = buildEditedHeader();
-            if (!header || *header == m_liveHeader)
+            std::optional<std::wstring> editedTitleBlock = buildEditedTitleBlock();
+            if (!editedTitleBlock || *editedTitleBlock == m_editorTitleBlock)
             {
                 return;
             }
-            if (!editor.text().plainText().starts_with(m_liveHeader))
+            if (!editor.text().plainText().starts_with(m_editorTitleBlock))
             {
                 box.setErrorMessage(L"The title block changed. Reopen Properties to edit it.");
                 box.showErrorMessage();
@@ -242,14 +243,14 @@ namespace PascalScripts_App
             }
             // A typing run in the field is one undo step in the script as well.
             const bool continueEdit = m_lastEditedField == &box
-                && m_lastUndoDepth == box.undoDepth();
-            editor.replaceTitleBlock(m_liveHeader.size(), *header, continueEdit);
-            m_liveHeader = std::move(*header);
+                && m_lastFieldUndoDepth == box.undoDepth();
+            editor.replaceTitleBlock(m_editorTitleBlock.size(), *editedTitleBlock, continueEdit);
+            m_editorTitleBlock = std::move(*editedTitleBlock);
             m_lastEditedField = &box;
-            m_lastUndoDepth = box.undoDepth();
+            m_lastFieldUndoDepth = box.undoDepth();
         }
 
-        void ScriptPropertiesPanel::addField(const Syntax::TitleKey& key, const bool readOnly)
+        void ScriptPropertiesPanel::addTitleField(const Syntax::TitleKey& key, const bool readOnly)
         {
             constexpr float k_captionWidth = 112.0f;
             Panel& row = m_fieldsPanel.add<Panel>(Spacing{ 8.0f });
@@ -302,9 +303,9 @@ namespace PascalScripts_App
             m_titleFields.push_back({ key, box });
         }
 
-        void ScriptPropertiesPanel::readTitleLines()
+        void ScriptPropertiesPanel::loadTitleFields()
         {
-            const std::wstring_view source = m_script;
+            const std::wstring_view source = m_originalScript;
             for (const Syntax::TitleEntry& entry : Syntax::titleEntries(Syntax::Languages::Pascal,
                 source, m_titleBlockDefinition.prefix))
             {
@@ -320,16 +321,16 @@ namespace PascalScripts_App
                     field.originalValue = entry.value.viewOf(source);
                     field.inputField.text() = Text{ *field.originalValue };
                 }
-                m_titleLines.push_back({ field, entry.line, entry.value });
+                m_originalTitleLines.push_back({ field, entry.line, entry.value });
             }
         }
 
-        std::size_t ScriptPropertiesPanel::originalHeaderLength() const
+        std::size_t ScriptPropertiesPanel::originalTitleBlockLength() const
         {
-            return m_titleLines.empty() ? 0 : m_titleLines.back().lineRange.end();
+            return m_originalTitleLines.empty() ? 0 : m_originalTitleLines.back().lineRange.end();
         }
 
-        std::optional<std::wstring> ScriptPropertiesPanel::buildEditedHeader() const
+        std::optional<std::wstring> ScriptPropertiesPanel::buildEditedTitleBlock() const
         {
             for (const TitleField& field : m_titleFields)
             {
@@ -342,8 +343,8 @@ namespace PascalScripts_App
                 }
             }
             // The ranges refer to the original script, even after several live edits.
-            std::wstring header = m_script.substr(0, originalHeaderLength());
-            for (const TitleLine& line : std::views::reverse(m_titleLines))
+            std::wstring editedTitleBlock = m_originalScript.substr(0, originalTitleBlockLength());
+            for (const TitleLine& line : std::views::reverse(m_originalTitleLines))
             {
                 const std::wstring_view value = Syntax::trimTitleValue(
                     line.field.inputField.text().plainText());
@@ -353,11 +354,11 @@ namespace PascalScripts_App
                 }
                 if (value.empty())
                 {
-                    header.erase(line.lineRange.start, line.lineRange.length);
+                    editedTitleBlock.erase(line.lineRange.start, line.lineRange.length);
                 }
                 else
                 {
-                    header.replace(line.valueRange.start, line.valueRange.length, value);
+                    editedTitleBlock.replace(line.valueRange.start, line.valueRange.length, value);
                 }
             }
             for (const TitleField& field : m_titleFields)
@@ -366,36 +367,37 @@ namespace PascalScripts_App
                     field.inputField.text().plainText());
                 if (!field.originalValue && !value.empty())
                 {
-                    if (!header.empty() && header.back() != L'\n')
+                    if (!editedTitleBlock.empty() && editedTitleBlock.back() != L'\n')
                     {
-                        header += L'\n';
+                        editedTitleBlock += L'\n';
                     }
-                    header += std::format(L"{}{} = {}\n", m_titleBlockDefinition.prefix,
+                    editedTitleBlock += std::format(L"{}{} = {}\n", m_titleBlockDefinition.prefix,
                         field.key.entry.name, value);
                 }
             }
-            return header;
+            return editedTitleBlock;
         }
 
-        bool ScriptPropertiesPanel::saveFile(const DocumentPropertiesTarget& target,
-            Control& acceptButton, const std::size_t length, const std::wstring_view header)
+        bool ScriptPropertiesPanel::saveEditedTitleBlock(const DocumentPropertiesTarget& target,
+            Control& acceptButton, const std::size_t length,
+            const std::wstring_view editedTitleBlock)
         {
-            std::optional<std::wstring> current = readFile(target.file, acceptButton);
-            if (!current)
+            std::optional<std::wstring> scriptOnDisk = readFile(target.file, acceptButton);
+            if (!scriptOnDisk)
             {
                 return false;
             }
-            if (*current != m_script)
+            if (*scriptOnDisk != m_originalScript)
             {
                 target.reportConflict(acceptButton);
                 return false;
             }
-            current->replace(0, length, header);
-            const Dom::Value<std::wstring> node{ nullptr, std::move(*current) };
+            scriptOnDisk->replace(0, length, editedTitleBlock);
+            const Dom::Value<std::wstring> node{ nullptr, std::move(*scriptOnDisk) };
             return target.save(acceptButton, node, m_tabs, [&](Documents::DocumentPage& document) {
                 auto& page = static_cast<ScriptPage&>(document);
-                if (page.editor().text().plainText() == m_script)
-                    page.editor().replaceTitleBlock(length, header);
+                if (page.editor().text().plainText() == m_originalScript)
+                    page.editor().replaceTitleBlock(length, editedTitleBlock);
             });
         }
     }

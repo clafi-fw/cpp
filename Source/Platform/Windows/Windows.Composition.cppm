@@ -29,8 +29,8 @@ namespace ClaFi::PlatformImplementation::Windows
         void resize(IntSize);
         // The device everything is built on, made on demand. Null when none can be made.
         [[nodiscard]] ID3D11Device* d3dDevice();
-        // Which device this is. Moves when the device is lost and made again.
-        [[nodiscard]] unsigned generation() const { return m_generation; }
+        // Increments each time the presenter creates a device.
+        [[nodiscard]] unsigned deviceGeneration() const { return m_deviceGeneration; }
         // **The frame texture**, at the size of the whole surface, for a backend that draws on the
         // device. Made or remade to the size asked for; its contents are then undefined. Null
         // when there is no device.
@@ -45,17 +45,16 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] bool presentSurface(const IntRect& sourceRect, IntPoint destination);
         void setOpacity(float);
         void setMeasuringFrames(bool value) { m_isMeasuringFrames = value; }
-        [[nodiscard]] bool usingHardware() const { return m_hardware; }
-        void stageNextFrame() { m_stageFrame = true; }
-        [[nodiscard]] bool publishStagedFrame() { return !m_stageFrame || commit(); }
+        [[nodiscard]] bool usingHardware() const { return m_isHardwareAccelerated; }
+        void stageNextFrame() { m_isStagingFrame = true; }
+        [[nodiscard]] bool publishStagedFrame() { return !m_isStagingFrame || commit(); }
     private:
         [[nodiscard]] bool ensureDevice();
         void discardDevice();
         [[nodiscard]] bool ensureSwapChain();
         [[nodiscard]] bool commit();
-        // Presents the frame region that lands on target in the chain. The source is the bitmap
-        // where one is given and the frame texture otherwise; shift carries chain coordinates
-        // back to source coordinates.
+        // Copy the region from the bitmap, or from the frame texture when bitmap is null.
+        // The destination is the top left of that region in swap chain coordinates.
         [[nodiscard]] bool presentFrom(const Graphics::Bitmap* bitmap, IntSize sourceSize,
             IntRect sourceRect, IntPoint destination);
         void upload(ID3D11Texture2D&, const Graphics::Bitmap& source, const IntRect& sourceRect,
@@ -65,30 +64,29 @@ namespace ClaFi::PlatformImplementation::Windows
     private:
         static constexpr UINT k_bufferCount = 2;
         HWND m_window;
-        IntSize m_size{};
-        IntSize m_chainSize{};
+        IntSize m_requestedSwapChainSize{};
+        IntSize m_swapChainSize{};
         IntSize m_frameSize{};
         float m_opacity{ 1.0f };
-        unsigned m_generation{ 0 };
-        // What the last present changed, which the buffer about to be written has not seen; and
-        // how many buffers still hold nothing at all, after a resize or a rebuild.
-        IntRect m_stale{};
-        UINT m_wholeUploadsLeft{ k_bufferCount };
-        bool m_stageFrame{ false };
+        unsigned m_deviceGeneration{ 0 };
+        // The next back buffer also needs the changes from the previous frame.
+        IntRect m_previousDirtyRect{};
+        UINT m_buffersNeedingFullCopy{ k_bufferCount };
+        bool m_isStagingFrame{ false };
         bool m_isMeasuringFrames{};
-        bool m_hardware{};
-        HANDLE m_frameComplete{};
-        ComPtr<IDXGIDevice2> m_timedDevice;
+        bool m_isHardwareAccelerated{};
+        HANDLE m_frameCompleteEvent{};
+        ComPtr<IDXGIDevice2> m_dxgiDevice;
         ComPtr<ID3D11Device> m_d3dDevice;
         ComPtr<ID3D11DeviceContext> m_d3dContext;
         ComPtr<IDXGISwapChain1> m_swapChain;
         ComPtr<IDXGISwapChain1> m_stagedSwapChain;
         ComPtr<ID3D11Texture2D> m_frameTexture;
         ComPtr<IDXGISurface> m_frameSurface;
-        ComPtr<IDCompositionDevice> m_device;
+        ComPtr<IDCompositionDevice> m_compositionDevice;
         ComPtr<IDCompositionTarget> m_target;
         ComPtr<IDCompositionVisual> m_visual;
-        ComPtr<IDCompositionEffectGroup> m_effect;
+        ComPtr<IDCompositionEffectGroup> m_opacityEffect;
     };
 }
 
@@ -132,13 +130,13 @@ namespace ClaFi::PlatformImplementation::Windows
 
     CompositionPresenter::~CompositionPresenter()
     {
-        if (m_frameComplete)
-            ::CloseHandle(m_frameComplete);
+        if (m_frameCompleteEvent)
+            ::CloseHandle(m_frameCompleteEvent);
     }
 
     void CompositionPresenter::resize(IntSize value)
     {
-        m_size = IntSize{}.componentMax(value);
+        m_requestedSwapChainSize = IntSize{}.componentMax(value);
     }
 
     ID3D11Device* CompositionPresenter::d3dDevice()
@@ -196,12 +194,12 @@ namespace ClaFi::PlatformImplementation::Windows
     void CompositionPresenter::setOpacity(float value)
     {
         m_opacity = value;
-        if (!m_effect)
+        if (!m_opacityEffect)
         {
             return;
         }
-        checkHr(m_effect->SetOpacity(value));
-        if (!m_stageFrame)
+        checkHr(m_opacityEffect->SetOpacity(value));
+        if (!m_isStagingFrame)
         {
             std::ignore = commit();
         }
@@ -211,13 +209,13 @@ namespace ClaFi::PlatformImplementation::Windows
     // machine, a driver mid-update - still composes, only in software.
     bool CompositionPresenter::ensureDevice()
     {
-        if (m_device)
+        if (m_compositionDevice)
             return true;
 
         constexpr UINT k_flags = D3D11_CREATE_DEVICE_BGRA_SUPPORT;
         HRESULT hr = ::D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_HARDWARE, nullptr, k_flags,
             nullptr, 0, D3D11_SDK_VERSION, &m_d3dDevice, nullptr, &m_d3dContext);
-        m_hardware = SUCCEEDED(hr);
+        m_isHardwareAccelerated = SUCCEEDED(hr);
         if (FAILED(hr))
             hr = ::D3D11CreateDevice(nullptr, D3D_DRIVER_TYPE_WARP, nullptr, k_flags,
                 nullptr, 0, D3D11_SDK_VERSION, &m_d3dDevice, nullptr, &m_d3dContext);
@@ -231,17 +229,17 @@ namespace ClaFi::PlatformImplementation::Windows
         hr = m_d3dDevice.As(&dxgiDevice);
         if (SUCCEEDED(hr))
             hr = ::DCompositionCreateDevice(dxgiDevice.Get(), __uuidof(IDCompositionDevice),
-                reinterpret_cast<void**>(m_device.GetAddressOf()));
+                reinterpret_cast<void**>(m_compositionDevice.GetAddressOf()));
         if (SUCCEEDED(hr))
-            hr = m_device->CreateTargetForHwnd(m_window, TRUE, &m_target);
+            hr = m_compositionDevice->CreateTargetForHwnd(m_window, TRUE, &m_target);
         if (SUCCEEDED(hr))
-            hr = m_device->CreateVisual(&m_visual);
+            hr = m_compositionDevice->CreateVisual(&m_visual);
         if (SUCCEEDED(hr))
-            hr = m_device->CreateEffectGroup(&m_effect);
+            hr = m_compositionDevice->CreateEffectGroup(&m_opacityEffect);
         if (SUCCEEDED(hr))
-            hr = m_effect->SetOpacity(m_opacity);
+            hr = m_opacityEffect->SetOpacity(m_opacity);
         if (SUCCEEDED(hr))
-            hr = m_visual->SetEffect(m_effect.Get());
+            hr = m_visual->SetEffect(m_opacityEffect.Get());
         if (SUCCEEDED(hr))
             hr = m_target->SetRoot(m_visual.Get());
         if (FAILED(hr))
@@ -249,24 +247,24 @@ namespace ClaFi::PlatformImplementation::Windows
             discardDevice();
             return false;
         }
-        ++m_generation;
+        ++m_deviceGeneration;
         return true;
     }
 
     void CompositionPresenter::discardDevice()
     {
-        m_timedDevice.Reset();
+        m_dxgiDevice.Reset();
         m_frameSurface.Reset();
         m_frameTexture.Reset();
         m_frameSize = {};
         m_swapChain.Reset();
         m_stagedSwapChain.Reset();
-        m_chainSize = {};
-        m_wholeUploadsLeft = k_bufferCount;
-        m_effect.Reset();
+        m_swapChainSize = {};
+        m_buffersNeedingFullCopy = k_bufferCount;
+        m_opacityEffect.Reset();
         m_visual.Reset();
         m_target.Reset();
-        m_device.Reset();
+        m_compositionDevice.Reset();
         m_d3dContext.Reset();
         m_d3dDevice.Reset();
     }
@@ -274,12 +272,12 @@ namespace ClaFi::PlatformImplementation::Windows
     // Never made at zero: a window between sizes has nothing to show and a zero chain is an error.
     bool CompositionPresenter::ensureSwapChain()
     {
-        if (!hasArea(m_size))
+        if (!hasArea(m_requestedSwapChainSize))
         {
             return false;
         }
-        ComPtr<IDXGISwapChain1>& swapChain = m_stageFrame ? m_stagedSwapChain : m_swapChain;
-        if (swapChain && m_chainSize == m_size)
+        ComPtr<IDXGISwapChain1>& swapChain = m_isStagingFrame ? m_stagedSwapChain : m_swapChain;
+        if (swapChain && m_swapChainSize == m_requestedSwapChainSize)
         {
             return true;
         }
@@ -298,8 +296,8 @@ namespace ClaFi::PlatformImplementation::Windows
                     reinterpret_cast<void**>(factory.GetAddressOf()));
 
             DXGI_SWAP_CHAIN_DESC1 description{};
-            description.Width = static_cast<UINT>(m_size.x);
-            description.Height = static_cast<UINT>(m_size.y);
+            description.Width = static_cast<UINT>(m_requestedSwapChainSize.x);
+            description.Height = static_cast<UINT>(m_requestedSwapChainSize.y);
             description.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
             description.SampleDesc.Count = 1;
             description.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
@@ -312,20 +310,20 @@ namespace ClaFi::PlatformImplementation::Windows
                 hr = factory->CreateSwapChainForComposition(m_d3dDevice.Get(), &description,
                     nullptr, &swapChain);
             }
-            if (SUCCEEDED(hr) && !m_stageFrame)
+            if (SUCCEEDED(hr) && !m_isStagingFrame)
             {
                 hr = m_visual->SetContent(swapChain.Get());
                 if (SUCCEEDED(hr))
                 {
-                    hr = m_device->Commit();
+                    hr = m_compositionDevice->Commit();
                 }
             }
         }
         else
         {
             hr = timedCall(L"ResizeBuffers", m_window, [this, &swapChain]() {
-                return swapChain->ResizeBuffers(0, static_cast<UINT>(m_size.x),
-                    static_cast<UINT>(m_size.y), DXGI_FORMAT_UNKNOWN, 0);
+                return swapChain->ResizeBuffers(0, static_cast<UINT>(m_requestedSwapChainSize.x),
+                    static_cast<UINT>(m_requestedSwapChainSize.y), DXGI_FORMAT_UNKNOWN, 0);
             });
         }
 
@@ -334,15 +332,15 @@ namespace ClaFi::PlatformImplementation::Windows
             discardDevice();
             return false;
         }
-        m_chainSize = m_size;
-        m_wholeUploadsLeft = k_bufferCount;
+        m_swapChainSize = m_requestedSwapChainSize;
+        m_buffersNeedingFullCopy = k_bufferCount;
         return true;
     }
 
     bool CompositionPresenter::commit()
     {
-        m_stageFrame = false;
-        if (!m_device)
+        m_isStagingFrame = false;
+        if (!m_compositionDevice)
         {
             return false;
         }
@@ -374,7 +372,7 @@ namespace ClaFi::PlatformImplementation::Windows
                 return false;
             }
         }
-        if (FAILED(m_device->Commit()))
+        if (FAILED(m_compositionDevice->Commit()))
         {
             discardDevice();
             return false;
@@ -393,10 +391,10 @@ namespace ClaFi::PlatformImplementation::Windows
             return false;
 
         // Held inside both the source and the chain: a resize can leave the two a frame apart.
-        const IntRect chainBounds = IntRect::FromSize(m_chainSize);
-        const IntPoint shift = destination - sourceRect.topLeft();
+        const IntRect chainBounds = IntRect::FromSize(m_swapChainSize);
+        const IntPoint sourceToSwapChainOffset = destination - sourceRect.topLeft();
         IntRect chainTarget = sourceRect;
-        chainTarget.offset(shift);
+        chainTarget.offset(sourceToSwapChainOffset);
         if (!chainTarget.intersectWith(chainBounds))
             return true;
 
@@ -404,19 +402,19 @@ namespace ClaFi::PlatformImplementation::Windows
         // the whole current frame; the runtime is told the same rect, since that is what changed in
         // this buffer.
         IntRect copyTarget = chainTarget;
-        if (m_wholeUploadsLeft > 0)
+        if (m_buffersNeedingFullCopy > 0)
         {
             copyTarget = chainBounds;
         }
         else
         {
-            copyTarget.unionWith(m_stale);
+            copyTarget.unionWith(m_previousDirtyRect);
         }
         IntRect copySource = copyTarget;
-        copySource.offset(-shift);
+        copySource.offset(-sourceToSwapChainOffset);
         copySource.intersectWith(IntRect::FromSize(sourceSize));
         copyTarget = copySource;
-        copyTarget.offset(shift);
+        copyTarget.offset(sourceToSwapChainOffset);
         if (copyTarget.empty())
         {
             return true;
@@ -426,11 +424,12 @@ namespace ClaFi::PlatformImplementation::Windows
         DXGI_PRESENT_PARAMETERS parameters{};
         parameters.DirtyRectsCount = 1;
         parameters.pDirtyRects = &dirty;
-        IDXGISwapChain1* swapChain = m_stageFrame ? m_stagedSwapChain.Get() : m_swapChain.Get();
+        IDXGISwapChain1* swapChain = m_isStagingFrame ? m_stagedSwapChain.Get() : m_swapChain.Get();
         // Both buffers on an unattached chain need pixels. DirectComposition can read either one
         // when it first takes the chain.
-        const UINT presents = m_stageFrame && m_wholeUploadsLeft == k_bufferCount ? k_bufferCount : 1;
-        for (UINT i = 0; i < presents; ++i)
+        const UINT presentCount = m_isStagingFrame && m_buffersNeedingFullCopy == k_bufferCount
+            ? k_bufferCount : 1;
+        for (UINT i = 0; i < presentCount; ++i)
         {
             ComPtr<ID3D11Texture2D> backBuffer;
             HRESULT result = swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
@@ -447,7 +446,7 @@ namespace ClaFi::PlatformImplementation::Windows
             {
                 copy(*backBuffer.Get(), *m_frameTexture.Get(), copySource, copyTarget.topLeft());
             }
-            const UINT syncInterval = !m_isMeasuringFrames && i + 1 == presents ? 1 : 0;
+            const UINT syncInterval = !m_isMeasuringFrames && i + 1 == presentCount ? 1 : 0;
             result = timedCall(L"Present1", m_window, [&]() {
                 return swapChain->Present1(syncInterval, 0, &parameters);
             });
@@ -456,24 +455,25 @@ namespace ClaFi::PlatformImplementation::Windows
                 discardDevice();
                 return false;
             }
-            if (m_wholeUploadsLeft > 0)
+            if (m_buffersNeedingFullCopy > 0)
             {
-                --m_wholeUploadsLeft;
+                --m_buffersNeedingFullCopy;
             }
         }
-        m_stale = chainTarget;
+        m_previousDirtyRect = chainTarget;
         if (m_isMeasuringFrames)
         {
-            if (!bitmap && !m_hardware)
+            if (!bitmap && !m_isHardwareAccelerated)
                 return false;
             // Present can return while the device is still drawing. Blocking here also
             // keeps time spent waiting for the GPU out of the process CPU measurement.
-            if (!m_timedDevice && FAILED(m_d3dDevice.As(&m_timedDevice)))
+            if (!m_dxgiDevice && FAILED(m_d3dDevice.As(&m_dxgiDevice)))
                 return false;
-            if (!m_frameComplete)
-                m_frameComplete = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
-            return m_frameComplete && SUCCEEDED(m_timedDevice->EnqueueSetEvent(m_frameComplete))
-                && ::WaitForSingleObject(m_frameComplete, 2000) == WAIT_OBJECT_0;
+            if (!m_frameCompleteEvent)
+                m_frameCompleteEvent = ::CreateEventW(nullptr, FALSE, FALSE, nullptr);
+            return m_frameCompleteEvent
+                && SUCCEEDED(m_dxgiDevice->EnqueueSetEvent(m_frameCompleteEvent))
+                && ::WaitForSingleObject(m_frameCompleteEvent, 2000) == WAIT_OBJECT_0;
         }
         return true;
     }

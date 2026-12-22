@@ -1259,7 +1259,7 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             return false;
         }
-        if (m_deviceContext && m_generation != presenter.generation())
+        if (m_deviceContext && m_deviceGeneration != presenter.deviceGeneration())
         {
             discardTarget();
         }
@@ -1290,7 +1290,7 @@ namespace ClaFi::PlatformImplementation::Windows
                 m_d2dDevice.Reset();
                 return false;
             }
-            m_generation = presenter.generation();
+            m_deviceGeneration = presenter.deviceGeneration();
 
             // Left at the system's own rendering params, which is what a target that is asked for
             // nothing in particular should draw with.

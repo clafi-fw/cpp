@@ -165,7 +165,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // Which of the presenter's devices the Direct2D device below was built on, and which
         // frame surface the target bitmap wraps - both non-owning identities, compared to what
         // the presenter answers at each paint.
-        unsigned m_generation{ 0 };
+        unsigned m_deviceGeneration{ 0 };
         IDXGISurface* m_targetSurface{ nullptr };
         // The window's own target - the device context, drawing into the target bitmap over the
         // presenter's frame texture - and the one being drawn into. They are the same object

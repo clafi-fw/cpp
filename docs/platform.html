@@ -831,6 +831,10 @@
                 <tr><td><code>IsCpuBackend</code></td><td><code>(IntSize)</code></td>
                     <td>It owns its pixel buffer, which the window presents.</td></tr>
             </table>
+            <p>On Windows, <code>CompositionPresenter::deviceGeneration()</code> increments each
+            time the presenter creates a Direct3D device. The Direct2D backend compares this value
+            with the generation it recorded when it created its device context. If the values differ,
+            it recreates its Direct2D device and context before drawing.</p>
             <p>Besides its size, a backend is given one property of its window: whether the window carries an alpha
             channel. That determines whether a frame starts cleared where the pixels outside a rounded corner are
             read.</p>

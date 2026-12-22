@@ -318,9 +318,9 @@ namespace SeeDocs_App
         struct SourceLine
         {
             LineKind kind{ LineKind::Blank };
-            std::size_t trailing{ std::wstring::npos };   // where a comment ending its code opens
-            bool directive{ false };                      // a compiler directive, no code
-            bool carried{ false };                        // inside a block a line above opened
+            std::size_t trailingCommentStart{ std::wstring::npos };
+            bool isDirective{ false };
+            bool startsInsideBlockComment{ false };
             int parenthesisBalance{};
         };
 
@@ -331,13 +331,13 @@ namespace SeeDocs_App
         {
             SourceLine line{
                 .kind = sourceLineKind(tokens, insideComment),
-                .carried = insideComment
+                .startsInsideBlockComment = insideComment
             };
             if (line.kind != LineKind::Code)
             {
                 return line;
             }
-            line.directive = std::ranges::all_of(tokens, [](const SourceToken& token) {
+            line.isDirective = std::ranges::all_of(tokens, [](const SourceToken& token) {
                 return token.type == SourceTokenKind::Directive || token.type == SourceTokenKind::Comment;
             });
             for (const SourceToken& token : tokens)
@@ -351,7 +351,7 @@ namespace SeeDocs_App
             }
             if (tokens.back().type == SourceTokenKind::Comment)
             {
-                line.trailing = tokens.back().start;
+                line.trailingCommentStart = tokens.back().start;
             }
             return line;
         }
@@ -387,12 +387,12 @@ namespace SeeDocs_App
 
         // The comment lines under a line that carry on the comment ending it: those opening in its
         // column.
-        [[nodiscard]] std::size_t continuationsOf(const FileLines& file, const SourceLines& lines,
-            const std::size_t line)
+        [[nodiscard]] std::size_t trailingCommentContinuationCount(const FileLines& file,
+            const SourceLines& lines, const std::size_t line)
         {
-            if (lines[line].trailing == std::wstring::npos)
+            if (lines[line].trailingCommentStart == std::wstring::npos)
                 return 0;
-            return continuationCount(line, lines[line].trailing, lines.size(),
+            return continuationCount(line, lines[line].trailingCommentStart, lines.size(),
                 [&](const std::size_t at) -> std::wstring_view { return file.lines[at].text; },
                 [&](const std::size_t at) { return lines[at].kind == LineKind::CommentOnly; });
         }
@@ -400,13 +400,15 @@ namespace SeeDocs_App
         // The first of the comment lines touching the line from above that are its own, the
         // lines carrying on a comment that ends a line above them passed over - and the rest of a
         // block a line of code opened; the line where none.
-        [[nodiscard]] std::size_t aboveStart(const FileLines& file, const SourceLines& lines,
-            const std::size_t line)
+        [[nodiscard]] std::size_t leadingCommentStartLine(const FileLines& file,
+            const SourceLines& lines, const std::size_t line)
         {
             std::size_t first = commentStartAbove(line,
                 [&lines](std::size_t at) { return lines[at].kind == LineKind::CommentOnly; },
-                [&file, &lines](std::size_t at) { return continuationsOf(file, lines, at); });
-            while (first != line && lines[first].carried)
+                [&file, &lines](std::size_t at) {
+                    return trailingCommentContinuationCount(file, lines, at);
+                });
+            while (first != line && lines[first].startsInsideBlockComment)
                 ++first;
             return first;
         }
@@ -442,7 +444,8 @@ namespace SeeDocs_App
 
         // The line a declaration's template head opens on, the head and its requires clause
         // running down to the declaration; the declaration's own line where it has none.
-        [[nodiscard]] std::size_t prefixStart(const FileLines& file, const std::size_t line)
+        [[nodiscard]] std::size_t templateHeadStartLine(const FileLines& file,
+            const std::size_t line)
         {
             std::size_t at = line;
             while (at != 0 && line - at < k_prefixReach
@@ -461,12 +464,14 @@ namespace SeeDocs_App
             const std::size_t line)
         {
             const std::wstring_view text = file.lines[line].text;
-            const std::wstring_view words = trimmed(text.substr(0, lines[line].trailing));
+            const std::wstring_view words =
+                trimmed(text.substr(0, lines[line].trailingCommentStart));
             return words.starts_with(L'[') && words.ends_with(L']');
         }
 
         // Whether the name stands in the text, blanks aside - operator == is operator==.
-        [[nodiscard]] bool names(const std::wstring_view text, const std::wstring_view name)
+        [[nodiscard]] bool containsNameIgnoringBlanks(const std::wstring_view text,
+            const std::wstring_view name)
         {
             std::wstring packed;
             for (const wchar_t current : text)
@@ -501,9 +506,9 @@ namespace SeeDocs_App
             std::wstring words;       // every word, a See included
         };
 
-        [[nodiscard]] FoundComment cutFound(const FileLines& file, const CommentPlace place,
-            const std::size_t first, const std::size_t end, const std::size_t start,
-            const SourceLanguage language, const HintFormat format)
+        [[nodiscard]] FoundComment parseSourceComment(const FileLines& file,
+            const CommentPlace place, const std::size_t first, const std::size_t end,
+            const std::size_t start, const SourceLanguage language, const HintFormat format)
         {
             std::vector<std::wstring_view> views;
             for (std::size_t i = first; i != end; ++i)
@@ -527,7 +532,7 @@ namespace SeeDocs_App
                 const SourceLine& line = lines[i];
                 if (line.kind == LineKind::CommentOnly)
                     last = i;
-                else if (line.kind != LineKind::Blank && !line.directive)
+                else if (line.kind != LineKind::Blank && !line.isDirective)
                     break;
             }
             FoundComment found{ .place = CommentPlace::Body, .first = from };
@@ -543,7 +548,7 @@ namespace SeeDocs_App
                 std::size_t end = at;
                 while (end <= last && lines[end].kind == LineKind::CommentOnly)
                     ++end;
-                const FoundComment run = cutFound(file, CommentPlace::Body, at, end,
+                const FoundComment run = parseSourceComment(file, CommentPlace::Body, at, end,
                     ClaFi::countLeadingBlanks(file.lines[at].text), SourceLanguage::Pascal, format);
                 found.lines.insert(found.lines.end(), run.lines.begin(), run.lines.end());
                 at = end;
@@ -566,7 +571,7 @@ namespace SeeDocs_App
         // **The comment above comes before the one on the line** when it says any words, as the
         // readers take them; a comment on the line that says none is no place for words. A C++
         // declaration with no comment right above it reads the one above its template head.
-        [[nodiscard]] std::optional<FoundDeclaration> locate(const FileLines& file,
+        [[nodiscard]] std::optional<FoundDeclaration> locateDeclaration(const FileLines& file,
             const SourceLines& lines, const CommentSite& site, const SourceLanguage language,
             const HintRules rules)
         {
@@ -577,7 +582,7 @@ namespace SeeDocs_App
             const std::size_t reach = std::min(declared + k_nameReach, file.lines.size());
             bool named = false;
             for (std::size_t i = declared; i < reach && !named; ++i)
-                named = names(file.lines[i].text, name);
+                named = containsNameIgnoringBlanks(file.lines[i].text, name);
             if (!named)
                 return std::nullopt;
 
@@ -593,12 +598,14 @@ namespace SeeDocs_App
             found.attributed = line != declared;
             const std::wstring& text = file.lines[line].text;
             std::optional<FoundComment> trailing;
-            if (const std::size_t start = lines[line].trailing; start != std::wstring::npos)
+            if (const std::size_t start = lines[line].trailingCommentStart;
+                start != std::wstring::npos)
             {
                 found.code = withoutTrailingBlanks(std::wstring_view{ text }.substr(0, start));
-                const std::size_t end = line + 1 + continuationsOf(file, lines, line);
-                trailing = cutFound(file, CommentPlace::Trailing, line, end, start, language,
-                    rules.format);
+                const std::size_t end =
+                    line + 1 + trailingCommentContinuationCount(file, lines, line);
+                trailing = parseSourceComment(file, CommentPlace::Trailing, line, end, start,
+                    language, rules.format);
             }
             else
             {
@@ -618,16 +625,16 @@ namespace SeeDocs_App
             if (site.readsAbove)
             {
                 std::size_t end = line;
-                std::size_t first = aboveStart(file, lines, line);
+                std::size_t first = leadingCommentStartLine(file, lines, line);
                 if (first == line && language == SourceLanguage::Cpp)
                 {
-                    found.head = prefixStart(file, line);
+                    found.head = templateHeadStartLine(file, line);
                     end = found.head;
-                    first = aboveStart(file, lines, found.head);
+                    first = leadingCommentStartLine(file, lines, found.head);
                 }
                 if (first != end)
                 {
-                    above = cutFound(file, CommentPlace::Above, first, end,
+                    above = parseSourceComment(file, CommentPlace::Above, first, end,
                         ClaFi::countLeadingBlanks(file.lines[first].text), language, rules.format);
                 }
             }
@@ -649,34 +656,35 @@ namespace SeeDocs_App
 
         // What a reader takes from a comment: the hint, and the See cut off it in the SeeLinks
         // syntax.
-        struct ReadWords
+        struct ParsedHint
         {
             std::wstring text;
             std::optional<Reference> reference;
-            std::wstring see;   // the See as written
+            std::wstring seeClause;
         };
 
         // Words that only name the declaration are a label, which says nothing.
-        [[nodiscard]] ReadWords readOf(const FoundComment& comment, const std::wstring_view name,
-            const SourceLanguage language, const HintRules rules)
+        [[nodiscard]] ParsedHint parseHint(const FoundComment& comment,
+            const std::wstring_view name, const SourceLanguage language, const HintRules rules)
         {
-            ReadWords read{ .text = comment.words };
+            ParsedHint parsedHint{ .text = comment.words };
             if (comment.place == CommentPlace::None || comment.place == CommentPlace::Body)
-                return read;
+                return parsedHint;
             if (rules.seeLinks)
             {
-                read.reference = cutReference(read.text, name);
-                if (read.reference)
-                    read.see = trimAndCollapseWhitespace(std::wstring_view{ comment.words }.substr(
-                        read.text.size()), L" \t\n");
+                parsedHint.reference = cutReference(parsedHint.text, name);
+                if (parsedHint.reference)
+                    parsedHint.seeClause = trimAndCollapseWhitespace(
+                        std::wstring_view{ comment.words }.substr(parsedHint.text.size()),
+                        L" \t\n");
             }
             const std::wstring_view bare = bareName(name);
             const bool label = language == SourceLanguage::Pascal
-                ? equalIgnoringCase(read.text, bare)
-                : read.text == bare;
+                ? equalIgnoringCase(parsedHint.text, bare)
+                : parsedHint.text == bare;
             if (label)
-                read.text.clear();
-            return read;
+                parsedHint.text.clear();
+            return parsedHint;
         }
 
         // The words as blocks of a note, the blank ones left out and the blanks inside a paragraph
@@ -697,16 +705,16 @@ namespace SeeDocs_App
 
         // The words ending with the See: on the last paragraph's end, or as a paragraph of its own
         // after a bullet or code.
-        [[nodiscard]] std::wstring withSee(const std::wstring& words, const std::wstring& see)
+        [[nodiscard]] std::wstring withSee(const std::wstring& words, const std::wstring& seeClause)
         {
-            if (see.empty())
+            if (seeClause.empty())
                 return words;
             if (words.empty())
-                return see;
+                return seeClause;
             const NoteBlocks blocks = noteBlocks(splitLines(words));
             const bool paragraph = !blocks.empty()
                 && blocks.back().kind == NoteBlockKind::Paragraph;
-            return words + (paragraph ? L" " : L"\n\n") + see;
+            return words + (paragraph ? L" " : L"\n\n") + seeClause;
         }
 
         // The words broken into lines under the leads given, each paragraph and bullet at the line
@@ -1249,7 +1257,7 @@ namespace SeeDocs_App
                 const std::size_t neighbor = codeLineBeside(lines, line, under);
                 if (neighbor == std::wstring_view::npos)
                     continue;
-                const std::size_t column = lines[neighbor].trailing;
+                const std::size_t column = lines[neighbor].trailingCommentStart;
                 if (column != std::wstring::npos && column > code.size())
                     return std::wstring(column - code.size(), L' ');
             }
@@ -1259,9 +1267,10 @@ namespace SeeDocs_App
         // The words on the declaration's line after the code and the gap, in the marks given; the
         // gap one blank where the one asked for would run the line past the width. Nothing where
         // even that does.
-        [[nodiscard]] std::optional<std::wstring> ridingLine(const std::wstring_view code,
-            const std::wstring_view gap, const std::wstring_view marks,
-            const std::wstring_view words, const std::wstring_view tail)
+        [[nodiscard]] std::optional<std::wstring> tryFormatTrailingComment(
+            const std::wstring_view code, const std::wstring_view gap,
+            const std::wstring_view marks, const std::wstring_view words,
+            const std::wstring_view tail)
         {
             for (const std::wstring_view spacing : { gap, std::wstring_view{ L" " } })
             {
@@ -1275,7 +1284,7 @@ namespace SeeDocs_App
 
         // The marks a comment above a declaration takes after the one on its line: a doc
         // comment's < goes, the comment no longer pointing back.
-        [[nodiscard]] std::wstring marksAbove(std::wstring_view marks)
+        [[nodiscard]] std::wstring leadingCommentOpener(std::wstring_view marks)
         {
             if (marks.ends_with(L'<'))
                 marks.remove_suffix(1);
@@ -1284,7 +1293,7 @@ namespace SeeDocs_App
 
         // The marks a comment on a declaration's line takes after the one above it: a C++ doc
         // comment points back to the declaration with a <.
-        [[nodiscard]] std::wstring marksOnLine(const std::wstring_view marks,
+        [[nodiscard]] std::wstring trailingCommentOpener(const std::wstring_view marks,
             const SourceLanguage language)
         {
             const bool doc = marks == L"///" || marks == L"//!";
@@ -1397,7 +1406,7 @@ namespace SeeDocs_App
                 case CommentPlace::Trailing:
                 {
                     const CommentLine& first = comment.lines.front();
-                    const std::size_t start = lines[line].trailing;
+                    const std::size_t start = lines[line].trailingCommentStart;
                     const std::optional<CommentOpener> marks =
                         commentOpenerAt(file.lines[line].text, start);
                     const std::wstring own = marks
@@ -1415,7 +1424,7 @@ namespace SeeDocs_App
                     if (oneLine && !found.attributed)
                     {
                         if (const std::optional<std::wstring> riding =
-                            ridingLine(found.code, gap, own, words, first.tail))
+                            tryFormatTrailingComment(found.code, gap, own, words, first.tail))
                         {
                             result.push_back({ line, comment.lines.size(), { *riding } });
                             return result;
@@ -1436,7 +1445,7 @@ namespace SeeDocs_App
                         marks ? marks->closingDelimiter : std::wstring_view{};
                     result.push_back(onLine);
                     result.push_back({ found.head, 0,
-                        newComment(indent, marksAbove(own), closingDelimiter, words) });
+                        newComment(indent, leadingCommentOpener(own), closingDelimiter, words) });
                     return result;
                 }
                 case CommentPlace::Above:
@@ -1448,15 +1457,15 @@ namespace SeeDocs_App
                             linesAfterHintRemoval(comment, file) });
                         return result;
                     }
-                    const bool free = lines[line].trailing == std::wstring::npos;
+                    const bool free = lines[line].trailingCommentStart == std::wstring::npos;
                     if (oneLine && mayRide && free && isPlainLineComment(comment))
                     {
                         const std::wstring_view lead = comment.lines.front().lead;
                         const std::optional<CommentOpener> marks = leadMarks(lead);
                         const std::wstring own{ lead.substr(marks->start, marks->end - marks->start) };
-                        const std::optional<std::wstring> riding = ridingLine(found.code,
-                            alignedGap(lines, line, found.code),
-                            marksOnLine(own, language), words, {});
+                        const std::optional<std::wstring> riding = tryFormatTrailingComment(
+                            found.code, alignedGap(lines, line, found.code),
+                            trailingCommentOpener(own, language), words, {});
                         if (riding)
                         {
                             result.push_back({ line, 1, { *riding } });
@@ -1472,12 +1481,12 @@ namespace SeeDocs_App
                 {
                     if (words.empty())
                         return result;
-                    const bool free = lines[line].trailing == std::wstring::npos;
+                    const bool free = lines[line].trailingCommentStart == std::wstring::npos;
                     if (oneLine && mayRide && free)
                     {
-                        const std::optional<std::wstring> riding = ridingLine(found.code,
-                            alignedGap(lines, line, found.code), marksOnLine(k_newMarks, language),
-                            words, {});
+                        const std::optional<std::wstring> riding = tryFormatTrailingComment(
+                            found.code, alignedGap(lines, line, found.code),
+                            trailingCommentOpener(k_newMarks, language), words, {});
                         if (riding)
                         {
                             result.push_back({ line, 1, { *riding } });
@@ -1505,7 +1514,7 @@ namespace SeeDocs_App
             SourceLanguage language{ SourceLanguage::Cpp };
             HintRules rules{};
             FoundDeclaration declaration;
-            ReadWords read;
+            ParsedHint parsedHint;
         };
 
         // The comment is found again by reading the file the way the scan did. A file changed
@@ -1531,10 +1540,10 @@ namespace SeeDocs_App
                 refusal = L"The project no longer reads this source folder.";
                 return std::nullopt;
             }
-            SiteInFile read;
-            read.path = std::move(*path);
+            SiteInFile siteInFile;
+            siteInFile.path = std::move(*path);
             std::error_code error;
-            std::optional<FileLines> file = readLines(read.path, error);
+            std::optional<FileLines> file = readLines(siteInFile.path, error);
             if (!file)
             {
                 refusal = operationError(L"Could not read the source.", error);
@@ -1546,28 +1555,29 @@ namespace SeeDocs_App
                     L"characters it holds past ASCII, so nothing was written to it.";
                 return std::nullopt;
             }
-            read.file = std::move(*file);
-            read.language = surface.languageOf(source.module);
-            read.rules = surface.hintRules();
-            read.lines = sourceLinesOf(read.file, read.language);
-            std::optional<FoundDeclaration> found = locate(read.file, read.lines, site,
-                read.language, read.rules);
+            siteInFile.file = std::move(*file);
+            siteInFile.language = surface.languageOf(source.module);
+            siteInFile.rules = surface.hintRules();
+            siteInFile.lines = sourceLinesOf(siteInFile.file, siteInFile.language);
+            std::optional<FoundDeclaration> found = locateDeclaration(siteInFile.file,
+                siteInFile.lines, site, siteInFile.language, siteInFile.rules);
             if (!found)
             {
                 refusal = readOtherwise();
                 return std::nullopt;
             }
-            read.read = readOf(found->comment, site.name, read.language, read.rules);
+            siteInFile.parsedHint = parseHint(found->comment, site.name,
+                siteInFile.language, siteInFile.rules);
             const std::wstring expected = site.comment->borrowed
                 ? std::wstring{}
                 : site.comment->text;
-            if (read.read.text != expected)
+            if (siteInFile.parsedHint.text != expected)
             {
                 refusal = readOtherwise();
                 return std::nullopt;
             }
-            read.declaration = std::move(*found);
-            return read;
+            siteInFile.declaration = std::move(*found);
+            return siteInFile;
         }
 
         // The words with the blank lines round them and the blanks ending each line taken off.
@@ -1587,18 +1597,18 @@ namespace SeeDocs_App
             const CommentSite& site, const std::wstring& words)
         {
             Refusal refusal;
-            std::optional<SiteInFile> read = readSite(surface, roots, site, refusal);
-            if (!read)
+            std::optional<SiteInFile> siteInFile = readSite(surface, roots, site, refusal);
+            if (!siteInFile)
                 return refusal;
             Comment* record = surface.writableComment(*site.comment);
             if (!record)
                 return L"The surface holds no comment for this.";
-            const FoundDeclaration& found = read->declaration;
-            const std::wstring body = withSee(words, read->read.see);
+            const FoundDeclaration& found = siteInFile->declaration;
+            const std::wstring body = withSee(words, siteInFile->parsedHint.seeClause);
             if (blockWords(body) == blockWords(found.comment.words))
                 return {};
-            std::optional<Replacements> placed = placeWords(read->file, read->lines, found, site,
-                body, read->language, refusal);
+            std::optional<Replacements> placed = placeWords(siteInFile->file, siteInFile->lines,
+                found, site, body, siteInFile->language, refusal);
             if (!placed)
                 return refusal;
             std::ranges::sort(*placed, [](const Replacement& left, const Replacement& right) {
@@ -1608,13 +1618,14 @@ namespace SeeDocs_App
             for (const Replacement& replacement : *placed)
             {
                 const std::size_t at = replacement.at;
-                const auto begin = read->file.lines.begin() + static_cast<std::ptrdiff_t>(at);
+                const auto begin = siteInFile->file.lines.begin() + static_cast<std::ptrdiff_t>(at);
                 std::vector<FileLine> put;
                 for (const std::wstring& line : replacement.lines)
-                    put.push_back(lineBeside(read->file, at, line));
+                    put.push_back(lineBeside(siteInFile->file, at, line));
                 const auto end = begin + static_cast<std::ptrdiff_t>(replacement.count);
-                read->file.lines.erase(begin, end);
-                read->file.lines.insert(read->file.lines.begin() + static_cast<std::ptrdiff_t>(at),
+                siteInFile->file.lines.erase(begin, end);
+                siteInFile->file.lines.insert(
+                    siteInFile->file.lines.begin() + static_cast<std::ptrdiff_t>(at),
                     put.begin(), put.end());
                 const std::ptrdiff_t delta = static_cast<std::ptrdiff_t>(replacement.lines.size())
                     - static_cast<std::ptrdiff_t>(replacement.count);
@@ -1627,13 +1638,13 @@ namespace SeeDocs_App
             CommentSite moved = site;
             moved.place.line = static_cast<std::size_t>(
                 static_cast<std::ptrdiff_t>(site.place.line) + declarationShift);
-            const SourceLines lines = sourceLinesOf(read->file, read->language);
-            const std::optional<FoundDeclaration> now = locate(read->file, lines, moved,
-                read->language, read->rules);
-            const ReadWords reread = now
-                ? readOf(now->comment, site.name, read->language, read->rules)
-                : ReadWords{};
-            if (reread.see != read->read.see)
+            const SourceLines lines = sourceLinesOf(siteInFile->file, siteInFile->language);
+            const std::optional<FoundDeclaration> now = locateDeclaration(siteInFile->file,
+                lines, moved, siteInFile->language, siteInFile->rules);
+            const ParsedHint reread = now
+                ? parseHint(now->comment, site.name, siteInFile->language, siteInFile->rules)
+                : ParsedHint{};
+            if (reread.seeClause != siteInFile->parsedHint.seeClause)
             {
                 return L"A hint is words alone. The See that reaches a footnote comes with the "
                     L"footnote.";
@@ -1644,7 +1655,7 @@ namespace SeeDocs_App
                 : words.empty();
             if (!givenBack)
                 return L"These words would not read back as written, so nothing was written.";
-            if (const std::error_code error = writeLines(read->path, read->file))
+            if (const std::error_code error = writeLines(siteInFile->path, siteInFile->file))
                 return operationError(L"Could not write the source.", error);
             for (const Replacement& replacement : *placed)
             {
