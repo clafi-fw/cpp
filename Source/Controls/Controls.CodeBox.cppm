@@ -187,10 +187,10 @@ namespace ClaFi::Controls
         // The line the caret stands on, and where the caret stands in it.
         struct CaretLine
         {
-            std::size_t index{ 0 };      // which line, counted from zero - the paragraph's index
-            std::size_t start{ 0 };      // where the line starts in the text
-            std::wstring_view text{};    // the line, without its newline
-            std::size_t caret{ 0 };      // the caret's index in the line
+            std::size_t lineIndex{ 0 };           // zero-based paragraph index
+            std::size_t lineStartOffset{ 0 };     // offset in the document
+            std::wstring_view text{};             // line without its newline
+            std::size_t caretOffsetInLine{ 0 };   // zero-based offset within text
         };
     private:
         // The language the text is read in from now on: the answer while detecting, else the one
@@ -217,10 +217,11 @@ namespace ClaFi::Controls
         void buildCompletionItems(const Syntax::Language&);
         // A matching member in the nearest class takes precedence. See Controls#completionlist
         void filterCompletionItems(const Syntax::Language&, CompletionScope,
-            const Syntax::CompletionClasses& owners, std::wstring_view typed, std::size_t caret,
-            const Syntax::CompletionNames& excludedNames);
+            const Syntax::CompletionClasses& owners, std::wstring_view typedPrefix,
+            std::size_t caret, const Syntax::CompletionNames& excludedNames);
         // The item's line: the part typed in the accent, the kind muted at the end, the tooltip.
-        [[nodiscard]] static DropListItem completionListItem(const CompletionItem&, std::size_t typed);
+        [[nodiscard]] static DropListItem completionListItem(const CompletionItem&,
+            std::size_t typedPrefixLength);
         // Marks the completion items for rebuilding if the declarations change.
         void refreshDeclarationsIfNeeded();
         void hideCompletion();
@@ -252,7 +253,7 @@ namespace ClaFi::Controls
             const Text& stepName = {});
         // Tab indents selected lines or inserts blanks up to the next tab stop.
         void indentWithTab();
-        void shiftLines(bool back);
+        void shiftIndentation(bool isOutdent);
         // What a step moving that many lines is called - Indent 3 lines.
         [[nodiscard]] static Text linesStepName(std::wstring_view verb, std::size_t lines);
         // Backspace at a caret in a line's indent takes it back to the previous stop. Answers
@@ -263,13 +264,13 @@ namespace ClaFi::Controls
         void realignFinishedWord(bool byCharacter);
         void indentAfterBreak(); // what a line break just typed goes on to do
     private:
-        static constexpr float k_completionRows{ 10.0f };   // a longer list scrolls
+        static constexpr float k_maxVisibleCompletionRows{ 10.0f };   // a longer list scrolls
         static constexpr float k_completionMinWidth{ 180.0f };
         // The state every line starts in, kept beside the layout's shaping and on the same terms
         // - a memo of the box's own text, brought into step whenever the layout is.
-        mutable Syntax::LineStates m_lines;
-        // The tokens of the paragraph being drawn, grown once and reused for every paragraph after.
-        mutable Syntax::Tokens m_tokens;
+        mutable Syntax::LineStates m_lineStates;
+        // Reusable token buffer for a single line.
+        mutable Syntax::Tokens m_lineTokens;
         // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
         std::optional<DropList> m_completionList{};
         CompletionItems m_completionItems{};   // what the list can show, built when stale
@@ -287,20 +288,20 @@ namespace ClaFi::Controls
         // A completion command can consume the key before its queued character arrives.
         bool m_acceptNextChar{ true };
         // Applying a completion suppresses the refresh normally triggered by an edit.
-        bool m_applyingCompletion{ false };
+        bool m_isApplyingCompletion{ false };
         // The tooltip, a window of its own over the box, shown while the caret stands in a call.
         std::optional<ParameterTooltipForm> m_parameterTooltip{};
         // The tooltip asked for on a key, answered once the input that asked has been delivered.
         PopupRequest m_parameterTooltipRequest{};
         // The unit the text read whole says it is indented in, where the box reads one.
-        mutable std::optional<Syntax::IndentUnit> m_detectedIndent{};
+        mutable std::optional<Syntax::IndentUnit> m_detectedIndentUnit{};
         // After Escape, the next Tab moves focus. Modifier keys preserve this setting.
         bool m_nextTabMovesFocus{ false };
-        mutable Syntax::SourceBlocks m_blocks{};
-        mutable Syntax::ParentBlocksByClosingLine m_parentBlocks{};
-        mutable bool m_blocksStale{ true };
-        ScopedEventConnection m_formMoved{};
-        ScopedEventConnection m_formFocusChanged{};
+        mutable Syntax::SourceBlocks m_sourceBlocks{};
+        mutable Syntax::ParentBlocksByClosingLine m_parentBlocksByClosingLine{};
+        mutable bool m_isSourceBlockCacheStale{ true };
+        ScopedEventConnection m_formPositionChangeConnection{};
+        ScopedEventConnection m_formFocusChangeConnection{};
     };
 
 
@@ -335,8 +336,9 @@ namespace ClaFi::Controls
         // The tooltip stands where the window stood when it was placed, and it is the box's alone
         // to take down: the window moving out from under it, or losing the focus, takes it down
         // the way the form takes a popup down.
-        m_formMoved = form().onPositionChange(this, &CodeBox::hideParameterTooltip);
-        m_formFocusChanged = form().onFocusChange([this](FormFocusChangeEvent&){
+        m_formPositionChangeConnection = form().onPositionChange(
+            this, &CodeBox::hideParameterTooltip);
+        m_formFocusChangeConnection = form().onFocusChange([this](FormFocusChangeEvent&) {
             if (!form().window().isFocused())
             {
                 hideCompletion();

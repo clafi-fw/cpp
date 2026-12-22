@@ -200,30 +200,30 @@ namespace SeeDocs_App::Ui
             std::wstring anchor{};
             const TableRow* row{ nullptr };
         };
-        // An item an anchor names, the grid it is a row of where it is one, and the branch it
-        // stands for where it is a tree's row - built as its node opens, the control null before.
+        // A page anchor can identify a control, a grid row or a type tree node.
+        // A type tree row gets its control when its parent opens.
         struct AnchorTarget
         {
             Control* control{ nullptr };
             Grids::GridBase* grid{ nullptr };
             Grids::Row* row{ nullptr };
-            const TypeTreeNode* branch{ nullptr };
+            const TypeTreeNode* typeTreeNode{ nullptr };
         };
-        // A branch of one of the page's trees: its anchor, the branch over it, and once its node
-        // has opened its row - the item, or the node whose header is the row.
-        struct BranchRow
+        // Each type tree row has an anchor and a link to its parent. The row control is
+        // a leaf item or the header of an expandable node.
+        struct TypeTreeRow
         {
             std::wstring anchor;
-            const TypeTreeNode* parent{ nullptr };
-            Control* control{ nullptr };
-            Controls::TreeNode* node{ nullptr };
+            const TypeTreeNode* parentTypeTreeNode{ nullptr };
+            Control* rowControl{ nullptr };
+            Controls::TreeNode* treeNodeControl{ nullptr };
         };
-        // Writes one box's words out of the page again.
-        using Render = std::function<void()>;
+        // Refreshes a page control from the current page data.
+        using RenderCallback = std::function<void()>;
         using PageFootnotes = std::vector<PageFootnote>;
         using TargetsByAnchor = std::map<std::wstring, AnchorTarget, std::less<>>;
         using AnchorsByControl = std::unordered_map<const Control*, std::wstring>;
-        using BranchRows = std::unordered_map<const TypeTreeNode*, BranchRow>;
+        using TypeTreeRowsByNode = std::unordered_map<const TypeTreeNode*, TypeTreeRow>;
     private:
         void clear();
         void addHead();
@@ -232,27 +232,26 @@ namespace SeeDocs_App::Ui
         void addFacts();
         [[nodiscard]] Expander& addSection(const Section&);
         void addProse(Expander&, const Section&);
-        void addTree(Expander&, const TypeTreeNodes&, bool nodesOpen);
+        void addTypeTree(Expander&, const TypeTreeNodes&, bool nodesOpen);
         void addTable(StackPanel& body, const Table&);   // the grid, and the footnotes under it
         void addSignatures(const Section&);
         // A button per command in the bar, the bar shown where there are any.
         void addCommands(StackPanel& bar, const Commands&);
-        // Under the tree or a node of it: a branch with nothing under it is an item, any other
-        // a node whose rows are built as it opens; a click on either opens the type it names.
+        // Leaves are items. Expandable nodes can create their child rows when opened.
+        // Clicking either row opens the type it names.
         template<typename Holder>
-        void addTreeRows(Holder&, const TypeTreeNodes&, bool nodesOpen);
+        void addTypeTreeRows(Holder&, const TypeTreeNodes&, bool nodesOpen);
         // A box the page walks as one of its items, at a list item's padding and radius.
         template<typename BoxClass, typename Holder, typename... Args>
         BoxClass& addItemBox(Holder&, Args&&...);
-        // Anchors every branch of a tree ahead of its rows, in the tree's order, so a row built
-        // as its node opens is named the same whatever opened first.
-        void anchorBranches(const TypeTreeNodes&, const TypeTreeNode* parent);
-        // The branch's row stands: the item, or the node and its header.
-        void rowBuilt(const TypeTreeNode&, Control& row, Controls::TreeNode*);
-        // The branch's row, the nodes over it opened in turn until it stands; null where none can.
-        Control* buildBranchRow(const TypeTreeNode&);
-        [[nodiscard]] Text treeRowText(const TypeTreeNode&) const;
-        [[nodiscard]] HeaderText treeHeaderText(const TypeTreeNode&) const;
+        // Assign anchors in tree order so expanding nodes in any order gives the same names.
+        void registerTypeTreeAnchors(const TypeTreeNodes&, const TypeTreeNode* parent);
+        // Associate a newly created row with its anchor.
+        void registerTypeTreeRow(const TypeTreeNode&, Control& row, Controls::TreeNode*);
+        // Return the row control, opening its ancestors as needed, or null if unavailable.
+        Control* ensureTypeTreeRow(const TypeTreeNode&);
+        [[nodiscard]] Text typeTreeRowText(const TypeTreeNode&) const;
+        [[nodiscard]] HeaderText typeTreeHeaderText(const TypeTreeNode&) const;
         // The column at the end holding the rows' buttons; null where no row has a command. The
         // owner is the enclosing group's, for a group that names none of its own.
         void addTableRows(Grids::GridBase&, const Table&, const TableGroup&,
@@ -357,13 +356,13 @@ namespace SeeDocs_App::Ui
         const StyleSheet* m_styles{ &StyleSheet::application() };   // what the page is set in
         IPageWriter* m_pageWriter{ nullptr };
         std::vector<Control*> m_pageControls{};   // what the page built, under the head and in it
-        std::vector<Render> m_renderCallbacks{};   // every box the page writes its words into
+        std::vector<RenderCallback> m_renderCallbacks{};
         PageFootnotes m_footnotes{};
         TargetsByAnchor m_targetsByAnchor{};
         AnchorsByControl m_anchorsByControl{};
-        BranchRows m_branchRows{};
-        Grids::Row* m_firstRow{ nullptr };          // the first row a table of the page holds
-        Grids::Row* m_anchoredRow{ nullptr };       // the row the anchor shown selected
+        TypeTreeRowsByNode m_typeTreeRowsByNode{};
+        Grids::Row* m_firstGridRow{ nullptr };      // first table row on the page
+        Grids::Row* m_anchoredGridRow{ nullptr };   // row selected by the current anchor
         // The anchor the page stands at - the one shown, or the selected item's since - which is
         // what the tab's url names, and what the position is measured from.
         std::wstring m_shownAnchor{};
@@ -442,36 +441,37 @@ namespace SeeDocs_App::Ui
     }
 
     template<typename Holder>
-    void PageView::addTreeRows(Holder& holder, const TypeTreeNodes& branches, const bool nodesOpen)
+    void PageView::addTypeTreeRows(Holder& holder, const TypeTreeNodes& typeTreeNodes,
+        const bool nodesOpen)
     {
-        for (const TypeTreeNode& branch : branches)
+        for (const TypeTreeNode& typeTreeNode : typeTreeNodes)
         {
-            const Type* type = branch.type;
-            if (branch.children.empty())
+            const Type* type = typeTreeNode.type;
+            if (typeTreeNode.children.empty())
             {
-                TreeItem& item = holder.addItem(treeRowText(branch));
+                TreeItem& item = holder.addItem(typeTreeRowText(typeTreeNode));
                 item.onClick([this, type, &item](ClickEvent&) {
                     if (type)
                         requestLinkNavigation(typeLink(*type), item);
                 });
-                rowBuilt(branch, item, nullptr);
+                registerTypeTreeRow(typeTreeNode, item, nullptr);
                 continue;
             }
-            Controls::TreeNode& node = holder.addNode(treeHeaderText(branch));
+            Controls::TreeNode& node = holder.addNode(typeTreeHeaderText(typeTreeNode));
             Control& header = node.header();
             header.onClick([this, type, &header](ClickEvent&) {
                 if (type)
                     requestLinkNavigation(typeLink(*type), header);
             });
-            rowBuilt(branch, node.header(), &node);
+            registerTypeTreeRow(typeTreeNode, node.header(), &node);
             if (nodesOpen)
             {
-                addTreeRows(node, branch.children, true);
+                addTypeTreeRows(node, typeTreeNode.children, true);
                 continue;
             }
             node.header().setExpanded(false);
-            node.onFetchRows([this, &branch](FetchRowsEvent& event) {
-                addTreeRows(event.node, branch.children, false);
+            node.onFetchRows([this, &typeTreeNode](FetchRowsEvent& event) {
+                addTypeTreeRows(event.node, typeTreeNode.children, false);
             });
         }
     }

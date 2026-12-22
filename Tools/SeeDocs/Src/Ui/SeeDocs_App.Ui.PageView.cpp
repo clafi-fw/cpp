@@ -524,7 +524,7 @@ namespace SeeDocs_App::Ui
                     addProse(expander, section);
                     break;
                 case SectionKind::Tree:
-                    addTree(expander, section.typeTreeRoots, section.treeOpen);
+                    addTypeTree(expander, section.typeTreeRoots, section.treeOpen);
                     break;
                 case SectionKind::Table:
                     addTable(expander.createBody<StackPanel>(
@@ -603,8 +603,8 @@ namespace SeeDocs_App::Ui
         if (found == m_targetsByAnchor.end())
             return *this;
         const AnchorTarget& named = found->second;
-        if (!named.control && named.branch)
-            buildBranchRow(*named.branch);
+        if (!named.control && named.typeTreeNode)
+            ensureTypeTreeRow(*named.typeTreeNode);
         if (!named.control)
             return *this;
         Control& item = *named.control;
@@ -613,7 +613,7 @@ namespace SeeDocs_App::Ui
         {
             named.grid->selectCell(*named.row, named.grid->findColumnByTag(Tag{ 0 }),
                 ScrollIntoView::No);
-            m_anchoredRow = named.row;
+            m_anchoredGridRow = named.row;
         }
         else
         {
@@ -645,7 +645,7 @@ namespace SeeDocs_App::Ui
     {
         if (focusCurrentMatch())
             return;
-        for (Grids::Row* row : { m_anchoredRow, m_firstRow })
+        for (Grids::Row* row : { m_anchoredGridRow, m_firstGridRow })
         {
             if (row && row->trySetFocus(ScrollIntoView::Yes))
                 return;
@@ -678,9 +678,9 @@ namespace SeeDocs_App::Ui
         m_footnotes.clear();
         m_targetsByAnchor.clear();
         m_anchorsByControl.clear();
-        m_branchRows.clear();
-        m_firstRow = nullptr;
-        m_anchoredRow = nullptr;
+        m_typeTreeRowsByNode.clear();
+        m_firstGridRow = nullptr;
+        m_anchoredGridRow = nullptr;
         m_shownAnchor.clear();
         m_draftSlotsByRow.clear();
         m_footnoteCount = 0;
@@ -781,8 +781,8 @@ namespace SeeDocs_App::Ui
                 made = &grid.addRow();
             }
             Grids::Row& row = *made;
-            if (!m_firstRow)
-                m_firstRow = &row;
+            if (!m_firstGridRow)
+                m_firstGridRow = &row;
             anchorRow(fact.label, {}, grid, row);
             if (opens)
             {
@@ -862,7 +862,8 @@ namespace SeeDocs_App::Ui
         anchorItem(wordsOf(section.heading), {}, slot.renderedTextBox());
     }
 
-    void PageView::addTree(Expander& expander, const TypeTreeNodes& branches, const bool nodesOpen)
+    void PageView::addTypeTree(Expander& expander, const TypeTreeNodes& typeTreeNodes,
+        const bool nodesOpen)
     {
         TreeView& tree = expander.createBody<TreeView>(
             Padding{ k_treePadding },
@@ -871,83 +872,85 @@ namespace SeeDocs_App::Ui
             NavigationReach::No,
             MouseFocus::Parent
         );
-        anchorBranches(branches, nullptr);
-        addTreeRows(tree, branches, nodesOpen);
+        registerTypeTreeAnchors(typeTreeNodes, nullptr);
+        addTypeTreeRows(tree, typeTreeNodes, nodesOpen);
     }
 
-    // A branch is anchored by its type's name, or by its words where it names no type.
-    void PageView::anchorBranches(const TypeTreeNodes& branches, const TypeTreeNode* parent)
+    // Use the type name as the anchor, falling back to the node text.
+    void PageView::registerTypeTreeAnchors(const TypeTreeNodes& typeTreeNodes,
+        const TypeTreeNode* parent)
     {
-        for (const TypeTreeNode& branch : branches)
+        for (const TypeTreeNode& typeTreeNode : typeTreeNodes)
         {
-            std::wstring name = branch.type ? branch.type->name : std::wstring{};
+            std::wstring name = typeTreeNode.type ? typeTreeNode.type->name : std::wstring{};
             if (name.empty())
-                name = wordsOf(branch.text);
+                name = wordsOf(typeTreeNode.text);
             const std::wstring anchor = uniqueAnchorName(std::move(name), {});
             m_targetsByAnchor.insert_or_assign(anchor, AnchorTarget{
                 .control = nullptr,
                 .grid = nullptr,
                 .row = nullptr,
-                .branch = &branch
+                .typeTreeNode = &typeTreeNode
             });
-            m_branchRows.insert_or_assign(&branch, BranchRow{
+            m_typeTreeRowsByNode.insert_or_assign(&typeTreeNode, TypeTreeRow{
                 .anchor = anchor,
-                .parent = parent,
-                .control = nullptr,
-                .node = nullptr
+                .parentTypeTreeNode = parent,
+                .rowControl = nullptr,
+                .treeNodeControl = nullptr
             });
-            anchorBranches(branch.children, &branch);
+            registerTypeTreeAnchors(typeTreeNode.children, &typeTreeNode);
         }
     }
 
-    void PageView::rowBuilt(const TypeTreeNode& branch, Control& row, Controls::TreeNode* node)
+    void PageView::registerTypeTreeRow(const TypeTreeNode& typeTreeNode, Control& row,
+        Controls::TreeNode* node)
     {
-        const BranchRows::iterator found = m_branchRows.find(&branch);
-        if (found == m_branchRows.end())
+        const TypeTreeRowsByNode::iterator found = m_typeTreeRowsByNode.find(&typeTreeNode);
+        if (found == m_typeTreeRowsByNode.end())
             return;
-        BranchRow& branchRow = found->second;
-        branchRow.control = &row;
-        branchRow.node = node;
-        m_browserPage.identifyHistoryControl(row, branchRow.anchor);
-        m_anchorsByControl.insert_or_assign(&row, branchRow.anchor);
-        const TargetsByAnchor::iterator anchored = m_targetsByAnchor.find(branchRow.anchor);
+        TypeTreeRow& typeTreeRow = found->second;
+        typeTreeRow.rowControl = &row;
+        typeTreeRow.treeNodeControl = node;
+        m_browserPage.identifyHistoryControl(row, typeTreeRow.anchor);
+        m_anchorsByControl.insert_or_assign(&row, typeTreeRow.anchor);
+        const TargetsByAnchor::iterator anchored = m_targetsByAnchor.find(typeTreeRow.anchor);
         if (anchored != m_targetsByAnchor.end())
             anchored->second.control = &row;
     }
 
-    // Opening a node builds the rows under it at once, so the branch's row stands by the time
-    // the node over it has been opened; a branch at the top of its tree stands with the tree.
-    Control* PageView::buildBranchRow(const TypeTreeNode& branch)
+    // Root rows exist when the tree is created. Expanding a parent builds its child rows.
+    Control* PageView::ensureTypeTreeRow(const TypeTreeNode& typeTreeNode)
     {
-        const BranchRows::iterator found = m_branchRows.find(&branch);
-        if (found == m_branchRows.end())
+        const TypeTreeRowsByNode::iterator found = m_typeTreeRowsByNode.find(&typeTreeNode);
+        if (found == m_typeTreeRowsByNode.end())
             return nullptr;
-        if (found->second.control || !found->second.parent)
-            return found->second.control;
-        buildBranchRow(*found->second.parent);
-        const BranchRows::iterator parentFound = m_branchRows.find(found->second.parent);
-        if (parentFound == m_branchRows.end() || !parentFound->second.node)
+        if (found->second.rowControl || !found->second.parentTypeTreeNode)
+            return found->second.rowControl;
+        ensureTypeTreeRow(*found->second.parentTypeTreeNode);
+        const TypeTreeRowsByNode::iterator parentFound =
+            m_typeTreeRowsByNode.find(found->second.parentTypeTreeNode);
+        if (parentFound == m_typeTreeRowsByNode.end() || !parentFound->second.treeNodeControl)
             return nullptr;
-        parentFound->second.node->header().setExpanded(true);
-        return found->second.control;
+        parentFound->second.treeNodeControl->header().setExpanded(true);
+        return found->second.rowControl;
     }
 
     // A row leads with the mark of the type's kind where it names one, and ends with its kind word.
-    Text PageView::treeRowText(const TypeTreeNode& branch) const
+    Text PageView::typeTreeRowText(const TypeTreeNode& typeTreeNode) const
     {
         Text text{ *m_styles };
-        if (branch.type)
-            text << rowIcon(rowIconOf(*branch.type)) << Space{ k_iconGap };
-        writeRuns(text, branch.text);
-        if (branch.type)
-            writeRowKind(text, *branch.type);
+        if (typeTreeNode.type)
+            text << rowIcon(rowIconOf(*typeTreeNode.type)) << Space{ k_iconGap };
+        writeRuns(text, typeTreeNode.text);
+        if (typeTreeNode.type)
+            writeRowKind(text, *typeTreeNode.type);
         return text;
     }
 
-    HeaderText PageView::treeHeaderText(const TypeTreeNode& branch) const
+    HeaderText PageView::typeTreeHeaderText(const TypeTreeNode& typeTreeNode) const
     {
         HeaderText header{ *m_styles };
-        header << treeRowText(branch);
+        header << typeTreeRowText(typeTreeNode);
         return header;
     }
 
@@ -1212,8 +1215,8 @@ namespace SeeDocs_App::Ui
             // A carried row is told apart by the table row it was built from.
             if (table.allowRowReordering)
                 gridRow.setTag(Tag{ &row });
-            if (!m_firstRow)
-                m_firstRow = &gridRow;
+            if (!m_firstGridRow)
+                m_firstGridRow = &gridRow;
             anchorRow(anchorNameOf(row), rowsOwner, *target, gridRow);
             if (!row.tooltip.empty())
             {
@@ -1323,14 +1326,14 @@ namespace SeeDocs_App::Ui
     void PageView::anchorItem(std::wstring name, const std::wstring_view owner, Control& item)
     {
         registerAnchor(std::move(name), owner,
-            { .control = &item, .grid = nullptr, .row = nullptr, .branch = nullptr });
+            { .control = &item, .grid = nullptr, .row = nullptr, .typeTreeNode = nullptr });
     }
 
     void PageView::anchorRow(std::wstring name, const std::wstring_view owner,
         Grids::GridBase& grid, Grids::Row& row)
     {
         registerAnchor(std::move(name), owner,
-            { .control = &row, .grid = &grid, .row = &row, .branch = nullptr });
+            { .control = &row, .grid = &grid, .row = &row, .typeTreeNode = nullptr });
     }
 
     void PageView::registerAnchor(std::wstring name, const std::wstring_view owner,
@@ -1685,7 +1688,7 @@ namespace SeeDocs_App::Ui
 
     void PageView::render()
     {
-        for (const Render& each : m_renderCallbacks)
+        for (const RenderCallback& each : m_renderCallbacks)
             each();
     }
 

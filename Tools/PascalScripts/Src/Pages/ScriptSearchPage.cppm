@@ -35,14 +35,14 @@ namespace PascalScripts_App
         void focusCurrentMatch();
         [[nodiscard]] std::wstring_view query() const { return m_query; }
         [[nodiscard]] std::size_t completedMatchCount() const
-            { return m_searchFinished ? m_matches.size() : 0; }
+            { return m_isSearchFinished ? m_matchLocations.size() : 0; }
         [[nodiscard]] std::optional<std::size_t> currentMatchIndex() const;
         [[nodiscard]] float viewPosition() const override
         {
             return static_cast<float>(m_currentMatchIndex);
         }
     protected:
-        [[nodiscard]] bool contentReady() const override { return m_searchFinished; }
+        [[nodiscard]] bool contentReady() const override { return m_isSearchFinished; }
     private:
         struct FolderMatchSummary
         {
@@ -52,9 +52,9 @@ namespace PascalScripts_App
         struct ScriptFile
         {
             Documents::DocumentsFolder* folder;
-            std::filesystem::path path;
+            std::filesystem::path fileSystemPath;
             std::wstring relativePath;
-            std::wstring matchedScriptText{};
+            std::wstring fullScriptText{};
             std::size_t matchCount{};
         };
 
@@ -72,19 +72,20 @@ namespace PascalScripts_App
         void appendSourceMatches(std::size_t fileIndex, std::wstring_view source,
             bool inRelativePath);
         void selectMatchByIndex(std::size_t matchIndex);
-        void rebuildResultsPage(std::size_t first, std::size_t end);
-        void openMatch(std::size_t index, KeyModifiers);
+        void rebuildResultsPage(std::size_t firstMatchIndex, std::size_t pastLastMatchIndex);
+        void openMatch(std::size_t matchIndex, KeyModifiers);
     private:
         static constexpr std::size_t k_matchesPerPage = 100;
         std::wstring m_query{};
         Searcher m_searcher{};
         std::vector<TextRange> m_sourceMatchRanges{};
-        std::vector<ScriptFile> m_files{};
-        std::unordered_map<const Documents::DocumentsFolder*, FolderMatchSummary> m_folderMatches{};
+        std::vector<ScriptFile> m_scriptFiles{};
+        std::unordered_map<const Documents::DocumentsFolder*, FolderMatchSummary>
+            m_folderMatchSummaries{};
         std::size_t m_nextFileIndex{};
-        std::vector<MatchLocation> m_matches{};
+        std::vector<MatchLocation> m_matchLocations{};
         std::size_t m_currentMatchIndex{};
-        bool m_searchFinished{};
+        bool m_isSearchFinished{};
         std::optional<std::size_t> m_firstMatchIndexOnPage{};
         Label& m_resultsStatusLabel{ toolBar().add<Label>(L"Searching...") };
         Button& m_previousPageButton{ toolBar().add<Button>(L"Previous hits") };
