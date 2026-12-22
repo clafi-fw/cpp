@@ -45,12 +45,61 @@ namespace ClaFi::Controls
         m_refused = true;
     }
 
+    void TextBox::setDropList(DropListPickHandler onPick, const DropListOptions options)
+    {
+        hideList();
+        m_suggestions.reset();
+        m_list = onPick ? std::make_unique<DropList>(*this, std::move(onPick), options) : nullptr;
+    }
+
+    void TextBox::showList(DropListItems items, const std::optional<std::size_t> highlightedIndex,
+        const FormPlacement placement, const Control* anchor)
+    {
+        // A provider can only interpret indices into its own results.
+        if (!m_suggestions)
+            displayList(std::move(items), highlightedIndex, placement, anchor);
+    }
+
+    std::optional<std::size_t> TextBox::highlightedListIndex()
+    {
+        return m_list ? m_list->highlightedIndex() : std::nullopt;
+    }
+
+    void TextBox::highlightListItem(const std::size_t itemIndex)
+    {
+        if (m_list)
+            m_list->highlightItem(itemIndex);
+    }
+
+    void TextBox::hideList()
+    {
+        if (m_suggestions)
+            m_suggestions->refresh.cancel();
+        if (m_list)
+            m_list->hide();
+    }
+
+    bool TextBox::isListOpen() const
+    {
+        return m_list && m_list->isOpen();
+    }
+
+    bool TextBox::hasListItems() const
+    {
+        return m_list && !m_list->items().empty();
+    }
+
     void TextBox::setSuggestionProvider(EditSuggestionProvider* provider, SuggestionOptions options)
     {
-        hideSuggestions();
-        m_suggestions = provider
-            ? std::make_shared<Suggestions>(*this, *provider, std::move(options))
-            : nullptr;
+        if (!provider)
+        {
+            setDropList({});
+            return;
+        }
+        setDropList([this](const DropListPick& picked) {
+            applySuggestion(picked.itemIndex);
+        }, options.list);
+        m_suggestions = std::make_shared<Suggestions>(*provider, std::move(options));
     }
 
     void TextBox::showAllSuggestions()
@@ -60,14 +109,6 @@ namespace ClaFi::Controls
         // A pending refresh would immediately narrow the list.
         m_suggestions->refresh.cancel();
         showSuggestions(SuggestionRequest::All);
-    }
-
-    void TextBox::hideSuggestions()
-    {
-        if (!m_suggestions)
-            return;
-        m_suggestions->refresh.cancel();
-        m_suggestions->list.hide();
     }
 
     void TextBox::setErrorMessage(std::wstring_view value)
@@ -88,7 +129,7 @@ namespace ClaFi::Controls
         if (isFocused())
             ensureCaret();
         else
-            hideSuggestions();
+            hideList();
         caretMoved();
     }
 
@@ -179,7 +220,7 @@ namespace ClaFi::Controls
         m_readOnly = value;
         if (value == ReadOnly::Yes)
         {
-            hideSuggestions();
+            hideList();
             m_textAtEntry.reset();
         }
         else if (isInEditMode() && editModeSwitching() == EditModeSwitching::Yes)
@@ -430,9 +471,9 @@ namespace ClaFi::Controls
     void TextBox::editModeKeyDown(KeyDownEvent& event)
     {
         TextBoxBase::editModeKeyDown(event);
-        if (m_suggestions && m_readOnly == ReadOnly::No)
+        if (m_list && m_readOnly == ReadOnly::No)
         {
-            handleSuggestionKey(event);
+            handleListKey(event);
             if (event.handled)
                 return;
         }
@@ -684,7 +725,7 @@ namespace ClaFi::Controls
         clearErrorMessage();
         if (value != text())
         {
-            hideSuggestions();
+            hideList();
             text() = value;
             m_history.clear();
             invalidateEditActions();
@@ -778,7 +819,7 @@ namespace ClaFi::Controls
 
     void TextBox::editModeLeft(const bool accepted)
     {
-        hideSuggestions();
+        hideList();
         invalidateEditActions();
         if (accepted)
             return;
@@ -871,39 +912,41 @@ namespace ClaFi::Controls
         return readOnly() == ReadOnly::No;
     }
 
-    TextBox::Suggestions::Suggestions(TextBox& box, EditSuggestionProvider& provider,
-        SuggestionOptions options)
-        :
-        provider{ provider },
-        options{ std::move(options) },
-        list{ box, [&box](const DropListPick& picked) {
-            box.applySuggestion(picked.itemIndex);
-        }, this->options.list }
+    void TextBox::displayList(DropListItems items, const std::optional<std::size_t> highlightedIndex,
+        const FormPlacement placement, const Control* anchor)
     {
+        if (!m_list || !isInEditMode() || m_readOnly == ReadOnly::Yes)
+            return;
+        m_list->show(std::move(items), highlightedIndex, placement, anchor ? *anchor : *this);
     }
 
-    void TextBox::handleSuggestionKey(KeyDownEvent& event)
+    void TextBox::handleListKey(KeyDownEvent& event)
     {
-        if (event.key == Keys::Return && event.modifiers.shift)
-            return;
-        if (isDropdownKey(event))
+        if (m_suggestions)
         {
-            event.handled = true;
-            showAllSuggestions();
-            return;
+            // Shift+Enter stays available for a line break in a completion field.
+            if (event.key == Keys::Return && event.modifiers.shift)
+                return;
+            if (isDropdownKey(event))
+            {
+                event.handled = true;
+                showAllSuggestions();
+                return;
+            }
+            if (event.key == Keys::Escape || event.key == Keys::Tab)
+                m_suggestions->refresh.cancel();
         }
-        if (event.key == Keys::Escape || event.key == Keys::Tab)
-            m_suggestions->refresh.cancel();
-        m_suggestions->list.handleKeyDown(event);
-        if (event.handled)
+        m_list->handleKeyDown(event);
+        if (event.handled || !m_suggestions)
             return;
         if (event.key == Keys::Down && m_suggestions->options.openOnDown)
         {
+            const bool shouldConsumeDown = m_suggestions->options.consumeDownWhenEmpty;
             showAllSuggestions();
-            event.handled = m_suggestions->list.isOpen() || m_suggestions->options.consumeDownWhenEmpty;
+            event.handled = isListOpen() || shouldConsumeDown;
         }
         else if (event.key == Keys::Return)
-            hideSuggestions();
+            hideList();
     }
 
     void TextBox::updateSuggestions()
@@ -914,7 +957,7 @@ namespace ClaFi::Controls
         if (m_suggestions->options.onlyAtEnd
             && (selected.length || selected.start != text().plainText().size()))
         {
-            hideSuggestions();
+            hideList();
             return;
         }
         showSuggestions(SuggestionRequest::Typed);
@@ -922,23 +965,22 @@ namespace ClaFi::Controls
 
     void TextBox::showSuggestions(const SuggestionRequest request)
     {
-        Suggestions& suggestions = *m_suggestions;
-        EditSuggestions matches = suggestions.provider.suggest(text(), request);
-        const SuggestionOptions& options = suggestions.options;
-        suggestions.list.show(std::move(matches.items), matches.highlightedIndex,
-            options.placement, options.anchor ? *options.anchor : *this);
+        const std::weak_ptr<Suggestions> current = m_suggestions;
+        EditSuggestions matches = m_suggestions->provider.suggest(text(), request);
+        if (current.expired())
+            return;
+        const SuggestionOptions& options = m_suggestions->options;
+        displayList(std::move(matches.items), matches.highlightedIndex, options.placement, options.anchor);
     }
 
     void TextBox::applySuggestion(const std::size_t itemIndex)
     {
         if (!isInEditMode() || m_readOnly == ReadOnly::Yes)
             return;
-        const std::optional<std::wstring> value = m_suggestions->provider.replacementText(itemIndex);
-        if (!value)
-            return;
-        // A text edit handler can detach the provider or destroy the box.
+        // A provider can open a dialog. It or the edit handler can detach the provider.
         const std::weak_ptr<Suggestions> current = m_suggestions;
-        if (!replaceAllText(*value))
+        const std::optional<std::wstring> value = m_suggestions->provider.replacementText(itemIndex);
+        if (!value || current.expired() || !replaceAllText(*value))
             return;
         if (const auto suggestions = current.lock(); suggestions && suggestions->options.onPick)
             suggestions->options.onPick();

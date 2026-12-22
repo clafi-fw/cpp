@@ -228,7 +228,7 @@ namespace ClaFi::Controls
         if (m_result && *m_result != EditResult::Refused)
             return true;
         // A refusal appears below the box, where the suggestion list would open.
-        body().hideSuggestions();
+        body().hideList();
         // A list rebuilt during the popup loop may have destroyed the control the handler
         // writes to. The form clears its target when that happens.
         m_result = form().popupTarget()

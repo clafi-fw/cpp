@@ -50,18 +50,6 @@ namespace ClaFi::Controls
         InputStamp stamp{};         // Input that triggered the pick.
     };
 
-    class SearchField : public TextBox
-    {
-    public:
-        template<typename... Args>
-        explicit SearchField(const CreateParams&, SearchBox&, Args&&...);
-    protected:
-        void focusChanged() override;   // the list goes down with the focus
-        void nestedKeyDown(KeyDownEvent&) override;   // the list's keys go on to the box
-    private:
-        SearchBox& m_box;
-    };
-
     // A query field with a match count and navigation buttons. See Controls
     export class SearchBox : public Panel
     {
@@ -103,13 +91,13 @@ namespace ClaFi::Controls
         void showList(DropListItems, std::optional<std::size_t> highlightedIndex);
         [[nodiscard]] std::optional<std::size_t> highlightedListIndex()
         {
-            return m_list.highlightedIndex();
+            return m_queryField.highlightedListIndex();
         }
-        void highlightListItem(std::size_t itemIndex) { m_list.highlightItem(itemIndex); }
-        void hideList() { m_list.hide(); }
-        [[nodiscard]] bool isListOpen() const { return m_list.isOpen(); }
+        void highlightListItem(std::size_t itemIndex) { m_queryField.highlightListItem(itemIndex); }
+        void hideList() { m_queryField.hideList(); }
+        [[nodiscard]] bool isListOpen() const { return m_queryField.isListOpen(); }
         // True if the last list supplied contains items, even when hidden.
-        [[nodiscard]] bool hasListItems() const { return !m_list.items().empty(); }
+        [[nodiscard]] bool hasListItems() const { return m_queryField.hasListItems(); }
     protected:
         // Enter picks the highlighted item or steps. Escape closes the list, then ends the search.
         void nestedKeyDown(KeyDownEvent&) override;
@@ -119,10 +107,11 @@ namespace ClaFi::Controls
         void requestMatchStep(SearchRequest, KeyModifiers);
         void clearQuery();
         void emitSearchRequest(SearchRequest, KeyModifiers = {});
-        void emitListPick(const DropListPick&);
     private:
-        SearchField& m_queryField{ createBody<SearchField>(
-            *this,
+        TextBox& m_queryField{ createBody<TextBox>(
+            AllowLineBreaks::No,
+            WordWrap::No,
+            EnterBehavior::Submit,
             PlaceholderText{ L"Search..." },
             Padding{ 6.0f, 4.0f },
             VerticalTextAnchor::Center
@@ -166,14 +155,6 @@ namespace ClaFi::Controls
             ButtonBase::OnDrawIcon{ Icons::XMark::draw },
             L"Clear"
         ) };
-        // The field keeps the focus, and Up on the first item clears the highlight.
-        DropList m_list{
-            m_queryField,
-            std::bind_front(&SearchBox::emitListPick, this),
-            DropListOptions{ .keepOpenModifiers = m_listKeepOpenModifiers,
-                .upFromFirst = UpFromFirst::ClearHighlight,
-                .dismissal = m_listDismissal }
-        };
         std::wstring m_matchCountSuffix{};
         std::size_t m_matchCount{ 0 };
         std::vector<ScopedEventConnection> m_findActionConnections{};
@@ -182,17 +163,6 @@ namespace ClaFi::Controls
 
     //-------------------------------------------------------------------------
 
-
-    // SearchField
-
-    template<typename... Args>
-    SearchField::SearchField(const CreateParams& params, SearchBox& box, Args&&... args)
-        :
-        TextBox{ params, AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
-            std::forward<Args>(args)... },
-        m_box{ box }
-    {
-    }
 
     // SearchBox
 

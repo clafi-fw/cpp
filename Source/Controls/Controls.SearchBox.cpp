@@ -38,25 +38,6 @@ namespace ClaFi::Controls
     {
     }
 
-    // SearchField
-
-    void SearchField::focusChanged()
-    {
-        TextBox::focusChanged();
-        if (!isFocused())
-            m_box.hideList();
-    }
-
-    void SearchField::nestedKeyDown(KeyDownEvent& event)
-    {
-        if (event.key == Keys::Down && m_box.hasListItems())
-            return;
-        if (m_box.isListOpen() && (event.key == Keys::Up
-            || event.key == Keys::Prior || event.key == Keys::Next))
-            return;
-        TextBox::nestedKeyDown(event);
-    }
-
     // SearchBox
 
     // The text goes in as an edit rather than as a host write, so it reaches the field's history
@@ -175,14 +156,11 @@ namespace ClaFi::Controls
 
     void SearchBox::showList(DropListItems items, const std::optional<std::size_t> highlightedIndex)
     {
-        m_list.show(std::move(items), highlightedIndex, m_listPlacement, *this);
+        m_queryField.showList(std::move(items), highlightedIndex, m_listPlacement, this);
     }
 
     void SearchBox::nestedKeyDown(KeyDownEvent& event)
     {
-        m_list.handleKeyDown(event);
-        if (event.handled)
-            return;
         switch (event.key)
         {
             case Keys::Return:
@@ -194,14 +172,6 @@ namespace ClaFi::Controls
                 event.handled = true;
                 emitSearchRequest(SearchRequest::RestoreFocus);
                 return;
-            case Keys::Down:
-                if (hasListItems())
-                {
-                    event.handled = true;
-                    emitSearchRequest(SearchRequest::RunQuery);
-                    return;
-                }
-                break;
         }
         Panel::nestedKeyDown(event);
     }
@@ -210,6 +180,21 @@ namespace ClaFi::Controls
     {
         suppressChild(m_tools, true);
         suppressChild(m_matchCountLabel, true);
+        m_queryField.setDropList([this](const DropListPick& picked) {
+            emitEvent<SearchEvent>(*this, picked);
+        }, {
+            .keepOpenModifiers = m_listKeepOpenModifiers,
+            .upFromFirst = UpFromFirst::ClearHighlight,
+            .dismissal = m_listDismissal
+        });
+        // An open list takes Down first. Ask the owner for fresh results when it is hidden.
+        m_queryField.onEditModeKeyDown([this](KeyDownEvent& event) {
+            if (event.key == Keys::Down && hasListItems())
+            {
+                event.handled = true;
+                emitSearchRequest(SearchRequest::RunQuery);
+            }
+        });
         m_queryField.onTextEdit(this, &SearchBox::textEdited);
         m_previousMatchButton.onClick([this](ClickEvent& event) {
             requestMatchStep(SearchRequest::PreviousMatch, event.modifiers);
@@ -236,16 +221,14 @@ namespace ClaFi::Controls
     void SearchBox::requestMatchStep(const SearchRequest value, const KeyModifiers modifiers)
     {
         if (listDismissal() == DropListDismissal::OnPick)
-        {
-            m_list.hide();
-        }
+            hideList();
         emitSearchRequest(value, modifiers);
     }
 
     // The emptied box takes the focus, as what follows a clear is typing.
     void SearchBox::clearQuery()
     {
-        m_list.hide();
+        hideList();
         setSearchText({});
         m_queryField.setFocus();
     }
@@ -255,10 +238,5 @@ namespace ClaFi::Controls
         SearchEvent event{ *this, value };
         event.modifiers = modifiers;
         emitEvent(event);
-    }
-
-    void SearchBox::emitListPick(const DropListPick& picked)
-    {
-        emitEvent<SearchEvent>(*this, picked);
     }
 }

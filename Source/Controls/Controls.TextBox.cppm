@@ -196,10 +196,20 @@ namespace ClaFi::Controls
         // Offered on submission. A handler can refuse the value and give a reason. See Controls
         DECLARE_EVENT(AcceptEditEvent, OnAcceptEdit, onAcceptEdit)
     public:
+        // The handler receives the pick without changing the text. See Controls#textbox-setdroplist
+        void setDropList(DropListPickHandler onPick, DropListOptions options = {});
+        void showList(DropListItems, std::optional<std::size_t> highlightedIndex = {},
+            FormPlacement placement = FormPlacement::BottomLeft, const Control* anchor = nullptr);
+        [[nodiscard]] std::optional<std::size_t> highlightedListIndex();
+        void highlightListItem(std::size_t itemIndex);
+        // Hides the list and cancels any pending suggestion request.
+        void hideList();
+        [[nodiscard]] bool isListOpen() const;
+        [[nodiscard]] bool hasListItems() const;
+
         // The host keeps the provider alive until detached. See Controls#editsuggestionprovider
         void setSuggestionProvider(EditSuggestionProvider* provider, SuggestionOptions options = {});
         void showAllSuggestions();
-        void hideSuggestions();
 
         // Refresh the saved value without overwriting a draft of that same value.
         void setSavedText(const Text&);
@@ -364,11 +374,9 @@ namespace ClaFi::Controls
     private:
         struct Suggestions
         {
-            Suggestions(TextBox&, EditSuggestionProvider&, SuggestionOptions);
             EditSuggestionProvider& provider;
             SuggestionOptions options;
-            DropList list;
-            LayoutRequest refresh;
+            LayoutRequest refresh{};
         };
 
         // What one page press crosses, and the rect the view is moved by to show it.
@@ -385,7 +393,9 @@ namespace ClaFi::Controls
         };
         using JumpHistory = std::vector<JumpHistoryEntry>;
     private:
-        void handleSuggestionKey(KeyDownEvent&);
+        void displayList(DropListItems, std::optional<std::size_t> highlightedIndex,
+            FormPlacement placement, const Control* anchor);
+        void handleListKey(KeyDownEvent&);
         void updateSuggestions();
         void showSuggestions(SuggestionRequest);
         void applySuggestion(std::size_t itemIndex);
@@ -446,6 +456,7 @@ namespace ClaFi::Controls
         std::optional<Text> m_textAtEntry{};
         bool m_submitting{ false };
         std::wstring m_errorMessage{};
+        std::unique_ptr<DropList> m_list{};
         std::shared_ptr<Suggestions> m_suggestions{};
         // Deltas, not snapshots - see TextHistory. It holds no reference to the box's text, so
         // it may stand anywhere among these members.

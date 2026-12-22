@@ -664,7 +664,8 @@ match is selected. A selected match still shows its position, such as <code>2 of
 a zero-based index or <code>std::nullopt</code>. Read <code>highlightedListIndex()</code>
 and call <code>highlightListItem(index)</code> to move the highlight. On
 <code>SearchRequest::PickListItem</code>, read <code>SearchEvent::itemIndex</code> to identify
-the item the user chose.</p>
+the item the user chose. The event also carries the key modifiers and input stamp.
+Picking a result leaves the query, selection and undo history unchanged.</p>
 
 <p>Use <code>listKeepOpenModifiers</code> to keep the list open on a modified pick.
 Give a <code>SearchBox</code> <code>DropListDismissal::ByOwner</code> to keep its results open
@@ -1101,9 +1102,8 @@ the containing form for submission, as in <code>PromptDialog</code>.</li>
 
 <p>Shift+Enter requests a line break with any <code>EnterBehavior</code>.
 With <code>AllowLineBreaks::No</code>, the box skips the insertion. The parent can still
-handle the key. For example, <code>SearchBox</code> uses Shift+Enter to select the previous
-match. A suggestion list handles its keys first. <code>onEditModeKeyDown</code> receives the
-remaining keys before the box moves its caret.</p>
+handle the key. In a <code>SearchBox</code>, Shift+Enter picks a highlighted result
+or moves to the previous match when no result is highlighted.</p>
 
 <p>Use <code>TextBox::setErrorMessage(message)</code> to store a validation message
 for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
@@ -1154,6 +1154,31 @@ respond to the final result. An editor can open after the next layout pass. When
 <code>openEditor()</code> returns true, wait for <code>EditFinishedEvent</code> before
 discarding a provisional value. Refusing Enter keeps the editor open for correction.</p>
 
+<h4 id="text-box-list">Showing a list in a text box</h4>
+
+<p>Use <code>setDropList</code> when the host supplies the rows and decides what a pick does.
+For example, a search field can open a result while keeping the query and its undo history.</p>
+
+<pre><code>box.<span class="fn">setDropList</span>([this](const DropListPick&amp; picked) {
+    openResult(picked.itemIndex, picked.modifiers, picked.stamp);
+});
+box.<span class="fn">showList</span>(std::move(items));</code></pre>
+
+<p>Pass <code>DropListOptions</code> as the second argument to <code>setDropList</code> to
+control navigation, sizing and dismissal. The optional arguments to <code>showList</code>
+are the initial highlighted index, placement and a pointer to a containing control.
+The default is no highlight and <code>BottomLeft</code> placement under the field.</p>
+
+<p>The box keeps focus. The list handles its keys first. <code>onEditModeKeyDown</code>
+receives the remaining keys before the box moves its caret. Use
+<code>highlightedListIndex()</code> and <code>highlightListItem(index)</code> to read and
+move the highlight. Escape, Tab, loss of focus and <code>hideList()</code> close the popup
+and keep the items. Pass an empty list to <code>showList</code> to clear them.</p>
+
+<p>A box has one list. Setting a pick handler replaces any suggestion provider.
+Call <code>setDropList({})</code> to detach the handler. Attaching a provider replaces
+the handler and the box ignores <code>showList</code> while the provider supplies the rows.</p>
+
 <h4 id="edit-suggestions">Suggestions in a text box</h4>
 
 <p>Implement <code>EditSuggestionProvider</code> and attach it to the box.
@@ -1174,12 +1199,13 @@ the end of the text with no selection.</li>
 list. The provider can highlight the current value when it shows all choices.</li>
 </ul>
 
-<p>Return the chosen text from <code>replacementText(itemIndex)</code> or
+<p>Enter picks the highlighted suggestion. Shift+Enter keeps its usual line break behavior.
+Return the chosen text from <code>replacementText(itemIndex)</code> or
 <code>std::nullopt</code> to leave the field alone. A successful pick replaces the
 value in one undo step. <code>SuggestionOptions::onPick</code> runs only after the
 box accepts the replacement. The host can submit the edit there or leave it open.</p>
 
-<p><code>hideSuggestions()</code> cancels a pending refresh and closes the list.
+<p><code>hideList()</code> cancels a pending refresh and closes the list.
 <code>setSuggestionProvider(nullptr)</code> also detaches the provider. Read-only boxes
 and boxes outside edit mode keep the list closed.</p>
 
