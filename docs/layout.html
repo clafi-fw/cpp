@@ -2174,7 +2174,8 @@ safe, in design units.</li>
 <table>
 <tr><th>Call</th><th>Answers</th></tr>
 <tr><td><code>container.add&lt;T&gt;(props...)</code></td><td><code>T&amp;</code> - one more child, at the end</td></tr>
-<tr><td><code>container.moveControl(child, index)</code></td><td>puts a child at a place in the order</td></tr>
+<tr><td><code>container.moveControl(child, destinationIndex)</code></td><td>finds the direct child and moves it to its final index</td></tr>
+<tr><td><code>container.moveControl(sourceIndex, destinationIndex)</code></td><td>moves the child at <code>sourceIndex</code> without searching for it</td></tr>
 <tr><td><code>panel.createTopBar&lt;T&gt;(props...)</code></td><td><code>T&amp;</code> in the Top slot</td></tr>
 <tr><td><code>panel.createLeftBar&lt;T&gt;</code>, <code>createRightBar&lt;T&gt;</code>, <code>createBottomBar&lt;T&gt;</code></td><td>the other bars</td></tr>
 <tr><td><code>panel.createBody&lt;T&gt;(props...)</code></td><td><code>T&amp;</code> in the Body slot</td></tr>
@@ -2182,6 +2183,10 @@ safe, in design units.</li>
 <tr><td><code>scrollBox.createCorner&lt;T&gt;(props...)</code></td><td>the square between the two bars</td></tr>
 <tr><td><code>WithBody&lt;Host, Body&gt;</code>, <code>ScrollBoxWith&lt;T&gt;</code>, <code>ExpanderWith&lt;T&gt;</code></td><td>a typed <code>body()</code>, built from <code>BodyProps</code></td></tr>
 </table>
+
+<p>Both forms of <code>moveControl</code> keep the other children in their relative order.
+A destination past the end puts the child last. A missing child or an out-of-range source
+index leaves the order unchanged. The container requests layout only when the order changes.</p>
 
 <div class="warning">
 Each control is built by the

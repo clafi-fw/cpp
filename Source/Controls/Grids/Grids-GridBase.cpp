@@ -289,13 +289,11 @@ namespace ClaFi::Controls::Grids
         if (!m_newItemRow || &control == m_newItemRow)
             return;
         const ControlSpan rows = controls();
-        if (rows.size() < 2 || rows[rows.size() - 2].get() != m_newItemRow)
-        {
-            moveControl(*m_newItemRow, rows.size());
-            return;
-        }
-        moveToPosition(rows.end() - 2, rows.end() - 1);
-        invalidateFormAlign();
+        const std::size_t count = rows.size();
+        if (count >= 2 && rows[count - 2].get() == m_newItemRow)
+            moveControl(count - 2, count - 1);
+        else
+            moveControl(*m_newItemRow, count);
     }
 
     bool GridBase::defaultCanSelectItem(const Control& value) const

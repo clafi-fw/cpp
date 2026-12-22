@@ -9,7 +9,6 @@ import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.System.Events;
 import ClaFi.Core.System.Props;
 import ClaFi.Core.System.UiTypes;
-import ClaFi.Core.System.Utils;
 import ClaFi.Core.System.InkWell;
 import ClaFi.StdLib;
 
@@ -48,13 +47,10 @@ namespace ClaFi::Controls
         void removeOverlayControl(const Control&) override;
         bool isLeaf() const override { return false; }
         void deleteControl(Control&) override;
-        // **Puts a child at a place in the order**, the rest keeping theirs. The collection's order
-        // is the order the children are laid out in, and a container built one child at a time is
-        // in the order they were asked for - so this is what a container whose order is given to it
-        // from outside calls: a tab strip made a tab at a time standing in the order its data
-        // lists them. An index past the end is the last place, and a control this container does
-        // not hold is left alone.
-        void moveControl(Control&, std::size_t index);
+        // Moves a direct child to its final index. Other controls are ignored.
+        void moveControl(Control&, std::size_t destinationIndex);
+        // An invalid source has no effect. Both overloads clamp the destination to the last index.
+        void moveControl(std::size_t sourceIndex, std::size_t destinationIndex);
         //
         template<IsControl ControlClass>
         ControlsAs<ControlClass> controlsAs() // view of the controls with each casted to the ControlClass&
@@ -203,22 +199,6 @@ namespace ClaFi::Controls
             return &control == &*current;
             });
         tryRemoveOverlayControl(control);
-    }
-
-    void ContainerBase::moveControl(Control& control, const std::size_t index)
-    {
-        const ControlCollection::iterator found = std::ranges::find_if(m_controls,
-            [&control](const ControlPtr& current) {
-                return &control == &*current;
-            });
-        if (found == m_controls.end())
-            return;
-
-        const std::size_t to = std::min(index, m_controls.size() - 1);
-        if (moveToPosition(found, m_controls.begin() + to))
-        {
-            invalidateFormAlign();
-        }
     }
 
     void ContainerBase::tryRemoveOverlayControl(const Control& control)

@@ -198,9 +198,7 @@ namespace SeeDocs_App::Ui
                 else
                 {
                     rows.dividerAbove = &addDivider(Thickness::Heavy);
-                    const ControlSpan children = controls();
-                    if (moveToPosition(children.end() - 1, children.begin() + place))
-                        invalidateFormAlign();
+                    moveControl(controls().size() - 1, place);
                 }
                 ++place;
             }
