@@ -292,7 +292,7 @@ namespace SeeDocs_App::Ui
         [[nodiscard]] std::wstring shownAnchorOf(const Reference&) const;
         [[nodiscard]] bool canAddFootnote(const TableRow&) const;
         // Wait until the current event has returned before changing the page.
-        void deferAction(std::function<void()> action);
+        void runActionLater(std::function<void()> action);
         void render();
         void connectLinks(Grids::Grid&);
         void connectLinks(TextBox&);

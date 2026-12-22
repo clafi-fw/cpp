@@ -115,7 +115,7 @@ namespace ClaFi
             switch (::WaitForMultipleObjects(2, handles, FALSE, INFINITE))
             {
             case WAIT_OBJECT_0 + 0:
-                m_owner.reportChanged();
+                m_owner.scheduleChangeNotification();
 
                 // Removing the watched directory, including moving it to the recycle bin,
                 // raises no notification and leaves FindNextChangeNotification succeeding.

@@ -70,7 +70,7 @@ namespace ClaFi
             {
                 m_watchDescriptor = -1;
             }
-            m_owner.reportChanged();
+            m_owner.scheduleChangeNotification();
         });
     }
 

@@ -393,7 +393,7 @@ namespace SeeDocs_App::Ui
                 return;
             }
             const SelectTab select = here ? SelectTab::Yes : SelectTab::No;
-            browser().deferLinkChoices(pageData(), m_view.linkMenuTarget(), *owner, select);
+            browser().showLinkChoicesLater(pageData(), m_view.linkMenuTarget(), *owner, select);
         };
         bindAction(*this, Browser::Actions::Open, query, open);
         bindAction(*this, Browser::Actions::OpenInNewTab, query, open);
@@ -885,7 +885,7 @@ namespace SeeDocs_App::Ui
         emitEvent<OpenFolderEvent>(std::filesystem::path{ folder }, openAction);
     }
 
-    void SurfaceBrowser::deferLinkChoices(const PageData& from, const std::wstring_view target,
+    void SurfaceBrowser::showLinkChoicesLater(const PageData& from, const std::wstring_view target,
         Control& owner, const SelectTab select)
     {
         m_pendingLinkChoices = PendingLinkChoices{

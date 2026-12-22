@@ -294,7 +294,7 @@ namespace Themes_App
             L"Add root element"
         );
         addButton.onClick([this](ClickEvent&) {
-            queueStyleCreation({});
+            createStyleLater({});
         });
 
         header.add<Label>(
@@ -397,7 +397,7 @@ namespace Themes_App
         const auto rename = [this, name = style.name](AcceptEditEvent& event) {
             prepareStyleRename(name, event);
         };
-        const auto finishRename = [this](EditFinishedEvent& event) {
+        const auto renameStyleLater = [this](EditFinishedEvent& event) {
             if (event.result == EditResult::Accepted && !m_styleToRename.empty())
             {
                 // Rebuilding the tree removes the row that sent this event.
@@ -414,7 +414,7 @@ namespace Themes_App
             if (!isRequiredElement(style.name))
             {
                 header.onAcceptEdit(rename);
-                header.onEditFinished(finishRename);
+                header.onEditFinished(renameStyleLater);
             }
             row = &header;
         }
@@ -426,7 +426,7 @@ namespace Themes_App
             if (!isRequiredElement(style.name))
             {
                 item.onAcceptEdit(rename);
-                item.onEditFinished(finishRename);
+                item.onEditFinished(renameStyleLater);
             }
             row = &item;
         }
@@ -461,7 +461,7 @@ namespace Themes_App
         if (!isRequiredElement(name))
         {
             remove = [this, name]() {
-                queueStyleDeletion(name);
+                deleteStyleLater(name);
             };
         }
         entry.elementPage->bind(PageBinding{
@@ -484,7 +484,7 @@ namespace Themes_App
                     m_onRulesChanged(phase, stepName, at);
             },
             .onAddChild = [this, name]() {
-                queueStyleCreation(name);
+                createStyleLater(name);
             },
             .onDeleteStyle = std::move(remove),
             .onFollowElementLink = m_onFollowElementLink
@@ -544,7 +544,7 @@ namespace Themes_App
             m_pages.setCurrentItem(entry->page);
     }
 
-    void DesignPage::queueStyleCreation(const std::wstring_view baseStyle)
+    void DesignPage::createStyleLater(const std::wstring_view baseStyle)
     {
         m_newStyleBase = baseStyle;
         m_styleCreationTimer.post();
@@ -614,7 +614,7 @@ namespace Themes_App
         });
     }
 
-    void DesignPage::queueStyleDeletion(const std::wstring_view name)
+    void DesignPage::deleteStyleLater(const std::wstring_view name)
     {
         m_styleToDelete = name;
         m_styleDeletionTimer.post();
@@ -651,7 +651,7 @@ namespace Themes_App
         event.allowed = source && target && acceptsStyleDrop(source->name, *target, event.zone);
     }
 
-    void DesignPage::queueStyleDrop(const ItemsDropEvent& event)
+    void DesignPage::moveStyleLater(const ItemsDropEvent& event)
     {
         const TreeEntry* source = findTreeEntryForControl(event.items.front());
         const TreeEntry* target = findTreeEntryForControl(&event.target);

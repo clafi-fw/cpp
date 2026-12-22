@@ -39,7 +39,7 @@ namespace ClaFi
         // to drop notifications caused by the caller's own writes.
         void restart();
         // Called by the platform backend. Safe to call from a backend thread.
-        void reportChanged();
+        void scheduleChangeNotification();
         [[nodiscard]] bool watching() const;
         [[nodiscard]] const std::filesystem::path& path() const { return m_path; }
     private:
@@ -69,7 +69,7 @@ namespace ClaFi
     {
     }
 
-    void DirWatch::reportChanged()
+    void DirWatch::scheduleChangeNotification()
     {
         m_coalesceTimer.start(k_dirWatchCoalesceDelay);
     }

@@ -1458,6 +1458,9 @@ listener = platform.<span class="fn">createMessageWindow</span>();
             construction and destruction code across platforms. Each platform includes those definitions
             after it defines the implementation type. Connect the delivery timer before starting a worker
             and declare it before the worker so it remains available during shutdown.</p>
+            <p>When the platform detects a directory change, it calls
+            <code>DirWatch::scheduleChangeNotification()</code>. Each call restarts a 60 ms timer.
+            When the timer fires, the watch raises <code>DirWatchChangeEvent</code> on the UI thread.</p>
 
             <h2 id="reference">Reference</h2>
             <p>The platform's neutral half, <code>ClaFi.Core.Context.FormContext</code>:</p>

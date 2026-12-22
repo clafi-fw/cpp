@@ -203,7 +203,7 @@ namespace ClaFi::Controls
         // Asks for the list to be brought up to the text, once the input that asked has been
         // delivered. Opening lists a name being typed; otherwise a list up is narrowed or taken
         // down, and none is put up.
-        void requestCompletion(bool opening);
+        void updateCompletionLater(bool opening);
         // Lists what the caret's place names, or takes the list down. See Controls#completionlist
         void updateCompletion(bool opening);
         // The place the caret names on a line of the title block, where it names one.
@@ -232,7 +232,7 @@ namespace ClaFi::Controls
         // Asks for the tooltip to be brought up to the caret, once the input that asked has been
         // delivered. Opening shows the call the caret stands in; otherwise a tooltip up follows the
         // caret or comes down, and none is put up.
-        void requestParameterTooltip(bool opening);
+        void updateParameterTooltipLater(bool opening);
         // Shows the call the caret is in, or takes the tooltip down. See Controls#parametertooltip
         void updateParameterTooltip(bool opening);
         void hideParameterTooltip();

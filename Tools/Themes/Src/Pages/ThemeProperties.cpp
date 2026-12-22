@@ -355,7 +355,7 @@ namespace Themes_App
                     }
                 }, std::move(run));
             };
-            const auto defer = [this](ActionClickEvent& event) {
+            const auto runEditActionLater = [this](ActionClickEvent& event) {
                 m_pendingAction = &event.action;
                 m_editTimer.post();
             };
@@ -364,23 +364,23 @@ namespace Themes_App
             };
             bind(s_add, [this] {
                 return !m_isReadOnly;
-            }, [this, defer](ActionClickEvent& event) {
+            }, [this, runEditActionLater](ActionClickEvent& event) {
                 m_requiredElementsList.setFocus();
-                defer(event);
+                runEditActionLater(event);
             });
             bind(StdActions::copy, [this] {
                 return !m_requiredElementsList.selection().empty();
             }, [this](ActionClickEvent& event) {
                 copySelectedElementNames(event.stamp);
             });
-            bind(StdActions::cut, canRemove, [this, defer](ActionClickEvent& event) {
+            bind(StdActions::cut, canRemove, [this, runEditActionLater](ActionClickEvent& event) {
                 copySelectedElementNames(event.stamp);
-                defer(event);
+                runEditActionLater(event);
             });
-            bind(StdActions::del, canRemove, defer);
+            bind(StdActions::del, canRemove, runEditActionLater);
             bind(StdActions::rename, [this] {
                 return !m_isReadOnly && m_requiredElementsList.selection().singleItem();
-            }, defer);
+            }, runEditActionLater);
             bind(StdActions::paste, [this] {
                 const Transfer::FormatList formats{ Transfer::PlainText::format() };
                 return !m_isReadOnly

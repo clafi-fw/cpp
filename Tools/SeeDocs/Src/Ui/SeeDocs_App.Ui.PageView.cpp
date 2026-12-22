@@ -703,7 +703,7 @@ namespace SeeDocs_App::Ui
             return;
         auto& tree = m_pageScrollBox.body().add<ClaFiApps::BasesTree>(k_titleIconSize);
         tree.onBaseLink([this, &tree](LinkClickEvent& event) {
-            deferAction([this, &tree, target = event.target]() {
+            runActionLater([this, &tree, target = event.target]() {
                 requestLinkNavigation(target, tree);
             });
         });
@@ -1536,13 +1536,13 @@ namespace SeeDocs_App::Ui
                 if (!footnote)
                     return;
                 const std::size_t index = static_cast<std::size_t>(footnote - m_footnotes.data());
-                deferAction([this, index]() {
+                runActionLater([this, index]() {
                     editFootnote(m_footnotes[index]);
                 });
             }
             else if (&event.action == &Actions::addFootnote)
             {
-                deferAction([this, &row, &group, &notes]() {
+                runActionLater([this, &row, &group, &notes]() {
                     addFootnote(row, group, notes);
                 });
             }
@@ -1582,7 +1582,7 @@ namespace SeeDocs_App::Ui
         renderedTextBox.onActionClick([this, index](ActionClickEvent& event) {
             if (&event.action != &Actions::editFootnote)
                 return;
-            deferAction([this, index]() {
+            runActionLater([this, index]() {
                 editFootnote(m_footnotes[index]);
             });
         });
@@ -1679,7 +1679,7 @@ namespace SeeDocs_App::Ui
             && m_page.footnoteHome.has_value();
     }
 
-    void PageView::deferAction(std::function<void()> action)
+    void PageView::runActionLater(std::function<void()> action)
     {
         m_pendingAction = std::move(action);
         m_actionTimer.post();

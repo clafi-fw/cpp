@@ -52,19 +52,19 @@ namespace ClaFi
     {
         if (!m_stop)
         {
-            m_owner.reportDone(CommandOutcome::NotStarted, 0, lastWindowsError());
+            m_owner.deliverResultLater(CommandOutcome::NotStarted, 0, lastWindowsError());
             return;
         }
         std::error_code error;
         const CommandOutcome outcome = start(commandLine, error);
         if (outcome != CommandOutcome::Running)
         {
-            m_owner.reportDone(outcome, 0, error);
+            m_owner.deliverResultLater(outcome, 0, error);
             return;
         }
         if (!m_process)
         {
-            m_owner.reportDone(CommandOutcome::Ended, 0);
+            m_owner.deliverResultLater(CommandOutcome::Ended, 0);
             return;
         }
         m_thread = std::thread{ &Impl::threadFunc, this };
@@ -118,7 +118,7 @@ namespace ClaFi
         const CommandOutcome outcome = exitCode == 0
             ? CommandOutcome::Ended
             : CommandOutcome::Failed;
-        m_owner.reportDone(outcome, exitCode);
+        m_owner.deliverResultLater(outcome, exitCode);
     }
 
     namespace

@@ -63,7 +63,7 @@ namespace ClaFi
             [[nodiscard]] std::wstring_view diagnosticText() const override
                 { return L"NoticesLayer"; }
             // Deletes the cards whose notices are down once the click being dispatched has unwound.
-            void collectGoneCards();
+            void deleteGoneCardsLater();
         protected:
             void alignContent(AlignEvent&, ScaledPosition, ScaledSize&) override;
             // The cards' shadows, under the cards.
@@ -77,7 +77,7 @@ namespace ClaFi
             void deleteGoneCards();
         private:
             Cards m_cards{};       // standing, oldest first
-            Cards m_goneCards{};   // hidden, and deleted by collectGoneCards
+            Cards m_goneCards{};   // hidden until the active press handlers return
             UiTimer m_collectTimer{};
             ScopedEventConnection m_noticesChanged;
         };
@@ -267,7 +267,7 @@ namespace ClaFi
             ++m_pressing;
             action();
             --m_pressing;
-            m_layer.collectGoneCards();
+            m_layer.deleteGoneCardsLater();
         }
 
         // NoticesLayer
@@ -281,7 +281,7 @@ namespace ClaFi
             sync();
         }
 
-        void NoticesLayer::collectGoneCards()
+        void NoticesLayer::deleteGoneCardsLater()
         {
             if (!m_goneCards.empty())
                 m_collectTimer.post();
@@ -357,7 +357,7 @@ namespace ClaFi
                 if (std::ranges::find(m_cards, entry.id, &NoticeCard::id) == m_cards.end())
                     m_cards.push_back(&add<NoticeCard>(*this, entry.id, entry.notice));
             }
-            collectGoneCards();
+            deleteGoneCardsLater();
             invalidateFormAlign();
         }
 

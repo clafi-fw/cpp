@@ -642,11 +642,11 @@ namespace ClaFi::Documents
                 {
                     m_pendingViewMode = mode;
                     // Rebuilding the list can remove the tile before the editor closes.
-                    const auto resume = [this](Event&) {
+                    const auto applyPendingViewModeLater = [this](Event&) {
                         m_viewModeChangeTimer.post();
                     };
-                    m_editFinishedConnection = tile->onEditFinished(resume);
-                    m_editedTileDestroyConnection = tile->onDestroy(resume);
+                    m_editFinishedConnection = tile->onEditFinished(applyPendingViewModeLater);
+                    m_editedTileDestroyConnection = tile->onDestroy(applyPendingViewModeLater);
                     return;
                 }
             }

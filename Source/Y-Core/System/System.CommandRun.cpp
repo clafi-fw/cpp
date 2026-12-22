@@ -19,7 +19,7 @@ namespace ClaFi
     // CommandRun - portable members. The constructor and destructor live in the platform
     // implementation unit, where Impl is a complete type.
 
-    void CommandRun::reportDone(const CommandOutcome outcome, const std::uint32_t exitCode,
+    void CommandRun::deliverResultLater(const CommandOutcome outcome, const std::uint32_t exitCode,
         const std::error_code error)
     {
         {

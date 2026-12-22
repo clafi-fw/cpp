@@ -203,7 +203,7 @@ namespace ClaFi::Controls
     void CodeBox::showCompletion()
     {
         m_explicitCompletionRequested = true;
-        requestCompletion(true);
+        updateCompletionLater(true);
     }
 
     void CodeBox::hideList()
@@ -213,12 +213,12 @@ namespace ClaFi::Controls
         TextBox::hideList();
         // A pick may already have closed the list. The signature can move back above the line.
         if (isParameterTooltipVisible())
-            requestParameterTooltip(false);
+            updateParameterTooltipLater(false);
     }
 
     void CodeBox::showParameterTooltip()
     {
-        requestParameterTooltip(true);
+        updateParameterTooltipLater(true);
     }
 
     void CodeBox::setIndentUnit(const Syntax::IndentUnit& value)
@@ -309,10 +309,10 @@ namespace ClaFi::Controls
         // A list up is about the name as it stood before the edit. A row being taken is the one
         // edit it does not follow: the list has just come down for it.
         if (isListOpen() && !m_isApplyingCompletion)
-            requestCompletion(false);
+            updateCompletionLater(false);
         // A tooltip up is about the call as it stood before the edit.
         if (isParameterTooltipVisible())
-            requestParameterTooltip(false);
+            updateParameterTooltipLater(false);
     }
 
     void CodeBox::caretMoved()
@@ -328,7 +328,7 @@ namespace ClaFi::Controls
         if (!isFocused())
             hideParameterTooltip();
         else if (isParameterTooltipVisible())
-            requestParameterTooltip(false);
+            updateParameterTooltipLater(false);
     }
 
     void CodeBox::nestedKeyDown(KeyDownEvent& event)
@@ -443,10 +443,10 @@ namespace ClaFi::Controls
             && (character == L'=' || character == L','
                 || m_titleBlock->prefix.ends_with(character));
         if (names || character == L'.' || titleMark)
-            requestCompletion(true);
+            updateCompletionLater(true);
         // A bracket opened is what shows a call's signature by itself.
         if (character == L'(' || character == L'[')
-            requestParameterTooltip(true);
+            updateParameterTooltipLater(true);
     }
 
     std::size_t CodeBox::rowHome(const CaretHit caretHit) const
@@ -667,7 +667,7 @@ namespace ClaFi::Controls
         return anchor;
     }
 
-    void CodeBox::requestCompletion(const bool opening)
+    void CodeBox::updateCompletionLater(const bool opening)
     {
         // A box with nothing to complete from, or one nothing can be typed into, lists nothing.
         if ((!m_completion && !m_titleBlock) || readOnly() == ReadOnly::Yes)
@@ -775,7 +775,7 @@ namespace ClaFi::Controls
         showList(std::move(listItems), 0, FormPlacement::BottomLeft, anchor);
         // The tooltip takes the side of the line the list has left - see updateParameterTooltip.
         if (isParameterTooltipVisible())
-            requestParameterTooltip(false);
+            updateParameterTooltipLater(false);
     }
 
     void CodeBox::buildCompletionItems(const Syntax::Language& language)
@@ -955,7 +955,7 @@ namespace ClaFi::Controls
         }, [this] {
             // A layout pass can move the list across the line.
             if (isParameterTooltipVisible())
-                requestParameterTooltip(false);
+                updateParameterTooltipLater(false);
         });
     }
 
@@ -1010,7 +1010,7 @@ namespace ClaFi::Controls
             applyEdit(ensureCaret(), Text{ written }, EditKind::Replace, stepName);
         }
         if (valueFollows)
-            requestCompletion(true);
+            updateCompletionLater(true);
         else if (!title)
             realignFinishedWord(false);
     }
@@ -1020,7 +1020,7 @@ namespace ClaFi::Controls
         return m_parameterTooltip.has_value() && m_parameterTooltip->visible();
     }
 
-    void CodeBox::requestParameterTooltip(const bool opening)
+    void CodeBox::updateParameterTooltipLater(const bool opening)
     {
         // The tooltip reads the list's signatures in the language's own way: a box with no list,
         // one nothing can be typed into, or a language that reads no signature, shows none.

@@ -304,7 +304,7 @@ namespace SeeDocs_App::Ui
         void openRecent(std::wstring_view target, ProjectOpenAction openAction);
         // Drops the pages a link names over the owner once the press that asked has unwound -
         // the menu it was asked from gone - the one picked opening as the select says.
-        void deferLinkChoices(const PageData& from, std::wstring_view target, Control& owner,
+        void showLinkChoicesLater(const PageData& from, std::wstring_view target, Control& owner,
             SelectTab);
         // A page's command was clicked: a project is made, opened or closed as the target says.
         void answerCommand(std::wstring_view target, InputStamp);

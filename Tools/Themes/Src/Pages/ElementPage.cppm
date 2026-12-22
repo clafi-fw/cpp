@@ -160,7 +160,7 @@ namespace Themes_App
         [[nodiscard]] ColorRules* localRules() const;
         [[nodiscard]] ControlStyle& requireBoundStyle();
         void addRule();
-        void queueRuleDeletion();
+        void deleteSelectedRulesLater();
         void deletePendingRules();
         void resetRules();
         void applyRuleRowOrder(const ItemReorderEvent& event);
@@ -430,8 +430,11 @@ namespace Themes_App
         m_grid.onSelectedCellChange(&StdActions::del, &Action::invalidateState);
         // Delete is answered on the rules box, so its tool bar's button and the key in the grid
         // reach one handler, and the sizes' Delete never lands on a rule - see MetricsGrid.
-        bindAction(m_rulesBox, StdActions::del, [this] { return canDelete(); },
-            [this] { queueRuleDeletion(); });
+        bindAction(m_rulesBox, StdActions::del, [this] {
+            return canDelete();
+        }, [this] {
+            deleteSelectedRulesLater();
+        });
         m_bases.onBaseLink([this](LinkClickEvent& event) {
             if (m_binding.onFollowElementLink)
             {

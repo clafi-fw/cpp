@@ -51,7 +51,7 @@ namespace ClaFi
         using ImplPtr = std::unique_ptr<Impl>;
     private:
         // Called by the platform's thread with what the shell answered. Safe from any thread.
-        void reportDone(CommandOutcome, std::uint32_t exitCode, std::error_code = {});
+        void deliverResultLater(CommandOutcome, std::uint32_t exitCode, std::error_code = {});
         // Raised by m_doneTimer on the UI thread: takes what the thread left and tells listeners.
         void deliver();
     private:

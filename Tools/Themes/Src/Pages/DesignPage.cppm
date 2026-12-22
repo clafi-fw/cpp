@@ -92,14 +92,14 @@ namespace Themes_App
         [[nodiscard]] const TreeEntry* currentTreeEntry() const;
         [[nodiscard]] const TreeEntry* findTreeEntryForControl(const Control*) const;
         void showCurrentEntryPage();
-        void queueStyleCreation(std::wstring_view baseStyle);
+        void createStyleLater(std::wstring_view baseStyle);
         void createPendingStyle();
         void prepareStyleRename(std::wstring_view name, AcceptEditEvent&);
         void renamePendingStyle();
-        void queueStyleDeletion(std::wstring_view name);
+        void deleteStyleLater(std::wstring_view name);
         void deletePendingStyle();
         void checkStyleDrop(CanDropItemsEvent& event) const;
-        void queueStyleDrop(const ItemsDropEvent& event);
+        void moveStyleLater(const ItemsDropEvent& event);
         [[nodiscard]] bool acceptsStyleDrop(std::wstring_view source, const TreeEntry& target,
             DropZone zone) const;
         [[nodiscard]] bool canMoveStyle(std::wstring_view name, std::wstring_view baseStyle) const;
@@ -164,7 +164,7 @@ namespace Themes_App
             event.canDrag = entry && entry->elementPage && entry->name != k_rootStyle;
         });
         m_tree.connectEvent(this, &DesignPage::checkStyleDrop);
-        m_tree.connectEvent(this, &DesignPage::queueStyleDrop);
+        m_tree.connectEvent(this, &DesignPage::moveStyleLater);
         buildTree();
         m_styleCreationTimer.onTick(this, &DesignPage::createPendingStyle);
         m_styleRenameTimer.onTick(this, &DesignPage::renamePendingStyle);

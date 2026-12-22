@@ -427,7 +427,7 @@ namespace Themes_App
     // The Delete key arrives through the grid, whose rows the deletion takes down, so the rules
     // go on the next tick. A second request before it is not taken: the places the first one
     // names have not moved yet.
-    void ElementPage::queueRuleDeletion()
+    void ElementPage::deleteSelectedRulesLater()
     {
         if (m_pendingRuleDeletion.cell || !m_pendingRuleDeletion.selectedLocalRuleIndices.empty())
             return;

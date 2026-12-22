@@ -65,7 +65,7 @@ namespace ClaFi
             ? std::error_code{ errno, std::generic_category() } : start(toUtf8(commandLine));
         if (error)
         {
-            m_owner.reportDone(CommandOutcome::NotStarted, 0, error);
+            m_owner.deliverResultLater(CommandOutcome::NotStarted, 0, error);
             return;
         }
         m_thread = std::thread{ &Impl::threadFunc, this };
@@ -143,9 +143,10 @@ namespace ClaFi
         if (::read(m_statusRead, &status, sizeof status) != static_cast<ssize_t>(sizeof status))
             return;
         if (status < 0)
-            m_owner.reportDone(CommandOutcome::NotStarted, 0, { -status, std::generic_category() });
+            m_owner.deliverResultLater(CommandOutcome::NotStarted, 0,
+                { -status, std::generic_category() });
         else
-            m_owner.reportDone(outcomeOf(status), static_cast<std::uint32_t>(status));
+            m_owner.deliverResultLater(outcomeOf(status), static_cast<std::uint32_t>(status));
     }
 
     namespace
