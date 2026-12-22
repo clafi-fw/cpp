@@ -345,7 +345,7 @@ namespace ClaFi::Controls
 
         // Walk up from the hovered control to its item. Gaps leave the preview in place.
         if (Control* item = itemAt(hovered))
-            previewItemLater(*item);
+            scheduleItemPreview(*item);
     }
 
     void StackViewBase::hoverLeave()
@@ -357,7 +357,7 @@ namespace ClaFi::Controls
 
         // Leaving the stack restores the current item if there is one.
         if (Control* item = currentItem())
-            previewItemLater(*item);
+            scheduleItemPreview(*item);
     }
 
     void StackViewBase::currentItemChanged(CurrentItemChangeEvent& event)
@@ -366,7 +366,7 @@ namespace ClaFi::Controls
 
         // Changes from code, clicks and keys schedule a preview in both modes.
         if (Control* item = currentItem())
-            previewItemLater(*item);
+            scheduleItemPreview(*item);
     }
 
     void StackViewBase::nestedControlDeleted(Control* control)
@@ -424,7 +424,7 @@ namespace ClaFi::Controls
         itemPreviewReady(event);
     }
 
-    void StackViewBase::previewItemLater(Control& item)
+    void StackViewBase::scheduleItemPreview(Control& item)
     {
         if (m_previewTarget == &item)
             return;

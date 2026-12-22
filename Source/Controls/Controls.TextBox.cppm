@@ -453,7 +453,7 @@ namespace ClaFi::Controls
         // edit ends here: a caret left on its own schedule is dark for half the time, including
         // the moment the user has just put it somewhere and is looking for it.
         void restartCaretBlink();
-        void blinkCaretLater();
+        void scheduleCaretBlink();
         void blinkCaret();
     private:
         EditProps m_editProps;
@@ -921,11 +921,11 @@ namespace ClaFi::Controls
     void TextBox::restartCaretBlink()
     {
         m_caretOn = true;
-        blinkCaretLater();
+        scheduleCaretBlink();
         invalidate();
     }
 
-    void TextBox::blinkCaretLater()
+    void TextBox::scheduleCaretBlink()
     {
         // A box nobody is typing in has no caret to blink, and the rate is the user's to set -
         // zero is the setting for a caret that holds still. Either way nothing is scheduled, and
@@ -950,7 +950,7 @@ namespace ClaFi::Controls
             return;
         }
         m_caretOn = !m_caretOn;
-        blinkCaretLater();
+        scheduleCaretBlink();
         invalidate();
     }
 
