@@ -1,7 +1,7 @@
 export module ClaFi.Controls.Grids :Cell;
 
 import :Columns;
-import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.TextBox;
 import ClaFi.Core.AppTheme_Metrics;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.Text;
@@ -57,6 +57,7 @@ namespace ClaFi::Controls::Grids
         std::optional<Text> text{};   // left empty, the editor opens on what the cell shows
         // Supplies suggestions for the cell editor. See Controls#suggestionlist
         EditSuggestionProvider* suggestionProvider{ nullptr };
+        bool submitOnPick{ true }; // false keeps the cell editor open
     };
 
     // The text an in-place edit was left with, on its way back to the cell's source. See Grids

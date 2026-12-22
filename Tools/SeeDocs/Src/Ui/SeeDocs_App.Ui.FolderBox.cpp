@@ -3,7 +3,7 @@ module SeeDocs_App.Ui.FolderBox;
 import SeeDocs_App.Ui.Icons;
 
 import ClaFi.Controls.DropList;
-import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.TextBox;
 import ClaFi.Controls.TextItems;
 
 import ClaFi.Core.Context.FormContext;
@@ -104,11 +104,23 @@ namespace SeeDocs_App::Ui
         m_baseFolder = std::move(base);
     }
 
-    // **The text names a folder and the start of a name in it**: what stands up to the last
-    // separator, read from the base where it is relative, and what follows.
-    DropListItems FolderSuggestionProvider::suggest(const std::wstring_view typed)
+    EditSuggestions FolderSuggestionProvider::suggest(const Text& text, const SuggestionRequest request)
     {
-        m_typedPath = typed;
+        m_matchingFolderNames.clear();
+        // A project lists its source folders from the project root. A standalone path
+        // has no base folder, so Down lists the path the user entered.
+        if (m_baseFolder.empty())
+            m_typedPath = text.plainText();
+        else if (request == SuggestionRequest::All)
+            m_typedPath.clear();
+        else
+        {
+            m_typedPath = textWithoutInlineObjects(text);
+            trim(m_typedPath);
+            if (m_typedPath.empty())
+                return {};
+        }
+        const std::wstring_view typed = m_typedPath;
         const std::size_t start = folderNameStart(typed);
         std::wstring_view parent = typed.substr(0, start);
         trimLeft(parent);
@@ -116,43 +128,30 @@ namespace SeeDocs_App::Ui
         const std::filesystem::path typedParentPath{ std::wstring{ parent } };
         const std::filesystem::path folder = m_baseFolder / typedParentPath;
         if ((!typedParentPath.is_absolute() && m_baseFolder.empty()) || isUncServerRoot(folder))
-        {
-            m_matchingFolderNames.clear();
             return {};
-        }
         m_matchingFolderNames = matchingSubfolderNames(folder, leaf);
-        DropListItems items;
+        EditSuggestions matches;
         for (const std::wstring_view name : m_matchingFolderNames)
         {
             DropListItem item;
             item.text << rowIcon(RowIcon::Folder) << Space{ k_iconGap };
             item.text.appendMarked(name, TextRange{ 0, leaf.size() });
-            items.push_back(std::move(item));
+            matches.items.push_back(std::move(item));
         }
-        return items;
+        return matches;
     }
 
     // **A folder picked is walked into**: it closes with a separator, and the folders under it are
     // listed in turn.
-    std::wstring FolderSuggestionProvider::replacementText(const std::size_t itemIndex)
+    std::optional<std::wstring> FolderSuggestionProvider::replacementText(const std::size_t itemIndex)
     {
         if (itemIndex >= m_matchingFolderNames.size())
-            return m_typedPath;
+            return std::nullopt;
         const std::size_t start = folderNameStart(m_typedPath);
         std::wstring completedPath = m_typedPath.substr(0, start);
         completedPath.append(m_matchingFolderNames[itemIndex]);
         completedPath.push_back(
             completionSeparator(std::wstring_view{ m_typedPath }.substr(0, start)));
         return completedPath;
-    }
-
-    PromptSuggestions FolderBox::suggestions(const std::wstring_view typed, SuggestionRequest)
-    {
-        return { m_folderSuggestions.suggest(typed) };
-    }
-
-    std::optional<std::wstring> FolderBox::suggestionReplacementText(const std::size_t itemIndex)
-    {
-        return m_folderSuggestions.replacementText(itemIndex);
     }
 }

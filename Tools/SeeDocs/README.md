@@ -643,8 +643,8 @@ The menu's Settings page holds External editors under the framework's own option
 
 - **A command line each** for C++ and Delphi sources. `{file}` stands for a source file and `{line}`
   for a line in it. The command lines are kept with the application's settings as they are typed.
-- **Suggestions.** The chevron at a box's end, or Down in the box, drops the editors most used for
-  that language on the desktop SeeDocs runs on, each with its command as it is typed in a terminal.
+- **Suggestions.** Click the chevron or press Down, Alt+Down or F4 to list editors for the
+  language on the current platform. Each row shows the editor and its command line.
 - **Narrowing.** Typing at the box's end narrows the list to the editors with a word of their name,
   or their command, starting with what is typed. An editor picked puts its command in the box's
   place.
@@ -784,7 +784,7 @@ project window's box for where to store the project.
 
 Keys:
 
-- **Down** or **Alt+Down** drops the list for the box's text as it stands.
+- **Down**, **Alt+Down** or **F4** in the New project window lists matches for the current path.
 - **F4** or **Alt+Down** over the editor lists the folders under the project's folder, whatever is
   typed.
 - **Down, Up, Page Up and Page Down** walk the list. Nothing is current until Down, and Up from the

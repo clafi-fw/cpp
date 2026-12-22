@@ -1,5 +1,7 @@
 export module SeeDocs_App.Ui.NewProject;
 
+import SeeDocs_App.Ui.FolderBox;
+
 import ClaFi.Controls.Base.PanelBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.DialogTitle;
@@ -73,6 +75,7 @@ namespace SeeDocs_App::Ui
         StackPanel& m_locationGroup;
         Label& m_locationCaption;
         Panel& m_locationRow;     // the field, and Browse at its end
+        FolderSuggestionProvider m_folderSuggestions{};
         TextBox& m_parentFolderInput;
         StackPanel& m_folderGroup;   // the folder, and a reason it cannot be made there
         Label& m_folderCaption;

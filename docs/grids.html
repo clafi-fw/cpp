@@ -1170,7 +1170,9 @@ reading <code>PopupOpeningEvent::implicit</code> to distinguish them.
 <code>GetCellEditorTextEvent::suggestionProvider</code> to an
 <code>EditSuggestionProvider</code>. Keep the provider alive while the editor is open.
 Use the event's <code>text</code> field if the initial value differs from the displayed text.
-See <a href="textengine.html#edit-suggestions">Working with Text in Controls</a>.</p>
+The grid submits a pick by default. Set <code>event.submitOnPick = false</code> to
+let the user continue editing the replacement.
+See <a href="textengine.html#edit-suggestions">Suggestions in a text box</a>.</p>
 
 <h3 id="r-vary">Rows that differ from their neighbors</h3>
 

@@ -1102,8 +1102,8 @@ the containing form for submission, as in <code>PromptDialog</code>.</li>
 <p>Shift+Enter requests a line break with any <code>EnterBehavior</code>.
 With <code>AllowLineBreaks::No</code>, the box skips the insertion. The parent can still
 handle the key. For example, <code>SearchBox</code> uses Shift+Enter to select the previous
-match. An open suggestion list can handle keys through
-<code>onEditModeKeyDown</code> before the box moves its caret.</p>
+match. A suggestion list handles its keys first. <code>onEditModeKeyDown</code> receives the
+remaining keys before the box moves its caret.</p>
 
 <p>Use <code>TextBox::setErrorMessage(message)</code> to store a validation message
 for the tooltip. Call <code>showErrorMessage()</code> to display it immediately.
@@ -1154,23 +1154,45 @@ respond to the final result. An editor can open after the next layout pass. When
 <code>openEditor()</code> returns true, wait for <code>EditFinishedEvent</code> before
 discarding a provisional value. Refusing Enter keeps the editor open for correction.</p>
 
-<p>For a prompt with suggestions, derive from <code>SuggestionPrompt</code>.
-Its defaults are <code>AllowLineBreaks::No</code>, <code>WordWrap::No</code> and
-<code>EnterBehavior::Submit</code>. Return
-<code>PromptSuggestions</code> from <code>suggestions(text, request)</code>. Fill
-<code>items</code> and optionally set <code>highlightedIndex</code>.
-An edit with the caret at the end requests <code>SuggestionRequest::Typed</code>. Down with the
-list closed and a call to <code>showAllSuggestions()</code> request <code>All</code>. Return the
-chosen item's text from <code>suggestionReplacementText(itemIndex)</code>. The prompt uses
-<code>TextBox::replaceAllText</code> to replace the value in one undo step.
-Override <code>consumeDownWhenNoSuggestions()</code> to return <code>true</code> if the prompt
-should handle Down even when the list stays closed.</p>
+<h4 id="edit-suggestions">Suggestions in a text box</h4>
 
-<p id="edit-suggestions">For an in-place editor, assign an <code>EditSuggestionProvider</code> to
-<code>EditTarget::suggestionProvider</code>. Return the available items from
-<code>suggest(typed)</code> and the replacement from <code>replacementText(itemIndex)</code>.
-Return false from <code>submitOnPick()</code> to continue editing the replacement.
-For example, choosing a folder can insert its path and list its subfolders.</p>
+<p>Implement <code>EditSuggestionProvider</code> and attach it to the box.
+Keep the provider alive while attached. To put the popup under a panel that contains
+the field and a dropdown button, use the panel as the anchor.</p>
+
+<pre><code>box.<span class="fn">setSuggestionProvider</span>(&amp;provider, { .anchor = &amp;panel });</code></pre>
+
+<p><code>suggest(const Text&amp;, SuggestionRequest)</code> receives the current text.
+Return <code>EditSuggestions</code> with the rows in <code>items</code> and an optional
+<code>highlightedIndex</code>. An empty list closes the popup.</p>
+
+<ul>
+<li><code>Typed</code> requests matches after an edit. By default the caret must be at
+the end of the text with no selection.</li>
+<li><code>All</code> requests the full list. Press F4 or Alt+Down, or call
+<code>showAllSuggestions()</code> from a button. By default, Down also opens a closed
+list. The provider can highlight the current value when it shows all choices.</li>
+</ul>
+
+<p>Return the chosen text from <code>replacementText(itemIndex)</code> or
+<code>std::nullopt</code> to leave the field alone. A successful pick replaces the
+value in one undo step. <code>SuggestionOptions::onPick</code> runs only after the
+box accepts the replacement. The host can submit the edit there or leave it open.</p>
+
+<p><code>hideSuggestions()</code> cancels a pending refresh and closes the list.
+<code>setSuggestionProvider(nullptr)</code> also detaches the provider. Read-only boxes
+and boxes outside edit mode keep the list closed.</p>
+
+<p>For an in-place editor, set <code>EditTarget::suggestionProvider</code> or supply
+fixed <code>TextItems</code> in <code>EditTarget::suggestions</code>. The provider takes
+precedence. Use F4 or Alt+Down to open the list here. Down moves through an open list.
+The editor refreshes matches after layout so the popup follows the size of the box.</p>
+
+<p>An in-place editor submits a pick by default. Set <code>EditTarget::submitOnPick</code>
+to <code>false</code> to keep editing. For example, a folder provider can append a
+separator and suggest subfolders of the chosen folder.</p>
+
+<h4>Input fields in dialogs</h4>
 
 <p>Use <code>styleInputField(field)</code> on the prompt or on the panel around it. This applies
 the Section style with the theme's button border, radius and padding. In the dialog's key handler,

@@ -366,6 +366,7 @@ namespace ClaFi::Controls::Grids
             .maxTextSize = { visibleRectInForm().width(), 0.0f },
             .readOnly = readOnly ? ReadOnly::Yes : ReadOnly::No,
             .suggestionProvider = editorText.suggestionProvider,
+            .submitOnPick = editorText.submitOnPick,
             .textFormat = &row->cellTextFormat(*column),
         };
         InPlaceEdit::run(target, text, [this, row, column](AcceptEditEvent& event){

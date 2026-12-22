@@ -2,7 +2,6 @@ module;
 #include "../Y-Core/System/EventBindings.h"
 export module ClaFi.Controls.InPlaceEdit;
 
-import ClaFi.Controls.DropList;
 import ClaFi.Controls.TextItems;
 export import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Panel;
@@ -31,19 +30,6 @@ namespace ClaFi::Controls
     };
 
     export using AcceptEditFunc = std::function<void(AcceptEditEvent&)>;
-
-    // Supplies suggestions and the text inserted on selection. See Controls#suggestionlist
-    export class EditSuggestionProvider
-    {
-    public:
-        virtual ~EditSuggestionProvider() = default;
-        // Empty input requests all suggestions. Return an empty list to hide it.
-        [[nodiscard]] virtual DropListItems suggest(std::wstring_view typed) = 0;
-        // Replacement text for an item in the most recent suggestion list.
-        [[nodiscard]] virtual std::wstring replacementText(std::size_t itemIndex) = 0;
-        // Return false to keep editing after inserting the replacement.
-        [[nodiscard]] virtual bool submitOnPick() const { return true; }
-    };
 
     // What an in-place editor is placed over, and how far it may grow. See Controls
     export struct EditTarget
@@ -80,6 +66,7 @@ namespace ClaFi::Controls
         const TextItems* suggestions{ nullptr };
         // Provides suggestions as the text changes. Takes precedence over suggestions.
         EditSuggestionProvider* suggestionProvider{ nullptr };
+        bool submitOnPick{ true }; // false keeps the editor open for further input
         // What the covered text is laid out over, or none. The editor lays its own out the same.
         const TextFormat* textFormat{ nullptr };
         // Submit the initial value even without typing, for example when naming a new item.
@@ -90,45 +77,6 @@ namespace ClaFi::Controls
     // Claim Return without Shift in one of the specified fields.
     export [[nodiscard]] bool consumePromptReturn(KeyDownEvent&,
         std::initializer_list<const Control*> fields);
-
-    // Whether an edit or an explicit request opened the list.
-    export enum class SuggestionRequest { Typed, All };
-
-    export struct PromptSuggestions
-    {
-        DropListItems items;
-        std::optional<std::size_t> highlightedIndex{};
-    };
-
-    // A prompt that lists suggestions as the user types. See Controls#suggestionprompt
-    export class SuggestionPrompt : public TextBox
-    {
-    public:
-        template<typename... Args>
-        explicit SuggestionPrompt(const CreateParams& params, Args&&... args);
-    public:
-        // Request the full list of suggestions for an editable prompt.
-        void showAllSuggestions();
-    protected:
-        [[nodiscard]] virtual PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) = 0;
-        [[nodiscard]] virtual std::optional<std::wstring> suggestionReplacementText(
-            std::size_t itemIndex) = 0;
-        // Handle the Down key even when the suggestion list stays closed.
-        [[nodiscard]] virtual bool consumeDownWhenNoSuggestions() const { return false; }
-        [[nodiscard]] virtual const Control& suggestionAnchor() const;
-        void textEdited() override;
-        void focusChanged() override;
-        void nestedKeyDown(KeyDownEvent&) override;
-    private:
-        void showSuggestions(SuggestionRequest);
-        void applySuggestion(std::size_t itemIndex);
-    private:
-        DropList m_suggestionList{
-            *this,
-            [this](const DropListPick& picked) { applySuggestion(picked.itemIndex); },
-            DropListOptions{ .upFromFirst = UpFromFirst::ClearHighlight }
-        };
-    };
 
     // The root of an in-place edit form: a frame with one text box in it. The box holds a **copy**
     // of the text being edited - the control underneath keeps showing its own until the sink
@@ -155,28 +103,12 @@ namespace ClaFi::Controls
     private:
         // Ends the edit with the text taken, or keeps the window up with the reason over it.
         void acceptText();
-        // Lists the items the box's text names, or takes the list down. See Controls#suggestionlist
-        void updateSuggestions();
-        void handleSuggestionKey(KeyDownEvent&);
-        // Lists every item, whatever is typed - what F4 and Alt+Down ask for.
-        void showAllSuggestions();
-        // Lists the items the text names, or takes the list down while none is.
-        void showSuggestions(std::wstring_view typed);
-        void hideSuggestions();
-        // Inserts the replacement and submits it if the provider requests it.
-        void applySuggestion(std::size_t itemIndex);
     private:
         // No result until the first attempt. Only a refusal permits another attempt.
         std::optional<EditResult> m_result{};
         bool m_submitUnchanged{ false };
-        // What the list is filled from: the target's own, or one made over the items it named.
+        // The host owns the adapter for a fixed list of items.
         std::unique_ptr<EditSuggestionProvider> m_ownedSuggestionProvider{};
-        EditSuggestionProvider* m_suggestionProvider{ nullptr };
-        // The list on the box, shown and hidden as what is typed changes. See Controls#droplist
-        std::optional<DropList> m_suggestionList{};
-        // The list asked for on an edit, answered once the input that made it has been delivered.
-        LayoutRequest m_suggestionRefreshRequest{};
-        ScopedEventConnection m_textEditConnection{};
     };
 
     // A text box in a window of its own, placed over the text it edits. See Controls
@@ -325,14 +257,6 @@ namespace ClaFi::Controls
 
     //-------------------------------------------------------------------------
 
-
-    template<typename... Args>
-    SuggestionPrompt::SuggestionPrompt(const CreateParams& params, Args&&... args)
-        :
-        TextBox{ params, AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit,
-            std::forward<Args>(args)... }
-    {
-    }
 
     // WithInPlaceEdit
 

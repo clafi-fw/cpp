@@ -81,7 +81,9 @@ namespace SeeDocs_App::Ui
         m_locationGroup{ addGroup(m_column) },
         m_locationCaption{ m_locationGroup.add<Label>(Text{ L"Where to store the project?" }) },
         m_locationRow{ m_locationGroup.add<Panel>(Spacing{ k_cellSpacing }) },
-        m_parentFolderInput{ m_locationRow.createBody<FolderBox>(VerticalTextAnchor::Center) },
+        m_parentFolderInput{ m_locationRow.createBody<TextBox>(
+            AllowLineBreaks::No, WordWrap::No, EnterBehavior::Submit, VerticalTextAnchor::Center
+        ) },
         m_folderGroup{ addGroup(m_column) },
         m_folderCaption{ m_folderGroup.add<Label>(
             Text{ L"The project files will be created in" }
@@ -108,6 +110,7 @@ namespace SeeDocs_App::Ui
         setWindowTitle(windowTitle);
         styleInputField(m_projectNameInput);
         styleInputField(m_parentFolderInput);
+        m_parentFolderInput.setSuggestionProvider(&m_folderSuggestions);
         m_locationRow.createRightBar<Button>(
             L"Browse",
             EndIcon::OpensWindow,

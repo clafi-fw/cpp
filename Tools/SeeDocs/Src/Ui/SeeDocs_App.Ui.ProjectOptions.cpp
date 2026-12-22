@@ -519,6 +519,7 @@ namespace SeeDocs_App::Ui
             }
             event.text = Text{ m_writtenPath };
             event.suggestionProvider = &m_folderSuggestions;
+            event.submitOnPick = false;
             event.stopPropagation();
         }
 

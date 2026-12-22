@@ -166,17 +166,16 @@ namespace SeeDocs_App::Ui
         constexpr bool k_onWindows = std::filesystem::path::preferred_separator == L'\\';
 
         // A language's command line, written to the config as typed, with editors to suggest.
-        class EditorCommandBox : public SuggestionPrompt
+        class EditorCommandBox : public TextBox, private EditSuggestionProvider
         {
         public:
             EditorCommandBox(const CreateParams&, std::wstring_view key,
                 EditorCommandSuggestions, TooltipText);
         protected:
             void textEdited() override;
-            [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
-            [[nodiscard]] std::optional<std::wstring> suggestionReplacementText(
-                std::size_t itemIndex) override;
-            [[nodiscard]] bool consumeDownWhenNoSuggestions() const override { return true; }
+        private:
+            [[nodiscard]] EditSuggestions suggest(const Text&, SuggestionRequest) override;
+            [[nodiscard]] std::optional<std::wstring> replacementText(std::size_t itemIndex) override;
         private:
             std::wstring m_commandSettingKey;   // under the editors' section
             EditorCommandSuggestions m_suggestions;
@@ -449,8 +448,11 @@ namespace SeeDocs_App::Ui
         EditorCommandBox::EditorCommandBox(const CreateParams& params, const std::wstring_view key,
             const EditorCommandSuggestions suggestions, TooltipText tooltip)
             :
-            SuggestionPrompt{
+            TextBox{
                 params,
+                AllowLineBreaks::No,
+                WordWrap::No,
+                EnterBehavior::Submit,
                 Padding{ 0.0f },
                 VerticalTextAnchor::Center,
                 PlaceholderText{ k_commandHint },
@@ -460,18 +462,19 @@ namespace SeeDocs_App::Ui
             m_suggestions{ suggestions }
         {
             text() = Text{ commandNode(appContext(), m_commandSettingKey).get<std::wstring>() };
+            setSuggestionProvider(this, { .anchor = parent(), .consumeDownWhenEmpty = true });
         }
 
         void EditorCommandBox::textEdited()
         {
             commandNode(appContext(), m_commandSettingKey).set(text().plainText());
-            SuggestionPrompt::textEdited();
+            TextBox::textEdited();
         }
 
-        PromptSuggestions EditorCommandBox::suggestions(const std::wstring_view typed,
-            const SuggestionRequest request)
+        EditSuggestions EditorCommandBox::suggest(const Text& text, const SuggestionRequest request)
         {
-            PromptSuggestions matches;
+            const std::wstring_view typed = text.plainText();
+            EditSuggestions matches;
             m_visibleSuggestionIndices.clear();
             for (std::size_t i = 0; i < m_suggestions.size(); ++i)
             {
@@ -489,7 +492,7 @@ namespace SeeDocs_App::Ui
             return matches;
         }
 
-        std::optional<std::wstring> EditorCommandBox::suggestionReplacementText(
+        std::optional<std::wstring> EditorCommandBox::replacementText(
             const std::size_t itemIndex)
         {
             if (itemIndex >= m_visibleSuggestionIndices.size())

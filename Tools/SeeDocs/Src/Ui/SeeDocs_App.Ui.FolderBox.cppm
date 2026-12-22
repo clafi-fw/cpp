@@ -1,7 +1,7 @@
 export module SeeDocs_App.Ui.FolderBox;
 
-import ClaFi.Controls.DropList;
-import ClaFi.Controls.InPlaceEdit;
+import ClaFi.Controls.TextBox;
+import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.Foundation;
 import ClaFi.StdLib;
 
@@ -23,31 +23,11 @@ namespace SeeDocs_App::Ui
     public:
         // Where a path typed relative starts from; with none, only a path from a root lists.
         void setBaseFolder(std::filesystem::path);
-        [[nodiscard]] DropListItems suggest(std::wstring_view typed) override;
-        [[nodiscard]] std::wstring replacementText(std::size_t itemIndex) override;
-        [[nodiscard]] bool submitOnPick() const override { return false; }
+        [[nodiscard]] EditSuggestions suggest(const Text&, SuggestionRequest) override;
+        [[nodiscard]] std::optional<std::wstring> replacementText(std::size_t itemIndex) override;
     private:
         std::filesystem::path m_baseFolder{};
         std::wstring m_typedPath{};
         FolderNames m_matchingFolderNames{};
-    };
-
-    export class FolderBox : public SuggestionPrompt
-    {
-    public:
-        using SuggestionPrompt::SuggestionPrompt;
-    public:
-        void setBaseFolder(std::filesystem::path base)
-        {
-            m_folderSuggestions.setBaseFolder(std::move(base));
-        }
-    protected:
-        [[nodiscard]] PromptSuggestions suggestions(std::wstring_view, SuggestionRequest) override;
-        [[nodiscard]] std::optional<std::wstring> suggestionReplacementText(
-            std::size_t itemIndex) override;
-        // Use the field's bounds even when the row also contains a Browse button.
-        [[nodiscard]] const Control& suggestionAnchor() const override { return *this; }
-    private:
-        FolderSuggestionProvider m_folderSuggestions{};
     };
 }

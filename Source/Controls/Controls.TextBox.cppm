@@ -4,6 +4,7 @@ module;
 export module ClaFi.Controls.TextBox;
 
 import ClaFi.Controls.Base.WithEditMode;
+import ClaFi.Controls.DropList;
 import ClaFi.Controls.Label;
 
 import ClaFi.StdActions.Transfer;
@@ -57,6 +58,43 @@ namespace ClaFi::Controls
         Automatic, // submit in a switchable box, insert a line break in an always-editable box
         LineBreak,
         Submit
+    };
+
+    // Whether the user edited the text or explicitly opened the list.
+    export enum class SuggestionRequest
+    {
+        Typed,
+        All
+    };
+
+    export struct EditSuggestions
+    {
+        DropListItems items;
+        std::optional<std::size_t> highlightedIndex{};
+    };
+
+    // Supplies choices and the text to insert for a choice. See Controls#editsuggestionprovider
+    export class EditSuggestionProvider
+    {
+    public:
+        virtual ~EditSuggestionProvider() = default;
+    public:
+        [[nodiscard]] virtual EditSuggestions suggest(const Text&, SuggestionRequest) = 0;
+        // An empty optional leaves the text unchanged.
+        [[nodiscard]] virtual std::optional<std::wstring> replacementText(std::size_t itemIndex) = 0;
+    };
+
+    // How the host presents suggestions and responds to a pick. See Controls#suggestionoptions
+    export struct SuggestionOptions
+    {
+        const Control* anchor{ nullptr }; // the box itself by default
+        FormPlacement placement{ FormPlacement::BottomLeft };
+        DropListOptions list{ .upFromFirst = UpFromFirst::ClearHighlight };
+        bool openOnDown{ true };
+        bool consumeDownWhenEmpty{ false };
+        bool onlyAtEnd{ true };
+        bool afterLayout{ false };
+        std::function<void()> onPick{}; // after a successful replacement
     };
 
     // The outcome of submitting or canceling an edit. See Controls
@@ -151,13 +189,18 @@ namespace ClaFi::Controls
         DECLARE_EVENT(CaretMoveEvent, OnCaretMove, onCaretMove)
         // Moving a bare caret leaves the range empty. See Controls#textbox-selectionchangeevent
         DECLARE_EVENT(TextBox::SelectionChangeEvent, OnSelectionChange, onSelectionChange)
-        // A suggestion list can handle a key before it moves the caret.
+        // A handler can claim a key before the box moves its caret.
         DECLARE_EVENT(KeyDownEvent, OnEditModeKeyDown, onEditModeKeyDown)
         // The text has been changed through the box. See Controls
         DECLARE_EVENT(TextEditEvent, OnTextEdit, onTextEdit)
         // Offered on submission. A handler can refuse the value and give a reason. See Controls
         DECLARE_EVENT(AcceptEditEvent, OnAcceptEdit, onAcceptEdit)
     public:
+        // The host keeps the provider alive until detached. See Controls#editsuggestionprovider
+        void setSuggestionProvider(EditSuggestionProvider* provider, SuggestionOptions options = {});
+        void showAllSuggestions();
+        void hideSuggestions();
+
         // Refresh the saved value without overwriting a draft of that same value.
         void setSavedText(const Text&);
         // Remember the value for submission and Escape. Switchable boxes do this on entry.
@@ -319,6 +362,15 @@ namespace ClaFi::Controls
         // A paste has gone in over that range of the text, as one edit of its own.
         virtual void textPasted(const TextRange&) {}
     private:
+        struct Suggestions
+        {
+            Suggestions(TextBox&, EditSuggestionProvider&, SuggestionOptions);
+            EditSuggestionProvider& provider;
+            SuggestionOptions options;
+            DropList list;
+            LayoutRequest refresh;
+        };
+
         // What one page press crosses, and the rect the view is moved by to show it.
         struct PageMove
         {
@@ -333,9 +385,10 @@ namespace ClaFi::Controls
         };
         using JumpHistory = std::vector<JumpHistoryEntry>;
     private:
-        // Answers the framework's edit actions - see the definition for why they are not
-        // answered in nestedKeyDown. Defined in TextBox.cpp, which is what keeps the standard
-        // actions out of the interface every user of a text box imports.
+        void handleSuggestionKey(KeyDownEvent&);
+        void updateSuggestions();
+        void showSuggestions(SuggestionRequest);
+        void applySuggestion(std::size_t itemIndex);
         void connectEditActions();
         void clearErrorMessage();
         // The rect the text is laid out in, in this control's own coordinates. Everything the
@@ -393,6 +446,7 @@ namespace ClaFi::Controls
         std::optional<Text> m_textAtEntry{};
         bool m_submitting{ false };
         std::wstring m_errorMessage{};
+        std::shared_ptr<Suggestions> m_suggestions{};
         // Deltas, not snapshots - see TextHistory. It holds no reference to the box's text, so
         // it may stand anywhere among these members.
         TextHistory m_history;
@@ -620,18 +674,6 @@ namespace ClaFi::Controls
         m_pendingEdit.reset();
     }
 
-
-    void TextBox::focusChanged()
-    {
-        TextBoxBase::focusChanged();
-        // A box holding the focus is where typing goes, so it shows a caret whether or not one was
-        // ever placed in it - otherwise a box reached by Tab has nothing to blink. Leaving the box
-        // takes the same route: restartCaretBlink schedules nothing while the focus is elsewhere,
-        // so the timer stops on the spot rather than on its next tick.
-        if (isFocused())
-            ensureCaret();
-        caretMoved();
-    }
 
     void TextBox::nestedPressDown(PressDownEvent& event)
     {

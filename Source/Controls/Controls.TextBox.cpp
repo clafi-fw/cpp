@@ -1,5 +1,7 @@
 module ClaFi.Controls.TextBox;
 
+import ClaFi.Controls.Base.DropdownControlBase;
+import ClaFi.Controls.DropList;
 import ClaFi.Controls.Menu;
 import ClaFi.Icons.MessageIcons;
 import ClaFi.StdActions;
@@ -43,6 +45,31 @@ namespace ClaFi::Controls
         m_refused = true;
     }
 
+    void TextBox::setSuggestionProvider(EditSuggestionProvider* provider, SuggestionOptions options)
+    {
+        hideSuggestions();
+        m_suggestions = provider
+            ? std::make_shared<Suggestions>(*this, *provider, std::move(options))
+            : nullptr;
+    }
+
+    void TextBox::showAllSuggestions()
+    {
+        if (!m_suggestions || !isInEditMode() || m_readOnly == ReadOnly::Yes)
+            return;
+        // A pending refresh would immediately narrow the list.
+        m_suggestions->refresh.cancel();
+        showSuggestions(SuggestionRequest::All);
+    }
+
+    void TextBox::hideSuggestions()
+    {
+        if (!m_suggestions)
+            return;
+        m_suggestions->refresh.cancel();
+        m_suggestions->list.hide();
+    }
+
     void TextBox::setErrorMessage(std::wstring_view value)
     {
         m_errorMessage = value;
@@ -53,6 +80,16 @@ namespace ClaFi::Controls
         if (m_errorMessage.empty())
             return;
         ContextMessage::show(*this, Icons::messageText(MessageIcon::Error, m_errorMessage));
+    }
+
+    void TextBox::focusChanged()
+    {
+        TextBoxBase::focusChanged();
+        if (isFocused())
+            ensureCaret();
+        else
+            hideSuggestions();
+        caretMoved();
     }
 
     void TextBox::nestedAdjustTooltip(AdjustTooltipEvent& event)
@@ -141,7 +178,10 @@ namespace ClaFi::Controls
             return;
         m_readOnly = value;
         if (value == ReadOnly::Yes)
+        {
+            hideSuggestions();
             m_textAtEntry.reset();
+        }
         else if (isInEditMode() && editModeSwitching() == EditModeSwitching::Yes)
             beginEdit();
         invalidateEditActions();
@@ -390,6 +430,12 @@ namespace ClaFi::Controls
     void TextBox::editModeKeyDown(KeyDownEvent& event)
     {
         TextBoxBase::editModeKeyDown(event);
+        if (m_suggestions && m_readOnly == ReadOnly::No)
+        {
+            handleSuggestionKey(event);
+            if (event.handled)
+                return;
+        }
         emitEvent(event);
         if (event.handled || event.propagationStopped())
             return;
@@ -638,6 +684,7 @@ namespace ClaFi::Controls
         clearErrorMessage();
         if (value != text())
         {
+            hideSuggestions();
             text() = value;
             m_history.clear();
             invalidateEditActions();
@@ -731,6 +778,7 @@ namespace ClaFi::Controls
 
     void TextBox::editModeLeft(const bool accepted)
     {
+        hideSuggestions();
         invalidateEditActions();
         if (accepted)
             return;
@@ -821,6 +869,79 @@ namespace ClaFi::Controls
     bool TextBox::linksRequireCtrl() const
     {
         return readOnly() == ReadOnly::No;
+    }
+
+    TextBox::Suggestions::Suggestions(TextBox& box, EditSuggestionProvider& provider,
+        SuggestionOptions options)
+        :
+        provider{ provider },
+        options{ std::move(options) },
+        list{ box, [&box](const DropListPick& picked) {
+            box.applySuggestion(picked.itemIndex);
+        }, this->options.list }
+    {
+    }
+
+    void TextBox::handleSuggestionKey(KeyDownEvent& event)
+    {
+        if (event.key == Keys::Return && event.modifiers.shift)
+            return;
+        if (isDropdownKey(event))
+        {
+            event.handled = true;
+            showAllSuggestions();
+            return;
+        }
+        if (event.key == Keys::Escape || event.key == Keys::Tab)
+            m_suggestions->refresh.cancel();
+        m_suggestions->list.handleKeyDown(event);
+        if (event.handled)
+            return;
+        if (event.key == Keys::Down && m_suggestions->options.openOnDown)
+        {
+            showAllSuggestions();
+            event.handled = m_suggestions->list.isOpen() || m_suggestions->options.consumeDownWhenEmpty;
+        }
+        else if (event.key == Keys::Return)
+            hideSuggestions();
+    }
+
+    void TextBox::updateSuggestions()
+    {
+        if (!isFocused() || !isInEditMode() || m_readOnly == ReadOnly::Yes)
+            return;
+        const TextRange selected = selection();
+        if (m_suggestions->options.onlyAtEnd
+            && (selected.length || selected.start != text().plainText().size()))
+        {
+            hideSuggestions();
+            return;
+        }
+        showSuggestions(SuggestionRequest::Typed);
+    }
+
+    void TextBox::showSuggestions(const SuggestionRequest request)
+    {
+        Suggestions& suggestions = *m_suggestions;
+        EditSuggestions matches = suggestions.provider.suggest(text(), request);
+        const SuggestionOptions& options = suggestions.options;
+        suggestions.list.show(std::move(matches.items), matches.highlightedIndex,
+            options.placement, options.anchor ? *options.anchor : *this);
+    }
+
+    void TextBox::applySuggestion(const std::size_t itemIndex)
+    {
+        if (!isInEditMode() || m_readOnly == ReadOnly::Yes)
+            return;
+        const std::optional<std::wstring> value = m_suggestions->provider.replacementText(itemIndex);
+        if (!value)
+            return;
+        // A text edit handler can detach the provider or destroy the box.
+        const std::weak_ptr<Suggestions> current = m_suggestions;
+        if (!replaceAllText(*value))
+            return;
+        if (const auto suggestions = current.lock(); suggestions && suggestions->options.onPick)
+            suggestions->options.onPick();
     }
 
     void TextBox::connectEditActions()
@@ -1062,6 +1183,17 @@ namespace ClaFi::Controls
         restartCaretBlink();
         notifyCaretAndSelection();
         invalidateEditActions();
+        if (m_suggestions && isInEditMode() && m_readOnly == ReadOnly::No)
+        {
+            if (m_suggestions->options.afterLayout)
+            {
+                m_suggestions->refresh.post(form(), [this] {
+                    updateSuggestions();
+                });
+            }
+            else
+                updateSuggestions();
+        }
         // A text edit handler may destroy the box. Send this event last.
         emitEvent<TextEditEvent>(*this);
     }
