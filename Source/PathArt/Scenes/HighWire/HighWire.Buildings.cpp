@@ -528,7 +528,8 @@ namespace ClaFi::PathArt::HighWire
         fillShape(frame, frontWall, SolidColor{ haze(endColor) });
         PixelPath streetLedges;
         PixelPath endLedges;
-        PixelPath floorBands;
+        PixelPath streetBands;
+        PixelPath endBands;
         PixelPath streetWindows;
         PixelPath unlitStreetWindows;
         std::array<PixelPath, k_roomLights.size()> windowsByLight;
@@ -697,9 +698,9 @@ namespace ClaFi::PathArt::HighWire
                 const float bandCenter = std::midpoint(sill, nextLintel);
                 const float bandTop = bandCenter - .05f * story;
                 const float bandBottom = bandCenter + .05f * story;
-                addQuad(floorBands, wall(back, bandTop), wall(front, bandTop),
+                addQuad(streetBands, wall(back, bandTop), wall(front, bandTop),
                     wall(front, bandBottom), wall(back, bandBottom));
-                addQuad(floorBands, wall(front, bandTop), wall(front, bandTop, faceWidth),
+                addQuad(endBands, wall(front, bandTop), wall(front, bandTop, faceWidth),
                     wall(front, bandBottom, faceWidth), wall(front, bandBottom));
             }
         }
@@ -760,7 +761,12 @@ namespace ClaFi::PathArt::HighWire
             wall(front, eaves, faceWidth), wall(front, eaves, -2));
         fillShape(frame, streetLedges, SolidColor{ haze(streetLedgeColor) });
         fillShape(frame, endLedges, SolidColor{ haze(endLedgeColor) });
-        fillShape(frame, floorBands, SolidColor{ haze(endGlass).withOpacity(.59f) });
+        const auto bandPaint = [&](const Color wallColor) {
+            const Color white = ambientColor(avenue.theme, 0xFFFFFFFF);
+            return SolidColor{ haze(Color::between(wallColor, white, .05f)) };
+        };
+        fillShape(frame, streetBands, bandPaint(sideColor));
+        fillShape(frame, endBands, bandPaint(endColor));
         fillShape(frame, windowSills, SolidColor{ haze(sillStone) });
         fillShape(frame, rails, SolidColor{ haze(charcoal) });
         fillShape(frame, railHighlights, SolidColor{ haze(Color::between(streetLedgeColor, trimHighlight, .6f)) });
