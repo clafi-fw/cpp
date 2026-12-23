@@ -106,6 +106,22 @@ namespace ClaFi::PathArt::HighWire
         return std::lerp(distantShade, .57f, smoothStep(.16f, .50f, depth));
     }
 
+    export struct AvenueHaze
+    {
+        float depth;
+        float contrast{ std::min(depth * .92f, 1.0f) };
+        float nearTint{ .23f * smoothStep(.62f, 1.08f, depth) };
+        float ambientShade{ std::lerp(.16f, .38f, contrast) };
+        float facadeShade{ avenueShadeAtDepth(depth, .30f) };
+        float materialShade{ std::lerp(ambientShade, 1.0f, facadeShade) };
+        Color farColor{ 0xFFDB9C7C };
+        Color nearColor{ 0xFFB89180 };
+
+        [[nodiscard]] constexpr Color softenNear(Color color) const;
+        [[nodiscard]] constexpr Color operator()(Color color) const;
+        [[nodiscard]] constexpr Color inShade(HighWireTheme theme, Color color) const;
+    };
+
     export float maxCameraTravel(FloatPoint size);
 
     export inline constexpr float k_cameraSideMargin{ .15f };
@@ -203,6 +219,21 @@ namespace ClaFi::PathArt::HighWire
     export constexpr float tvAntennaHeight(const int buildingIndex)
     {
         return buildingIndex == k_antennaBirdBuilding ? 48.0f : 28.0f;
+    }
+
+    constexpr Color AvenueHaze::softenNear(const Color color) const
+    {
+        return Color::between(color, nearColor, nearTint);
+    }
+
+    constexpr Color AvenueHaze::operator()(const Color color) const
+    {
+        return softenNear(Color::between(farColor, color, contrast));
+    }
+
+    constexpr Color AvenueHaze::inShade(const HighWireTheme theme, const Color color) const
+    {
+        return ambientColor(theme, Color::between(color, k_cityShadow, materialShade));
     }
 
     constexpr float AvenueCamera::projectDepth(const float depth) const

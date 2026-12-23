@@ -414,11 +414,6 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    Color softenNearBuildingColor(const Color color, const float frontDepth)
-    {
-        return Color::between(color, 0xFFB89180, .23f * smoothStep(.62f, 1.08f, frontDepth));
-    }
-
     struct Room
     {
         bool isLit;
@@ -493,16 +488,12 @@ namespace ClaFi::PathArt::HighWire
         const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
             return building.wallPoint(avenue, depth, elevation, setback);
         };
-        const float shade = std::min(front * 0.92f, 1.0f);
+        const AvenueHaze haze{ front };
+        const float shade = haze.contrast;
         const Color stone = Color::between(0xFF8E6568, 0xFFD8A17D, pseudoRandom(index, 2.5f));
-        const auto inAir = [shade, front](const Color color) {
-            return softenNearBuildingColor(Color::between(0xFFDB9C7C, color, shade), front);
-        };
-        const float ambientShade = std::lerp(.16f, .38f, shade);
-        const float facadeShade = avenueShadeAtDepth(front, .30f);
-        const float buildingShade = std::lerp(ambientShade, 1.0f, facadeShade);
+        const float facadeShade = haze.facadeShade;
         const auto shadedMaterial = [&](const Color color) {
-            return ambientColor(avenue.theme, Color::between(inAir(color), k_cityShadow, buildingShade));
+            return haze.inShade(avenue.theme, haze(color));
         };
         // The sun straddles the vanishing point. Each street wall catches the part of the disc across from it.
         const float sunAcrossStreet = std::clamp(sunPosition(avenue).x / k_sunRadius, -1.0f, 1.0f);
@@ -514,17 +505,17 @@ namespace ClaFi::PathArt::HighWire
         const Color streetLedgeColor = Color::between(ledgeColor, shadow, streetShade);
         const Color endLedgeColor = Color::between(ledgeColor, shadow, k_endShade);
         const Color charcoal = shadedMaterial(0xFF443B4C);
-        const Color windowTint = ambientColor(avenue.theme, Color::between(inAir(0xFF2F2735), k_cityShadow, ambientShade));
+        const Color windowTint = ambientColor(avenue.theme, Color::between(haze(0xFF2F2735), k_cityShadow, haze.ambientShade));
         const Color endGlass = Color::between(windowTint, k_cityShadow, facadeShade);
-        Color light = inAir(0xFFE6B07F);
-        Color lampGlow = inAir(0xFFFFE5A9);
+        Color light = haze(0xFFE6B07F);
+        Color lampGlow = haze(0xFFFFE5A9);
         if (avenue.theme == HighWireTheme::Night)
         {
             const Color roomLight = Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81));
             light = Color::between(0xFF8388A4, roomLight, .45f + .55f * shade);
             lampGlow = Color::between(light, 0xFFFFE6B9, .20f + .25f * shade);
         }
-        const Color trimHighlight = ambientColor(avenue.theme, Color::between(light, k_cityShadow, buildingShade));
+        const Color trimHighlight = haze.inShade(avenue.theme, light);
         const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
         const float eaves = roof + 3.5f;
         PixelPath sideWall;
@@ -563,8 +554,8 @@ namespace ClaFi::PathArt::HighWire
         const bool hasIronBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop& shop = k_shops[index % k_shops.size()];
-        const Color shopPaint = Color::between(ambientColor(avenue.theme, inAir(shop.lacquer)), shadow, .52f * buildingShade);
-        const Color displayLight = Color::between(shop.windowLight, inAir(shop.windowLight), .50f);
+        const Color shopPaint = Color::between(ambientColor(avenue.theme, haze(shop.lacquer)), shadow, .52f * haze.materialShade);
+        const Color displayLight = Color::between(shop.windowLight, haze(shop.windowLight), .50f);
         std::optional<RooftopNeonFace> neonInFront;
         if (hasRooftopNeon(index + 1))
         {
@@ -853,7 +844,7 @@ namespace ClaFi::PathArt::HighWire
         };
         addWire({ -3.2f, -53.5f }, chimney, .67f, .74f);
         addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
-        const Color wire = softenNearBuildingColor(0xFF362F3B, mast.front);
+        const Color wire = AvenueHaze{ mast.front }.softenNear(0xFF362F3B);
         const Color shadedWire = ambientColor(avenue.theme, Color::between(wire, k_cityShadow, avenueShadeAtDepth(mast.front)));
         strokeShape(frame, wires, SolidColor{ shadedWire.withOpacity(.85f) }, .32f * avenue.camera.projectDepth(mast.front));
     }

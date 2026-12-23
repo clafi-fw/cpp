@@ -141,13 +141,18 @@ namespace ClaFi::PathArt::HighWire
         const float pixelWidth = 2 * halfWidth * view.pixelsPerUnit;
         const float detail = smoothStep(10, 46, pixelWidth);
         const float shade = avenueShadeAtDepth(depth);
-        const auto inShade = [shade, theme](const Color color) {
+        const auto inStreetShade = [shade, theme](const Color color) {
             return ambientColor(theme, Color::between(color, k_cityShadow, shade));
         };
-        const Color body = inShade(Color::between(0xFF9E7C6B, paint, std::min(.55f + depth, 1.0f)));
-        const Color glass = Color::between(body, inShade(0xFF23263A), .88f);
+        // The haze takes the buildings' shade, while the vehicles keep the street's lighting.
+        AvenueHaze haze{ depth };
+        haze.farColor = haze.inShade(theme, haze.farColor);
+        haze.nearColor = haze.inShade(theme, haze.nearColor);
+        const Color body = haze(inStreetShade(paint));
+        const Color glass = Color::between(body, haze(inStreetShade(0xFF23263A)), .88f);
         const Color sky = theme == HighWireTheme::Night ? Color{ 0xFF728CC0 } : Color{ 0xFFFFDBA8 };
-        const Color roof = Color::between(body, sky, isBus ? .36f : .26f);
+        const Color reflection = haze(sky);
+        const Color roof = Color::between(body, reflection, isBus ? .36f : .26f);
         const auto fill = [&](const Color color) {
             fillShape(car, path, SolidColor{ color });
             path.clear();
@@ -265,13 +270,14 @@ namespace ClaFi::PathArt::HighWire
             deck(3.2f, .37f, .58f, shoulder);
             fill(Color::between(roof, glass, detail));
             deck(2.9f, .39f, .57f, shoulder);
-            fill(Color::between(roof, cabinLight, detail));
+            const Color hatch = Color::between(glass, haze(cabin), .34f);
+            fill(Color::between(roof, hatch, detail));
         }
         else
         {
             addQuad(path, point(-4.2f, roofStart, 6.9f), point(4.2f, roofStart, 6.9f),
                 point(4.36f, std::lerp(roofStart, sill, .22f), 6.2f), point(-4.64f, std::lerp(roofStart, sill, .6f), 5));
-            fill(Color::between(glass, sky, .23f).withOpacity(detail));
+            fill(Color::between(glass, reflection, .23f).withOpacity(detail));
         }
     }
 
