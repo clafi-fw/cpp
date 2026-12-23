@@ -118,11 +118,13 @@ namespace ClaFi::PathArt::HighWire
         }
 
         PixelPath stripes;
+        constexpr float k_stripeExtension = 1.8419741f * (k_nearEdge - k_farEdge);
         const float stripeWidth = road / 17;
         for (int stripe = -8; stripe < 8; ++stripe)
         {
             const float center = road * (stripe + .5f) / 8;
-            addMark(stripes, center - .5f * stripeWidth, center + .5f * stripeWidth, k_farEdge, k_nearEdge);
+            addMark(stripes, center - .5f * stripeWidth, center + .5f * stripeWidth,
+                k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension);
         }
         const AvenueHaze haze = avenue.streetHaze(k_crosswalkMiddle);
         ground.fillPath(stripes, SolidColor{ haze.glowing(crossingPaint) });
