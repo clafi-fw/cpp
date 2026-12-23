@@ -17,15 +17,6 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    // The width a mast keeps on the canvas, in pixels, so a far post does not flicker with
-    // the sway.
-    constexpr float k_minMastPixels{ 1.5f };
-
-    // The mast's widths, in pixels, over which its round shading gives way to one flat color.
-    constexpr float k_flatMastPixels{ 1.5f };
-    constexpr float k_shadedMastPixels{ 4.0f };
-    constexpr Color k_flatMast{ 0xFF6E5F66 };
-
     constexpr float sidewalkCadence(const int index)
     {
         return (43.0f + index % 9) / k_sidewalkCycleSeconds;
@@ -532,29 +523,15 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float x = side * 1.035f * avenue.roadHalfWidth * depth;
                 const SceneFrame post = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
-                constexpr float k_mastWidth{ 1.15f };
-                constexpr float k_baseHalfWidth{ 1.12f };
-                // A mast narrower than a pixel takes its darkness from where it lands on the
-                // canvas, and the sway makes a far post flicker between dark and light.
-                const float screenScale = FloatPoint{ post.toCanvas.a, post.toCanvas.b }.length();
-                const float mastWidth = std::max(k_mastWidth, k_minMastPixels / screenScale);
+                const StreetPole pole = streetPole(post, .575f, side);
+                const StreetPole base = streetPole(post, 1.12f, side);
                 PixelPath mast;
                 mast.moveTo(0, -1.5f);
                 mast.lineTo(0, -28);
                 mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
                 mast.lineTo(-13.0f * side, -35.5f);
-                // Too thin for a round pole, the gradient's dark edge and light band swap
-                // under the sway, so the shading flattens to one tone as the mast narrows.
-                LinearGradient pole = streetPoleGradient(.5f * mastWidth, side);
-                const float shading = smoothStep(k_flatMastPixels, k_shadedMastPixels,
-                    mastWidth * screenScale);
-                for (GradientStop& stop : pole.stops)
-                {
-                    stop.color = Color::between(k_flatMast, stop.color, shading);
-                }
-                strokeShape(post, mast, pole, mastWidth);
-                fillRoundedBox(post, { -k_baseHalfWidth, -3.4f, k_baseHalfWidth, 0 }, .4f,
-                    streetPoleGradient(k_baseHalfWidth, side));
+                strokeShape(post, mast, pole.brush, 2 * pole.halfWidth);
+                fillRoundedBox(post, { -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
                 drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight);
             }
         }

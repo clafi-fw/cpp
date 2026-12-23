@@ -9,9 +9,15 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
+    export struct StreetPole
+    {
+        float halfWidth;
+        Brush brush;
+    };
+
     export void drawLuminaire(const SceneFrame& fixture, float halfWidth, Color light);
 
-    export LinearGradient streetPoleGradient(float halfWidth, int side);
+    export [[nodiscard]] StreetPole streetPole(const SceneFrame& post, float halfWidth, int side);
 
     export void drawCrosswalkGantry(const Avenue&, const SceneFrame& ground, float phase, float greenStart);
 }

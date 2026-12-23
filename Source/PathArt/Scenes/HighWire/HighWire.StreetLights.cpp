@@ -3,6 +3,7 @@ module ClaFi.PathArt.HighWire.StreetLights;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -111,12 +112,30 @@ namespace ClaFi::PathArt::HighWire
         fillOval(fixture, { 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
     }
 
-    LinearGradient streetPoleGradient(const float halfWidth, const int side)
+    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side)
     {
+        constexpr float k_minWidthPixels = 1.5f;
+        constexpr float k_shadedWidthPixels = 4.0f;
+        constexpr Color k_flatColor = 0xFF6E5F66;
+        const Matrix3x2 toPixels = post.canvas.transform() * post.toCanvas;
+        const float pixelsPerUnit = toPixels.transformVector({ 1, 0 }).length();
+        const float widthPixels = 2 * halfWidth * pixelsPerUnit;
+        // On a narrow pole, a pan moves the same pixel between the dark edge and the highlight.
+        if (widthPixels <= k_minWidthPixels)
+        {
+            const float visibleHalfWidth = pixelsPerUnit > 0 ? .5f * k_minWidthPixels / pixelsPerUnit : halfWidth;
+            return { visibleHalfWidth, SolidColor{ k_flatColor } };
+        }
         const float curbEdge = side * halfWidth;
-        return { { -curbEdge, 0 }, { curbEdge, 0 }, {
+        LinearGradient gradient = { { -curbEdge, 0 }, { curbEdge, 0 }, {
             { 0, 0xFF38323D }, { .34f, 0xFF5C5359 }, { .70f, 0xFFA89283 }, { 1, 0xFF564A4E }
         } };
+        const float shading = smoothStep(k_minWidthPixels, k_shadedWidthPixels, widthPixels);
+        for (GradientStop& stop : gradient.stops)
+        {
+            stop.color = Color::between(k_flatColor, stop.color, shading);
+        }
+        return { halfWidth, std::move(gradient) };
     }
 
     void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart)
@@ -207,8 +226,6 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_halfSpan = 1.08f * k_roadHalfWidth;
         constexpr float k_top{ -46 };
         constexpr float k_bottom{ -40.5f };
-        constexpr float k_postHalfWidth{ 1.1f };
-        constexpr float k_baseHalfWidth{ 1.7f };
         constexpr int k_braceCount{ 24 };
         const float depth = avenue.camera.projectDepth(k_signalDepth);
         const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
@@ -239,9 +256,10 @@ namespace ClaFi::PathArt::HighWire
             const float postX = side * k_halfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
             fillOval(post, { .6f, 0 }, 2.45f, .85f, SolidColor{ 0x423E3339 });
-            fillBox(post, { -k_postHalfWidth, k_top, k_postHalfWidth, 0 }, streetPoleGradient(k_postHalfWidth, side));
-            fillRoundedBox(post, { -k_baseHalfWidth, -2.8f, k_baseHalfWidth, 0 }, .45f,
-                streetPoleGradient(k_baseHalfWidth, side));
+            const StreetPole pole = streetPole(post, 1.1f, side);
+            const StreetPole base = streetPole(post, 1.7f, side);
+            fillBox(post, { -pole.halfWidth, k_top, pole.halfWidth, 0 }, pole.brush);
+            fillRoundedBox(post, { -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
             drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight, phase);
         }
         // The top rail draws over the posts; the rest of the frame sits behind them.

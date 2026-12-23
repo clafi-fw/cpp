@@ -133,17 +133,19 @@ namespace ClaFi::Graphics::Cpu
 
     void CpuBackend::pushClip(const PixelPath& path, const Matrix3x2* transform)
     {
-        bool wasActive = g_rasterBuffers.hasActiveClip;
-        g_rasterBuffers.hasActiveClip = false;
-
         // Same reasoning as the rect overload, except the path rasterizer can take the matrix
         // directly, so it is composed rather than baked in beforehand.
-        Matrix3x2 finalTransform = transform ? (m_transform * (*transform)) : m_transform;
+        const Matrix3x2 finalTransform = transform ? m_transform * (*transform) : m_transform;
 
         PixelPathPainter painter{ m_target->pixelView() };
+        painter.clearClip();
         painter.setClipPath(path, &finalTransform);
-
-        g_rasterBuffers.hasActiveClip = wasActive;
+        if (!g_rasterBuffers.hasActiveClip)
+        {
+            // A path outside the target produces no mask. The scratch bounds belong to an earlier clip.
+            pushClip(FloatRect{});
+            return;
+        }
 
         SavedClip newClip;
         const FloatRect currentBounds = m_clipStack.empty() ? bounds() : m_clipStack.back().bounds;

@@ -139,8 +139,7 @@ namespace ClaFi::PathArt::HighWire
         const float depth = vehicle.depth;
         const float halfWidth = vehicle.halfWidth();
         const float pixelWidth = 2 * halfWidth * view.pixelsPerUnit;
-        const float detail = smoothStep(34, 48, pixelWidth);
-        const bool hasDetail = detail > 0;
+        const float detail = smoothStep(10, 46, pixelWidth);
         const float shade = avenueShadeAtDepth(depth);
         const auto inShade = [shade, theme](const Color color) {
             return ambientColor(theme, Color::between(color, k_cityShadow, shade));
@@ -175,30 +174,18 @@ namespace ClaFi::PathArt::HighWire
         const float roofEnd = view.isApproaching ? .73f : .58f;
         constexpr float k_roofHeight{ 7.2f };
         // Join the cabin and the lower body in one silhouette.
-        if (hasDetail)
-        {
-            path.moveTo(point(-halfWidth + .8f, 0, bottom));
-            path.lineTo(point(halfWidth - .8f, 0, bottom));
-            path.quadTo(point(halfWidth, 0, bottom), point(halfWidth, .03f, bottom));
-            path.lineTo(point(halfWidth, .96f, bottom));
-            path.lineTo(point(halfWidth, 1, shoulder - .7f));
-            path.quadTo(point(halfWidth, 1, shoulder), point(halfWidth - .8f, 1, shoulder));
-            path.lineTo(point(.8f - halfWidth, 1, shoulder));
-            path.quadTo(point(-halfWidth, 1, shoulder), point(-halfWidth, .95f, shoulder));
-            path.lineTo(point(-halfWidth, .06f, shoulder));
-            path.quadTo(point(-halfWidth, 0, shoulder), point(-halfWidth, 0, shoulder - .8f));
-            path.lineTo(point(-halfWidth, 0, base + .7f));
-            path.quadTo(point(-halfWidth, 0, bottom), point(-halfWidth + .8f, 0, bottom));
-        }
-        else
-        {
-            path.moveTo(point(-halfWidth, 0, base));
-            path.lineTo(point(halfWidth, 0, base));
-            path.lineTo(point(halfWidth, 1, base));
-            path.lineTo(point(halfWidth, 1, shoulder));
-            path.lineTo(point(-halfWidth, 1, shoulder));
-            path.lineTo(point(-halfWidth, 0, shoulder));
-        }
+        path.moveTo(point(-halfWidth + .8f, 0, bottom));
+        path.lineTo(point(halfWidth - .8f, 0, bottom));
+        path.quadTo(point(halfWidth, 0, bottom), point(halfWidth, .03f, bottom));
+        path.lineTo(point(halfWidth, .96f, bottom));
+        path.lineTo(point(halfWidth, 1, shoulder - .7f));
+        path.quadTo(point(halfWidth, 1, shoulder), point(halfWidth - .8f, 1, shoulder));
+        path.lineTo(point(.8f - halfWidth, 1, shoulder));
+        path.quadTo(point(-halfWidth, 1, shoulder), point(-halfWidth, .95f, shoulder));
+        path.lineTo(point(-halfWidth, .06f, shoulder));
+        path.quadTo(point(-halfWidth, 0, shoulder), point(-halfWidth, 0, shoulder - .8f));
+        path.lineTo(point(-halfWidth, 0, base + .7f));
+        path.quadTo(point(-halfWidth, 0, bottom), point(-halfWidth + .8f, 0, bottom));
         path.close();
         const auto addCabin = [&](PixelPath& outline) {
             outline.moveTo(point(-5.4f, sill, shoulder - .2f));
@@ -222,9 +209,9 @@ namespace ClaFi::PathArt::HighWire
             addCabin(path);
         }
         fill(Color::between(body, glass, .41f * detail));
-        if (hasDetail)
+        if (detail > 0)
         {
-            fillBox(car, { .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, SolidColor{ body });
+            fillBox(car, { .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, SolidColor{ body.withOpacity(detail) });
         }
         const float busWindowBase = view.isApproaching ? 4.7f : 7.1f;
         if (isBus)
@@ -232,16 +219,12 @@ namespace ClaFi::PathArt::HighWire
             deck(halfWidth - .18f, .01f, .99f, shoulder);
             sidePanel(.01f, .99f, 4, 4.7f);
             fill(roof);
-            deck(3.2f, .37f, .58f, shoulder);
             path.addRect({ -6.5f, -12.1f, 6.5f, -busWindowBase });
+            path.addRect({ -5.2f, -14.1f, 5.2f, -12.5f });
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
                 sidePanel(start, start + .14f, 6, 12.1f);
-            }
-            if (hasDetail)
-            {
-                path.addRect({ -5.2f, -14.1f, 5.2f, -12.5f });
             }
         }
         else
@@ -252,49 +235,43 @@ namespace ClaFi::PathArt::HighWire
             fill(roof);
             addQuad(path, point(-4.95f, sill, 3.75f), point(4.95f, sill, 3.75f),
                 point(4.2f, roofStart, 6.9f), point(-4.2f, roofStart, 6.9f));
-            if (pixelWidth >= 18)
-            {
-                const float pillar = std::midpoint(roofStart, roofEnd);
-                addQuad(path, point(5.32f, sill + .06f, 3.8f), point(5.32f, pillar - .02f, 3.8f),
-                    point(4.65f, pillar - .02f, 6.8f), point(4.65f, roofStart + .03f, 6.8f));
-                addQuad(path, point(5.32f, pillar + .02f, 3.8f), point(5.32f, view.isApproaching ? .82f : .70f, 3.8f),
-                    point(4.65f, roofEnd - .02f, 6.8f), point(4.65f, pillar + .02f, 6.8f));
-            }
+            const float pillar = std::midpoint(roofStart, roofEnd);
+            addQuad(path, point(5.32f, sill + .06f, 3.8f), point(5.32f, pillar - .02f, 3.8f),
+                point(4.65f, pillar - .02f, 6.8f), point(4.65f, roofStart + .03f, 6.8f));
+            addQuad(path, point(5.32f, pillar + .02f, 3.8f), point(5.32f, view.isApproaching ? .82f : .70f, 3.8f),
+                point(4.65f, roofEnd - .02f, 6.8f), point(4.65f, pillar + .02f, 6.8f));
         }
-        if (hasDetail)
-        {
-            addWheels(path, vehicle, view, point);
-            path.addRect({ -2.65f, -2.48f, 2.65f, -1.27f });
-        }
+        addWheels(path, vehicle, view, point);
+        path.addRect({ -2.65f, -2.48f, 2.65f, -1.27f });
         fill(glass);
-        const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
-        if (isBus)
-        {
-            // The roof hatch stays visible even when the window details are too small to draw.
-            deck(2.9f, .39f, .57f, shoulder);
-            fill(Color::between(glass, cabin, .34f));
-        }
-        if (!hasDetail)
+        if (detail == 0)
         {
             return;
         }
         path.addRect({ -1.13f, -2.23f, 1.13f, -1.52f });
         if (isBus)
         {
+            const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
+            const Color cabinLight = Color::between(glass, cabin, .34f);
             path.addRect({ -.16f, -12.1f, .16f, -busWindowBase });
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
                 sidePanel(start, start + .14f, 10.1f, 12.1f);
             }
-            fill(Color::between(glass, cabin, .34f * detail));
+            fill(cabinLight.withOpacity(detail));
             fillBox(car, { -3.2f, -13.6f, 3.2f, -13 }, SolidColor{ Color{ 0xFFFFC67E }.withOpacity(detail) });
+            // Both hatch colors start at the roof color so the rim cannot darken the center as it fades.
+            deck(3.2f, .37f, .58f, shoulder);
+            fill(Color::between(roof, glass, detail));
+            deck(2.9f, .39f, .57f, shoulder);
+            fill(Color::between(roof, cabinLight, detail));
         }
         else
         {
             addQuad(path, point(-4.2f, roofStart, 6.9f), point(4.2f, roofStart, 6.9f),
                 point(4.36f, std::lerp(roofStart, sill, .22f), 6.2f), point(-4.64f, std::lerp(roofStart, sill, .6f), 5));
-            fill(Color::between(glass, sky, .23f * detail));
+            fill(Color::between(glass, sky, .23f).withOpacity(detail));
         }
     }
 
