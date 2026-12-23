@@ -27,8 +27,26 @@ namespace ClaFi::PathArt::HighWire
     }
 
     export inline constexpr float k_signalCrossingDepth{ roadDepthAtDistance(k_signalCrossingDistance) };
-    export inline constexpr float k_signalDepth{ .96f * k_signalCrossingDepth };
-    export inline constexpr std::array<float, 8> k_streetLampDepths{ .101f, .126f, .158f, .201f, .345f, .47f, .73f, .96f };
+    inline constexpr float k_signalDistance = k_signalCrossingDistance + .0075f;
+    export inline constexpr float k_signalDepth{ roadDepthAtDistance(k_signalDistance) };
+
+    export inline constexpr auto k_streetLampDepths = [] {
+        // The crossing gantry takes one place in each row of evenly spaced poles.
+        constexpr float k_spacing{ .087f };
+        constexpr int k_farLamps{ 5 };
+        constexpr int k_nearLamps{ 1 };
+        std::array<float, k_farLamps + k_nearLamps> depths{};
+        std::size_t next = 0;
+        for (int pole = k_farLamps; pole >= -k_nearLamps; --pole)
+        {
+            if (pole != 0)
+            {
+                depths[next++] = roadDepthAtDistance(k_signalDistance + pole * k_spacing);
+            }
+        }
+        return depths;
+    }();
+
     export inline constexpr Color k_streetLampLight{ 0xFFFFD59A };
     export inline constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
     export inline constexpr Color k_crosswalkLight{ 0xFFEAF4FF };
