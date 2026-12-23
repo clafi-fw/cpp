@@ -51,7 +51,9 @@ namespace ClaFi::PathArt::HighWire
             night ? 0xFFF4F6F1 : 0xFFFFF7C8, night ? 0xFFB7CCE2 : 0xFFFFE4A1));
         if (night)
         {
-            const SceneFrame moon = frame.within(Matrix3x2::Translation(sun));
+            constexpr float k_moonDrawingRadius{ 34 };
+            const SceneFrame moon = frame.within(Matrix3x2::Translation(sun)
+                * Matrix3x2::Scale(k_sunRadius / k_moonDrawingRadius));
             PixelPath maria;
             maria.moveTo(-26, -8);
             maria.cubicTo({ -26, -16 }, { -17, -23 }, { -12, -20 });
