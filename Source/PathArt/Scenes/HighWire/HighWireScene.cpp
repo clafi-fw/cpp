@@ -661,8 +661,10 @@ namespace ClaFi::PathArt
         }
         const float signalPhase = animation.signal.cycleTime;
         const StreetCrowd& crowd = animation.crowdFor(canvas, bounds, m_theme);
+        const Traffic traffic = trafficAt(street, signalPhase, crowd.vehicleGreenStart);
+        drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
-        drawTraffic(street, ground, city.windowReflections, signalPhase, crowd.vehicleGreenStart,
+        drawTraffic(street, ground, city.windowReflections, traffic,
             street.tunnelBackDepth(), k_signalDepth, &distantLamps);
         std::span<const Pedestrian> remainingPeople = crowd.people;
         drawPedestrians(street, ground, remainingPeople, k_tunnelDepth);
@@ -737,7 +739,7 @@ namespace ClaFi::PathArt
                 drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, k_signalDepth);
                 drawCrosswalkGantry(street, ground, signalPhase, crowd.vehicleGreenStart);
                 drawPedestriansAndLamps(street, ground, remainingPeople, k_signalDepth, nearDepth);
-                drawTraffic(street, ground, city.windowReflections, signalPhase, crowd.vehicleGreenStart,
+                drawTraffic(street, ground, city.windowReflections, traffic,
                     k_signalDepth, std::numeric_limits<float>::infinity());
             }
             else

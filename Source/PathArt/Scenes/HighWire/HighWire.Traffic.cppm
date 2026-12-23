@@ -48,7 +48,30 @@ namespace ClaFi::PathArt::HighWire
 
     export [[nodiscard]] WindowReflections makeWindowReflections(CameraPosition, HighWireTheme);
 
+    inline constexpr float k_busHalfWidth{ 7.2f };
+
+    struct Vehicle
+    {
+        int index;
+        bool isBus;
+        float depth;
+        float farBumper;
+        float lateral;
+
+        [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
+        [[nodiscard]] constexpr float lampOffset() const { return halfWidth() - 1.8f; }
+    };
+
+    export struct Traffic
+    {
+        std::array<std::vector<Vehicle>, 6> lanes;
+    };
+
+    export [[nodiscard]] Traffic trafficAt(const Avenue&, float cycleTime, float greenStart);
+
+    export void drawHeadlightBeams(const Avenue&, const SceneFrame& ground, const Traffic&);
+
     export void drawTraffic(const Avenue&, const SceneFrame& ground, WindowReflections&,
-        float cycleTime, float greenStart, float farDepth, float nearDepth,
+        const Traffic&, float farDepth, float nearDepth,
         std::vector<CarLamps>* deferredLamps = nullptr);
 }

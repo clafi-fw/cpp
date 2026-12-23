@@ -60,17 +60,6 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    constexpr float k_busHalfWidth{ 7.2f };
-
-    struct Vehicle
-    {
-        int index;
-        bool isBus;
-        float depth;
-
-        [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
-    };
-
     struct VehicleView
     {
         FloatPoint farOffset;
@@ -956,25 +945,104 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    float laneCenter(const Avenue& avenue, const int lane)
+    {
+        return (lane - 2.5f) * avenue.roadHalfWidth / 3;
+    }
+
+    Traffic trafficAt(const Avenue& avenue, const float cycleTime, const float greenStart)
+    {
+        const float rooftopGroundHeight = avenue.height - avenue.horizon + avenue.cameraDrop;
+        const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
+        Traffic traffic;
+        for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
+        {
+            std::vector<Vehicle>& vehicles = traffic.lanes[lane];
+            vehicles.reserve(trafficLane(lane).size());
+            const float laneX = laneCenter(avenue, lane);
+            forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const int index, const bool bus, const float depth) {
+                const float farBumper = depth * (1 - carLength(bus, depth) * bodyScale);
+                const float lateral = laneX + 9 * (pseudoRandom(index, 6) - .5f);
+                vehicles.push_back({ index, bus, depth, farBumper, lateral });
+            });
+            // Draw both queues from far to near so a roof can hide the next bumper.
+            if (lane < 3)
+            {
+                std::ranges::reverse(vehicles);
+            }
+        }
+        return traffic;
+    }
+
+    void drawHeadlightBeams(const Avenue& avenue, const SceneFrame& ground, const Traffic& traffic)
+    {
+        const float height = avenue.height - avenue.horizon;
+        const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
+        const float strength = avenue.theme == HighWireTheme::Night ? .40f : .23f;
+        const FloatRect clip = ground.canvas.clipBox();
+        for (int lane = 3; lane < std::ssize(traffic.lanes); ++lane)
+        {
+            float rearAhead = k_tunnelDepth;
+            for (const Vehicle& vehicle : traffic.lanes[lane])
+            {
+                const float front = vehicle.farBumper;
+                const float reach = (vehicle.depth - front) * (vehicle.isBus ? 1.25f : 2.6f);
+                const float end = std::max(front - reach, rearAhead);
+                rearAhead = std::max(k_tunnelDepth, vehicle.depth);
+                const float nearDepth = avenue.camera.projectDepth(front);
+                const float farDepth = avenue.camera.projectDepth(end);
+                const float halfLength = (nearDepth - farDepth) * .5f;
+                // Light can enter the frame before the vehicle does.
+                const auto onRoad = [&](const float depth) {
+                    return ground.toCanvas.transform({ vehicle.lateral * depth, avenue.horizon + height * depth });
+                };
+                const FloatPoint tip = onRoad(farDepth);
+                const FloatPoint bumper = onRoad(nearDepth);
+                if (tip.y >= clip.bottom || bumper.y <= clip.top || bumper.y - tip.y < 1)
+                {
+                    continue;
+                }
+                // A short gap in the queue leaves less room for the two beams to spread.
+                const float fraction = (front - end) / reach;
+                const float middle = std::midpoint(nearDepth, farDepth);
+                const float halfWidth = std::lerp(3.5f, 10.0f, fraction) * roadScale * middle;
+                const float intensity = strength * smoothStep(k_tunnelDepth, .35f, front)
+                    * smoothStep(0, .35f, fraction);
+                const Color light = avenue.streetHaze(front).glowing(0xFFFFF8E5);
+                const RadialGradient beam{
+                    .offset = { 0, .84f }, .radiusX = 1, .radiusY = 1,
+                    .stops = { { 0, light.withOpacity(intensity) }, { .20f, light.withOpacity(.60f * intensity) },
+                        { .62f, light.withOpacity(.18f * intensity) }, { 1, light.withOpacity(0) } }
+                };
+                const float offset = vehicle.lampOffset() * roadScale;
+                for (const float x : { vehicle.lateral - offset, vehicle.lateral + offset })
+                {
+                    // The axis from each headlamp points toward the vanishing point.
+                    const SceneFrame pool = ground.within({ .a = halfWidth,
+                        .c = x * halfLength, .d = height * halfLength,
+                        .e = x * middle, .f = avenue.horizon + height * middle });
+                    pool.fillRectangle({ -1, -1, 1, 1 }, beam);
+                }
+            }
+        }
+    }
+
     void drawTraffic(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
-        const float cycleTime, const float greenStart, const float farDepth, const float nearDepth,
+        const Traffic& traffic, const float farDepth, const float nearDepth,
         std::vector<CarLamps>* deferredLamps)
     {
         constexpr std::array<Color, 7> k_paint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
             0xFFA28077, 0xFF666A76, 0xFF7D5656, 0xFF96664A };
         const float groundHeight = avenue.height - avenue.horizon;
         const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
-        const float rooftopGroundHeight = groundHeight + avenue.cameraDrop;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
         const float cameraHeight = groundHeight / roadScale;
-        const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
         const FloatRect clip = ground.canvas.clipBox();
         const float groundScale = ground.toCanvas.getScaleFactor();
         const float shadowEdge = avenue.horizon + groundHeight * nearestBridgeShadowDepth();
         PixelPath path;
-        std::vector<Vehicle> vehicles;
-        for (int lane = 0; lane < 6; ++lane)
+        for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
         {
             const bool approaching = lane < 3;
             WindowReflections::Direction& layers = approaching ? windowReflections.approaching : windowReflections.receding;
@@ -983,32 +1051,22 @@ namespace ClaFi::PathArt::HighWire
                 ground.canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
                 ground.canvas.transform() * ground.toCanvas * Matrix3x2::FromExtent({}, k_reflectionSize, road)
             };
-            const float laneX = (lane - 2.5f) * avenue.roadHalfWidth / 3;
+            const float laneX = laneCenter(avenue, lane);
             const std::size_t laneStart = deferredLamps ? deferredLamps->size() : 0;
-            vehicles.clear();
-            forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const int index, const bool bus, const float depth) {
-                if (depth >= farDepth && depth < nearDepth)
+            for (const Vehicle& vehicle : traffic.lanes[lane])
+            {
+                const auto& [index, bus, depth, farBumper, lateral] = vehicle;
+                if (depth < farDepth || depth >= nearDepth)
                 {
-                    vehicles.push_back({ index, bus, depth });
+                    continue;
                 }
-            });
-            // The approaching queue starts with the nearest car. Draw it last so its roof hides the next bumper.
-            if (approaching)
-            {
-                std::ranges::reverse(vehicles);
-            }
-            for (const Vehicle& vehicle : vehicles)
-            {
-                const auto& [index, bus, depth] = vehicle;
                 const float projectedDepth = avenue.camera.projectDepth(depth);
-                const float farBumper = depth * (1 - carLength(bus, depth) * bodyScale);
                 // The two projected bumpers set both the direction and the change of scale along the body.
                 const float taper = 1 - avenue.camera.projectDepth(farBumper) / projectedDepth;
                 if (taper <= 0)
                 {
                     continue;
                 }
-                const float lateral = laneX + 9 * (pseudoRandom(index, 6) - .5f);
                 const float scale = projectedDepth * roadScale;
                 const FloatPoint bumper = {
                     lateral * projectedDepth,
@@ -1046,7 +1104,7 @@ namespace ClaFi::PathArt::HighWire
                     : reflection;
                 drawVehicle(car, vehicle, view, bus ? layers.buses : layers.cars, endGlass, sideGlass,
                     k_paint[index % k_paint.size()], avenue.theme, haze, path, lampsBehind);
-                const float offset = vehicle.halfWidth() - 1.8f;
+                const float offset = vehicle.lampOffset();
                 const float distance = 1 - smoothStep(.06f, .45f, depth);
                 const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
                 const float haloRadius = radius * car.toCanvas.a;
