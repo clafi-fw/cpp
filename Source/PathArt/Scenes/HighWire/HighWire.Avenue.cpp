@@ -168,6 +168,8 @@ namespace ClaFi::PathArt::HighWire
         {
             case k_cellTowerBuilding:
                 return -29.0f;
+            case k_lowRoofBuilding + 1:
+                return -37.71f;
             case k_antennaBirdBuilding - 1:
                 return -84.28f;
             case k_antennaBirdBuilding:

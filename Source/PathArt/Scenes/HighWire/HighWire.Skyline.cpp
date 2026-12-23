@@ -88,7 +88,7 @@ namespace ClaFi::PathArt::HighWire
             float heightAboveRoof;
         };
         constexpr CloudBank k_cloudBanks[] = {
-            { -371, 12 }, { -294, 100 }, { -207, 60 }, { -126, 174 }, { -38, 60 },
+            { -440, 48 }, { -294, 100 }, { -207, 60 }, { -126, 174 }, { -38, 60 },
             { 68, 16 }, { 159, 147 }, { 266, 20 }, { 374, 134 }
         };
         // Leave room for the wisp tips in narrow views.
@@ -262,7 +262,8 @@ namespace ClaFi::PathArt::HighWire
     void drawDistantRoofs(const Avenue& avenue)
     {
         const SceneFrame skyline = avenue.frame.within(Matrix3x2::Translation(0, avenue.horizon));
-        drawWestSkyline(skyline, avenue);
+        const SceneFrame west = skyline.within(Matrix3x2::Translation(107, 2) * Matrix3x2::Scale(.90f));
+        drawWestSkyline(west, avenue);
         const AvenueHaze haze = avenue.streetHaze(k_skylineDepths.back());
         const auto surface = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
