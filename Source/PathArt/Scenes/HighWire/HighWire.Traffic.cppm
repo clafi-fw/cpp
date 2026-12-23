@@ -15,6 +15,7 @@ namespace ClaFi::PathArt::HighWire
         float offset;
         float distance;
         bool isApproaching;
+        Color emission;
         float haloRadius;
         FloatRect bounds;
         // How much of a lamp shows where the tunnel's shade hides the car.

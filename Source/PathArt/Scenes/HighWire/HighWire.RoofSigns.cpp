@@ -252,11 +252,13 @@ namespace ClaFi::PathArt::HighWire
         }
         strokeShape(frame, rack, SolidColor{ metal }, .85f * scale);
 
-        const auto lightTubes = [&](const PixelPath& tubes, const Color glass, const float brightness = 1.0f) {
+        const auto lightTubes = [&](const PixelPath& tubes, const Color emission, const float brightness = 1.0f) {
+            const Color glass = haze.glowing(emission);
+            const Color core = haze.glowing(Color::between(emission, 0xFFFFF4DC, .75f * brightness));
             frame.canvas.drawPath(tubes, {
                 PathDrawLayer::OuterGlow(glass.withOpacity(.58f * brightness), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.9f * scale),
-                PathDrawLayer::Stroke(Color::between(glass, 0xFFFFF4DC, .75f * brightness), .72f * scale)
+                PathDrawLayer::Stroke(core, .72f * scale)
             }, &frame.toCanvas);
         };
         PixelPath letters;

@@ -84,11 +84,12 @@ namespace ClaFi::PathArt::HighWire
                 break;
             }
         }
-        const auto lightTube = [&](const PixelPath& path, const Color glass) {
+        const auto lightTube = [&](const PixelPath& path, const Color emission) {
+            const Color glass = haze.glowing(emission);
             sign.canvas.drawPath(path, {
                 PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.3f),
-                PathDrawLayer::Stroke(Color::between(glass, 0xFFFFF3DE, .65f), .48f)
+                PathDrawLayer::Stroke(haze.glowing(Color::between(emission, 0xFFFFF3DE, .65f)), .48f)
             }, &sign.toCanvas);
         };
         lightTube(tube, shop.neon);
@@ -265,7 +266,8 @@ namespace ClaFi::PathArt::HighWire
             return std::lerp(building.back, building.front, along);
         };
         const Color accent = Color::between(displayLight, shop.lacquer, .60f);
-        const Color ivory = Color::between(displayLight, 0xFFFFEED0, .66f);
+        const AvenueHaze haze = streetHaze(avenue.theme, building.front);
+        const Color ivory = haze.glowing(Color::between(shop.windowLight, 0xFFFFEED0, .66f));
         const bool cafe = shop.kind == ShopKind::Coffee;
         const bool archedStorefront = cafe || shopFloors == k_shopFacadeFloors;
         constexpr float k_doorHeight{ .72f };

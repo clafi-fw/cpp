@@ -118,6 +118,7 @@ namespace ClaFi::PathArt::HighWire
         Color nearColor{ 0xFFB89180 };
 
         [[nodiscard]] constexpr Color operator()(Color color) const;
+        [[nodiscard]] constexpr Color glowing(Color color) const;
         [[nodiscard]] constexpr Color inShade(HighWireTheme theme, Color color) const;
     };
 
@@ -225,6 +226,12 @@ namespace ClaFi::PathArt::HighWire
     {
         const Color distant = Color::between(farColor, color, contrast);
         return Color::between(distant, nearColor, nearTint).withAlpha(color.alpha);
+    }
+
+    constexpr Color AvenueHaze::glowing(const Color color) const
+    {
+        constexpr float k_glowHazeShare{ .10f };
+        return Color::between(color, (*this)(color), k_glowHazeShare);
     }
 
     constexpr Color AvenueHaze::inShade(const HighWireTheme theme, const Color color) const

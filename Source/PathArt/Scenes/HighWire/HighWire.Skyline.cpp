@@ -210,8 +210,9 @@ namespace ClaFi::PathArt::HighWire
             avenue.frame.canvas.drawPath(panes, { spill, PathDrawLayer::Fill(paneLight) },
                 &avenue.frame.toCanvas);
         };
-        drawSkylineWindows(amber, k_skylineAmberWindow);
-        drawSkylineWindows(gold, k_skylineGoldWindow);
+        const AvenueHaze haze = streetHaze(avenue.theme, 0);
+        drawSkylineWindows(amber, haze.glowing(k_skylineAmberWindow));
+        drawSkylineWindows(gold, haze.glowing(k_skylineGoldWindow));
     }
 
     void drawWestSkyline(const SceneFrame& skyline, const HighWireTheme theme)

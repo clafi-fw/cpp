@@ -15,7 +15,7 @@ namespace ClaFi::PathArt::HighWire
         Brush brush;
     };
 
-    export void drawLuminaire(const SceneFrame& fixture, float halfWidth, Color light, const AvenueHaze& haze);
+    export void drawLuminaire(const SceneFrame& fixture, float halfWidth, Color emission, const AvenueHaze& haze);
 
     export [[nodiscard]] StreetPole streetPole(const SceneFrame& post, float halfWidth, int side, const AvenueHaze& haze);
 

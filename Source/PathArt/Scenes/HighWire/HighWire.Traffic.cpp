@@ -30,7 +30,6 @@ namespace ClaFi::PathArt::HighWire
 
     void CarLamps::draw() const
     {
-        const Color emission = isApproaching ? Color{ 0xFFFFFBF1 } : Color{ 0xFFFF382D };
         const SolidColor light{ emission.withOpacity(presence) };
         const float halfWidth = lensHalfWidth(distance);
         const float halfHeight = .575f + .28f * distance;
@@ -132,7 +131,8 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
-        const Color paint, const HighWireTheme theme, PixelPath& path, const std::span<CarLamps> lampsBehind)
+        const Color paint, const HighWireTheme theme, const AvenueHaze& haze,
+        PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
         const bool isBus = vehicle.isBus;
         const float depth = vehicle.depth;
@@ -143,7 +143,6 @@ namespace ClaFi::PathArt::HighWire
         const auto inStreetShade = [shade, theme](const Color color) {
             return ambientColor(theme, Color::between(color, k_cityShadow, shade));
         };
-        const AvenueHaze haze = streetHaze(theme, depth);
         const Color body = haze(inStreetShade(paint));
         const Color glass = Color::between(body, haze(inStreetShade(0xFF23263A)), .88f);
         const Color sky = theme == HighWireTheme::Night ? Color{ 0xFF728CC0 } : Color{ 0xFFFFDBA8 };
@@ -253,7 +252,7 @@ namespace ClaFi::PathArt::HighWire
         if (isBus)
         {
             const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
-            const Color cabinLight = Color::between(glass, cabin, .34f);
+            const Color cabinLight = Color::between(glass, haze.glowing(cabin), .34f);
             path.addRect({ -.16f, -12.1f, .16f, -busWindowBase });
             for (int bay = 0; bay < 6; ++bay)
             {
@@ -261,7 +260,7 @@ namespace ClaFi::PathArt::HighWire
                 sidePanel(start, start + .14f, 10.1f, 12.1f);
             }
             fill(cabinLight.withOpacity(detail));
-            fillBox(car, { -3.2f, -13.6f, 3.2f, -13 }, SolidColor{ Color{ 0xFFFFC67E }.withOpacity(detail) });
+            fillBox(car, { -3.2f, -13.6f, 3.2f, -13 }, SolidColor{ haze.glowing(0xFFFFC67E).withOpacity(detail) });
             // Both hatch colors start at the roof color so the rim cannot darken the center as it fades.
             deck(3.2f, .37f, .58f, shoulder);
             fill(Color::between(roof, glass, detail));
@@ -516,7 +515,8 @@ namespace ClaFi::PathArt::HighWire
                 const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit };
                 const std::span<CarLamps> lampsBehind = deferredLamps
                     ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
-                drawVehicle(car, vehicle, view, k_paint[index % k_paint.size()], avenue.theme, path, lampsBehind);
+                const AvenueHaze haze = streetHaze(avenue.theme, depth);
+                drawVehicle(car, vehicle, view, k_paint[index % k_paint.size()], avenue.theme, haze, path, lampsBehind);
                 const float offset = vehicle.halfWidth() - 1.8f;
                 const float distance = 1 - smoothStep(.06f, .45f, depth);
                 const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
@@ -527,7 +527,8 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const CarLamps lamps = { car, offset, distance, approaching, haloRadius, bounds, lampPresence, {} };
+                const Color emission = haze.glowing(approaching ? 0xFFFFFBF1 : 0xFFFF382D);
+                const CarLamps lamps = { car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {} };
                 // Only lights under the bridge shadow need a second pass.
                 if (deferredLamps && bumper.y + (k_lensY - radius) * scale <= shadowEdge)
                 {

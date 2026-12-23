@@ -33,12 +33,8 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
 
-    LinearGradient pavementDetail(const Avenue& avenue, const Color farColor, const Color nearColor)
+    LinearGradient pavementDetail(const Avenue& avenue, const auto& colorAt)
     {
-        // The pavement already carries the street's lighting gradient. Fade the contrast
-        // of paint and joints against that surface without tinting the ground a second time.
-        const Color far = ambientColor(avenue.theme, farColor);
-        const Color near = ambientColor(avenue.theme, nearColor);
         LinearGradient paint = {
             .startPoint = { 0, std::lerp(avenue.horizon, avenue.height, k_tunnelDepth) },
             .endPoint = { 0, avenue.pavementGradientBottom }
@@ -50,10 +46,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const float position = static_cast<float>(step) / k_intervals;
             const float projected = std::lerp(k_tunnelDepth, endDepth, position);
-            const AvenueHaze haze{ avenue.camera.worldDepth(projected) };
-            const Color color = Color::between(far, near, position);
-            const float opacity = haze.contrast * (1 - haze.nearTint);
-            paint.stops.push_back({ position, color.withAlpha(static_cast<ColorByte>(color.alpha * opacity)) });
+            paint.stops.push_back({ position, colorAt(avenue.camera.worldDepth(projected), position) });
         }
         return paint;
     }
@@ -64,7 +57,12 @@ namespace ClaFi::PathArt::HighWire
         const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
         const float backDepth = avenue.tunnelBackDepth();
-        const Brush roadPaint = pavementDetail(avenue, 0xFFCEA88C, 0xFF786E74);
+        const Color crossingPaint = avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
+        const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFCEA88C), crossingPaint, .25f);
+        const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), crossingPaint, .25f);
+        const Brush roadPaint = pavementDetail(avenue, [&](const float depth, const float position) {
+            return streetHaze(avenue.theme, depth).glowing(Color::between(farPaint, nearPaint, position));
+        });
         PixelPath dash;
         for (int lane = -2; lane <= 2; ++lane)
         {
@@ -86,7 +84,6 @@ namespace ClaFi::PathArt::HighWire
             }
         }
         const AvenueHaze haze = streetHaze(avenue.theme, k_crosswalkMiddle);
-        const Color crossingPaint = avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const float farDepth = avenue.camera.projectDepth(k_signalCrossingDepth);
         const float nearDepth = avenue.camera.projectDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan));
         const float farY = base + (height - base) * farDepth;
@@ -98,7 +95,21 @@ namespace ClaFi::PathArt::HighWire
             addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
                 { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
         }
-        fillShape(ground, stripes, SolidColor{ haze(crossingPaint) });
+        fillShape(ground, stripes, SolidColor{ haze.glowing(crossingPaint) });
+    }
+
+    LinearGradient curbDetail(const Avenue& avenue, const Color farColor, const Color nearColor)
+    {
+        // The pavement already carries the street's lighting gradient. Fade the contrast
+        // of curbs and joints without tinting the ground a second time.
+        const Color far = ambientColor(avenue.theme, farColor);
+        const Color near = ambientColor(avenue.theme, nearColor);
+        return pavementDetail(avenue, [&](const float depth, const float position) {
+            const AvenueHaze haze{ depth };
+            const Color color = Color::between(far, near, position);
+            const float opacity = haze.contrast * (1 - haze.nearTint);
+            return color.withAlpha(static_cast<ColorByte>(color.alpha * opacity));
+        });
     }
 
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
@@ -108,9 +119,9 @@ namespace ClaFi::PathArt::HighWire
         const float curbBack = 1.025f * road;
         const float sidewalkBack = 1.45f * road;
         const Brush sidewalkPaint = avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C);
-        const Brush facePaint = pavementDetail(avenue, 0xFF9B7867, 0xFF12111E);
-        const Brush capPaint = pavementDetail(avenue, 0xFFCEAB91, 0xFF383138);
-        const Brush jointPaint = pavementDetail(avenue, 0x50201C26, 0x50201C26);
+        const Brush facePaint = curbDetail(avenue, 0xFF9B7867, 0xFF12111E);
+        const Brush capPaint = curbDetail(avenue, 0xFFCEAB91, 0xFF383138);
+        const Brush jointPaint = curbDetail(avenue, 0x50201C26, 0x50201C26);
         // Each curb has its own paths so their raster bounds stop at that side of the road.
         for (const int side : { -1, 1 })
         {
@@ -153,13 +164,14 @@ namespace ClaFi::PathArt::HighWire
         drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
         const auto lightPavement = [&](const float roadDepth, const float offset, const float width, const float length, const Color light) {
+            const Color glow = streetHaze(avenue.theme, roadDepth).glowing(light);
             const float depth = avenue.camera.projectDepth(roadDepth);
             const float radiusX = width * road * depth;
             const float radiusY = length * (height - base) * depth;
             const float y = std::lerp(base, height, depth);
             for (const int side : { -1, 1 })
             {
-                drawGlow(ground, { side * offset * road * depth, y }, radiusY, light, radiusY / radiusX);
+                drawGlow(ground, { side * offset * road * depth, y }, radiusY, glow, radiusY / radiusX);
             }
         };
         for (const float depth : k_streetLampDepths)

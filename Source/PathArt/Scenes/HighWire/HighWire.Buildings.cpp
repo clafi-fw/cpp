@@ -403,14 +403,15 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const float depth = dormerDepth(building, bay);
+        const AvenueHaze haze = streetHaze(avenue.theme, depth);
         const FloatPoint center = building.wallPoint(avenue, depth, building.roof - 5.8f, 1);
         const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
             * Matrix3x2::Scale(avenue.camera.projectDepth(depth)));
         for (const float side : { -1.0f, 1.0f })
         {
             const FloatPoint eye = { side * .78f + building.side * .16f, 0 };
-            drawGlow(eyes, eye, .81f, Color(0xFFFFC451).withOpacity(.64f * opening));
-            fillOval(eyes, eye, .46f, .27f * opening, SolidColor{ 0xFFFFEBA2 }, -side * .16f * opening);
+            drawGlow(eyes, eye, .81f, haze.glowing(0xFFFFC451).withOpacity(.64f * opening));
+            fillOval(eyes, eye, .46f, .27f * opening, SolidColor{ haze.glowing(0xFFFFEBA2) }, -side * .16f * opening);
         }
     }
 
@@ -507,14 +508,10 @@ namespace ClaFi::PathArt::HighWire
         const Color charcoal = shadedMaterial(0xFF443B4C);
         const Color windowTint = ambientColor(avenue.theme, Color::between(haze(0xFF2F2735), k_cityShadow, haze.ambientShade));
         const Color endGlass = Color::between(windowTint, k_cityShadow, facadeShade);
-        Color light{ 0xFFE6B07F };
-        Color lampGlow{ 0xFFFFE5A9 };
-        if (avenue.theme == HighWireTheme::Night)
-        {
-            const Color roomLight = Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81));
-            light = Color::between(0xFF8388A4, roomLight, .45f + .55f * shade);
-            lampGlow = Color::between(light, 0xFFFFE6B9, .20f + .25f * shade);
-        }
+        const AvenueHaze lightHaze = streetHaze(avenue.theme, front);
+        const bool night = avenue.theme == HighWireTheme::Night;
+        const Color light = night ? Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81)) : Color{ 0xFFE6B07F };
+        const Color lampGlow = lightHaze.glowing(night ? Color::between(light, 0xFFFFE6B9, .45f) : Color{ 0xFFFFE5A9 });
         const Color trimHighlight = shadedMaterial(light);
         const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
         const float eaves = roof + 3.5f;
@@ -555,7 +552,7 @@ namespace ClaFi::PathArt::HighWire
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop& shop = k_shops[index % k_shops.size()];
         const Color shopPaint = Color::between(ambientColor(avenue.theme, haze(shop.lacquer)), shadow, .52f * haze.materialShade);
-        const Color displayLight = shop.windowLight;
+        const Color displayLight = lightHaze.glowing(shop.windowLight);
         std::optional<RooftopNeonFace> neonInFront;
         if (hasRooftopNeon(index + 1))
         {
@@ -577,7 +574,7 @@ namespace ClaFi::PathArt::HighWire
             return wall(front, elevation, across);
         };
         const auto roomLight = [&](const std::size_t lightIndex) {
-            return Color::between(light, k_roomLights[lightIndex], .32f + .58f * shade);
+            return lightHaze.glowing(Color::between(light, k_roomLights[lightIndex], .90f));
         };
         for (int floor = 0; floor < upperFloors; ++floor)
         {
@@ -742,7 +739,7 @@ namespace ClaFi::PathArt::HighWire
         }
         if (!dimEndWindows.isEmpty())
         {
-            fillShape(frame, dimEndWindows, SolidColor{ Color::between(endGlass, light, .25f) });
+            fillShape(frame, dimEndWindows, SolidColor{ Color::between(endGlass, lightHaze.glowing(light), .25f) });
         }
         if (!shopUpperEndWindows.isEmpty())
         {
@@ -791,7 +788,7 @@ namespace ClaFi::PathArt::HighWire
         }
         if (hasRooftopNeon(index))
         {
-            drawRooftopNeon(frame, rooftopNeonFace(avenue, building), charcoal, index, streetHaze(avenue.theme, front));
+            drawRooftopNeon(frame, rooftopNeonFace(avenue, building), charcoal, index, lightHaze);
         }
         PixelPath attic;
         addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - k_atticHeight, 5),

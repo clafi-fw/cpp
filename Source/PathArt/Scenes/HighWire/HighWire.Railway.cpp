@@ -242,11 +242,13 @@ namespace ClaFi::PathArt::HighWire
                 fillRoundedBox(track, { left, -25, right, -6 }, 3, material(0xFF694441));
                 fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, material(0xFF876557));
                 const CabinLight& light = k_cabinLights[coach];
-                const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 }, light.ceiling, light.sill);
+                const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 },
+                    haze.glowing(light.ceiling), haze.glowing(light.sill));
+                const SolidColor glow{ haze.glowing(light.glow) };
                 for (int window = 0; window < 7; ++window)
                 {
                     const float pane = left + 4 + 9.5f * window;
-                    fillBox(track, { pane - .75f, -18.75f, pane + 7.25f, -9.25f }, SolidColor{ light.glow });
+                    fillBox(track, { pane - .75f, -18.75f, pane + 7.25f, -9.25f }, glow);
                     fillBox(track, { pane, -18, pane + 6.5f, -10 }, cabinLight);
                 }
             }
