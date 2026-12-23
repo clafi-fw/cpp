@@ -17,6 +17,7 @@ namespace ClaFi::PathArt::HighWire
     // How far a caster's height throws the shadow in the street camera, which keeps the coach
     // roof's shadow above the gantry there. Every camera keeps that share of its own band.
     constexpr float k_streetShadowReach{ .40f };
+    constexpr float k_shadowDepthPerHeight = k_streetShadowReach / (k_streetGroundBand * k_roadHalfWidth);
     constexpr Color k_bridgeGroundShade{ 0x9652434E };
     constexpr Color k_bridgeWallShade{ 0x5164535C };
     constexpr float k_deckY{ -69 };
@@ -26,6 +27,11 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_coachWidth{ 73 };
     constexpr float k_trainHeight{ -k_deckY - k_coachRoofY };
 
+    float nearestBridgeShadowDepth()
+    {
+        return k_tunnelDepth * (1 + k_trainHeight * k_shadowDepthPerHeight);
+    }
+
     BridgeShadow::BridgeShadow(const Avenue& avenue)
         :
         scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
@@ -33,8 +39,7 @@ namespace ClaFi::PathArt::HighWire
         sideways{ shadowRay(avenue, 0, {}).sideways },
         // The shadow covers the same share of the ground band in every camera, so both views
         // darken the same buildings.
-        reachPerHeight{ k_streetShadowReach * distanceToHorizon
-            / (k_streetGroundBand * k_roadHalfWidth) }
+        reachPerHeight{ k_shadowDepthPerHeight * distanceToHorizon }
     {
     }
 

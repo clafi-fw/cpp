@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Railway;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
@@ -19,24 +20,31 @@ namespace ClaFi::PathArt::HighWire
         return (bus ? 12.0f : 5.5f) + (bus ? 23.0f : 13.0f) * std::min(depth, 1.15f);
     }
 
+    constexpr float k_lensY{ -1.875f };
+
+    float lensHalfWidth(const float distance)
+    {
+        // Widen distant lenses where each one covers a fraction of a pixel.
+        return 1.15f + .35f * distance;
+    }
+
     void CarLamps::draw() const
     {
-        const float distance = 1 - smoothStep(.06f, .45f, depth);
-        const Color emission = approaching ? Color{ 0xFFFFFBF1 } : Color{ 0xFFFF382D };
+        const Color emission = isApproaching ? Color{ 0xFFFFFBF1 } : Color{ 0xFFFF382D };
         const SolidColor light{ Color::between(emission, 0xFFA48A7A, .06f * distance)
             .withOpacity(presence) };
-        // Widen distant lenses where each one covers a fraction of a pixel.
-        constexpr float k_lensY{ -1.875f };
-        const float halfWidth = 1.15f + .35f * distance;
+        const float halfWidth = lensHalfWidth(distance);
         const float halfHeight = .575f + .28f * distance;
         // The lens follows the car's perspective. Its halo spreads around the projected center.
         SceneFrame haloFrame = car;
         haloFrame.toCanvas = Matrix3x2::Identity();
-        const float screenScale = FloatPoint{ car.toCanvas.a, car.toCanvas.b }.length();
-        const float haloRadius = (approaching ? 4.2f : 3.6f) * halfWidth * screenScale;
         // Use the rectangle fast path when camera roll moves a lens corner by less than a tenth of a pixel.
         const float lensSkew = std::abs(car.toCanvas.b) * halfWidth + std::abs(car.toCanvas.c) * halfHeight;
-        const Color haloColor = emission.withOpacity((approaching ? .48f : .43f) * presence);
+        const Color haloColor = emission.withOpacity((isApproaching ? .48f : .43f) * presence);
+        for (const PixelPath& clip : clips)
+        {
+            car.canvas.pushClip(clip);
+        }
         for (const float x : { -offset, offset })
         {
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
@@ -53,6 +61,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 fillBox(car, { x - halfWidth, k_lensY - halfHeight, x + halfWidth, k_lensY + halfHeight }, light);
             }
+        }
+        for (std::size_t i = 0; i < clips.size(); ++i)
+        {
+            car.canvas.popClip();
         }
     }
 
@@ -92,8 +104,36 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void clipLampsBehind(const std::span<CarLamps> lampsBehind, const Matrix3x2& toCanvas,
+        const PixelPath& body, const float bodyTop, const float cabinTop, const auto& addCabin)
+    {
+        for (CarLamps& lamps : lampsBehind | std::views::reverse)
+        {
+            if (lamps.bounds.bottom < std::min(bodyTop, cabinTop))
+            {
+                break;
+            }
+            const auto exclude = [&](PixelPath& outline) {
+                outline.transform(toCanvas);
+                outline.addRect(lamps.bounds.inflated(1));
+                outline.setFillRule(FillRule::EvenOdd);
+            };
+            // Separate holes keep the overlap between the cabin and the body opaque.
+            if (lamps.bounds.bottom >= bodyTop)
+            {
+                exclude(lamps.clips.emplace_back(body));
+            }
+            if (lamps.bounds.bottom >= cabinTop)
+            {
+                PixelPath& cabin = lamps.clips.emplace_back();
+                addCabin(cabin);
+                exclude(cabin);
+            }
+        }
+    }
+
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
-        const Color paint, const HighWireTheme theme, PixelPath& path)
+        const Color paint, const HighWireTheme theme, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
         const bool isBus = vehicle.isBus;
         const float depth = vehicle.depth;
@@ -160,15 +200,26 @@ namespace ClaFi::PathArt::HighWire
             path.lineTo(point(-halfWidth, 0, shoulder));
         }
         path.close();
+        const auto addCabin = [&](PixelPath& outline) {
+            outline.moveTo(point(-5.4f, sill, shoulder - .2f));
+            outline.lineTo(point(5.4f, sill, shoulder - .2f));
+            outline.lineTo(point(5.4f, view.isApproaching ? .87f : .75f, shoulder - .2f));
+            outline.lineTo(point(4.6f, roofEnd, k_roofHeight));
+            outline.lineTo(point(-4.6f, roofEnd, k_roofHeight));
+            outline.lineTo(point(-4.6f, roofStart, k_roofHeight));
+            outline.close();
+        };
+        if (!lampsBehind.empty())
+        {
+            const float roll = halfWidth * std::abs(car.toCanvas.b);
+            const float bodyTop = car.toCanvas.transform(point(0, 1, shoulder)).y - roll;
+            const float cabinTop = isBus ? std::numeric_limits<float>::infinity()
+                : car.toCanvas.transform(point(0, roofEnd, k_roofHeight)).y - roll;
+            clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
+        }
         if (!isBus)
         {
-            path.moveTo(point(-5.4f, sill, shoulder - .2f));
-            path.lineTo(point(5.4f, sill, shoulder - .2f));
-            path.lineTo(point(5.4f, view.isApproaching ? .87f : .75f, shoulder - .2f));
-            path.lineTo(point(4.6f, roofEnd, k_roofHeight));
-            path.lineTo(point(-4.6f, roofEnd, k_roofHeight));
-            path.lineTo(point(-4.6f, roofStart, k_roofHeight));
-            path.close();
+            addCabin(path);
         }
         fill(Color::between(body, glass, .41f * detail));
         if (hasDetail)
@@ -181,6 +232,7 @@ namespace ClaFi::PathArt::HighWire
             deck(halfWidth - .18f, .01f, .99f, shoulder);
             sidePanel(.01f, .99f, 4, 4.7f);
             fill(roof);
+            deck(3.2f, .37f, .58f, shoulder);
             path.addRect({ -6.5f, -12.1f, 6.5f, -busWindowBase });
             for (int bay = 0; bay < 6; ++bay)
             {
@@ -190,7 +242,6 @@ namespace ClaFi::PathArt::HighWire
             if (hasDetail)
             {
                 path.addRect({ -5.2f, -14.1f, 5.2f, -12.5f });
-                deck(3.2f, .37f, .58f, shoulder);
             }
         }
         else
@@ -216,6 +267,13 @@ namespace ClaFi::PathArt::HighWire
             path.addRect({ -2.65f, -2.48f, 2.65f, -1.27f });
         }
         fill(glass);
+        const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
+        if (isBus)
+        {
+            // The roof hatch stays visible even when the window details are too small to draw.
+            deck(2.9f, .39f, .57f, shoulder);
+            fill(Color::between(glass, cabin, .34f));
+        }
         if (!hasDetail)
         {
             return;
@@ -224,13 +282,11 @@ namespace ClaFi::PathArt::HighWire
         if (isBus)
         {
             path.addRect({ -.16f, -12.1f, .16f, -busWindowBase });
-            deck(2.9f, .39f, .57f, shoulder);
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
                 sidePanel(start, start + .14f, 10.1f, 12.1f);
             }
-            const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
             fill(Color::between(glass, cabin, .34f * detail));
             fillBox(car, { -3.2f, -13.6f, 3.2f, -13 }, SolidColor{ Color{ 0xFFFFC67E }.withOpacity(detail) });
         }
@@ -426,12 +482,14 @@ namespace ClaFi::PathArt::HighWire
         const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
         const FloatRect clip = ground.canvas.clipBox();
         const float groundScale = ground.toCanvas.getScaleFactor();
+        const float shadowEdge = avenue.horizon + groundHeight * nearestBridgeShadowDepth();
         PixelPath path;
         std::vector<Vehicle> vehicles;
         for (int lane = 0; lane < 6; ++lane)
         {
             const bool approaching = lane < 3;
             const float laneX = (lane - 2.5f) * avenue.roadHalfWidth / 3;
+            const std::size_t laneStart = deferredLamps ? deferredLamps->size() : 0;
             vehicles.clear();
             forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const int index, const bool bus, const float depth) {
                 if (depth >= farDepth && depth < nearDepth)
@@ -477,11 +535,22 @@ namespace ClaFi::PathArt::HighWire
                         farDepth + (k_tunnelDepth - farDepth) * k_tunnelShadeSolidShare, depth)
                     : 1.0f;
                 const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit };
-                drawVehicle(car, vehicle, view, k_paint[index % k_paint.size()], avenue.theme, path);
-                const CarLamps lamps = {
-                    car, vehicle.halfWidth() - 1.8f, depth, approaching, lampPresence
-                };
-                if (deferredLamps)
+                const std::span<CarLamps> lampsBehind = deferredLamps
+                    ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
+                drawVehicle(car, vehicle, view, k_paint[index % k_paint.size()], avenue.theme, path, lampsBehind);
+                const float offset = vehicle.halfWidth() - 1.8f;
+                const float distance = 1 - smoothStep(.06f, .45f, depth);
+                const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
+                const float haloRadius = radius * FloatPoint{ car.toCanvas.a, car.toCanvas.b }.length();
+                const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
+                    car.toCanvas.transform({ offset, k_lensY })).inflated(haloRadius);
+                if (!clip.intersects(bounds))
+                {
+                    continue;
+                }
+                const CarLamps lamps = { car, offset, distance, approaching, haloRadius, bounds, lampPresence, {} };
+                // Only lights under the bridge shadow need a second pass.
+                if (deferredLamps && bumper.y + (k_lensY - radius) * scale <= shadowEdge)
                 {
                     deferredLamps->push_back(lamps);
                 }

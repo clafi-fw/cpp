@@ -2,6 +2,8 @@ export module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
 
@@ -11,10 +13,13 @@ namespace ClaFi::PathArt::HighWire
     {
         SceneFrame car;
         float offset;
-        float depth;
-        bool approaching;
+        float distance;
+        bool isApproaching;
+        float haloRadius;
+        FloatRect bounds;
         // How much of a lamp shows where the tunnel's shade hides the car.
         float presence{ 1.0f };
+        std::vector<Graphics::PixelPath> clips;
 
         void draw() const;
     };

@@ -9,6 +9,8 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr int k_coachCount{ 3 };
     export inline constexpr float k_coachSpacing{ 76 };
 
+    export float nearestBridgeShadowDepth();
+
     export struct BridgeShadow
     {
         explicit BridgeShadow(const Avenue& avenue);
