@@ -38,7 +38,7 @@ namespace ClaFi::PathArt::HighWire
     HeadlightBeams beamsFrom(const Vehicle& source, const HighWireTheme theme)
     {
         const float front = source.farBumper;
-        const float reach = (source.depth - front) * (source.isBus ? 1.25f : 2.6f);
+        const float reach = (source.depth - front) * (source.isBus ? .625f : 1.3f);
         const float strength = (theme == HighWireTheme::Night ? .40f : .23f) * smoothStep(k_tunnelDepth, .35f, front);
         return { reach, strength };
     }
@@ -1047,7 +1047,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 const float middle = std::midpoint(nearDepth, farDepth);
                 const float halfWidth = 10 * roadScale * middle;
-                const float intensity = beams.strength;
+                const float intensity = .65f * beams.strength;
                 const Color light = avenue.streetHaze(front).glowing(k_headlightColor);
                 const RadialGradient beam{
                     .offset = { 0, .84f }, .radiusX = 1, .radiusY = 1,
