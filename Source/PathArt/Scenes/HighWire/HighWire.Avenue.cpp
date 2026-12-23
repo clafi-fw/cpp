@@ -69,6 +69,12 @@ namespace ClaFi::PathArt::HighWire
         return k_tunnelDepth + k_tunnelDarkY * portalScale / (height - horizon);
     }
 
+    float Avenue::depthFractionPerRoadUnit() const
+    {
+        const float rooftopGroundHeight = height - horizon + cameraDrop;
+        return roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
+    }
+
     LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
     {
         const Color far = ambientColor(theme, farColor);

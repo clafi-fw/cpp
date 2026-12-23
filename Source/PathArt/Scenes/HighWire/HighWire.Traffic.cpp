@@ -998,8 +998,7 @@ namespace ClaFi::PathArt::HighWire
 
     Traffic trafficAt(const Avenue& avenue, const float cycleTime, const float greenStart)
     {
-        const float rooftopGroundHeight = avenue.height - avenue.horizon + avenue.cameraDrop;
-        const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
+        const float bodyScale = avenue.depthFractionPerRoadUnit();
         Traffic traffic;
         for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
         {

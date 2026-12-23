@@ -43,41 +43,88 @@ namespace ClaFi::PathArt::HighWire
         const Color crossingPaint = avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFCEA88C), crossingPaint, .25f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), crossingPaint, .25f);
-        const Brush roadPaint = avenue.pavementGradient([&](const float depth, const float position) {
-            return avenue.streetHaze(depth).glowing(Color::between(farPaint, nearPaint, position));
-        });
-        PixelPath dash;
-        for (int lane = -2; lane <= 2; ++lane)
+        const Color yellow = avenue.theme == HighWireTheme::Night ? Color{ 0xFF7C7046 } : Color{ 0xFFB9A463 };
+        const auto linePaint = [&](const Color farColor, const Color nearColor) {
+            return avenue.pavementGradient([&](const float depth, const float position) {
+                return avenue.streetHaze(depth).glowing(Color::between(farColor, nearColor, position));
+            });
+        };
+        const Brush lanePaint = linePaint(farPaint, nearPaint);
+        const Brush centerPaint = linePaint(Color::between(farPaint, yellow, .65f), yellow);
+        const auto addMark = [&](PixelPath& path, const float left, const float right, const float start, const float end) {
+            const float first = avenue.camera.projectDepth(start);
+            const float last = avenue.camera.projectDepth(end);
+            const float firstY = std::lerp(base, height, first);
+            const float lastY = std::lerp(base, height, last);
+            addQuad(path, { left * first, firstY }, { right * first, firstY },
+                { right * last, lastY }, { left * last, lastY });
+        };
+        const float lineWidth = road * .009f;
+        const float centerStripeWidth = .85f * lineWidth;
+        const float centerStripeGap = .2506913f * lineWidth;
+        const float centerStripeOffset = .5f * (centerStripeWidth + centerStripeGap);
+        PixelPath line;
+        const auto drawLine = [&](const float x, const float start, const float end, const Brush& paint, const float width) {
+            line.clear();
+            addMark(line, x - .5f * width, x + .5f * width, start, end);
+            ground.fillPath(line, paint);
+        };
+
+        constexpr float k_farEdge = k_signalCrossingDepth;
+        constexpr float k_nearEdge = k_signalCrossingDepth * (1 + k_crosswalkDepthSpan);
+        constexpr float k_stopOffset = .75f * k_vehicleStopGap;
+        constexpr float k_stopLineWidth = 1.5f;
+        constexpr float k_dashSpacing = .030f;
+        constexpr float k_dashLength = .010f;
+        constexpr int k_solidLengthInDashes = 2;
+        const float depthScale = avenue.depthFractionPerRoadUnit();
+        for (const int side : { -1, 1 })
         {
-            const float edge = road * lane / 3;
-            for (float depth = 0.06f; depth < 1.12f; depth *= 1.19f)
+            // The left lanes approach from the tunnel. The right lanes approach from the foreground.
+            const float edge = side < 0 ? k_farEdge : k_nearEdge;
+            const auto depthFromCrosswalk = [&](const float offset) {
+                return edge / (1 - side * offset * depthScale);
+            };
+            const float stop = depthFromCrosswalk(k_stopOffset);
+            const float innerEdge = depthFromCrosswalk(k_stopOffset - .5f * k_stopLineWidth);
+            const float outerEdge = depthFromCrosswalk(k_stopOffset + .5f * k_stopLineWidth);
+            const float roadEnd = side < 0 ? backDepth : roadDepthAtDistance(0);
+            drawLine(-centerStripeOffset, innerEdge, roadEnd, centerPaint, centerStripeWidth);
+            drawLine(centerStripeOffset, innerEdge, roadEnd, centerPaint, centerStripeWidth);
+
+            for (int dash = 1; ; ++dash)
             {
-                const float nearDepth = avenue.camera.projectDepth(lane == 0 ? depth * 1.19f : depth * 1.07f);
-                if (nearDepth <= backDepth)
+                const float distance = k_signalCrossingDistance - side * (dash * k_dashSpacing - .5f * k_dashLength);
+                const float start = roadDepthAtDistance(std::max(0.0f, distance));
+                if (distance <= 0 || start <= backDepth)
                 {
-                    continue;
+                    break;
                 }
-                const float markDepth = std::max(avenue.camera.projectDepth(depth), backDepth);
-                const float farY = base + (height - base) * markDepth;
-                const float nearY = base + (height - base) * nearDepth;
-                dash.clear();
-                addQuad(dash, { edge * markDepth, farY }, { (edge + 1.6f) * markDepth, farY },
-                    { (edge + 1.6f) * nearDepth, nearY }, { edge * nearDepth, nearY });
-                ground.fillPath(dash, roadPaint);
+                const float endDistance = std::max(0.0f, distance - side * k_dashLength);
+                const float end = std::max(backDepth, roadDepthAtDistance(endDistance));
+                for (int lane = 1; lane < 3; ++lane)
+                {
+                    const float x = side * road * lane / 3;
+                    drawLine(-x, start, end, lanePaint, lineWidth);
+                    if (dash >= k_solidLengthInDashes)
+                    {
+                        drawLine(x, dash == k_solidLengthInDashes ? stop : start, end, lanePaint, lineWidth);
+                    }
+                }
             }
+            line.clear();
+            addMark(line, side * 2.5f * lineWidth, side * (road - lineWidth), innerEdge, outerEdge);
+            ground.fillPath(line, lanePaint);
         }
-        const AvenueHaze haze = avenue.streetHaze(k_crosswalkMiddle);
-        const float farDepth = avenue.camera.projectDepth(k_signalCrossingDepth);
-        const float nearDepth = avenue.camera.projectDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan));
-        const float farY = base + (height - base) * farDepth;
-        const float nearY = base + (height - base) * nearDepth;
+
         PixelPath stripes;
+        const float stripeWidth = road / 17;
         for (int stripe = -8; stripe < 8; ++stripe)
         {
-            const float x = road * stripe / 8;
-            addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
-                { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
+            const float center = road * (stripe + .5f) / 8;
+            addMark(stripes, center - .5f * stripeWidth, center + .5f * stripeWidth, k_farEdge, k_nearEdge);
         }
+        const AvenueHaze haze = avenue.streetHaze(k_crosswalkMiddle);
         ground.fillPath(stripes, SolidColor{ haze.glowing(crossingPaint) });
     }
 

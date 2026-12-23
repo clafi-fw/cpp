@@ -171,6 +171,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
         [[nodiscard]] SceneFrame uprightAt(const SceneFrame& ground, FloatPoint base, float size) const;
         [[nodiscard]] float tunnelBackDepth() const;
+        [[nodiscard]] float depthFractionPerRoadUnit() const;
         [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
