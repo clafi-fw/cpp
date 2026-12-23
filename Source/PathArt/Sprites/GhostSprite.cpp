@@ -45,8 +45,7 @@ namespace ClaFi::PathArt
             arm.quadTo({ side * 26.0f, -11.0f }, { side * 25.0f, 0.0f });
             arm.quadTo({ side * 23.0f, 9.0f }, { 0.0f, 8.0f });
             arm.close();
-            const Matrix3x2 toCanvas = ghost.toCanvas * shoulder;
-            ghost.canvas.drawPath(arm, { halo, cloth }, &toCanvas);
+            ghost.drawPath(arm, { halo, cloth }, shoulder);
         }
 
         PixelPath body;
@@ -64,7 +63,7 @@ namespace ClaFi::PathArt
         }
         body.quadTo({ -42.0f, 28.0f }, { -40.0f, 0.0f });
         body.close();
-        ghost.canvas.drawPath(body, { halo, cloth }, &ghost.toCanvas);
+        ghost.drawPath(body, { halo, cloth });
 
         const float look = 5.0f * pose.heading;
         const float blink = fractionalPart(cycleTime * 6.0f + 0.3f) > 0.97f ? 0.12f : 1.0f;

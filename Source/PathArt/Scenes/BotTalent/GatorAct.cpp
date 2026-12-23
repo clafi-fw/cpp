@@ -157,7 +157,7 @@ namespace ClaFi::PathArt
             lines.moveTo(tip + direction * inner);
             lines.lineTo(tip + direction * outer);
         }
-        strokeShape(frame, lines, SolidColor{ MagicColors::White.withOpacity(1.0f - m_chomp) },
+        frame.drawPath(lines, SolidColor{ MagicColors::White.withOpacity(1.0f - m_chomp) },
             2.0f * unit);
     }
 }

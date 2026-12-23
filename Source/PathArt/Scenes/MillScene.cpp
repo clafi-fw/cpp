@@ -578,10 +578,14 @@ namespace ClaFi::PathArt
         for (const float turn : { a1, a1 + 3.1415f })
         {
             const FloatPoint middle = pointOnEllipse({ w * 0.5f, h * 0.2f }, { rX, rY }, turn);
-            const Matrix3x2 place = Matrix3x2::Translation(m_offset + middle)
+            const Matrix3x2 place = Matrix3x2::Translation(middle)
                 * Matrix3x2::Scale((0.8f + (std::sin(turn) + 1.0f) * 0.2f) * m_objectsScale);
-            drawCloud(canvas, place, Color::between(cloud, glowOnCloud,
-                celestialGlowAt(frame, m_sunPos, middle, theme().celestialGlowStrength)));
+            const Color color = Color::between(cloud, glowOnCloud,
+                celestialGlowAt(frame, m_sunPos, middle, theme().celestialGlowStrength));
+            frame.drawPath(cloudOutline(), {
+                PathDrawLayer::Fill(color),
+                PathDrawLayer::OuterGlow(color, 10.0f)
+            }, place);
         }
         // The bolt comes down behind the land, and the flash lights the sky alone.
         SceneFrame sky = frame;
@@ -834,14 +838,6 @@ namespace ClaFi::PathArt
         {
             canvas.drawImagePart(image, visible, {}, 1.0f);
         }
-    }
-
-    void MillScene::drawCloud(Canvas& canvas, const Matrix3x2& place, const Color color)
-    {
-        canvas.drawPath(cloudOutline(), {
-            PathDrawLayer::Fill(color),
-            PathDrawLayer::OuterGlow(color, 10.0f)
-        }, &place);
     }
 
     namespace
@@ -1274,7 +1270,7 @@ namespace ClaFi::PathArt
                 ridges.lineTo(x, groundY - ridgeHeightShare(range, x / frame.width) * frame.height);
             ridges.lineTo(frame.width + step, groundY);
             ridges.close();
-            fillShape(frame, ridges, hazedRidge(theme, frame.height, k_mountainTopShare,
+            frame.fillPath(ridges, hazedRidge(theme, frame.height, k_mountainTopShare,
                 groundY, range.parallax, theme.mountainTop, theme.mountainFoot));
         }
 
@@ -1288,7 +1284,7 @@ namespace ClaFi::PathArt
                 hills.lineTo(x, farHillsTopAt(frame, x));
             hills.lineTo(frame.width + step, groundY + 4.0f);
             hills.close();
-            fillShape(frame, hills, LinearGradient::Simple(
+            frame.fillPath(hills, LinearGradient::Simple(
                 { 0.0f, frame.height * 0.51f }, { 0.0f, groundY },
                 theme.hazed(landAt(frame, theme, frame.height * 0.48f), k_farHillsParallax),
                 theme.hazed(landAt(frame, theme, groundY), k_farHillsParallax)));
@@ -1367,7 +1363,7 @@ namespace ClaFi::PathArt
                     points.push_back(pointAt(frame, share));
                 PixelPath outline;
                 addSmoothLoop(outline, points);
-                fillShape(frame, outline, knollLand);
+                frame.fillPath(outline, knollLand);
             }
         }
 
@@ -1547,7 +1543,7 @@ namespace ClaFi::PathArt
             left.insert(left.end(), right.rbegin(), right.rend());
             PixelPath path;
             addSmoothLoop(path, left);
-            fillShape(frame, path, LinearGradient::Simple(
+            frame.fillPath(path, LinearGradient::Simple(
                 { 0.0f, frame.height * 0.572f }, { 0.0f, frame.height * 0.68f },
                 theme.hazed(theme.trail, k_knollParallax), theme.trail));
         }
@@ -1600,7 +1596,7 @@ namespace ClaFi::PathArt
         {
             const float groundY = frame.height * k_horizonShare;
             const Color farWater = Color::between(theme.riverTop, theme.skyBottom, 0.55f);
-            fillShape(frame, river, LinearGradient{
+            frame.fillPath(river, LinearGradient{
                 .startPoint = { 0.0f, groundY },
                 .endPoint = { 0.0f, frame.height },
                 .stops = {
@@ -1634,19 +1630,19 @@ namespace ClaFi::PathArt
             deck.lineTo(62.0f, 6.0f);
             deck.quadTo({ 0.0f, -22.0f }, { -62.0f, 6.0f });
             deck.close();
-            fillShape(frame, deck, SolidColor{ wood }, place);
+            frame.fillPath(deck, SolidColor{ wood }, place);
             PixelPath underside;
             underside.moveTo(-62.0f, 6.0f);
             underside.quadTo({ 0.0f, -22.0f }, { 62.0f, 6.0f });
             underside.lineTo(62.0f, 9.0f);
             underside.quadTo({ 0.0f, -17.0f }, { -62.0f, 9.0f });
             underside.close();
-            fillShape(frame, underside, SolidColor{ woodShade }, place);
+            frame.fillPath(underside, SolidColor{ woodShade }, place);
 
             PixelPath rail;
             rail.moveTo(-58.0f, -14.0f);
             rail.quadTo({ 0.0f, -44.0f }, { 58.0f, -14.0f });
-            strokeShape(frame, rail, SolidColor{ railLight }, 2.6f, StrokeCap::Round, place);
+            frame.drawPath(rail, SolidColor{ railLight }, 2.6f, StrokeCap::Round, place);
             PixelPath posts;
             for (int i = -2; i <= 2; ++i)
             {
@@ -1656,11 +1652,11 @@ namespace ClaFi::PathArt
                 posts.moveTo(x, deckTop);
                 posts.lineTo(x, railHeight);
             }
-            strokeShape(frame, posts, SolidColor{ wood }, 3.2f, StrokeCap::Round, place);
+            frame.drawPath(posts, SolidColor{ wood }, 3.2f, StrokeCap::Round, place);
             PixelPath railShade;
             railShade.moveTo(-55.0f, -8.0f);
             railShade.quadTo({ 0.0f, -38.0f }, { 55.0f, -8.0f });
-            strokeShape(frame, railShade, SolidColor{ woodShade }, 1.6f, StrokeCap::Round, place);
+            frame.drawPath(railShade, SolidColor{ woodShade }, 1.6f, StrokeCap::Round, place);
         }
 
         // Each mirrored about the line where it meets the ground or the water. The house is kept to
@@ -1729,7 +1725,7 @@ namespace ClaFi::PathArt
                 const float radius = (6.0f + ringAge * 22.0f) * size;
                 PixelPath ring;
                 ring.drawEllipse(center, radius, radius * 0.3f);
-                strokeShape(frame, ring, SolidColor{ wave.faded((1.0f - ringAge / k_ringLife)
+                frame.drawPath(ring, SolidColor{ wave.faded((1.0f - ringAge / k_ringLife)
                     * 0.9f) }, 1.4f * size);
             }
         }
@@ -1763,7 +1759,7 @@ namespace ClaFi::PathArt
                 birds.quadTo({ at.x + span * 0.4f, at.y - span * 0.2f },
                     { at.x + span, at.y - flap * span * 0.5f });
             }
-            strokeShape(frame, birds, SolidColor{ theme.flock }, 1.76f * unit);
+            frame.drawPath(birds, SolidColor{ theme.flock }, 1.76f * unit);
         }
 
         void drawDuck(const SceneFrame& frame, const SwimmingDuck& duck, const DuckColors& colors)
@@ -1776,7 +1772,7 @@ namespace ClaFi::PathArt
             shape.cubicTo({ 16.0f, -6.0f }, { 14.0f, 0.0f }, { 8.0f, 0.0f });
             shape.lineTo(-14.0f, 0.0f);
             shape.close();
-            fillShape(body, shape, SolidColor{ colors.body });
+            body.fillPath(shape, SolidColor{ colors.body });
             body.fillEllipse({ -3.0f, -8.0f }, 9.0f, 4.0f, SolidColor{ colors.wing }, -0.15f);
             body.fillCircle({ 10.0f, -16.0f + duck.paddle * 0.6f }, 6.0f, SolidColor{ colors.body });
             shape.clear();
@@ -1784,7 +1780,7 @@ namespace ClaFi::PathArt
             shape.lineTo(22.0f, -14.5f);
             shape.lineTo(15.0f, -13.0f);
             shape.close();
-            fillShape(body, shape, SolidColor{ colors.beak });
+            body.fillPath(shape, SolidColor{ colors.beak });
             body.fillCircle({ 12.0f, -17.5f }, 1.1f, SolidColor{ colors.eye });
         }
 
@@ -1810,7 +1806,7 @@ namespace ClaFi::PathArt
                 const ScopedCanvasClip clipScope{ frame.canvas,
                     frame.toCanvas.mapRect({ 0.0f, row, frame.width,
                     row + 1.0f }) };
-                strokeShape(water, wake, paint, k_wakeWidth);
+                water.drawPath(wake, paint, k_wakeWidth);
             }
         }
 
@@ -1854,7 +1850,7 @@ namespace ClaFi::PathArt
                 tail.lineTo(-17.0f, -5.0f);
                 tail.lineTo(-17.0f, 5.0f);
                 tail.close();
-                fillShape(fish, tail, scales);
+                fish.fillPath(tail, scales);
             }
         }
 
@@ -1881,14 +1877,14 @@ namespace ClaFi::PathArt
                 shape.addCubicEllipse({}, 4.5f * open + 0.5f, 4.0f);
                 const Matrix3x2 upper = Matrix3x2::Translation(side * 4.0f * open, -3.0f)
                     * Matrix3x2::Rotation(side * 0.4f);
-                fillShape(butterfly, shape, wing, upper);
-                strokeShape(butterfly, shape, edge, 0.8f, StrokeCap::Round, upper);
+                butterfly.fillPath(shape, wing, upper);
+                butterfly.drawPath(shape, edge, 0.8f, StrokeCap::Round, upper);
                 shape.clear();
                 shape.addCubicEllipse({}, 3.0f * open + 0.4f, 2.6f);
                 const Matrix3x2 lower = Matrix3x2::Translation(side * 3.0f * open, 2.0f)
                     * Matrix3x2::Rotation(-side * 0.4f);
-                fillShape(butterfly, shape, wing, lower);
-                strokeShape(butterfly, shape, edge, 0.8f, StrokeCap::Round, lower);
+                butterfly.fillPath(shape, wing, lower);
+                butterfly.drawPath(shape, edge, 0.8f, StrokeCap::Round, lower);
             }
             butterfly.fillRectangle({ -0.6f, -5.0f, 0.6f, 4.0f }, edge);
         }
@@ -1960,7 +1956,7 @@ namespace ClaFi::PathArt
                 snow));
             const Color bankBottom = theme.shadedForeground(Color::between(theme.hillBottom,
                 theme.hillTop, snow));
-            fillShape(frame, bank, LinearGradient::Simple({ 0.0f, h * 0.86f }, { 0.0f, h },
+            frame.fillPath(bank, LinearGradient::Simple({ 0.0f, h * 0.86f }, { 0.0f, h },
                 bankTop, bankBottom));
 
             const Color grass = theme.shadedForeground(theme.grassBlade.light);
@@ -2027,7 +2023,7 @@ namespace ClaFi::PathArt
                     petalRing.addCubicEllipse(FloatPoint{ x + sway, y } + offset, 3.0f * unit, 2.2f * unit);
                 }
                 const Color petal = petals[static_cast<std::size_t>(flower.petal)];
-                fillShape(frame, petalRing, SolidColor{ petal });
+                frame.fillPath(petalRing, SolidColor{ petal });
                 frame.fillCircle({ x + sway, y }, 2.4f * unit, SolidColor{ flowerHeart });
             }
         }
@@ -2058,21 +2054,21 @@ namespace ClaFi::PathArt
                 leaf.quadTo({ x + side * 3.0f * scale, y - leafHeight * 0.5f },
                     { x + 2.6f * scale, y });
                 leaf.close();
-                fillShape(frame, leaf, SolidColor{ side < 0.0f ? stemShade : stem });
+                frame.fillPath(leaf, SolidColor{ side < 0.0f ? stemShade : stem });
             }
             PixelPath stalk;
             stalk.moveTo(x, y);
             stalk.quadTo({ x + lean * 0.2f, y - tall * 0.6f }, { x + lean, y - tall });
-            strokeShape(frame, stalk, SolidColor{ stem }, 3.0f * scale);
+            frame.drawPath(stalk, SolidColor{ stem }, 3.0f * scale);
             const FloatPoint headMiddle = { x + lean * 0.93f, y - tall * 0.86f };
             const Matrix3x2 headPlace = Matrix3x2::Translation(headMiddle)
                 * Matrix3x2::Rotation(lean / tall);
             PixelPath headShape;
             headShape.addCubicEllipse({}, 4.6f * scale, 13.0f * scale);
-            fillShape(frame, headShape, SolidColor{ head }, headPlace);
+            frame.fillPath(headShape, SolidColor{ head }, headPlace);
             PixelPath headShine;
             headShine.addCubicEllipse({ 1.6f * scale, -2.0f * scale }, 1.6f * scale, 9.0f * scale);
-            fillShape(frame, headShine, SolidColor{ headLight }, headPlace);
+            frame.fillPath(headShine, SolidColor{ headLight }, headPlace);
         }
 
         void drawShoreCattails(const SceneFrame& frame, const SceneTheme& theme,

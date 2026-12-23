@@ -69,8 +69,8 @@ namespace ClaFi::PathArt
         const FloatPoint corner = { radius, radius };
         const LinearGradient metal = LinearGradient::Simple(center - corner, center + corner,
             gear.metal.light, gear.metal.shade);
-        fillShape(frame, body, metal);
-        strokeShape(frame, body, SolidColor{ GearColors::Edge }, frame.unit);
+        frame.fillPath(body, metal);
+        frame.drawPath(body, SolidColor{ GearColors::Edge }, frame.unit);
 
         if (rimInner > 0.0f)
         {
@@ -87,9 +87,9 @@ namespace ClaFi::PathArt
                 });
                 const Matrix3x2 place = Matrix3x2::Translation(center)
                     * Matrix3x2::Rotation(spokeAngle);
-                fillShape(frame, spoke, LinearGradient::Simple({ 0.0f, -radius }, { 0.0f, radius },
+                frame.fillPath(spoke, LinearGradient::Simple({ 0.0f, -radius }, { 0.0f, radius },
                     gear.metal.light, gear.metal.shade), place);
-                strokeShape(frame, spoke, SolidColor{ GearColors::Edge.withOpacity(0.45f) },
+                frame.drawPath(spoke, SolidColor{ GearColors::Edge.withOpacity(0.45f) },
                     frame.unit, StrokeCap::Round, place);
             }
         }
@@ -97,7 +97,7 @@ namespace ClaFi::PathArt
         {
             PixelPath ring;
             ring.addCubicEllipse(center, rootRadius * 0.7f, rootRadius * 0.7f);
-            strokeShape(frame, ring, SolidColor{ GearColors::Edge.withOpacity(0.35f) },
+            frame.drawPath(ring, SolidColor{ GearColors::Edge.withOpacity(0.35f) },
                 1.2f * frame.unit);
         }
 
@@ -105,9 +105,9 @@ namespace ClaFi::PathArt
         const FloatPoint hubCorner = { hubRadius, hubRadius };
         PixelPath hub;
         hub.addCubicEllipse(center, hubRadius, hubRadius);
-        fillShape(frame, hub, LinearGradient::Simple(center - hubCorner, center + hubCorner,
+        frame.fillPath(hub, LinearGradient::Simple(center - hubCorner, center + hubCorner,
             gear.metal.light, gear.metal.shade));
-        strokeShape(frame, hub, SolidColor{ GearColors::Edge.withOpacity(0.5f) }, frame.unit);
+        frame.drawPath(hub, SolidColor{ GearColors::Edge.withOpacity(0.5f) }, frame.unit);
         frame.fillCircle(center, std::max(radius * 0.08f, 3.0f * frame.unit),
             SolidColor{ GearColors::Axle });
         const float glintRadius = std::max(radius * 0.03f, 1.2f * frame.unit);

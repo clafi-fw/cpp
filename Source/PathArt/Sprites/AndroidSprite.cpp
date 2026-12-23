@@ -457,7 +457,7 @@ namespace ClaFi::PathArt
                     ribbons.lineTo(crossing + halfStroke);
                 }
             }
-            strokeShape(body, ribbons, SolidColor{ AndroidColors::Ribbon }, 2.4f);
+            body.drawPath(ribbons, SolidColor{ AndroidColors::Ribbon }, 2.4f);
         }
 
         // From behind, the chest panel gives way to three vents.
@@ -466,10 +466,10 @@ namespace ClaFi::PathArt
             const bool fromBehind = pose.facing < 0.0f;
             PixelPath torso;
             torso.drawRoundedRect(k_torsoBox, 18.0f, 18.0f);
-            fillShape(upper, torso, LinearGradient::Simple({ -40.0f, -115.0f }, { 40.0f, -3.0f },
+            upper.fillPath(torso, LinearGradient::Simple({ -40.0f, -115.0f }, { 40.0f, -3.0f },
                 fromBehind ? AndroidColors::BackLight : AndroidColors::MetalLight,
                 fromBehind ? AndroidColors::BackShade : AndroidColors::MetalShade));
-            strokeShape(upper, torso, SolidColor{ AndroidColors::MetalEdge }, 1.6f);
+            upper.drawPath(torso, SolidColor{ AndroidColors::MetalEdge }, 1.6f);
             if (fromBehind)
             {
                 for (int i = 0; i != 3; ++i)
@@ -492,7 +492,7 @@ namespace ClaFi::PathArt
                         || (pose.lights == ChestLights::Chase && i == chasing)
                         || (pose.lights == ChestLights::Pink && i == k_pinkLight);
                     if (lit)
-                        drawGlow(upper, light, 12.0f, color.withOpacity(0.6f));
+                        upper.drawGlow(light, 12.0f, color.withOpacity(0.6f));
                     upper.fillCircle(light, 4.2f,
                         SolidColor{ color.withOpacity(lit ? 1.0f : 0.28f) });
                 }
@@ -527,12 +527,12 @@ namespace ClaFi::PathArt
                 front.lineTo(12.0f, -41.0f);
                 front.lineTo(22.0f, -80.0f);
                 front.close();
-                fillShape(panel, front, cloth);
+                panel.fillPath(front, cloth);
                 if (silhouette)
                 {
                     continue;
                 }
-                strokeShape(panel, front, SolidColor{ JacketColors::Edge }, 1.5f);
+                panel.drawPath(front, SolidColor{ JacketColors::Edge }, 1.5f);
 
                 PixelPath lapel;
                 lapel.moveTo(13.0f, -117.0f);
@@ -543,7 +543,7 @@ namespace ClaFi::PathArt
                 lapel.lineTo(13.0f, -45.0f);
                 lapel.lineTo(22.0f, -80.0f);
                 lapel.close();
-                fillShape(panel, lapel, SolidColor{ JacketColors::Lapel });
+                panel.fillPath(lapel, SolidColor{ JacketColors::Lapel });
                 for (int row = 0; row < 10; ++row)
                 {
                     const float y = -106.0f + static_cast<float>(row) * 10.5f;
@@ -605,15 +605,15 @@ namespace ClaFi::PathArt
             crown.close();
             if (silhouette)
             {
-                fillShape(hat, brim, *silhouette);
-                fillShape(hat, crown, *silhouette);
+                hat.fillPath(brim, *silhouette);
+                hat.fillPath(crown, *silhouette);
                 return;
             }
-            fillShape(hat, brim, SolidColor{ FedoraColors::FeltShade });
-            strokeShape(hat, brim, SolidColor{ FedoraColors::Rim }, 1.7f);
-            fillShape(hat, crown, LinearGradient::Simple({ -27.0f, -15.0f }, { 29.0f, -9.0f },
+            hat.fillPath(brim, SolidColor{ FedoraColors::FeltShade });
+            hat.drawPath(brim, SolidColor{ FedoraColors::Rim }, 1.7f);
+            hat.fillPath(crown, LinearGradient::Simple({ -27.0f, -15.0f }, { 29.0f, -9.0f },
                 FedoraColors::FeltLight, FedoraColors::FeltShade));
-            strokeShape(hat, crown, SolidColor{ FedoraColors::Rim }, 1.4f);
+            hat.drawPath(crown, SolidColor{ FedoraColors::Rim }, 1.4f);
 
             PixelPath band;
             band.moveTo(-29.0f, -7.0f);
@@ -621,12 +621,12 @@ namespace ClaFi::PathArt
             band.lineTo(30.0f, -2.0f);
             band.quadTo({ 4.0f, 5.0f }, { -30.0f, 1.0f });
             band.close();
-            fillShape(hat, band, SolidColor{ FedoraColors::Band });
+            hat.fillPath(band, SolidColor{ FedoraColors::Band });
 
             PixelPath crease;
             crease.moveTo(-24.0f, -23.0f);
             crease.quadTo({ -10.0f, -15.0f }, { 1.0f, -24.0f });
-            strokeShape(hat, crease, SolidColor{ FedoraColors::Crease }, 2.6f);
+            hat.drawPath(crease, SolidColor{ FedoraColors::Crease }, 2.6f);
         }
 
         // From behind, the visor gives way to a plate with two bolts.
@@ -639,10 +639,10 @@ namespace ClaFi::PathArt
             head.fillCircle({ 38.0f, -28.0f }, 8.0f, joint);
             PixelPath skull;
             skull.drawRoundedRect(k_skullBox, 22.0f, 22.0f);
-            fillShape(head, skull, LinearGradient::Simple({ -30.0f, -58.0f }, { 30.0f, 0.0f },
+            head.fillPath(skull, LinearGradient::Simple({ -30.0f, -58.0f }, { 30.0f, 0.0f },
                 fromBehind ? AndroidColors::BackLight : AndroidColors::HeadLight,
                 AndroidColors::HeadShade));
-            strokeShape(head, skull, SolidColor{ AndroidColors::MetalEdge }, 1.6f);
+            head.drawPath(skull, SolidColor{ AndroidColors::MetalEdge }, 1.6f);
             if (fromBehind)
             {
                 head.fillRoundedRectangle({ -22.0f, -44.0f, 22.0f, -20.0f }, 9.0f,
@@ -665,7 +665,7 @@ namespace ClaFi::PathArt
                 for (const float eyeLeft : { -19.0f, 5.0f })
                 {
                     const float left = eyeLeft + pose.look;
-                    drawGlow(head, { left + 7.0f, eyeY }, 13.0f,
+                    head.drawGlow({ left + 7.0f, eyeY }, 13.0f,
                         AndroidColors::EyeGlow.withOpacity(0.35f));
                     const FloatRect eye = {
                         left,
@@ -682,7 +682,7 @@ namespace ClaFi::PathArt
                     grille.moveTo(x, -12.0f + faceDrop);
                     grille.lineTo(x, -6.0f + 0.6f * faceDrop);
                 }
-                strokeShape(head, grille, SolidColor{ AndroidColors::Neck }, 2.4f);
+                head.drawPath(grille, SolidColor{ AndroidColors::Neck }, 2.4f);
             }
 
             if (pose.wearsFedora)
@@ -706,7 +706,7 @@ namespace ClaFi::PathArt
             antennaFrame.drawLine({ 0.0f, antennaFoot }, { 0.0f, stalkTop },
                 SolidColor{ AndroidColors::Neck }, 3.0f);
             if (antennaLit)
-                drawGlow(antennaFrame, { 0.0f, ballY }, 14.0f,
+                antennaFrame.drawGlow({ 0.0f, ballY }, 14.0f,
                     AndroidColors::AntennaGlow.withOpacity(0.6f));
             antennaFrame.fillCircle({ 0.0f, ballY }, k_antennaTipRadius,
                 SolidColor{ antennaLit ? AndroidColors::AntennaOn : AndroidColors::AntennaOff });
@@ -769,13 +769,13 @@ namespace ClaFi::PathArt
             glove.close();
             if (silhouette)
             {
-                fillShape(hand, glove, *silhouette);
+                hand.fillPath(glove, *silhouette);
                 return;
             }
 
-            fillShape(hand, glove, LinearGradient::Simple({ 2.0f, -8.0f }, { 4.0f, 13.0f },
+            hand.fillPath(glove, LinearGradient::Simple({ 2.0f, -8.0f }, { 4.0f, 13.0f },
                 GloveColors::White, GloveColors::Shade));
-            strokeShape(hand, glove, SolidColor{ GloveColors::Seam }, 0.9f);
+            hand.drawPath(glove, SolidColor{ GloveColors::Seam }, 0.9f);
             hand.drawLine({ -7.0f, -5.0f }, { -7.0f, 6.0f },
                 SolidColor{ GloveColors::Seam }, 0.8f);
             constexpr std::array<FloatPoint, 5> k_sequins{
@@ -813,12 +813,12 @@ namespace ClaFi::PathArt
                 PixelPath fist;
                 fist.drawRoundedRect(FloatRect{ arm.end.x - 10.0f, arm.end.y - 6.0f,
                     arm.end.x + 10.0f, arm.end.y + 10.0f }, 6.0f, 6.0f);
-                fillShape(upper, fist, hand);
+                upper.fillPath(fist, hand);
                 if (!silhouette)
                 {
                     const Color edge = side.wearsWhiteGlove ? GloveColors::Seam
                         : AndroidColors::MetalEdge;
-                    strokeShape(upper, fist, SolidColor{ edge }, 1.2f);
+                    upper.drawPath(fist, SolidColor{ edge }, 1.2f);
                 }
                 return;
             }

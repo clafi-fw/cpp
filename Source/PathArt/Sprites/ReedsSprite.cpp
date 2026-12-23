@@ -36,7 +36,7 @@ namespace ClaFi::PathArt
                 PixelPath stem;
                 stem.moveTo(0.0f, 0.0f);
                 stem.lineTo(0.0f, -40.0f);
-                strokeShape(frame, stem, SolidColor{ colors.stem.withOpacity(opacity) }, 2.0f,
+                frame.drawPath(stem, SolidColor{ colors.stem.withOpacity(opacity) }, 2.0f,
                     StrokeCap::Round, place);
 
                 PixelPath head;
@@ -48,7 +48,7 @@ namespace ClaFi::PathArt
                 head.quadTo({ 2.5f, -22.5f }, { 0.0f, -22.5f });
                 head.quadTo({ -2.5f, -22.5f }, { -2.5f, -25.0f });
                 head.close();
-                fillShape(frame, head, LinearGradient::Simple({ 0.0f, -44.5f }, { 0.0f, -22.5f },
+                frame.fillPath(head, LinearGradient::Simple({ 0.0f, -44.5f }, { 0.0f, -22.5f },
                     headTop.toColor().withOpacity(opacity),
                     headBottom.toColor().withOpacity(opacity)),
                     place * Matrix3x2::Scale(0.35f + 0.65f * pose.fur, 1.0f));

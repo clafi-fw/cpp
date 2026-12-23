@@ -159,7 +159,7 @@ namespace ClaFi::PathArt
                 strand.cubicTo({ root * bellWidth, length * 0.24f }, { midX, length * 0.38f },
                     { midX, length * 0.55f });
                 strand.cubicTo({ midX, length * 0.74f }, { tipX - 4, tipY - 13 }, { tipX, tipY });
-                strokeShape(body, strand, SolidColor{ colors.filament }, 1.3f);
+                body.drawPath(strand, SolidColor{ colors.filament }, 1.3f);
             }
             for (int i = -1; i <= 1; ++i)
             {
@@ -172,7 +172,7 @@ namespace ClaFi::PathArt
                 arm.cubicTo({ x + 15, 52 }, { x - 2 + curl, 46 }, { x + 9 + curl, 35 });
                 arm.cubicTo({ x + 20 + curl, 22 }, { x + 2, 11 }, { x + 6, -10 });
                 arm.close();
-                fillShape(bell, arm, LinearGradient::Simple({ x, -9 }, { x, 68 },
+                bell.fillPath(arm, LinearGradient::Simple({ x, -9 }, { x, 68 },
                     colors.rim, colors.filament.withOpacity(0.20f)));
             }
 
@@ -186,7 +186,7 @@ namespace ClaFi::PathArt
             canopy.close();
             const Color shadow = Color::between(colors.rim, colors.crown, 0.32f);
             const Color rim = Color::between(shadow, colors.crown.fullyOpaque(), light);
-            fillShape(bell, canopy, LinearGradient{ { -8, -59 }, { 10, 10 }, {
+            bell.fillPath(canopy, LinearGradient{ { -8, -59 }, { 10, 10 }, {
                 { 0, colors.crown }, { 0.47f, rim }, { 0.8f, colors.filament },
                 { 1, colors.crown }
             } });
@@ -197,12 +197,12 @@ namespace ClaFi::PathArt
                 ribs.moveTo(-5 + x * 0.12f, -56);
                 ribs.cubicTo({ x * 0.76f, -47 }, { x * 1.13f, -25 }, { x, 2 });
             }
-            strokeShape(bell, ribs, SolidColor{ colors.crown.withOpacity(0.45f + 0.55f * light) },
+            bell.drawPath(ribs, SolidColor{ colors.crown.withOpacity(0.45f + 0.55f * light) },
                 1.25f + light);
             PixelPath highlight;
             highlight.moveTo(-43, -28);
             highlight.cubicTo({ -39, -40 }, { -29, -50 }, { -17, -52 });
-            strokeShape(bell, highlight, SolidColor{ colors.crown.withOpacity(0.72f) }, 2.8f);
+            bell.drawPath(highlight, SolidColor{ colors.crown.withOpacity(0.72f) }, 2.8f);
             for (int i = 0; i < 4; ++i)
             {
                 const float angle = 0.25f * std::numbers::pi_v<float>
@@ -214,7 +214,7 @@ namespace ClaFi::PathArt
             PixelPath lip;
             lip.moveTo(-54, -2);
             lip.cubicTo({ -28, -11 }, { 27, -10 }, { 54, -2 });
-            strokeShape(bell, lip, SolidColor{ colors.crown }, 2.3f);
+            bell.drawPath(lip, SolidColor{ colors.crown }, 2.3f);
             for (int i = 0; i < 27; ++i)
             {
                 const float x = (pseudoRandom(i, 3.4f) - 0.5f) * 83;
@@ -255,17 +255,17 @@ namespace ClaFi::PathArt
                 whorl.cubicTo({ 28, 8 }, { 12, 16 }, { -7, 13 });
                 whorl.cubicTo({ -24, 11 }, { -32, 3 }, { -26, -8 });
                 whorl.close();
-                fillShape(coil, whorl, LinearGradient{ { 17, -16 }, { -18, 8 }, {
+                coil.fillPath(whorl, LinearGradient{ { 17, -16 }, { -18, 8 }, {
                     { 0, 0xFFD0BCA9 }, { 0.34f, 0xFFBAA29B }, { 0.68f, 0xFF978D93 }, { 1, 0xFF616A76 }
                 } });
                 PixelPath suture;
                 suture.moveTo(-25, -12);
                 suture.cubicTo({ -17, -2 }, { 9, 0 }, { 24, -10 });
-                strokeShape(coil, suture, SolidColor{ 0x763C5260 }, 3.6f);
+                coil.drawPath(suture, SolidColor{ 0x763C5260 }, 3.6f);
                 PixelPath ridge;
                 ridge.moveTo(-23, -12);
                 ridge.cubicTo({ -12, -3 }, { 9, -3 }, { 20, -9 });
-                strokeShape(coil, ridge, LinearGradient::Simple({ -23, -10 }, { 22, -9 },
+                coil.drawPath(ridge, LinearGradient::Simple({ -23, -10 }, { 22, -9 },
                     0x0075878A, 0x91BCB6A8), 1.3f);
             };
             drawWhorl({ -9, -107 }, 0.19f);
@@ -286,7 +286,7 @@ namespace ClaFi::PathArt
             body.cubicTo({ -8, 28 }, { -5, 13 }, { -18, 8 });
             body.cubicTo({ -43, 0 }, { -54, -30 }, { -35, -52 });
             body.close();
-            fillShape(shell, body, glaze);
+            shell.fillPath(body, glaze);
             for (int i = 0; i < 3; ++i)
             {
                 const float x = -30 + i * 19.0f;
@@ -297,7 +297,7 @@ namespace ClaFi::PathArt
                 fold.cubicTo({ x + 11, y + 6 }, { x - 1, -34 }, { x + 8, -16 });
                 fold.cubicTo({ x - 6, -33 }, { x + 2, y + 11 }, { x - 6, y + 9 });
                 fold.close();
-                fillShape(shell, fold, LinearGradient::Simple({ x - 7, y }, { x + 8, y + 7 },
+                shell.fillPath(fold, LinearGradient::Simple({ x - 7, y }, { x + 8, y + 7 },
                     0x66768489, 0x839D9692));
             }
             PixelPath bands;
@@ -307,11 +307,11 @@ namespace ClaFi::PathArt
             bands.cubicTo({ -37, -23 }, { -24, -18 }, { -8, -20 });
             bands.moveTo(-38, -20);
             bands.quadTo({ -24, -9 }, { -10, -10 });
-            strokeShape(shell, bands, SolidColor{ 0x79526069 }, 2.1f, StrokeCap::Round);
+            shell.drawPath(bands, SolidColor{ 0x79526069 }, 2.1f, StrokeCap::Round);
             PixelPath thread;
             thread.moveTo(-37, -60);
             thread.cubicTo({ -30, -45 }, { -2, -43 }, { 22, -57 });
-            strokeShape(shell, thread, LinearGradient::Simple({ -36, -57 }, { 18, -55 },
+            shell.drawPath(thread, LinearGradient::Simple({ -36, -57 }, { 18, -55 },
                 0x005B7077, 0x86B6B0A1), 1.4f, StrokeCap::Round);
             PixelPath mouth;
             mouth.moveTo(26, -56);
@@ -322,7 +322,7 @@ namespace ClaFi::PathArt
             mouth.close();
             const float light = roseLight + blueLight;
             const float strength = std::min(light, 1.0f);
-            fillShape(shell, mouth, LinearGradient{ { -8, -28 }, { 38, -10 }, {
+            shell.fillPath(mouth, LinearGradient{ { -8, -28 }, { 38, -10 }, {
                 { 0, Color::between(0xFF3D3549, 0xFF806F84, strength) },
                 { 0.39f, Color::between(0xFF59465B, 0xFFAA91A0, strength) },
                 { 0.68f, Color::between(0xFF886870, 0xFFCCB4B1, strength) },
@@ -332,7 +332,7 @@ namespace ClaFi::PathArt
                 blueLight * blueLight / std::max(roseLight * roseLight + blueLight * blueLight, 0.000001f));
             if (strength > 0.005f)
             {
-                fillShape(shell, mouth, RadialGradient{
+                shell.fillPath(mouth, RadialGradient{
                     .center = { 29 - 12 * inspection, -31 + 8 * inspection },
                     .radiusX = 32 + 4 * inspection, .radiusY = 41,
                     .stops = { { 0, reflection.withOpacity((0.40f + 0.24f * inspection) * strength) },
@@ -345,7 +345,7 @@ namespace ClaFi::PathArt
                 sheen.quadTo({ 26, -13 }, { 21, -10 });
                 sheen.cubicTo({ 33, -25 }, { 43, -42 }, { 30, -52 });
                 sheen.close();
-                fillShape(shell, sheen, LinearGradient{ { 32, -52 }, { 26, -15 }, {
+                shell.fillPath(sheen, LinearGradient{ { 32, -52 }, { 26, -15 }, {
                     { 0, reflection.withOpacity(0) }, { 0.40f, reflection.withOpacity(0.48f * strength) },
                     { 1, reflection.withOpacity(0) }
                 } });
@@ -354,7 +354,7 @@ namespace ClaFi::PathArt
             lip.moveTo(26, -55);
             lip.cubicTo({ 22, -35 }, { -7, -33 }, { -9, -15 });
             lip.quadTo({ -15, 8 }, { 12, 26 });
-            strokeShape(shell, lip, LinearGradient{ { 23, -49 }, { 0, 16 }, {
+            shell.drawPath(lip, LinearGradient{ { 23, -49 }, { 0, 16 }, {
                 { 0, Color::between(0xFFC4ACA4, reflection.fullyOpaque(), 0.72f * strength) },
                 { 0.53f, Color::between(0xFF9C8991, reflection.fullyOpaque(), 0.32f * strength) },
                 { 1, 0xFF665F70 }
@@ -466,7 +466,7 @@ namespace ClaFi::PathArt
             PixelPath stem;
             stem.moveTo(0, 0);
             stem.quadTo({ 0, -length * 0.48f }, { bend, -length });
-            strokeShape(frame, stem, SolidColor{ color }, 0.07f * length);
+            frame.drawPath(stem, SolidColor{ color }, 0.07f * length);
             if (forks > 0)
             {
                 const SceneFrame tip = frame.within(Matrix3x2::Translation(bend, -length));
@@ -489,7 +489,7 @@ namespace ClaFi::PathArt
             body.lineTo(-7, 1.2f);
             body.quadTo({ 4, 6 }, { 12, 0 });
             body.close();
-            fillShape(fish, body, scales);
+            fish.fillPath(body, scales);
             fish.drawLine({ -5, 0.5f }, { 7, 0 }, silver, 0.8f);
             fish.fillCircle({ 8, -0.5f }, 0.85f, eye);
         }
@@ -580,18 +580,18 @@ namespace ClaFi::PathArt
             for (const FloatPoint offset : k_hazeOffsets)
             {
                 const SceneFrame mist = wreck.within(Matrix3x2::Translation(offset));
-                fillShape(mist, hull, timber);
-                fillShape(mist, portholes, SolidColor{ 0x06163140 });
-                strokeShape(mist, masts, timber, 4.1f);
-                strokeShape(mist, spars, timber, 2.6f);
-                strokeShape(mist, stays, SolidColor{ 0x071C394A }, 1.2f);
+                mist.fillPath(hull, timber);
+                mist.fillPath(portholes, SolidColor{ 0x06163140 });
+                mist.drawPath(masts, timber, 4.1f);
+                mist.drawPath(spars, timber, 2.6f);
+                mist.drawPath(stays, SolidColor{ 0x071C394A }, 1.2f);
             }
             if (eyesOpen)
             {
                 for (const float x : { -1.1f, 1.1f })
                 {
                     const FloatPoint eye = k_peekingPort + FloatPoint{ x, -0.35f };
-                    drawGlow(wreck, eye, 1.0f, 0x2B72A19F);
+                    wreck.drawGlow(eye, 1.0f, 0x2B72A19F);
                     wreck.fillCircle(eye, 0.38f, SolidColor{ 0x6681A5A1 });
                 }
             }
@@ -614,13 +614,13 @@ namespace ClaFi::PathArt
             tail.quadTo({ -20 * facing + 1.6f * beat, 0 }, { -17 * facing + 1.6f * beat, 6 });
             tail.quadTo({ -12 * facing, 2 }, { -8 * facing, 1.5f });
             tail.close();
-            fillShape(fish, tail, silhouette);
+            fish.fillPath(tail, silhouette);
             PixelPath dorsal;
             dorsal.moveTo(6 * facing, -5.5f);
             dorsal.quadTo({ 2 * facing, -10.6f }, { -7 * facing, -9.5f });
             dorsal.lineTo(-8 * facing, -4.5f);
             dorsal.close();
-            fillShape(fish, dorsal, silhouette);
+            fish.fillPath(dorsal, silhouette);
             const float flank = 12.5f * facing;
             const float thickness = 3.0f * towardViewer;
             fish.fillEllipse({}, std::hypot(flank, thickness), 8.0f, silhouette);
@@ -639,14 +639,14 @@ namespace ClaFi::PathArt
             stone.quadTo({ 0.63f, 0.14f }, { 0.03f, 0.10f });
             stone.quadTo({ -0.68f, 0.13f }, { -1, 0 });
             stone.close();
-            fillShape(rock, stone, LinearGradient::Simple({ -0.33f, -0.90f }, { 0.12f, 0.1f }, top, base));
+            rock.fillPath(stone, LinearGradient::Simple({ -0.33f, -0.90f }, { 0.12f, 0.1f }, top, base));
             PixelPath face;
             face.moveTo(shoulder, -0.91f);
             face.quadTo({ 0.43f, -0.94f }, { 0.62f, -0.64f });
             face.quadTo({ 0.80f, -0.51f }, { 0.89f, -0.30f });
             face.quadTo({ 0.58f, -0.59f }, { 0.27f, -0.55f });
             face.close();
-            fillShape(rock, face, SolidColor{ base.withOpacity(0.31f) });
+            rock.fillPath(face, SolidColor{ base.withOpacity(0.31f) });
         }
 
         void drawScallop(const SceneFrame& bed, const FloatPoint hinge, const FloatPoint size,
@@ -681,8 +681,8 @@ namespace ClaFi::PathArt
             valve.lineTo(0.25f, 0.03f);
             valve.close();
             const Color shade = Color::between(lip, k_fanBed.rock, 0.69f);
-            fillShape(shell, valve, LinearGradient::Simple({ -0.2f, -0.93f }, { 0.08f, 0.03f }, lip, shade));
-            fillShape(shell, ridges, SolidColor{ Color::between(lip, 0xFFDBCBB3, 0.32f).faded(0.72f) });
+            shell.fillPath(valve, LinearGradient::Simple({ -0.2f, -0.93f }, { 0.08f, 0.03f }, lip, shade));
+            shell.fillPath(ridges, SolidColor{ Color::between(lip, 0xFFDBCBB3, 0.32f).faded(0.72f) });
         }
 
         [[nodiscard]] float currentMargin(const float width)
@@ -769,7 +769,7 @@ namespace ClaFi::PathArt
             apron.quadTo({ 14, 12 }, { -13, 9 });
             apron.quadTo({ -29, 10 }, { -39, 3 });
             apron.close();
-            fillShape(sand, apron, LinearGradient::Simple({ -2, -4 }, { 0, 10 }, blades.faded(0.35f * settled), ground.withOpacity(0)));
+            sand.fillPath(apron, LinearGradient::Simple({ -2, -4 }, { 0, 10 }, blades.faded(0.35f * settled), ground.withOpacity(0)));
             sand.fillEllipse({ 0, 0 }, 21, 4, SolidColor{ ground.faded(0.65f * settled) });
             const float driftPerStroke = currentTravel(width, k_farBed.parallax) / (20 * 0.84f);
             drawDisturbedSand(sandAt(departure), strokes + 5, (bout + 3) % 4, silt, driftPerStroke);
@@ -791,7 +791,7 @@ namespace ClaFi::PathArt
                     legs.lineTo(side * (17 + spread) + 0.5f * reach, -4 + i * 2.5f + scoop - 0.5f * lift);
                     legs.lineTo(side * (22 + spread) + reach, 4 + i * 1.2f - scoop + 2 * walking - lift);
                 }
-                strokeShape(crab, legs, silhouette, 1.7f, StrokeCap::Round);
+                crab.drawPath(legs, silhouette, 1.7f, StrokeCap::Round);
                 const FloatPoint claw = { side * (19 + 3 * scoop), -8 - 7 * scoop };
                 crab.drawLine({ side * 9, -2 }, claw, silhouette, 2.7f);
                 const SceneFrame pincer = crab.within(Matrix3x2::Translation(claw) * Matrix3x2::Scale(side * 1.18f, 1.18f));
@@ -803,7 +803,7 @@ namespace ClaFi::PathArt
                 fingers.quadTo({ 10, -2 }, { 4, 2 });
                 fingers.quadTo({ 0, 5 }, { -3, 1 });
                 fingers.close();
-                fillShape(pincer, fingers, clawTip);
+                pincer.fillPath(fingers, clawTip);
                 crab.drawLine({ side * 5, -5 }, { side * 7, -11 }, silhouette, 1.6f);
                 crab.fillCircle({ side * 7, -11 }, 1.5f, silhouette);
             }
@@ -814,7 +814,7 @@ namespace ClaFi::PathArt
             back.quadTo({ 11, 4 }, { 0, 5 });
             back.quadTo({ -11, 4 }, { -14, -4 });
             back.close();
-            fillShape(crab, back, silhouette);
+            crab.fillPath(back, silhouette);
             PixelPath sandLip;
             sandLip.moveTo(-30, 5);
             sandLip.quadTo({ -18, 1 }, { -12, 2 });
@@ -823,7 +823,7 @@ namespace ClaFi::PathArt
             sandLip.lineTo(32, 6);
             sandLip.quadTo({ 1, 12 }, { -30, 5 });
             sandLip.close();
-            fillShape(sand, sandLip, LinearGradient::Simple({ 0, 1 }, { 0, 9 }, ground.faded(settled), ground.withOpacity(0)));
+            sand.fillPath(sandLip, LinearGradient::Simple({ 0, 1 }, { 0, 9 }, ground.faded(settled), ground.withOpacity(0)));
         }
 
         [[nodiscard]] float clumpSpacing(const PlantBed& bed, const float width)
@@ -862,7 +862,7 @@ namespace ClaFi::PathArt
             shelf.lineTo(width + 64, reefFloor(bed, width + 64, height));
             shelf.lineTo(width + 64, height + 40);
             shelf.close();
-            fillShape(water, shelf, LinearGradient::Simple({ 0, shelfY - bed.relief },
+            water.fillPath(shelf, LinearGradient::Simple({ 0, shelfY - bed.relief },
                 { 0, shelfY + 44 }, rootColor, shelfBase));
             if (bed.parallax == k_farBed.parallax)
             {
@@ -997,8 +997,8 @@ namespace ClaFi::PathArt
                 leaves.close();
             }
             stem.lineTo(stalk(1.0f));
-            strokeShape(water, stem, SolidColor{ k_waterTheme.hazed(0xFF1F514E, k_nearBed.parallax) }, 2.8f);
-            fillShape(water, leaves, LinearGradient::Simple(stalk(1.0f), root,
+            water.drawPath(stem, SolidColor{ k_waterTheme.hazed(0xFF1F514E, k_nearBed.parallax) }, 2.8f);
+            water.fillPath(leaves, LinearGradient::Simple(stalk(1.0f), root,
                 k_waterTheme.hazed(0xFF437568, k_nearBed.parallax), k_waterTheme.hazed(0xFF193E42, k_nearBed.parallax)));
         }
 
@@ -1020,7 +1020,7 @@ namespace ClaFi::PathArt
             blade.cubicTo(waist + FloatPoint{ -0.4f * breadth, 0.15f * length },
                 foot + FloatPoint{ breadth, -0.22f * length }, foot + FloatPoint{ 3, 0 });
             blade.close();
-            fillShape(bed, blade, LinearGradient{ tip, foot, {
+            bed.fillPath(blade, LinearGradient{ tip, foot, {
                 { 0, 0xFF487B6F }, { 0.35f, 0xFF336663 }, { 0.55f, 0xFF285554 }, { 1, 0xFF193E42 }
             } });
         }
@@ -1137,7 +1137,7 @@ namespace ClaFi::PathArt
             drawBlowingDust(layer, cycleTime, count, seed, currentTravel(width, bed.parallax),
                 [&](const FloatPoint center, const float age, const int) {
                     const float fade = smoothStep(0, 0.06f, age) * smoothStep(1, 0.94f, age);
-                    drawGlow(layer, center, 15 * size, tint.faded(0.5f * fade));
+                    layer.drawGlow(center, 15 * size, tint.faded(0.5f * fade));
                 });
         };
         const float wreckX = width * 0.68f;

@@ -21,8 +21,8 @@ namespace ClaFi::PathArt
             const FloatPoint round = pointOnEllipse({}, { 20.0f, 6.0f }, angle);
             PixelPath star;
             addSparkle(star, stars.center + round * unit, 6.0f * unit);
-            strokeShape(frame, star, SolidColor{ stars.outline }, 1.4f * unit);
-            fillShape(frame, star, SolidColor{ stars.color });
+            frame.drawPath(star, SolidColor{ stars.outline }, 1.4f * unit);
+            frame.fillPath(star, SolidColor{ stars.color });
         }
     }
 }

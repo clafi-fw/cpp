@@ -24,7 +24,7 @@ namespace ClaFi::PathArt
 
         PixelPath farRim;
         farRim.drawCircle({ -5.0f, 2.0f }, k_rimRadius);
-        strokeShape(wheel, farRim, SolidColor{ Color::between(colors.wood, black, 0.45f) }, 4.0f);
+        wheel.drawPath(farRim, SolidColor{ Color::between(colors.wood, black, 0.45f) }, 4.0f);
 
         const SceneFrame turning = wheel.within(Matrix3x2::Rotation(-pose.turns * k_2Pi));
         PixelPath bucket;
@@ -37,14 +37,14 @@ namespace ClaFi::PathArt
         for (int i = 0; i != k_buckets; ++i)
         {
             const float turns = static_cast<float>(i) / static_cast<float>(k_buckets);
-            fillShape(turning, bucket, bucketWood, Matrix3x2::Rotation(turns * k_2Pi));
+            turning.fillPath(bucket, bucketWood, Matrix3x2::Rotation(turns * k_2Pi));
         }
 
         PixelPath rim;
         rim.drawCircle({}, k_rimRadius);
-        strokeShape(turning, rim, SolidColor{ colors.wood }, 4.5f);
+        turning.drawPath(rim, SolidColor{ colors.wood }, 4.5f);
         rim.drawCircle({}, k_innerRimRadius);
-        strokeShape(turning, rim, SolidColor{ colors.wood }, 3.0f);
+        turning.drawPath(rim, SolidColor{ colors.wood }, 3.0f);
 
         PixelPath spokes;
         for (int i = 0; i != k_spokes; ++i)
@@ -53,7 +53,7 @@ namespace ClaFi::PathArt
             spokes.moveTo(0.0f, 0.0f);
             spokes.lineTo(pointOnCircle({}, k_innerRimRadius, angle));
         }
-        strokeShape(turning, spokes, SolidColor{ colors.spokes }, 3.2f);
+        turning.drawPath(spokes, SolidColor{ colors.spokes }, 3.2f);
 
         wheel.fillCircle({}, 7.0f, SolidColor{ colors.hub });
         wheel.fillCircle({}, 3.5f, SolidColor{ colors.axle });

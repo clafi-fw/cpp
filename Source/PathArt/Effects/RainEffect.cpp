@@ -33,7 +33,7 @@ namespace ClaFi::PathArt
             PixelPath path;
             path.moveTo(x, y);
             path.lineTo(x - len * s, y + len * c);
-            strokeShape(frame, path, drop, 1.5f * frame.unit);
+            frame.drawPath(path, drop, 1.5f * frame.unit);
         }
     }
 }

@@ -47,7 +47,7 @@ namespace ClaFi::PathArt
                 skirt.lineTo(x, bottom + droop - std::abs(x) * 0.05f);
             }
             skirt.close();
-            fillShape(tree, skirt, needles);
+            tree.fillPath(skirt, needles);
 
             const ScopedCanvasClip clipScope{ frame.canvas, skirt, &toCanvas };
             PixelPath wedge;
@@ -55,13 +55,13 @@ namespace ClaFi::PathArt
             wedge.lineTo(half + 4.0f, bottom + 8.0f);
             wedge.lineTo(half * 0.25f, bottom + 8.0f);
             wedge.close();
-            fillShape(tree, wedge, sunlit);
+            tree.fillPath(wedge, sunlit);
             wedge.clear();
             wedge.moveTo(0.0f, top);
             wedge.lineTo(-half - 4.0f, bottom + 8.0f);
             wedge.lineTo(-half * 0.45f, bottom + 8.0f);
             wedge.close();
-            fillShape(tree, wedge, shaded);
+            tree.fillPath(wedge, shaded);
         }
     }
 

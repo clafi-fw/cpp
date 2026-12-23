@@ -29,7 +29,7 @@ namespace ClaFi::PathArt
             FloatPoint at = pointOnCircle(burst.center, reach, angle);
             at.y -= 10.0f * age * unit;
             const Color color = burst.colors[static_cast<std::size_t>(i) % burst.colors.size()];
-            drawSparkle(frame, at, radius, color.faded(1.0f - age * age));
+            frame.drawSparkle(at, radius, color.faded(1.0f - age * age));
         }
     }
 }

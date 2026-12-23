@@ -116,7 +116,7 @@ namespace ClaFi::PathArt
             handle.arcTo({ 24.0f, 24.0f }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
                 { 24.0f, -k_radius - 4.0f });
             handle.lineTo(21.0f, -k_radius * 0.55f);
-            strokeShape(bell, handle, SolidColor{ KettlebellColors::Handle }, 10.0f);
+            bell.drawPath(handle, SolidColor{ KettlebellColors::Handle }, 10.0f);
             PixelPath shine;
             const float shineFrom = k_pi * 1.15f;
             const float shineTo = k_pi * 1.6f;
@@ -124,7 +124,7 @@ namespace ClaFi::PathArt
             shine.moveTo(pointOnCircle(arcMiddle, 24.0f, shineFrom));
             shine.arcTo({ 24.0f, 24.0f }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
                 pointOnCircle(arcMiddle, 24.0f, shineTo));
-            strokeShape(bell, shine, SolidColor{ KettlebellColors::HandleShine }, 3.0f);
+            bell.drawPath(shine, SolidColor{ KettlebellColors::HandleShine }, 3.0f);
 
             const float baseHalf = std::sqrt(k_radius * k_radius - k_baseDepth * k_baseDepth);
             PixelPath ball;
@@ -132,12 +132,12 @@ namespace ClaFi::PathArt
             ball.arcTo({ k_radius, k_radius }, 0.0f, ArcSize::Large, ArcSweep::Clockwise,
                 { baseHalf, k_baseDepth });
             ball.close();
-            fillShape(bell, ball, SolidColor{ KettlebellColors::Iron });
+            bell.fillPath(ball, SolidColor{ KettlebellColors::Iron });
             {
                 const ScopedCanvasClip clipScope{ bell.canvas, ball, &bell.toCanvas };
-                drawGlow(bell, FloatPoint{ 0.45f, 0.5f } * k_radius, k_radius * 1.3f,
+                bell.drawGlow(FloatPoint{ 0.45f, 0.5f } * k_radius, k_radius * 1.3f,
                     KettlebellColors::Shade);
-                drawGlow(bell, FloatPoint{ -0.35f, -0.4f } * k_radius, k_radius * 0.6f,
+                bell.drawGlow(FloatPoint{ -0.35f, -0.4f } * k_radius, k_radius * 0.6f,
                     KettlebellColors::Shine);
             }
             bell.fillRoundedRectangle({ -15.0f, -5.0f, 15.0f, 8.0f }, 3.0f,
@@ -201,7 +201,7 @@ namespace ClaFi::PathArt
                     cracks.lineTo(at);
                 }
             }
-            strokeShape(frame, cracks, SolidColor{ KettlebellColors::Crack }, 1.6f * unit);
+            frame.drawPath(cracks, SolidColor{ KettlebellColors::Crack }, 1.6f * unit);
         }
     }
 

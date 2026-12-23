@@ -185,7 +185,7 @@ namespace ClaFi::PathArt
             const Color color = i % 2 == 1
                 ? AcrobaticsColors::SparkGold
                 : AcrobaticsColors::SparkRed;
-            drawSparkle(frame, at, 5.0f * unit * (1.0f - life),
+            frame.drawSparkle(at, 5.0f * unit * (1.0f - life),
                 color.faded((1.0f - life) * m_sparks));
         }
     }

@@ -69,7 +69,7 @@ namespace ClaFi::PathArt
         PixelPath path;
         path.moveTo(from);
         path.lineTo(to);
-        strokeShape(*this, path, brush, strokeWidth, cap);
+        drawPath(path, brush, strokeWidth, cap);
     }
 
     void SceneFrame::fillCircle(const FloatPoint center, const float radius, const Brush& brush) const
@@ -86,7 +86,7 @@ namespace ClaFi::PathArt
         }
         PixelPath path;
         path.drawCircle(center, radius);
-        fillShape(*this, path, brush);
+        fillPath(path, brush);
     }
 
     void SceneFrame::fillEllipse(const FloatPoint center, const float radiusX, const float radiusY,
@@ -118,7 +118,7 @@ namespace ClaFi::PathArt
         }
         PixelPath path;
         path.addRect(rect);
-        fillShape(*this, path, brush);
+        fillPath(path, brush);
     }
 
     void SceneFrame::fillRoundedRectangle(const FloatRect& rect, const float radius,
@@ -139,7 +139,59 @@ namespace ClaFi::PathArt
         }
         PixelPath path;
         path.drawRoundedRect(rect, radius, radius);
-        fillShape(*this, path, brush);
+        fillPath(path, brush);
+    }
+
+    void SceneFrame::fillPath(const PixelPath& path, const Brush& brush, const Matrix3x2& local) const
+    {
+        const Matrix3x2 transform = toCanvas * local;
+        canvas.fillPath(path, brush, &transform);
+    }
+
+    void SceneFrame::drawPath(const PixelPath& path, const Brush& brush, const float strokeWidth,
+        const StrokeCap cap, const Matrix3x2& local) const
+    {
+        drawPath(path, { PathDrawLayer{
+            .geometry{
+                .mode = PathRenderMode::Stroke,
+                .strokeWidth = strokeWidth,
+                .strokeCap = cap
+            },
+            .brush = brush
+        } }, local);
+    }
+
+    void SceneFrame::drawPath(const PixelPath& path, const std::initializer_list<PathDrawLayer> layers,
+        const Matrix3x2& local) const
+    {
+        const Matrix3x2 transform = toCanvas * local;
+        canvas.drawPath(path, layers, &transform);
+    }
+
+    void SceneFrame::drawGlow(const FloatPoint center, const float spread,
+        const Color color, const float xRatio) const
+    {
+        if (color.isTransparent() || spread <= 0.0f)
+        {
+            return;
+        }
+        const float halfWidth = spread / xRatio;
+        fillRectangle(
+            FloatRect::FromCenter(center, { halfWidth, spread }),
+            PointGlow{
+                .lightPos = center,
+                .lightColor = color,
+                .lightSpread = spread,
+                .xRatio = xRatio,
+                .shape = GlowShape::Circle
+            });
+    }
+
+    void SceneFrame::drawSparkle(const FloatPoint center, const float radius, const Color color) const
+    {
+        PixelPath path;
+        addSparkle(path, center, radius);
+        fillPath(path, SolidColor{ color });
     }
 
     bool nearSegment(const FloatPoint offset, const FloatPoint edge, const float reachSquared)
@@ -173,11 +225,17 @@ namespace ClaFi::PathArt
     void ScatteredShapes::draw()
     {
         if (m_path.isEmpty())
+        {
             return;
+        }
         if (m_strokeWidth > 0.0f)
-            strokeShape(m_frame, m_path, m_brush, m_strokeWidth, m_cap);
+        {
+            m_frame.drawPath(m_path, m_brush, m_strokeWidth, m_cap);
+        }
         else
-            fillShape(m_frame, m_path, m_brush);
+        {
+            m_frame.fillPath(m_path, m_brush);
+        }
         m_path.clear();
     }
 
@@ -285,53 +343,6 @@ namespace ClaFi::PathArt
         path.lineTo(center.x - radius, center.y);
         path.lineTo(center.x - inner, center.y - inner);
         path.close();
-    }
-
-    void fillShape(const SceneFrame& frame, const PixelPath& path, const Brush& brush,
-        const Matrix3x2& local)
-    {
-        const Matrix3x2 toCanvas = frame.toCanvas * local;
-        frame.canvas.fillPath(path, brush, &toCanvas);
-    }
-
-    void strokeShape(const SceneFrame& frame, const PixelPath& path, const Brush& brush,
-        const float width, const StrokeCap cap, const Matrix3x2& local)
-    {
-        const Matrix3x2 toCanvas = frame.toCanvas * local;
-        const PathDrawLayer stroke{
-            .geometry{
-                .mode = PathRenderMode::Stroke,
-                .strokeWidth = width,
-                .strokeCap = cap
-            },
-            .brush = brush
-        };
-        frame.canvas.drawPath(path, std::span<const PathDrawLayer>{ &stroke, 1 }, &toCanvas);
-    }
-
-    void drawGlow(const SceneFrame& frame, const FloatPoint center, const float spread,
-        const Color color, const float xRatio)
-    {
-        if (color.isTransparent() || spread <= 0.0f)
-            return;
-        const float halfWidth = spread / xRatio;
-        frame.fillRectangle(
-            FloatRect::FromCenter(center, { halfWidth, spread }),
-            PointGlow{
-                .lightPos = center,
-                .lightColor = color,
-                .lightSpread = spread,
-                .xRatio = xRatio,
-                .shape = GlowShape::Circle
-            });
-    }
-
-    void drawSparkle(const SceneFrame& frame, const FloatPoint center, const float radius,
-        const Color color)
-    {
-        PixelPath path;
-        addSparkle(path, center, radius);
-        fillShape(frame, path, SolidColor{ color });
     }
 
     float easeOutBack(const float share)

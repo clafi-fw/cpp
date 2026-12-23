@@ -92,7 +92,7 @@ namespace ClaFi::PathArt
         hare.fillCircle(head, 12.0f, headLight);
         PixelPath muzzle;
         muzzle.drawEllipse(head + FloatPoint{ 9.0f, 3.0f }, 6.0f, 5.0f);
-        fillShape(hare, muzzle, headLight);
+        hare.fillPath(muzzle, headLight);
         hare.fillCircle(head + FloatPoint{ 4.0f, -3.0f }, 2.8f, SolidColor{ HareColors::HareEye });
         hare.fillCircle(head + FloatPoint{ 4.8f, -4.0f }, 0.9f, SolidColor{ HareColors::EyeWhite });
         hare.fillEllipse(head + FloatPoint{ 14.0f, 1.5f }, 2.0f, 1.6f,
@@ -113,7 +113,7 @@ namespace ClaFi::PathArt
                 edge.lineTo(tooth.bottomLeft());
                 edge.lineTo(tooth.bottomRight());
                 edge.lineTo(tooth.topRight());
-                strokeShape(hare, edge, SolidColor{ coat.toothEdge }, 0.5f);
+                hare.drawPath(edge, SolidColor{ coat.toothEdge }, 0.5f);
             }
         }
         PixelPath whiskers;
@@ -121,6 +121,6 @@ namespace ClaFi::PathArt
         whiskers.lineTo(head + FloatPoint{ 22.0f, 2.0f });
         whiskers.moveTo(head + FloatPoint{ 12.0f, 5.0f });
         whiskers.lineTo(head + FloatPoint{ 21.0f, 7.0f });
-        strokeShape(hare, whiskers, SolidColor{ coat.whisker }, 0.8f);
+        hare.drawPath(whiskers, SolidColor{ coat.whisker }, 0.8f);
     }
 }

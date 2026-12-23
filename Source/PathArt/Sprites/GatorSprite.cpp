@@ -72,7 +72,7 @@ namespace ClaFi::PathArt
         for (float x = k_tailTip; x <= 12.0f; x += 6.0f)
             outline.lineTo(x, underAt(x, pose.tailDrop));
         outline.close();
-        fillShape(body, outline, LinearGradient::Simple({ 0.0f, -48.0f }, { 0.0f, 0.0f },
+        body.fillPath(outline, LinearGradient::Simple({ 0.0f, -48.0f }, { 0.0f, 0.0f },
             GatorColors::Body, GatorColors::Dark));
         PixelPath belly;
         belly.moveTo(6.0f, -10.0f);
@@ -80,7 +80,7 @@ namespace ClaFi::PathArt
         belly.lineTo(-170.0f, 0.0f);
         belly.lineTo(6.0f, 0.0f);
         belly.close();
-        fillShape(body, belly, SolidColor{ GatorColors::Belly });
+        body.fillPath(belly, SolidColor{ GatorColors::Belly });
         PixelPath ridges;
         for (float x = -14.0f; x > k_tailTip + 10.0f; x -= 15.0f)
         {
@@ -90,7 +90,7 @@ namespace ClaFi::PathArt
             ridges.lineTo(x + 5.0f, y + 2.0f);
             ridges.close();
         }
-        fillShape(body, ridges, SolidColor{ GatorColors::Dark });
+        body.fillPath(ridges, SolidColor{ GatorColors::Dark });
         drawLeg(body, -30.0f, false);
         drawLeg(body, -140.0f, false);
 
@@ -101,15 +101,15 @@ namespace ClaFi::PathArt
         neck.lineTo(k_mouthBack.x + 4.0f, 20.0f);
         neck.lineTo(-20.0f, 30.0f);
         neck.close();
-        fillShape(head, neck, SolidColor{ GatorColors::Body });
+        head.fillPath(neck, SolidColor{ GatorColors::Body });
         const FloatPoint upperTip = k_mouthBack + rotated({ 116.0f, 0.0f }, -pose.gape);
         PixelPath mouth;
         mouth.moveTo(k_mouthBack.x - 4.0f, 0.0f);
         mouth.lineTo(upperTip);
         mouth.lineTo(k_jawTip, 2.0f);
         mouth.close();
-        fillShape(head, mouth, SolidColor{ GatorColors::Mouth });
-        drawGlow(head, k_mouthBack + FloatPoint{ 6.0f, -4.0f },
+        head.fillPath(mouth, SolidColor{ GatorColors::Mouth });
+        head.drawGlow(k_mouthBack + FloatPoint{ 6.0f, -4.0f },
             36.0f * std::min(1.0f, pose.gape * 2.0f), GatorColors::Throat);
         head.fillEllipse({ 78.0f, 1.0f }, 30.0f, 3.5f, SolidColor{ GatorColors::Tongue });
         PixelPath jaw;
@@ -119,14 +119,14 @@ namespace ClaFi::PathArt
         jaw.lineTo(k_jawTip - 2.0f, 14.0f);
         jaw.lineTo(k_mouthBack.x - 6.0f, 18.0f);
         jaw.close();
-        fillShape(head, jaw, SolidColor{ GatorColors::Body });
+        head.fillPath(jaw, SolidColor{ GatorColors::Body });
         PixelPath underside;
         underside.moveTo(k_mouthBack.x, 12.0f);
         underside.lineTo(k_jawTip - 4.0f, 11.0f);
         underside.lineTo(k_jawTip - 2.0f, 14.0f);
         underside.lineTo(k_mouthBack.x, 18.0f);
         underside.close();
-        fillShape(head, underside, SolidColor{ GatorColors::JawUnderside });
+        head.fillPath(underside, SolidColor{ GatorColors::JawUnderside });
     }
 
     // The teeth come with the upper jaw, so a head between the jaws shows them over it.
@@ -143,7 +143,7 @@ namespace ClaFi::PathArt
             lowerTeeth.lineTo(x + 7.0f, y + 1.0f);
             lowerTeeth.close();
         }
-        fillShape(head, lowerTeeth, tooth);
+        head.fillPath(lowerTeeth, tooth);
 
         const SceneFrame upper = head.within(Matrix3x2::Translation(k_mouthBack)
             * Matrix3x2::Rotation(-pose.gape)
@@ -156,7 +156,7 @@ namespace ClaFi::PathArt
             upperTeeth.lineTo(x + 7.0f, -1.0f);
             upperTeeth.close();
         }
-        fillShape(upper, upperTeeth, tooth);
+        upper.fillPath(upperTeeth, tooth);
         PixelPath snout;
         snout.moveTo(-10.0f, -4.0f);
         snout.lineTo(k_mouthBack);
@@ -168,21 +168,21 @@ namespace ClaFi::PathArt
         snout.lineTo(10.0f, -30.0f);
         snout.lineTo(-14.0f, -24.0f);
         snout.close();
-        fillShape(upper, snout, LinearGradient::Simple({ 0.0f, -30.0f }, { 0.0f, 0.0f },
+        upper.fillPath(snout, LinearGradient::Simple({ 0.0f, -30.0f }, { 0.0f, 0.0f },
             GatorColors::Body, GatorColors::Dark));
         upper.fillCircle({ 145.0f, -15.0f }, 5.5f, SolidColor{ GatorColors::Body });
         upper.fillCircle({ 147.0f, -17.0f }, 1.6f, SolidColor{ GatorColors::Pupil });
         PixelPath pores;
         for (float x = 64.0f; x < 140.0f; x += 16.0f)
             pores.addCubicEllipse({ x, -12.0f }, 1.4f, 1.4f);
-        fillShape(upper, pores, SolidColor{ GatorColors::Pore });
+        upper.fillPath(pores, SolidColor{ GatorColors::Pore });
 
         // the eye on its bump, slanted as the mill gator's
         PixelPath bump;
         bump.moveTo(18.0f, -28.0f);
         bump.quadTo({ 32.0f, -50.0f }, { 50.0f, -26.0f });
         bump.close();
-        fillShape(upper, bump, SolidColor{ GatorColors::Body });
+        upper.fillPath(bump, SolidColor{ GatorColors::Body });
         const FloatPoint eye = { 34.0f, -33.0f };
         upper.fillEllipse(eye, 7.5f, 5.0f, SolidColor{ GatorColors::Eye }, -0.2f);
         upper.fillEllipse(eye + FloatPoint{ pose.glance, 0.0f }, 1.6f, 4.3f,

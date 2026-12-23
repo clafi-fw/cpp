@@ -48,7 +48,7 @@ namespace ClaFi::PathArt
             if (fireflies.blink && (std::sin(t * k_2Pi * 2.0f + phase) + 1.0f) * 0.5f <= 0.4f)
                 continue;
             pos.y += std::cos(t * k_2Pi + sway) * 30.0f * unit;
-            drawGlow(frame, pos, 15.0f * unit, fireflies.glow.faded(0.5f * opacity));
+            frame.drawGlow(pos, 15.0f * unit, fireflies.glow.faded(0.5f * opacity));
             frame.fillCircle(pos, 3.5f * unit, SolidColor{ fireflies.light.faded(opacity) });
         }
     }

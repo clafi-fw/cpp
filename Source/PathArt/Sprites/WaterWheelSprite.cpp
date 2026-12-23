@@ -16,7 +16,7 @@ namespace ClaFi::PathArt
         PixelPath rim;
         rim.drawCircle({}, 40.0f);
         const Color rimColor{ wood, 0xff'000000, 0.2f };
-        strokeShape(frame, rim, SolidColor{ rimColor }, 5.0f, StrokeCap::Round,
+        frame.drawPath(rim, SolidColor{ rimColor }, 5.0f, StrokeCap::Round,
             place * Matrix3x2::Rotation(-pose.turns * k_2Pi) * scale);
 
         for (int i = 0; i < 8; ++i)
@@ -28,7 +28,7 @@ namespace ClaFi::PathArt
             spoke.lineTo(5.0f, 38.0f);
             spoke.lineTo(-5.0f, 38.0f);
             spoke.close();
-            fillShape(frame, spoke, SolidColor{ wood },
+            frame.fillPath(spoke, SolidColor{ wood },
                 place * Matrix3x2::Rotation(spokeTurns * k_2Pi) * scale);
         }
     }

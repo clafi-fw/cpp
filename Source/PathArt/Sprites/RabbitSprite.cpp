@@ -75,7 +75,7 @@ namespace ClaFi::PathArt
             whiskers.moveTo(rootX, -10.0f + sunk);
             whiskers.lineTo(rootX + side * 11.0f, -8.0f + sunk);
         }
-        strokeShape(rabbit, whiskers, SolidColor{ RabbitColors::Whisker }, 0.6f);
+        rabbit.drawPath(whiskers, SolidColor{ RabbitColors::Whisker }, 0.6f);
         if (pose.rise > 0.85f)
         {
             for (const float side : { -1.0f, 1.0f })

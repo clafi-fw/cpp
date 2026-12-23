@@ -201,7 +201,7 @@ namespace ClaFi::PathArt
                 - outwardAt[static_cast<std::size_t>(i)] * (soft * 0.6f));
         }
         softTail.close();
-        fillShape(frame, softTail, LinearGradient{
+        frame.fillPath(softTail, LinearGradient{
             .startPoint = head,
             .endPoint = tailEnd,
             .stops = {
@@ -210,7 +210,7 @@ namespace ClaFi::PathArt
                 { .position = 1.0f, .color = CometColors::DustEnd.withOpacity(0.0f) }
             }
         });
-        fillShape(frame, dustTail, LinearGradient{
+        frame.fillPath(dustTail, LinearGradient{
             .startPoint = head,
             .endPoint = tailEnd,
             .stops = {
@@ -235,7 +235,7 @@ namespace ClaFi::PathArt
         const PixelPath dustSparkles = createTailSparkles(pose, unit, 0.00045f, 0,
             dustCrossSectionAt);
         const Color white = CometColors::Nucleus;
-        fillShape(frame, dustSparkles, LinearGradient::Simple(head, tailEnd,
+        frame.fillPath(dustSparkles, LinearGradient::Simple(head, tailEnd,
             white.withOpacity(0.86f * tailFade), white.withOpacity(0.0f)));
 
         // The ion tail runs straight back from the head, a little off the line the comet came
@@ -256,7 +256,7 @@ namespace ClaFi::PathArt
         ionTail.lineTo(head - across);
         ionTail.close();
         const Color ion = CometColors::IonTail;
-        fillShape(frame, ionTail, LinearGradient::Simple(head, ionEnd,
+        frame.fillPath(ionTail, LinearGradient::Simple(head, ionEnd,
             ion.withOpacity(0.7f * tailFade), ion.withOpacity(0.0f)));
 
         const auto ionCrossSectionAt = [head, ionEnd, across](const float along) {
@@ -267,7 +267,7 @@ namespace ClaFi::PathArt
         const PixelPath ionSparkles = createTailSparkles(pose, unit, 0.00175f, 4096,
             ionCrossSectionAt);
         const Color coldSpark = CometColors::ColdSpark;
-        fillShape(frame, ionSparkles, LinearGradient::Simple(head, ionEnd,
+        frame.fillPath(ionSparkles, LinearGradient::Simple(head, ionEnd,
             coldSpark.withOpacity(0.78f * tailFade), coldSpark.withOpacity(0.0f)));
 
         // Sparks shed along the way drift down and fade.
@@ -289,7 +289,7 @@ namespace ClaFi::PathArt
             const float shimmer = 0.55f + 0.45f * std::sin(k_2Pi * 17.0f * pose.cycleTime
                 + phase * 1.7f);
             const Color color = i % 3 == 0 ? CometColors::ColdSpark : CometColors::WarmSpark;
-            drawSparkle(frame, spark, (2.0f + 2.0f * pseudoRandom(i, 43.0f)) * unit * twinkle
+            frame.drawSparkle(spark, (2.0f + 2.0f * pseudoRandom(i, 43.0f)) * unit * twinkle
                 * (0.8f + 0.4f * shimmer),
                 color.withOpacity((1.0f - age) * 0.9f * tailFade * shimmer));
         }
@@ -299,11 +299,11 @@ namespace ClaFi::PathArt
             if (pose.outerGlowShown)
             {
                 const float fallProgress = passTime / fallShare;
-                drawGlow(frame, head, 200.0f * unit,
+                frame.drawGlow(head, 200.0f * unit,
                     CometColors::Coma.withOpacity(fallProgress * 0.13f), 0.5f);
             }
-            drawGlow(frame, head, 48.0f * unit, CometColors::Coma.withOpacity(0.55f));
-            drawGlow(frame, head, 16.0f * unit, CometColors::Nucleus.withOpacity(0.95f));
+            frame.drawGlow(head, 48.0f * unit, CometColors::Coma.withOpacity(0.55f));
+            frame.drawGlow(head, 16.0f * unit, CometColors::Nucleus.withOpacity(0.95f));
             frame.fillCircle(head, 4.0f * unit, SolidColor{ CometColors::Nucleus });
         }
     }

@@ -267,7 +267,7 @@ namespace ClaFi::PathArt
                 std::lerp(-0.1f * width, 1.1f * width, along),
                 std::lerp(0.9f * height, 0.05f * height, along) + waver
             };
-            drawGlow(frame, at, 110.0f * frame.unit, OrreryColors::MilkyWay.withOpacity(0.07f));
+            frame.drawGlow(at, 110.0f * frame.unit, OrreryColors::MilkyWay.withOpacity(0.07f));
         }
     }
 
@@ -297,7 +297,7 @@ namespace ClaFi::PathArt
             halves.arcTo({ radius, radius * k_planeTilt }, 0.0f, ArcSize::Small,
                 ArcSweep::Clockwise, frontHalf ? left : right);
         }
-        strokeShape(frame, halves, SolidColor{ OrreryColors::Orbit }, frame.unit);
+        frame.drawPath(halves, SolidColor{ OrreryColors::Orbit }, frame.unit);
     }
 
     namespace

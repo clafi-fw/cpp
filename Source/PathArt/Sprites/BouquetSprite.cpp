@@ -72,7 +72,7 @@ namespace ClaFi::PathArt
         cone.lineTo(2.5f, 27.0f);
         cone.lineTo(-2.5f, 27.0f);
         cone.close();
-        fillShape(bouquet, cone, LinearGradient::Simple({ -16.0f, 0.0f }, { 16.0f, 0.0f },
+        bouquet.fillPath(cone, LinearGradient::Simple({ -16.0f, 0.0f }, { 16.0f, 0.0f },
             BouquetColors::Paper, BouquetColors::PaperShade));
         PixelPath bow;
         for (const float side : { -1.0f, 1.0f })
@@ -82,7 +82,7 @@ namespace ClaFi::PathArt
             bow.lineTo(side * 8.0f, 16.0f);
             bow.close();
         }
-        fillShape(bouquet, bow, SolidColor{ BouquetColors::Ribbon });
+        bouquet.fillPath(bow, SolidColor{ BouquetColors::Ribbon });
         bouquet.fillCircle({ 0.0f, 12.0f }, 2.2f, SolidColor{ BouquetColors::Ribbon });
     }
 

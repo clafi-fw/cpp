@@ -62,7 +62,7 @@ namespace ClaFi::PathArt
             const Matrix3x2 transform = Matrix3x2::Translation({ xBase + drift, y })
                 * Matrix3x2::Scale(s)
                 * Matrix3x2::Rotation(calculateSyncRotation(t, i, 6.0f) * k_2Pi);
-            strokeShape(frame, flake, color, 1.5f, StrokeCap::Round, transform);
+            frame.drawPath(flake, color, 1.5f, StrokeCap::Round, transform);
         }
     }
 }

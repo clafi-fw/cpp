@@ -71,7 +71,7 @@ namespace ClaFi::PathArt::HighWire
             maria.quadTo({ 8, -3 }, { 8, -7 });
             maria.quadTo({ 0, -6 }, { 1, -14 });
             maria.close();
-            fillShape(moon, maria, LinearGradient::Simple({ -22, -18 }, { 10, 15 }, 0x327B92AA, 0x127B92AA));
+            moon.fillPath(maria, LinearGradient::Simple({ -22, -18 }, { 10, 15 }, 0x327B92AA, 0x127B92AA));
             for (int crater = 0; crater < 24; ++crater)
             {
                 const float angle = k_2Pi * pseudoRandom(crater, 74);
@@ -114,7 +114,7 @@ namespace ClaFi::PathArt::HighWire
                 wisp.quadTo({ x + length * 0.46f, y - thickness }, { x + length, y });
                 wisp.cubicTo({ x + length * 0.32f, y }, { x, y + thickness * 1.5f }, { x - length, y });
                 wisp.close();
-                fillShape(cloud, wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
+                cloud.fillPath(wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
                     night ? 0x388998BC : 0x48FFE2B3, night ? 0x201A2444 : 0x1ABC8491));
             }
         }
@@ -215,8 +215,7 @@ namespace ClaFi::PathArt::HighWire
         const auto drawSkylineWindows = [&](const PixelPath& panes, const Color paneLight) {
             const PathDrawLayer spill = PathDrawLayer::OuterGlow(paneLight.withOpacity(k_windowGlowOpacity),
                 paneReach, StrokeCap::Round, GlowFalloff::Smooth);
-            avenue.frame.canvas.drawPath(panes, { spill, PathDrawLayer::Fill(paneLight) },
-                &avenue.frame.toCanvas);
+            avenue.frame.drawPath(panes, { spill, PathDrawLayer::Fill(paneLight) });
         };
         drawSkylineWindows(amber, haze.glowing(k_skylineAmberWindow));
         drawSkylineWindows(gold, haze.glowing(k_skylineGoldWindow));
@@ -246,7 +245,7 @@ namespace ClaFi::PathArt::HighWire
             }
             row.lineTo(roofline.back().x, 0);
             row.close();
-            fillShape(skyline, row, SolidColor{ haze(ambientColor(avenue.theme, stone)) });
+            skyline.fillPath(row, SolidColor{ haze(ambientColor(avenue.theme, stone)) });
         };
         const AvenueHaze far = avenue.streetHaze(k_skylineDepths.front());
         const AvenueHaze near = avenue.streetHaze(k_skylineDepths.back());
@@ -296,7 +295,7 @@ namespace ClaFi::PathArt::HighWire
                 // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
                 if ((i - first + 1) % 96 == 0 || i + 1 == pastLast)
                 {
-                    fillShape(avenue.frame, roofs, masonry);
+                    avenue.frame.fillPath(roofs, masonry);
                     roofs.clear();
                 }
             }
@@ -315,7 +314,7 @@ namespace ClaFi::PathArt::HighWire
         cupola.lineTo(3, k_top - 11);
         cupola.quadTo({ 9, k_top - 7 }, { 9, k_top });
         cupola.close();
-        fillShape(tower, cupola, masonry);
+        tower.fillPath(cupola, masonry);
         for (int arch = -1; arch <= 1; ++arch)
         {
             tower.fillRoundedRectangle({ arch * 4.0f - 1, k_top + 4, arch * 4.0f + 1, k_top + 11 },
@@ -368,7 +367,7 @@ namespace ClaFi::PathArt::HighWire
                 const float spread = across * (k_rightSlope - k_leftSlope);
                 return { point.x + reach * (spread - ray.sideways), reach };
             });
-            fillShape(river, shadow, shade);
+            river.fillPath(shadow, shade);
         }
     }
 
@@ -398,7 +397,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath asphalt;
         addQuad(asphalt, { -road * backDepth, bankY }, { road * backDepth, bankY },
             { halfAsphalt, bottom }, { -halfAsphalt, bottom });
-        fillShape(avenue.frame, asphalt, avenue.asphaltGradient());
+        avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
     void drawStreetWindowReflection(const SceneFrame& frame, const Avenue& avenue, const Building& building,
@@ -421,7 +420,7 @@ namespace ClaFi::PathArt::HighWire
             reflection.fillRectangle({ -lot, 0, 2 * lot, riverDepth }, riverGradient(avenue.theme, haze, 0, riverDepth));
             drawRiverTowerShadow(reflection, avenue, haze, riverDepth);
         }
-        fillShape(frame, panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
+        frame.fillPath(panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
     }
 
     void drawNightSky(const Avenue& avenue, const float cycleTime)
@@ -452,8 +451,8 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint sun = sunPosition(avenue);
         if (avenue.theme == HighWireTheme::Night)
         {
-            drawGlow(sky, sun, 132, 0x526E9BDE);
-            drawGlow(sky, sun, 61, 0x9DB9D9F0);
+            sky.drawGlow(sun, 132, 0x526E9BDE);
+            sky.drawGlow(sun, 61, 0x9DB9D9F0);
         }
         else
         {
@@ -461,8 +460,8 @@ namespace ClaFi::PathArt::HighWire
                 { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
                 { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
             } });
-            drawGlow(sky, sun, 205, 0xBDFFDE89, 0.78f);
-            drawGlow(sky, sun, 96, 0xD8FFEBAB);
+            sky.drawGlow(sun, 205, 0xBDFFDE89, 0.78f);
+            sky.drawGlow(sun, 96, 0xD8FFEBAB);
         }
         drawSkyDetails(avenue);
     }

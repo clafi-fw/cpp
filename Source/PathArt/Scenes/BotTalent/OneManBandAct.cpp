@@ -100,22 +100,22 @@ namespace ClaFi::PathArt
             head.lineTo(198.0f, 12.0f);
             head.lineTo(174.0f, 9.0f);
             head.close();
-            fillShape(guitar, head, SolidColor{ GuitarColors::Head });
+            guitar.fillPath(head, SolidColor{ GuitarColors::Head });
             PixelPath pegs;
             for (const float pegX : { 181.0f, 189.0f })
             {
                 pegs.addCubicEllipse({ pegX, -14.0f }, 2.6f, 2.6f);
                 pegs.addCubicEllipse({ pegX, 14.0f }, 2.6f, 2.6f);
             }
-            fillShape(guitar, pegs, SolidColor{ GuitarColors::Peg });
+            guitar.fillPath(pegs, SolidColor{ GuitarColors::Peg });
             guitar.fillCircle({ 0.0f, 0.0f }, 39.5f, wood);
             guitar.fillCircle({ 46.0f, 0.0f }, 29.5f, wood);
             guitar.fillRectangle({ 0.0f, -27.5f, 46.0f, 27.5f }, wood);
-            drawGlow(guitar, { -10.0f, 10.0f }, 40.0f, GuitarColors::WoodShade);
+            guitar.drawGlow({ -10.0f, 10.0f }, 40.0f, GuitarColors::WoodShade);
             guitar.fillCircle({ 30.0f, 0.0f }, 12.0f, SolidColor{ GuitarColors::SoundHole });
             PixelPath rosette;
             rosette.addCubicEllipse({ 30.0f, 0.0f }, 14.5f, 14.5f);
-            strokeShape(guitar, rosette, SolidColor{ GuitarColors::Rosette }, 1.6f);
+            guitar.drawPath(rosette, SolidColor{ GuitarColors::Rosette }, 1.6f);
             guitar.fillRectangle({ -22.0f, -12.0f, -16.0f, 12.0f }, SolidColor{ GuitarColors::Neck });
             PixelPath frets;
             for (int fret = 0; fret != 9; ++fret)
@@ -125,7 +125,7 @@ namespace ClaFi::PathArt
                 frets.moveTo(x, -7.0f);
                 frets.lineTo(x, 7.0f);
             }
-            strokeShape(guitar, frets, SolidColor{ GuitarColors::Fret }, 0.8f, StrokeCap::Butt);
+            guitar.drawPath(frets, SolidColor{ GuitarColors::Fret }, 0.8f, StrokeCap::Butt);
             PixelPath strings;
             for (int i = 0; i != 4; ++i)
             {
@@ -135,7 +135,7 @@ namespace ClaFi::PathArt
                 strings.moveTo(-19.0f, y);
                 strings.quadTo({ 30.0f, y + shake }, { 176.0f, y });
             }
-            strokeShape(guitar, strings, SolidColor{ GuitarColors::String }, 0.7f);
+            guitar.drawPath(strings, SolidColor{ GuitarColors::String }, 0.7f);
         }
 
         // A tom in units about the middle of its head.
@@ -151,7 +151,7 @@ namespace ClaFi::PathArt
                 lacing.moveTo(x, 4.0f);
                 lacing.lineTo(x + 5.4f, 26.0f);
             }
-            strokeShape(drum, lacing, SolidColor{ DrumColors::Lacing }, 1.1f);
+            drum.drawPath(lacing, SolidColor{ DrumColors::Lacing }, 1.1f);
             const SolidColor hoop{ DrumColors::Hoop };
             drum.fillRectangle({ -43.0f, -1.0f, 43.0f, 4.0f }, hoop);
             drum.fillRectangle({ -43.0f, 27.0f, 43.0f, 32.0f }, hoop);
@@ -189,7 +189,7 @@ namespace ClaFi::PathArt
                 rods.moveTo(-66.0f, y);
                 rods.lineTo(-4.0f, y);
             }
-            strokeShape(kit, rods, SolidColor{ DrumColors::Lacing }, 1.1f);
+            kit.drawPath(rods, SolidColor{ DrumColors::Lacing }, 1.1f);
             const SolidColor hoop{ DrumColors::Hoop };
             kit.fillRoundedRectangle({ -73.0f, shell.top - 2.0f, -66.0f, shell.bottom + 2.0f }, 3.0f,
                 hoop);
@@ -403,7 +403,7 @@ namespace ClaFi::PathArt
                 lines.moveTo(across, -108.0f);
                 lines.lineTo(across + 4.0f, -120.0f);
             }
-            strokeShape(kit, lines, SolidColor{ DrumColors::Ring.faded(m_kicked) }, 1.6f);
+            kit.drawPath(lines, SolidColor{ DrumColors::Ring.faded(m_kicked) }, 1.6f);
         }
         if (m_crashAge >= 0.0f)
             drawSparkleBurst(frame, SparkleBurst{

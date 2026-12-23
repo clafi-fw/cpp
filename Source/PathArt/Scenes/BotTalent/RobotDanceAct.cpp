@@ -74,14 +74,14 @@ namespace ClaFi::PathArt
             lid.lineTo(46.0f, -44.0f);
             lid.lineTo(34.0f, -33.0f);
             lid.close();
-            fillShape(machine, lid, SolidColor{ Lid });
+            machine.fillPath(lid, SolidColor{ Lid });
             PixelPath end;
             end.moveTo(34.0f, -33.0f);
             end.lineTo(46.0f, -44.0f);
             end.lineTo(46.0f, -17.0f);
             end.lineTo(34.0f, -6.0f);
             end.close();
-            fillShape(machine, end, SolidColor{ End });
+            machine.fillPath(end, SolidColor{ End });
             machine.fillRectangle({ -44.0f, -33.0f, 34.0f, -6.0f }, SolidColor{ Panel });
             for (const float y : { -25.0f, -20.0f, -15.0f })
             {
@@ -91,7 +91,7 @@ namespace ClaFi::PathArt
             machine.fillRoundedRectangle({ 37.0f, -28.0f, 55.0f, -15.0f }, 3.0f, SolidColor{ Rim });
             machine.fillEllipse({ 54.0f, -21.5f }, 3.5f, 5.0f, recess);
 
-            drawGlow(machine, { 62.0f, -21.5f }, 5.0f, Vapor.faded(0.24f * light), 0.42f);
+            machine.drawGlow({ 62.0f, -21.5f }, 5.0f, Vapor.faded(0.24f * light), 0.42f);
             constexpr int k_puffs{ 8 };
             for (int puff = 0; puff < k_puffs; ++puff)
             {
@@ -103,7 +103,7 @@ namespace ClaFi::PathArt
                     56.0f + 77.5f * along * (1.0f + along),
                     -21.5f + (12.0f + 5.0f * std::sin(k_2Pi * along)) * along
                 };
-                drawGlow(machine, center, 5.0f + 21.0f * along,
+                machine.drawGlow(center, 5.0f + 21.0f * along,
                     Vapor.faded(0.72f * opacity * light), 0.62f);
             }
         }
@@ -335,7 +335,7 @@ namespace ClaFi::PathArt
 
         const float shadowX = m_android.pelvis.x + std::min(173.0f * unit, frame.width * 0.18f);
         const float lightX = std::lerp(frame.width * 0.56f, shadowX, 0.48f);
-        drawGlow(frame, { lightX, m_backdropY - 126.0f * unit }, 255.0f * unit,
+        frame.drawGlow({ lightX, m_backdropY - 126.0f * unit }, 255.0f * unit,
             RobotDanceLighting::Backlight.faded(light), 0.76f);
         const FloatRect backdrop = FloatRect::FromSize({ frame.width, m_backdropY });
         {
@@ -346,7 +346,7 @@ namespace ClaFi::PathArt
             drawAndroidSilhouette(projection, m_android, RobotDanceLighting::Shadow);
         }
 
-        drawGlow(frame, { lightX, m_floorY - 38.0f * unit }, 78.0f * unit,
+        frame.drawGlow({ lightX, m_floorY - 38.0f * unit }, 78.0f * unit,
             RobotDanceLighting::FloorLight.faded(light), 0.43f);
         drawSmokeMachine(frame, m_smokeMachineFoot, m_android.cycleTime, light);
         drawFog(frame, m_android.cycleTime, FogBank{

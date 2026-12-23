@@ -29,7 +29,7 @@ namespace ClaFi::PathArt
                 if (!pair)
                     break;
             }
-            strokeShape(note, stems, ink, 1.6f);
+            note.drawPath(stems, ink, 1.6f);
             if (pair)
             {
                 PixelPath beam;
@@ -38,13 +38,13 @@ namespace ClaFi::PathArt
                 beam.lineTo(16.0f, -15.0f);
                 beam.lineTo(4.0f, -13.0f);
                 beam.close();
-                fillShape(note, beam, ink);
+                note.fillPath(beam, ink);
                 return;
             }
             PixelPath flag;
             flag.moveTo(4.0f, -17.0f);
             flag.quadTo({ 12.0f, -12.0f }, { 10.0f, -5.0f });
-            strokeShape(note, flag, ink, 1.8f);
+            note.drawPath(flag, ink, 1.8f);
         }
     }
 

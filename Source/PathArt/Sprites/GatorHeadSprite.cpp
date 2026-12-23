@@ -38,7 +38,7 @@ namespace ClaFi::PathArt
         path.lineTo(-60.0f, 35.0f);
         path.lineTo(80.0f, 35.0f);
         path.close();
-        fillShape(frame, path, body, baseTx);
+        frame.fillPath(path, body, baseTx);
 
         // Lower Teeth
         path.clear();
@@ -50,7 +50,7 @@ namespace ClaFi::PathArt
             path.lineTo(tx - 2.0f, 20.0f);
             path.close();
         }
-        fillShape(frame, path, SolidColor{ GatorTeeth::Lower.withOpacity(opacity) }, baseTx);
+        frame.fillPath(path, SolidColor{ GatorTeeth::Lower.withOpacity(opacity) }, baseTx);
 
         // Upper Jaw Snapping
         const float snapVal = (std::fmod(t * 5.0f, 1.0f) > 0.88f) ? 0.05f : 0.0f;
@@ -63,7 +63,7 @@ namespace ClaFi::PathArt
         path.lineTo(-95.0f, -15.0f);
         path.lineTo(0.0f, -15.0f);
         path.close();
-        fillShape(frame, path, body, jawTx);
+        frame.fillPath(path, body, jawTx);
 
         // Upper Teeth
         path.clear();
@@ -74,14 +74,14 @@ namespace ClaFi::PathArt
             path.lineBy(-3.5f, -10.0f);
             path.moveBy(-9.0f, 0.0f);
         }
-        fillShape(frame, path, SolidColor{ GatorTeeth::Upper.withOpacity(opacity) }, jawTx);
+        frame.fillPath(path, SolidColor{ GatorTeeth::Upper.withOpacity(opacity) }, jawTx);
 
         // Eye Bump
         path.clear();
         path.moveTo(-15.0f, -15.0f);
         path.quadTo({ -25.0f, -28.0f }, { -35.0f, -15.0f });
         path.close();
-        fillShape(frame, path, body, jawTx);
+        frame.fillPath(path, body, jawTx);
 
         const float blink = (std::sin(t * 15.0f) > 0.9f) ? 0.0f : 1.0f;
         if (blink > 0.0f)
@@ -91,7 +91,7 @@ namespace ClaFi::PathArt
             path.lineTo(-30.0f, -20.0f);
             path.lineTo(-28.0f, -15.0f);
             path.close();
-            fillShape(frame, path, SolidColor{ colors.eye.withOpacity(opacity) }, jawTx);
+            frame.fillPath(path, SolidColor{ colors.eye.withOpacity(opacity) }, jawTx);
         }
     }
 }

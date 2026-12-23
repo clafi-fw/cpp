@@ -3442,7 +3442,7 @@ namespace ClaFi::PathArt
             .twinklesPerCycle = k_lively,
             .drift = { fractionalPart(orbits * k_skyWidthsPerOrbit), 0.0f }
         });
-        drawGlow(frame, { width, 0.0f }, 340.0f * unit,
+        frame.drawGlow({ width, 0.0f }, 340.0f * unit,
             EarthSceneColors::SunGlare.withOpacity(0.16f * sunlit));
         takeBuiltMaps();
         // Until the land's map is built the picture holds neither the sea nor the land, and lies
@@ -4350,7 +4350,7 @@ namespace ClaFi::PathArt
             if (!inView)
                 continue;
             const Color color = iceSheet ? EarthSceneColors::Snow : EarthSceneColors::Grass;
-            fillShape(frame, path, SolidColor{ color });
+            frame.fillPath(path, SolidColor{ color });
         }
     }
 

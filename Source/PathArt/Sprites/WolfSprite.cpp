@@ -141,14 +141,14 @@ namespace ClaFi::PathArt
         brush.quadTo({ -22.0f, -20.0f }, { -42.0f, -10.0f });
         brush.quadTo({ -30.0f, 3.0f }, { 0.0f, 6.0f });
         brush.close();
-        fillShape(tail, brush, LinearGradient::Simple({ 0.0f, -14.0f }, { 0.0f, 6.0f },
+        tail.fillPath(brush, LinearGradient::Simple({ 0.0f, -14.0f }, { 0.0f, 6.0f },
             coat.light, coat.coat));
         PixelPath tip;
         tip.moveTo(-30.0f, -15.0f);
         tip.quadTo({ -38.0f, -15.0f }, { -42.0f, -10.0f });
         tip.quadTo({ -37.0f, -5.0f }, { -31.0f, -4.0f });
         tip.close();
-        fillShape(tail, tip, SolidColor{ coat.tips });
+        tail.fillPath(tip, SolidColor{ coat.tips });
 
         PixelPath body;
         body.moveTo(-40.0f, -6.0f);
@@ -157,13 +157,13 @@ namespace ClaFi::PathArt
         body.cubicTo({ 10.0f, 22.0f }, { -20.0f, 20.0f }, { -34.0f, 14.0f });
         body.cubicTo({ -46.0f, 10.0f }, { -48.0f, -2.0f }, { -40.0f, -6.0f });
         body.close();
-        fillShape(wolf, body, bodyGradient);
+        wolf.fillPath(body, bodyGradient);
         PixelPath belly;
         belly.moveTo(-26.0f, 12.0f);
         belly.cubicTo({ -10.0f, 20.0f }, { 16.0f, 20.0f }, { 32.0f, 12.0f });
         belly.cubicTo({ 20.0f, 10.0f }, { -10.0f, 8.0f }, { -26.0f, 12.0f });
         belly.close();
-        fillShape(wolf, belly, SolidColor{ coat.belly });
+        wolf.fillPath(belly, SolidColor{ coat.belly });
         drawLeg(k_legs[2]);
         drawLeg(k_legs[3]);
 
@@ -174,13 +174,13 @@ namespace ClaFi::PathArt
         ears.lineTo(2.0f, -38.0f);
         ears.lineTo(14.0f, -24.0f);
         ears.close();
-        fillShape(head, ears, SolidColor{ coat.tips });
+        head.fillPath(ears, SolidColor{ coat.tips });
         ears.clear();
         ears.moveTo(12.0f, -22.0f);
         ears.lineTo(14.0f, -40.0f);
         ears.lineTo(22.0f, -21.0f);
         ears.close();
-        fillShape(head, ears, SolidColor{ coat.tips });
+        head.fillPath(ears, SolidColor{ coat.tips });
 
         // Opening, the snout lifts and the lower jaw drops, both about the back of the mouth.
         const FloatPoint hinge = { 24.0f, 3.0f };
@@ -193,7 +193,7 @@ namespace ClaFi::PathArt
         const SceneFrame snoutFrame = aboutHinge(snoutAngle);
         const SceneFrame jawFrame = aboutHinge(jawAngle);
         // Lit from above like the body, the head and snout take one gradient as one shape.
-        fillShape(head, headOutline(hinge, snoutAngle), LinearGradient::Simple({ 0.0f, -21.0f },
+        head.fillPath(headOutline(hinge, snoutAngle), LinearGradient::Simple({ 0.0f, -21.0f },
             { 0.0f, 5.0f }, coat.light, coat.coat));
         if (pose.jawOpen > 0.0f)
         {
@@ -204,7 +204,7 @@ namespace ClaFi::PathArt
             mouth.lineTo(hinge + rotated(FloatPoint{ 44.0f, -1.0f } - hinge, snoutAngle));
             mouth.lineTo(hinge + rotated(FloatPoint{ 42.0f, 2.0f } - hinge, jawAngle));
             mouth.close();
-            fillShape(head, mouth, SolidColor{ coat.mouth });
+            head.fillPath(mouth, SolidColor{ coat.mouth });
             drawTeeth(snoutFrame, coat, { 25.0f, 2.8f }, { 44.0f, -1.0f }, false, k_upperTeeth,
                 growth);
             drawTeeth(jawFrame, coat, { 25.0f, 3.0f }, { 42.0f, 2.0f }, true, k_lowerTeeth, growth);
@@ -216,7 +216,7 @@ namespace ClaFi::PathArt
         jaw.lineTo(42.0f - pose.jawOpen, 2.0f + 5.0f * pose.jawOpen);
         jaw.lineTo(26.0f + 3.0f * pose.jawOpen, 9.0f + 2.0f * pose.jawOpen);
         jaw.close();
-        fillShape(jawFrame, jaw, SolidColor{ coat.tips });
+        jawFrame.fillPath(jaw, SolidColor{ coat.tips });
         const SceneFrame tongue = jawFrame.within(Matrix3x2::Translation(33.0f, 3.0f)
             * Matrix3x2::Rotation(pose.tongueTurn));
         PixelPath lick;
@@ -225,7 +225,7 @@ namespace ClaFi::PathArt
         lick.quadTo({ -1.0f, 21.0f }, { -4.0f, 16.0f });
         lick.quadTo({ -3.0f, 8.0f }, { 0.0f, 0.0f });
         lick.close();
-        fillShape(tongue, lick, SolidColor{ coat.tongue });
+        tongue.fillPath(lick, SolidColor{ coat.tongue });
         snoutFrame.fillEllipse({ 45.0f, -6.0f }, 3.8f, 3.2f, SolidColor{ WolfColors::Ink });
         if (pose.dazed > 0.5f)
         {
@@ -234,7 +234,7 @@ namespace ClaFi::PathArt
             crossed.lineTo(24.0f, -8.0f);
             crossed.moveTo(24.0f, -16.0f);
             crossed.lineTo(16.0f, -8.0f);
-            strokeShape(head, crossed, SolidColor{ WolfColors::Ink }, 2.2f);
+            head.drawPath(crossed, SolidColor{ WolfColors::Ink }, 2.2f);
         }
         else
         {
@@ -264,8 +264,8 @@ namespace ClaFi::PathArt
                     root + edge * (0.25f * tooth.width * growth) + out * length);
                 shape.lineTo(root + half);
                 shape.close();
-                fillShape(frame, shape, SolidColor{ coat.tooth });
-                strokeShape(frame, shape, SolidColor{ coat.toothEdge }, 0.7f);
+                frame.fillPath(shape, SolidColor{ coat.tooth });
+                frame.drawPath(shape, SolidColor{ coat.toothEdge }, 0.7f);
             }
         }
 

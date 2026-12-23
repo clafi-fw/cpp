@@ -28,7 +28,7 @@ namespace ClaFi::PathArt
         shape.quadTo({ -18.0f, 10.0f }, { -28.0f, 8.0f });
         shape.quadTo({ -33.0f, 6.0f }, { -31.0f, 3.0f });
         shape.close();
-        fillShape(head, shape, SolidColor{ colors.head.fullyOpaque().faded(pose.opacity) });
+        head.fillPath(shape, SolidColor{ colors.head.fullyOpaque().faded(pose.opacity) });
 
         const SolidColor ears{ colors.ears.faded(pose.opacity) };
         shape.clear();
@@ -36,7 +36,7 @@ namespace ClaFi::PathArt
         shape.lineTo(14.0f, -27.0f);
         shape.lineTo(18.0f, -8.0f);
         shape.close();
-        fillShape(head, shape, ears);
+        head.fillPath(shape, ears);
         const SceneFrame frontEar = head.within(Matrix3x2::Translation(2.0f, -11.0f)
             * Matrix3x2::Rotation(pose.frontEarTurn));
         shape.clear();
@@ -44,7 +44,7 @@ namespace ClaFi::PathArt
         shape.lineTo(-2.0f, -17.0f);
         shape.lineTo(6.0f, -1.0f);
         shape.close();
-        fillShape(frontEar, shape, ears);
+        frontEar.fillPath(shape, ears);
         head.fillCircle({ -30.0f, 3.5f }, 2.6f, ears);
 
         if (!pose.eyesOpen)
@@ -54,13 +54,13 @@ namespace ClaFi::PathArt
         const SolidColor eyes{ colors.eyes.faded(pose.opacity) };
         for (const float x : k_eyeXs)
         {
-            drawGlow(head, { x, k_eyeY }, 9.0f, colors.eyes.faded(0.55f * pose.opacity));
+            head.drawGlow({ x, k_eyeY }, 9.0f, colors.eyes.faded(0.55f * pose.opacity));
             shape.clear();
             shape.moveTo(x + 5.0f, k_eyeY);
             shape.lineTo(x - 2.0f, k_eyeY + 2.5f);
             shape.lineTo(x - 1.5f, k_eyeY - 1.0f);
             shape.close();
-            fillShape(head, shape, eyes);
+            head.fillPath(shape, eyes);
         }
     }
 }

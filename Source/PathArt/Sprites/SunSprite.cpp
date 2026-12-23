@@ -28,8 +28,8 @@ namespace ClaFi::PathArt
         const FloatPoint center = pose.center;
         const float cycleTime = pose.cycleTime;
         const float radius = 40.0f * unit;
-        drawGlow(frame, center, 230.0f * unit, SunColors::SunHalo.withOpacity(0.32f));
-        drawGlow(frame, center, 100.0f * unit, SunColors::SunGlow.withOpacity(0.55f));
+        frame.drawGlow(center, 230.0f * unit, SunColors::SunHalo.withOpacity(0.32f));
+        frame.drawGlow(center, 100.0f * unit, SunColors::SunGlow.withOpacity(0.55f));
 
         // The rays turn once a cycle and each flickers at its own phase.
         std::array<PixelPath, 2> rays{};
@@ -46,8 +46,8 @@ namespace ClaFi::PathArt
             path.lineTo(center + rotated({ 0.0f, -length }, turn));
             path.close();
         }
-        fillShape(frame, rays[0], SolidColor{ SunColors::RayLight });
-        fillShape(frame, rays[1], SolidColor{ SunColors::RayDeep });
+        frame.fillPath(rays[0], SolidColor{ SunColors::RayLight });
+        frame.fillPath(rays[1], SolidColor{ SunColors::RayDeep });
         frame.fillCircle(center, radius, RadialGradient{
             .center = center,
             .offset = { -radius * 0.2f, -radius * 0.2f },

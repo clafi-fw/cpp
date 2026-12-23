@@ -115,7 +115,7 @@ namespace ClaFi::PathArt
                 const FloatPoint at = FloatPoint::between(tip, target, share)
                     - FloatPoint{ 0.0f, arcHeight * unit * std::sin(k_pi * share) };
                 const Color color = i % 2 == 1 ? MagicColors::Gold : MagicColors::White;
-                drawSparkle(frame, at, 6.0f * unit, color.faded(1.0f - share * 0.3f));
+                frame.drawSparkle(at, 6.0f * unit, color.faded(1.0f - share * 0.3f));
             }
         }
 
@@ -147,7 +147,7 @@ namespace ClaFi::PathArt
                     FloatPoint offset = pointOnCircle({}, reach, angle) * FloatPoint{ 1.3f, 0.8f };
                     offset.y -= 18.0f * unit * smoke.age * smoke.scale;
                     const FloatPoint at = middle + offset;
-                    drawGlow(frame, at, (30.0f + 22.0f * smoke.age) * smoke.scale * unit,
+                    frame.drawGlow(at, (30.0f + 22.0f * smoke.age) * smoke.scale * unit,
                         StringsCutActColors::Smoke.withOpacity(0.6f * smoke.density));
                 }
             }
@@ -239,7 +239,7 @@ namespace ClaFi::PathArt
             drawAndroid(frame, m_android);
         }
         if (magic > 0.0f)
-            drawGlow(frame, puppet.pelvis - FloatPoint{ 0.0f, 18.0f * unit }, 82.0f * unit,
+            frame.drawGlow(puppet.pelvis - FloatPoint{ 0.0f, 18.0f * unit }, 82.0f * unit,
                 MagicColors::Cyan.withOpacity(
                     0.24f * magic * (0.8f + 0.2f * std::sin(k_2Pi * actTime * 1.5f))));
         drawMarionetteStrings(frame, m_marionette, stringsLeft);
@@ -272,7 +272,7 @@ namespace ClaFi::PathArt
                 const FloatPoint at = androidUpperToFrame(frame, m_android,
                     tipOf(wandAt(actTime - behind)));
                 const Color color = i % 2 == 1 ? MagicColors::Cyan : MagicColors::Gold;
-                drawSparkle(frame, at, (6.0f - static_cast<float>(i) * 0.7f) * unit,
+                frame.drawSparkle(at, (6.0f - static_cast<float>(i) * 0.7f) * unit,
                     color.faded(1.0f - static_cast<float>(i) / 8.0f));
             }
         }
@@ -290,7 +290,7 @@ namespace ClaFi::PathArt
                 { control.kneeEndRight, puppet.legRight.joint }
             } };
             for (const std::array<FloatPoint, 2>& string : strings)
-                drawSparkle(frame, FloatPoint::between(string[0], string[1], glint), 6.0f * unit,
+                frame.drawSparkle(FloatPoint::between(string[0], string[1], glint), 6.0f * unit,
                     MagicColors::White.faded(1.0f - 0.4f * glint));
         }
         drawSparkleBurst(frame, SparkleBurst{
@@ -334,7 +334,7 @@ namespace ClaFi::PathArt
                 const FloatPoint at = puppet.pelvis
                     + FloatPoint{ std::cos(angle) * 46.0f, 30.0f - 110.0f * life } * unit;
                 const Color color = i % 2 == 1 ? MagicColors::Cyan : MagicColors::Gold;
-                drawSparkle(frame, at, 4.0f * unit * std::sin(k_pi * life), color.faded(magic));
+                frame.drawSparkle(at, 4.0f * unit * std::sin(k_pi * life), color.faded(magic));
             }
         }
         if (actTime > 3.4f && actTime < k_vanishAt)
@@ -345,7 +345,7 @@ namespace ClaFi::PathArt
                 const FloatPoint at = tip
                     + FloatPoint{ (pseudoRandom(i, 71.0f) - 0.5f) * 14.0f, 22.0f * life } * unit;
                 const Color color = i % 2 == 1 ? MagicColors::Gold : MagicColors::White;
-                drawSparkle(frame, at, 4.0f * unit * (1.0f - life), color.faded(1.0f - life));
+                frame.drawSparkle(at, 4.0f * unit * (1.0f - life), color.faded(1.0f - life));
             }
         }
         // the android's own going: sparkles spiral up round it, it goes in a puff of smoke that
@@ -364,7 +364,7 @@ namespace ClaFi::PathArt
                     -20.0f - 300.0f * rise
                 } * unit;
                 const Color color = i % 2 == 1 ? MagicColors::Cyan : MagicColors::Gold;
-                drawSparkle(frame, at, 5.0f * unit * std::sin(k_pi * rise), color);
+                frame.drawSparkle(at, 5.0f * unit * std::sin(k_pi * rise), color);
             }
         }
         const float puffAge = actTime - k_vanishAt;

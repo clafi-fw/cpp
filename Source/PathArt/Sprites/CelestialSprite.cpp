@@ -44,7 +44,7 @@ namespace ClaFi::PathArt
         outline.drawCircle(pose.center, k_discRadius * unit);
         const PathDrawLayer rim = PathDrawLayer::OuterGlow(disc.withOpacity(0.75f),
             k_rimWidth * unit);
-        frame.canvas.drawPath(outline, { rim, PathDrawLayer::Fill(disc) }, &frame.toCanvas);
+        frame.drawPath(outline, { rim, PathDrawLayer::Fill(disc) });
         if (pose.night <= 0.0f)
             return;
         const Color crater = Color::between(disc, Color{ 0xFF000000 }, k_craterShade);
@@ -59,7 +59,7 @@ namespace ClaFi::PathArt
     void drawCelestialGlow(const SceneFrame& frame, const FloatPoint center, const Color glow,
         const float strength)
     {
-        drawGlow(frame, center, k_glowSpread * frame.unit,
+        frame.drawGlow(center, k_glowSpread * frame.unit,
             glow.withOpacity(k_glowOpacity * strength), 1.0f / k_glowWidening);
     }
 

@@ -46,7 +46,7 @@ namespace ClaFi::PathArt
                 arc.moveTo(frontHalf ? ringRadius : -ringRadius, 0.0f);
                 arc.arcTo({ ringRadius, ringRadius * 0.42f }, 0.0f, ArcSize::Small,
                     ArcSweep::Clockwise, { frontHalf ? -ringRadius : ringRadius, 0.0f });
-                strokeShape(rings, arc, SolidColor{ color }, width, StrokeCap::Butt);
+                rings.drawPath(arc, SolidColor{ color }, width, StrokeCap::Butt);
             };
             half(radius * 2.15f, radius * 0.42f,
                 frontHalf ? PlanetColors::RingOuterFront : PlanetColors::RingOuterBehind);
@@ -79,7 +79,7 @@ namespace ClaFi::PathArt
         if (planet == Planet::Earth && std::sin(moonTurn) < 0.0f)
             drawMoon(frame, pose);
         if (planet == Planet::Earth)
-            drawGlow(frame, center, radius * 1.8f, PlanetColors::EarthHalo.withOpacity(0.35f));
+            frame.drawGlow(center, radius * 1.8f, PlanetColors::EarthHalo.withOpacity(0.35f));
 
         PixelPath disc;
         disc.drawCircle(center, radius);
@@ -87,7 +87,7 @@ namespace ClaFi::PathArt
         {
             const ScopedCanvasClip clipScope{ frame.canvas, disc, &toCanvas };
             const FloatPoint corner = { radius, radius };
-            fillShape(frame, disc, LinearGradient::Simple(center - corner, center + corner,
+            frame.fillPath(disc, LinearGradient::Simple(center - corner, center + corner,
                 Color::between(pose.color, PlanetColors::White, 0.25f), pose.color));
             switch (planet)
             {
@@ -185,6 +185,6 @@ namespace ClaFi::PathArt
         dark.arcTo({ terminatorWidth, radius }, 0.0f, ArcSize::Small, terminatorSweep,
             { 0.0f, -radius });
         dark.close();
-        fillShape(ball, dark, SolidColor{ shade });
+        ball.fillPath(dark, SolidColor{ shade });
     }
 }

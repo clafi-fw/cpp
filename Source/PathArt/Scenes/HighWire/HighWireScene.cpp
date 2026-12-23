@@ -193,7 +193,7 @@ namespace ClaFi::PathArt
             roofs.lineTo(-15, 16);
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
-            fillShape(icon, roofs, SolidColor{ night ? 0xFF263049 : 0xFF785458 });
+            icon.fillPath(roofs, SolidColor{ night ? 0xFF263049 : 0xFF785458 });
         }
 
         template<std::size_t layer>

@@ -46,7 +46,7 @@ namespace ClaFi::PathArt
         crown.lineTo(25.0f, -k_crownHeight * up);
         crown.lineTo(-25.0f, -k_crownHeight * up);
         crown.close();
-        fillShape(hat, crown, LinearGradient::Simple({ -25.0f, 0.0f }, { 25.0f, 0.0f },
+        hat.fillPath(crown, LinearGradient::Simple({ -25.0f, 0.0f }, { 25.0f, 0.0f },
             TopHatColors::CrownLight, TopHatColors::CrownShade));
         PixelPath band;
         band.moveTo(-23.2f, -4.0f * up);
@@ -54,7 +54,7 @@ namespace ClaFi::PathArt
         band.lineTo(23.6f, -13.0f * up);
         band.lineTo(-23.6f, -13.0f * up);
         band.close();
-        fillShape(hat, band, SolidColor{ TopHatColors::Band });
+        hat.fillPath(band, SolidColor{ TopHatColors::Band });
         hat.fillEllipse({ 0.0f, -k_crownHeight * up }, 25.0f, 4.5f,
             SolidColor{ TopHatColors::CrownTop });
         if (pose.upsideDown)
@@ -72,6 +72,6 @@ namespace ClaFi::PathArt
         lip.arcTo({ k_openingRadius, k_openingDepth }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
             { -k_openingRadius, 0.0f });
         lip.close();
-        fillShape(topHatFrame(frame, pose), lip, SolidColor{ TopHatColors::BrimLip });
+        topHatFrame(frame, pose).fillPath(lip, SolidColor{ TopHatColors::BrimLip });
     }
 }

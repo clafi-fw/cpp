@@ -31,7 +31,7 @@ namespace ClaFi::PathArt
             wing.quadTo({ side * 11.0f, 6.0f }, { side * 8.0f, 3.0f });
             wing.quadTo({ side * 5.0f, 6.0f }, { side * 2.0f, 3.0f });
             wing.close();
-            fillShape(bat, wing, black);
+            bat.fillPath(wing, black);
         }
         bat.fillEllipse({ 0.0f, 1.0f }, 3.6f, 5.2f, black);
         PixelPath ears;
@@ -43,6 +43,6 @@ namespace ClaFi::PathArt
         ears.lineTo(2.2f, -7.0f);
         ears.lineTo(0.8f, -3.6f);
         ears.close();
-        fillShape(bat, ears, black);
+        bat.fillPath(ears, black);
     }
 }

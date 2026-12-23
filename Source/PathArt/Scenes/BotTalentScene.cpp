@@ -228,7 +228,7 @@ namespace ClaFi::PathArt
         frame.fillRectangle({ 0.0f, 0.0f, width, floorTop },
             LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, floorTop }, BotTalentColors::WallTop,
                 BotTalentColors::WallBottom));
-        drawGlow(frame, { centerX - 40.0f * unit, floorTop - 30.0f * unit }, 300.0f * unit,
+        frame.drawGlow({ centerX - 40.0f * unit, floorTop - 30.0f * unit }, 300.0f * unit,
             BotTalentColors::WallGlow.withOpacity(0.35f), 0.55f);
 
         frame.fillRectangle({ 0.0f, floorTop, width, height },
@@ -274,9 +274,9 @@ namespace ClaFi::PathArt
         cone.lineTo(targetX - 112.0f * unit, floorY + 14.0f * unit);
         cone.close();
         const Color beam = BotTalentColors::Spotlight;
-        fillShape(frame, cone, LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, floorY },
+        frame.fillPath(cone, LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, floorY },
             beam.withOpacity(0.02f), beam.withOpacity(0.17f)));
-        drawGlow(frame, { targetX, floorY + 6.0f * unit }, 50.0f * unit,
+        frame.drawGlow({ targetX, floorY + 6.0f * unit }, 50.0f * unit,
             BotTalentColors::SpotlightPool.withOpacity(0.5f), 0.42f);
     }
 
@@ -312,7 +312,7 @@ namespace ClaFi::PathArt
             backing.lineTo(side + inward * (edge + trail + stirAt(k_folds - 1)), height);
             backing.lineTo(side, height);
             backing.close();
-            fillShape(frame, backing, SolidColor{ BotTalentColors::CurtainShade });
+            frame.fillPath(backing, SolidColor{ BotTalentColors::CurtainShade });
             for (int fold = 0; fold != k_folds; ++fold)
             {
                 const float near = static_cast<float>(fold) / k_folds;
@@ -327,7 +327,7 @@ namespace ClaFi::PathArt
                 cloth.lineTo(side + inward * hemFar, height);
                 cloth.lineTo(side + inward * hemNear, height);
                 cloth.close();
-                fillShape(frame, cloth, LinearGradient{
+                frame.fillPath(cloth, LinearGradient{
                     .startPoint = { side + inward * topNear, 0.0f },
                     .endPoint = { side + inward * topFar, 0.0f },
                     .stops = {
@@ -339,7 +339,7 @@ namespace ClaFi::PathArt
             }
         }
         const float floorY = height * k_floorLineShare;
-        drawGlow(frame, { width * 0.5f, floorY - 170.0f * unit }, 250.0f * unit,
+        frame.drawGlow({ width * 0.5f, floorY - 170.0f * unit }, 250.0f * unit,
             BotTalentColors::SpotlightPool.withOpacity(0.2f * smoothStep(0.6f, 1.0f, closure)),
             0.7f);
     }
@@ -371,7 +371,7 @@ namespace ClaFi::PathArt
                 fold.lineTo(foldRight + stir, height);
                 fold.lineTo(foldLeft + stir, height);
                 fold.close();
-                fillShape(frame, fold, LinearGradient{
+                frame.fillPath(fold, LinearGradient{
                     .startPoint = { foldLeft, 0.0f },
                     .endPoint = { foldRight, 0.0f },
                     .stops = {
@@ -406,9 +406,9 @@ namespace ClaFi::PathArt
         }
         valance.lineTo(-scallop, 0.0f);
         valance.close();
-        fillShape(frame, valance,
+        frame.fillPath(valance,
             LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, valanceHeight + 10.0f * unit },
             BotTalentColors::ValanceTop, BotTalentColors::ValanceBottom));
-        strokeShape(frame, trim, SolidColor{ BotTalentColors::Gold }, 3.0f * unit);
+        frame.drawPath(trim, SolidColor{ BotTalentColors::Gold }, 3.0f * unit);
     }
 }

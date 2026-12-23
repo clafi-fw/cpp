@@ -31,7 +31,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color light)
     {
-        drawGlow(frame, center, 3.8f * lensRadius, light.withOpacity(.62f));
+        frame.drawGlow(center, 3.8f * lensRadius, light.withOpacity(.62f));
     }
 
     void drawPedestrianFigure(const SceneFrame& face, const bool walking, const float gait,
@@ -109,7 +109,7 @@ namespace ClaFi::PathArt::HighWire
     void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AvenueHaze& haze)
     {
         const Color light = haze.glowing(emission);
-        drawGlow(fixture, { 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f);
+        fixture.drawGlow({ 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f);
         fixture.fillRoundedRectangle({ -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, SolidColor{ haze(0xFF51474A) });
         fixture.fillEllipse({ 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
     }
@@ -186,7 +186,7 @@ namespace ClaFi::PathArt::HighWire
         triangle.lineTo(4.5f, 3.8f);
         triangle.lineTo(-4.5f, 3.8f);
         triangle.close();
-        fillShape(sign, triangle, SolidColor{ haze.glowing(0xFFF1E8D6) });
+        sign.fillPath(triangle, SolidColor{ haze.glowing(0xFFF1E8D6) });
         const SolidColor ink{ haze(0xFF343944) };
         sign.fillCircle({ .65f, -1.8f }, .63f, ink);
         PixelPath figure;
@@ -201,7 +201,7 @@ namespace ClaFi::PathArt::HighWire
         figure.lineTo(.35f, -.8f);
         figure.lineTo(1.15f, .15f);
         figure.lineTo(2.05f, .5f);
-        strokeShape(sign, figure, ink, .72f);
+        sign.drawPath(figure, ink, .72f);
     }
 
     void drawTwoWayTrafficSign(const SceneFrame& sign, const AvenueHaze& haze)
@@ -220,8 +220,8 @@ namespace ClaFi::PathArt::HighWire
         arrow.lineTo(.7f, -.85f);
         arrow.lineTo(-.2f, -.85f);
         arrow.close();
-        fillShape(sign, arrow, ink);
-        fillShape(sign, arrow, ink, Matrix3x2::Scale(-1));
+        sign.fillPath(arrow, ink);
+        sign.fillPath(arrow, ink, Matrix3x2::Scale(-1));
     }
 
     void drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
@@ -253,7 +253,7 @@ namespace ClaFi::PathArt::HighWire
             const float x = std::lerp(-k_halfSpan, k_halfSpan, static_cast<float>(brace) / k_braceCount);
             braces.lineTo(x, brace % 2 == 0 ? k_bottom : k_top);
         }
-        strokeShape(gantry, braces, steel, .83f);
+        gantry.drawPath(braces, steel, .83f);
         gantry.drawLine({ -k_halfSpan, k_bottom }, { k_halfSpan, k_bottom }, steel, 1.65f);
         for (const int side : { -1, 1 })
         {

@@ -44,7 +44,7 @@ namespace ClaFi::PathArt
                 panel.close();
                 const Color fabric = i % 2 == 0 ? silk.stripe : silk.body;
                 const float shade = 0.06f + 0.35f * std::max(right, 0.0f);
-                fillShape(frame, panel, LinearGradient{ { -10, -70 }, { 24, 45 }, {
+                frame.fillPath(panel, LinearGradient{ { -10, -70 }, { 24, 45 }, {
                     { 0, Color::between(fabric, 0xFFFFDC9C, 0.32f) }, { 0.37f, fabric },
                     { 1, Color::between(fabric, 0xFF342F48, shade + 0.22f) }
                 } });
@@ -52,7 +52,7 @@ namespace ClaFi::PathArt
             PixelPath shine;
             shine.moveTo(-47, -37);
             shine.cubicTo({ -45, -52 }, { -39, -60 }, { -28, -64 });
-            strokeShape(frame, shine, SolidColor{ 0x65FFF1BB }, 2.7f);
+            frame.drawPath(shine, SolidColor{ 0x65FFF1BB }, 2.7f);
             for (int i = -1; i <= 1; i += 2)
             {
                 frame.drawLine({ i * 12.0f, 44 }, { i * 7.0f, 63 },
@@ -90,7 +90,7 @@ namespace ClaFi::PathArt
             ridge.lineTo(width, ridgeHeight(width, base, rise, shift));
             ridge.lineTo(width, height);
             ridge.close();
-            fillShape(frame, ridge, SolidColor{ color });
+            frame.fillPath(ridge, SolidColor{ color });
         }
     }
 
@@ -168,7 +168,7 @@ namespace ClaFi::PathArt
             { 0, 0xFF85B9C3 }, { 0.36f, 0xFFFFD6AF }, { 0.63f, 0xFFFFE5AD }, { 1, 0xFFE9AD8E }
         } });
         const FloatPoint sun = { width * 0.62f, height * 0.54f };
-        drawGlow(valley, sun, 101, 0x87FFF2BB);
+        valley.drawGlow(sun, 101, 0x87FFF2BB);
         valley.fillCircle(sun, 30, SolidColor{ 0xFFFFF4C5 });
         for (int i = 0; i < 11; ++i)
         {
@@ -181,7 +181,7 @@ namespace ClaFi::PathArt
             cloud.quadTo({ x, y - 20 }, { x + span * 0.30f, y - 7 });
             cloud.quadTo({ x + span * 0.62f, y - 9 }, { x + span, y });
             cloud.close();
-            fillShape(valley, cloud, SolidColor{ 0x68FFF1D2 });
+            valley.fillPath(cloud, SolidColor{ 0x68FFF1D2 });
         }
         drawRidge(valley, width, height, height * 0.62f, 18, 0.7f, 0xFFD6AC9A);
         drawRidge(valley, width, height, height * 0.70f, 24, 4.2f, 0xFFAE8891);
@@ -200,7 +200,7 @@ namespace ClaFi::PathArt
             { riverX - 72, riverY + 22 });
         river.cubicTo({ riverX - 95, riverY + 9 }, { riverX + 78, riverY + 6 }, { riverX, riverY });
         river.close();
-        fillShape(valley, river, LinearGradient::Simple({ riverX, riverY }, { riverX, height },
+        valley.fillPath(river, LinearGradient::Simple({ riverX, riverY }, { riverX, height },
             0xFFF2CAA3, 0xFF9BACAC));
         drawRidge(valley, width, height, height * 0.92f, 22, 1.4f, 0xFF3F616C);
         for (int i = 0; i < 74; ++i)
@@ -213,7 +213,7 @@ namespace ClaFi::PathArt
             pine.lineTo(x + size * 0.25f, y);
             pine.lineTo(x - size * 0.26f, y + 1);
             pine.close();
-            fillShape(valley, pine, SolidColor{ 0xFF3F616C });
+            valley.fillPath(pine, SolidColor{ 0xFF3F616C });
         }
     }
 }

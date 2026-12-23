@@ -47,7 +47,7 @@ namespace ClaFi::PathArt
         trunk.lineTo(4.0f, -46.0f);
         trunk.lineTo(7.0f, 0.0f);
         trunk.close();
-        fillShape(tree, trunk, SolidColor{ colors.trunk });
+        tree.fillPath(trunk, SolidColor{ colors.trunk });
         tree.fillRectangle({ -6.0f, -46.0f, -2.0f, 0.0f }, SolidColor{ colors.trunkShade });
 
         const std::array<Color, 3> tones{ colors.crown, colors.crownMiddle, colors.crownLight };
@@ -61,6 +61,6 @@ namespace ClaFi::PathArt
         PixelPath shade;
         shade.addCubicEllipse({ -30.0f, -52.0f }, 16.0f, 16.0f);
         shade.addCubicEllipse({ -6.0f, -50.0f }, 14.0f, 14.0f);
-        fillShape(tree, shade, SolidColor{ colors.crownShade });
+        tree.fillPath(shade, SolidColor{ colors.crownShade });
     }
 }

@@ -28,7 +28,7 @@ namespace ClaFi::PathArt
         pad.quadTo({ -r, -r }, { 0, -r });
         pad.quadTo({ r, -r }, { r, -5 });
         pad.close();
-        fillShape(frame, pad, SolidColor{ colors.pad }, place);
+        frame.fillPath(pad, SolidColor{ colors.pad }, place);
 
         for (int i = 0; i < 5; ++i)
         {
@@ -39,7 +39,7 @@ namespace ClaFi::PathArt
             petal.lineTo(6.0f, -12.0f);
             petal.close();
             const float petalTurns = static_cast<float>(i) * 0.2f;
-            fillShape(frame, petal, SolidColor{ colors.flower },
+            frame.fillPath(petal, SolidColor{ colors.flower },
                 place * Matrix3x2::Rotation(petalTurns * k_2Pi));
         }
     }

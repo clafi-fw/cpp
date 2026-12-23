@@ -58,8 +58,8 @@ namespace ClaFi::PathArt
             const FloatPoint corner = { radius, radius };
             const LinearGradient steel = LinearGradient::Simple(center - corner, center + corner,
                 EscapementColors::SteelLight, EscapementColors::SteelShade);
-            fillShape(frame, wheel, steel);
-            strokeShape(frame, wheel, SolidColor{ EscapementColors::SteelEdge }, size);
+            frame.fillPath(wheel, steel);
+            frame.drawPath(wheel, SolidColor{ EscapementColors::SteelEdge }, size);
             PixelPath spokes;
             for (int i = 0; i != 4; ++i)
             {
@@ -67,7 +67,7 @@ namespace ClaFi::PathArt
                 spokes.lineTo(pointOnCircle(center, rootRadius * 0.86f,
                     phase + static_cast<float>(i) * k_2Pi / 4.0f));
             }
-            strokeShape(frame, spokes, steel, 4.0f * size);
+            frame.drawPath(spokes, steel, 4.0f * size);
             frame.fillCircle(center, 8.0f * size, SolidColor{ EscapementColors::EscapeHub });
             frame.fillCircle(center, 3.5f * size, SolidColor{ EscapementColors::Pivot });
         }
@@ -81,7 +81,7 @@ namespace ClaFi::PathArt
             arms.moveTo(-52.0f, 46.0f);
             arms.quadTo({ -36.0f, -8.0f }, { 0.0f, 0.0f });
             arms.quadTo({ 36.0f, -8.0f }, { 52.0f, 46.0f });
-            strokeShape(anchor, arms, LinearGradient::Simple({ -40.0f, 0.0f }, { 40.0f, 40.0f },
+            anchor.drawPath(arms, LinearGradient::Simple({ -40.0f, 0.0f }, { 40.0f, 40.0f },
                 EscapementColors::SteelLight, EscapementColors::SteelShade), 7.0f);
             PixelPath pallets;
             for (const float side : { -1.0f, 1.0f })
@@ -91,7 +91,7 @@ namespace ClaFi::PathArt
                 pallets.lineTo(side * 50.0f, 58.0f);
                 pallets.close();
             }
-            fillShape(anchor, pallets, SolidColor{ EscapementColors::Pallet });
+            anchor.fillPath(pallets, SolidColor{ EscapementColors::Pallet });
             anchor.fillCircle({}, 7.0f, SolidColor{ EscapementColors::RodLight });
             anchor.fillCircle({}, 2.8f, SolidColor{ EscapementColors::Pivot });
         }
@@ -126,7 +126,7 @@ namespace ClaFi::PathArt
         frame.fillCircle(bob, 26.0f * size,
             LinearGradient::Simple(bob + faceCorner, bob - faceCorner,
             EscapementColors::BobFaceLight, EscapementColors::BobFaceShade));
-        drawGlow(frame, bob - FloatPoint{ 12.0f * size, 12.0f * size }, 14.0f * size,
+        frame.drawGlow(bob - FloatPoint{ 12.0f * size, 12.0f * size }, 14.0f * size,
             EscapementColors::BobGlint.withOpacity(0.55f));
     }
 

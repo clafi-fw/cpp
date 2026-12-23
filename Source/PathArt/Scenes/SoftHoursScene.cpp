@@ -104,8 +104,8 @@ namespace ClaFi::PathArt
             // A CPU staging view carries the rectangular clip. The path painter also applies its mask.
             if (frame.canvas.backend()->type() == BackendType::Cpu && Cpu::g_rasterBuffers.hasActiveClip)
             {
-                strokeShape(surface, fine, SolidColor{ k_fineColor }, k_fineWidth);
-                strokeShape(surface, coarse, SolidColor{ k_coarseColor }, k_coarseWidth);
+                surface.drawPath(fine, SolidColor{ k_fineColor }, k_fineWidth);
+                surface.drawPath(coarse, SolidColor{ k_coarseColor }, k_coarseWidth);
                 return;
             }
             const FloatRect bounds = frame.toCanvas.mapRect(visible);
@@ -155,13 +155,13 @@ namespace ClaFi::PathArt
             land.lineTo({ view.left, boardCorner.y });
             land.close();
             // The sunlit cliff, its reflection and the shore share one painted silhouette.
-            fillShape(frame, land, LinearGradient{ { 0, 85 }, { 0, 235 }, {
+            frame.fillPath(land, LinearGradient{ { 0, 85 }, { 0, 235 }, {
                 { 0, 0xFF8C6D42 }, { 0.10f, 0xFFF0CD7D }, { 0.36f, 0xFFDAA853 },
                 { 0.46f, 0xFFE8B654 }, { 0.58f, 0xFFE8B554 }, { 0.61f, 0xFFE9AE4F },
                 { 0.66f, 0xFFD28B43 }, { 0.73f, 0xFFAA6B43 }, { 0.82f, 0xEE9B6744 },
                 { 0.92f, 0x98906242 }, { 1, 0x00855841 }
             } });
-            fillShape(frame, land, RadialGradient{ { 664, 169 }, {}, 108, 23, {
+            frame.fillPath(land, RadialGradient{ { 664, 169 }, {}, 108, 23, {
                 { 0, 0x5DF7C968 }, { 0.54f, 0x2CEDBD5B }, { 1, 0x00EDBD5B }
             } });
             const PixelPath crest = curve({ view.left, 173 }, {
@@ -175,29 +175,29 @@ namespace ClaFi::PathArt
             ridge.lineTo({ 609, 207 });
             ridge.lineTo({ view.left, 207 });
             ridge.close();
-            fillShape(frame, ridge, RadialGradient{ { across(0.34f), 172 }, {}, 507 - across(0.34f), 32, {
+            frame.fillPath(ridge, RadialGradient{ { across(0.34f), 172 }, {}, 507 - across(0.34f), 32, {
                 { 0, 0xFF594536 }, { 0.48f, 0xF7664934 }, { 0.72f, 0xBF865C3A },
                 { 0.90f, 0x5996613C }, { 1, 0x0096613C }
             } });
-            fillShape(frame, ridge, RadialGradient{ { across(0.78f), 175 }, {}, 475 - across(0.72f), 12, {
+            frame.fillPath(ridge, RadialGradient{ { across(0.78f), 175 }, {}, 475 - across(0.72f), 12, {
                 { 0, 0xCA775337 }, { 0.46f, 0x967D5638 }, { 1, 0x00896040 }
             } });
-            strokeShape(frame, crest, LinearGradient::Simple({ across(0.36f), 172 }, { 475, 178 },
+            frame.drawPath(crest, LinearGradient::Simple({ across(0.36f), 172 }, { 475, 178 },
                 0xA6E2AD62, 0x00E2AD62), 0.65f);
-            fillShape(frame, polygon({ { 479, 144 }, { 516, 131 }, { 530, 130 }, { 550, 117 },
+            frame.fillPath(polygon({ { 479, 144 }, { 516, 131 }, { 530, 130 }, { 550, 117 },
                 { 566, 119 }, { 574, 117 }, { 591, 109 }, { 608, 100 }, { 629, 102 },
                 { 615, 110 }, { 607, 111 }, { 602, 126 }, { 585, 124 },
                 { 575, 129 }, { 561, 135 }, { 553, 143 }, { 529, 142 }, { 517, 143 }, { 506, 149 } }),
                 LinearGradient::Simple({ 544, 115 }, { 551, 147 }, 0xFFA57E47, 0xFF554C43));
-            fillShape(frame, polygon({ { 494, 145 }, { 534, 136 }, { 544, 129 },
+            frame.fillPath(polygon({ { 494, 145 }, { 534, 136 }, { 544, 129 },
                 { 556, 132 }, { 578, 120 }, { 574, 130 }, { 553, 141 }, { 530, 145 } }),
                 SolidColor{ 0xFFF1D89D });
-            fillShape(frame, polygon({ { 494, 151 }, { 553, 145 }, { 575, 135 }, { 592, 132 },
+            frame.fillPath(polygon({ { 494, 151 }, { 553, 145 }, { 575, 135 }, { 592, 132 },
                 { 582, 145 }, { 608, 155 }, { 543, 156 }, { 527, 152 } }),
                 LinearGradient::Simple({ 547, 137 }, { 544, 158 }, 0xFF7A7365, 0xFF413F40));
-            fillShape(frame, polygon({ { 512, 161 }, { 560, 157 }, { 588, 161 }, { 615, 174 },
+            frame.fillPath(polygon({ { 512, 161 }, { 560, 157 }, { 588, 161 }, { 615, 174 },
                 { 563, 169 }, { 544, 170 } }), SolidColor{ 0xFF7D7057 });
-            fillShape(frame, polygon({ { 483, 149 }, { 542, 150 }, { 572, 145 }, { 559, 152 },
+            frame.fillPath(polygon({ { 483, 149 }, { 542, 150 }, { 572, 145 }, { 559, 152 },
                 { 517, 154 } }), SolidColor{ 0xFFEDD6A4 });
 
             const PixelPath overhang = curve({ 495, 137 }, {
@@ -210,17 +210,17 @@ namespace ClaFi::PathArt
                 { { 539, 131 }, { 520, 143 }, { 513, 138 } },
                 { { 508, 136 }, { 499, 142 }, { 495, 137 } }
             });
-            fillShape(frame, overhang, LinearGradient::Simple({ 568, 111 }, { 571, 130 },
+            frame.fillPath(overhang, LinearGradient::Simple({ 568, 111 }, { 571, 130 },
                 0xBE957342, 0xFF4C4138));
-            fillShape(frame, polygon({ { 594, 115 }, { 607, 110 }, { 620, 107 }, { 616, 114 },
+            frame.fillPath(polygon({ { 594, 115 }, { 607, 110 }, { 620, 107 }, { 616, 114 },
                 { 608, 118 }, { 605, 126 }, { 599, 128 }, { 587, 148 }, { 588, 138 } }),
                 LinearGradient::Simple({ 599, 111 }, { 607, 139 }, 0xFF564433, 0xFFB29360));
-            fillShape(frame, polygon({ { 626, 104 }, { 636, 102 }, { 631, 110 }, { 631, 116 },
+            frame.fillPath(polygon({ { 626, 104 }, { 636, 102 }, { 631, 110 }, { 631, 116 },
                 { 625, 119 }, { 621, 128 }, { 612, 138 }, { 619, 121 } }),
                 LinearGradient::Simple({ 622, 110 }, { 632, 114 }, 0xFFFCE5B1, 0xFFD99C4D));
-            fillShape(frame, polygon({ { 642, 101 }, { 647, 98 }, { 644, 104 }, { 644, 111 },
+            frame.fillPath(polygon({ { 642, 101 }, { 647, 98 }, { 644, 104 }, { 644, 111 },
                 { 639, 117 }, { 641, 108 } }), SolidColor{ 0xC68E693B });
-            fillShape(frame, polygon({ { 652, 98 }, { 657, 97 }, { 655, 105 }, { 650, 111 } }),
+            frame.fillPath(polygon({ { 652, 98 }, { 657, 97 }, { 655, 105 }, { 650, 111 } }),
                 LinearGradient::Simple({ 653, 98 }, { 655, 110 }, 0xFF805D39, 0xFFF9D698));
             const PixelPath cleft = curve({ 703, 89 }, {
                 { { 698, 94 }, { 706, 101 }, { 694, 107 } },
@@ -230,25 +230,25 @@ namespace ClaFi::PathArt
                 { { 689, 109 }, { 682, 112 }, { 688, 105 } },
                 { { 696, 100 }, { 686, 92 }, { 703, 89 } }
             });
-            fillShape(frame, cleft, LinearGradient::Simple({ 689, 102 }, { 681, 154 },
+            frame.fillPath(cleft, LinearGradient::Simple({ 689, 102 }, { 681, 154 },
                 0xFF644832, 0xB99B673A));
-            fillShape(frame, polygon({ { 501, 143 }, { 514, 136 }, { 521, 138 }, { 517, 142 },
+            frame.fillPath(polygon({ { 501, 143 }, { 514, 136 }, { 521, 138 }, { 517, 142 },
                 { 531, 139 }, { 527, 144 }, { 518, 145 } }), SolidColor{ 0xFFC8BA96 });
-            fillShape(frame, polygon({ { 539, 147 }, { 551, 142 }, { 560, 142 }, { 566, 140 },
+            frame.fillPath(polygon({ { 539, 147 }, { 551, 142 }, { 560, 142 }, { 566, 140 },
                 { 562, 145 }, { 553, 147 } }), SolidColor{ 0xFFE5C88D });
-            fillShape(frame, polygon({ { 568, 141 }, { 582, 136 }, { 591, 128 }, { 597, 126 },
+            frame.fillPath(polygon({ { 568, 141 }, { 582, 136 }, { 591, 128 }, { 597, 126 },
                 { 590, 138 }, { 581, 144 } }), SolidColor{ 0xFFB3A17D });
-            fillShape(frame, polygon({ { 583, 155 }, { 596, 146 }, { 603, 135 }, { 609, 132 },
+            frame.fillPath(polygon({ { 583, 155 }, { 596, 146 }, { 603, 135 }, { 609, 132 },
                 { 604, 144 }, { 598, 152 }, { 606, 157 } }), SolidColor{ 0xFF8C7A59 });
             const PixelPath inlet = polygon({ { 476, 146 }, { 497, 149 }, { 532, 149 },
                 { 550, 152 }, { 578, 151 }, { 587, 156 }, { 611, 156 }, { 625, 152 },
                 { 636, 151 }, { 636, 172 }, { 586, 172 }, { 553, 170 },
                 { 522, 168 }, { 502, 158 } });
-            fillShape(frame, inlet, LinearGradient{ { 502, 149 }, { 613, 157 }, {
+            frame.fillPath(inlet, LinearGradient{ { 502, 149 }, { 613, 157 }, {
                 { 0, 0xFF81949C }, { 0.44f, 0xFFC1B8A0 }, { 0.75f, 0xD4AA976E },
                 { 1, 0x00D1A353 }
             } });
-            fillShape(frame, curve({ 481, 146.2f }, {
+            frame.fillPath(curve({ 481, 146.2f }, {
                 { { 493, 148 }, { 501, 151 }, { 511, 150.4f } },
                 { { 526, 152.2f }, { 542, 149.9f }, { 550, 151 } },
                 { { 559, 151.3f }, { 563, 155.2f }, { 569, 153.9f } },
@@ -262,13 +262,13 @@ namespace ClaFi::PathArt
                 { { 495, 149.8f }, { 487, 149.1f }, { 481, 146.2f } }
             }),
                 LinearGradient::Simple({ 542, 149 }, { 540, 167 }, 0xFF343A40, 0xB595886D));
-            fillShape(frame, curve({ 669, 156 }, {
+            frame.fillPath(curve({ 669, 156 }, {
                 { { 672, 156 }, { 677, 152 }, { 680, 149 } },
                 { { 678, 153 }, { 675, 155 }, { 674, 157 } },
                 { { 677, 161 }, { 681, 164 }, { 684, 169 } },
                 { { 678, 166 }, { 672, 161 }, { 669, 156 } }
             }), LinearGradient::Simple({ 673, 155 }, { 682, 169 }, 0xAE986A39, 0x00986A39));
-            fillShape(frame, curve({ 587, 153 }, {
+            frame.fillPath(curve({ 587, 153 }, {
                 { { 584, 157 }, { 592, 159 }, { 594, 162 } },
                 { { 593, 163 }, { 598, 164 }, { 596, 165 } },
                 { { 599, 168.3f }, { 599, 169.9f }, { 601.4f, 168.1f } },
@@ -277,14 +277,14 @@ namespace ClaFi::PathArt
                 { { 566, 168 }, { 551, 167 }, { 541, 163 } },
                 { { 557, 163 }, { 576, 164 }, { 587, 153 } }
             }), LinearGradient::Simple({ 556, 159 }, { 600, 171 }, 0x227A7768, 0xDD55483B));
-            fillShape(frame, curve({ 496, 149.6f }, {
+            frame.fillPath(curve({ 496, 149.6f }, {
                 { { 499, 150.3f }, { 505.5f, 149.8f }, { 508, 151.6f } },
                 { { 505.1f, 151.7f }, { 504, 151.6f }, { 504.6f, 153.4f } },
                 { { 507, 156.7f }, { 512, 159.6f }, { 514.2f, 161.7f } },
                 { { 506, 158.7f }, { 503.8f, 157 }, { 501.4f, 154.3f } },
                 { { 500, 152 }, { 498, 151.3f }, { 496, 149.6f } }
             }), LinearGradient::Simple({ 500, 150 }, { 512, 161 }, 0xDD3F4243, 0x48635C4C));
-            fillShape(frame, curve({ 612, 139 }, {
+            frame.fillPath(curve({ 612, 139 }, {
                 { { 607, 148 }, { 603.2f, 151.3f }, { 602, 154.4f } },
                 { { 604, 157.1f }, { 608, 161.2f }, { 609.5f, 165.4f } },
                 { { 606.5f, 161.7f }, { 603, 160.1f }, { 599.8f, 155.2f } },
@@ -297,11 +297,11 @@ namespace ClaFi::PathArt
                 { { 745, 128 }, { 749, 143 }, { 747, 154 } },
                 { { 735, 156 }, { 721, 154 }, { 714, 152 } }
             });
-            fillShape(frame, spur, LinearGradient{ { 715, 147 }, { 744, 148 }, {
+            frame.fillPath(spur, LinearGradient{ { 715, 147 }, { 744, 148 }, {
                 { 0, 0xA3A48551 }, { 0.35f, 0x80BCA26C }, { 0.61f, 0x59F2CE82 },
                 { 1, 0x00EBC785 }
             } });
-            fillShape(frame, curve({ 699, 154.4f }, {
+            frame.fillPath(curve({ 699, 154.4f }, {
                 { { 711, 153.3f }, { 727, 153 }, { 737, 154.3f } },
                 { { 734, 155.5f }, { 729, 156.2f }, { 731, 158.5f } },
                 { { 724, 158.4f }, { 721, 156.2f }, { 716, 156.9f } },
@@ -316,22 +316,22 @@ namespace ClaFi::PathArt
                 { { 728, 155.6f }, { 720.3f, 154.6f }, { 714, 155.2f } },
                 { { 708, 155.5f }, { 702.1f, 154.7f }, { 698.8f, 154.1f } }
             });
-            fillShape(frame, shelf, LinearGradient{ { 699, 154 }, { 740, 151 }, {
+            frame.fillPath(shelf, LinearGradient{ { 699, 154 }, { 740, 151 }, {
                 { 0, 0xFF796849 }, { 0.21f, 0xFF888A7D }, { 0.48f, 0xFFA5AEA5 },
                 { 0.75f, 0xBFB9AD89 }, { 1, 0x00CCA461 }
             } });
-            fillShape(frame, polygon({ { 702.2f, 152.6f }, { 706.3f, 151.1f }, { 709.3f, 148.6f },
+            frame.fillPath(polygon({ { 702.2f, 152.6f }, { 706.3f, 151.1f }, { 709.3f, 148.6f },
                 { 714.2f, 148.7f }, { 719.2f, 148.9f }, { 724.2f, 146.8f }, { 730, 146.5f },
                 { 726.8f, 149 }, { 721.4f, 150.1f }, { 718.7f, 151.6f }, { 709.6f, 151.4f } }),
                 LinearGradient::Simple({ 705, 152 }, { 730, 147 }, 0xCAC7C6B6, 0xD9EDCD91));
-            fillShape(frame, polygon({ { 703.2f, 152.5f }, { 709.6f, 151.4f }, { 713.5f, 151.5f },
+            frame.fillPath(polygon({ { 703.2f, 152.5f }, { 709.6f, 151.4f }, { 713.5f, 151.5f },
                 { 711, 152.6f }, { 709.9f, 154.9f }, { 704.6f, 154.6f } }),
                 LinearGradient::Simple({ 705, 153 }, { 713, 153 }, 0x7C585B50, 0x00585B50));
-            strokeShape(frame, curve({ 481, 146 }, {
+            frame.drawPath(curve({ 481, 146 }, {
                 { { 502, 148 }, { 524, 147 }, { 545, 148 } }
             }), SolidColor{ 0xC8F6E8BA }, 0.8f);
             frame.drawLine({ 530, 160 }, { 557, 160.4f }, SolidColor{ 0xB2D8D8C4 }, 0.65f);
-            fillShape(frame, curve({ 610, 177.4f }, {
+            frame.fillPath(curve({ 610, 177.4f }, {
                 { { 614, 176.8f }, { 621, 177 }, { 626, 176.9f } },
                 { { 625, 178.7f }, { 620, 178.8f }, { 617, 178.4f } },
                 { { 613, 178.3f }, { 611, 178 }, { 610, 177.4f } }
@@ -343,7 +343,7 @@ namespace ClaFi::PathArt
 
         void drawTree(const SceneFrame& frame, const float left)
         {
-            fillShape(frame, polygon({ { left, 287 }, { 63, 282 }, { 91, 289 },
+            frame.fillPath(polygon({ { left, 287 }, { 63, 282 }, { 91, 289 },
                 { 50, 298 }, { left, 311 } }), SolidColor{ 0xC02D252D });
             PixelPath wood = curve({ 29, 301 }, {
                 { { 41, 293 }, { 53, 287 }, { 55, 274 } },
@@ -363,7 +363,7 @@ namespace ClaFi::PathArt
                 { { 84, 296 }, { 53, 288 }, { 29, 301 } }
             });
             wood.close();
-            fillShape(frame, wood, LinearGradient{ { 66, 141 }, { 109, 144 }, {
+            frame.fillPath(wood, LinearGradient{ { 66, 141 }, { 109, 144 }, {
                 { 0, 0xFF302929 }, { 0.27f, 0xFF544D41 }, { 0.48f, 0xFF939079 },
                 { 0.62f, 0xFFD2BC8B }, { 0.78f, 0xFF817860 }, { 1, 0xFF4F4637 }
             } });
@@ -378,7 +378,7 @@ namespace ClaFi::PathArt
                     { 0, 0x9AE4DABA }, { 0.57f, 0x61D7CBA9 }, { 1, 0x00D7CBA9 }
                 } });
             }
-            strokeShape(frame, curve({ 38, 297 }, {
+            frame.drawPath(curve({ 38, 297 }, {
                 { { 48, 287 }, { 64, 293 }, { 68, 278 } },
                 { { 70, 250 }, { 87, 219 }, { 88, 189 } },
                 { { 89, 148 }, { 92, 103 }, { 92, 53 } }
@@ -386,15 +386,15 @@ namespace ClaFi::PathArt
                 { 0, 0xA0D8C797 }, { 0.46f, 0x8BCDBE96 }, { 0.69f, 0x33C1B59A },
                 { 0.86f, 0x56CFC5A8 }, { 1, 0xB8D8C797 }
             } }, 1.7f);
-            strokeShape(frame, curve({ 86, 288 }, {
+            frame.drawPath(curve({ 86, 288 }, {
                 { { 74, 283 }, { 88, 240 }, { 93, 215 } },
                 { { 101, 191 }, { 92, 165 }, { 105, 158 } },
                 { { 138, 147 }, { 163, 138 }, { 184, 125 } }
             }), LinearGradient::Simple({ 91, 266 }, { 118, 144 }, 0x66B5A789, 0xD2AC9B73), 2);
-            strokeShape(frame, curve({ 110, 149 }, {
+            frame.drawPath(curve({ 110, 149 }, {
                 { { 150, 144 }, { 175, 123 }, { 198, 117 } }
             }), SolidColor{ 0xFFBCAA82 }, 2);
-            fillShape(frame, polygon({ { 84, 46 }, { 89, 41 }, { 102, 39 }, { 104, 46 },
+            frame.fillPath(polygon({ { 84, 46 }, { 89, 41 }, { 102, 39 }, { 104, 46 },
                 { 100, 55 }, { 96, 50 }, { 92, 58 }, { 90, 50 } }), SolidColor{ 0xFF40353A });
             for (int i = 0; i < 18; ++i)
             {
@@ -402,7 +402,7 @@ namespace ClaFi::PathArt
                 const float y = 60 + 203 * along;
                 const float x = 87 + 12 * pseudoRandom(i, 6.1f) - 23 * along * along * along;
                 const float length = 3 + 15 * pseudoRandom(i, 4.7f);
-                strokeShape(frame, curve({ x, y }, {
+                frame.drawPath(curve({ x, y }, {
                     { { x + 1, y + 4 }, { x - along * 2, y + length }, { x - along * 3, y + length + 2 } }
                 }), SolidColor{ 0x7181745F }, 0.85f);
             }
@@ -425,11 +425,11 @@ namespace ClaFi::PathArt
             } };
             PixelPath knob;
             knob.addCubicEllipse({ 0, -5 }, 9, 6);
-            fillShape(crown, knob, knurl);
+            crown.fillPath(knob, knurl);
             for (int i = -3; i <= 3; ++i)
             {
                 const float x = static_cast<float>(i) * 2;
-                strokeShape(crown, curve({ x, -9 }, {
+                crown.drawPath(curve({ x, -9 }, {
                     { { x - 2, -7 }, { x - 2, -3 }, { x, -1 } }
                 }), SolidColor{ 0xAC493A30 }, 0.85f);
             }
@@ -442,21 +442,21 @@ namespace ClaFi::PathArt
             drawCrown(frame, { 61, -3 }, 1.5f, 1.2f, 0xFFE58948);
             PixelPath lid;
             lid.addCubicEllipse({}, 62, 42);
-            fillShape(frame, lid, LinearGradient{ { -28, -42 }, { 22, 43 }, {
+            frame.fillPath(lid, LinearGradient{ { -28, -42 }, { 22, 43 }, {
                 { 0, 0xFF5F2D23 }, { 0.19f, 0xFFE08449 }, { 0.37f, 0xFFFFBF64 },
                 { 0.62f, 0xFFB84C32 }, { 0.9f, 0xFF813D2A }, { 1, 0xFFF3A057 }
             } });
             PixelPath enamel;
             enamel.addCubicEllipse({ 0, -2 }, 57, 37);
-            fillShape(frame, enamel, RadialGradient{ { -16, -17 }, {}, 79, 63, {
+            frame.fillPath(enamel, RadialGradient{ { -16, -17 }, {}, 79, 63, {
                 { 0, 0xFFF39D51 }, { 0.50f, 0xFFE8793E }, { 0.86f, 0xFFBE492E },
                 { 1, 0xFF863529 }
             } });
-            strokeShape(frame, enamel, SolidColor{ 0xB2FFD27D }, 1.4f);
-            strokeShape(frame, curve({ -48, -18 }, {
+            frame.drawPath(enamel, SolidColor{ 0xB2FFD27D }, 1.4f);
+            frame.drawPath(curve({ -48, -18 }, {
                 { { -28, -38 }, { 19, -42 }, { 42, -21 } }
             }), SolidColor{ 0xABFFE0A3 }, 1.8f);
-            strokeShape(frame, curve({ 37, 28 }, {
+            frame.drawPath(curve({ 37, 28 }, {
                 { { 48, 23 }, { 55, 13 }, { 55, 7 } }
             }), SolidColor{ 0xFFFAAE5D }, 1.65f);
             frame.fillEllipse({ 47, 20 }, 2.2f, 1.1f, SolidColor{ 0xFFFFE7B9 });
@@ -476,7 +476,7 @@ namespace ClaFi::PathArt
         void drawLedge(const SceneFrame& frame, const float left, const float bottom)
         {
             const float front = ledgeEdgeX(bottom);
-            fillShape(frame, ledgeOutline(left, bottom),
+            frame.fillPath(ledgeOutline(left, bottom),
                 LinearGradient::Simple({ 133, 467 }, { 251, 478 }, 0xFFBD7B3D, 0xFF6D432E));
             PixelPath endGrain;
             for (int i = 0; i < 230; ++i)
@@ -489,10 +489,10 @@ namespace ClaFi::PathArt
                 endGrain.moveTo(x, y);
                 endGrain.lineTo(x - 0.46f * length, y + length);
             }
-            strokeShape(frame, endGrain, SolidColor{ 0x28714B31 }, 0.7f);
+            frame.drawPath(endGrain, SolidColor{ 0x28714B31 }, 0.7f);
             const PixelPath top = polygon({ { left, 263 }, { 242, 267 }, { front, bottom },
                 { left, bottom } });
-            fillShape(frame, top, LinearGradient{ { -10, 256 }, { 215, 522 }, {
+            frame.fillPath(top, LinearGradient{ { -10, 256 }, { 215, 522 }, {
                 { 0, 0xFFC68C52 }, { 0.27f, 0xFFAF6B3F }, { 0.7f, 0xFF925835 },
                 { 1, 0xFFAE703F }
             } });
@@ -508,7 +508,7 @@ namespace ClaFi::PathArt
                 grain.moveTo(x, y);
                 grain.lineTo(x + 1 + 9 * pseudoRandom(i, 1.4f), y - 0.9f);
             }
-            strokeShape(frame, grain, SolidColor{ 0x32E4BA7C }, 0.8f);
+            frame.drawPath(grain, SolidColor{ 0x32E4BA7C }, 0.8f);
             PixelPath shade = curve({ left, 442 }, {
                 { { -2, 440 }, { 24, 417 }, { 52, 405 } },
                 { { 79, 390 }, { 104, 397 }, { 127, 387 } },
@@ -517,7 +517,7 @@ namespace ClaFi::PathArt
             shade.lineTo(front, bottom);
             shade.lineTo(left, bottom);
             shade.close();
-            fillShape(frame, shade, LinearGradient{ { 108, 383 }, { 129, 494 }, {
+            frame.fillPath(shade, LinearGradient{ { 108, 383 }, { 129, 494 }, {
                 { 0, 0xA65D382D }, { 0.23f, 0xE74B3030 }, { 1, 0xF1372A2B }
             } });
             drawTree(frame, left);
@@ -557,7 +557,7 @@ namespace ClaFi::PathArt
                     bend + FloatPoint{ 0, thickness }, root + FloatPoint{ 0, thickness });
                 lashes.close();
             }
-            strokeShape(frame, lid, LinearGradient{ top, { 375, 457 }, {
+            frame.drawPath(lid, LinearGradient{ top, { 375, 457 }, {
                 { 0, 0x00745A49 }, { 0.30f, 0x996D5140 }, { 0.76f, 0xC06B503E }, { 1, 0x707E604B }
             } }, 1.9f);
             lid.cubicTo({ 389, 455 }, { 401, 450 }, { 408, 437 });
@@ -565,10 +565,10 @@ namespace ClaFi::PathArt
             lid.cubicTo({ 449, 387 }, { 422, 361 }, { 395, 355 });
             lid.cubicTo({ 378, 350 }, { 365, 351 }, top);
             lid.close();
-            fillShape(frame, lid, RadialGradient{ { 367, 422 }, {}, 64, 77, {
+            frame.fillPath(lid, RadialGradient{ { 367, 422 }, {}, 64, 77, {
                 { 0, 0xC0B09174 }, { 0.50f, 0x99DCC1A0 }, { 1, 0x00EEDDCA }
             } });
-            fillShape(frame, lashes, LinearGradient{ { 364, 409 }, { 419, 389 }, {
+            frame.fillPath(lashes, LinearGradient{ { 364, 409 }, { 419, 389 }, {
                 { 0, 0xF064493C }, { 0.42f, 0xDA88664F }, { 1, 0x409E7C5F }
             } });
         }
@@ -601,36 +601,36 @@ namespace ClaFi::PathArt
 
         void drawSleeper(const SceneFrame& frame, const PixelPath& skin)
         {
-            fillShape(frame, skin, LinearGradient{ { 301, 401 }, { 651, 371 }, {
+            frame.fillPath(skin, LinearGradient{ { 301, 401 }, { 651, 371 }, {
                 { 0, 0xFF806B63 }, { 0.12f, 0xFFF0DECE }, { 0.29f, 0xFFF4E8D4 },
                 { 0.43f, 0xFFE1CDBD }, { 0.52f, 0xFFA18577 }, { 0.59f, 0xFFE6D7CB },
                 { 0.74f, 0xFFD3BFA8 }, { 0.90f, 0xFF8A7261 }, { 1, 0x35524541 }
             } });
-            fillShape(frame, skin, RadialGradient{ { 547, 357 }, {}, 99, 32, {
+            frame.fillPath(skin, RadialGradient{ { 547, 357 }, {}, 99, 32, {
                 { 0, 0xF34F3F39 }, { 0.39f, 0xC0866C59 }, { 0.77f, 0x40B29C87 },
                 { 1, 0x00D4C3B4 }
             } });
-            fillShape(frame, skin, RadialGradient{ { 362, 363 }, {}, 57, 92, {
+            frame.fillPath(skin, RadialGradient{ { 362, 363 }, {}, 57, 92, {
                 { 0, 0xD4F5EBEB }, { 0.56f, 0x8CF6ECDF }, { 1, 0x00E8D4C0 }
             } });
-            fillShape(frame, skin, RadialGradient{ { 442, 368 }, {}, 32, 28, {
+            frame.fillPath(skin, RadialGradient{ { 442, 368 }, {}, 32, 28, {
                 { 0, 0xD6675149 }, { 0.48f, 0x82886B5C }, { 1, 0x00A78D7B }
             } });
-            fillShape(frame, skin, RadialGradient{ { 387, 492 }, {}, 39, 25, {
+            frame.fillPath(skin, RadialGradient{ { 387, 492 }, {}, 39, 25, {
                 { 0, 0xCF8B7463 }, { 0.60f, 0x77B99D84 }, { 1, 0x00D8C0A7 }
             } });
-            fillShape(frame, skin, RadialGradient{ { 298, 431 }, {}, 52, 79, {
+            frame.fillPath(skin, RadialGradient{ { 298, 431 }, {}, 52, 79, {
                 { 0, 0xC666544F }, { 0.31f, 0xA77F6960 }, { 0.62f, 0x559B8374 },
                 { 0.85f, 0x19B49B87 }, { 1, 0x00C7B09B }
             } });
-            fillShape(frame, skin, RadialGradient{ { 346, 482 }, {}, 64, 28, {
+            frame.fillPath(skin, RadialGradient{ { 346, 482 }, {}, 64, 28, {
                 { 0, 0xA4756057 }, { 0.47f, 0x85897565 }, { 0.78f, 0x32A78F7B },
                 { 1, 0x00BCA38B }
             } });
-            strokeShape(frame, curve({ 401, 484 }, {
+            frame.drawPath(curve({ 401, 484 }, {
                 { { 398, 476 }, { 394, 462 }, { 403, 457 } }
             }), LinearGradient::Simple({ 398, 457 }, { 401, 487 }, 0xCFFFF0C9, 0x19CCB59A), 1.9f);
-            strokeShape(frame, curve({ 450, 414 }, {
+            frame.drawPath(curve({ 450, 414 }, {
                 { { 466, 397 }, { 486, 420 }, { 492, 403 } }
             }), LinearGradient::Simple({ 450, 415 }, { 492, 404 }, 0x73D8BD9C, 0xEAFFF0CE), 1.7f);
             drawEyelid(frame);
@@ -639,14 +639,14 @@ namespace ClaFi::PathArt
                 { { 437, 471 }, { 444, 465 }, { 446, 469 } },
                 { { 445, 482 }, { 426, 485 }, { 411, 478 } }
             });
-            fillShape(frame, tongue, LinearGradient{ { 422, 456 }, { 419, 482 }, {
+            frame.fillPath(tongue, LinearGradient{ { 422, 456 }, { 419, 482 }, {
                 { 0, 0xFF524240 }, { 0.22f, 0xFFA68D67 }, { 0.45f, 0xFF837252 },
                 { 0.62f, 0xFF704B36 }, { 0.81f, 0xFFD0A466 }, { 1, 0xFFA47C51 }
             } });
-            fillShape(frame, tongue, RadialGradient{ { 419, 470 }, {}, 18, 7, {
+            frame.fillPath(tongue, RadialGradient{ { 419, 470 }, {}, 18, 7, {
                 { 0, 0xCC795044 }, { 1, 0x0093664E }
             } });
-            strokeShape(frame, curve({ 404, 463 }, {
+            frame.drawPath(curve({ 404, 463 }, {
                 { { 408, 460 }, { 414, 462 }, { 419, 466 } }
             }), LinearGradient::Simple({ 405, 461 }, { 420, 466 }, 0xA1F0D7A1, 0x16C2AA80), 1.2f);
             const PixelPath cheekFold = curve({ 330, 404 }, {
@@ -655,14 +655,14 @@ namespace ClaFi::PathArt
                 { { 343, 444 }, { 345, 439 }, { 338, 433 } },
                 { { 331, 427 }, { 328, 424 }, { 330, 404 } }
             });
-            fillShape(frame, cheekFold, LinearGradient{ { 328, 407 }, { 347, 451 }, {
+            frame.fillPath(cheekFold, LinearGradient{ { 328, 407 }, { 347, 451 }, {
                 { 0, 0x007E6856 }, { 0.45f, 0xBE9A795F }, { 0.73f, 0xDBB48855 }, { 1, 0x407D6352 }
             } });
-            strokeShape(frame, curve({ 324, 419 }, {
+            frame.drawPath(curve({ 324, 419 }, {
                 { { 322, 437 }, { 331, 433 }, { 333, 446 } },
                 { { 334, 452 }, { 340, 454 }, { 344, 456 } }
             }), LinearGradient::Simple({ 325, 422 }, { 341, 455 }, 0x46BCA287, 0xC1D7AA71), 1.1f);
-            strokeShape(frame, curve({ 330, 427 }, {
+            frame.drawPath(curve({ 330, 427 }, {
                 { { 334, 435 }, { 340, 433 }, { 341, 444 } }
             }), SolidColor{ 0xB9F9E7BA }, 0.95f);
         }
@@ -694,7 +694,7 @@ namespace ClaFi::PathArt
             {
                 path.addCubicEllipse(ellipse.center, ellipse.radiusX, ellipse.radiusY);
             }
-            fillShape(frame, path, SolidColor{ color });
+            frame.fillPath(path, SolidColor{ color });
         }
 
         void drawAnts(const SceneFrame& ledge, const float phase)
@@ -735,7 +735,7 @@ namespace ClaFi::PathArt
             }
             const SceneFrame shadow = caseFrame.within(Matrix3x2::Translation(-1.6f, 1.0f));
             fillAntEllipses(shadow, bodies, 0x805B342A);
-            strokeShape(caseFrame, legs, SolidColor{ 0xDE3D2C28 }, 0.54f);
+            caseFrame.drawPath(legs, SolidColor{ 0xDE3D2C28 }, 0.54f);
             fillAntEllipses(caseFrame, bodies, 0xFF29262A);
             fillAntEllipses(caseFrame, glints, 0xDBD4B08B);
         }
@@ -943,14 +943,14 @@ namespace ClaFi::PathArt
                     hand.lineTo(point);
                 }
             }
-            strokeShape(frame, hand, SolidColor{ 0xFF303542 }, width);
-            strokeShape(frame, hand, SolidColor{ 0xFF88857C }, width * 0.27f);
+            frame.drawPath(hand, SolidColor{ 0xFF303542 }, width);
+            frame.drawPath(hand, SolidColor{ 0xFF88857C }, width * 0.27f);
             const FloatPoint tip = onDial(watch, edge, reach, sway);
             const FloatPoint shoulder = onDial(watch, edge, reach * 0.76f, sway);
             const FloatPoint axis = tip - shoulder;
             const float length = std::max(0.01f, axis.length());
             const FloatPoint normal = FloatPoint{ -axis.y, axis.x } * (width / length);
-            fillShape(frame, polygon({ tip, shoulder + normal, shoulder - axis * 0.56f,
+            frame.fillPath(polygon({ tip, shoulder + normal, shoulder - axis * 0.56f,
                 shoulder - normal }), SolidColor{ 0xFF383D46 });
         }
 
@@ -1026,7 +1026,7 @@ namespace ClaFi::PathArt
                 { { 1, 1 }, { -6, 5 }, { -10, 5 } },
                 { { -14, 7 }, { -16, 8 }, { -20, 7 } }
             });
-            fillShape(cast, shadow, LinearGradient::Simple({ -19, 7 }, { 1, 0 },
+            cast.fillPath(shadow, LinearGradient::Simple({ -19, 7 }, { 1, 0 },
                 Color{ 0xFF5576A5 }.withOpacity(0.38f - 0.24f * pose.lift),
                 Color{ 0xFF405577 }.withOpacity(0.73f - 0.40f * pose.lift)));
             const SceneFrame fly = glass.within(Matrix3x2::Translation(0, -height)
@@ -1045,7 +1045,7 @@ namespace ClaFi::PathArt
                         (3.3f - pose.lift - reach) * side });
                 }
             }
-            strokeShape(fly, legs, SolidColor{ 0xE1403434 }, 0.48f);
+            fly.drawPath(legs, SolidColor{ 0xE1403434 }, 0.48f);
             fly.fillEllipse({ 1.8f, 0 }, 2.9f, 1.5f, SolidColor{ 0xFF565744 });
             for (const float side : { -1.0f, 1.0f })
             {
@@ -1055,9 +1055,9 @@ namespace ClaFi::PathArt
                     { { 1.0f, side * 2.2f }, { 5.6f, side * 3.5f }, { 6.6f, side * 2.6f } },
                     { { 7.0f, side * 1.4f }, { 2.9f, side * 0.3f }, { -0.9f, side * 0.5f } }
                 });
-                fillShape(wingFrame, wing, LinearGradient::Simple({ 0, 0 }, { 6, side * 2 },
+                wingFrame.fillPath(wing, LinearGradient::Simple({ 0, 0 }, { 6, side * 2 },
                     0xDB796F57, 0xA9F4E6B9));
-                strokeShape(wingFrame, wing, SolidColor{ 0xB563655B }, 0.38f);
+                wingFrame.drawPath(wing, SolidColor{ 0xB563655B }, 0.38f);
             }
             fly.fillEllipse({ -0.9f, 0 }, 1.8f, 1.65f, SolidColor{ 0xFF434637 });
             fly.fillCircle({ -3.1f, 0 }, 1.45f, SolidColor{ 0xFF352E34 });
@@ -1088,29 +1088,29 @@ namespace ClaFi::PathArt
             {
                 const ScopedCanvasClip clipScope{ frame.canvas, *support, &frame.toCanvas };
                 const SceneFrame shadow = frame.within(Matrix3x2::Translation(-width, width * 0.78f));
-                strokeShape(shadow, bezel, SolidColor{ 0x5735282B }, width * 1.9f);
-                fillShape(shadow, outline, SolidColor{ 0xBA35282B });
+                shadow.drawPath(bezel, SolidColor{ 0x5735282B }, width * 1.9f);
+                shadow.fillPath(outline, SolidColor{ 0xBA35282B });
             }
             const SceneFrame lip = frame.within(Matrix3x2::Translation(-1.4f, 1.9f));
             if (watch.wrapsOverBranch)
             {
-                strokeShape(lip, bezel, LinearGradient::Simple({ 0, 115 }, { 0, 138 },
+                lip.drawPath(bezel, LinearGradient::Simple({ 0, 115 }, { 0, 138 },
                     shade.withOpacity(0), shade), width + 1.8f, StrokeCap::Butt);
             }
             else
             {
-                strokeShape(lip, bezel, SolidColor{ shade }, width + 1.8f);
+                lip.drawPath(bezel, SolidColor{ shade }, width + 1.8f);
             }
 
             if (watch.brass)
             {
-                fillShape(frame, outline, LinearGradient::Simple(top, hem, 0xFFE6DFCC, 0xFFE8E5D8));
-                fillShape(frame, outline, RadialGradient{ { top.x - 2, top.y + 15 }, {}, 95, 63, {
+                frame.fillPath(outline, LinearGradient::Simple(top, hem, 0xFFE6DFCC, 0xFFE8E5D8));
+                frame.fillPath(outline, RadialGradient{ { top.x - 2, top.y + 15 }, {}, 95, 63, {
                     { 0, 0xFF759BCD }, { 0.58f, 0xF383A9D6 }, { 0.83f, 0xB6ACBFD9 },
                     { 1, 0x00CCD3DD }
                 } });
                 const FloatPoint edge{ ledgeEdgeX(347), 347 };
-                fillShape(frame, outline, LinearGradient{ edge - FloatPoint{ 19, 9.12f },
+                frame.fillPath(outline, LinearGradient{ edge - FloatPoint{ 19, 9.12f },
                     edge + FloatPoint{ 19, 9.12f }, {
                         { 0, 0x008997AA }, { 0.32f, 0x20536D8D }, { 0.51f, 0x7CFAF3DD },
                         { 0.70f, 0x644B596B }, { 1, 0x007E8797 }
@@ -1129,7 +1129,7 @@ namespace ClaFi::PathArt
                     enamelStart = lowerEdge - acrossFold * k_enamelHighlight;
                     enamelEnd = enamelStart + acrossFold;
                 }
-                fillShape(frame, outline, LinearGradient{ enamelStart, enamelEnd, {
+                frame.fillPath(outline, LinearGradient{ enamelStart, enamelEnd, {
                     { 0, 0xFFE6E5D3 }, { 0.08f, 0xFFC3D0D7 }, { 0.22f, 0xFFB8CCD9 },
                     { k_enamelHighlight, 0xFFDFE3DD }, { 0.40f, 0xFF8099B2 }, { 0.51f, 0xFFB4C2D2 },
                     { 0.73f, 0xFFD3D7DB }, { 0.94f, 0xFFE1E1D9 }, { 1, 0xFFABABAD }
@@ -1137,7 +1137,7 @@ namespace ClaFi::PathArt
             }
             if (watch.wrapsOverBranch)
             {
-                fillShape(frame, outline, LinearGradient{ { 252, 105 }, { 254, 128 }, {
+                frame.fillPath(outline, LinearGradient{ { 252, 105 }, { 254, 128 }, {
                     { 0, 0xFFC4C9C5 }, { 0.18f, 0xFFE1E5DF }, { 0.41f, 0xDBB5C4CE },
                     { 0.72f, 0x667E95A8 }, { 1, 0x007E95A8 }
                 } });
@@ -1164,9 +1164,9 @@ namespace ClaFi::PathArt
                     clip.emplace(frame.canvas, visible, &frame.toCanvas);
                 }
                 const PixelPath metalEdge = watch.wrapsOverBranch ? watchBezel(watch, rim, true) : bezel;
-                strokeShape(frame, metalEdge, SolidColor{ shade }, width + 1.5f, StrokeCap::Butt);
-                strokeShape(frame, metalEdge, metal, width, StrokeCap::Butt);
-                strokeShape(frame, metalEdge, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
+                frame.drawPath(metalEdge, SolidColor{ shade }, width + 1.5f, StrokeCap::Butt);
+                frame.drawPath(metalEdge, metal, width, StrokeCap::Butt);
+                frame.drawPath(metalEdge, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
             }
 
             PixelPath marks;
@@ -1204,8 +1204,8 @@ namespace ClaFi::PathArt
                     }
                 }
             }
-            strokeShape(frame, marks, SolidColor{ 0xB7526371 }, width * 0.13f);
-            strokeShape(frame, numerals, SolidColor{ 0xFF344253 }, width * 0.23f);
+            frame.drawPath(marks, SolidColor{ 0xB7526371 }, width * 0.13f);
+            frame.drawPath(numerals, SolidColor{ 0xFF344253 }, width * 0.23f);
             drawHand(frame, watch, hours, 0.59f, sway, width * 0.54f);
             drawHand(frame, watch, minutes, 0.81f, sway, width * 0.35f);
             const FloatPoint pin = drooped(watch, watch.pivot, sway);
@@ -1229,17 +1229,17 @@ namespace ClaFi::PathArt
             });
             const PixelPath back = faceOverBranch(rearBezel);
             drawCrown(frame, { 242 + curl, 205 }, 2.96f, 0.88f, 0xFF9BAAB1);
-            fillShape(frame, back, LinearGradient{ { 222, 156 }, { 259, 152 }, {
+            frame.fillPath(back, LinearGradient{ { 222, 156 }, { 259, 152 }, {
                 { 0, 0xFFB8B7AD }, { 0.14f, 0xFF79736A }, { 0.45f, 0xFF595450 },
                 { 0.78f, 0xFF38363A }, { 1, 0xFF77787B }
             } });
             const float width = k_branchWatch.bezelWidth;
-            strokeShape(frame, rearBezel, SolidColor{ 0xFF525763 }, width + 1.5f, StrokeCap::Butt);
-            strokeShape(frame, rearBezel, LinearGradient{ k_nearCrest, { 239, 205 }, {
+            frame.drawPath(rearBezel, SolidColor{ 0xFF525763 }, width + 1.5f, StrokeCap::Butt);
+            frame.drawPath(rearBezel, LinearGradient{ k_nearCrest, { 239, 205 }, {
                 { 0, 0xFFF0EBDA }, { 0.12f, 0xFF8C979D }, { 0.36f, 0xFF6F7478 },
                 { 0.85f, 0xFFA5A8A3 }, { 1, 0xFF797D81 }
             } }, width, StrokeCap::Butt);
-            strokeShape(frame, rearBezel, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
+            frame.drawPath(rearBezel, SolidColor{ 0x72FFF1CC }, width * 0.21f, StrokeCap::Butt);
 
             const PixelPath bough = curve({ 198, 113 }, {
                 { { 216, 116 }, { 238, 114 }, { 261, 112 } },
@@ -1249,15 +1249,15 @@ namespace ClaFi::PathArt
                 { { 197, 121 }, { 192, 120 }, { 192, 117 } },
                 { { 194, 115 }, { 197, 115 }, { 198, 113 } }
             });
-            fillShape(frame, bough, LinearGradient{ { 243, 110 }, { 244, 124 }, {
+            frame.fillPath(bough, LinearGradient{ { 243, 110 }, { 244, 124 }, {
                 { 0, 0xFF756B52 }, { 0.38f, 0xFFBBAC84 }, { 0.64f, 0xFF7F7052 }, { 1, 0xFF493E32 }
             } });
-            fillShape(frame, bough, LinearGradient::Simple({ 199, 117 }, { 232, 117 },
+            frame.fillPath(bough, LinearGradient::Simple({ 199, 117 }, { 232, 117 },
                 0xFF4F4637, 0x004F4637));
-            fillShape(frame, bough, LinearGradient{ { 226, 117 }, { 310, 117 }, {
+            frame.fillPath(bough, LinearGradient{ { 226, 117 }, { 310, 117 }, {
                 { 0, 0x00322929 }, { 0.16f, 0xC6332928 }, { 0.82f, 0xC6332928 }, { 1, 0x00322929 }
             } });
-            strokeShape(frame, curve({ 195, 117.5f }, {
+            frame.drawPath(curve({ 195, 117.5f }, {
                 { { 211, 117 }, { 220, 118 }, { 231, 116 } },
                 { { 237, 115 }, { 240, 116 }, { 245, 114 } }
             }), LinearGradient::Simple({ 217, 117 }, { 245, 115 }, 0xFFBCAA82, 0x3EAF946E), 1.35f);
@@ -1381,7 +1381,7 @@ namespace ClaFi::PathArt
                 { 0, 0xFF315C93 }, { 0.20f, 0xFF80A3CA }, { 0.37f, 0xFFCDD8D7 },
                 { 0.55f, 0xFFF3E6B8 }, { 0.73f, 0xFFFFEDB4 }, { 1, 0xFFFFF8DD }
             } });
-        drawGlow(coast, { view.right * 0.54f, 129 }, 75, 0xD2FFF2C3, 0.23f);
+        coast.drawGlow({ view.right * 0.54f, 129 }, 75, 0xD2FFF2C3, 0.23f);
         coast.fillRectangle({ view.left, 149, view.right, 182 },
             LinearGradient{ { 72, 144 }, { 630, 177 }, {
                 { 0, 0xFF8BA3BA }, { 0.35f, 0xFFC9D6D7 }, { 0.70f, 0xFFFFFAE5 },
@@ -1392,7 +1392,7 @@ namespace ClaFi::PathArt
                 { 0, 0x00FFF5D3 }, { 0.20f, 0xCFFFF3D1 }, { 0.48f, 0xB8FFF7DB },
                 { 1, 0x00FFFFEA }
             } });
-        drawGlow(coast, { view.right * 0.54f, 162 }, 43, 0xCCFFFFF0, 0.22f);
+        coast.drawGlow({ view.right * 0.54f, 162 }, 43, 0xCCFFFFF0, 0.22f);
         coast.fillRectangle({ view.left, 192, view.right, view.bottom },
             LinearGradient{ { 0, 178 }, { -8, 534 }, {
                 { 0, 0xFFC49158 }, { 0.064f, 0xFFA07349 }, { 0.14f, 0xFF73513F },
@@ -1419,7 +1419,7 @@ namespace ClaFi::PathArt
         sunlight.fillEllipse({}, 133, 43, RadialGradient{ {}, {}, 133, 43, {
             { 0, 0xDDD39943 }, { 0.31f, 0xBFC28A3C }, { 0.65f, 0x799F622F }, { 1, 0x009F622F }
         } });
-        fillShape(ledge, polygon({ frontLeft, { 124, 193 }, { 105, 270 }, { frontLeft.x, 270 } }),
+        ledge.fillPath(polygon({ frontLeft, { 124, 193 }, { 105, 270 }, { frontLeft.x, 270 } }),
             LinearGradient{ { 62, 218 }, { 101, 231 }, {
                 { 0, 0xCA3D292B }, { 0.39f, 0xC3422B2B }, { 0.68f, 0x95492F2A },
                 { 0.88f, 0x414E342B }, { 1, 0x004E342B }
@@ -1428,17 +1428,17 @@ namespace ClaFi::PathArt
             RadialGradient{ {}, {}, 82, 7.5f, {
                 { 0, 0x9C372724 }, { 0.64f, 0x6B412D28 }, { 1, 0x00412D28 }
             } });
-        fillShape(ledge, polygon({ backLeft, k_backCorner, k_backCorner + k_boardDepth,
+        ledge.fillPath(polygon({ backLeft, k_backCorner, k_backCorner + k_boardDepth,
             k_frontCorner + k_boardDepth, frontLeft + k_boardDepth }),
             LinearGradient::Simple(frontLeft, frontLeft + k_boardDepth, 0xFF5B4440, 0xFF493632));
-        fillShape(ledge, polygon({ k_backCorner, k_backCorner + k_boardDepth,
+        ledge.fillPath(polygon({ k_backCorner, k_backCorner + k_boardDepth,
             k_frontCorner + k_boardDepth, k_frontCorner }),
             LinearGradient::Simple({ 177, 174 }, { 180.2f, 178 }, 0xFFE4B571, 0xFFB78046));
         const PixelPath mirror = polygon({ backLeft, k_backCorner, k_frontCorner, frontLeft });
-        fillShape(ledge, mirror, LinearGradient{ { 148, 195 }, { 153, 151 }, {
+        ledge.fillPath(mirror, LinearGradient{ { 148, 195 }, { 153, 151 }, {
             { 0, 0xFF7794B2 }, { 0.46f, 0xFF6888A9 }, { 1, 0xFF96B3CF }
         } });
-        fillShape(ledge, mirror, RadialGradient{ { 195, 150 }, {}, 52, 17, {
+        ledge.fillPath(mirror, RadialGradient{ { 195, 150 }, {}, 52, 17, {
             { 0, 0xA1ECE8D4 }, { 0.48f, 0x68D7DEDA }, { 1, 0x00C5D6DC }
         } });
         ledge.fillEllipse({ 48.5f, 218.2f }, 16, 2.3f, RadialGradient{ {}, {}, 16, 2.3f, {
@@ -1447,7 +1447,7 @@ namespace ClaFi::PathArt
         ledge.fillEllipse({ 55, 218 }, 8, 1.35f, RadialGradient{ {}, {}, 8, 1.35f, {
             { 0, 0xE0282224 }, { 1, 0x00282224 }
         } });
-        fillShape(ledge, curve({ 54, 218 }, {
+        ledge.fillPath(curve({ 54, 218 }, {
             { { 54.7f, 215.2f }, { 57.1f, 212.1f }, { 59.3f, 212.1f } },
             { { 61, 211.8f }, { 64, 214.2f }, { 64.1f, 216.5f } },
             { { 64.6f, 218.2f }, { 62.1f, 218.6f }, { 60.8f, 218.5f } },
@@ -1457,7 +1457,7 @@ namespace ClaFi::PathArt
             { 0.79f, 0xFF414049 }, { 1, 0xFF3C3031 }
         } });
         drawLedge(ledge, -ledgeOffset, view.bottom);
-        drawGlow(coast, { picture.extraWidth * 0.55f + 384, 460 }, 58, 0x90272029, 0.37f);
+        coast.drawGlow({ picture.extraWidth * 0.55f + 384, 460 }, 58, 0x90272029, 0.37f);
         drawGrain(coast, view);
     }
 }

@@ -458,9 +458,9 @@ namespace ClaFi::PathArt::HighWire
             addQuad(stripes, { farX - .45f, 2.5f }, { farX + .45f, 2.5f },
                 { nearX + .64f, 5.7f }, { nearX - .64f, 5.7f });
         }
-        drawGlow(group, { 0, 4.1f }, 2.3f, k_crosswalkLight.withOpacity(.42f), .36f);
-        strokeShape(group, stripes, SolidColor{ k_crosswalkLight.withOpacity(.30f) }, .5f);
-        fillShape(group, stripes, LinearGradient::Simple({ 0, 2.5f }, { 0, 5.7f }, k_crosswalkPaint, k_crosswalkLight));
+        group.drawGlow({ 0, 4.1f }, 2.3f, k_crosswalkLight.withOpacity(.42f), .36f);
+        group.drawPath(stripes, SolidColor{ k_crosswalkLight.withOpacity(.30f) }, .5f);
+        group.fillPath(stripes, LinearGradient::Simple({ 0, 2.5f }, { 0, 5.7f }, k_crosswalkPaint, k_crosswalkLight));
     }
 
     void drawStreetIcon(Canvas& canvas, const FloatRect& bounds)
@@ -527,7 +527,7 @@ namespace ClaFi::PathArt::HighWire
                 mast.lineTo(0, -28);
                 mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
                 mast.lineTo(-13.0f * side, -35.5f);
-                strokeShape(post, mast, pole.brush, 2 * pole.halfWidth);
+                post.drawPath(mast, pole.brush, 2 * pole.halfWidth);
                 post.fillRoundedRectangle({ -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
                 drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight, haze);
             }

@@ -125,10 +125,10 @@ namespace ClaFi::PathArt
 
         const Color timberShade = darkTimber(colors.timber);
         const FloatPoint mouth = k_troughMouth;
-        fillShape(mill, polygon({ { -50.0f, mouth.y }, { mouth.x, mouth.y + 2.0f },
+        mill.fillPath(polygon({ { -50.0f, mouth.y }, { mouth.x, mouth.y + 2.0f },
             { mouth.x, mouth.y + 9.0f }, { -50.0f, mouth.y + 7.0f } }),
             SolidColor{ colors.timber });
-        fillShape(mill, polygon({ { -50.0f, mouth.y + 7.0f }, { mouth.x, mouth.y + 9.0f },
+        mill.fillPath(polygon({ { -50.0f, mouth.y + 7.0f }, { mouth.x, mouth.y + 9.0f },
             { mouth.x, mouth.y + 12.0f }, { -50.0f, mouth.y + 10.0f } }),
             SolidColor{ timberShade });
         drawBucketWheel(mill, BucketWheelPose{
@@ -161,7 +161,7 @@ namespace ClaFi::PathArt
         pour.lineTo(landing.x + 2.0f, landing.y + 0.5f);
         pour.quadTo({ mouth.x - 9.0f, mouth.y + 9.0f }, { mouth.x, mouth.y + 8.0f });
         pour.close();
-        fillShape(mill, pour, SolidColor{ colors.foam.faded(k_waterOpacity) });
+        mill.fillPath(pour, SolidColor{ colors.foam.faded(k_waterOpacity) });
 
         // Steam rising where the pour lands, most of it leaning away with the wind.
         for (int i = 0; i != k_steamPuffs; ++i)
@@ -208,7 +208,7 @@ namespace ClaFi::PathArt
             foam.quadTo({ x, crest }, { x + 8.0f, 1.0f });
             foam.close();
         }
-        fillShape(mill, foam, SolidColor{ colors.foam.faded(0.9f) });
+        mill.fillPath(foam, SolidColor{ colors.foam.faded(0.9f) });
     }
 
     void drawTimberMillWings(const SceneFrame& frame, const TimberMillPose& pose,
@@ -230,10 +230,10 @@ namespace ClaFi::PathArt
             const float turns = pose.wingTurns
                 + static_cast<float>(i) / static_cast<float>(k_wings);
             const SceneFrame wing = hub.within(Matrix3x2::Rotation(turns * k_2Pi));
-            fillShape(wing, cloth, SolidColor{ colors.wingFabric.faded(0.72f) });
+            wing.fillPath(cloth, SolidColor{ colors.wingFabric.faded(0.72f) });
             wing.drawLine({ 30.0f, -45.0f }, { 30.0f, -115.0f },
                 SolidColor{ colors.timber.faded(0.85f) }, 2.0f, StrokeCap::Butt);
-            fillShape(wing, stock, SolidColor{ colors.timber });
+            wing.fillPath(stock, SolidColor{ colors.timber });
             wing.fillRectangle({ -3.5f, -k_stockLength, -1.3f, 0.0f }, SolidColor{ timberShade });
         }
         hub.fillCircle({}, 9.0f, SolidColor{ colors.timber });
@@ -343,14 +343,14 @@ namespace ClaFi::PathArt
         void drawHouseFront(const SceneFrame& house, const TimberMillColors& colors)
         {
             const float middleReach = k_wallReach + k_wallBulge;
-            fillShape(house, wallOutline(),
+            house.fillPath(wallOutline(),
                 roundShading(-middleReach, middleReach, colors.bodyTop, colors.bodyBottom));
 
             PixelPath plinth;
             addRing(plinth, k_plinthTop, k_plinthReach, -1.0f, 1.0f, false);
             addRing(plinth, 0.0f, k_plinthReach, 1.0f, -1.0f, true);
             plinth.close();
-            fillShape(house, plinth, roundShading(-k_plinthReach, k_plinthReach,
+            house.fillPath(plinth, roundShading(-k_plinthReach, k_plinthReach,
                 Color::between(colors.stoneLight, colors.stoneDark, 0.35f),
                 Color::between(colors.stoneLight, colors.stoneDark, 0.75f)));
 
@@ -377,7 +377,7 @@ namespace ClaFi::PathArt
                 joints.moveTo(onRing(upper ? k_plinthTop : k_course, k_plinthReach, share));
                 joints.lineTo(onRing(upper ? k_course : 0.0f, k_plinthReach, share));
             }
-            strokeShape(house, joints, SolidColor{ colors.stoneCrack.faded(0.6f) }, k_jointWidth,
+            house.drawPath(joints, SolidColor{ colors.stoneCrack.faded(0.6f) }, k_jointWidth,
                 StrokeCap::Butt);
 
             const SolidColor doorTrim{ darkTimber(colors.timber) };
@@ -388,14 +388,14 @@ namespace ClaFi::PathArt
             doorway.lineTo(12.0f, k_plinthTop);
             PixelPath door = doorway;
             door.close();
-            fillShape(house, door, SolidColor{ colors.timber });
-            strokeShape(house, segments({
+            house.fillPath(door, SolidColor{ colors.timber });
+            house.drawPath(segments({
                 { { -6.0f, k_plinthTop }, { -6.0f, -42.0f } },
                 { { 0.0f, k_plinthTop }, { 0.0f, -42.0f } },
                 { { 6.0f, k_plinthTop }, { 6.0f, -42.0f } }
             }), doorTrim, 1.2f, StrokeCap::Butt);
             house.fillCircle({ 7.0f, -31.0f }, 1.5f, SolidColor{ colors.stoneLight });
-            strokeShape(house, doorway, doorTrim, 2.6f, StrokeCap::Butt);
+            house.drawPath(doorway, doorTrim, 2.6f, StrokeCap::Butt);
         }
 
         void drawHouseWindows(const SceneFrame& house, const TimberMillColors& colors)
@@ -412,14 +412,14 @@ namespace ClaFi::PathArt
                 house.fillRectangle(pane, glass);
                 PixelPath paneOutline;
                 paneOutline.addRect(pane);
-                strokeShape(house, paneOutline, windowFrame, 2.6f);
-                strokeShape(house, segments({
+                house.drawPath(paneOutline, windowFrame, 2.6f);
+                house.drawPath(segments({
                     { { middle.x, pane.top }, { middle.x, pane.bottom } },
                     { { pane.left, middle.y }, { pane.right, middle.y } }
                 }), windowFrame, 1.5f, StrokeCap::Butt);
             }
             for (const FloatPoint middle : k_windowMiddles)
-                drawGlow(house, middle, 36.0f, colors.lamp.faded(0.35f));
+                house.drawGlow(middle, 36.0f, colors.lamp.faded(0.35f));
         }
 
         void drawRoof(const SceneFrame& house, const TimberMillColors& colors)
@@ -442,7 +442,7 @@ namespace ClaFi::PathArt
             {
                 mortar.addRect(box.inflated(-edge));
             }
-            strokeShape(house, mortar, SolidColor{ colors.stoneCrack.faded(0.6f) }, k_jointWidth);
+            house.drawPath(mortar, SolidColor{ colors.stoneCrack.faded(0.6f) }, k_jointWidth);
 
             PixelPath eave;
             addRing(eave, k_eaveFront, k_eaveReach, -1.0f, 1.0f, false);
@@ -458,10 +458,10 @@ namespace ClaFi::PathArt
             const Matrix3x2 houseToCanvas = house.toCanvas;
             {
                 const ScopedCanvasClip clipScope{ house.canvas, wallOutline(), &houseToCanvas };
-                fillShape(house, shadow, SolidColor{ colors.shadow.faded(0.8f) });
+                house.fillPath(shadow, SolidColor{ colors.shadow.faded(0.8f) });
             }
 
-            fillShape(house, cone, roundShading(-k_eaveReach, k_eaveReach, colors.roofTop,
+            house.fillPath(cone, roundShading(-k_eaveReach, k_eaveReach, colors.roofTop,
                 colors.roofBottom));
             PixelPath tiles;
             for (float frontY = -150.0f; frontY < k_eaveFront - 4.0f; frontY += 8.0f)
@@ -469,9 +469,9 @@ namespace ClaFi::PathArt
                 const float downShare = (frontY - k_apex.y) / (k_eaveFront - k_apex.y);
                 addRing(tiles, frontY, k_eaveReach * downShare, -1.0f, 1.0f, false);
             }
-            strokeShape(house, tiles, SolidColor{ roofShade.faded(0.45f) }, 1.0f,
+            house.drawPath(tiles, SolidColor{ roofShade.faded(0.45f) }, 1.0f,
                 StrokeCap::Butt);
-            strokeShape(house, eave, SolidColor{ roofShade }, 4.0f);
+            house.drawPath(eave, SolidColor{ roofShade }, 4.0f);
         }
     }
 }

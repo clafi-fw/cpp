@@ -57,7 +57,7 @@ namespace ClaFi::PathArt
         {
             PixelPath path;
             path.addRoundedPolygon(corners, 0);
-            fillShape(frame, path, brush);
+            frame.fillPath(path, brush);
         }
 
         SceneFrame doorwayFrame(const SceneFrame& tower)
@@ -138,14 +138,14 @@ namespace ClaFi::PathArt
                     for (const FloatPoint point : silhouette.subspan(1))
                         shadow.lineTo(project(point));
                     shadow.close();
-                    fillShape(tower, shadow, transmitted);
+                    tower.fillPath(shadow, transmitted);
                 }
                 PixelPath lit = shadow;
                 lit.setFillRule(FillRule::EvenOdd);
                 const std::array corners{ onStone(k_leftJamb, 0), onStone(k_openDoorEdge, 0),
                     onStone(k_openDoorEdge, 1), onStone(k_leftJamb, 1) };
                 lit.addRoundedPolygon(corners, 0);
-                fillShape(tower, lit, light);
+                tower.fillPath(lit, light);
             }
         }
 
@@ -274,7 +274,7 @@ namespace ClaFi::PathArt
                     coat.lineTo(lean + shoulder, -13.5f);
                     coat.quadTo({ lean + shoulder, -15.8f }, { lean + 1.1f, -16.1f });
                     coat.close();
-                    fillShape(frame, coat, wool);
+                    frame.fillPath(coat, wool);
                     const FloatPoint sleeveEnd = FloatPoint::between({ 0.6f * stride - lean + backView, -8.2f },
                         elbow, photo);
                     frame.drawLine({ lean + 1.8f * backView, -14 }, sleeveEnd,
@@ -297,8 +297,8 @@ namespace ClaFi::PathArt
             if (flash > 0)
             {
                 const FloatPoint lens = phoneLeft + FloatPoint{ 0.35f, 0.4f };
-                drawGlow(frame, lens, 18, Color{ 0xD5FFF2D6 }.faded(flash));
-                drawGlow(frame, lens, 3.5f, Color{ 0xFFFFFFFF }.faded(flash), 0.38f);
+                frame.drawGlow(lens, 18, Color{ 0xD5FFF2D6 }.faded(flash));
+                frame.drawGlow(lens, 3.5f, Color{ 0xFFFFFFFF }.faded(flash), 0.38f);
                 frame.fillCircle(lens, 1.35f, SolidColor{ Color{ 0xFFFFFFFF }.faded(flash) });
             }
         }
@@ -343,7 +343,7 @@ namespace ClaFi::PathArt
             frame.fillRectangle({ -13, -100, 14, -75 }, LinearGradient{ { 0, -100 }, { 0, -75 }, {
                 { 0, 0xFFE8A165 }, { 0.6f, 0xFFF1B572 }, { 1, 0xFFC19A7C }
             } });
-            drawGlow(frame, k_lamp, 13, 0xDAFFE29A);
+            frame.drawGlow(k_lamp, 13, 0xDAFFE29A);
             frame.fillEllipse(k_lamp, 5.6f, 7.1f, SolidColor{ 0xFFFFF3C4 });
             const LinearGradient iron{ { -24, -80 }, { 24, -80 }, {
                 { 0, 0xFF9E8970 }, { 0.24f, 0xFF68513B }, { 0.5f, 0xFF3E342D },
@@ -375,7 +375,7 @@ namespace ClaFi::PathArt
 
         void drawOuterLanternGlow(const SceneFrame& tower, const float radius = 60.0f)
         {
-            drawGlow(tower, k_lamp, radius, 0x2AFFE2B0, 0.56f);
+            tower.drawGlow(k_lamp, radius, 0x2AFFE2B0, 0.56f);
         }
 
         void drawSecondFloorLight(const SceneFrame& tower, const float light)
@@ -383,7 +383,7 @@ namespace ClaFi::PathArt
             if (light <= 0)
                 return;
             const FloatRect pane = k_secondFloorWindow.inflated(-0.6f);
-            drawGlow(tower, pane.center(), 12, Color{ 0x40F0C283 }.faded(light));
+            tower.drawGlow(pane.center(), 12, Color{ 0x40F0C283 }.faded(light));
             tower.fillRoundedRectangle(pane, 2.2f, LinearGradient::Simple(pane.topLeft(), pane.bottomRight(),
                 Color{ 0xFFDBAB71 }.faded(light), Color{ 0xFFF7DCA0 }.faded(light)));
         }
@@ -413,7 +413,7 @@ namespace ClaFi::PathArt
             };
             plume(spread, 0x74FFF0C7);
             plume(spread * 0.42f, 0xB0FFF4BC);
-            drawGlow(tower, k_lamp, glowRadius, 0xC8FFE6A3);
+            tower.drawGlow(k_lamp, glowRadius, 0xC8FFE6A3);
         }
 
         void drawGulls(const SceneFrame& coast, const FloatPoint moon, const FloatPoint lamp,
@@ -468,7 +468,7 @@ namespace ClaFi::PathArt
                 wings.quadTo({ -4.4f, -2.6f }, { -6.2f, -1.6f });
                 wings.quadTo({ -8.6f, -1.4f }, { -12, wingtip + 0.8f });
                 wings.close();
-                fillShape(bird, wings, silhouette);
+                bird.fillPath(wings, silhouette);
             }
         }
 
@@ -491,8 +491,8 @@ namespace ClaFi::PathArt
                 const float x = (i + 0.45f) * width * 0.25f + 36 * std::sin(wind);
                 const float surfaceY = horizon - 4 - 8 * std::cos(wind + i);
                 const float height = 6 + 2.4f * std::sin(wind);
-                drawGlow(coast, { x, surfaceY }, height, 0x6EE3D4D0, 0.060f);
-                drawGlow(coast, { x + 48, surfaceY - 1.7f }, height * 0.60f, 0x4EE3D4D0, 0.058f);
+                coast.drawGlow({ x, surfaceY }, height, 0x6EE3D4D0, 0.060f);
+                coast.drawGlow({ x + 48, surfaceY - 1.7f }, height * 0.60f, 0x4EE3D4D0, 0.058f);
                 if (std::abs(direction.x) < 1)
                 {
                     continue;
@@ -506,7 +506,7 @@ namespace ClaFi::PathArt
                 const float beamY = lamp.y + direction.y * along;
                 const float light = smoothStep(0, 0.18f, along) * (1 - smoothStep(0.35f, 1, along))
                     * (1 - smoothStep(2, 6 + 15 * along, std::abs(y - beamY)));
-                drawGlow(coast, { x, y }, 3.5f + 2 * along, Color{ 0x40FFE6B3 }.faded(light), 0.1f);
+                coast.drawGlow({ x, y }, 3.5f + 2 * along, Color{ 0x40FFE6B3 }.faded(light), 0.1f);
             }
         }
 
@@ -555,14 +555,14 @@ namespace ClaFi::PathArt
             body.quadTo({ -19.3f, tail - 1.3f }, { -20.2f, tail - 5.1f });
             body.quadTo({ -15.5f, tail - 4 }, { -13, tail });
             body.close();
-            fillShape(whale, body, LinearGradient::Simple({ 0, -5 }, { 1, 5 }, 0xFF485269, 0xFF78808C));
+            whale.fillPath(body, LinearGradient::Simple({ 0, -5 }, { 1, 5 }, 0xFF485269, 0xFF78808C));
 
             PixelPath flipper;
             flipper.moveTo({ 6, 1.5f });
             flipper.quadTo({ 3.1f, 8.4f }, { -3.7f, 10.5f });
             flipper.quadTo({ -4.4f, 8.8f }, { 1.9f, 2.2f });
             flipper.close();
-            fillShape(whale, flipper, SolidColor{ 0xFF555F73 });
+            whale.fillPath(flipper, SolidColor{ 0xFF555F73 });
         }
 
         void drawWhaleSplash(const SceneFrame& surface, const float elapsed, const float strength)
@@ -579,7 +579,7 @@ namespace ClaFi::PathArt
             ring.quadTo({ -reach * 0.40f, reach * 0.10f }, { reach * 0.25f, reach * 0.07f });
             ring.moveTo({ reach * 0.45f, reach * 0.045f });
             ring.quadTo({ reach * 1.4f, 0 }, { reach * 0.32f, -reach * 0.075f });
-            strokeShape(surface, ring, foam, 0.7f);
+            surface.drawPath(ring, foam, 0.7f);
 
             for (int i = 0; i < 9; ++i)
             {
@@ -694,7 +694,7 @@ namespace ClaFi::PathArt
                 foam.cubicTo(front, back, tip);
                 foam.cubicTo(back - washNormal * 0.8f, front - washNormal * (0.9f + swell), start);
                 foam.close();
-                fillShape(coast, foam, SolidColor{ k_foamColor.faded(0.32f + 0.45f * swell) });
+                coast.fillPath(foam, SolidColor{ k_foamColor.faded(0.32f + 0.45f * swell) });
 
                 const float wash = waterFleckPhase(cycleTime, i);
                 const FloatPoint center = shore + washNormal * (3 + (1 - wash)
@@ -721,7 +721,7 @@ namespace ClaFi::PathArt
                 }
                 PixelPath face;
                 face.addRoundedPolygon(corners, radius);
-                fillShape(rock, face, brush);
+                rock.fillPath(face, brush);
             };
             const LinearGradient litStone{ { 0, 6 }, { 0, extent.y }, {
                 { 0, 0xFF5C5865 }, { 0.38f, 0xFF42465A }, { 1, 0xFF343C50 }
@@ -834,7 +834,7 @@ namespace ClaFi::PathArt
             shadow.lineTo(12, 11);
             shadow.quadTo({ -13, 8 }, { -35, 3 });
             shadow.close();
-            fillShape(ground, shadow, LinearGradient{ { -14, 0 }, { 181, 19 }, {
+            ground.fillPath(shadow, LinearGradient{ { -14, 0 }, { 181, 19 }, {
                 { 0, 0xEB1C233B }, { 0.34f, 0xDF1D2842 }, { 0.70f, 0xA31C263E }, { 1, 0x001C263E }
             } });
         }
@@ -854,12 +854,12 @@ namespace ClaFi::PathArt
             cliff.lineTo(ledge + k_shoreFootX, height);
             cliff.lineTo(foot + k_shoreBend);
             cliff.close();
-            fillShape(frame, cliff, LinearGradient::Simple({ ledge, base }, { ledge, height },
+            frame.fillPath(cliff, LinearGradient::Simple({ ledge, base }, { ledge, height },
                 0xFF1D233B, 0xFF1B293D));
             const ScopedCanvasClip clipScope{ frame.canvas, cliff, &frame.toCanvas };
             const SceneFrame rock = frame.within(Matrix3x2::Translation(foot));
             drawCliffFaces(rock, { width - ledge, height - base });
-            fillShape(frame, headlandShelf(foot), LinearGradient::Simple(foot + FloatPoint{ -86, 36 },
+            frame.fillPath(headlandShelf(foot), LinearGradient::Simple(foot + FloatPoint{ -86, 36 },
                 foot + FloatPoint{ -10, 0 }, 0xFF776D69, 0xFF827A72));
             drawTowerGroundShadow(rock);
         }
@@ -886,7 +886,7 @@ namespace ClaFi::PathArt
             { 45, 68 }, { 64, 81 }, { 29, 84 }, { -31, 84 } } };
         PixelPath mound;
         mound.addRoundedPolygon(rim, 0);
-        fillShape(tower, mound, LinearGradient::Simple({ 0, 66 }, { 0, 84 }, 0xFF9A8B84, 0xFF556273));
+        tower.fillPath(mound, LinearGradient::Simple({ 0, 66 }, { 0, 84 }, 0xFF9A8B84, 0xFF556273));
         {
             const ScopedCanvasClip clipScope{ canvas, mound, &tower.toCanvas };
             drawTowerGroundShadow(tower.within(Matrix3x2::Translation(-k_towerOrigin)));
@@ -937,8 +937,8 @@ namespace ClaFi::PathArt
         const SceneFrame distantSky = frame.within(Matrix3x2::Scale(0.62f));
         drawShootingStars(distantSky, fractionalPart(time.cycleTime - 0.4f), shootingStar);
         const FloatPoint moon = { width * k_moonShare, horizon * 0.57f };
-        drawGlow(coast, moon, 104, 0x27F6D9A8, 0.62f);
-        drawGlow(coast, moon, 41, 0xDCFFE6B4);
+        coast.drawGlow(moon, 104, 0x27F6D9A8, 0.62f);
+        coast.drawGlow(moon, 41, 0xDCFFE6B4);
         coast.fillCircle(moon, 24, SolidColor{ 0xFFC9B896 });
         coast.fillEllipse({ moon.x - 8, moon.y + 4 }, 6, 4, SolidColor{ 0x29A28A71 }, -0.6f);
         coast.fillCircle({ moon.x - 13, moon.y - 3 }, 3, SolidColor{ 0x20A28A71 });

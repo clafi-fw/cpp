@@ -51,7 +51,7 @@ namespace ClaFi::PathArt::HighWire
         for (const float x : { -offset, offset })
         {
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
-            drawGlow(haloFrame, center, haloRadius, haloColor);
+            haloFrame.drawGlow(center, haloRadius, haloColor);
             car.canvas.fillRectangle(FloatRect::FromCenter(center, extent), light);
         }
         for (std::size_t i = 0; i < clips.size(); ++i)
@@ -186,7 +186,7 @@ namespace ClaFi::PathArt::HighWire
         bank.cubicTo({ .53f, .61f }, { .04f, .31f }, { -.43f, .48f });
         bank.quadTo({ -.77f, .53f }, { -1, .26f });
         bank.close();
-        fillShape(cloud, bank, LinearGradient{ { 0, -.96f }, { 0, .50f }, {
+        cloud.fillPath(bank, LinearGradient{ { 0, -.96f }, { 0, .50f }, {
             { 0, night ? 0x5FB9D7FDu : 0x65FFE5ADu },
             { .38f, night ? 0x597D98C9u : 0x5CECAD85u },
             { 1, night ? 0x3F3C5088u : 0x4983526Cu }
@@ -197,7 +197,7 @@ namespace ClaFi::PathArt::HighWire
         wisp.quadTo({ .18f, .68f }, { -.06f, .84f });
         wisp.quadTo({ -.40f, 1 }, { -.60f, .79f });
         wisp.close();
-        fillShape(cloud, wisp, SolidColor{ night ? 0x2E7D9ED7u : 0x39FFC18Eu });
+        cloud.fillPath(wisp, SolidColor{ night ? 0x2E7D9ED7u : 0x39FFC18Eu });
     }
 
     void drawGlassSky(const SceneFrame& glass, const Avenue& avenue)
@@ -216,8 +216,8 @@ namespace ClaFi::PathArt::HighWire
         } });
 
         constexpr FloatPoint k_center{ 24, 100 };
-        drawGlow(sky, k_center, 42, night ? 0x784D83CF : 0x8AFF9F52);
-        drawGlow(sky, k_center, 16, night ? 0xAFB1D7FF : 0xCFFFDA81);
+        sky.drawGlow(k_center, 42, night ? 0x784D83CF : 0x8AFF9F52);
+        sky.drawGlow(k_center, 16, night ? 0xAFB1D7FF : 0xCFFFDA81);
         sky.fillCircle(k_center, 7.6f, LinearGradient::Simple({ 24, 92 }, { 24, 108 },
             night ? 0xFFF2F6FC : 0xFFFFEDB1, night ? 0xFFAAC9F2 : 0xFFFFB971));
         if (night)
@@ -228,7 +228,7 @@ namespace ClaFi::PathArt::HighWire
             maria.quadTo({ 20, 100 }, { 22, 104 });
             maria.cubicTo({ 18, 104 }, { 17, 99 }, { 20, 96 });
             maria.close();
-            fillShape(sky, maria, SolidColor{ 0x355276A1 });
+            sky.fillPath(maria, SolidColor{ 0x355276A1 });
             sky.fillCircle({ 26, 103 }, 1.4f, SolidColor{ 0x30466798 });
         }
 
@@ -606,12 +606,12 @@ namespace ClaFi::PathArt::HighWire
         {
             // The tint stays with the pane as the reflected street moves through it.
             const float start = std::lerp(fade.top, fade.sill, .30f);
-            fillShape(car, windows, LinearGradient::Simple({ 0, start }, { 0, fade.sill },
+            car.fillPath(windows, LinearGradient::Simple({ 0, start }, { 0, fade.sill },
                 glass.withOpacity(1 - presence), glass.withOpacity(1 - .80f * presence)));
         }
         else if (presence < 1)
         {
-            fillShape(car, windows, SolidColor{ glass.withOpacity(1 - presence) });
+            car.fillPath(windows, SolidColor{ glass.withOpacity(1 - presence) });
         }
         windows.clear();
     }
@@ -635,7 +635,7 @@ namespace ClaFi::PathArt::HighWire
         const Color sky = theme == HighWireTheme::Night ? Color{ 0xFF728CC0 } : Color{ 0xFFFFDBA8 };
         const Color roof = Color::between(body, sky, isBus ? .36f : .26f);
         const auto fill = [&](const Color color) {
-            fillShape(car, path, SolidColor{ haze(color) });
+            car.fillPath(path, SolidColor{ haze(color) });
             path.clear();
         };
         const auto fillPanel = [&](const FloatRect& bounds, const Color color) {
@@ -767,7 +767,7 @@ namespace ClaFi::PathArt::HighWire
                 const float start = .025f + .16f * bay;
                 sidePanel(start, start + .14f, 10.1f, k_busWindowTop);
             }
-            fillShape(car, path, SolidColor{ cabinLight });
+            car.fillPath(path, SolidColor{ cabinLight });
             path.clear();
             fillPanel({ -3.2f, -13.6f, 3.2f, -13 }, haze.glowing(0xFFFFC67E).withOpacity(detail));
             // Both hatch colors start at the roof color so the rim cannot darken the center as it fades.

@@ -95,7 +95,7 @@ namespace ClaFi::PathArt::HighWire
         LinearGradient shade = avenue.pavementGradient(ink, ink);
         shade.endPoint.y = k_tunnelDarkY + (shade.endPoint.y - shade.startPoint.y) / projection.scale;
         shade.startPoint.y = k_tunnelDarkY;
-        fillShape(bridge, shadow, shade);
+        bridge.fillPath(shadow, shade);
     }
 
     void clipWallShadow(std::vector<FloatPoint>& polygon, std::vector<FloatPoint>& clipped, const auto& distance)
@@ -172,7 +172,7 @@ namespace ClaFi::PathArt::HighWire
         addFace(back, corner, wallHeight * backDepth, wallHeight * frontDepth);
         addFace(corner, end, wallHeight * frontDepth, wallHeight * frontDepth);
         const Color ink = avenue.streetHaze(building.front)(0xFF000000);
-        fillShape(bridge, shadow, SolidColor{ ink.withOpacity(k_bridgeWallShade) });
+        bridge.fillPath(shadow, SolidColor{ ink.withOpacity(k_bridgeWallShade) });
     }
 
     void drawTunnelShade(const Avenue& avenue, const SceneFrame& bridge)
@@ -208,9 +208,9 @@ namespace ClaFi::PathArt::HighWire
             face.close();
             return face;
         };
-        fillShape(bridge, archFace(96, -50), material(0xFF514148));
-        fillShape(bridge, archFace(101, -54), material(0xFF70564F));
-        fillShape(bridge, archFace(107, -60), material(0xFF654D4B));
+        bridge.fillPath(archFace(96, -50), material(0xFF514148));
+        bridge.fillPath(archFace(101, -54), material(0xFF70564F));
+        bridge.fillPath(archFace(107, -60), material(0xFF654D4B));
         const SolidColor mortar = material(0xFF514043);
         for (int stone = 1; stone < 12; ++stone)
         {
@@ -221,7 +221,7 @@ namespace ClaFi::PathArt::HighWire
         }
         PixelPath keystone;
         addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
-        fillShape(bridge, keystone, material(0xFF785D55));
+        bridge.fillPath(keystone, material(0xFF785D55));
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, k_deckY));
         track.fillRectangle({ -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, material(0xFF654F4C));

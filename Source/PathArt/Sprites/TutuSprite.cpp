@@ -65,7 +65,7 @@ namespace ClaFi::PathArt
         }
         PixelPath top;
         top.addCubicEllipse({ 0.0f, k_topY }, k_topRadius, k_topDepth);
-        fillShape(tutu, top, LinearGradient::Simple({ 0.0f, k_topY - k_topDepth },
+        tutu.fillPath(top, LinearGradient::Simple({ 0.0f, k_topY - k_topDepth },
             { 0.0f, k_topY + k_topDepth }, tinted(TutuColors::Top, look),
             tinted(TutuColors::TopShade, look)));
         PixelPath pleats;
@@ -76,8 +76,8 @@ namespace ClaFi::PathArt
             pleats.moveTo(30.0f * toward.x, k_topY + 5.5f * toward.y);
             pleats.lineTo(69.0f * toward.x, k_topY + 12.6f * toward.y);
         }
-        strokeShape(tutu, pleats, solid(TutuColors::Pleat), 1.0f);
-        strokeShape(tutu, top, solid(TutuColors::Rim), 1.2f);
+        tutu.drawPath(pleats, solid(TutuColors::Pleat), 1.0f);
+        tutu.drawPath(top, solid(TutuColors::Rim), 1.2f);
 
         tutu.fillRoundedRectangle({ -32.0f, -9.0f, 32.0f, 2.0f }, 5.0f, solid(TutuColors::Band));
         PixelPath bow;
@@ -88,7 +88,7 @@ namespace ClaFi::PathArt
             bow.lineTo(side * 10.0f, 2.0f);
             bow.close();
         }
-        fillShape(tutu, bow, solid(TutuColors::Bow));
+        tutu.fillPath(bow, solid(TutuColors::Bow));
         tutu.fillCircle({ 0.0f, -3.5f }, 2.8f, solid(TutuColors::BowKnot));
     }
 }

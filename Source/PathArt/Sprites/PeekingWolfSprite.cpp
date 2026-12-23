@@ -33,8 +33,8 @@ namespace ClaFi::PathArt
             path.moveTo(30.0f, 37.0f + breath * s);
             path.lineTo(65.0f, 52.0f + breath * s * 0.5f);
             path.lineTo(60.0f, 60.0f);
-            fillShape(frame, path, body, legTx);
-            strokeShape(frame, path, body, 6.0f, StrokeCap::Round, legTx);
+            frame.fillPath(path, body, legTx);
+            frame.drawPath(path, body, 6.0f, StrokeCap::Round, legTx);
         }
 
         // Ears
@@ -47,12 +47,12 @@ namespace ClaFi::PathArt
         {
             const Matrix3x2 earTx1 = Matrix3x2::Translation(x - 8.0f * s, y + breath)
                 * Matrix3x2::Rotation((-0.3f + earT) * k_2Pi) * Matrix3x2::Scale(s * 1.25f);
-            fillShape(frame, earPath, body, earTx1);
+            frame.fillPath(earPath, body, earTx1);
         }
         {
             const Matrix3x2 earTx2 = Matrix3x2::Translation(x + 8.0f * s, y + 5.0f * s + breath)
                 * Matrix3x2::Rotation(0.25f * k_2Pi) * Matrix3x2::Scale(s * 1.25f);
-            fillShape(frame, earPath, body, earTx2);
+            frame.fillPath(earPath, body, earTx2);
         }
 
         // Snout
@@ -66,7 +66,7 @@ namespace ClaFi::PathArt
             path.lineTo(-2.0f, 30.0f);
             path.lineTo(-15.0f, 15.0f);
             path.close();
-            fillShape(frame, path, body, headTx);
+            frame.fillPath(path, body, headTx);
         }
 
         if (pose.eyesOpen)
@@ -82,8 +82,8 @@ namespace ClaFi::PathArt
             // each eye's glow about the middle of its triangle
             const SceneFrame eyeFrame = frame.within(eyeTx);
             const Color glow = colors.eye.faded(0.55f * opacity);
-            drawGlow(eyeFrame, { xShift - (2.0f * eyeEnd + eyeBegin) / 3.0f, eyeTop }, 6.5f, glow);
-            drawGlow(eyeFrame, { xShift + (2.0f * eyeBegin + eyeEnd) / 3.0f, eyeTop }, 6.5f, glow);
+            eyeFrame.drawGlow({ xShift - (2.0f * eyeEnd + eyeBegin) / 3.0f, eyeTop }, 6.5f, glow);
+            eyeFrame.drawGlow({ xShift + (2.0f * eyeBegin + eyeEnd) / 3.0f, eyeTop }, 6.5f, glow);
             PixelPath path;
             path.moveTo(xShift - eyeEnd, yShift);
             path.lineTo(xShift - eyeBegin, eyeTop);
@@ -93,7 +93,7 @@ namespace ClaFi::PathArt
             path.lineTo(xShift + eyeEnd, eyeTop);
             path.lineTo(xShift + eyeBegin, eyeBottom);
             path.close();
-            fillShape(frame, path, SolidColor{ colors.eye.withOpacity(opacity) }, eyeTx);
+            frame.fillPath(path, SolidColor{ colors.eye.withOpacity(opacity) }, eyeTx);
         }
     }
 }

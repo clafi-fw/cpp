@@ -56,13 +56,9 @@ namespace ClaFi::PathArt
         }
 
         const Color boltColor = lightning.color.withOpacity(opacityBolt);
-        frame.canvas.drawPath(
-            path,
-            {
-                PathDrawLayer::Stroke(boltColor, 3.0f * unit),
-                PathDrawLayer::OuterGlow(boltColor, 20.0f * unit)
-            },
-            &frame.toCanvas
-        );
+        frame.drawPath(path, {
+            PathDrawLayer::Stroke(boltColor, 3.0f * unit),
+            PathDrawLayer::OuterGlow(boltColor, 20.0f * unit)
+        });
     }
 }

@@ -198,7 +198,7 @@ namespace ClaFi::PathArt
         addString(control.endRight, puppet.armRight.end, -0.8f);
         addString(control.kneeEndLeft, puppet.legLeft.joint, -0.6f);
         addString(control.kneeEndRight, puppet.legRight.joint, 0.6f);
-        strokeShape(frame, strings, SolidColor{ MarionetteColors::String.faded(opacity) },
+        frame.drawPath(strings, SolidColor{ MarionetteColors::String.faded(opacity) },
             frame.unit, StrokeCap::Butt);
     }
 
@@ -257,14 +257,14 @@ namespace ClaFi::PathArt
         shorts.lineTo(hipRight);
         shorts.lineTo(hipLeft);
         shorts.close();
-        fillShape(frame, shorts, SolidColor{ MarionetteColors::Shorts });
+        frame.fillPath(shorts, SolidColor{ MarionetteColors::Shorts });
         PixelPath shirt;
         shirt.moveTo(shoulderLeft);
         shirt.lineTo(shoulderRight);
         shirt.lineTo(waistRight);
         shirt.lineTo(waistLeft);
         shirt.close();
-        fillShape(frame, shirt,
+        frame.fillPath(shirt,
             LinearGradient::Simple(shoulderLeft, waistRight, MarionetteColors::ShirtLight,
             MarionetteColors::ShirtShade));
 
@@ -295,13 +295,13 @@ namespace ClaFi::PathArt
         PixelPath smile;
         smile.moveTo(-4.85f * unit, 7.5f * unit);
         smile.quadTo({ 0.0f, 12.5f * unit }, { 4.85f * unit, 7.5f * unit });
-        strokeShape(face, smile, SolidColor{ MarionetteColors::Smile }, 1.4f * unit);
+        face.drawPath(smile, SolidColor{ MarionetteColors::Smile }, 1.4f * unit);
         PixelPath cap;
         cap.moveTo(-14.0f * unit, -7.0f * unit);
         cap.quadTo({ 0.0f, -13.0f * unit }, { 14.0f * unit, -7.0f * unit });
         cap.lineTo(5.0f * unit, -34.0f * unit);
         cap.close();
-        fillShape(face, cap, SolidColor{ MarionetteColors::Cap });
+        face.fillPath(cap, SolidColor{ MarionetteColors::Cap });
         face.fillCircle({ 5.0f * unit, -35.0f * unit }, 3.5f * unit,
             SolidColor{ MarionetteColors::Pompom });
     }

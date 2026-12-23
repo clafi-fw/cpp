@@ -86,11 +86,11 @@ namespace ClaFi::PathArt::HighWire
         }
         const auto lightTube = [&](const PixelPath& path, const Color emission) {
             const Color glass = haze.glowing(emission);
-            sign.canvas.drawPath(path, {
+            sign.drawPath(path, {
                 PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.3f),
                 PathDrawLayer::Stroke(haze.glowing(Color::between(emission, 0xFFFFF3DE, .65f)), .48f)
-            }, &sign.toCanvas);
+            });
         };
         lightTube(tube, shop.neon);
         lightTube(accent, 0xFFFFCA7B);
@@ -116,7 +116,7 @@ namespace ClaFi::PathArt::HighWire
         grooves.quadTo({ .52f, -.55f }, { .65f, -.18f });
         grooves.moveTo(.73f, .26f);
         grooves.quadTo({ .59f, .66f }, { .23f, .75f });
-        strokeShape(record, grooves, SolidColor{ paint.haze(Color::between(vinyl, paint.ivory, .49f)) }, .06f);
+        record.drawPath(grooves, SolidColor{ paint.haze(Color::between(vinyl, paint.ivory, .49f)) }, .06f);
         record.fillCircle({}, .35f, SolidColor{ paint.haze(Color::between(paint.ivory, 0xFFF5AC59, .85f)) });
         record.fillCircle({}, .095f, SolidColor{ paint.haze(vinyl) });
     }
@@ -141,7 +141,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 PixelPath hopper;
                 addQuad(hopper, { 20, -8 }, { 26, -8 }, { 24.2f, -4 }, { 21.8f, -4 });
-                fillShape(shelf, hopper, accent);
+                shelf.fillPath(hopper, accent);
                 shelf.fillRoundedRectangle({ 20.8f, -4.4f, 25.2f, 0 }, .6f, ink);
                 break;
             }
@@ -152,7 +152,7 @@ namespace ClaFi::PathArt::HighWire
                 sleeve.fillRectangle({ 0, -10.8f, 11.4f, 0 }, ivory);
                 PixelPath cover;
                 addQuad(cover, { 0, -3.7f }, { 11.4f, -9.5f }, { 11.4f, -6.6f }, { 0, -.8f });
-                fillShape(sleeve, cover, accent);
+                sleeve.fillPath(cover, accent);
                 break;
             }
             case ShopKind::IceCream:
@@ -164,7 +164,7 @@ namespace ClaFi::PathArt::HighWire
                 caseGlass.quadTo({ 2, -7.5f }, { 6, -7.5f });
                 caseGlass.lineTo(19, -7.5f);
                 caseGlass.lineTo(19, 0);
-                strokeShape(shelf, caseGlass, ink, .65f);
+                shelf.drawPath(caseGlass, ink, .65f);
                 shelf.fillEllipse({ 5.8f, -2.6f }, 2.5f, 1.9f, accent);
                 shelf.fillEllipse({ 10.7f, -2.6f }, 2.6f, 2.6f, ivory);
                 shelf.fillEllipse({ 15.8f, -2.6f }, 2.5f, 2.1f, accent);
@@ -177,7 +177,7 @@ namespace ClaFi::PathArt::HighWire
                     cones.lineTo(x + 1.7f, -6.2f);
                     cones.close();
                 }
-                fillShape(shelf, cones, accent);
+                shelf.fillPath(cones, accent);
                 break;
             }
             case ShopKind::Glasses:
@@ -195,7 +195,7 @@ namespace ClaFi::PathArt::HighWire
                 spectacles.lineTo(4, -7.7f);
                 spectacles.moveTo(23.6f, -6.5f);
                 spectacles.lineTo(26, -7.7f);
-                strokeShape(shelf, spectacles, ink, 1.15f);
+                shelf.drawPath(spectacles, ink, 1.15f);
                 break;
             }
         }
@@ -236,7 +236,7 @@ namespace ClaFi::PathArt::HighWire
                 cover.lineTo(4.6f, -7.5f);
                 cover.lineTo(8.4f, -.8f);
                 cover.close();
-                fillShape(sleeve, cover, ivory);
+                sleeve.fillPath(cover, ivory);
                 break;
             }
             case ShopKind::IceCream:
@@ -255,7 +255,7 @@ namespace ClaFi::PathArt::HighWire
                 bowl.lineTo(-.7f, -2);
                 bowl.quadTo({ -4, -2.4f }, { -5.5f, -6 });
                 bowl.close();
-                fillShape(counter, bowl, ink);
+                counter.fillPath(bowl, ink);
                 break;
             }
             case ShopKind::Glasses:
@@ -309,7 +309,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 PixelPath panel;
                 addPanel(panel, start, end, sill, head);
-                fillShape(frame, panel, brush);
+                frame.fillPath(panel, brush);
             };
             fillPanel(0, 1, 0, k_shopFacadeFloors - .03f, SolidColor{ haze(paint) });
             const SolidColor joinery = { haze(Color::between(paint, accent, .37f)) };
@@ -339,7 +339,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint top = atHeight(.5f, archedStorefront ? archCrown : windowHead);
             const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
             const FloatPoint bottom = top + normal * ((atHeight(.5f, k_shopWindowSill).y - top.y) * normal.y);
-            fillShape(frame, displayWindows, LinearGradient{ top, bottom, {
+            frame.fillPath(displayWindows, LinearGradient{ top, bottom, {
                 { 0, haze.glowing(Color::between(shop.windowLight, paint, .51f)) }, { .64f, displayLight },
                 { 1, haze.glowing(Color::between(shop.windowLight, accent, .58f)) }
             } });
@@ -438,14 +438,13 @@ namespace ClaFi::PathArt::HighWire
                     displayWindows.lineTo(atHeight(end, middle));
                 });
             }
-            fillShape(frame, fittings, SolidColor{ haze(ink) });
-            frame.canvas.drawPath(displayWindows, { PathDrawLayer::OuterGlow(
+            frame.fillPath(fittings, SolidColor{ haze(ink) });
+            frame.drawPath(displayWindows, { PathDrawLayer::OuterGlow(
                 displayLight.withOpacity(k_shopWindowGlowOpacity),
-                k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) },
-                &frame.toCanvas);
+                k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) });
 
             addPanel(brass, k_shopDoorEnd - .032f, k_shopDoorEnd - .022f, .25f, .40f);
-            fillShape(frame, brass, SolidColor{ haze.glowing(ivory) });
+            frame.fillPath(brass, SolidColor{ haze.glowing(ivory) });
         };
         drawFace([&](float along, float elevation) {
             return building.wallPoint(avenue, depthAt(along), elevation);
@@ -468,18 +467,18 @@ namespace ClaFi::PathArt::HighWire
             };
             PixelPath awning;
             addAwning(awning, .025f, .975f);
-            fillShape(frame, awning, SolidColor{ haze(Color::between(streetPaint, accent, .52f)) });
+            frame.fillPath(awning, SolidColor{ haze(Color::between(streetPaint, accent, .52f)) });
             PixelPath stripes;
             for (int stripe = 0; stripe < 7; stripe += 2)
             {
                 addAwning(stripes, .025f + .95f * stripe / 7, .025f + .95f * (stripe + 1) / 7);
             }
-            fillShape(frame, stripes, SolidColor{ haze(Color::between(streetPaint, shop.windowLight, .55f)) });
+            frame.fillPath(stripes, SolidColor{ haze(Color::between(streetPaint, shop.windowLight, .55f)) });
             PixelPath hem;
             const float hemBottom = ground - (records ? .85f : .57f) * story;
             addQuad(hem, building.wallPoint(avenue, depthAt(.025f), lip, overhang), building.wallPoint(avenue, depthAt(.975f), lip, overhang),
                 building.wallPoint(avenue, depthAt(.975f), hemBottom, overhang), building.wallPoint(avenue, depthAt(.025f), hemBottom, overhang));
-            fillShape(frame, hem, SolidColor{ haze(Color::between(streetPaint, accent, .36f)) });
+            frame.fillPath(hem, SolidColor{ haze(Color::between(streetPaint, accent, .36f)) });
         }
     }
 }

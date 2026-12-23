@@ -1531,7 +1531,7 @@ namespace ClaFi::PathArt
                             + (2.0f * std::sin(seconds * 0.06f + phase)) * unit
                     }, (300.0f + 220.0f * pseudoRandom(i, 213.0f)) * unit,
                         (26.0f + 16.0f * pseudoRandom(i, 214.0f)) * unit, i + 60);
-                    fillShape(frame, wisp, SolidColor{ theme.cloud.faded(0.3f) });
+                    frame.fillPath(wisp, SolidColor{ theme.cloud.faded(0.3f) });
                 }
             });
         const float lowDrift = std::fmod(seconds * k_lowCloudDrift, k_lowCloudStrip) * unit;
@@ -1551,7 +1551,7 @@ namespace ClaFi::PathArt
                             + (2.5f * std::sin(seconds * 0.05f + phase)) * unit
                     }, cloudWidth, cloudWidth * (0.3f + 0.14f * pseudoRandom(i, 229.0f)),
                         i + 20);
-                    fillShape(frame, cloud, SolidColor{ theme.cloud.faded(
+                    frame.fillPath(cloud, SolidColor{ theme.cloud.faded(
                         0.35f + 0.3f * pseudoRandom(i, 230.0f)) });
                 }
             });
@@ -1574,7 +1574,7 @@ namespace ClaFi::PathArt
                             + (3.0f * std::sin(seconds * 0.04f + phase)) * unit
                     }, cloudWidth, cloudWidth * (0.26f + 0.16f * pseudoRandom(i, 224.0f)),
                         i);
-                    fillShape(frame, cloud, SolidColor{ theme.cloud.faded(
+                    frame.fillPath(cloud, SolidColor{ theme.cloud.faded(
                         0.5f + 0.5f * pseudoRandom(i, 225.0f)) });
                 }
             });
@@ -1627,7 +1627,7 @@ namespace ClaFi::PathArt
                         wings.quadTo({ at.x - span * 0.4f, at.y - span * 0.2f }, at);
                         wings.quadTo({ at.x + span * 0.4f, at.y - span * 0.2f },
                             { at.x + span, at.y - beat * span * 0.5f });
-                        strokeShape(frame, wings, SolidColor{ ink }, 1.0f * unit);
+                        frame.drawPath(wings, SolidColor{ ink }, 1.0f * unit);
                     }
                 }
             });
@@ -1652,7 +1652,7 @@ namespace ClaFi::PathArt
             ridge.lineTo(x, ridgeAt(x));
         ridge.lineTo(frame.width + 6.0f * unit, groundY);
         ridge.close();
-        fillShape(frame, ridge, LinearGradient::Simple({ 0.0f, baseY - 40.0f * unit },
+        frame.fillPath(ridge, LinearGradient::Simple({ 0.0f, baseY - 40.0f * unit },
             { 0.0f, groundY }, band, Color::between(band, theme.hillBottom, 0.3f)));
         // **The far layer's foliage is mixed in clear air and then hazed**, like everything else
         // at its distance: the crowns take the leaves shaded 0.3 toward hillBottom, the hedges
@@ -1698,7 +1698,7 @@ namespace ClaFi::PathArt
             for (float back = to; back > from; back -= step * 2.0f)
                 hedge.lineTo(back, baseAt(back));
             hedge.close();
-            fillShape(frame, hedge, SolidColor{ farHedgeBase });
+            frame.fillPath(hedge, SolidColor{ farHedgeBase });
         };
         forEachTile(frame, k_foothillParallax, k_foothillHedgeStrip, journey,
             [&](const float tileLeft, const float tileWidth) {
@@ -1804,7 +1804,7 @@ namespace ClaFi::PathArt
             trunk.lineTo(foot.x + halfWidth * 0.6f, foot.y - height);
             trunk.lineTo(foot.x + halfWidth, foot.y);
             trunk.close();
-            fillShape(frame, trunk, SolidColor{ colors.trunk });
+            frame.fillPath(trunk, SolidColor{ colors.trunk });
         }
 
         // The meadow's round crown: three clumps over a trunk's top.
@@ -1872,7 +1872,7 @@ namespace ClaFi::PathArt
                 fir.lineTo(foot.x, foot.y - top);
                 fir.lineTo(foot.x + halfWidth, foot.y - bottom);
                 fir.close();
-                fillShape(frame, fir, SolidColor{ color });
+                frame.fillPath(fir, SolidColor{ color });
             };
             tier(14.0f * size, 7.0f * size, 32.0f * size, colors.crown);
             tier(11.0f * size, 20.0f * size, 44.0f * size, colors.crownMiddle);
@@ -2022,7 +2022,7 @@ namespace ClaFi::PathArt
                             hedge.lineTo(back, baseAt(back));
                         hedge.close();
                         const SolidColor fill{ hedgeColor };
-                        fillShape(frame, hedge, fill);
+                        frame.fillPath(hedge, fill);
                         // **A stretch closes on a rounded shoulder at each end**, a half-oval
                         // over the flat cut, so it reads as grown rather than chopped.
                         const float capUp = endHeight * 0.5f;
@@ -2123,7 +2123,7 @@ namespace ClaFi::PathArt
             }
             ridges.lineTo(width + 6.0f * unit, groundY);
             ridges.close();
-            fillShape(frame, ridges, hazedRidge(theme, frame.height, k_mountainTopShare,
+            frame.fillPath(ridges, hazedRidge(theme, frame.height, k_mountainTopShare,
                 groundY, range.parallax, theme.mountainTop, theme.mountainFoot));
         };
         drawMountains(k_farRange);
@@ -2143,7 +2143,7 @@ namespace ClaFi::PathArt
             hills.lineTo(x, hillY(x / unit + hillShift));
         hills.lineTo(width + 6.0f * unit, groundY + 2.0f * unit);
         hills.close();
-        fillShape(frame, hills, meadowGradient(frame, theme));
+        frame.fillPath(hills, meadowGradient(frame, theme));
         drawHillside(frame, theme, journey, groundY, hillPeriod, hillShift);
         // **The theme's fireflies keep to the far hills' layer**, smaller for the distance, hazed
         // as the hills are, and moving with them.
@@ -2998,13 +2998,13 @@ namespace ClaFi::PathArt
                 flap.quadTo(root + along * 0.5f + across, tip);
                 flap.quadTo(root + along * 0.5f - across * 0.3f, root);
                 flap.close();
-                fillShape(peel, flap, SolidColor{ chase.peel });
+                peel.fillPath(flap, SolidColor{ chase.peel });
                 PixelPath inside;
                 inside.moveTo(root);
                 inside.quadTo(root + along * 0.5f + across * 0.4f, root + along * 0.85f);
                 inside.quadTo(root + along * 0.5f - across * 0.1f, root);
                 inside.close();
-                fillShape(peel, inside, SolidColor{ chase.peelInside });
+                peel.fillPath(inside, SolidColor{ chase.peelInside });
                 peel.fillCircle(tip, 1.8f, SolidColor{ chase.peelTip });
             };
             drawFlap({ 1.5f, -10.0f }, { 14.0f, -1.5f }, 0.55f);
@@ -3031,7 +3031,7 @@ namespace ClaFi::PathArt
                 apple.cubicTo({ -4.0f, 1.0f }, { -11.0f, -1.0f }, { -12.0f, -8.0f });
                 apple.cubicTo({ -14.0f, -18.0f }, { -6.0f, -22.0f }, stemTop);
                 apple.close();
-                fillShape(onTrail, apple, skin);
+                onTrail.fillPath(apple, skin);
                 onTrail.fillEllipse({ -6.0f, -13.0f }, 2.5f, 4.0f, SolidColor{ ChaseColors::Shine },
                     0.4f);
                 onTrail.drawLine(stemTop, { 1.5f, -24.0f },
@@ -3055,7 +3055,7 @@ namespace ClaFi::PathArt
                     { 12.0f * side, -8.0f });
                 skinHalf.cubicTo({ 11.0f * side, -1.0f }, { 4.0f * side, 1.0f }, { 0.0f, -1.0f });
                 skinHalf.close();
-                fillShape(half, skinHalf, skin);
+                half.fillPath(skinHalf, skin);
                 const float faceWidth = 0.3f + 5.0f * split;
                 const FloatPoint faceMiddle = { (0.5f + 5.0f * split) * side, -9.0f };
                 half.fillEllipse(faceMiddle, faceWidth, 7.2f, SolidColor{ chase.appleFlesh });
@@ -3089,7 +3089,7 @@ namespace ClaFi::PathArt
             leather.quadTo({ -21.0f, -12.0f }, { -21.0f, -6.0f });
             leather.lineTo(-21.0f, -3.0f);
             leather.close();
-            fillShape(boot, leather, LinearGradient::Simple({ 0.0f, -32.0f }, { 0.0f, -3.0f },
+            boot.fillPath(leather, LinearGradient::Simple({ 0.0f, -32.0f }, { 0.0f, -3.0f },
                 chase.bootLight, chase.bootDark));
             boot.fillRectangle({ -0.5f, -33.0f, 15.5f, -29.5f }, SolidColor{ chase.bootDark });
             boot.fillRectangle({ 7.0f, -16.0f, 12.0f, -11.0f }, SolidColor{ chase.bootPatch });
@@ -3103,7 +3103,7 @@ namespace ClaFi::PathArt
                 laces.moveTo(1.0f, y + 1.5f);
                 laces.lineTo(6.0f, y - 1.5f);
             }
-            strokeShape(boot, laces, SolidColor{ chase.lace }, 1.2f);
+            boot.drawPath(laces, SolidColor{ chase.lace }, 1.2f);
         }
 
         // A hedgehog crouched over its feet, its snout toward the wolf. Curling, its spines run on
@@ -3154,8 +3154,8 @@ namespace ClaFi::PathArt
                     { 0.0f, middle.y + radiusY * curl }, upper,
                     Color::between(upper, black, k_unlitShare));
             };
-            fillShape(hedgehog, spines, litFromAbove(chase.spinesDark));
-            fillShape(hedgehog, back, litFromAbove(chase.spinesLight));
+            hedgehog.fillPath(spines, litFromAbove(chase.spinesDark));
+            hedgehog.fillPath(back, litFromAbove(chase.spinesLight));
             PixelPath quills;
             for (int i = 0; i != 7; ++i)
             {
@@ -3163,7 +3163,7 @@ namespace ClaFi::PathArt
                 quills.moveTo(onBody(share, 0.42f));
                 quills.lineTo(onBody(share, 0.76f));
             }
-            strokeShape(hedgehog, quills, SolidColor{ chase.spinesDark }, 1.4f);
+            hedgehog.drawPath(quills, SolidColor{ chase.spinesDark }, 1.4f);
             if (curl >= 1.0f)
                 return;
 
@@ -3182,13 +3182,13 @@ namespace ClaFi::PathArt
                 Color::between(chase.hedgehogFace, black, k_unlitShare));
             PixelPath face;
             face.drawEllipse({ -14.0f, -9.0f }, 10.5f, 8.5f);
-            fillShape(head, face, faceLight);
+            head.fillPath(face, faceLight);
             PixelPath snout;
             snout.moveTo(-18.0f, -14.0f);
             snout.quadTo({ -29.0f, -10.0f }, { -34.0f, -6.5f });
             snout.quadTo({ -29.0f, -2.5f }, { -17.0f, -2.5f });
             snout.close();
-            fillShape(head, snout, faceLight);
+            head.fillPath(snout, faceLight);
             head.fillCircle({ -12.0f, -17.0f }, 2.6f, SolidColor{ chase.hedgehogEar });
             head.fillCircle({ -34.0f, -6.5f }, 2.3f, SolidColor{ ChaseColors::Ink });
             head.fillCircle({ -18.0f, -12.0f }, 2.0f, SolidColor{ ChaseColors::Ink });
@@ -3230,7 +3230,7 @@ namespace ClaFi::PathArt
                 web.quadTo({ -4.6f, -0.9f }, { -6.4f, -0.3f });
                 web.quadTo({ -4.6f, 0.2f }, { -5.6f, 1.3f });
                 web.close();
-                fillShape(onTrail, web, SolidColor{ color }, Matrix3x2::Translation(foot)
+                onTrail.fillPath(web, SolidColor{ color }, Matrix3x2::Translation(foot)
                     * Matrix3x2::Rotation(-0.12f * footLift)
                     * Matrix3x2::Scale(std::min(1.0f, motion.legs)));
             };
@@ -3244,7 +3244,7 @@ namespace ClaFi::PathArt
             body.quadTo({ 13.0f, -16.0f }, { 8.0f, -15.0f });
             body.quadTo({ -4.0f, -13.0f }, { -14.0f, -10.0f });
             body.close();
-            fillShape(duck, body, LinearGradient::Simple({ 0.0f, -18.0f }, {},
+            duck.fillPath(body, LinearGradient::Simple({ 0.0f, -18.0f }, {},
                 theme.duckLight, theme.duckShade));
             duck.fillEllipse({ 4.0f, -8.0f }, 7.0f, 3.5f, SolidColor{ theme.duckShade },
                 -0.3f);
@@ -3258,13 +3258,13 @@ namespace ClaFi::PathArt
             beak.quadTo({ -21.0f, -23.0f }, { -24.0f, -19.0f });
             beak.quadTo({ -20.0f, -17.0f }, { -14.0f, -18.0f });
             beak.close();
-            fillShape(head, beak, SolidColor{ theme.duckBeak });
+            head.fillPath(beak, SolidColor{ theme.duckBeak });
             PixelPath lowerBeak;
             lowerBeak.moveTo(-14.0f, -18.0f);
             lowerBeak.quadTo({ -19.0f, -17.5f }, { -22.0f, -18.0f });
             lowerBeak.quadTo({ -19.0f, -15.5f }, { -14.0f, -16.0f });
             lowerBeak.close();
-            fillShape(head, lowerBeak, SolidColor{ theme.duckBeakShade });
+            head.fillPath(lowerBeak, SolidColor{ theme.duckBeakShade });
             head.fillCircle({ -10.0f, -23.0f }, 1.7f, SolidColor{ ChaseColors::Ink });
             head.fillCircle({ -9.5f, -23.5f }, 0.5f, SolidColor{ ChaseColors::EyeShine });
             if (motion.legs > 0.0f)
@@ -3278,7 +3278,7 @@ namespace ClaFi::PathArt
                     streaks.moveTo(22.0f, -10.0f + 6.0f * slope);
                     streaks.lineTo(30.0f, -10.0f + 14.0f * slope);
                 }
-                strokeShape(onTrail, streaks,
+                onTrail.drawPath(streaks,
                     SolidColor{ ChaseColors::Puff.withOpacity(motion.airOut) }, 1.6f);
             }
         }
@@ -3307,12 +3307,12 @@ namespace ClaFi::PathArt
                     wedge.lineTo(pointOnCircle({}, k_ballRadius, angle));
                 }
                 wedge.close();
-                fillShape(ball, wedge, SolidColor{ panels[panel] });
+                ball.fillPath(wedge, SolidColor{ panels[panel] });
             }
             ball.fillCircle({}, 3.0f, SolidColor{ chase.ballBase });
             PixelPath rim;
             rim.addCubicEllipse({}, k_ballRadius, k_ballRadius);
-            strokeShape(ball, rim, SolidColor{ ChaseColors::BallEdge }, 1.0f);
+            ball.drawPath(rim, SolidColor{ ChaseColors::BallEdge }, 1.0f);
             onTrail.fillEllipse({ -5.0f, -19.0f }, 4.0f, 2.5f, SolidColor{ ChaseColors::Shine },
                 -0.5f);
         }
@@ -3487,12 +3487,12 @@ namespace ClaFi::PathArt
                 SolidColor{ theme.shadow });
             const SceneFrame stone = hopping(onVerge, hop).within(Matrix3x2::Scale(k_size));
             const PixelPath rock = stoneOutline();
-            fillShape(stone, rock, LinearGradient::Simple({ -8.0f, -21.0f }, { 10.0f, 0.0f },
+            stone.fillPath(rock, LinearGradient::Simple({ -8.0f, -21.0f }, { 10.0f, 0.0f },
                 theme.stoneLight, theme.stoneDark));
             stone.fillEllipse({ -5.0f, -17.0f }, 6.5f, 2.6f, SolidColor{ ChaseColors::Shine },
                 -0.25f);
             const PixelPath crack = stoneCrack();
-            strokeShape(stone, crack, SolidColor{ theme.stoneCrack }, 1.0f);
+            stone.drawPath(crack, SolidColor{ theme.stoneCrack }, 1.0f);
             for (const float tuftX : { -15.0f, 15.0f })
             {
                 for (int blade = -1; blade <= 1; ++blade)
@@ -3522,7 +3522,7 @@ namespace ClaFi::PathArt
             PixelPath stem;
             stem.moveTo(0.0f, 0.5f);
             stem.quadTo({ 0.0f, -22.0f }, head);
-            strokeShape(onVerge, stem, SolidColor{ theme.grassBlade.light }, 1.8f);
+            onVerge.drawPath(stem, SolidColor{ theme.grassBlade.light }, 1.8f);
             onVerge.fillEllipse({ -5.0f, -12.0f }, 6.0f, 2.2f,
                 SolidColor{ theme.grassBlade.light }, 0.5f);
             onVerge.fillEllipse({ 5.0f + 6.0f * nod, -19.0f }, 6.0f, 2.2f,
@@ -3590,11 +3590,11 @@ namespace ClaFi::PathArt
             board.lineTo(16.0f, -30.0f);
             board.lineTo(-12.0f, -30.0f);
             board.close();
-            fillShape(boardFrame, board, SolidColor{ chase.board });
+            boardFrame.fillPath(board, SolidColor{ chase.board });
             const float edgeOn = 1.0f - std::abs(facing);
             const SolidColor shade{ chase.boardShade.withOpacity(0.7f * edgeOn) };
-            fillShape(boardFrame, board, shade);
-            strokeShape(boardFrame, board, SolidColor{ theme.timber }, 1.0f);
+            boardFrame.fillPath(board, shade);
+            boardFrame.drawPath(board, SolidColor{ theme.timber }, 1.0f);
             // the writing is on the face that looks out at the path
             const float writing = smoothStep(0.3f, 0.6f, facing);
             if (writing > 0.0f)
@@ -3617,7 +3617,7 @@ namespace ClaFi::PathArt
             stalk.lineTo(3.0f, -16.0f);
             stalk.cubicTo({ 3.5f, -12.0f }, { 3.0f, -6.0f }, { 4.0f, 0.0f });
             stalk.close();
-            fillShape(onVerge, stalk, LinearGradient::Simple({ -4.0f, 0.0f }, { 4.0f, 0.0f },
+            onVerge.fillPath(stalk, LinearGradient::Simple({ -4.0f, 0.0f }, { 4.0f, 0.0f },
                 chase.stalk, chase.stalkShade));
             const float pi = std::numbers::pi_v<float>;
             const float onStalk = std::clamp((motion.sinceHareClose - 0.34f) / 0.24f, 0.0f, 1.0f);
@@ -3643,7 +3643,7 @@ namespace ClaFi::PathArt
             cap.cubicTo({ -15.0f, -31.0f }, { 15.0f, -31.0f }, { 15.0f, -14.0f });
             cap.cubicTo({ 9.0f, -11.5f }, { -9.0f, -11.5f }, { -15.0f, -14.0f });
             cap.close();
-            fillShape(capFrame, cap, LinearGradient::Simple({ -6.0f, -28.0f }, { 6.0f, -12.0f },
+            capFrame.fillPath(cap, LinearGradient::Simple({ -6.0f, -28.0f }, { 6.0f, -12.0f },
                 chase.capLight, chase.capDark));
             const SolidColor spot{ chase.capSpot };
             capFrame.fillEllipse({ -8.0f, -20.0f }, 2.6f, 2.0f, spot);
@@ -3705,7 +3705,7 @@ namespace ClaFi::PathArt
             PixelPath rings;
             rings.addCubicEllipse({ 0.0f, -20.0f }, 7.5f, 2.1f);
             rings.addCubicEllipse({ 0.0f, -20.0f }, 4.0f, 1.1f);
-            strokeShape(onVerge, rings, SolidColor{ chase.stumpRing }, 0.7f);
+            onVerge.drawPath(rings, SolidColor{ chase.stumpRing }, 0.7f);
             onVerge.fillCircle({ 0.3f, -20.0f }, 0.8f, SolidColor{ chase.stumpRing });
             onVerge.drawLine({ 8.0f, -21.0f }, { 10.5f, -28.0f },
                 SolidColor{ chase.stumpSprout }, 1.0f);
@@ -3742,7 +3742,7 @@ namespace ClaFi::PathArt
             tail.lineTo(-13.0f, -8.5f);
             tail.lineTo(-12.0f, -4.0f);
             tail.close();
-            fillShape(bird, tail, wing);
+            bird.fillPath(tail, wing);
             bird.fillEllipse({ 0.0f, -4.0f }, 7.0f, 4.8f, body, -0.15f);
             bird.fillEllipse({ 1.5f, -2.5f }, 4.5f, 2.8f, SolidColor{ chase.birdBelly });
             const FloatPoint headMiddle = { 6.0f + 2.0f * headDown, -9.0f + 5.0f * headDown };
@@ -3754,7 +3754,7 @@ namespace ClaFi::PathArt
             beak.lineTo(headMiddle + FloatPoint{ 6.4f, 0.4f + 1.5f * headDown });
             beak.lineTo(headMiddle + FloatPoint{ 3.2f, 0.9f });
             beak.close();
-            fillShape(bird, beak, SolidColor{ chase.birdBeak });
+            bird.fillPath(beak, SolidColor{ chase.birdBeak });
             if (sinceHareClose <= 0.0f)
             {
                 bird.fillEllipse({ -1.5f, -5.0f }, 5.0f, 2.6f, wing, -0.25f);
@@ -3849,8 +3849,8 @@ namespace ClaFi::PathArt
                 hindwing.close();
                 for (const PixelPath* wing : { &hindwing, &forewing })
                 {
-                    fillShape(wings, *wing, SolidColor{ theme.wing });
-                    strokeShape(wings, *wing, edge, 0.7f);
+                    wings.fillPath(*wing, SolidColor{ theme.wing });
+                    wings.drawPath(*wing, edge, 0.7f);
                 }
                 wings.fillEllipse({ 8.0f, -12.3f }, 2.3f, 1.5f, edge, -0.4f);
                 wings.fillCircle({ 8.3f, -12.4f }, 0.6f, SolidColor{ spots });
@@ -3973,7 +3973,7 @@ namespace ClaFi::PathArt
                 else
                     spiral.lineTo(point);
             }
-            strokeShape(onVerge, spiral, SolidColor{ chase.shellLine }, 1.0f);
+            onVerge.drawPath(spiral, SolidColor{ chase.shellLine }, 1.0f);
         }
 
         void drawRake(const SceneFrame& onTrail, const ChaseTheme& chase, const float swing)
@@ -3991,7 +3991,7 @@ namespace ClaFi::PathArt
                 tines.moveTo(x, -3.0f);
                 tines.lineTo(x - 0.6f, -10.0f);
             }
-            strokeShape(rake, tines, SolidColor{ chase.rakeMetal }, 1.3f);
+            rake.drawPath(tines, SolidColor{ chase.rakeMetal }, 1.3f);
             rake.fillRoundedRectangle({ -13.0f, -4.5f, -1.0f, -1.5f }, 1.0f,
                 SolidColor{ chase.rakeMetal });
         }
@@ -4026,7 +4026,7 @@ namespace ClaFi::PathArt
                 branch.quadTo({ x + 50.0f * unit, footY - 127.0f * unit + 0.5f * endSway },
                     { branchTrunkX - 10.0f * unit, footY - 110.0f * unit });
                 branch.close();
-                fillShape(onBranch, branch, SolidColor{ darkTimber(theme.timber) });
+                onBranch.fillPath(branch, SolidColor{ darkTimber(theme.timber) });
                 onBranch.fillCircle({ x + 16.0f * unit, footY - 153.0f * unit + 0.8f * endSway },
                     9.0f * unit, SolidColor{ theme.chase.treeCrownLight });
             }
@@ -4116,7 +4116,7 @@ namespace ClaFi::PathArt
                 wing.quadTo(shoulder + FloatPoint{ 14.0f, -4.0f * lean },
                     shoulder + FloatPoint{ 10.0f, 2.0f });
                 wing.close();
-                fillShape(crow, wing, SolidColor{ color });
+                crow.fillPath(wing, SolidColor{ color });
             };
             if (!folded)
                 drawWing(0.75f * flap + 0.2f, chase.crowWingFar);
@@ -4126,7 +4126,7 @@ namespace ClaFi::PathArt
             tail.lineTo(32.0f, 2.0f);
             tail.lineTo(13.0f, 4.0f);
             tail.close();
-            fillShape(crow, tail, SolidColor{ chase.crowWing });
+            crow.fillPath(tail, SolidColor{ chase.crowWing });
             crow.fillEllipse({ 2.0f, 0.0f }, 15.0f, 8.5f, SolidColor{ chase.crowBody },
                 -0.05f);
             crow.fillCircle({ -13.0f, -4.0f }, 7.0f, SolidColor{ chase.crowBody });
@@ -4135,7 +4135,7 @@ namespace ClaFi::PathArt
             beak.lineTo(-29.0f, -3.5f);
             beak.lineTo(-18.0f, -1.0f);
             beak.close();
-            fillShape(crow, beak, SolidColor{ chase.crowBeak });
+            crow.fillPath(beak, SolidColor{ chase.crowBeak });
             if (eyesWide > 0.0f)
             {
                 // Both eyes, each a white disc on a rim of ink with a pinpoint pupil, bulging a
@@ -4168,7 +4168,7 @@ namespace ClaFi::PathArt
                 wing.quadTo({ 8.0f, -11.0f }, { 25.0f, -4.0f });
                 wing.quadTo({ 10.0f, 3.0f }, { -5.0f, 0.0f });
                 wing.close();
-                fillShape(crow, wing, SolidColor{ chase.crowWing });
+                crow.fillPath(wing, SolidColor{ chase.crowWing });
             }
             else
             {

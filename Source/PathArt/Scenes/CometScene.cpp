@@ -180,7 +180,7 @@ namespace ClaFi::PathArt
             for (float x = step; x <= frame.width + step; x += step)
                 rim.lineTo(x, ridgeY(frame, x));
 
-            strokeShape(frame, rim, LinearGradient{
+            frame.drawPath(rim, LinearGradient{
                 .startPoint = { center - reach, 0.0f },
                 .endPoint = { center + reach, 0.0f },
                 .stops = {
@@ -254,7 +254,7 @@ namespace ClaFi::PathArt
                     * (1.0f - smoothStep(0.46f, 1.0f, progress));
                 const Color headColor = k_color.withOpacity(brightness);
                 const Color clear = k_color.withOpacity(0.0f);
-                strokeShape(frame, trail, LinearGradient::Simple(
+                frame.drawPath(trail, LinearGradient::Simple(
                     head, tail, k_color.withOpacity(0.30f * brightness), clear),
                     2.0f * trailHalfWidth);
 
@@ -284,7 +284,7 @@ namespace ClaFi::PathArt
                     const FloatPoint center = positionAt(sparkleAge) + acrossTrail * offset;
                     addSparkle(sparkles, center, radius);
                 }
-                fillShape(frame, sparkles, LinearGradient::Simple(head, tail, headColor, clear));
+                frame.fillPath(sparkles, LinearGradient::Simple(head, tail, headColor, clear));
                 frame.fillCircle(head, 1.25f * frame.unit, SolidColor{ headColor });
             }
         }
@@ -380,7 +380,7 @@ namespace ClaFi::PathArt
             PixelPath trunk;
             trunk.moveTo(base);
             trunk.lineTo(top);
-            strokeShape(frame, trunk, ink, std::max(1.8f, height * 0.026f), StrokeCap::Round);
+            frame.drawPath(trunk, ink, std::max(1.8f, height * 0.026f), StrokeCap::Round);
             int index = 0;
             // One frond: a spine that lifts off the trunk then sags, its needles leaning along it
             // toward the tip. The needles sit one every `k_needleSpacing` of the tree's height,
@@ -412,7 +412,7 @@ namespace ClaFi::PathArt
                 spinePath.moveTo(from);
                 for (int sample = 1; sample <= k_samples; ++sample)
                     spinePath.lineTo(spinePoints[sample]);
-                strokeShape(frame, spinePath, ink, spineThickness, StrokeCap::Round);
+                frame.drawPath(spinePath, ink, spineThickness, StrokeCap::Round);
                 // Needles, evenly spaced; only the broad fronds take the flake tufts.
                 const float total = spineLengths[k_samples];
                 const int needles = std::max(3, static_cast<int>(
@@ -440,7 +440,7 @@ namespace ClaFi::PathArt
                         PixelPath barb;
                         barb.moveTo(at);
                         barb.lineTo(at + rotated(along, slant) * length);
-                        strokeShape(frame, barb, ink, needleThickness, StrokeCap::Round);
+                        frame.drawPath(barb, ink, needleThickness, StrokeCap::Round);
                     }
                 }
             };
@@ -543,7 +543,7 @@ namespace ClaFi::PathArt
             rock.close();
             gradient.startPoint.x += base.x;
             gradient.endPoint.x += base.x;
-            fillShape(frame, rock, std::move(gradient));
+            frame.fillPath(rock, std::move(gradient));
         }
 
         // The Chase's roadside boulder, with the crown lit and a crack in shade.
@@ -563,10 +563,10 @@ namespace ClaFi::PathArt
             PixelPath rock = stoneOutline();
             const PixelPath crack = stoneCrack();
             rock.transform(flatten); // squash the geometry while preserving the gradient angle
-            fillShape(stone, rock, diagonalGradient({ 0.0f, 0.0f }, 22.0f * squish,
+            stone.fillPath(rock, diagonalGradient({ 0.0f, 0.0f }, 22.0f * squish,
                 k_rockGradientSlope, light, shade));
             details.fillEllipse({ -5.0f, -17.0f }, 6.5f, 2.6f, SolidColor{ shine }, -0.25f);
-            strokeShape(details, crack, SolidColor{ crackColor }, 0.6f);
+            details.drawPath(crack, SolidColor{ crackColor }, 0.6f);
         }
     }
 
@@ -939,7 +939,7 @@ namespace ClaFi::PathArt
             {
                 const PixelPath farRidge = ridgePath(frame, farRidgeY, k_farRidgeStep * unit);
                 const ScopedCanvasClip clipScope{ frame.canvas, farRidge, &frame.toCanvas };
-                drawGlow(frame, { cometLight.x, cometLight.y },
+                frame.drawGlow({ cometLight.x, cometLight.y },
                     166.0f * unit, CometSceneColors::CometLight.withOpacity(0.13f * lightFade), 0.5f);
             }
             drawPassRim(farRidgeY, k_farRangeParallax, 230.0f * unit, 1.6f * unit);
@@ -962,10 +962,10 @@ namespace ClaFi::PathArt
             const float fading = 1.0f - pass.afterglow;
             // The wash is gone before the pass ends, so the boundary has nothing left to switch off.
             const float endFade = 1.0f - smoothStep(0.86f, 0.97f, pass.passTime);
-            drawGlow(frame, pass.course.end, (70.0f + 240.0f * std::sqrt(pass.afterglow)) * unit,
+            frame.drawGlow(pass.course.end, (70.0f + 240.0f * std::sqrt(pass.afterglow)) * unit,
                 CometSceneColors::Afterglow.withOpacity(0.8f * std::pow(fading, 1.6f) * endFade),
                 0.6f);
-            drawGlow(frame, pass.course.end, 50.0f * unit,
+            frame.drawGlow(pass.course.end, 50.0f * unit,
                 CometSceneColors::ImpactCore.withOpacity(std::pow(fading, 4.0f) * endFade));
             drawLandingRim(farRidgeY, k_farRangeParallax);
         }
@@ -1135,7 +1135,7 @@ namespace ClaFi::PathArt
     {
         const float lakeY = frame.height * k_lakeShare;
         const PixelPath farRidge = ridgePath(frame, farRidgeY, k_farRidgeStep * frame.unit);
-        fillShape(frame, farRidge, hazedRidge(k_sceneTheme, frame.height, k_farRidgeGradientTopShare,
+        frame.fillPath(farRidge, hazedRidge(k_sceneTheme, frame.height, k_farRidgeGradientTopShare,
             lakeY, k_farRangeParallax, CometSceneColors::FarRidge.top,
             CometSceneColors::FarRidge.bottom));
     }
@@ -1144,7 +1144,7 @@ namespace ClaFi::PathArt
     {
         const float lakeY = frame.height * k_lakeShare;
         const PixelPath nearRidge = ridgePath(frame, nearRidgeY, 6.0f * frame.unit);
-        fillShape(frame, nearRidge, hazedRidge(k_sceneTheme, frame.height, k_nearRidgeGradientTopShare,
+        frame.fillPath(nearRidge, hazedRidge(k_sceneTheme, frame.height, k_nearRidgeGradientTopShare,
             lakeY, k_nearRangeParallax, k_rockTones.top, k_rockTones.bottom));
     }
 
@@ -1200,7 +1200,7 @@ namespace ClaFi::PathArt
             pine.lineTo(x, lakeY - treeHeight);
             pine.lineTo(x + treeHeight * 0.28f, lakeY + unit);
             pine.close();
-            fillShape(frame, pine, diagonalGradient({ x, lakeY }, treeHeight, k_pineGradientSlope,
+            frame.fillPath(pine, diagonalGradient({ x, lakeY }, treeHeight, k_pineGradientSlope,
                 shoreTop, shoreBase));
         }
     }

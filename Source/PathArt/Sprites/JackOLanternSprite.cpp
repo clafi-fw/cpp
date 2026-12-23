@@ -30,7 +30,7 @@ namespace ClaFi::PathArt
         const float beat = std::sin(k_2Pi * 37.0f * cycleTime)
             * std::sin(k_2Pi * 53.0f * cycleTime + 1.0f);
         const float flicker = 0.75f + 0.15f * beat + 0.1f * std::sin(k_2Pi * 91.0f * cycleTime);
-        drawGlow(frame, { x, y - 12.0f * unit }, 60.0f * unit,
+        frame.drawGlow({ x, y - 12.0f * unit }, 60.0f * unit,
             JackOLanternColors::PumpkinGlow.withOpacity(0.32f * flicker));
         frame.fillEllipse({ x - 9.0f * unit, y - 12.0f * unit }, 11.0f * unit, 12.0f * unit,
             SolidColor{ JackOLanternColors::PumpkinShade });
@@ -62,6 +62,6 @@ namespace ClaFi::PathArt
         face.lineTo(x - 6.0f * unit, y - 5.0f * unit);
         face.close();
         const float candle = std::clamp(flicker, 0.0f, 1.0f);
-        fillShape(frame, face, SolidColor{ JackOLanternColors::Candle.withOpacity(candle) });
+        frame.fillPath(face, SolidColor{ JackOLanternColors::Candle.withOpacity(candle) });
     }
 }

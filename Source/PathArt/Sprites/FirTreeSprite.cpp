@@ -14,7 +14,7 @@ namespace ClaFi::PathArt
     void drawFirTree(const SceneFrame& frame, const FloatPoint base, const float size,
         const FirTreeColors& colors)
     {
-        drawGlow(frame, base, 24.0f * size, colors.shadow.faded(0.3f), 0.5f);
+        frame.drawGlow(base, 24.0f * size, colors.shadow.faded(0.3f), 0.5f);
         const Matrix3x2 tx = Matrix3x2::Translation(base) * Matrix3x2::Scale(size);
 
         drawTrunk(frame.within(tx), {}, 10.0f, 30.0f, colors.trunk, colors.trunkShade);
@@ -32,7 +32,7 @@ namespace ClaFi::PathArt
             path.lineTo(40.0f - (i * 5.0f), yO);
             path.lineTo(0.0f, yO - 50.0f);
             path.close();
-            fillShape(frame, path, SolidColor{ hsl.toColor() }, tx);
+            frame.fillPath(path, SolidColor{ hsl.toColor() }, tx);
             hsl.scaleSaturation(satK);
             hsl.scaleLightness(lightnessFactor);
         }

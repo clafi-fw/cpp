@@ -62,7 +62,7 @@ namespace ClaFi::PathArt::HighWire
                 dash.clear();
                 addQuad(dash, { edge * markDepth, farY }, { (edge + 1.6f) * markDepth, farY },
                     { (edge + 1.6f) * nearDepth, nearY }, { edge * nearDepth, nearY });
-                fillShape(ground, dash, roadPaint);
+                ground.fillPath(dash, roadPaint);
             }
         }
         const AvenueHaze haze = avenue.streetHaze(k_crosswalkMiddle);
@@ -77,7 +77,7 @@ namespace ClaFi::PathArt::HighWire
             addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
                 { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
         }
-        fillShape(ground, stripes, SolidColor{ haze.glowing(crossingPaint) });
+        ground.fillPath(stripes, SolidColor{ haze.glowing(crossingPaint) });
     }
 
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
@@ -117,10 +117,10 @@ namespace ClaFi::PathArt::HighWire
                 addQuad(joints, point(farEdge, road, curbHeight), point(depth, road, curbHeight),
                     point(depth, sidewalkBack, curbHeight), point(farEdge, sidewalkBack, curbHeight));
             }
-            fillShape(ground, sidewalk, sidewalkPaint);
-            fillShape(ground, face, facePaint);
-            fillShape(ground, cap, capPaint);
-            fillShape(ground, joints, jointPaint);
+            ground.fillPath(sidewalk, sidewalkPaint);
+            ground.fillPath(face, facePaint);
+            ground.fillPath(cap, capPaint);
+            ground.fillPath(joints, jointPaint);
         }
     }
 
@@ -142,7 +142,7 @@ namespace ClaFi::PathArt::HighWire
             for (const int side : { -1, 1 })
             {
                 const FloatPoint center = ground.toCanvas.transform({ side * offset * road * depth, y });
-                drawGlow(pixels, center, extent.y, glow, extent.y / extent.x);
+                pixels.drawGlow(center, extent.y, glow, extent.y / extent.x);
             }
         };
         for (const float depth : k_streetLampDepths)

@@ -203,14 +203,14 @@ namespace ClaFi::PathArt
         // Each gear casts a soft shadow on whatever stands behind it.
         for (const Gear* gear : { &great, &third, &escapeGear, &second, &fifth, &sixth })
         {
-            drawGlow(frame, gear->center + FloatPoint{ 7.0f * size, 9.0f * size },
+            frame.drawGlow(gear->center + FloatPoint{ 7.0f * size, 9.0f * size },
                 gear->pitchRadius * 1.12f, ClockworkColors::Shadow.withOpacity(0.55f));
             drawGear(frame, *gear, toothSize);
         }
-        drawGlow(frame, pinion.center + FloatPoint{ 5.0f * size, 6.0f * size },
+        frame.drawGlow(pinion.center + FloatPoint{ 5.0f * size, 6.0f * size },
             pinion.pitchRadius * 1.2f, ClockworkColors::Shadow.withOpacity(0.6f));
         drawGear(frame, pinion, toothSize);
-        drawGlow(frame, escapeCenter + FloatPoint{ 5.0f * size, 6.0f * size }, 66.0f * size,
+        frame.drawGlow(escapeCenter + FloatPoint{ 5.0f * size, 6.0f * size }, 66.0f * size,
             ClockworkColors::Shadow.withOpacity(0.5f));
         drawEscapement(frame, escapement);
         m_pipes.draw(frame);
@@ -273,9 +273,9 @@ namespace ClaFi::PathArt
         const float corner = 14.0f * unit;
         plate.drawRoundedRect(FloatRect{ inset, inset, width - inset, height - inset }, corner,
             corner);
-        fillShape(frame, plate, LinearGradient::Simple({ 0.0f, 0.0f }, { width * 0.3f, height },
+        frame.fillPath(plate, LinearGradient::Simple({ 0.0f, 0.0f }, { width * 0.3f, height },
             ClockworkColors::PlateLight, ClockworkColors::PlateShade));
-        strokeShape(frame, plate, SolidColor{ ClockworkColors::PlateRim }, 2.0f * unit);
+        frame.drawPath(plate, SolidColor{ ClockworkColors::PlateRim }, 2.0f * unit);
         drawCornerWeb(frame.within(Matrix3x2::Translation(inset, inset) * Matrix3x2::Scale(unit)));
 
         ScatteredShapes rivets{ frame, SolidColor{ ClockworkColors::Rivet } };
@@ -296,7 +296,7 @@ namespace ClaFi::PathArt
         const Movement movement = movementIn(frame);
         const FloatPoint lampAt = movement.center
             - FloatPoint{ 260.0f * movement.size, 260.0f * movement.size };
-        drawGlow(frame, lampAt, 420.0f * unit, ClockworkColors::Lamp.withOpacity(0.16f));
+        frame.drawGlow(lampAt, 420.0f * unit, ClockworkColors::Lamp.withOpacity(0.16f));
     }
 
     void ClockworkScene::drawPipes(const SceneFrame& frame)
@@ -385,14 +385,14 @@ namespace ClaFi::PathArt
             ticks.moveTo(onDial(pipework, degrees, gaugeRadius * (i % 5 == 0 ? 0.7f : 0.8f)));
             ticks.lineTo(onDial(pipework, degrees, gaugeRadius * 0.9f));
         }
-        strokeShape(frame, ticks, SolidColor{ ClockworkColors::GaugeInk }, 1.5f * size,
+        frame.drawPath(ticks, SolidColor{ ClockworkColors::GaugeInk }, 1.5f * size,
             StrokeCap::Butt);
         const float redRadius = gaugeRadius * 0.86f;
         PixelPath redZone;
         redZone.moveTo(onDial(pipework, 10.0f, redRadius));
         redZone.arcTo({ redRadius, redRadius }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
             onDial(pipework, k_gaugeHighDegrees, redRadius));
-        strokeShape(frame, redZone, SolidColor{ ClockworkColors::Pallet }, 4.0f * size,
+        frame.drawPath(redZone, SolidColor{ ClockworkColors::Pallet }, 4.0f * size,
             StrokeCap::Butt);
     }
 
@@ -472,7 +472,7 @@ namespace ClaFi::PathArt
             supports.moveTo(k_anchors.front());
             for (std::size_t i = 1; i <= 4; ++i)
                 joinWithSilk(supports, k_anchors[i - 1], k_anchors[i]);
-            strokeShape(frame, supports, SolidColor{ ClockworkColors::WebSilk.withOpacity(0.66f) },
+            frame.drawPath(supports, SolidColor{ ClockworkColors::WebSilk.withOpacity(0.66f) },
                 1.0f);
 
             constexpr std::size_t k_crossings{ 5 * k_anchors.size() };
@@ -487,7 +487,7 @@ namespace ClaFi::PathArt
                 joinWithSilk(spiral, previous, point);
                 previous = point;
             }
-            strokeShape(frame, spiral, SolidColor{ ClockworkColors::WebSilk.withOpacity(0.56f) },
+            frame.drawPath(spiral, SolidColor{ ClockworkColors::WebSilk.withOpacity(0.56f) },
                 0.85f);
         }
 
@@ -592,15 +592,15 @@ namespace ClaFi::PathArt
                     legs.lineTo(side * reach, -14.0f + row * 9.0f + 3.0f * step);
                 }
             }
-            strokeShape(frame, legs, SolidColor{ ClockworkColors::Shadow }, 2.8f);
-            strokeShape(frame, legs, SolidColor{ ClockworkColors::SpiderLeg }, 1.35f);
+            frame.drawPath(legs, SolidColor{ ClockworkColors::Shadow }, 2.8f);
+            frame.drawPath(legs, SolidColor{ ClockworkColors::SpiderLeg }, 1.35f);
             frame.fillEllipse({ 0.0f, 4.0f }, 6.5f, 8.0f, LinearGradient::Simple(
                 { -4.0f, -2.0f }, { 4.0f, 8.0f }, ClockworkColors::SpiderShellLight,
                 ClockworkColors::SpiderShell));
             PixelPath marking;
             marking.moveTo(-3.5f, 3.0f);
             marking.quadTo({ 0.0f, 7.5f }, { 3.5f, 3.0f });
-            strokeShape(frame, marking, SolidColor{ ClockworkColors::FlangeLight }, 1.4f);
+            frame.drawPath(marking, SolidColor{ ClockworkColors::FlangeLight }, 1.4f);
             frame.fillEllipse({ 0.0f, -4.5f }, 5.1f, 4.8f,
                 SolidColor{ ClockworkColors::SpiderShell });
             const float eyeRadius = std::lerp(1.25f, 3.0f, eyeWidening);
@@ -647,7 +647,7 @@ namespace ClaFi::PathArt
                 point.y = std::min(point.y, k_valveHeight - k_pipeRadius);
                 silk.lineTo(point);
             }
-            strokeShape(frame, silk, SolidColor{ ClockworkColors::Steam.withOpacity(
+            frame.drawPath(silk, SolidColor{ ClockworkColors::Steam.withOpacity(
                 0.55f * (1.0f - settle)) }, 1.0f);
         }
 

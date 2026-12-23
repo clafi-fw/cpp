@@ -53,7 +53,7 @@ namespace ClaFi::PathArt
         tail.moveTo(-48.0f, -58.0f - bodyRise);
         tail.quadTo({ -58.0f + pose.tailSwing * 10.0f, -44.0f - k_bodyLift },
             { tailTip, -24.0f - k_bodyLift });
-        strokeShape(cow, tail, SolidColor{ farLimb }, 2.6f);
+        cow.drawPath(tail, SolidColor{ farLimb }, 2.6f);
         cow.fillEllipse({ tailTip, -22.0f - k_bodyLift }, 3.0f, 6.0f, tipInk, pose.tailSwing);
 
         const SceneFrame body = cow.within(Matrix3x2::Translation(0.0f, -bodyRise));
@@ -65,7 +65,7 @@ namespace ClaFi::PathArt
         outline.cubicTo({ 4.0f, -26.0f }, { -24.0f, -28.0f }, { -42.0f, -30.0f });
         outline.cubicTo({ -52.0f, -32.0f }, { -56.0f, -48.0f }, { -50.0f, -58.0f });
         outline.close();
-        fillShape(body, outline, LinearGradient{
+        body.fillPath(outline, LinearGradient{
             .startPoint = { 0.0f, -64.0f },
             .endPoint = { 0.0f, -28.0f },
             .stops = {
@@ -100,7 +100,7 @@ namespace ClaFi::PathArt
         horn.quadTo({ 18.5f, -18.4f }, { 18.0f, -17.4f });
         horn.quadTo({ 16.0f, -14.4f }, { 16.5f, -10.0f });
         horn.close();
-        fillShape(head, horn, tipInk);
+        head.fillPath(horn, tipInk);
 
         PixelPath shape;
         shape.moveTo(-2.0f, -12.0f);
@@ -109,7 +109,7 @@ namespace ClaFi::PathArt
         shape.cubicTo({ 20.0f, 14.0f }, { 6.0f, 12.0f }, { -2.0f, 10.0f });
         shape.arcTo({ 11.0f, 11.0f }, 0.0f, ArcSize::Small, ArcSweep::Clockwise, { -2.0f, -12.0f });
         shape.close();
-        fillShape(head, shape, SolidColor{ colors.body });
+        head.fillPath(shape, SolidColor{ colors.body });
         head.fillEllipse({ 29.0f, 5.0f + pose.chew * 0.5f }, 8.0f, 7.5f,
             SolidColor{ colors.snout });
         head.fillCircle({ 32.0f, 3.0f }, 1.3f, SolidColor{ colors.detail });
@@ -122,7 +122,7 @@ namespace ClaFi::PathArt
         horn.quadTo({ 9.0f, -20.0f }, { 8.5f, -18.9f });
         horn.quadTo({ 6.8f, -15.9f }, { 7.5f, -12.0f });
         horn.close();
-        fillShape(head, horn, tipInk);
+        head.fillPath(horn, tipInk);
     }
 
     namespace
@@ -140,12 +140,12 @@ namespace ClaFi::PathArt
             PixelPath shape;
             shape.drawRoundedRect({ -k_halfWidth, k_top, k_halfWidth, k_sole }, k_endRound,
                 k_endRound);
-            fillShape(hanging, shape, SolidColor{ leg });
+            hanging.fillPath(shape, SolidColor{ leg });
             PixelPath foot;
             foot.addRect({ -k_halfWidth, k_hoofTop, k_halfWidth, k_sole });
             const Matrix3x2 legToCanvas = hanging.toCanvas;
             const ScopedCanvasClip clipScope{ hanging.canvas, foot, &legToCanvas };
-            fillShape(hanging, shape, hoofInk);
+            hanging.fillPath(shape, hoofInk);
         }
     }
 }

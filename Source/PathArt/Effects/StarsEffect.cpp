@@ -47,7 +47,7 @@ namespace ClaFi::PathArt
             PixelPath path;
             addSparkle(path, center, radius);
             // Fill each star on its own so overlapping stars blend together.
-            fillShape(frame, path, color);
+            frame.fillPath(path, color);
         }
     }
 }

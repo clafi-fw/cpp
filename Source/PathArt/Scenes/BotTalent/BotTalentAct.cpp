@@ -123,7 +123,7 @@ namespace ClaFi::PathArt
             pole.moveTo(stand.foot);
             pole.lineTo(waist);
             pole.quadTo(waist - FloatPoint{ 0.0f, radius * std::tan(bend * 0.5f) }, top);
-            strokeShape(frame, pole, SolidColor{ StandColors::Pole }, 6.0f * unit,
+            frame.drawPath(pole, SolidColor{ StandColors::Pole }, 6.0f * unit,
                 StrokeCap::Butt);
         }
         const FloatPoint armDirection = pointOnCircle({}, 1.0f, bend);

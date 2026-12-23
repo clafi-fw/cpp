@@ -76,7 +76,7 @@ namespace ClaFi::PathArt
                 sliceBottom
             });
         }
-        fillShape(frame, sparkle, SolidColor{ color });
+        frame.fillPath(sparkle, SolidColor{ color });
     }
 
     void paintWaterFleck(const SceneFrame& frame, const FloatPoint center, const float halfWidth,
@@ -98,16 +98,18 @@ namespace ClaFi::PathArt
         fleck.quadTo(control(lower), { halfWidth, 0 });
         fleck.quadTo(control(upper), { -halfWidth, 0 });
         fleck.close();
-        const Matrix3x2 place = frame.toCanvas * Matrix3x2::Translation(center.x + shift, center.y);
+        const Matrix3x2 place = Matrix3x2::Translation(center.x + shift, center.y);
         if (glowing)
         {
             const float reach = (thickness / 0.875f) * 3.4f;
             const PathDrawLayer halo = PathDrawLayer::OuterGlow(ink.faded(0.40f), reach,
                 StrokeCap::Round, GlowFalloff::Smooth);
-            frame.canvas.drawPath(fleck, { halo, PathDrawLayer::Fill(ink) }, &place);
+            frame.drawPath(fleck, { halo, PathDrawLayer::Fill(ink) }, place);
         }
         else
-            frame.canvas.fillPath(fleck, ink, &place);
+        {
+            frame.fillPath(fleck, SolidColor{ ink }, place);
+        }
     }
 
     void drawGlitterPathGlow(const SceneFrame& frame, const FloatPoint far, const FloatPoint near,
@@ -119,7 +121,7 @@ namespace ClaFi::PathArt
         for (int i = 0; i != k_glowCount; ++i)
         {
             const float along = (static_cast<float>(i) + 0.5f) / k_glowCount;
-            drawGlow(frame, FloatPoint::between(far, near, along), (6.0f + 40.0f * along)
+            frame.drawGlow(FloatPoint::between(far, near, along), (6.0f + 40.0f * along)
                 * frame.unit, glow.faded(0.3f), 0.45f);
         }
     }
@@ -177,7 +179,7 @@ namespace ClaFi::PathArt
     {
         drawGlitterTrail(frame, cycleTime, far, near, glow, sparkle,
             [&](FloatPoint center, float halfWidth, float thickness, int index, Color color, float) {
-                fillShape(frame, shape(halfWidth, thickness, index), SolidColor{ color },
+                frame.fillPath(shape(halfWidth, thickness, index), SolidColor{ color },
                     Matrix3x2::Translation(center));
             });
     }
@@ -377,7 +379,7 @@ namespace ClaFi::PathArt
         Bitmap* drawn = nullptr;
         m_mirrorCanvas->beginPaint(nullptr, whole);
         const SceneFrame band = bandFrame(*m_mirrorCanvas, frame, top);
-        fillShape(band, water, SolidColor{ Color{ 0xFFFFFFFF } });
+        band.fillPath(water, SolidColor{ Color{ 0xFFFFFFFF } });
         m_mirrorCanvas->endPaint(nullptr, whole, drawn);
         const std::size_t pixelCount = static_cast<std::size_t>(size.x)
             * static_cast<std::size_t>(size.y);

@@ -82,12 +82,12 @@ namespace ClaFi::PathArt
                 grid.lineTo(left + 148.0f, 0.0f);
                 const float gridOpacity = 0.5f * (0.3f + 0.7f * sunlit);
                 const SolidColor gridLine{ SatelliteColors::PanelGrid.withOpacity(gridOpacity) };
-                strokeShape(craft, grid, gridLine, 0.8f, StrokeCap::Butt);
+                craft.drawPath(grid, gridLine, 0.8f, StrokeCap::Butt);
                 if (sunlit > 0.05f)
                 {
                     const float sweeps = blinkTime * 2.0f + (side > 0.0f ? 0.5f : 0.0f);
                     const float glintX = left + 148.0f * fractionalPart(sweeps);
-                    drawGlow(craft, { glintX, 0.0f }, 22.0f,
+                    craft.drawGlow({ glintX, 0.0f }, 22.0f,
                         SatelliteColors::PanelGlint.withOpacity(0.45f * sunlit * panelTurn), 0.6f);
                 }
             }
@@ -103,26 +103,26 @@ namespace ClaFi::PathArt
                     ribs.moveTo(x, -panelHalfHeight);
                     ribs.lineTo(x, panelHalfHeight);
                 }
-                strokeShape(craft, ribs, SolidColor{ lit(SatelliteColors::PanelRib) }, 1.6f,
+                craft.drawPath(ribs, SolidColor{ lit(SatelliteColors::PanelRib) }, 1.6f,
                     StrokeCap::Butt);
                 craft.drawLine({ left, 0.0f }, { left + 148.0f, 0.0f },
                     SolidColor{ lit(SatelliteColors::PanelSpar) }, 3.0f, StrokeCap::Butt);
             }
             PixelPath frameLine;
             frameLine.addRect(panel);
-            strokeShape(craft, frameLine, frameMetal, 1.2f);
+            craft.drawPath(frameLine, frameMetal, 1.2f);
         }
 
         // the instrument module, its whips, the gold-foiled body and the dish under it
         PixelPath module;
         module.drawRoundedRect(FloatRect{ -22.0f, -62.0f, 22.0f, -38.0f }, 5.0f, 5.0f);
-        fillShape(craft, module, LinearGradient::Simple({ -22.0f, 0.0f }, { 22.0f, 0.0f },
+        craft.fillPath(module, LinearGradient::Simple({ -22.0f, 0.0f }, { 22.0f, 0.0f },
             lit(SatelliteColors::ModuleLight), lit(SatelliteColors::ModuleShade)));
         craft.drawLine({ 10.0f, -62.0f }, { 22.0f, -92.0f }, frameMetal, 1.4f);
         craft.drawLine({ -8.0f, -62.0f }, { -14.0f, -84.0f }, frameMetal, 1.4f);
         PixelPath body;
         body.drawRoundedRect(FloatRect{ -36.0f, -40.0f, 36.0f, 40.0f }, 4.0f, 4.0f);
-        fillShape(craft, body, LinearGradient{
+        craft.fillPath(body, LinearGradient{
             .startPoint = { -36.0f, -40.0f },
             .endPoint = { 36.0f, 40.0f },
             .stops = {
@@ -144,14 +144,14 @@ namespace ClaFi::PathArt
         const float creaseOpacity = 0.35f * (0.3f + 0.7f * sunlit);
         const SolidColor lightCrease{ SatelliteColors::CreaseLight.withOpacity(creaseOpacity) };
         const SolidColor darkCrease{ SatelliteColors::CreaseDark.withOpacity(creaseOpacity) };
-        strokeShape(craft, lightCreases, lightCrease, 1.0f, StrokeCap::Butt);
-        strokeShape(craft, darkCreases, darkCrease, 1.0f, StrokeCap::Butt);
+        craft.drawPath(lightCreases, lightCrease, 1.0f, StrokeCap::Butt);
+        craft.drawPath(darkCreases, darkCrease, 1.0f, StrokeCap::Butt);
         craft.drawLine({ 0.0f, 40.0f }, { 0.0f, 56.0f }, frameMetal, 3.0f);
         PixelPath dish;
         dish.moveTo(-30.0f, 58.0f);
         dish.quadTo({ 0.0f, 86.0f }, { 30.0f, 58.0f });
         dish.close();
-        fillShape(craft, dish, LinearGradient::Simple({ -30.0f, 58.0f }, { 30.0f, 72.0f },
+        craft.fillPath(dish, LinearGradient::Simple({ -30.0f, 58.0f }, { 30.0f, 72.0f },
             lit(SatelliteColors::DishLight), lit(SatelliteColors::DishShade)));
         const SolidColor feed{ lit(SatelliteColors::Feed) };
         craft.drawLine({ 0.0f, 66.0f }, { 0.0f, 78.0f }, feed, 2.0f);
@@ -163,21 +163,21 @@ namespace ClaFi::PathArt
         };
         if (fractionalPart(blinkTime * 16.0f) < 0.3f)
         {
-            drawGlow(frame, lampAt({ -224.0f, 0.0f }), 12.0f * unit,
+            frame.drawGlow(lampAt({ -224.0f, 0.0f }), 12.0f * unit,
                 SatelliteColors::RedLight.withOpacity(0.8f));
             frame.fillCircle(lampAt({ -224.0f, 0.0f }), 2.4f * unit,
                 SolidColor{ SatelliteColors::RedLamp });
         }
         if (fractionalPart(blinkTime * 16.0f + 0.5f) < 0.3f)
         {
-            drawGlow(frame, lampAt({ 224.0f, 0.0f }), 12.0f * unit,
+            frame.drawGlow(lampAt({ 224.0f, 0.0f }), 12.0f * unit,
                 SatelliteColors::GreenLight.withOpacity(0.8f));
             frame.fillCircle(lampAt({ 224.0f, 0.0f }), 2.4f * unit,
                 SolidColor{ SatelliteColors::GreenLamp });
         }
         if (fractionalPart(blinkTime * 20.0f) < 0.05f)
         {
-            drawGlow(frame, lampAt({ 0.0f, -64.0f }), 16.0f * unit,
+            frame.drawGlow(lampAt({ 0.0f, -64.0f }), 16.0f * unit,
                 SatelliteColors::Strobe.withOpacity(0.9f));
             frame.fillCircle(lampAt({ 0.0f, -64.0f }), 2.6f * unit,
                 SolidColor{ SatelliteColors::Strobe });

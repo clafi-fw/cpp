@@ -25,7 +25,7 @@ namespace ClaFi::PathArt
         trunk.lineTo(11.0f, -6.0f);
         trunk.quadTo({ 11.0f, -1.0f }, { 16.0f, 0.5f });
         trunk.close();
-        fillShape(onFoot, trunk, LinearGradient::Simple({ -11.0f, 0.0f }, { 11.0f, 0.0f },
+        onFoot.fillPath(trunk, LinearGradient::Simple({ -11.0f, 0.0f }, { 11.0f, 0.0f },
             trunkColor, trunkShade));
         // Seeded by lane and segment, never by place, so a trunk's grooves hold as it scrolls.
         const SolidColor groove{ trunkShade.faded(0.3f) };
@@ -51,7 +51,7 @@ namespace ClaFi::PathArt
                 segment.cubicTo({ segmentX + sway, segmentBottom - segmentHeight * 0.33f },
                     { segmentX - sway, segmentBottom - segmentHeight * 0.66f },
                     { segmentX + 0.3f * sway, segmentTop });
-                strokeShape(onFoot, segment, groove, 1.0f);
+                onFoot.drawPath(segment, groove, 1.0f);
                 segmentBottom = segmentTop - (2.5f + 3.5f * pseudoRandom(seed, 326.0f));
                 ++segmentIndex;
             }

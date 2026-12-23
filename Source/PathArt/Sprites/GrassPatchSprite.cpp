@@ -50,7 +50,7 @@ namespace ClaFi::PathArt
             shape.quadTo(root + halfway * (0.55f * blade.height) + FloatPoint{ 1.2f, 0.0f },
                 root + FloatPoint{ 2.2f, 0.0f });
             shape.close();
-            fillShape(frame, shape, SolidColor{ blade.color });
+            frame.fillPath(shape, SolidColor{ blade.color });
         }
     }
 }

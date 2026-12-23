@@ -29,7 +29,7 @@ namespace ClaFi::PathArt
         const float y = pose.at.y;
         const float s = pose.size;
         const float t = pose.cycleTime;
-        drawGlow(frame, { x, y + 50.0f * s }, 40.0f * s, colors.shadow.faded(0.3f), 0.5f);
+        frame.drawGlow({ x, y + 50.0f * s }, 40.0f * s, colors.shadow.faded(0.3f), 0.5f);
 
         const SolidColor detail{ colors.detail };
         const SolidColor skyLimb{ limbColorOn(colors, colors.skyBehind) };
@@ -40,7 +40,7 @@ namespace ClaFi::PathArt
             * Matrix3x2::Scale(s);
         path.moveTo(0.0f, 0.0f);
         path.lineTo(0.0f, 25.0f);
-        strokeShape(frame, path, skyLimb, 3.0f, StrokeCap::Round, tailTx);
+        frame.drawPath(path, skyLimb, 3.0f, StrokeCap::Round, tailTx);
 
         const Matrix3x2 bodyTx = Matrix3x2::Translation(x, y) * Matrix3x2::Scale(s);
         path.clear();
@@ -50,7 +50,7 @@ namespace ClaFi::PathArt
         path.lineTo(45.0f, 20.0f);
         path.lineTo(-45.0f, 20.0f);
         path.close();
-        fillShape(frame, path, SolidColor{ colors.body }, bodyTx);
+        frame.fillPath(path, SolidColor{ colors.body }, bodyTx);
 
         path.clear();
         path.moveTo(-20.0f, -35.0f);
@@ -59,7 +59,7 @@ namespace ClaFi::PathArt
         path.close();
         path.moveTo(20.0f, -10.0f);
         path.drawCircle({}, 12.0f);
-        fillShape(frame, path, SolidColor{ colors.spots }, bodyTx);
+        frame.fillPath(path, SolidColor{ colors.spots }, bodyTx);
 
         path.clear();
         path.moveTo(-35.0f, 20.0f);
@@ -70,7 +70,7 @@ namespace ClaFi::PathArt
         path.lineTo(20.0f, 40.0f);
         path.moveTo(35.0f, 20.0f);
         path.lineTo(35.0f, 40.0f);
-        strokeShape(frame, path, groundLimb, 6.0f, StrokeCap::Round, bodyTx);
+        frame.drawPath(path, groundLimb, 6.0f, StrokeCap::Round, bodyTx);
 
         // The head dips as the cow chews, twice a turn of the chewing.
         const float m = std::abs(std::sin(t * 15.0f)) * 8.0f;
@@ -83,13 +83,13 @@ namespace ClaFi::PathArt
         path.lineTo(20.0f, 15.0f);
         path.lineTo(-20.0f, 15.0f);
         path.close();
-        fillShape(frame, path, SolidColor{ colors.body }, headTx);
-        strokeShape(frame, path, detail, 1.0f, StrokeCap::Round, headTx);
+        frame.fillPath(path, SolidColor{ colors.body }, headTx);
+        frame.drawPath(path, detail, 1.0f, StrokeCap::Round, headTx);
 
         path.clear();
         path.addRect({ -18.0f, 5.0f, 18.0f, 18.0f });
-        fillShape(frame, path, SolidColor{ colors.snout }, headTx);
-        strokeShape(frame, path, detail, 1.0f, StrokeCap::Round, headTx);
+        frame.fillPath(path, SolidColor{ colors.snout }, headTx);
+        frame.drawPath(path, detail, 1.0f, StrokeCap::Round, headTx);
 
         path.clear();
         path.moveTo(-15.0f, -15.0f);
@@ -100,6 +100,6 @@ namespace ClaFi::PathArt
         path.lineTo(25.0f, -25.0f);
         path.lineTo(15.0f, -5.0f);
         path.close();
-        fillShape(frame, path, skyLimb, headTx);
+        frame.fillPath(path, skyLimb, headTx);
     }
 }

@@ -59,8 +59,8 @@ namespace ClaFi::PathArt
                 path.arcTo(radii, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
                     pointOnEllipse(middle, radii, to));
             }
-            strokeShape(frame, red, SolidColor{ HoopColors::Red }, 6.0f * unit, StrokeCap::Butt);
-            strokeShape(frame, cream, SolidColor{ HoopColors::Cream }, 6.0f * unit,
+            frame.drawPath(red, SolidColor{ HoopColors::Red }, 6.0f * unit, StrokeCap::Butt);
+            frame.drawPath(cream, SolidColor{ HoopColors::Cream }, 6.0f * unit,
                 StrokeCap::Butt);
         }
     }

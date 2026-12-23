@@ -58,24 +58,24 @@ namespace ClaFi::PathArt
                 wedge.arcTo({ radius, radius }, 0.0f, ArcSize::Small, ArcSweep::Clockwise,
                     pointOnCircle(middle, radius, to));
                 wedge.close();
-                fillShape(frame, wedge,
+                frame.fillPath(wedge,
                     SolidColor{ BallColors::Wedges[static_cast<std::size_t>(i % 4)] });
             }
             PixelPath outline;
             outline.addCubicEllipse(middle, radius, radius);
             {
                 const ScopedCanvasClip clipScope{ frame.canvas, outline, &frame.toCanvas };
-                drawGlow(frame, middle + FloatPoint{ 0.5f, 0.55f } * radius, 1.35f * radius,
+                frame.drawGlow(middle + FloatPoint{ 0.5f, 0.55f } * radius, 1.35f * radius,
                     BallColors::Shade);
-                drawGlow(frame, middle - FloatPoint{ 0.38f, 0.42f } * radius, 0.62f * radius,
+                frame.drawGlow(middle - FloatPoint{ 0.38f, 0.42f } * radius, 0.62f * radius,
                     BallColors::Shine);
             }
             const float unit = frame.unit;
             frame.fillCircle(middle, radius * 0.15f, SolidColor{ BallColors::Hub });
             PixelPath hub;
             hub.addCubicEllipse(middle, radius * 0.15f, radius * 0.15f);
-            strokeShape(frame, hub, SolidColor{ BallColors::Line }, 1.2f * unit);
-            strokeShape(frame, outline, SolidColor{ BallColors::Line }, 1.5f * unit);
+            frame.drawPath(hub, SolidColor{ BallColors::Line }, 1.2f * unit);
+            frame.drawPath(outline, SolidColor{ BallColors::Line }, 1.5f * unit);
         }
     }
 

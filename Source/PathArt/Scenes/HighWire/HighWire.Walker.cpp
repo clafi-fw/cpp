@@ -298,7 +298,7 @@ namespace ClaFi::PathArt::HighWire
             0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70, 0xC8F6E9FF
         };
         const Fabric& fabric = theme == HighWireTheme::Night ? k_nightFabric : k_sunsetFabric;
-        fillShape(torso, dress,
+        torso.fillPath(dress,
                   LinearGradient {
                       { -10 * heading, -112 },
                       { 2 * heading, -20 },
@@ -349,8 +349,7 @@ namespace ClaFi::PathArt::HighWire
                             fold.lineTo(foldAt(depth(j), .75f));
                         }
                         fold.close();
-                        fillShape(
-                            torso, fold,
+                        torso.fillPath(fold,
                             LinearGradient{ { 0, -86 },
                                              { 0, -20 },
                                              { { 0, fabric.upperPleat }, { .48f, fabric.middlePleat }, { 1, fabric.lowerPleat } } });
@@ -378,7 +377,7 @@ namespace ClaFi::PathArt::HighWire
                 underside.lineTo(surface(u, 1 - width));
             }
             underside.close();
-            fillShape(torso, underside, SolidColor{ liningColor });
+            torso.fillPath(underside, SolidColor{ liningColor });
         }
 
         // The front stitching slips out of sight just past either profile.
@@ -389,7 +388,7 @@ namespace ClaFi::PathArt::HighWire
             PixelPath stripe;
             stripe.moveTo(bodiceAt(5 * heading, -112));
             stripe.quadTo(bodiceAt(13 * heading, -105), bodiceAt(9.8f * heading, -99));
-            strokeShape(torso, stripe, SolidColor{ stitching }, .75f);
+            torso.drawPath(stripe, SolidColor{ stitching }, .75f);
         }
     }
 
@@ -424,7 +423,7 @@ namespace ClaFi::PathArt::HighWire
             eye.cubicTo(upperInner, upperOuter, outer);
             eye.cubicTo(lowerOuter, lowerInner, inner);
             eye.close();
-            fillShape(frame, eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
+            frame.fillPath(eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
                 Color(0xFFBD9E98).withOpacity(visibility), Color(0xFFFFEFDA).withOpacity(visibility)));
 
             // The lids slide over the iris as she blinks.
@@ -452,12 +451,12 @@ namespace ClaFi::PathArt::HighWire
         lashes.quadTo(lid(.95f, -.03f, -.89f), lid(.80f, .12f, -1.46f));
         lashes.cubicTo(lid(.52f, .40f, -2.56f), lid(.16f, .38f, -2.40f), inner);
         lashes.close();
-        fillShape(frame, lashes, ink(0xFF30202B));
+        frame.fillPath(lashes, ink(0xFF30202B));
 
         PixelPath lowerLid;
         lowerLid.moveTo(inner);
         lowerLid.cubicTo(lowerInner, lowerOuter, outer);
-        strokeShape(frame, lowerLid, SolidColor{ Color(0xFF492934).withOpacity(.56f * visibility) }, .13f);
+        frame.drawPath(lowerLid, SolidColor{ Color(0xFF492934).withOpacity(.56f * visibility) }, .13f);
 
         PixelPath brow;
         brow.moveTo(point(.06f, -2.78f));
@@ -465,7 +464,7 @@ namespace ClaFi::PathArt::HighWire
         brow.quadTo(point(.62f, -2.85f), point(.12f, -2.30f));
         brow.quadTo(point(.01f, -2.20f), point(.06f, -2.78f));
         brow.close();
-        fillShape(frame, brow, SolidColor{ Color(0xFF412A32).withOpacity(.87f * visibility) });
+        frame.fillPath(brow, SolidColor{ Color(0xFF412A32).withOpacity(.87f * visibility) });
     }
 
     void drawFace(const SceneFrame& frame, const float heading, const float facingViewer,
@@ -503,7 +502,7 @@ namespace ClaFi::PathArt::HighWire
         face.close();
         const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
             skin, Color::between(skin, 0xFF412731, .13f * front));
-        fillShape(frame, face, complexion);
+        frame.fillPath(face, complexion);
 
         const auto mouth = [&](float depth, float y) {
             return project(0, depth - 1.3f * oblique, y);
@@ -526,7 +525,7 @@ namespace ClaFi::PathArt::HighWire
         ridge.lineTo(project(0, 7, -119.9f));
         ridge.lineTo(project(0, 7, -131.5f));
         ridge.close();
-        fillShape(frame, ridge, complexion);
+        frame.fillPath(ridge, complexion);
 
         const float noseVisibility = smoothStep(.2f, .74f, facingViewer);
         if (noseVisibility > 0)
@@ -551,7 +550,7 @@ namespace ClaFi::PathArt::HighWire
             nose.quadTo(FloatPoint::between(tip + radius, right, .16f) + FloatPoint{ 0, .38f }, tip + radius);
             nose.cubicTo(tip + radius + FloatPoint{ 0, -.68f }, project(.14f, 11.14f, -127.18f), bridge);
             nose.close();
-            fillShape(frame, nose, LinearGradient::Simple(bridge, noseBase,
+            frame.fillPath(nose, LinearGradient::Simple(bridge, noseBase,
                 shadow.withOpacity(.18f * noseVisibility), shadow.withOpacity(.7f * noseVisibility)));
         }
 
@@ -577,7 +576,7 @@ namespace ClaFi::PathArt::HighWire
             lips.close();
             // Match the profile color even as the shading beneath the lips changes.
             const Color lipstick = Color::between(skin, 0xFF382632, .34f);
-            fillShape(frame, lips, SolidColor{ lipstick.withOpacity(lipVisibility) });
+            frame.fillPath(lips, SolidColor{ lipstick.withOpacity(lipVisibility) });
         }
 
         constexpr float k_eyeY = -128.77f;
@@ -648,13 +647,13 @@ namespace ClaFi::PathArt::HighWire
                 strand.cubicTo({ bunX - 4.6f * c, bunY - lift + 1.4f * i },
                                { bunX - 9.6f * c, bunY + drop + 1.4f * i },
                                { bunX - length * c, bunY - .4f + 1.7f * i + breeze * .25f });
-                strokeShape(f, strand, SolidColor{ 0xFF5A3E41 }, .72f - .08f * i);
+                f.drawPath(strand, SolidColor{ 0xFF5A3E41 }, .72f - .08f * i);
             }
             PixelPath napeWisp;
             napeWisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
             napeWisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
                             { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
-            strokeShape(f, napeWisp, SolidColor{ 0xFF4A343C }, .5f);
+            f.drawPath(napeWisp, SolidColor{ 0xFF4A343C }, .5f);
         }
         f.fillEllipse({ bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
         PixelPath neck;
@@ -665,7 +664,7 @@ namespace ClaFi::PathArt::HighWire
         neck.lineTo(throat + FloatPoint{ 0, 5 });
         neck.lineTo(nape + FloatPoint{ 0, 5 });
         neck.close();
-        fillShape(f, neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
+        f.fillPath(neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
             Color::between(skin, 0xFF49343D, .40f * (1 - smoothStep(0, .65f, back))), skin));
 
         drawFace(f, c, facingViewer, blink, skin);
@@ -714,7 +713,7 @@ namespace ClaFi::PathArt::HighWire
             hair.quadTo(farFringe(11.5f, -127.5f), farEdge);
         }
         hair.close();
-        fillShape(f, hair, SolidColor{ 0xFF382C35 });
+        f.fillPath(hair, SolidColor{ 0xFF382C35 });
 
         if (back > 0)
         {
@@ -756,7 +755,7 @@ namespace ClaFi::PathArt::HighWire
         arm.cubicTo(atWrist(-4, .8f), atSide(elbowX + 6, elbowY + 4.1f), atSide(elbowX - .8f, elbowY + 2.8f));
         arm.quadTo(atSide(shoulderX + .5f, -99.5f), atSide(shoulderX - 5.2f, -104.8f));
         arm.close();
-        fillShape(frame, arm, SolidColor{ skin });
+        frame.fillPath(arm, SolidColor{ skin });
     }
 
     void drawLeg(const SceneFrame& world, const WalkerFoot& foot, const FloatPoint worldHip,
@@ -791,7 +790,7 @@ namespace ClaFi::PathArt::HighWire
         leg.quadTo({ knee.x + 2.1f + 5 * slope, knee.y + 5 }, { knee.x + 3.8f, knee.y });
         leg.quadTo({ hip.x + 7 + 14 * slope, hip.y + 14 }, { hip.x + 5.8f, hip.y });
         leg.close();
-        fillShape(frame, leg, skin);
+        frame.fillPath(leg, skin);
         const float heelY = ground - foot.lift - foot.rock - heelOff;
         const float toeY = floorAtBall - 0.55f * foot.lift;
         const float left = std::min(heelX - 1.7f, -1.3f - .95f * front);
@@ -813,7 +812,7 @@ namespace ClaFi::PathArt::HighWire
         sole.quadTo({ toeX - .1f, soleAt(right) - .7f }, { right - .2f, soleAt(right) - .9f });
         sole.quadTo({ std::lerp(heelX, right, .6f), soleAt(right) - 2.2f }, { heelX + 1.45f, ankle.y - 1.85f });
         sole.close();
-        fillShape(frame, sole, skin);
+        frame.fillPath(sole, skin);
     }
 
     template<typename GroundHeight>
@@ -904,7 +903,7 @@ namespace ClaFi::PathArt::HighWire
         addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
         addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
         addSpan(wire.rightAnchor.x, wire.rightDeflection);
-        strokeShape(world, cable, SolidColor{ theme == HighWireTheme::Night ? 0xFF11162D : 0xFF544044 }, wire.thickness);
+        world.drawPath(cable, SolidColor{ theme == HighWireTheme::Night ? 0xFF11162D : 0xFF544044 }, wire.thickness);
 
         const auto topOfWire = [&](const float x) {
             return worldHeight(direction * x) - .5f * wire.thickness;

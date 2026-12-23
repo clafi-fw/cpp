@@ -34,6 +34,16 @@ namespace ClaFi::PathArt
             float angle = 0.0f) const;
         void fillRectangle(const FloatRect&, const Brush&) const;
         void fillRoundedRectangle(const FloatRect&, float radius, const Brush&) const;
+        void fillPath(const PixelPath&, const Brush&,
+            const Matrix3x2& local = Matrix3x2::Identity()) const;
+        void drawPath(const PixelPath&, const Brush&, float strokeWidth,
+            StrokeCap = StrokeCap::Round, const Matrix3x2& local = Matrix3x2::Identity()) const;
+        void drawPath(const PixelPath&, std::initializer_list<PathDrawLayer> layers,
+            const Matrix3x2& local = Matrix3x2::Identity()) const;
+        // An xRatio below 1 widens the glow.
+        void drawGlow(FloatPoint center, float spread, Color, float xRatio = 1.0f) const;
+        // MillScene's four-point star.
+        void drawSparkle(FloatPoint center, float radius, Color) const;
     };
 
     // Where points lie on a sphere's map, and the ground each stands for. See PathArt#mapquery
@@ -109,14 +119,4 @@ namespace ClaFi::PathArt
 
     // MillScene's four-point star appended to the path, its points `radius` from the center.
     export void addSparkle(PixelPath&, FloatPoint center, float radius);
-
-    export void fillShape(const SceneFrame&, const PixelPath&, const Brush&,
-        const Matrix3x2& local = Matrix3x2::Identity());
-    export void strokeShape(const SceneFrame&, const PixelPath&, const Brush&, float width,
-        StrokeCap = StrokeCap::Round, const Matrix3x2& local = Matrix3x2::Identity());
-    // A PointGlow around `center`; an xRatio below 1 widens it.
-    export void drawGlow(const SceneFrame&, FloatPoint center, float spread, Color,
-        float xRatio = 1.0f);
-    // MillScene's four-point star.
-    export void drawSparkle(const SceneFrame&, FloatPoint center, float radius, Color);
 }

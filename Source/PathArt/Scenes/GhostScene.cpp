@@ -109,7 +109,7 @@ namespace ClaFi::PathArt
         const float groundUnder = groundY(frame, ghost.x);
         const float closeness = 1.0f - (groundUnder - ghost.y) / (height * 0.6f);
         const float glowOpacity = std::clamp(0.22f * closeness, 0.0f, 1.0f);
-        drawGlow(frame, { ghost.x, groundUnder + 10.0f * unit }, 60.0f * unit,
+        frame.drawGlow({ ghost.x, groundUnder + 10.0f * unit }, 60.0f * unit,
             GhostSceneColors::GroundGlow.withOpacity(glowOpacity), 0.35f);
 
         m_tombstones.draw(frame);
@@ -186,8 +186,8 @@ namespace ClaFi::PathArt
         const float unit = frame.unit;
         const FloatPoint moon = { frame.width * 0.74f, frame.height * 0.22f };
         const float moonRadius = 46.0f * unit;
-        drawGlow(frame, moon, 190.0f * unit, GhostSceneColors::MoonHalo.withOpacity(0.28f));
-        drawGlow(frame, moon, 80.0f * unit, GhostSceneColors::MoonGlow.withOpacity(0.35f));
+        frame.drawGlow(moon, 190.0f * unit, GhostSceneColors::MoonHalo.withOpacity(0.28f));
+        frame.drawGlow(moon, 80.0f * unit, GhostSceneColors::MoonGlow.withOpacity(0.35f));
         const FloatPoint moonCorner = { moonRadius, moonRadius };
         frame.fillCircle(moon, moonRadius,
             LinearGradient::Simple(moon - moonCorner, moon + moonCorner,
@@ -225,7 +225,7 @@ namespace ClaFi::PathArt
             cloud.quadTo({ x + halfWidth * 0.75f, y - 36.0f * unit }, { x + halfWidth, y });
             cloud.quadTo({ x, y + 12.0f * unit }, { x - halfWidth, y });
             cloud.close();
-            fillShape(frame, cloud, LinearGradient::Simple({ 0.0f, y - 50.0f * unit },
+            frame.fillPath(cloud, LinearGradient::Simple({ 0.0f, y - 50.0f * unit },
                 { 0.0f, y + 8.0f * unit }, GhostSceneColors::CloudTop,
                 GhostSceneColors::CloudBottom));
         }
@@ -269,7 +269,7 @@ namespace ClaFi::PathArt
         farHill.lineTo(width, height);
         farHill.lineTo(0.0f, height);
         farHill.close();
-        fillShape(frame, farHill, SolidColor{ GhostSceneColors::FarHill });
+        frame.fillPath(farHill, SolidColor{ GhostSceneColors::FarHill });
         drawBareTree(frame, { width * 0.13f, height * 0.74f });
         drawFence(frame);
 
@@ -279,7 +279,7 @@ namespace ClaFi::PathArt
         ground.lineTo(width, height);
         ground.lineTo(0.0f, height);
         ground.close();
-        fillShape(frame, ground, LinearGradient::Simple({ 0.0f, height * 0.7f }, { 0.0f, height },
+        frame.fillPath(ground, LinearGradient::Simple({ 0.0f, height * 0.7f }, { 0.0f, height },
             GhostSceneColors::GroundTop, GhostSceneColors::GroundBottom));
     }
 
@@ -307,7 +307,7 @@ namespace ClaFi::PathArt
         float width = 13.0f * frame.unit;
         for (const PixelPath& path : depths)
         {
-            strokeShape(frame, path, SolidColor{ GhostSceneColors::Tree }, width);
+            frame.drawPath(path, SolidColor{ GhostSceneColors::Tree }, width);
             width *= 0.62f;
         }
     }
@@ -392,7 +392,7 @@ namespace ClaFi::PathArt
                         4.0f * unit, 4.0f * unit);
                     break;
             }
-            fillShape(placed, shape,
+            placed.fillPath(shape,
                 LinearGradient::Simple({ -halfWidth, 0.0f }, { halfWidth, 0.0f },
                 GhostSceneColors::StoneShade, GhostSceneColors::StoneLight));
             if (stone.shape != StoneShape::Cross)
@@ -402,7 +402,7 @@ namespace ClaFi::PathArt
                 engraving.lineTo(halfWidth * 0.5f, -height * 0.55f);
                 engraving.moveTo(-halfWidth * 0.4f, -height * 0.42f);
                 engraving.lineTo(halfWidth * 0.4f, -height * 0.42f);
-                strokeShape(placed, engraving, SolidColor{ GhostSceneColors::Engraving },
+                placed.drawPath(engraving, SolidColor{ GhostSceneColors::Engraving },
                     2.0f * unit);
             }
         }

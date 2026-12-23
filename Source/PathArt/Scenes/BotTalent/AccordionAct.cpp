@@ -54,7 +54,7 @@ namespace ClaFi::PathArt
                 fold.lineTo(middle, k_bottom + 2.0f);
                 fold.lineTo(left, k_bottom - 3.0f);
                 fold.close();
-                fillShape(accordion, fold, LinearGradient{
+                accordion.fillPath(fold, LinearGradient{
                     .startPoint = { left, 0.0f },
                     .endPoint = { right, 0.0f },
                     .stops = {
@@ -92,7 +92,7 @@ namespace ClaFi::PathArt
                         -halfWidth - 12.0f + static_cast<float>(column) * 6.0f,
                         k_top + 6.0f + static_cast<float>(row) * 11.0f }, 1.9f, 1.9f);
             }
-            fillShape(accordion, buttons, SolidColor{ AccordionColors::Button });
+            accordion.fillPath(buttons, SolidColor{ AccordionColors::Button });
             accordion.fillRoundedRectangle(keyEnd, 4.0f, end);
             accordion.fillRectangle({ halfWidth + 4.0f, k_top, halfWidth + 18.0f, k_bottom },
                 SolidColor{ AccordionColors::Keys });
@@ -108,15 +108,15 @@ namespace ClaFi::PathArt
                     blackKeys.drawRoundedRect(FloatRect{ halfWidth + 4.0f, y + 2.0f,
                         halfWidth + 12.0f, y + 6.0f }, 0.0f, 0.0f);
             }
-            strokeShape(accordion, keyLines, SolidColor{ AccordionColors::KeyLine }, 0.6f,
+            accordion.drawPath(keyLines, SolidColor{ AccordionColors::KeyLine }, 0.6f,
                 StrokeCap::Butt);
-            fillShape(accordion, blackKeys, SolidColor{ AccordionColors::BlackKey });
+            accordion.fillPath(blackKeys, SolidColor{ AccordionColors::BlackKey });
             PixelPath ends;
             ends.drawRoundedRect(buttonEnd, 4.0f, 4.0f);
-            strokeShape(accordion, ends, SolidColor{ AccordionColors::Trim }, 1.2f);
+            accordion.drawPath(ends, SolidColor{ AccordionColors::Trim }, 1.2f);
             ends.clear();
             ends.drawRoundedRect(keyEnd, 4.0f, 4.0f);
-            strokeShape(accordion, ends, SolidColor{ AccordionColors::Trim }, 1.2f);
+            accordion.drawPath(ends, SolidColor{ AccordionColors::Trim }, 1.2f);
         }
     }
 
