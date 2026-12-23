@@ -131,7 +131,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
         forEachBuilding(avenue, k_crosswalkMiddle, std::numeric_limits<float>::infinity(), [&](const Building& building) {
-            if (building.side < 0)
+            if (building.side < 0 && !building.facesSideStreet())
             {
                 return;
             }
