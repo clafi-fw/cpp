@@ -230,7 +230,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_top{ -46 };
         constexpr float k_bottom{ -40.5f };
         constexpr int k_braceCount{ 24 };
-        const AvenueHaze haze = streetHaze(avenue.theme, k_signalDepth);
+        const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
         const float depth = avenue.camera.projectDepth(k_signalDepth);
         const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;

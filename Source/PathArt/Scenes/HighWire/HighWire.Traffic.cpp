@@ -515,7 +515,7 @@ namespace ClaFi::PathArt::HighWire
                 const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit };
                 const std::span<CarLamps> lampsBehind = deferredLamps
                     ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
-                const AvenueHaze haze = streetHaze(avenue.theme, depth);
+                const AvenueHaze haze = avenue.streetHaze(depth);
                 drawVehicle(car, vehicle, view, k_paint[index % k_paint.size()], avenue.theme, haze, path, lampsBehind);
                 const float offset = vehicle.halfWidth() - 1.8f;
                 const float distance = 1 - smoothStep(.06f, .45f, depth);

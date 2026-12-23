@@ -502,7 +502,7 @@ namespace ClaFi::PathArt::HighWire
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth
                 * (.60f + .03f * (person.index % 5));
             const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
-            drawPedestrian(figure, person, avenue.theme, streetHaze(avenue.theme, person.depth));
+            drawPedestrian(figure, person, avenue.theme, avenue.streetHaze(person.depth));
         }
     }
 
@@ -516,7 +516,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             drawPedestrians(avenue, ground, remainingPeople, lampDepth);
-            const AvenueHaze haze = streetHaze(avenue.theme, lampDepth);
+            const AvenueHaze haze = avenue.streetHaze(lampDepth);
             const float depth = avenue.camera.projectDepth(lampDepth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
             const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);

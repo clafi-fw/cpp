@@ -108,11 +108,10 @@ namespace ClaFi::PathArt::HighWire
 
     export struct AvenueHaze
     {
-        float depth;
-        float contrast{ std::min(depth * .92f, 1.0f) };
-        float nearTint{ .23f * smoothStep(.62f, 1.08f, depth) };
-        float ambientShade{ std::lerp(.16f, .38f, contrast) };
-        float facadeShade{ avenueShadeAtDepth(depth, .30f) };
+        float contrast;
+        float nearTint;
+        float ambientShade;
+        float facadeShade;
         float materialShade{ std::lerp(ambientShade, 1.0f, facadeShade) };
         Color farColor{ 0xFFDB9C7C };
         Color nearColor{ 0xFFB89180 };
@@ -140,6 +139,8 @@ namespace ClaFi::PathArt::HighWire
     {
         float advance;
 
+        [[nodiscard]] constexpr float distanceTo(float depth) const;
+        [[nodiscard]] constexpr AvenueHaze hazeAt(float depth) const;
         [[nodiscard]] constexpr float projectDepth(float depth) const;
         [[nodiscard]] constexpr float worldDepth(float projectedDepth) const;
     };
@@ -175,6 +176,7 @@ namespace ClaFi::PathArt::HighWire
 
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
         [[nodiscard]] float tunnelBackDepth() const;
+        [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
     };
 
@@ -239,10 +241,34 @@ namespace ClaFi::PathArt::HighWire
         return ambientColor(theme, Color::between(color, k_cityShadow, materialShade));
     }
 
-    // Street surfaces have their own lighting. Only the haze takes the buildings' shade.
-    export constexpr AvenueHaze streetHaze(const HighWireTheme theme, const float depth)
+    constexpr float AvenueCamera::distanceTo(const float depth) const
     {
-        AvenueHaze haze{ depth };
+        if (depth <= 0)
+        {
+            return std::numeric_limits<float>::infinity();
+        }
+        // World depth is inverse distance from the original camera.
+        constexpr float k_nearPlaneDistance{ .20f };
+        return std::max(1 / depth - advance, k_nearPlaneDistance);
+    }
+
+    constexpr AvenueHaze AvenueCamera::hazeAt(const float depth) const
+    {
+        // The camera moves through the haze. The shadows stay fixed on the avenue.
+        const float viewDepth = advance == 0 ? depth : 1 / distanceTo(depth);
+        constexpr float k_contrastScale{ .92f };
+        return {
+            .contrast = std::min(viewDepth * k_contrastScale, 1.0f),
+            .nearTint = .23f * smoothStep(.62f, 1.08f, viewDepth),
+            .ambientShade = std::lerp(.16f, .38f, std::min(depth * k_contrastScale, 1.0f)),
+            .facadeShade = avenueShadeAtDepth(depth, .30f)
+        };
+    }
+
+    // Street surfaces have their own lighting. Only the haze takes the buildings' shade.
+    constexpr AvenueHaze Avenue::streetHaze(const float depth) const
+    {
+        AvenueHaze haze = camera.hazeAt(depth);
         haze.farColor = haze.inShade(theme, haze.farColor);
         haze.nearColor = haze.inShade(theme, haze.nearColor);
         return haze;
@@ -254,11 +280,8 @@ namespace ClaFi::PathArt::HighWire
         {
             return depth;
         }
-        // Depth is inverse distance. Match the fixed bridge backdrop at the tunnel mouth.
-        // The near plane bounds geometry that already extends beyond the viewport.
-        constexpr float k_nearPlaneDistance{ .20f };
-        const float distance = std::max(1 / depth - advance, k_nearPlaneDistance);
-        return (1 - advance * k_tunnelDepth) / distance;
+        // Only the projection needs to match the fixed backdrop at the tunnel mouth.
+        return (1 - advance * k_tunnelDepth) / distanceTo(depth);
     }
 
     constexpr float AvenueCamera::worldDepth(const float projectedDepth) const

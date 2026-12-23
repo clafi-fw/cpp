@@ -61,7 +61,7 @@ namespace ClaFi::PathArt::HighWire
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFCEA88C), crossingPaint, .25f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), crossingPaint, .25f);
         const Brush roadPaint = pavementDetail(avenue, [&](const float depth, const float position) {
-            return streetHaze(avenue.theme, depth).glowing(Color::between(farPaint, nearPaint, position));
+            return avenue.streetHaze(depth).glowing(Color::between(farPaint, nearPaint, position));
         });
         PixelPath dash;
         for (int lane = -2; lane <= 2; ++lane)
@@ -83,7 +83,7 @@ namespace ClaFi::PathArt::HighWire
                 fillShape(ground, dash, roadPaint);
             }
         }
-        const AvenueHaze haze = streetHaze(avenue.theme, k_crosswalkMiddle);
+        const AvenueHaze haze = avenue.streetHaze(k_crosswalkMiddle);
         const float farDepth = avenue.camera.projectDepth(k_signalCrossingDepth);
         const float nearDepth = avenue.camera.projectDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan));
         const float farY = base + (height - base) * farDepth;
@@ -105,7 +105,7 @@ namespace ClaFi::PathArt::HighWire
         const Color far = ambientColor(avenue.theme, farColor);
         const Color near = ambientColor(avenue.theme, nearColor);
         return pavementDetail(avenue, [&](const float depth, const float position) {
-            const AvenueHaze haze{ depth };
+            const AvenueHaze haze = avenue.camera.hazeAt(depth);
             const Color color = Color::between(far, near, position);
             const float opacity = haze.contrast * (1 - haze.nearTint);
             return color.withAlpha(static_cast<ColorByte>(color.alpha * opacity));
@@ -164,7 +164,7 @@ namespace ClaFi::PathArt::HighWire
         drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
         const auto lightPavement = [&](const float roadDepth, const float offset, const float width, const float length, const Color light) {
-            const Color glow = streetHaze(avenue.theme, roadDepth).glowing(light);
+            const Color glow = avenue.streetHaze(roadDepth).glowing(light);
             const float depth = avenue.camera.projectDepth(roadDepth);
             const float radiusX = width * road * depth;
             const float radiusY = length * (height - base) * depth;

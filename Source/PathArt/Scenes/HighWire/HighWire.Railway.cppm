@@ -31,5 +31,5 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawTunnelShade(const SceneFrame& bridge, HighWireTheme theme);
 
-    export void drawRailwayBridge(const SceneFrame& bridge, float trainX, HighWireTheme theme);
+    export void drawRailwayBridge(const Avenue&, const SceneFrame& bridge, float trainX);
 }

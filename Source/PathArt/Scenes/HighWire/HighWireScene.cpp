@@ -679,7 +679,7 @@ namespace ClaFi::PathArt
         {
             lamps.draw();
         }
-        drawRailwayBridge(bridge, trainX, street.theme);
+        drawRailwayBridge(street, bridge, trainX);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
         std::optional<Building> cellTower;
         std::optional<Building> nearerRoof;

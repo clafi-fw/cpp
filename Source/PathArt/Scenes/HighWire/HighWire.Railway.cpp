@@ -176,11 +176,11 @@ namespace ClaFi::PathArt::HighWire
         } });
     }
 
-    void drawRailwayBridge(const SceneFrame& bridge, const float trainX, const HighWireTheme theme)
+    void drawRailwayBridge(const Avenue& avenue, const SceneFrame& bridge, const float trainX)
     {
-        const AvenueHaze haze = streetHaze(theme, k_tunnelDepth);
+        const AvenueHaze haze = avenue.streetHaze(k_tunnelDepth);
         const auto material = [&](const Color color) {
-            return SolidColor{ haze(ambientColor(theme, color)) };
+            return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
         const auto archFace = [&](const float halfOpening, const float crownY) {
             PixelPath face;

@@ -21,7 +21,7 @@ namespace ClaFi::PathArt::HighWire
         const float scale = avenue.camera.projectDepth(depth);
         const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(scale));
         const float wallX = side * k_shopSignProjection;
-        const AvenueHaze haze = streetHaze(avenue.theme, depth);
+        const AvenueHaze haze = avenue.streetHaze(depth);
         const SolidColor enamel{ haze(0xFF352D39) };
         const SolidColor bracket{ haze(0xFF52454B) };
         drawSegment(sign, { wallX, -4 }, { 0, -4 }, bracket, 1.1f);
@@ -266,7 +266,7 @@ namespace ClaFi::PathArt::HighWire
             return std::lerp(building.back, building.front, along);
         };
         const Color accent = Color::between(displayLight, shop.lacquer, .60f);
-        const AvenueHaze haze = streetHaze(avenue.theme, building.front);
+        const AvenueHaze haze = avenue.streetHaze(building.front);
         const Color ivory = haze.glowing(Color::between(shop.windowLight, 0xFFFFEED0, .66f));
         const bool cafe = shop.kind == ShopKind::Coffee;
         const bool archedStorefront = cafe || shopFloors == k_shopFacadeFloors;

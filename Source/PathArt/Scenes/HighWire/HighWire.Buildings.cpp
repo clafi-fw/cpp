@@ -403,7 +403,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const float depth = dormerDepth(building, bay);
-        const AvenueHaze haze = streetHaze(avenue.theme, depth);
+        const AvenueHaze haze = avenue.streetHaze(depth);
         const FloatPoint center = building.wallPoint(avenue, depth, building.roof - 5.8f, 1);
         const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
             * Matrix3x2::Scale(avenue.camera.projectDepth(depth)));
@@ -489,7 +489,7 @@ namespace ClaFi::PathArt::HighWire
         const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
             return building.wallPoint(avenue, depth, elevation, setback);
         };
-        const AvenueHaze haze{ front };
+        const AvenueHaze haze = avenue.camera.hazeAt(front);
         const float shade = haze.contrast;
         const Color stone = Color::between(0xFF8E6568, 0xFFD8A17D, pseudoRandom(index, 2.5f));
         const float facadeShade = haze.facadeShade;
@@ -508,7 +508,7 @@ namespace ClaFi::PathArt::HighWire
         const Color charcoal = shadedMaterial(0xFF443B4C);
         const Color windowTint = ambientColor(avenue.theme, Color::between(haze(0xFF2F2735), k_cityShadow, haze.ambientShade));
         const Color endGlass = Color::between(windowTint, k_cityShadow, facadeShade);
-        const AvenueHaze lightHaze = streetHaze(avenue.theme, front);
+        const AvenueHaze lightHaze = avenue.streetHaze(front);
         const bool night = avenue.theme == HighWireTheme::Night;
         const Color light = night ? Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81)) : Color{ 0xFFE6B07F };
         const Color lampGlow = lightHaze.glowing(night ? Color::between(light, 0xFFFFE6B9, .45f) : Color{ 0xFFFFE5A9 });
@@ -841,7 +841,7 @@ namespace ClaFi::PathArt::HighWire
         };
         addWire({ -3.2f, -53.5f }, chimney, .67f, .74f);
         addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
-        const AvenueHaze haze = streetHaze(avenue.theme, mast.front);
+        const AvenueHaze haze = avenue.streetHaze(mast.front);
         const Color wire = ambientColor(avenue.theme, Color::between(0xFF362F3B, k_cityShadow, avenueShadeAtDepth(mast.front)));
         strokeShape(frame, wires, SolidColor{ haze(wire).withOpacity(.85f) }, .32f * avenue.camera.projectDepth(mast.front));
     }
