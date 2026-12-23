@@ -75,7 +75,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_stopOffset = .75f * k_vehicleStopGap;
         constexpr float k_stopLineWidth = 1.5f;
         constexpr float k_dashSpacing = .030f;
-        constexpr float k_dashLength = .010f;
+        constexpr float k_dashLength = .015f;
         constexpr int k_solidLengthInDashes = 2;
         const float depthScale = avenue.depthFractionPerRoadUnit();
         for (const int side : { -1, 1 })
@@ -119,7 +119,7 @@ namespace ClaFi::PathArt::HighWire
 
         PixelPath stripes;
         constexpr float k_stripeExtension = 1.8419741f * (k_nearEdge - k_farEdge);
-        const float stripeWidth = road / 17;
+        const float stripeWidth = 1.3225f * road / 17;
         for (int stripe = -8; stripe < 8; ++stripe)
         {
             const float center = road * (stripe + .5f) / 8;
