@@ -63,14 +63,20 @@ namespace ClaFi::PathArt::HighWire
 
     LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
     {
-        return LinearGradient::Simple({ 0, std::lerp(horizon, height, k_tunnelDepth) },
-            { 0, pavementGradientBottom }, ambientColor(theme, farColor), ambientColor(theme, nearColor));
+        const Color far = ambientColor(theme, farColor);
+        const Color near = ambientColor(theme, nearColor);
+        return pavementGradient([&](const float depth, const float position) {
+            // Half the warmth at the far end comes from light on the pavement itself.
+            const float warmth = std::lerp(.5f, 1.0f, camera.hazeShare(depth));
+            return Color::between(near, far, (1 - position) * warmth);
+        });
     }
 
     Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
         const float horizontalCoverage, const float sideMargin)
     {
         constexpr float k_rooftopViewTop{ .115f };
+        constexpr float k_streetViewCoverage{ 1.25f };
         // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
         const float viewportWidth = frame.width / (1 + 2 * sideMargin);
         const float viewportHeight = frame.height / (1 + 2 * k_verticalCameraMargin);
@@ -88,14 +94,15 @@ namespace ClaFi::PathArt::HighWire
         const float horizon = streetView ? height - streetBand : rooftopHorizon;
         const float cameraDrop = horizon - rooftopHorizon;
         const float rooftopScale = scale / k_viewFraction;
-        const float sceneScale = streetView
+        const float cameraScale = streetView
             ? std::min(singleWidth / (1.24f * roadHalfWidth), viewportHeight / (.71f * roadHalfWidth))
             : rooftopScale;
-        // The street view brings the whole avenue closer. Manual zoom only crops the view.
+        // The camera position sets the haze. Lens coverage and manual zoom only change the framing.
         const AvenueCamera camera{
             .advance = streetView ? .36f / k_crosswalkMiddle : 0.0f,
-            .hazeDistanceScale = rooftopScale / sceneScale
+            .hazeDistanceScale = rooftopScale / cameraScale
         };
+        const float sceneScale = streetView ? cameraScale / k_streetViewCoverage : cameraScale;
         const float rooftopViewWidth = width * k_viewFraction;
         FloatRect viewport = FloatRect::FromDimensions({ -.5f * rooftopViewWidth, height * k_rooftopViewTop },
             { rooftopViewWidth, height * k_viewFraction });
@@ -110,13 +117,12 @@ namespace ClaFi::PathArt::HighWire
         const float halfWidth = streetView ? width * .5f : std::min(width * .5f, 4 * roadHalfWidth);
         // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
         const FloatRect sceneryBounds = cameraBounds(viewport, sideMargin).inflated(1 / sceneScale);
-        const float pavementGradientBottom = viewport.bottom + viewport.height() / 32 + 1 / sceneScale;
         const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * sideMargin, viewportHeight * k_verticalCameraMargin)
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {
             frame.within(view), theme, sceneryBounds, halfWidth, height, horizon, cameraDrop, camera,
-            roadHalfWidth, sceneScale, halfWidth / coverage, pavementGradientBottom
+            roadHalfWidth, sceneScale, halfWidth / coverage
         };
     }
 

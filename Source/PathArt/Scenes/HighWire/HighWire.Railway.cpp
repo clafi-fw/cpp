@@ -18,8 +18,8 @@ namespace ClaFi::PathArt::HighWire
     // roof's shadow above the gantry there. Every camera keeps that share of its own band.
     constexpr float k_streetShadowReach{ .40f };
     constexpr float k_shadowDepthPerHeight = k_streetShadowReach / (k_streetGroundBand * k_roadHalfWidth);
-    constexpr Color k_bridgeGroundShade{ 0x9652434E };
-    constexpr Color k_bridgeWallShade{ 0x5164535C };
+    constexpr float k_bridgeGroundShade{ .55f };
+    constexpr float k_bridgeWallShade{ .32f };
     constexpr float k_deckY{ -69 };
     constexpr float k_trackTopY{ -6 };
     constexpr float k_railHeight{ -k_deckY - k_trackTopY };
@@ -68,6 +68,12 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    Color bridgeShade(const Avenue& avenue, const float depth, const float opacity)
+    {
+        // Black takes light away even on the darkest pavement. Haze softens the shadow with distance.
+        return Color{ 0xFF000000 }.withOpacity(opacity * avenue.camera.hazeAt(depth).contrast);
+    }
+
     void drawRoadShadow(const Avenue& avenue, const SceneFrame& bridge, const BridgeShadow& projection, const float trainX)
     {
         const float backScale = avenue.tunnelBackDepth() / k_tunnelDepth;
@@ -89,7 +95,9 @@ namespace ClaFi::PathArt::HighWire
         shadow.lineTo(k_bridgeHalfSpan, 0);
         shadow.lineTo(k_bridgeHalfSpan * backScale, k_tunnelDarkY);
         shadow.close();
-        fillShape(bridge, shadow, SolidColor{ ambientColor(avenue.theme, k_bridgeGroundShade) });
+        const float nearDepth = avenue.camera.worldDepth(nearestBridgeShadowDepth());
+        fillShape(bridge, shadow, LinearGradient::Simple({ 0, 0 }, { 0, k_trainHeight * projection.reachPerHeight },
+            bridgeShade(avenue, k_tunnelDepth, k_bridgeGroundShade), bridgeShade(avenue, nearDepth, k_bridgeGroundShade)));
     }
 
     void clipWallShadow(std::vector<FloatPoint>& polygon, std::vector<FloatPoint>& clipped, const auto& distance)
@@ -165,14 +173,22 @@ namespace ClaFi::PathArt::HighWire
         };
         addFace(back, corner, wallHeight * backDepth, wallHeight * frontDepth);
         addFace(corner, end, wallHeight * frontDepth, wallHeight * frontDepth);
-        fillShape(bridge, shadow, SolidColor{ ambientColor(avenue.theme, k_bridgeWallShade) });
+        fillShape(bridge, shadow, SolidColor{ bridgeShade(avenue, building.front, k_bridgeWallShade) });
     }
 
-    void drawTunnelShade(const SceneFrame& bridge, const HighWireTheme theme)
+    void drawTunnelShade(const Avenue& avenue, const SceneFrame& bridge)
     {
+        const float back = avenue.tunnelBackDepth();
+        const Color shadow = ambientColor(avenue.theme, k_cityShadow);
+        const auto shade = [&](const float position, const Color color) {
+            AvenueHaze haze = avenue.streetHaze(std::lerp(back, k_tunnelDepth, position));
+            // The deck shades the air inside the tunnel. Daylight reaches the mouth.
+            haze.farColor = Color::between(haze.farColor, shadow, k_bridgeGroundShade * (1 - position));
+            return GradientStop{ position, haze(ambientColor(avenue.theme, color)) };
+        };
         fillBox(bridge, { -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
-            { 0, ambientColor(theme, 0xFF3E333B) }, { k_tunnelShadeSolidShare, ambientColor(theme, 0xF84C3B42) },
-            { .72f, ambientColor(theme, 0xC3614C50) }, { 1, ambientColor(theme, 0x00614C50) }
+            shade(0, 0xFF0E0E18), shade(k_tunnelShadeSolidShare, 0xF8292431),
+            shade(.72f, 0xC3322930), shade(1, 0x00322930)
         } });
     }
 

@@ -673,7 +673,7 @@ namespace ClaFi::PathArt
         const float trainX = std::lerp(-k_bridgeHalfSpan - k_coachCount * k_coachSpacing, k_bridgeHalfSpan,
             fractionalPart(2 * cycle + .44f));
         drawRoadShadow(street, bridge, projection, trainX);
-        drawTunnelShade(bridge, street.theme);
+        drawTunnelShade(street, bridge);
         // The deck and tunnel shade the traffic. Their masonry still occludes its emitted light.
         for (const CarLamps& lamps : distantLamps)
         {

@@ -33,24 +33,6 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
 
-    LinearGradient pavementDetail(const Avenue& avenue, const auto& colorAt)
-    {
-        LinearGradient paint = {
-            .startPoint = { 0, std::lerp(avenue.horizon, avenue.height, k_tunnelDepth) },
-            .endPoint = { 0, avenue.pavementGradientBottom }
-        };
-        const float endDepth = (paint.endPoint.y - avenue.horizon) / (avenue.height - avenue.horizon);
-        constexpr int k_intervals{ 8 };
-        paint.stops.reserve(k_intervals + 1);
-        for (int step = 0; step <= k_intervals; ++step)
-        {
-            const float position = static_cast<float>(step) / k_intervals;
-            const float projected = std::lerp(k_tunnelDepth, endDepth, position);
-            paint.stops.push_back({ position, colorAt(avenue.camera.worldDepth(projected), position) });
-        }
-        return paint;
-    }
-
     void drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
     {
         const float base = avenue.horizon;
@@ -60,7 +42,7 @@ namespace ClaFi::PathArt::HighWire
         const Color crossingPaint = avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFCEA88C), crossingPaint, .25f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), crossingPaint, .25f);
-        const Brush roadPaint = pavementDetail(avenue, [&](const float depth, const float position) {
+        const Brush roadPaint = avenue.pavementGradient([&](const float depth, const float position) {
             return avenue.streetHaze(depth).glowing(Color::between(farPaint, nearPaint, position));
         });
         PixelPath dash;
@@ -104,7 +86,7 @@ namespace ClaFi::PathArt::HighWire
         // of curbs and joints without tinting the ground a second time.
         const Color far = ambientColor(avenue.theme, farColor);
         const Color near = ambientColor(avenue.theme, nearColor);
-        return pavementDetail(avenue, [&](const float depth, const float position) {
+        return avenue.pavementGradient([&](const float depth, const float position) {
             const AvenueHaze haze = avenue.camera.hazeAt(depth);
             const Color color = Color::between(far, near, position);
             const float opacity = haze.contrast * (1 - haze.nearTint);

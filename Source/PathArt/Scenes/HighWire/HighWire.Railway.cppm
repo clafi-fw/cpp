@@ -29,7 +29,7 @@ namespace ClaFi::PathArt::HighWire
     export void drawBuildingShadow(const Avenue&, const SceneFrame& bridge, const BridgeShadow& projection,
         const Building&);
 
-    export void drawTunnelShade(const SceneFrame& bridge, HighWireTheme theme);
+    export void drawTunnelShade(const Avenue&, const SceneFrame& bridge);
 
     export void drawRailwayBridge(const Avenue&, const SceneFrame& bridge, float trainX);
 }

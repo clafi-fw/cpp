@@ -141,6 +141,7 @@ namespace ClaFi::PathArt::HighWire
         float hazeDistanceScale{ 1 };
 
         [[nodiscard]] constexpr float distanceTo(float depth) const;
+        [[nodiscard]] constexpr float hazeShare(float depth) const;
         [[nodiscard]] constexpr AvenueHaze hazeAt(float depth) const;
         [[nodiscard]] constexpr float projectDepth(float depth) const;
         [[nodiscard]] constexpr float worldDepth(float projectedDepth) const;
@@ -173,11 +174,11 @@ namespace ClaFi::PathArt::HighWire
         float roadHalfWidth;
         float scale;
         float walkHalfWidth{ halfWidth };
-        float pavementGradientBottom{ sceneryBounds.bottom };
 
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
         [[nodiscard]] float tunnelBackDepth() const;
         [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
+        [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
     };
 
@@ -253,19 +254,22 @@ namespace ClaFi::PathArt::HighWire
         return std::max(1 / depth - advance, k_nearPlaneDistance);
     }
 
+    constexpr float AvenueCamera::hazeShare(const float depth) const
+    {
+        // Depth is inverse distance. This share of the original sight line remains after the camera advances.
+        const float remaining = std::max(0.0f, 1 - advance * depth);
+        // The two views share the skyline at infinity.
+        return remaining * std::lerp(1.0f, hazeDistanceScale, smoothStep(0.0f, k_tunnelDepth, depth));
+    }
+
     constexpr AvenueHaze AvenueCamera::hazeAt(const float depth) const
     {
-        // Scale the distance beyond full contrast so the foreground clears gradually.
-        constexpr float k_clearDistance{ .92f };
-        float viewDepth = depth;
-        if (depth > 0 && (advance != 0 || hazeDistanceScale != 1))
-        {
-            viewDepth = 1 / std::lerp(k_clearDistance, distanceTo(depth), hazeDistanceScale);
-        }
+        const float contrast = std::min(depth * .92f, 1.0f);
+        const float share = hazeShare(depth);
         return {
-            .contrast = std::min(viewDepth * k_clearDistance, 1.0f),
-            .nearTint = .23f * hazeDistanceScale * smoothStep(.62f, 1.08f, viewDepth),
-            .ambientShade = std::lerp(.16f, .38f, std::min(depth * k_clearDistance, 1.0f)),
+            .contrast = std::lerp(1.0f, contrast, share),
+            .nearTint = .23f * smoothStep(.62f, 1.08f, depth) * share,
+            .ambientShade = std::lerp(.16f, .38f, contrast),
             .facadeShade = avenueShadeAtDepth(depth, .30f)
         };
     }
@@ -296,6 +300,27 @@ namespace ClaFi::PathArt::HighWire
             return projectedDepth;
         }
         return projectedDepth / (1 + advance * (projectedDepth - k_tunnelDepth));
+    }
+
+    LinearGradient Avenue::pavementGradient(const auto& colorAt) const
+    {
+        // The same stretch of pavement carries the gradient in both views.
+        constexpr float k_nearDepth{ .54f };
+        const float endDepth = camera.projectDepth(k_nearDepth);
+        LinearGradient paint = {
+            .startPoint = { 0, std::lerp(horizon, height, k_tunnelDepth) },
+            .endPoint = { 0, std::lerp(horizon, height, endDepth) }
+        };
+        constexpr int k_intervals{ 8 };
+        paint.stops.reserve(k_intervals + 1);
+        for (int step = 0; step <= k_intervals; ++step)
+        {
+            const float position = static_cast<float>(step) / k_intervals;
+            const float depth = std::lerp(k_tunnelDepth, k_nearDepth, position);
+            const float stop = (camera.projectDepth(depth) - k_tunnelDepth) / (endDepth - k_tunnelDepth);
+            paint.stops.push_back({ stop, colorAt(depth, position) });
+        }
+        return paint;
     }
 
     constexpr FloatPoint Building::wallPoint(const Avenue& avenue, const float depth, const float elevation, const float setback) const
