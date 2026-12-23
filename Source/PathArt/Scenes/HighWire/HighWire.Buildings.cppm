@@ -36,6 +36,4 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export void drawReflectedStreet(const Avenue&, const SceneFrame& glass, const WindowProjection&, float depth);
-
-    export void drawCellTowerWires(const Avenue&, FloatPoint sway, const Building& mast, const Building& nearer);
 }

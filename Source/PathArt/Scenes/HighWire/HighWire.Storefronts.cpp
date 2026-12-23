@@ -288,7 +288,7 @@ namespace ClaFi::PathArt::HighWire
         const float archCrown = shopFloors - .17f;
         const float transom = windowHead - (shopFloors == 2 ? .34f : .12f);
         const float transomTop = transom + .028f;
-        const auto drawFace = [&](const auto& point, const Color paint) {
+        const auto drawFace = [&](const auto& point, const Color paint, const bool cornerDisplay) {
             const auto atHeight = [&](const float along, const float height) {
                 return point(along, ground - height * story);
             };
@@ -315,8 +315,9 @@ namespace ClaFi::PathArt::HighWire
             const SolidColor joinery = { haze(Color::between(paint, accent, .37f)) };
             const Color ink = Color::between(paint, shop.windowLight, .19f);
             fillPanel(0, 1, shopFloors - .12f, shopFloors - .07f, joinery);
-            fillPanel(.035f, .37f, .11f, .15f, joinery);
-            fillPanel(.56f, .965f, .11f, .15f, joinery);
+            const float windowSill = cornerDisplay ? .045f : k_shopWindowSill;
+            fillPanel(.035f, .37f, windowSill - .04f, windowSill, joinery);
+            fillPanel(.56f, .965f, windowSill - .04f, windowSill, joinery);
 
             PixelPath displayWindows;
             const auto addWindow = [&](const float start, const float end, const float sill) {
@@ -329,7 +330,7 @@ namespace ClaFi::PathArt::HighWire
                 addArchedWindow(displayWindows, atHeight, start, end, sill, spring, archCrown);
             };
             forEachDisplayBay([&](const float start, const float end) {
-                addWindow(start, end, k_shopWindowSill);
+                addWindow(start, end, windowSill);
             });
             if (shopFloors == 2 || cafe)
             {
@@ -338,7 +339,7 @@ namespace ClaFi::PathArt::HighWire
 
             const FloatPoint top = atHeight(.5f, archedStorefront ? archCrown : windowHead);
             const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
-            const FloatPoint bottom = top + normal * ((atHeight(.5f, k_shopWindowSill).y - top.y) * normal.y);
+            const FloatPoint bottom = top + normal * ((atHeight(.5f, windowSill).y - top.y) * normal.y);
             frame.fillPath(displayWindows, LinearGradient{ top, bottom, {
                 { 0, haze.glowing(Color::between(shop.windowLight, paint, .51f)) }, { .64f, displayLight },
                 { 1, haze.glowing(Color::between(shop.windowLight, accent, .58f)) }
@@ -349,16 +350,18 @@ namespace ClaFi::PathArt::HighWire
             constexpr float k_glassEnd{ k_shopDoorEnd - .013f };
             fillPanel(k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight,
                 SolidColor{ haze(Color::between(paint, endGlass, .5f)) });
-            fillPanel(k_glassStart, k_glassEnd, .16f, k_doorGlassHead, LinearGradient::Simple(atHeight(k_shopDoorCenter, k_doorHeight),
-                atHeight(k_shopDoorCenter, .16f), haze.glowing(Color::between(shop.windowLight, paint, .38f)), haze(ink)));
+            const float doorSill = cornerDisplay ? windowSill : .16f;
+            fillPanel(k_glassStart, k_glassEnd, doorSill, k_doorGlassHead, LinearGradient::Simple(
+                atHeight(k_shopDoorCenter, k_doorHeight), atHeight(k_shopDoorCenter, doorSill),
+                haze.glowing(Color::between(shop.windowLight, paint, .38f)), haze(cornerDisplay ? accent : ink)));
             if (cafe && shopFloors == 1)
             {
                 addPanel(displayWindows, k_glassStart, k_glassEnd, .16f, k_doorGlassHead);
             }
 
-            constexpr float k_counterHeight{ .25f };
-            const FloatPoint farCounter = atHeight(.57f, k_counterHeight);
-            const FloatPoint nearCounter = atHeight(.95f, k_counterHeight);
+            const float counterHeight = cornerDisplay ? .46f : .25f;
+            const FloatPoint farCounter = atHeight(.57f, counterHeight);
+            const FloatPoint nearCounter = atHeight(.95f, counterHeight);
             const FloatPoint shelfAxis = (nearCounter - farCounter) * (1.0f / 30);
             const float upright = (atHeight(.76f, 0).y - atHeight(.76f, 1).y) / 25;
             const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
@@ -372,7 +375,7 @@ namespace ClaFi::PathArt::HighWire
                     addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
                         atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
                     addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
-                    if (cafe)
+                    if (cafe || cornerDisplay)
                     {
                         const float lightHeight = lampHeight - .33f;
                         const FloatPoint center = atHeight(x, lightHeight);
@@ -387,7 +390,7 @@ namespace ClaFi::PathArt::HighWire
                         });
                     }
                 };
-                if (cafe)
+                if (cafe || cornerDisplay)
                 {
                     const float lampHeight = transom - (shopFloors == 2 ? .20f : .06f);
                     const float entranceHead = shopFloors == 2 ? archCrown : k_doorGlassHead;
@@ -407,7 +410,7 @@ namespace ClaFi::PathArt::HighWire
                 const DisplayPaint display{ ink, accent, ivory, haze };
                 drawShopMerchandise(shelf, shop.kind, display);
 
-                const FloatPoint counterCenter = atHeight(.205f, k_counterHeight);
+                const FloatPoint counterCenter = atHeight(.205f, counterHeight);
                 const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
                 const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
                 FloatPoint counterAxis{ counterWidth / 23, 0 };
@@ -427,7 +430,11 @@ namespace ClaFi::PathArt::HighWire
             }
 
             forEachDisplayBay([&](const float start, const float end) {
-                addPanel(fittings, start, end, k_shopWindowSill, k_counterHeight);
+                if (cornerDisplay)
+                {
+                    fillPanel(start, end, windowSill, counterHeight, SolidColor{ haze(ink).withOpacity(.22f) });
+                }
+                addPanel(fittings, start, end, cornerDisplay ? counterHeight - .05f : windowSill, counterHeight);
             });
             if (shop.kind != ShopKind::Records || shopFloors == 2)
             {
@@ -446,12 +453,23 @@ namespace ClaFi::PathArt::HighWire
             addPanel(brass, k_shopDoorEnd - .032f, k_shopDoorEnd - .022f, .25f, .40f);
             frame.fillPath(brass, SolidColor{ haze.glowing(ivory) });
         };
+        if (building.facesSideStreet())
+        {
+            const float scale = avenue.camera.projectDepth(building.front);
+            forEachDisplayBay([&](const float start, const float end) {
+                const float center = building.faceWidth * std::midpoint(start, end);
+                const FloatPoint base = building.wallPoint(avenue, building.front, ground, center);
+                const float spread = .77f * story;
+                const float width = building.faceWidth * (end - start);
+                frame.drawGlow(base, spread * scale, displayLight.withOpacity(.46f), spread / width);
+            });
+        }
         drawFace([&](float along, float elevation) {
             return building.wallPoint(avenue, depthAt(along), elevation);
-        }, streetPaint);
+        }, streetPaint, false);
         drawFace([&](float along, float elevation) {
             return building.wallPoint(avenue, building.front, elevation, building.faceWidth * along);
-        }, endPaint);
+        }, endPaint, building.facesSideStreet());
 
         if (shopFloors == 1 && building.index % 4 != 0)
         {

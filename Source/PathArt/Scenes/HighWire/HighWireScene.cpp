@@ -682,8 +682,6 @@ namespace ClaFi::PathArt
         }
         drawRailwayBridge(street, bridge, trainX);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        std::optional<Building> cellTower;
-        std::optional<Building> nearerRoof;
         std::optional<Building> antennaBirdRoof;
         std::optional<Building> grayCatRoof;
         std::array sidewalkDepths = k_buildingLayerEdges;
@@ -693,15 +691,7 @@ namespace ClaFi::PathArt
             const auto nearEdge = std::ranges::upper_bound(k_buildingLayerEdges, middle);
             const std::size_t layer = static_cast<std::size_t>(nearEdge - k_buildingLayerEdges.begin() - 1);
             sidewalkDepths[layer] = std::min(sidewalkDepths[layer], building.back);
-            if (building.hasCellTower)
-            {
-                cellTower = building;
-            }
-            else if (cellTower && building.side == cellTower->side && building.index == cellTower->index + 1)
-            {
-                nearerRoof = building;
-            }
-            else if (building.index == k_antennaBirdBuilding)
+            if (building.index == k_antennaBirdBuilding)
             {
                 antennaBirdRoof = building;
             }
@@ -712,19 +702,20 @@ namespace ClaFi::PathArt
         });
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
+            if (layer + 1 == city.buildings.size())
+            {
+                // The side street disappears behind the nearest block.
+                std::span<const Pedestrian> shoppers = crowd.sideStreet;
+                drawPedestrians(street, ground, shoppers, std::numeric_limits<float>::infinity());
+            }
             const FloatPoint layerShift = citySway * (k_horizonParallax + street.camera.projectDepth(k_buildingDepths[layer]));
             city.buildings[layer].draw(frame, layerShift, viewDetail);
-            if (layer == k_cellTowerLayer + 1)
+            if (layer + 1 == city.buildings.size())
             {
                 constexpr float k_blinkDelaySeconds{ 4 };
                 const float eyeOpening = dormerEyeOpening(cycle * k_sceneSeconds);
                 const float delayedOpening = dormerEyeOpening(fractionalPart(cycle - k_blinkDelaySeconds / k_sceneSeconds)
                     * k_sceneSeconds);
-                if (nearerRoof)
-                {
-                    drawDormerEyes(street, *nearerRoof, 1, layerShift, eyeOpening);
-                    drawDormerEyes(street, *nearerRoof, 0, layerShift, delayedOpening);
-                }
                 if (antennaBirdRoof)
                 {
                     drawDormerEyes(street, *antennaBirdRoof, 1, layerShift, eyeOpening);
@@ -747,10 +738,6 @@ namespace ClaFi::PathArt
             else
             {
                 drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, nearDepth);
-            }
-            if (layer == k_cellTowerLayer && cellTower && nearerRoof)
-            {
-                drawCellTowerWires(street, citySway, *cellTower, *nearerRoof);
             }
         }
         if (city.position == CameraPosition::TheAvenue)

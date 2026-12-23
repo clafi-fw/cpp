@@ -70,7 +70,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint base = building.wallPoint(avenue, depth, ridge, 5);
         const float scale = avenue.camera.projectDepth(depth);
         const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
-        const int antennaSeed = building.hasCellTower ? k_lowRoofBuilding : building.index;
+        const int antennaSeed = building.hasCellTower ? building.index + 1 : building.index;
         const float mastHeight = tvAntennaHeight(building.index) - 6 - 5 * pseudoRandom(antennaSeed, 13);
         const float heading = k_2Pi * pseudoRandom(antennaSeed, 25);
         const float across = std::cos(heading);
@@ -111,6 +111,26 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint tip = rodDirection * (8.0f - rod * 1.04f);
             antenna.drawLine(center - tip, center + tip, steel, .70f);
         }
+    }
+
+    void drawCellTowerWires(const SceneFrame& frame, const Avenue& avenue, const Building& mast, const FloatPoint base)
+    {
+        const float ridge = mast.roof - k_atticHeight;
+        const float scale = avenue.camera.projectDepth(mast.front);
+        const FloatPoint eave = mast.wallPoint(avenue, mast.front, ridge, mast.faceWidth - 5);
+        const FloatPoint dormer = mast.wallPoint(avenue, std::midpoint(mast.back, mast.front), ridge, 3.5f);
+        PixelPath wires;
+        const auto addWire = [&](const FloatPoint joint, const FloatPoint anchor, const float firstDrop, const float secondDrop) {
+            const FloatPoint start = base + joint * scale;
+            wires.moveTo(start);
+            wires.cubicTo({ std::lerp(start.x, anchor.x, 1.0f / 3), std::lerp(start.y, anchor.y, firstDrop) },
+                { std::lerp(start.x, anchor.x, 2.0f / 3), std::lerp(start.y, anchor.y, secondDrop) }, anchor);
+        };
+        addWire({ -3.2f, -53.5f }, eave, .67f, .74f);
+        addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
+        const AvenueHaze haze = avenue.streetHaze(mast.front);
+        const Color wire = ambientColor(avenue.theme, Color::between(0xFF362F3B, k_cityShadow, avenueShadeAtDepth(mast.front)));
+        frame.drawPath(wires, SolidColor{ haze(wire).withOpacity(.85f) }, .32f * scale);
     }
 
     void drawCellTower(const SceneFrame& tower, const Color steel, const Color panel)
@@ -456,9 +476,9 @@ namespace ClaFi::PathArt::HighWire
         return haze.glowing(theme == HighWireTheme::Night ? Color::between(light, 0xFFFFE6B9, .45f) : Color{ 0xFFFFE5A9 });
     }
 
-    int shopFloorCount(const int index)
+    int shopFloorCount(const Building& building)
     {
-        return index % 3 == 1 ? k_shopFacadeFloors : 1;
+        return building.facesSideStreet() || building.index % 3 == 1 ? k_shopFacadeFloors : 1;
     }
 
     bool hasArchedWindows(const int storyNumber)
@@ -468,7 +488,7 @@ namespace ClaFi::PathArt::HighWire
 
     void forEachFacadeBand(const Building& building, const float roof, const float ground, const auto& visit)
     {
-        const int shopFloors = shopFloorCount(building.index);
+        const int shopFloors = shopFloorCount(building);
         const int upperFloors = building.floors - shopFloors;
         const float story = (ground - roof) / building.floors;
         for (int floor = 0; floor < upperFloors; ++floor)
@@ -530,7 +550,7 @@ namespace ClaFi::PathArt::HighWire
                 panel(ledges, 0, 1, top, bottom);
             });
             std::array<PixelPath, k_roomLights.size()> lights;
-            const int shopFloors = shopFloorCount(building.index);
+            const int shopFloors = shopFloorCount(building);
             const Shop& shop = k_shops[building.index % k_shops.size()];
             PixelPath displays;
             for (int bay = 0; bay < k_windowBays; ++bay)
@@ -686,7 +706,7 @@ namespace ClaFi::PathArt::HighWire
         const float story = (ground - roof) / floors;
         const bool groupWindowGlows = frame.canvas.backend()->type() == BackendType::Direct2D;
         float windowGlowReach = 0;
-        const int shopFloors = shopFloorCount(index);
+        const int shopFloors = shopFloorCount(building);
         const int upperFloors = floors - shopFloors;
         const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
         const bool hasIronBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
@@ -924,6 +944,7 @@ namespace ClaFi::PathArt::HighWire
         if (hasCellTower)
         {
             const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
+            drawCellTowerWires(frame, avenue, building, base);
             const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(avenue.camera.projectDepth(front)));
             drawCellTower(tower, haze(shadedMaterial(0xFF554B53)), haze(shadedMaterial(0xFFABA09A)));
             for (const FloatPoint panelTop : { k_cellTowerLeftPanel.topCenter(), k_cellTowerRightPanel.topCenter() })
@@ -956,31 +977,5 @@ namespace ClaFi::PathArt::HighWire
             bayDepth(k_windowBays - 1, k_windowBayStart));
         drawNeonShopSign(avenue, frame, shop, side, bracketDepth,
             wall(bracketDepth, ground - k_shopSignCenterInStories * story, -k_shopSignProjection));
-    }
-
-    void drawCellTowerWires(const Avenue& avenue, const FloatPoint sway, const Building& mast, const Building& nearer)
-    {
-        const float mastDepth = avenue.camera.projectDepth(k_buildingDepths[k_cellTowerLayer]);
-        const float nearRoofDepth = avenue.camera.projectDepth(k_buildingDepths[k_cellTowerLayer + 1]);
-        const FloatPoint shift = sway * (1 / avenue.scale);
-        const SceneFrame frame = avenue.frame.within(Matrix3x2::Translation(shift * (k_horizonParallax + mastDepth)));
-        const FloatPoint base = mast.wallPoint(avenue, mast.front, mast.roof - k_atticHeight,
-            mast.faceWidth * k_cellTowerSetback);
-        const FloatPoint chimney = nearer.wallPoint(avenue, nearer.front, nearer.roof - 8, 19.5f)
-            + shift * (nearRoofDepth - mastDepth);
-        const FloatPoint dormer = mast.wallPoint(avenue, std::midpoint(mast.back, mast.front),
-            mast.roof - k_atticHeight, 3.5f);
-        PixelPath wires;
-        const auto addWire = [&](const FloatPoint joint, const FloatPoint anchor, const float firstDrop, const float secondDrop) {
-            const FloatPoint start = base + joint * avenue.camera.projectDepth(mast.front);
-            wires.moveTo(start);
-            wires.cubicTo({ std::lerp(start.x, anchor.x, 1.0f / 3), std::lerp(start.y, anchor.y, firstDrop) },
-                { std::lerp(start.x, anchor.x, 2.0f / 3), std::lerp(start.y, anchor.y, secondDrop) }, anchor);
-        };
-        addWire({ -3.2f, -53.5f }, chimney, .67f, .74f);
-        addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
-        const AvenueHaze haze = avenue.streetHaze(mast.front);
-        const Color wire = ambientColor(avenue.theme, Color::between(0xFF362F3B, k_cityShadow, avenueShadeAtDepth(mast.front)));
-        frame.drawPath(wires, SolidColor{ haze(wire).withOpacity(.85f) }, .32f * avenue.camera.projectDepth(mast.front));
     }
 }

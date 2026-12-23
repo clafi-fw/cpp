@@ -85,9 +85,8 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_chimneyHeight{ 17 };
     inline constexpr float k_tvAntennaHalfSpan{ 15 };
     export inline constexpr float k_cellTowerHeight{ 75 };
-    export inline constexpr std::size_t k_cellTowerLayer{ 3 };
     inline constexpr int k_cellTowerBuilding{ 6 };
-    export inline constexpr int k_lowRoofBuilding{ k_cellTowerBuilding + 1 };
+    inline constexpr int k_openLot{ k_cellTowerBuilding + 1 };
     export inline constexpr int k_cafeRooftopBuilding{ 4 };
     inline constexpr int k_opticianRooftopBuilding{ 63 };
     export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
@@ -206,6 +205,11 @@ namespace ClaFi::PathArt::HighWire
         bool hasCellTower;
         bool hasTvAntenna;
 
+        [[nodiscard]] constexpr bool facesSideStreet() const
+        {
+            return index + 1 == k_openLot;
+        }
+
         [[nodiscard]] constexpr FloatPoint wallPoint(const Avenue&, float depth, float elevation, float setback = 0.0f) const;
     };
 
@@ -316,7 +320,7 @@ namespace ClaFi::PathArt::HighWire
                 {
                     break;
                 }
-                if (depth >= farDepth && wallBack < front)
+                if (index != k_openLot && depth >= farDepth && wallBack < front)
                 {
                     const float curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6));
                     const float faceWidth = index == lastBuilding ? rowEnd / front - curb
@@ -335,7 +339,7 @@ namespace ClaFi::PathArt::HighWire
                         .faceWidth = faceWidth,
                         .hasCellTower = index == k_cellTowerBuilding,
                         .hasTvAntenna = index == k_cellTowerBuilding || index == k_grayCatBuilding
-                            || (index != k_lowRoofBuilding && pseudoRandom(index, 150) < .40f)
+                            || pseudoRandom(index, 150) < .40f
                     };
                     // Projecting signs and rooftop fixtures can enter the frame before the walls.
                     const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight

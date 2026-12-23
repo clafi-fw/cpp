@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Pavement;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Types;
@@ -93,6 +94,8 @@ namespace ClaFi::PathArt::HighWire
         // Each curb has its own paths so their raster bounds stop at that side of the road.
         for (const int side : { -1, 1 })
         {
+            constexpr float k_jointSpacing{ .24f };
+            const float nearDistance = side > 0 ? 1 - 2 * k_jointSpacing : 1;
             const auto point = [&](const float depth, const float offset, const float elevation) {
                 const float scale = avenue.camera.projectDepth(depth);
                 return FloatPoint{ side * offset * scale,
@@ -100,8 +103,8 @@ namespace ClaFi::PathArt::HighWire
             };
             const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
                 const float outerOffset, const float outerHeight) {
-                addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(1, innerOffset, innerHeight),
-                    point(1, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
+                addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(1 / nearDistance, innerOffset, innerHeight),
+                    point(1 / nearDistance, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
             };
             PixelPath sidewalk;
             PixelPath face;
@@ -110,7 +113,7 @@ namespace ClaFi::PathArt::HighWire
             addStrip(sidewalk, road, curbHeight, sidewalkBack, curbHeight);
             addStrip(face, road, 0, road, curbHeight);
             addStrip(cap, road, curbHeight, curbBack, curbHeight);
-            for (float distance = 1.0f; distance < 1 / k_tunnelDepth; distance += .24f)
+            for (float distance = nearDistance; distance < 1 / k_tunnelDepth; distance += k_jointSpacing)
             {
                 const float depth = 1 / distance;
                 const float farEdge = 1 / (distance + .008f);
@@ -122,6 +125,37 @@ namespace ClaFi::PathArt::HighWire
             ground.fillPath(cap, capPaint);
             ground.fillPath(joints, jointPaint);
         }
+    }
+
+    void drawShopLights(const Avenue& avenue, const SceneFrame& ground)
+    {
+        const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
+        forEachBuilding(avenue, k_crosswalkMiddle, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            if (building.side < 0)
+            {
+                return;
+            }
+            const Shop& shop = k_shops[building.index % k_shops.size()];
+            const auto base = [&](const float position) {
+                return building.wallPoint(avenue, std::lerp(building.back, building.front, position), elevation);
+            };
+            // Each pool of light follows the pavement along the display glass.
+            forEachDisplayBay([&](const float start, const float end) {
+                const FloatPoint back = base(start);
+                const FloatPoint along = base(end) - back;
+                if (along.y <= 0)
+                {
+                    return;
+                }
+                const FloatPoint center = back + along * .5f;
+                const SceneFrame pool = ground.within({ .a = .25f * center.x, .c = along.x, .d = along.y,
+                    .e = center.x, .f = center.y });
+                pool.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
+                    .radiusX = 1, .radiusY = 1,
+                    .stops = { { 0, shop.windowLight.withOpacity(.28f) }, { 1, shop.windowLight.withOpacity(0) } }
+                });
+            });
+        });
     }
 
     void drawPavementLights(const Avenue& avenue, const SceneFrame& ground)
@@ -164,6 +198,7 @@ namespace ClaFi::PathArt::HighWire
     {
         drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
+        drawShopLights(avenue, ground);
         drawPavementLights(avenue, ground);
     }
 }

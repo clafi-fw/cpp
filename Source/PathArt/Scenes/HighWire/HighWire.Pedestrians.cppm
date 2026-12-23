@@ -21,11 +21,13 @@ namespace ClaFi::PathArt::HighWire
         float stride{};
         int crossingDirection{};
         float opacity{ 1 };
+        bool walkingPastDisplay{};
     };
 
     export struct StreetCrowd
     {
         std::vector<Pedestrian> people;
+        std::vector<Pedestrian> sideStreet;
         float vehicleGreenStart{ k_earliestVehicleGreen };
     };
 
