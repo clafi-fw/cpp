@@ -331,8 +331,8 @@ namespace ClaFi::PathArt::HighWire
         const Color ivory = Color::between(shop.windowLight, 0xFFFFEED0, .66f);
         const bool cafe = shop.kind == ShopKind::Coffee;
         constexpr float k_doorHeight{ .72f };
-        constexpr float k_archCrown = k_shopFacadeFloors - .17f;
-        constexpr float k_transom = k_shopFacadeFloors - k_shopWindowHeadInset - .34f;
+        constexpr float k_archCrown = k_shopFacadeFloors - k_shopWindowHeadInset;
+        constexpr float k_transom = k_archCrown - .34f;
         constexpr float k_transomTop = k_transom + .028f;
         constexpr float k_transomCenter = std::midpoint(k_transom, k_transomTop);
         const auto drawFace = [&](const auto& atHeight, const auto& canopyEdge, const Color paint, const bool cornerDisplay) {
@@ -379,13 +379,11 @@ namespace ClaFi::PathArt::HighWire
             } });
 
             constexpr float k_doorGlassHead{ k_doorHeight - .035f };
-            constexpr float k_glassStart{ k_shopDoorStart + .013f };
-            constexpr float k_glassEnd{ k_shopDoorEnd - .013f };
             fillPanel(k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight,
                 SolidColor{ haze(Color::between(paint, endGlass, .5f)) });
             const float doorSill = cornerDisplay ? windowSill : .16f;
             const Color doorLight = haze.glowing(Color::between(shop.windowLight, paint, .38f));
-            fillPanel(k_glassStart, k_glassEnd, doorSill, k_doorGlassHead, LinearGradient{
+            fillPanel(k_shopDoorStart, k_shopDoorEnd, doorSill, k_doorGlassHead, LinearGradient{
                 atHeight(k_shopDoorCenter, k_doorGlassHead), atHeight(k_shopDoorCenter, doorSill), {
                     { 0, Color::between(doorLight, haze(ink), .65f) }, { .26f, doorLight },
                     { 1, haze(cornerDisplay ? accent : ink) }
@@ -402,8 +400,8 @@ namespace ClaFi::PathArt::HighWire
             PixelPath brass;
             {
                 const ScopedCanvasClip clipScope{ frame.canvas, displayWindows, &frame.toCanvas };
-                const auto addPendant = [&](const float x, const float lampHeight, const float cordTop) {
-                    addPanel(fittings, x - .002f, x + .002f, lampHeight, cordTop);
+                const auto addPendant = [&](const float x, const float lampHeight) {
+                    addPanel(fittings, x - .002f, x + .002f, lampHeight, k_transom);
                     addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
                         atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
                     addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
@@ -424,16 +422,16 @@ namespace ClaFi::PathArt::HighWire
                 };
                 if (cafe || cornerDisplay)
                 {
-                    for (int offset = -2; offset <= 2; ++offset)
+                    for (const int offset : { -2, -1, 1, 2 })
                     {
-                        addPendant(k_shopDoorCenter + offset * .18f, k_transom - .20f, offset == 0 ? k_archCrown : k_transom);
+                        addPendant(k_shopDoorCenter + offset * .18f, k_transom - .20f);
                     }
                 }
                 else if (shop.kind != ShopKind::Records)
                 {
                     for (const float x : { .14f, .27f })
                     {
-                        addPendant(x, k_transom - .30f, k_transom);
+                        addPendant(x, k_transom - .30f);
                     }
                 }
                 drawShopMerchandise(shelf, shop.kind, display);
@@ -472,7 +470,6 @@ namespace ClaFi::PathArt::HighWire
                 displayLight.withOpacity(k_shopWindowGlowOpacity),
                 k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) });
 
-            addPanel(brass, k_shopDoorEnd - .032f, k_shopDoorEnd - .022f, .25f, .40f);
             frame.fillPath(brass, SolidColor{ haze.glowing(ivory) });
             drawDoorCanopy(frame, atHeight, canopyEdge, display);
         };
