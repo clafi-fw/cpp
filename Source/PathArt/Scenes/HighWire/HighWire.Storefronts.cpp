@@ -344,9 +344,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 return;
             }
+            const bool isAvenueFace = across.y != 0;
             const auto fillPanel = [&](const float start, const float end, const float sill, const float head,
                 const Brush& brush) {
-                if (across.y == 0)
+                if (!isAvenueFace)
                 {
                     frame.fillRectangle(FloatRect::FromPoints(atHeight(start, head), atHeight(end, sill)), brush);
                     return;
@@ -440,15 +441,14 @@ namespace ClaFi::PathArt::HighWire
                 const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
                 const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
                 FloatPoint counterAxis{ counterWidth / 23, 0 };
-                if (cafe)
-                {
-                    // Tilt the whole cafГ© silhouette along the street-facing windowsill.
-                    const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
-                    counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
-                }
-                else if (shop.kind == ShopKind::Records)
+                if (shop.kind == ShopKind::Records)
                 {
                     counterAxis.x *= building.side;
+                }
+                else if (isAvenueFace || cafe)
+                {
+                    const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
+                    counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
                 }
                 const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
                     .e = counterCenter.x, .f = counterCenter.y });
