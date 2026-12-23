@@ -1,6 +1,7 @@
 export module ClaFi.PathArt.HighWireScene;
 
 import ClaFi.PathArt.HighWire.Walker;
+import ClaFi.PathArt.HighWire.Traffic;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
@@ -108,6 +109,7 @@ namespace ClaFi::PathArt
             ProgressiveSceneLayer sky;
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;
+            HighWire::WindowReflections windowReflections;
             std::optional<ProgressiveSceneLayer> gpuPavement{};
 
             template<typename Visit>

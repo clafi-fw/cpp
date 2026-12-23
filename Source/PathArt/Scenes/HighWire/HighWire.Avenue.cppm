@@ -119,6 +119,7 @@ namespace ClaFi::PathArt::HighWire
 
     export float maxCameraTravel(FloatPoint size);
 
+    export inline constexpr float k_wideCameraCoverage{ 2.0f };
     export inline constexpr float k_cameraSideMargin{ .15f };
     export FloatRect cameraBounds(const FloatRect& viewport, float sideMargin = k_cameraSideMargin);
 
@@ -173,6 +174,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
+        [[nodiscard]] LinearGradient asphaltGradient() const;
     };
 
     export Avenue avenueIn(const SceneFrame& frame, CameraPosition position, HighWireTheme theme,

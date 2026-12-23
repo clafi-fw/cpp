@@ -394,7 +394,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath asphalt;
         addQuad(asphalt, { -road * backDepth, bankY }, { road * backDepth, bankY },
             { halfAsphalt, bottom }, { -halfAsphalt, bottom });
-        fillShape(avenue.frame, asphalt, avenue.pavementGradient(0xFFA98673, 0xFF0E0E18));
+        fillShape(avenue.frame, asphalt, avenue.asphaltGradient());
     }
 
     void drawStreetWindowReflection(const SceneFrame& frame, const Avenue& avenue, const Building& building,

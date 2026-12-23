@@ -20,6 +20,8 @@ namespace ClaFi::PathArt::HighWire
     constexpr int k_windowBays{ 5 };
     constexpr float k_windowBayStart{ .21f };
     constexpr float k_windowBayEnd{ .72f };
+    constexpr float k_windowSillInStories{ .80f };
+    constexpr float k_windowHeightInStories{ .51f };
 
     // The share of a building's rooms that are lit, on average.
     constexpr float k_litWindowShare{ .55f };
@@ -441,6 +443,141 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
+    Color buildingLight(const HighWireTheme theme, const int index)
+    {
+        return theme == HighWireTheme::Night ? Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81))
+            : Color{ 0xFFE6B07F };
+    }
+
+    Color roomLight(const AvenueHaze& haze, const Color light, const std::size_t lightIndex)
+    {
+        return haze.glowing(Color::between(light, k_roomLights[lightIndex], .90f));
+    }
+
+    Color windowGlow(const HighWireTheme theme, const AvenueHaze& haze, const Color light)
+    {
+        return haze.glowing(theme == HighWireTheme::Night ? Color::between(light, 0xFFFFE6B9, .45f) : Color{ 0xFFFFE5A9 });
+    }
+
+    int shopFloorCount(const int index)
+    {
+        return index % 3 == 1 ? k_shopFacadeFloors : 1;
+    }
+
+    bool hasArchedWindows(const int storyNumber)
+    {
+        return storyNumber % 3 == 2;
+    }
+
+    void forEachFacadeBand(const Building& building, const float roof, const float ground, const auto& visit)
+    {
+        const int shopFloors = shopFloorCount(building.index);
+        const int upperFloors = building.floors - shopFloors;
+        const float story = (ground - roof) / building.floors;
+        for (int floor = 0; floor < upperFloors; ++floor)
+        {
+            // Each band sits between the sill and the row of arches below it.
+            if (!hasArchedWindows(building.floors - floor - 1))
+            {
+                continue;
+            }
+            const float sill = roof + (floor + k_windowSillInStories) * story;
+            const float nextLintel = floor + 1 < upperFloors ? sill - k_windowHeightInStories * story + story
+                : ground - (shopFloors - k_shopWindowHeadInset) * story;
+            const float center = std::midpoint(sill, nextLintel);
+            visit(center - .05f * story, center + .05f * story);
+        }
+    }
+
+    void drawReflectedStreet(const Avenue& avenue, const SceneFrame& glass, const WindowProjection& projection,
+        const float depth)
+    {
+        const Color tint = ambientColor(avenue.theme, 0xFF242338);
+        const SceneFrame wall = glass.within(Matrix3x2::Scale(glass.width / depth, glass.height / depth));
+        const float ground = avenue.height - avenue.horizon + avenue.cameraDrop;
+        const float bend = projection.curvature;
+        const auto curved = [bend](const FloatPoint point) {
+            return FloatPoint{
+                point.x + bend * point.y * point.y,
+                point.y - bend * point.x * point.x
+            };
+        };
+        forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            if (building.side != projection.buildingSide
+                || avenue.camera.projectDepth(building.back) == avenue.camera.projectDepth(building.front))
+            {
+                return;
+            }
+            const float roof = (building.roof + avenue.cameraDrop) / ground;
+            const float floors = static_cast<float>(building.floors);
+            const auto point = [&](const float along, const float floor) {
+                const float projectedDepth = avenue.camera.projectDepth(std::lerp(building.back, building.front, along));
+                const float elevation = std::lerp(roof, 1.0f, floor / floors);
+                return (projection.alongStreet + projection.downWall * elevation) * projectedDepth;
+            };
+            const auto panel = [&](PixelPath& path, const float left, const float right, const float top, const float bottom) {
+                const FloatPoint start = point(left, top);
+                FloatPoint from = start;
+                path.moveTo(curved(start));
+                // The quadratic distortion maps each straight edge to one quadratic Bezier.
+                for (const FloatPoint to : { point(right, top), point(right, bottom), point(left, bottom), start })
+                {
+                    path.quadTo({
+                        std::midpoint(from.x, to.x) + bend * from.y * to.y,
+                        std::midpoint(from.y, to.y) - bend * from.x * to.x
+                    }, curved(to));
+                    from = to;
+                }
+                path.close();
+            };
+            PixelPath facade;
+            facade.setFillRule(FillRule::EvenOdd);
+            panel(facade, 0, 1, 0, floors);
+            PixelPath ledges;
+            panel(ledges, 0, 1, 0, .09f);
+            forEachFacadeBand(building, 0, floors, [&](const float top, const float bottom) {
+                panel(ledges, 0, 1, top, bottom);
+            });
+            std::array<PixelPath, k_roomLights.size()> lights;
+            PixelPath displays;
+            for (int bay = 0; bay < k_windowBays; ++bay)
+            {
+                const float left = (bay + k_windowBayStart) / k_windowBays;
+                const float right = (bay + k_windowBayEnd) / k_windowBays;
+                for (int floor = 0; floor < building.floors - k_shopFacadeFloors; ++floor)
+                {
+                    const Room room = roomAt(building.index + k_streetWindowSalt, floor, bay);
+                    // An unlit room leaves an opening onto the sky reflected in the pane.
+                    PixelPath& panes = room.isLit ? lights[room.lightIndex] : facade;
+                    const float sill = floor + k_windowSillInStories;
+                    panel(panes, left, right, sill - k_windowHeightInStories, sill);
+                }
+                panel(displays, left, right, floors - 1.8f, floors - .2f);
+            }
+            const AvenueHaze haze = avenue.streetHaze(building.front);
+            const auto material = [&](const Color color) {
+                return SolidColor{ Color::between(tint, haze(ambientColor(avenue.theme, color)), projection.reflectance) };
+            };
+            fillShape(wall, facade, material(k_wallShadow));
+            fillShape(wall, ledges, material(0xFF956F64));
+            const Color light = buildingLight(avenue.theme, building.index);
+            const Color lampGlow = windowGlow(avenue.theme, haze, light);
+            const auto reflectedLight = [&](const Color color) {
+                return SolidColor{ Color::between(tint, color, .55f) };
+            };
+            for (std::size_t i = 0; i < lights.size(); ++i)
+            {
+                if (!lights[i].isEmpty())
+                {
+                    // The glow covers the pane as well as the wall. Use its center color at this scale.
+                    const Color pane = Color::between(roomLight(haze, light, i), lampGlow, k_windowGlowOpacity);
+                    fillShape(wall, lights[i], reflectedLight(pane));
+                }
+            }
+            fillShape(wall, displays, reflectedLight(haze.glowing(k_shops[building.index % k_shops.size()].windowLight)));
+        });
+    }
+
     struct Curtains
     {
         PixelPath openings;
@@ -513,9 +650,8 @@ namespace ClaFi::PathArt::HighWire
         const Color charcoal = shadedMaterial(0xFF443B4C);
         const Color windowTint = ambientColor(avenue.theme, Color::between(0xFF2F2735, k_cityShadow, ambientShade));
         const Color endGlass = Color::between(windowTint, k_cityShadow, facadeShade);
-        const bool night = avenue.theme == HighWireTheme::Night;
-        const Color light = night ? Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81)) : Color{ 0xFFE6B07F };
-        const Color lampGlow = haze.glowing(night ? Color::between(light, 0xFFFFE6B9, .45f) : Color{ 0xFFFFE5A9 });
+        const Color light = buildingLight(avenue.theme, index);
+        const Color lampGlow = windowGlow(avenue.theme, haze, light);
         const Color trimHighlight = shadedMaterial(light);
         const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
         const float eaves = roof + 3.5f;
@@ -549,7 +685,7 @@ namespace ClaFi::PathArt::HighWire
         const float story = (ground - roof) / floors;
         const bool groupWindowGlows = frame.canvas.backend()->type() == BackendType::Direct2D;
         float windowGlowReach = 0;
-        const int shopFloors = index % 3 == 1 ? k_shopFacadeFloors : 1;
+        const int shopFloors = shopFloorCount(index);
         const int upperFloors = floors - shopFloors;
         const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
         const bool hasIronBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
@@ -575,17 +711,14 @@ namespace ClaFi::PathArt::HighWire
         const auto endWall = [&](const float across, const float elevation) {
             return wall(front, elevation, across);
         };
-        const auto roomLight = [&](const std::size_t lightIndex) {
-            return haze.glowing(Color::between(light, k_roomLights[lightIndex], .90f));
-        };
         for (int floor = 0; floor < upperFloors; ++floor)
         {
             // The walls are drawn from the roof down. Count the arches from the street up.
             const int storyNumber = floors - floor;
             const bool usesShopLight = storyNumber <= k_shopFacadeFloors;
-            const bool arched = storyNumber % 3 == 2;
-            const float sill = roof + (floor + 0.80f) * story;
-            const float lintel = sill - 0.51f * story;
+            const bool arched = hasArchedWindows(storyNumber);
+            const float sill = roof + (floor + k_windowSillInStories) * story;
+            const float lintel = sill - k_windowHeightInStories * story;
             const float spring = std::lerp(lintel, sill, .43f);
             const auto addWindow = [&](PixelPath& windows, const auto& point, const float start, const float end) {
                 if (arched)
@@ -667,7 +800,7 @@ namespace ClaFi::PathArt::HighWire
                             else
                             {
                                 drawLitEndWindows(frame, litEndWindows, windowGlowReach,
-                                    roomLight(endRoom.lightIndex), lampGlow, k_windowGlowOpacity);
+                                    roomLight(haze, light, endRoom.lightIndex), lampGlow, k_windowGlowOpacity);
                                 litEndWindows.clear();
                             }
                         }
@@ -690,26 +823,18 @@ namespace ClaFi::PathArt::HighWire
                         wall(nearEdge, sill + 2.4f, -2), wall(farEdge, sill + 2.4f, -2));
                 }
             }
-            // A band runs above each row of arches, including the upper shop windows.
-            if (storyNumber % 3 == 0)
-            {
-                const float nextLintel = floor + 1 < upperFloors ? lintel + story
-                    : ground - (shopFloors - k_shopWindowHeadInset) * story;
-                const float bandCenter = std::midpoint(sill, nextLintel);
-                const float bandTop = bandCenter - .05f * story;
-                const float bandBottom = bandCenter + .05f * story;
-                addQuad(streetBands, wall(back, bandTop), wall(front, bandTop),
-                    wall(front, bandBottom), wall(back, bandBottom));
-                addQuad(endBands, wall(front, bandTop), wall(front, bandTop, faceWidth),
-                    wall(front, bandBottom, faceWidth), wall(front, bandBottom));
-            }
         }
+        forEachFacadeBand(building, roof, ground, [&](const float top, const float bottom) {
+            addQuad(streetBands, wall(back, top), wall(front, top), wall(front, bottom), wall(back, bottom));
+            addQuad(endBands, wall(front, top), wall(front, top, faceWidth),
+                wall(front, bottom, faceWidth), wall(front, bottom));
+        });
         drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, haze(windowTint));
         for (std::size_t i = 0; i < windowsByLight.size(); ++i)
         {
             if (!windowsByLight[i].isEmpty())
             {
-                fillShape(frame, windowsByLight[i], SolidColor{ roomLight(i) });
+                fillShape(frame, windowsByLight[i], SolidColor{ roomLight(haze, light, i) });
             }
         }
         // The panes on one end wall share a Direct2D blur even when their lamps differ.
@@ -772,7 +897,7 @@ namespace ClaFi::PathArt::HighWire
         fillShape(frame, railHighlights, SolidColor{ haze(Color::between(streetLedgeColor, trimHighlight, .6f)) });
         if (hasIronBalcony)
         {
-            const float sill = roof + (balconyFloor + .80f) * story;
+            const float sill = roof + (balconyFloor + k_windowSillInStories) * story;
             const float farEnd = bayDepth(balconyBay, .12f);
             const float nearEnd = bayDepth(balconyBay, .82f);
             drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),

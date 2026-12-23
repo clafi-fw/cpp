@@ -43,6 +43,7 @@ namespace ClaFi::PathArt
             const IntRect& area, int leftWeight, int topWeight);
         void compositeScaledBand(const Bitmap& source, FloatPoint at, const PixelView& target,
             const IntRect& area, float scale);
+        template<bool hasPathClip>
         void compositeTransformedBand(const Bitmap& source, FloatPoint at, const PixelView& target,
             const IntRect& area, const Matrix3x2& inverse);
     }
@@ -174,7 +175,8 @@ namespace ClaFi::PathArt
             && frameToPixels.c == m_sceneToPixels.c && frameToPixels.d == m_sceneToPixels.d
             && (m_sampling == Sampling::Bilinear || (offset.x == std::round(offset.x) && offset.y == std::round(offset.y)));
         const bool magnified = fits && m_sampling == Sampling::Bilinear && m_resolution < 1.0f;
-        if (!fits || magnified)
+        const bool hasPathClip = sameFrame && m_sampling == Sampling::Bilinear && Cpu::g_rasterBuffers.hasActiveClip;
+        if (!fits || magnified || hasPathClip)
         {
             if (sameFrame && m_sampling == Sampling::Bilinear
                 && drawTransformed(frame, frameToPixels, shift, magnified ? ZoomDetail::Prepared : zoomDetail))
@@ -335,9 +337,11 @@ namespace ClaFi::PathArt
         Matrix3x2 placement = devicePlacement * Matrix3x2::Scale(1.0f / m_resolution);
         const float scaleSquared = FloatPoint{ placement.a, placement.b }.lengthSquared();
         const float areaScale = placement.determinant();
-        // Bound each inverse sampling step to 2.5 source pixels, including in a zoomed-out pane.
+        // Path clips can expose just a few pixels of a reduced layer.
         const float largestAxis = std::max({ placement.a, std::abs(placement.b), std::abs(placement.c), placement.d });
-        if (placement.a <= 0 || placement.d <= 0 || areaScale < .4f * largestAxis
+        const Cpu::RasterBuffers& raster = Cpu::g_rasterBuffers;
+        const float minimumScale = raster.hasActiveClip ? .05f : .4f;
+        if (placement.a <= 0 || placement.d <= 0 || areaScale < minimumScale * largestAxis
             || (zoomDetail == ZoomDetail::Automatic && (placement.a < .995f
                 || !inRange(scaleSquared, .999998f, k_maxCachedZoom * k_maxCachedZoom)
                 || std::abs(placement.b) > .1f * placement.a
@@ -353,7 +357,11 @@ namespace ClaFi::PathArt
         const Matrix3x2 inverse = placement.inverseAxes() * Matrix3x2::Translation(-translation);
         IBackend& backend = *frame.canvas.backend();
         const PixelView target = backend.stagingView(FloatRect::FromSize(backend.size().toFloat()));
-        const IntRect reach = target.clippedPixels();
+        IntRect reach = target.clippedPixels();
+        if (raster.hasActiveClip && (!raster.activeClipMaskPtr || !reach.intersectWith(raster.clipBox.roundedOut())))
+        {
+            return true;
+        }
         if (reach.empty())
             return true;
         std::vector<IntRect> areas;
@@ -378,16 +386,15 @@ namespace ClaFi::PathArt
 
         // After a roll two bands can cover the same destination rows. Give each worker its
         // own rows and visit their bands in drawing order.
-        const int stripeCount = (lastRow - firstRow + k_bandRows - 1) / k_bandRows;
-        spreadOverCores(stripeCount, [&](const int stripe) {
-            const int top = firstRow + stripe * k_bandRows;
-            const IntRect rows{ reach.left, top, reach.right, std::min(top + k_bandRows, lastRow) };
+        const auto drawStripe = [&]<bool hasPathClip>(const IntRect& rows) {
             const auto drawRows = [&](const IntRect& part) {
                 for (std::size_t i = 0; i < areas.size(); ++i)
                 {
                     IntRect area = areas[i];
                     if (area.intersectWith(part))
-                        compositeTransformedBand(m_bands[i].pixels, m_bands[i].at * m_resolution, target, area, inverse);
+                    {
+                        compositeTransformedBand<hasPathClip>(m_bands[i].pixels, m_bands[i].at * m_resolution, target, area, inverse);
+                    }
                 }
             };
             if (clips.empty())
@@ -395,14 +402,27 @@ namespace ClaFi::PathArt
                 drawRows(rows);
                 return;
             }
-            auto clip = std::ranges::upper_bound(clips, top, {}, &IntRect::bottom);
+            auto clip = std::ranges::upper_bound(clips, rows.top, {}, &IntRect::bottom);
             for (; clip != clips.end() && clip->top < rows.bottom; ++clip)
             {
                 IntRect part = rows;
                 if (part.intersectWith(*clip))
                     drawRows(part);
             }
-        });
+        };
+        // The coverage mask belongs to the drawing thread. A staging view carries only its bounds.
+        if (raster.hasActiveClip)
+        {
+            drawStripe.template operator()<true>(reach);
+        }
+        else
+        {
+            const int stripeCount = (lastRow - firstRow + k_bandRows - 1) / k_bandRows;
+            spreadOverCores(stripeCount, [&](const int stripe) {
+                const int top = firstRow + stripe * k_bandRows;
+                drawStripe.template operator()<false>({ reach.left, top, reach.right, std::min(top + k_bandRows, lastRow) });
+            });
+        }
         backend.commitStagingView(target);
         return true;
     }
@@ -548,6 +568,7 @@ namespace ClaFi::PathArt
             }
         }
 
+        template<bool hasPathClip>
         void compositeTransformedBand(const Bitmap& source, const FloatPoint at, const PixelView& target,
             const IntRect& area, const Matrix3x2& inverse)
         {
@@ -573,8 +594,20 @@ namespace ClaFi::PathArt
                 auto u = xOffset + std::llround((.5 * inverse.a + py * inverse.c + inverse.e + .5) * unit);
                 auto v = yOffset + std::llround((.5 * inverse.b + py * inverse.d + inverse.f + .5) * unit);
                 Color* out = target.scanLineAbs({ area.left, y });
+                const float* coverage = nullptr;
+                if constexpr (hasPathClip)
+                {
+                    const Cpu::RasterBuffers& clip = Cpu::g_rasterBuffers;
+                    const IntPoint origin = clip.clipBox.topLeft().flooredToInt();
+                    coverage = clip.activeClipMaskPtr + static_cast<std::ptrdiff_t>(y - origin.y) * clip.m_clipStride
+                        + (area.left - origin.x);
+                }
                 for (int x = 0; x < area.width(); ++x, u += stepX, v += stepY)
                 {
+                    if (hasPathClip && coverage[x] == 0)
+                    {
+                        continue;
+                    }
                     if (static_cast<std::uint64_t>(u) >= limitX || static_cast<std::uint64_t>(v) >= limitY)
                         continue;
                     const Color* upper = source.pixel(static_cast<int>(u >> 24), static_cast<int>(v >> 24));
@@ -582,9 +615,11 @@ namespace ClaFi::PathArt
                     // With a slight roll, most groups advance one column per pixel and stay on one row.
                     const auto lastU = u + 7 * stepX;
                     const auto lastV = v + 7 * stepY;
-                    const bool consecutive = (lastU >> 24) == (u >> 24) + 7;
+                    const bool isConsecutive = (lastU >> 24) == (u >> 24) + 7;
                     if (x + 8 <= area.width() && (u >> 24) + 8 < source.width()
-                        && (consecutive || stepX <= unit) && (lastV >> 24) == (v >> 24))
+                        && (isConsecutive || stepX <= unit) && (lastV >> 24) == (v >> 24)
+                        && (!hasPathClip || _mm256_movemask_ps(_mm256_cmp_ps(
+                            _mm256_loadu_ps(coverage + x), _mm256_set1_ps(1.0f), _CMP_EQ_OQ)) == 255))
                     {
                         const __m256i right = weights(u, across);
                         const __m256i bottom = weights(v, down);
@@ -594,7 +629,7 @@ namespace ClaFi::PathArt
                         const __m256i tr = _mm256_sub_epi32(right, br);
                         const __m256i tl = _mm256_sub_epi32(_mm256_set1_epi32(256), _mm256_add_epi32(right, bl));
                         __m256i colors;
-                        if (consecutive)
+                        if (isConsecutive)
                         {
                             colors = sampleEight(upper, lower, tl, tr, bl, br, loadEight);
                         }
@@ -619,7 +654,8 @@ namespace ClaFi::PathArt
                     const unsigned tr = right - br;
                     const unsigned bl = bottom - br;
                     const unsigned tl = 256 - right - bl;
-                    Cpu::compositePixel(out[x], samplePixel(upper, lower, tl, tr, bl, br), 256);
+                    const unsigned opacity = hasPathClip ? static_cast<unsigned>(coverage[x] * 256) : 256;
+                    Cpu::compositePixel(out[x], samplePixel(upper, lower, tl, tr, bl, br), opacity);
                 }
             }
         }

@@ -70,6 +70,11 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
+    LinearGradient Avenue::asphaltGradient() const
+    {
+        return pavementGradient(0xFFA98673, 0xFF0E0E18);
+    }
+
     Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
         const float horizontalCoverage, const float sideMargin)
     {

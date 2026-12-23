@@ -90,7 +90,6 @@ namespace ClaFi::PathArt
             SceneGesture{ L"Mouse wheel", L"to zoom at the pointer" }
         };
 
-        constexpr float k_wideCameraCoverage{ 2.0f };
         constexpr float k_minPaneScale{ 1 / k_wideCameraCoverage };
         constexpr float k_turnSideMargin{ .52f };
         constexpr std::chrono::seconds k_followReleaseDelay{ 3 };
@@ -336,7 +335,8 @@ namespace ClaFi::PathArt
             cityLayer<drawBuildings<2>>(position, theme), cityLayer<drawBuildings<3>>(position, theme),
             cityLayer<drawBuildings<4>>(position, theme)
         },
-        bridgeFacades{ cityLayer<drawBridgeFacades>(position, theme) }
+        bridgeFacades{ cityLayer<drawBridgeFacades>(position, theme) },
+        windowReflections{ makeWindowReflections(position, theme) }
     {
     }
 
@@ -663,7 +663,8 @@ namespace ClaFi::PathArt
         const float signalPhase = animation.signal.cycleTime;
         const StreetCrowd& crowd = animation.crowdFor(canvas, bounds, m_theme);
         std::vector<CarLamps> distantLamps;
-        drawTraffic(street, ground, signalPhase, crowd.vehicleGreenStart, street.tunnelBackDepth(), k_signalDepth, &distantLamps);
+        drawTraffic(street, ground, city.windowReflections, signalPhase, crowd.vehicleGreenStart,
+            street.tunnelBackDepth(), k_signalDepth, &distantLamps);
         std::span<const Pedestrian> remainingPeople = crowd.people;
         drawPedestrians(street, ground, remainingPeople, k_tunnelDepth);
         const BridgeShadow projection{ street };
@@ -740,7 +741,8 @@ namespace ClaFi::PathArt
                 drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, k_signalDepth);
                 drawCrosswalkGantry(street, ground, signalPhase, crowd.vehicleGreenStart);
                 drawPedestriansAndLamps(street, ground, remainingPeople, k_signalDepth, nearDepth);
-                drawTraffic(street, ground, signalPhase, crowd.vehicleGreenStart, k_signalDepth, std::numeric_limits<float>::infinity());
+                drawTraffic(street, ground, city.windowReflections, signalPhase, crowd.vehicleGreenStart,
+                    k_signalDepth, std::numeric_limits<float>::infinity());
             }
             else
             {

@@ -1,9 +1,15 @@
 module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Buildings;
+import ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Railway;
 import ClaFi.PathArt.HighWire.StreetLayout;
+import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.PathArt.Scene;
+import ClaFi.Core.Graphics.Cpu.Canvas;
+import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -66,13 +72,15 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr float k_busHalfWidth{ 7.2f };
+
     struct Vehicle
     {
         int index;
         bool isBus;
         float depth;
 
-        [[nodiscard]] constexpr float halfWidth() const { return isBus ? 7.2f : 5.9f; }
+        [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
     };
 
     struct VehicleView
@@ -81,6 +89,8 @@ namespace ClaFi::PathArt::HighWire
         float taper;
         bool isApproaching;
         float pixelsPerUnit;
+        int lane;
+        float projectedDepth;
     };
 
     void addWheels(PixelPath& path, const Vehicle& vehicle, const VehicleView& view, const auto& point)
@@ -130,9 +140,407 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr float k_carSideSillOffset{ 5.32f };
+    constexpr float k_carSideHeadOffset{ 4.65f };
+    constexpr float k_busWindowTop{ 12.1f };
+    constexpr float k_busSideSill{ 6.0f };
+    constexpr FloatSize k_reflectionSize{ 384, 512 };
+    constexpr float k_reflectionDepth{ 2.5f };
+
+    Avenue reflectionAvenue(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme)
+    {
+        const FloatRect viewport{ 0, 0, 1200 * k_wideCameraCoverage, 670 };
+        const SceneFrame city = SceneFrame::FromBounds(frame.canvas, cameraBounds(viewport));
+        return avenueIn(city, position, theme, k_wideCameraCoverage);
+    }
+
+    FloatRect reflectionBounds(const Avenue& avenue, const int roadSide)
+    {
+        const float edge = avenue.roadHalfWidth * k_reflectionDepth;
+        return {
+            roadSide < 0 ? -edge : 0, avenue.horizon,
+            roadSide < 0 ? 0 : edge, avenue.horizon + (avenue.height - avenue.horizon) * k_reflectionDepth
+        };
+    }
+
+    // Each third of the layer follows one lane. Leave room at the sides for the bilinear filter.
+    constexpr float k_laneWidth{ k_reflectionSize.x / 3 };
+    constexpr float k_paneRadius{ .46f * k_laneWidth };
+
+    Color streetSample(const Bitmap& street, const float x, const float y)
+    {
+        const float u = std::clamp(x - .5f, 0.0f, street.width() - 1.0f);
+        const float v = std::clamp(y - .5f, 0.0f, street.height() - 1.0f);
+        const int left = std::min(static_cast<int>(u), street.width() - 2);
+        const int top = std::min(static_cast<int>(v), street.height() - 2);
+        const Color* upper = street.pixel(left, top);
+        const Color* lower = upper + street.stride();
+        return Color::between(Color::between(upper[0], upper[1], u - left),
+            Color::between(lower[0], lower[1], u - left), v - top);
+    }
+
+    constexpr float k_carGlassCenter{ .90f };
+
+    void drawGlassCloud(const SceneFrame& cloud, const bool night)
+    {
+        PixelPath bank;
+        bank.moveTo(-1, .26f);
+        bank.quadTo({ -.88f, .22f }, { -.73f, -.10f });
+        bank.quadTo({ -.59f, -.40f }, { -.47f, -.26f });
+        bank.cubicTo({ -.30f, -1.18f }, { .03f, -1.14f }, { .17f, -.52f });
+        bank.quadTo({ .36f, -.77f }, { .53f, -.18f });
+        bank.quadTo({ .67f, -.21f }, { .76f, .04f });
+        bank.quadTo({ .82f, .19f }, { 1, .18f });
+        bank.cubicTo({ .53f, .61f }, { .04f, .31f }, { -.43f, .48f });
+        bank.quadTo({ -.77f, .53f }, { -1, .26f });
+        bank.close();
+        fillShape(cloud, bank, LinearGradient{ { 0, -.96f }, { 0, .50f }, {
+            { 0, night ? 0x8FB9D7FDu : 0x97FFE5ADu },
+            { .38f, night ? 0x857D98C9u : 0x8AECAD85u },
+            { 1, night ? 0x5F3C5088u : 0x6E83526Cu }
+        } });
+        PixelPath wisp;
+        wisp.moveTo(-.60f, .79f);
+        wisp.quadTo({ -.19f, .40f }, { .67f, .68f });
+        wisp.quadTo({ .18f, .68f }, { -.06f, .84f });
+        wisp.quadTo({ -.40f, 1 }, { -.60f, .79f });
+        wisp.close();
+        fillShape(cloud, wisp, SolidColor{ night ? 0x457D9ED7u : 0x55FFC18Eu });
+    }
+
+    void drawGlassSky(const SceneFrame& glass, const Avenue& avenue)
+    {
+        // The middle of the pane samples y = 100 at the crosswalk. The same sky feeds all
+        // three lanes before the glass bends the reflected street.
+        const float crossing = avenue.camera.projectDepth(k_crosswalkMiddle) * glass.height / k_reflectionDepth;
+        const SceneFrame sky = glass.within(Matrix3x2::Scale(k_carGlassCenter * crossing / 100));
+        const FloatRect bounds = sky.toCanvas.inverse().mapRect(glass.canvas.clipBox());
+        const bool night = avenue.theme == HighWireTheme::Night;
+        fillBox(sky, bounds, LinearGradient{ { 0, 0 }, { 0, bounds.bottom }, {
+            { 0, night ? 0xFF485579 : 0xFF945E62 },
+            { .15f, night ? 0xFF283D68 : 0xFFBC816C },
+            { .50f, night ? 0xFF192748 : 0xFF875A69 },
+            { 1, night ? 0xFF0A122C : 0xFF473652 }
+        } });
+
+        constexpr FloatPoint k_center{ 24, 100 };
+        drawGlow(sky, k_center, 42, night ? 0x784D83CF : 0x8AFF9F52);
+        drawGlow(sky, k_center, 16, night ? 0xAFB1D7FF : 0xCFFFDA81);
+        fillDisc(sky, k_center, 7.6f, LinearGradient::Simple({ 24, 92 }, { 24, 108 },
+            night ? 0xFFF2F6FC : 0xFFFFEDB1, night ? 0xFFAAC9F2 : 0xFFFFB971));
+        if (night)
+        {
+            PixelPath maria;
+            maria.moveTo(20, 96);
+            maria.cubicTo({ 22, 94 }, { 25, 96 }, { 23, 98 });
+            maria.quadTo({ 20, 100 }, { 22, 104 });
+            maria.cubicTo({ 18, 104 }, { 17, 99 }, { 20, 96 });
+            maria.close();
+            fillShape(sky, maria, SolidColor{ 0x355276A1 });
+            fillDisc(sky, { 26, 103 }, 1.4f, SolidColor{ 0x30466798 });
+        }
+
+        // Each bank spans a fraction of its depth. A negative width reverses the trailing edge.
+        struct Cloud
+        {
+            float x;
+            float y;
+            float width;
+            float height;
+            float rise;
+        };
+        constexpr Cloud k_clouds[] = {
+            { .33f, 55, -.22f, .06f, .04f }, { .04f, 74, .23f, .09f, -.05f },
+            { -.03f, 99, -.17f, .07f, .04f }, { .04f, 136, -.23f, .083f, -.03f },
+            { -.04f, 191, .19f, .06f, -.04f }, { .38f, 216, -.26f, .055f, -.04f },
+            { .27f, 318, -.18f, .067f, -.08f }, { .02f, 363, -.21f, .051f, .04f },
+            { .11f, 498, .18f, .059f, -.05f }, { .32f, 611, -.27f, .087f, .07f }
+        };
+        for (const Cloud& cloud : k_clouds)
+        {
+            drawGlassCloud(sky.within(Matrix3x2{
+                .a = cloud.width * cloud.y, .b = cloud.rise * cloud.y, .d = cloud.height * cloud.y,
+                .e = cloud.x * cloud.y, .f = cloud.y
+            }), night);
+        }
+    }
+
+    void drawCarGlassLayer(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
+        const int roadSide, const WindowProjection& projection)
+    {
+        // A live fallback draws into a single pane. Keep its tint if the layer cannot be replayed.
+        if (frame.toCanvas != Matrix3x2::Identity())
+        {
+            fillBox(frame, FloatRect::FromSize(k_reflectionSize), SolidColor{ ambientColor(theme, 0xFF242338) });
+            return;
+        }
+        // Sample a finer street once. Only the three curved views survive in the layer.
+        const IntSize size = k_reflectionSize.toInt();
+        const int margin = size.x / 2;
+        const IntSize sourceSize = { 2 * size.x + 2 * margin, 2 * size.y };
+        const IntRect whole = IntRect::FromSize(sourceSize);
+        Canvas canvas{ std::make_unique<Cpu::CpuBackend>(sourceSize) };
+        Bitmap* street = nullptr;
+        {
+            const Cpu::HeldRasterClip heldClip{};
+            canvas.beginPaint(nullptr, whole);
+            const SceneFrame glass = SceneFrame::FromBounds(canvas, FloatRect::FromSize(k_reflectionSize));
+            Avenue avenue = reflectionAvenue(glass, position, theme);
+            // The sloped glass can see buildings outside the camera's field of view.
+            avenue.sceneryBounds.left = -avenue.halfWidth;
+            avenue.sceneryBounds.right = avenue.halfWidth;
+            const Matrix3x2 toStreet = Matrix3x2::Translation(static_cast<float>(margin), 0) * Matrix3x2::Scale(2);
+            const SceneFrame streetView = glass.within(toStreet);
+            drawGlassSky(streetView, avenue);
+            drawReflectedStreet(avenue, streetView, projection, k_reflectionDepth);
+            canvas.endPaint(nullptr, whole, street);
+        }
+
+        Bitmap lenses{ size };
+        for (int x = 0; x < size.x; ++x)
+        {
+            const float across = roadSide < 0 ? size.x - x - .5f : x + .5f;
+            const int lane = static_cast<int>(across / k_laneWidth);
+            const float axis = (lane + .5f) * k_laneWidth;
+            const float u = (across - axis) / k_paneRadius;
+            // The view widens faster toward the pillars. The same bow bends both clouds and window rows.
+            const float ray = (lane + .5f) / 3 + u * (.225f + .105f * u * u);
+            const float rise = 1 - .115f * u * u;
+            for (int y = 0; y < size.y; ++y)
+            {
+                const float depth = (y + .5f) / size.y;
+                lenses.setPixel(x, y, streetSample(*street, margin + ray * depth * (2 * size.x),
+                    rise * depth * sourceSize.y));
+            }
+        }
+        frame.canvas.drawBitmap(lenses, {});
+    }
+
+    float busWindowBase(const bool isApproaching)
+    {
+        return isApproaching ? 4.7f : 7.1f;
+    }
+
+    enum class RoadGlass
+    {
+        CarSide,
+        BusSide,
+        BusEnd
+    };
+
+    constexpr float k_busLane{ 2.5f / 3 };
+    constexpr float k_layerAspect{ k_reflectionSize.x / k_reflectionSize.y };
+
+    float busEndHeightRatio(const bool approaching, const float cameraHeight)
+    {
+        return std::midpoint(busWindowBase(approaching), k_busWindowTop) / cameraHeight;
+    }
+
+    Matrix3x2 busProjection(const int side, const RoadGlass glass, const float cameraHeight)
+    {
+        // The side panes follow the inner edge of the bus. The two end panes face along the lane.
+        const bool end = glass == RoadGlass::BusEnd;
+        const float lane = end ? k_busLane : k_busLane - k_busHalfWidth / k_roadHalfWidth;
+        const float slope = side * lane * k_layerAspect;
+        // Linearize the road reflection at the mid-height of the windshield or rear window.
+        const float scale = end ? 1 - 2 * busEndHeightRatio(side < 0, cameraHeight) : 1;
+        const float center = side < 0 ? k_reflectionSize.x : 0;
+        return {
+            .a = -scale,
+            .c = 2 * slope * scale,
+            .d = scale * scale,
+            .e = center * (1 + scale)
+        };
+    }
+
+    void drawBusGlassLayer(const SceneFrame& frame, const Avenue& avenue, const Matrix3x2& toRoad,
+        Matrix3x2 projection)
+    {
+        // The curb lane shears the reflection. Apply the shear by row so the light pools,
+        // lane markings and asphalt gradient all follow the same projection.
+        const IntSize size = k_reflectionSize.toInt();
+        const float shear = projection.c / projection.d;
+        const int extra = static_cast<int>(std::ceil(std::abs(shear) * size.y));
+        const int origin = shear > 0 ? extra : 0;
+        projection.c = 0;
+        projection.e += origin;
+        const Matrix3x2 toPixels = projection * toRoad.inverse();
+        const IntSize sourceSize{ size.x + extra + 1, size.y };
+        const IntRect whole = IntRect::FromSize(sourceSize);
+        Canvas canvas{ std::make_unique<Cpu::CpuBackend>(sourceSize) };
+        Bitmap* road = nullptr;
+        {
+            const Cpu::HeldRasterClip heldClip{};
+            canvas.beginPaint(nullptr, whole);
+            const SceneFrame pixels = SceneFrame::FromBounds(canvas, whole.toFloat());
+            drawReflectedRoad(avenue, pixels.within(toPixels), toPixels.inverse().mapRect(whole.toFloat()));
+            canvas.endPaint(nullptr, whole, road);
+        }
+        Bitmap pane{ size };
+        for (int y = 0; y < size.y; ++y)
+        {
+            const float start = origin - shear * (y + .5f);
+            const int left = static_cast<int>(start);
+            const Color* row = road->pixel(left, y);
+            for (int x = 0; x < size.x; ++x)
+            {
+                pane.setPixel(x, y, Color::between(row[x], row[x + 1], start - left));
+            }
+        }
+        frame.canvas.drawBitmap(pane, {});
+    }
+
+    void drawRoadLayer(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
+        const int roadSide, const RoadGlass glass, const float reflectance)
+    {
+        const Avenue avenue = reflectionAvenue(frame, position, theme);
+        const FloatRect road = reflectionBounds(avenue, roadSide);
+        const Matrix3x2 toRoad = Matrix3x2::FromExtent({}, k_reflectionSize, road);
+        const Color tint = ambientColor(theme, 0xFF242338);
+        if (glass == RoadGlass::CarSide)
+        {
+            constexpr Matrix3x2 k_acrossRoad{ .a = -1, .e = k_reflectionSize.x };
+            drawReflectedRoad(avenue, frame.within(k_acrossRoad * toRoad.inverse()), road);
+        }
+        else if (frame.toCanvas == Matrix3x2::Identity())
+        {
+            const float cameraHeight = (avenue.height - avenue.horizon) * k_roadHalfWidth / avenue.roadHalfWidth;
+            drawBusGlassLayer(frame, avenue, toRoad, busProjection(roadSide, glass, cameraHeight));
+        }
+        else
+        {
+            fillBox(frame, FloatRect::FromSize(k_reflectionSize), SolidColor{ tint });
+            return;
+        }
+        fillBox(frame, FloatRect::FromSize(k_reflectionSize), SolidColor{ tint.withOpacity(1 - reflectance) });
+    }
+
+    template<CameraPosition position, HighWireTheme theme, int side>
+    WindowReflections::Direction directionReflections()
+    {
+        constexpr auto k_filter = SceneLayer::Sampling::Bilinear;
+        return {
+            .cars = {
+                .end = SceneLayer{ [](const SceneFrame& frame) {
+                    constexpr WindowProjection k_windshield{ side, { .57f, 1.08f }, { .62f, -.24f }, .105f, .44f };
+                    constexpr WindowProjection k_rearWindow{ side, { .58f, 1.16f }, { .71f, -.32f }, .12f, .47f };
+                    drawCarGlassLayer(frame, position, theme, side, side < 0 ? k_windshield : k_rearWindow);
+                }, k_filter },
+                .side = SceneLayer{ [](const SceneFrame& frame) {
+                    drawRoadLayer(frame, position, theme, side, RoadGlass::CarSide, .46f);
+                }, k_filter }
+            },
+            .buses = {
+                .end = SceneLayer{ [](const SceneFrame& frame) {
+                    drawRoadLayer(frame, position, theme, side, RoadGlass::BusEnd, .60f);
+                }, k_filter },
+                .side = SceneLayer{ [](const SceneFrame& frame) {
+                    drawRoadLayer(frame, position, theme, side, RoadGlass::BusSide, .52f);
+                }, k_filter }
+            }
+        };
+    }
+
+    WindowReflections makeWindowReflections(const CameraPosition position, const HighWireTheme theme)
+    {
+        const auto make = [theme]<CameraPosition camera>() -> WindowReflections {
+            if (theme == HighWireTheme::Night)
+            {
+                return {
+                    directionReflections<camera, HighWireTheme::Night, -1>(),
+                    directionReflections<camera, HighWireTheme::Night, 1>()
+                };
+            }
+            return {
+                directionReflections<camera, HighWireTheme::Sunset, -1>(),
+                directionReflections<camera, HighWireTheme::Sunset, 1>()
+            };
+        };
+        return position == CameraPosition::TheAvenue ? make.template operator()<CameraPosition::TheAvenue>()
+            : make.template operator()<CameraPosition::Rooftops>();
+    }
+
+    SceneFrame carSideReflection(const SceneFrame& layer, const float glassSlope, const bool isApproaching)
+    {
+        // At each screen height mirror the road about the line where the glass meets the ground.
+        return layer.within(Matrix3x2{
+            .c = 2 * glassSlope,
+            .e = isApproaching ? layer.width : -layer.width
+        });
+    }
+
+    SceneFrame carEndReflection(const SceneFrame& car, const VehicleView& view,
+        const FloatPoint top, const FloatPoint bottom, const float halfWidth)
+    {
+        const float axis = (view.lane % 3 + .5f) * k_laneWidth;
+        const float depth = view.projectedDepth * k_reflectionSize.y / k_reflectionDepth;
+        const float height = depth * (view.isApproaching ? .22f : .19f);
+        const Matrix3x2 pane = {
+            .a = halfWidth / k_paneRadius,
+            .c = (bottom.x - top.x) / height,
+            .d = (bottom.y - top.y) / height
+        };
+        const FloatPoint center = (top + bottom) * .5f;
+        return { car.canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
+            car.canvas.transform() * car.toCanvas * Matrix3x2::Translation(center) * pane
+                * Matrix3x2::Translation(-axis, -k_carGlassCenter * depth) };
+    }
+
+    FloatPoint busEndOffset(const VehicleView& view, const float laneOffset, const float cameraHeight)
+    {
+        // Anchor the baked view at the pane center. Travel along the lane rolls the road
+        // through the glass and the driver's offset moves it sideways.
+        const float ratio = busEndHeightRatio(view.isApproaching, cameraHeight);
+        const float depth = view.projectedDepth * k_reflectionSize.y / k_reflectionDepth;
+        const float slope = (view.isApproaching ? -k_busLane : k_busLane) * k_layerAspect;
+        return { 2 * depth * (ratio * slope + laneOffset), 2 * depth * ratio * (1 - ratio) };
+    }
+
+    float busSideOffset(const VehicleView& view, const float laneOffset, const float cameraHeight)
+    {
+        const float ratio = std::midpoint(k_busSideSill, k_busWindowTop) / cameraHeight;
+        const float depth = view.projectedDepth * k_reflectionSize.y / k_reflectionDepth;
+        return 2 * laneOffset * depth * (1 - ratio) * (1 - .5f * view.taper);
+    }
+
+    struct GlassFade
+    {
+        float top;
+        float sill;
+    };
+
+    void drawWindows(const SceneFrame& car, PixelPath& windows, SceneLayer& layer, const SceneFrame& reflection,
+        const Color glass, const float presence, const GlassFade fade = {})
+    {
+        // Distant windows stay in the solid fill with the wheels and grille.
+        if (presence == 0)
+        {
+            return;
+        }
+        layer.prepare({ .bounds = FloatRect::FromSize(k_reflectionSize), .backend = car.canvas.backend()->type() });
+        {
+            const ScopedCanvasClip clip{ car.canvas, windows, &car.toCanvas };
+            const ScopedCanvasTransform devicePixels{ car.canvas };
+            layer.draw(reflection, {}, SceneLayer::ZoomDetail::Prepared);
+        }
+        if (fade.top < fade.sill)
+        {
+            // The tint stays with the pane as the reflected street moves through it.
+            const float start = std::lerp(fade.top, fade.sill, .30f);
+            fillShape(car, windows, LinearGradient::Simple({ 0, start }, { 0, fade.sill },
+                glass.withOpacity(1 - presence), glass.withOpacity(1 - .80f * presence)));
+        }
+        else if (presence < 1)
+        {
+            fillShape(car, windows, SolidColor{ glass.withOpacity(1 - presence) });
+        }
+        windows.clear();
+    }
+
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
-        const Color paint, const HighWireTheme theme, const AvenueHaze& haze,
-        PixelPath& path, const std::span<CarLamps> lampsBehind)
+        WindowReflections::Glass& layers, const SceneFrame& endGlass, const SceneFrame& sideGlass,
+        const Color paint, const HighWireTheme theme, const AvenueHaze& haze, PixelPath& path,
+        const std::span<CarLamps> lampsBehind)
     {
         const bool isBus = vehicle.isBus;
         const float depth = vehicle.depth;
@@ -169,10 +577,10 @@ namespace ClaFi::PathArt::HighWire
         const float base = isBus ? 1.05f : .67f;
         const float bottom = std::lerp(base, .13f, detail);
         const float sill = view.isApproaching ? .25f : .13f;
+        const float farSill = view.isApproaching ? .87f : .75f;
         const float roofStart = view.isApproaching ? .42f : .27f;
         const float roofEnd = view.isApproaching ? .73f : .58f;
         constexpr float k_roofHeight{ 7.2f };
-        // Join the cabin and the lower body in one silhouette.
         path.moveTo(point(-halfWidth + .8f, 0, bottom));
         path.lineTo(point(halfWidth - .8f, 0, bottom));
         path.quadTo(point(halfWidth, 0, bottom), point(halfWidth, .03f, bottom));
@@ -189,7 +597,7 @@ namespace ClaFi::PathArt::HighWire
         const auto addCabin = [&](PixelPath& outline) {
             outline.moveTo(point(-5.4f, sill, shoulder - .2f));
             outline.lineTo(point(5.4f, sill, shoulder - .2f));
-            outline.lineTo(point(5.4f, view.isApproaching ? .87f : .75f, shoulder - .2f));
+            outline.lineTo(point(5.4f, farSill, shoulder - .2f));
             outline.lineTo(point(4.6f, roofEnd, k_roofHeight));
             outline.lineTo(point(-4.6f, roofEnd, k_roofHeight));
             outline.lineTo(point(-4.6f, roofStart, k_roofHeight));
@@ -203,42 +611,61 @@ namespace ClaFi::PathArt::HighWire
                 : car.toCanvas.transform(point(0, roofEnd, k_roofHeight)).y - roll;
             clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
         }
+        const Color sidePaint = Color::between(body, glass, .41f * detail);
         if (!isBus)
         {
+            // The cabin hides the near edge of the far hood or trunk.
+            fill(sidePaint);
+            deck(5.4f, farSill, .98f, shoulder);
+            fill(roof);
             addCabin(path);
         }
-        fill(Color::between(body, glass, .41f * detail));
+        fill(sidePaint);
         if (detail > 0)
         {
             fillBox(car, { .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, SolidColor{ haze(body).withOpacity(detail) });
         }
-        const float busWindowBase = view.isApproaching ? 4.7f : 7.1f;
+        const float busSill = busWindowBase(view.isApproaching);
+        const float reflectionPresence = smoothStep(10, 28, pixelWidth);
+        const Color distantGlass = haze(glass);
         if (isBus)
         {
             deck(halfWidth - .18f, .01f, .99f, shoulder);
             sidePanel(.01f, .99f, 4, 4.7f);
             fill(roof);
-            path.addRect({ -6.5f, -12.1f, 6.5f, -busWindowBase });
-            path.addRect({ -5.2f, -14.1f, 5.2f, -12.5f });
+            path.addRect({ -6.5f, -k_busWindowTop, 6.5f, -busSill });
+            drawWindows(car, path, layers.end, endGlass, distantGlass, reflectionPresence);
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
-                sidePanel(start, start + .14f, 6, 12.1f);
+                sidePanel(start, start + .14f, k_busSideSill, k_busWindowTop);
             }
         }
         else
         {
-            deck(4.5f, roofStart, roofEnd, k_roofHeight);
+            deck(4.5f, roofStart, roofEnd - .025f, k_roofHeight);
             addQuad(path, point(-5.45f, .02f, 3.15f), point(5.45f, .02f, 3.15f),
                 point(5.4f, sill, shoulder), point(-5.4f, sill, shoulder));
             fill(roof);
-            addQuad(path, point(-4.95f, sill, 3.75f), point(4.95f, sill, 3.75f),
-                point(4.2f, roofStart, 6.9f), point(-4.2f, roofStart, 6.9f));
+            const FloatPoint bottomLeft = point(-4.95f, sill, 3.75f);
+            const FloatPoint bottomRight = point(4.95f, sill, 3.75f);
+            const FloatPoint topRight = point(4.2f, roofStart, 6.9f);
+            const FloatPoint topLeft = point(-4.2f, roofStart, 6.9f);
+            addQuad(path, bottomLeft, bottomRight, topRight, topLeft);
+            const SceneFrame windshield = carEndReflection(car, view, (topLeft + topRight) * .5f,
+                (bottomLeft + bottomRight) * .5f, std::abs(bottomRight.x - bottomLeft.x) * .5f);
+            drawWindows(car, path, layers.end, windshield, distantGlass, reflectionPresence,
+                { topLeft.y, bottomLeft.y });
             const float pillar = std::midpoint(roofStart, roofEnd);
-            addQuad(path, point(5.32f, sill + .06f, 3.8f), point(5.32f, pillar - .02f, 3.8f),
-                point(4.65f, pillar - .02f, 6.8f), point(4.65f, roofStart + .03f, 6.8f));
-            addQuad(path, point(5.32f, pillar + .02f, 3.8f), point(5.32f, view.isApproaching ? .82f : .70f, 3.8f),
-                point(4.65f, roofEnd - .02f, 6.8f), point(4.65f, pillar + .02f, 6.8f));
+            addQuad(path, point(k_carSideSillOffset, sill + .06f, 3.8f), point(k_carSideSillOffset, pillar - .02f, 3.8f),
+                point(k_carSideHeadOffset, pillar - .02f, 6.8f), point(k_carSideHeadOffset, roofStart + .03f, 6.8f));
+            addQuad(path, point(k_carSideSillOffset, pillar + .02f, 3.8f), point(k_carSideSillOffset, farSill - .05f, 3.8f),
+                point(k_carSideHeadOffset, roofEnd - .02f, 6.8f), point(k_carSideHeadOffset, pillar + .02f, 6.8f));
+        }
+        drawWindows(car, path, layers.side, sideGlass, distantGlass, reflectionPresence);
+        if (isBus)
+        {
+            path.addRect({ -5.2f, -14.1f, 5.2f, -12.5f });
         }
         addWheels(path, vehicle, view, point);
         path.addRect({ -2.65f, -2.48f, 2.65f, -1.27f });
@@ -252,11 +679,11 @@ namespace ClaFi::PathArt::HighWire
         {
             const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
             const Color cabinLight = haze.glowing(Color::between(glass, cabin, .34f));
-            path.addRect({ -.16f, -12.1f, .16f, -busWindowBase });
+            path.addRect({ -.16f, -k_busWindowTop, .16f, -busSill });
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
-                sidePanel(start, start + .14f, 10.1f, 12.1f);
+                sidePanel(start, start + .14f, 10.1f, k_busWindowTop);
             }
             fillShape(car, path, SolidColor{ cabinLight.withOpacity(detail) });
             path.clear();
@@ -270,8 +697,6 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            addQuad(path, point(-4.2f, roofStart, 6.9f), point(4.2f, roofStart, 6.9f),
-                point(4.36f, std::lerp(roofStart, sill, .22f), 6.2f), point(-4.64f, std::lerp(roofStart, sill, .6f), 5));
             fill(Color::between(glass, sky, .23f).withOpacity(detail));
         }
     }
@@ -449,14 +874,17 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawTraffic(const Avenue& avenue, const SceneFrame& ground, const float cycleTime, const float greenStart,
-        const float farDepth, const float nearDepth, std::vector<CarLamps>* deferredLamps)
+    void drawTraffic(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
+        const float cycleTime, const float greenStart, const float farDepth, const float nearDepth,
+        std::vector<CarLamps>* deferredLamps)
     {
         constexpr std::array<Color, 7> k_paint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
             0xFFA28077, 0xFF666A76, 0xFF7D5656, 0xFF96664A };
         const float groundHeight = avenue.height - avenue.horizon;
         const float rooftopGroundHeight = groundHeight + avenue.cameraDrop;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
+        const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
+        const float cameraHeight = groundHeight / roadScale;
         const float bodyScale = avenue.roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
         const FloatRect clip = ground.canvas.clipBox();
         const float groundScale = ground.toCanvas.getScaleFactor();
@@ -466,6 +894,12 @@ namespace ClaFi::PathArt::HighWire
         for (int lane = 0; lane < 6; ++lane)
         {
             const bool approaching = lane < 3;
+            WindowReflections::Direction& layers = approaching ? windowReflections.approaching : windowReflections.receding;
+            const FloatRect road = reflectionBounds(avenue, approaching ? -1 : 1);
+            const SceneFrame reflection = {
+                ground.canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
+                ground.canvas.transform() * ground.toCanvas * Matrix3x2::FromExtent({}, k_reflectionSize, road)
+            };
             const float laneX = (lane - 2.5f) * avenue.roadHalfWidth / 3;
             const std::size_t laneStart = deferredLamps ? deferredLamps->size() : 0;
             vehicles.clear();
@@ -512,11 +946,21 @@ namespace ClaFi::PathArt::HighWire
                     ? smoothStep(farDepth,
                         farDepth + (k_tunnelDepth - farDepth) * k_tunnelShadeSolidShare, depth)
                     : 1.0f;
-                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit };
+                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, projectedDepth };
                 const std::span<CarLamps> lampsBehind = deferredLamps
                     ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
                 const AvenueHaze haze = avenue.streetHaze(depth);
-                drawVehicle(car, vehicle, view, k_paint[index % k_paint.size()], avenue.theme, haze, path, lampsBehind);
+                const float laneOffset = (lateral - laneX) * slopeScale;
+                constexpr float k_paneOffset{ std::midpoint(k_carSideSillOffset, k_carSideHeadOffset) };
+                const float paneX = lateral + (approaching ? k_paneOffset : -k_paneOffset) * roadScale;
+                const SceneFrame sideGlass = bus
+                    ? reflection.within(Matrix3x2::Translation(busSideOffset(view, laneOffset, cameraHeight), 0))
+                    : carSideReflection(reflection, paneX * slopeScale, approaching);
+                const SceneFrame endGlass = bus
+                    ? reflection.within(Matrix3x2::Translation(busEndOffset(view, laneOffset, cameraHeight)))
+                    : reflection;
+                drawVehicle(car, vehicle, view, bus ? layers.buses : layers.cars, endGlass, sideGlass,
+                    k_paint[index % k_paint.size()], avenue.theme, haze, path, lampsBehind);
                 const float offset = vehicle.halfWidth() - 1.8f;
                 const float distance = 1 - smoothStep(.06f, .45f, depth);
                 const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);

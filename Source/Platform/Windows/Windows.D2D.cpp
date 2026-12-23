@@ -675,6 +675,26 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::drawPixelView(const PixelView& view, const float opacity)
     {
+        if (m_isPainting && m_renderTarget && !m_targetBitmap)
+        {
+            // A command list keeps a reference to each bitmap. Give each upload its own pixels until replay.
+            IntRect area = view.clippedPixels();
+            if (!area.intersectWith(IntRect::FromSize(m_size)))
+            {
+                return;
+            }
+            const D2D1_BITMAP_PROPERTIES properties = D2D1::BitmapProperties(
+                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+            const UINT32 pitch = static_cast<UINT32>(view.stride() * sizeof(Color));
+            ComPtr<ID2D1Bitmap> bitmap;
+            if (SUCCEEDED(m_renderTarget->CreateBitmap(D2D1::SizeU(area.width(), area.height()),
+                view.scanLineAbs(area.topLeft()), pitch, &properties, bitmap.GetAddressOf())))
+            {
+                const D2D1_RECT_F destination = nativeRect(area.toFloat());
+                m_renderTarget->DrawBitmap(bitmap.Get(), &destination, opacity);
+            }
+            return;
+        }
         const IntRect area = uploadPixels(view);
         if (!area.empty())
         {
@@ -690,7 +710,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         D2D1::Matrix3x2F transform;
         m_renderTarget->GetTransform(&transform);
-        if (views.size() == 1 || !transform.IsIdentity())
+        if (!m_targetBitmap || views.size() == 1 || !transform.IsIdentity())
         {
             IBackend::drawPixelViews(views, opacity);
             return;

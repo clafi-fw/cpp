@@ -13,5 +13,16 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawBuilding(const Avenue&, const SceneFrame& frame, const Building&);
 
+    export struct WindowProjection
+    {
+        int buildingSide;
+        FloatPoint alongStreet;
+        FloatPoint downWall;
+        float curvature;
+        float reflectance;
+    };
+
+    export void drawReflectedStreet(const Avenue&, const SceneFrame& glass, const WindowProjection&, float depth);
+
     export void drawCellTowerWires(const Avenue&, FloatPoint sway, const Building& mast, const Building& nearer);
 }

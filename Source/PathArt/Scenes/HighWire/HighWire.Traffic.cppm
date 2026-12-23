@@ -1,6 +1,7 @@
 export module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -27,6 +28,27 @@ namespace ClaFi::PathArt::HighWire
 
     export float curbLaneBrakingTime(int bank, float progress);
 
-    export void drawTraffic(const Avenue&, const SceneFrame& ground, float cycleTime, float greenStart,
-        float farDepth, float nearDepth, std::vector<CarLamps>* deferredLamps = nullptr);
+    export struct WindowReflections
+    {
+        struct Glass
+        {
+            SceneLayer end;
+            SceneLayer side;
+        };
+
+        struct Direction
+        {
+            Glass cars;
+            Glass buses;
+        };
+
+        Direction approaching;
+        Direction receding;
+    };
+
+    export [[nodiscard]] WindowReflections makeWindowReflections(CameraPosition, HighWireTheme);
+
+    export void drawTraffic(const Avenue&, const SceneFrame& ground, WindowReflections&,
+        float cycleTime, float greenStart, float farDepth, float nearDepth,
+        std::vector<CarLamps>* deferredLamps = nullptr);
 }
