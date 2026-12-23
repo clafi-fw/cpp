@@ -262,7 +262,7 @@ namespace ClaFi::PathArt::HighWire
     void drawDistantRoofs(const Avenue& avenue)
     {
         const SceneFrame skyline = avenue.frame.within(Matrix3x2::Translation(0, avenue.horizon));
-        const SceneFrame west = skyline.within(Matrix3x2::Translation(107, 2) * Matrix3x2::Scale(.90f));
+        const SceneFrame west = skyline.within(Matrix3x2::Translation(107, -23.32f) * Matrix3x2::Scale(.90f));
         drawWestSkyline(west, avenue);
         const AvenueHaze haze = avenue.streetHaze(k_skylineDepths.back());
         const auto surface = [&](const Color color) {
@@ -304,7 +304,7 @@ namespace ClaFi::PathArt::HighWire
         drawRiverTowerWindows(avenue);
         const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(-90, avenue.horizon)
             * Matrix3x2::Scale(.70f));
-        constexpr float k_top{ -56 };
+        constexpr float k_top{ -65 };
         const SolidColor masonry = surface(0xFF875B53);
         tower.fillRectangle({ -8, k_top, 8, 0 }, masonry);
         tower.fillRectangle({ -11, k_top, 11, k_top + 3 }, masonry);

@@ -73,14 +73,16 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
         const int antennaSeed = building.hasCellTower ? building.index + 1 : building.index;
         const float mastHeight = tvAntennaHeight(building.index) - 6 - 5 * pseudoRandom(antennaSeed, 13);
-        const float heading = k_2Pi * pseudoRandom(antennaSeed, 25);
+        const Matrix3x2 lean = byCat ? Matrix3x2::RotationDeg(6) : Matrix3x2::Identity();
+        const FloatPoint mastTop = lean.transform({ 0, -mastHeight });
+        const float heading = k_2Pi * (byCat ? .40f : pseudoRandom(antennaSeed, 25));
         const float across = std::cos(heading);
         const float away = std::sin(heading);
         constexpr float k_depthForeshortening = .42f;
-        const FloatPoint boomDirection = { across, -k_depthForeshortening * away };
-        const FloatPoint rodDirection = { -away, -k_depthForeshortening * across };
+        const FloatPoint boomDirection = lean.transformVector({ across, -k_depthForeshortening * away });
+        const FloatPoint rodDirection = lean.transformVector({ -away, -k_depthForeshortening * across });
         const auto boomAt = [&](const float distance) {
-            return FloatPoint{ 0, -mastHeight } + boomDirection * distance;
+            return mastTop + boomDirection * distance;
         };
 
         const float cableRoute = pseudoRandom(antennaSeed, 26);
@@ -95,7 +97,7 @@ namespace ClaFi::PathArt::HighWire
         lead.moveTo(cableStart);
         if (cableRoute < .33f)
         {
-            const FloatPoint mastClip = { 0, -.48f * mastHeight };
+            const FloatPoint mastClip = mastTop * .48f;
             lead.quadTo({ cableStart.x, mastClip.y + 2 }, mastClip);
             cableStart = mastClip;
         }
@@ -104,7 +106,7 @@ namespace ClaFi::PathArt::HighWire
 
         const SolidColor steel = { metal };
         antenna.drawPath(lead, steel, .43f);
-        antenna.drawLine({ 0, 0 }, boomAt(0), steel, 1.15f);
+        antenna.drawLine({ 0, 0 }, mastTop, steel, 1.15f);
         antenna.drawLine(boomAt(-11), boomAt(12), steel, .85f);
         for (int rod = 0; rod < 5; ++rod)
         {
