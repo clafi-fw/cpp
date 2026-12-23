@@ -300,20 +300,22 @@ namespace ClaFi::PathArt::HighWire
         const auto& visit)
     {
         const float railwayBack = avenue.tunnelBackDepth();
-        constexpr float k_lotSpacing{ 1.045f };
-        constexpr float k_railwayFront{ k_tunnelDepth * k_lotSpacing };
+        constexpr float k_lotScale{ 1.045f };
+        constexpr float k_railwayFront{ k_tunnelDepth * k_lotScale };
+        const float curb = 1.30f * avenue.roadHalfWidth;
         // Both outer walls fit inside the manual camera's travel even in portrait views.
         const float rowEnd = 6.75f * avenue.roadHalfWidth;
         for (const int side : { -1, 1 })
         {
             const int lastBuilding = side < 0 ? k_lastLeftBuilding : k_lastRightBuilding;
             const float sideLimit = side < 0 ? -avenue.sceneryBounds.left : avenue.sceneryBounds.right;
-            float back = side < 0 ? 0.06f : 0.07f;
+            float lotStart = side < 0 ? 0.06f : 0.07f;
+            float back = lotStart;
             const float rowLimit = std::min(sideLimit, avenue.halfWidth);
             for (int i = 0; back * avenue.roadHalfWidth < rowLimit; ++i)
             {
                 const int index = i + (side + 1) * 31;
-                const float front = back * (1.24f + 0.32f * pseudoRandom(index, 3));
+                const float front = lotStart * (1.24f + 0.32f * pseudoRandom(index, 3));
                 const float wallBack = front <= railwayBack ? back : std::max(back, k_railwayFront);
                 const float depth = std::midpoint(wallBack, front);
                 if (depth >= nearDepth || index > lastBuilding)
@@ -322,7 +324,6 @@ namespace ClaFi::PathArt::HighWire
                 }
                 if (index != k_openLot && depth >= farDepth && wallBack < front)
                 {
-                    const float curb = avenue.roadHalfWidth * (1.24f + 0.15f * pseudoRandom(index, 6));
                     const float faceWidth = index == lastBuilding ? rowEnd / front - curb
                         : 125 + 80 * pseudoRandom(index, 11);
                     // Both cameras see the same floors, even when a tall pane stretches the street below the wire.
@@ -354,7 +355,9 @@ namespace ClaFi::PathArt::HighWire
                         visit(building);
                     }
                 }
-                back = front * k_lotSpacing;
+                // Adjoining walls meet at the same corner. The side street keeps its full width.
+                lotStart = front * k_lotScale;
+                back = index == k_openLot ? lotStart : front;
             }
         }
     }
