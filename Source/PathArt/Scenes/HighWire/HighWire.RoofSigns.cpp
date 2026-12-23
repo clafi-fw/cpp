@@ -15,12 +15,21 @@ namespace ClaFi::PathArt::HighWire
 
     RooftopNeonFace rooftopNeonFace(const Avenue& avenue, const Building& building)
     {
-        const float far = std::lerp(building.back, building.front, .03f);
-        const float near = std::lerp(building.back, building.front, .97f);
+        const bool isRightCafe = building.index == k_rightCafeBuilding;
+        const float margin = isRightCafe ? .07f : .03f;
+        const float setback = isRightCafe ? 0.0f : 5.0f;
+        const float scale = isRightCafe ? .60f : 1.0f;
+        const float base = building.roof - (isRightCafe ? 2.5f : 0.0f);
+        const float far = std::lerp(building.back, building.front, margin);
+        const float near = std::lerp(building.back, building.front, 1 - margin);
         const float left = building.side < 0 ? near : far;
         const float right = building.side < 0 ? far : near;
-        return { building.wallPoint(avenue, left, building.roof, 5), building.wallPoint(avenue, right, building.roof, 5),
-            avenue.camera.projectDepth(left), avenue.camera.projectDepth(right) };
+        return {
+            building.wallPoint(avenue, left, base, setback),
+            building.wallPoint(avenue, right, base, setback),
+            avenue.camera.projectDepth(left) * scale,
+            avenue.camera.projectDepth(right) * scale
+        };
     }
 
     FloatPoint RooftopNeonFace::point(const float along, const float height) const
@@ -288,8 +297,8 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         PixelPath emblem;
-        const bool cafe = buildingIndex == k_cafeRooftopBuilding;
-        if (cafe)
+        const bool hasCafeSign = hasCafeNeon(buildingIndex);
+        if (hasCafeSign)
         {
             addCafeNeon(face, emblem, letters);
             const SolidColor copper{ haze(0xFF965951) };
@@ -300,7 +309,7 @@ namespace ClaFi::PathArt::HighWire
         {
             addOpticianNeon(face, emblem, letters);
         }
-        lightTubes(emblem, cafe ? 0xFFFFB574 : 0xFFFFC578);
-        lightTubes(letters, cafe ? 0xFFFF8B75 : 0xFFFF799F);
+        lightTubes(emblem, hasCafeSign ? 0xFFFFB574 : 0xFFFFC578);
+        lightTubes(letters, hasCafeSign ? 0xFFFF8B75 : 0xFFFF799F);
     }
 }

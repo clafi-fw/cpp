@@ -65,17 +65,18 @@ namespace ClaFi::PathArt::HighWire
 
     void drawTvAntenna(const SceneFrame& frame, const Building& building, const Avenue& avenue, const Color metal)
     {
-        const bool byCat = building.index == k_loungingCatBuilding;
-        const float depth = std::lerp(building.back, building.front, byCat ? .395f : .60f);
+        const bool isByCat = building.index == k_loungingCatBuilding;
+        const bool isByBird = building.index == k_antennaBirdBuilding;
+        const float depth = std::lerp(building.back, building.front, isByCat || isByBird ? .395f : .60f);
         const float ridge = building.roof - k_atticHeight;
         const FloatPoint base = building.wallPoint(avenue, depth, ridge, 5);
         const float scale = avenue.camera.projectDepth(depth);
         const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
         const int antennaSeed = building.hasCellTower ? building.index + 1 : building.index;
         const float mastHeight = tvAntennaHeight(building.index) - 6 - 5 * pseudoRandom(antennaSeed, 13);
-        const Matrix3x2 lean = byCat ? Matrix3x2::RotationDeg(6) : Matrix3x2::Identity();
+        const Matrix3x2 lean = isByCat ? Matrix3x2::RotationDeg(6) : Matrix3x2::Identity();
         const FloatPoint mastTop = lean.transform({ 0, -mastHeight });
-        const float heading = k_2Pi * (byCat ? .40f : pseudoRandom(antennaSeed, 25));
+        const float heading = k_2Pi * (isByCat ? .40f : pseudoRandom(antennaSeed, 25));
         const float across = std::cos(heading);
         const float away = std::sin(heading);
         constexpr float k_depthForeshortening = .42f;
@@ -86,7 +87,7 @@ namespace ClaFi::PathArt::HighWire
         };
 
         const float cableRoute = pseudoRandom(antennaSeed, 26);
-        const float entryDepth = byCat ? std::midpoint(building.back, building.front)
+        const float entryDepth = isByCat ? std::midpoint(building.back, building.front)
             : std::lerp(building.back, building.front, std::lerp(.10f, .94f, pseudoRandom(antennaSeed, 19)));
         const FloatPoint roofEntry = cableRoute > .67f
             ? building.wallPoint(avenue, building.front, building.roof - k_chimneyHeight + 1, 19.5f)

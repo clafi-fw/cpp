@@ -88,12 +88,13 @@ namespace ClaFi::PathArt::HighWire
     inline constexpr int k_cellTowerBuilding{ 6 };
     inline constexpr int k_openLot{ k_cellTowerBuilding + 1 };
     export inline constexpr int k_loungingCatBuilding{ k_openLot + 1 };
-    export inline constexpr int k_cafeRooftopBuilding{ 4 };
+    inline constexpr int k_leftCafeBuilding{ 4 };
+    export inline constexpr int k_rightCafeBuilding{ 68 };
     inline constexpr int k_opticianRooftopBuilding{ 63 };
     export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
     export inline constexpr int k_musicRooftopBuilding{ 65 };
     export inline constexpr float k_rooftopSignHeight{ 50 };
-    export inline constexpr int k_antennaBirdBuilding{ 68 };
+    export inline constexpr int k_antennaBirdBuilding{ k_rightCafeBuilding - 1 };
     export inline constexpr int k_grayCatBuilding{ 69 };
     inline constexpr int k_lastLeftBuilding{ k_loungingCatBuilding };
     inline constexpr int k_lastRightBuilding{ k_grayCatBuilding };
@@ -215,9 +216,14 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] constexpr FloatPoint wallPoint(const Avenue&, float depth, float elevation, float setback = 0.0f) const;
     };
 
+    export constexpr bool hasCafeNeon(const int index)
+    {
+        return index == k_leftCafeBuilding || index == k_rightCafeBuilding;
+    }
+
     export constexpr bool hasRooftopNeon(const int index)
     {
-        return index == k_cafeRooftopBuilding || index == k_opticianRooftopBuilding
+        return hasCafeNeon(index) || index == k_opticianRooftopBuilding
             || index == k_iceCreamRooftopBuilding || index == k_musicRooftopBuilding;
     }
 
@@ -225,7 +231,7 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr float tvAntennaHeight(const int buildingIndex)
     {
-        return buildingIndex == k_antennaBirdBuilding ? 48.0f : 28.0f;
+        return buildingIndex == k_rightCafeBuilding ? 48.0f : 28.0f;
     }
 
     constexpr Color AvenueHaze::operator()(const Color color) const
@@ -342,9 +348,10 @@ namespace ClaFi::PathArt::HighWire
                             || index == k_grayCatBuilding || pseudoRandom(index, 150) < .40f
                     };
                     // Projecting signs and rooftop fixtures can enter the frame before the walls.
-                    const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
-                        : hasRooftopNeon(index) ? k_rooftopSignHeight
+                    const float fixtureHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
                         : building.hasTvAntenna ? k_atticHeight + tvAntennaHeight(index) : k_chimneyHeight;
+                    const float rooftopHeight = hasRooftopNeon(index)
+                        ? std::max(fixtureHeight, k_rooftopSignHeight) : fixtureHeight;
                     const float overhang = std::max(k_shopSignProjection + 12,
                         building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
                     const float backScale = avenue.camera.projectDepth(wallBack);

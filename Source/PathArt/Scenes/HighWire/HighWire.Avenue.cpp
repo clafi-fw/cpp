@@ -169,16 +169,15 @@ namespace ClaFi::PathArt::HighWire
 
     float buildingRoofElevation(const int index)
     {
-        // The low roof between the taller blocks silhouettes the two dormer birds against different backgrounds.
         switch (index)
         {
             case k_cellTowerBuilding:
                 return -55.685f;
             case k_loungingCatBuilding:
                 return -62.76f;
-            case k_antennaBirdBuilding - 1:
-                return -84.28f;
             case k_antennaBirdBuilding:
+                return -84.28f;
+            case k_rightCafeBuilding:
                 return -37.00f;
             case k_grayCatBuilding:
                 return -83.90f;

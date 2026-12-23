@@ -692,7 +692,7 @@ namespace ClaFi::PathArt
             std::optional<Building> roof{};
         };
         std::array dormers{
-            Dormer{ k_antennaBirdBuilding, 1, 0 },
+            Dormer{ k_rightCafeBuilding, 1, 0 },
             Dormer{ k_grayCatBuilding, 0, 4 },
             Dormer{ k_loungingCatBuilding, 0, 11 }
         };
