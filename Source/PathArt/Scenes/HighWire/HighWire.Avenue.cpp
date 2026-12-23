@@ -87,16 +87,21 @@ namespace ClaFi::PathArt::HighWire
         const float streetBand = k_streetGroundBand * roadHalfWidth;
         const float horizon = streetView ? height - streetBand : rooftopHorizon;
         const float cameraDrop = horizon - rooftopHorizon;
-        const AvenueCamera camera{ streetView ? .36f / k_crosswalkMiddle : 0.0f };
+        const float rooftopScale = scale / k_viewFraction;
+        const float sceneScale = streetView
+            ? std::min(singleWidth / (1.24f * roadHalfWidth), viewportHeight / (.71f * roadHalfWidth))
+            : rooftopScale;
+        // The street view brings the whole avenue closer. Manual zoom only crops the view.
+        const AvenueCamera camera{
+            .advance = streetView ? .36f / k_crosswalkMiddle : 0.0f,
+            .hazeDistanceScale = rooftopScale / sceneScale
+        };
         const float rooftopViewWidth = width * k_viewFraction;
         FloatRect viewport = FloatRect::FromDimensions({ -.5f * rooftopViewWidth, height * k_rooftopViewTop },
             { rooftopViewWidth, height * k_viewFraction });
-        float sceneScale = scale / k_viewFraction;
         if (streetView)
         {
             const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
-            sceneScale = std::min(singleWidth / (1.24f * roadHalfWidth),
-                viewportHeight / (.71f * roadHalfWidth));
             const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
             const float crossingY = std::lerp(horizon, height, crossingDepth);
             viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);

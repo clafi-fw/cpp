@@ -138,6 +138,7 @@ namespace ClaFi::PathArt::HighWire
     struct AvenueCamera
     {
         float advance;
+        float hazeDistanceScale{ 1 };
 
         [[nodiscard]] constexpr float distanceTo(float depth) const;
         [[nodiscard]] constexpr AvenueHaze hazeAt(float depth) const;
@@ -254,13 +255,17 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr AvenueHaze AvenueCamera::hazeAt(const float depth) const
     {
-        // The camera moves through the haze. The shadows stay fixed on the avenue.
-        const float viewDepth = advance == 0 ? depth : 1 / distanceTo(depth);
-        constexpr float k_contrastScale{ .92f };
+        // Scale the distance beyond full contrast so the foreground clears gradually.
+        constexpr float k_clearDistance{ .92f };
+        float viewDepth = depth;
+        if (depth > 0 && (advance != 0 || hazeDistanceScale != 1))
+        {
+            viewDepth = 1 / std::lerp(k_clearDistance, distanceTo(depth), hazeDistanceScale);
+        }
         return {
-            .contrast = std::min(viewDepth * k_contrastScale, 1.0f),
-            .nearTint = .23f * smoothStep(.62f, 1.08f, viewDepth),
-            .ambientShade = std::lerp(.16f, .38f, std::min(depth * k_contrastScale, 1.0f)),
+            .contrast = std::min(viewDepth * k_clearDistance, 1.0f),
+            .nearTint = .23f * hazeDistanceScale * smoothStep(.62f, 1.08f, viewDepth),
+            .ambientShade = std::lerp(.16f, .38f, std::min(depth * k_clearDistance, 1.0f)),
             .facadeShade = avenueShadeAtDepth(depth, .30f)
         };
     }
