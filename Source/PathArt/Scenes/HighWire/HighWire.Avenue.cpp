@@ -156,7 +156,10 @@ namespace ClaFi::PathArt::HighWire
 
     FloatPoint sunPosition(const Avenue& avenue)
     {
-        return { 15, avenue.height * .465f - 30 };
+        return {
+            15,
+            avenue.height * .465f + 12
+        };
     }
 
     ShadowRay shadowRay(const Avenue& avenue, const float casterX, const FloatPoint sunOffset)
