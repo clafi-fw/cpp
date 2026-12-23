@@ -29,7 +29,6 @@ namespace ClaFi::PathArt
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         [[nodiscard]] std::span<const SceneChoice> choices() const override;
-        [[nodiscard]] std::span<const SceneReadoutColors> canvasChoicePanes(std::size_t choiceIndex) const override;
         [[nodiscard]] std::size_t chosenOption(std::size_t choiceIndex) const override;
         void chooseOption(std::size_t choiceIndex, std::size_t option) override;
         [[nodiscard]] std::span<const std::wstring_view> switches() const override;
@@ -42,21 +41,17 @@ namespace ClaFi::PathArt
         [[nodiscard]] bool usesViewInertia() const override { return false; }
         [[nodiscard]] bool usesWheelEasing() const override { return true; }
         void holdView(bool held) override;
-        void holdViewIn(std::size_t viewIndex, bool held) override;
         void letGoView(FloatPoint, const FloatRect&) override;
         void dragView(FloatPoint by, const FloatRect& bounds) override;
         void scrollView(float notches) override;
-        [[nodiscard]] std::size_t viewIndexAt(FloatPoint point, const FloatRect& bounds) const override;
-        void dragViewIn(std::size_t viewIndex, FloatPoint by, const FloatRect& bounds) override;
-        void scrollViewIn(std::size_t viewIndex, float notches) override;
-        void scrollViewAt(std::size_t viewIndex, float notches, FloatPoint point) override;
+        void scrollViewAt(float notches, FloatPoint point) override;
         void storeView(Dom::Section& view) const override;
         void restoreView(const Dom::Section& view) override;
         [[nodiscard]] static Dom::Dt::Section viewSchema();
     private:
         struct CameraFraming
         {
-            FloatPoint aim{}; // offset from the optical center in single-view widths and heights
+            FloatPoint aim{}; // offset from the optical center in view widths and heights
             float zoom{ 1.0f };
             FloatPoint zoomPan{}; // translation in fractions of the camera's pan bounds
 
@@ -103,9 +98,8 @@ namespace ClaFi::PathArt
 
         struct CityLayers
         {
-            CityLayers(HighWire::CameraPosition, HighWire::HighWireTheme);
+            explicit CityLayers(HighWire::HighWireTheme);
 
-            HighWire::CameraPosition position;
             ProgressiveSceneLayer sky;
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;
@@ -116,39 +110,27 @@ namespace ClaFi::PathArt
             void forEachLayer(Visit&&);
         };
     private:
-        template<typename Visit>
-        void forEachCamera(Visit&&);
-        void drawCamera(CityLayers&, Graphics::Canvas&, const FloatRect& bounds, const FloatRect& pane, AnimationFrame&);
+        void drawCity(Graphics::Canvas&, const FloatRect& bounds, const AnimationFrame&);
         void setCityTheme(HighWire::HighWireTheme);
-        [[nodiscard]] float followTargetX(const HighWire::Avenue&, AnimationFrame&, float leadDistance);
-        void applyZoomPan(SceneFrame& frame, FloatPoint panSize, const FloatRect& pane, std::size_t viewIndex,
+        [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
+        void applyZoomPan(SceneFrame& frame, FloatPoint panSize, const FloatRect& bounds,
             std::optional<float> followShiftX, float margin, const AnimationFrame&);
         void holdFollowCamera();
         [[nodiscard]] float followReturnShare(std::chrono::steady_clock::time_point now) const;
-        [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& pane);
-        [[nodiscard]] float cameraPaneScale(HighWire::CameraPosition) const;
-        [[nodiscard]] float cameraSlideTarget() const;
-        void advanceCameraSlide(float seconds);
-        void setCameraView(HighWire::CameraPosition, bool split);
-        void settleCameraSlide();
+        [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& bounds);
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
         static constexpr bool k_defaultFollowWalker{ false };
-        static constexpr CameraFraming k_defaultRooftopCamera{ .aim = { 0, -.22f }, .zoom = .9f, .zoomPan = {} };
+        static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = .9f, .zoomPan = {} };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
         HighWire::HighWireTheme m_theme{ HighWire::HighWireTheme::Sunset };
         HighWire::HighWireTheme m_savedTheme{ HighWire::HighWireTheme::Sunset };
-        CityLayers m_rooftops{ HighWire::CameraPosition::Rooftops, m_theme };
-        CityLayers m_street{ HighWire::CameraPosition::TheAvenue, m_theme };
-        HighWire::CameraPosition m_cameraPosition{ HighWire::CameraPosition::Rooftops };
-        bool m_splitView{};
+        CityLayers m_city{ m_theme };
         bool m_followWalker{ k_defaultFollowWalker };
         std::optional<bool> m_followAfterDrag{};
-        float m_cameraProgress{};
-        float m_slideVelocity{};
-        std::array<CameraFraming, 2> m_cameraFramings{ k_defaultRooftopCamera, CameraFraming{} };
-        std::array<ZoomView, 2> m_zoomViews{};
+        CameraFraming m_framing{ k_defaultFraming };
+        ZoomView m_zoomView{};
         std::optional<FollowCamera> m_followCamera{};
         CameraFraming m_stoppedCamera{};
         std::optional<SceneTime> m_lastSceneTime{};
@@ -160,11 +142,9 @@ namespace ClaFi::PathArt
         bool m_startFollowFromManualPan{};
         std::optional<std::chrono::steady_clock::time_point> m_resumeFollowAt{};
         std::optional<std::chrono::steady_clock::time_point> m_followReturnStartsAt{};
-        std::array<SwayPhase, 2> m_swayPhases{};
-        std::optional<std::size_t> m_heldView{};
-        std::array<std::chrono::steady_clock::time_point, 2> m_wheelSettles{};
-        float m_rooftopHeightShare{ 1.0f };
-        bool m_warmCameraLayers{};
+        SwayPhase m_swayPhase{};
+        bool m_isViewHeld{};
+        std::chrono::steady_clock::time_point m_wheelSettlesAt{};
         bool m_visibleLayersReady{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};

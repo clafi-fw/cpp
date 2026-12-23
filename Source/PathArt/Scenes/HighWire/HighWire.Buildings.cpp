@@ -70,8 +70,7 @@ namespace ClaFi::PathArt::HighWire
         const float depth = std::lerp(building.back, building.front, isByCat || isByBird ? .395f : .60f);
         const float ridge = building.roof - k_atticHeight;
         const FloatPoint base = building.wallPoint(avenue, depth, ridge, 5);
-        const float scale = avenue.camera.projectDepth(depth);
-        const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
+        const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(depth));
         const int antennaSeed = building.hasCellTower ? building.index + 1 : building.index;
         const float mastHeight = tvAntennaHeight(building.index) - 6 - 5 * pseudoRandom(antennaSeed, 13);
         const Matrix3x2 lean = isByCat ? Matrix3x2::RotationDeg(6) : Matrix3x2::Identity();
@@ -92,7 +91,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint roofEntry = cableRoute > .67f
             ? building.wallPoint(avenue, building.front, building.roof - k_chimneyHeight + 1, 19.5f)
             : building.wallPoint(avenue, entryDepth, ridge, 5);
-        const FloatPoint entry = (roofEntry - base) * (1 / scale);
+        const FloatPoint entry = (roofEntry - base) * (1 / depth);
         FloatPoint cableStart = boomAt(-5);
         PixelPath lead;
         lead.moveTo(cableStart);
@@ -120,7 +119,7 @@ namespace ClaFi::PathArt::HighWire
     void drawCellTowerWires(const SceneFrame& frame, const Avenue& avenue, const Building& mast, const FloatPoint base)
     {
         const float ridge = mast.roof - k_atticHeight;
-        const float scale = avenue.camera.projectDepth(mast.front);
+        const float scale = mast.front;
         const FloatPoint eave = mast.wallPoint(avenue, mast.front, ridge, mast.faceWidth - 5);
         const FloatPoint dormer = mast.wallPoint(avenue, std::midpoint(mast.back, mast.front), ridge, 3.5f);
         PixelPath wires;
@@ -316,9 +315,8 @@ namespace ClaFi::PathArt::HighWire
         const AvenueHaze haze = avenue.streetHaze(building.front);
         const auto perch = [&](const float depth, const float height, const float setback, const float size) {
             const FloatPoint feet = building.wallPoint(avenue, depth, building.roof - height, setback);
-            const float scale = avenue.camera.projectDepth(depth);
             return frame.within(Matrix3x2::Translation(feet)
-                * Matrix3x2::Scale(-building.side * scale * size, scale * size));
+                * Matrix3x2::Scale(-building.side * depth * size, depth * size));
         };
         const auto drawDormerBird = [&](const int bay) {
             const float depth = dormerDepth(building, bay);
@@ -432,7 +430,7 @@ namespace ClaFi::PathArt::HighWire
         const AvenueHaze haze = avenue.streetHaze(depth);
         const FloatPoint center = building.wallPoint(avenue, depth, building.roof - 5.8f, 1);
         const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
-            * Matrix3x2::Scale(avenue.camera.projectDepth(depth)));
+            * Matrix3x2::Scale(depth));
         for (const float side : { -1.0f, 1.0f })
         {
             const FloatPoint eye = { side * .78f + building.side * .16f, 0 };
@@ -449,7 +447,7 @@ namespace ClaFi::PathArt::HighWire
         float gather;
     };
 
-    // Both cameras use the same room. The floor sets the odds of finding its light on.
+    // The floor sets the odds of finding a light on.
     Room roomAt(const int facade, const int floor, const int bay)
     {
         constexpr float k_darkFloor{ .6f };
@@ -525,18 +523,17 @@ namespace ClaFi::PathArt::HighWire
     {
         const Color tint = ambientColor(avenue.theme, 0xFF242338);
         const SceneFrame wall = glass.within(Matrix3x2::Scale(glass.width / depth, glass.height / depth));
-        const float ground = avenue.height - avenue.horizon + avenue.cameraDrop;
+        const float ground = avenue.height - avenue.horizon;
         const float bend = projection.curvature;
         forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
-            if (building.side != projection.buildingSide
-                || avenue.camera.projectDepth(building.back) == avenue.camera.projectDepth(building.front))
+            if (building.side != projection.buildingSide)
             {
                 return;
             }
-            const float roof = (building.roof + avenue.cameraDrop) / ground;
+            const float roof = building.roof / ground;
             const float floors = static_cast<float>(building.floors);
             const auto point = [&](const float along, const float floor) {
-                const float projectedDepth = avenue.camera.projectDepth(std::lerp(building.back, building.front, along));
+                const float projectedDepth = std::lerp(building.back, building.front, along);
                 const float elevation = std::lerp(roof, 1.0f, floor / floors);
                 return projection.wallAt(elevation) * projectedDepth;
             };
@@ -790,7 +787,7 @@ namespace ClaFi::PathArt::HighWire
                     addStreetWindow(windowsByLight[streetRoom.lightIndex]);
                     addStreetWindow(streetGlows[bay]);
                     litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
-                        * avenue.camera.projectDepth(std::midpoint(farEdge, nearEdge));
+                        * std::midpoint(farEdge, nearEdge);
                 }
                 else
                 {
@@ -909,7 +906,7 @@ namespace ClaFi::PathArt::HighWire
             const float farEnd = bayDepth(balconyBay, -.35f);
             const float nearEnd = bayDepth(balconyBay, .35f);
             drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),
-                avenue.camera.projectDepth(std::midpoint(farEnd, nearEnd)), haze(sillStone),
+                std::midpoint(farEnd, nearEnd), haze(sillStone),
                 haze(Color::between(sideColor, charcoal, .65f)));
         }
         // The glow spills across the mullions and railings in front of each lit pane.
@@ -921,7 +918,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
             drawCellTowerWires(frame, avenue, building, base);
-            const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(avenue.camera.projectDepth(front)));
+            const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
             drawCellTower(tower, haze(shadedMaterial(0xFF554B53)), haze(shadedMaterial(0xFFABA09A)));
             for (const FloatPoint panelTop : { k_cellTowerLeftPanel.topCenter(), k_cellTowerRightPanel.topCenter() })
             {

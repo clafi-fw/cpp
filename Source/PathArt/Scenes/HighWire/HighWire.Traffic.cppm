@@ -46,7 +46,7 @@ namespace ClaFi::PathArt::HighWire
         Direction receding;
     };
 
-    export [[nodiscard]] WindowReflections makeWindowReflections(CameraPosition, HighWireTheme);
+    export [[nodiscard]] WindowReflections makeWindowReflections(HighWireTheme);
 
     inline constexpr float k_busHalfWidth{ 7.2f };
 

@@ -61,7 +61,7 @@ namespace ClaFi::PathArt
         bool m_gpuPrepared{ false };
     };
 
-    // Share one device build allowance across every pane in the paint pass. See PathArt
+    // Share one device build allowance across all layers in the paint pass. See PathArt
     export struct LayerView
     {
         FloatRect pane{};

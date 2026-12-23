@@ -231,10 +231,9 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_bottom{ -40.5f };
         constexpr int k_braceCount{ 24 };
         const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
-        const float depth = avenue.camera.projectDepth(k_signalDepth);
-        const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
+        const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
-        const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
+        const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, k_signalDepth);
         const SceneFrame gantry = avenue.uprightAt(ground, { 0, y }, scale);
         const SolidColor steel{ haze(0xFF544B50) };
         const SolidColor rim{ haze(0xFF827270) };

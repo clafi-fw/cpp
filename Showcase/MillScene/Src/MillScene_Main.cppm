@@ -266,10 +266,9 @@ namespace MillScene_App
         Color m_sceneBackground{};
 
         StackPanel& m_canvasChoices{ m_scenePanel.createBody<StackPanel>(
-            Orientation::Vertical, ItemSizing::Equal, Spacing{ 2 * k_scenePadding }, HorizontalAlign::Left
+            Orientation::Vertical, HorizontalAlign::Left, VerticalAlign::Top
         ) };
         std::vector<std::function<void()>> m_refreshCanvasChoices;
-        float m_paneChoiceButtonHeight{ k_choiceButtonHeight };
         // The tooltip is anchored to the readings and chart. The scene receives drags below them.
         StackPanel& m_readoutBlock{ m_scenePanel.createRightBar<StackPanel>(
             Orientation::Vertical, VerticalAlign::Top

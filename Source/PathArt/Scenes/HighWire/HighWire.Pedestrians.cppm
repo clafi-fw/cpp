@@ -4,15 +4,11 @@ import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
-import ClaFi.Core.Graphics.Canvas;
-import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
 
 namespace ClaFi::PathArt::HighWire
 {
-    using namespace ::ClaFi::Graphics;
-
     export struct Pedestrian
     {
         int index{};
@@ -34,8 +30,6 @@ namespace ClaFi::PathArt::HighWire
     export SceneTime streetTimeAt(SceneTime time, int cycleSeconds);
 
     export StreetCrowd streetCrowd(const Avenue&, SceneTime signal, float sidewalkCycle);
-
-    export void drawStreetIcon(Canvas&, const FloatRect& bounds);
 
     export void drawPedestrians(const Avenue&, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
         float nearDepth);

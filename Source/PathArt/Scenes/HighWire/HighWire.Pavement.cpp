@@ -23,13 +23,13 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(0, -avenue.horizon));
     }
 
-    SceneFrame streetLayerFrame(const SceneFrame& ground, const CameraPosition position, const HighWireTheme theme,
+    SceneFrame streetLayerFrame(const SceneFrame& ground, const HighWireTheme theme,
         const float horizontalCoverage, const float sideMargin)
     {
         // The cached street already includes the avenue's neutral scale and origin.
         SceneFrame local = ground;
         local.toCanvas = Matrix3x2::Identity();
-        const Matrix3x2 avenueToLayer = avenueIn(local, position, theme, horizontalCoverage, sideMargin).frame.toCanvas;
+        const Matrix3x2 avenueToLayer = avenueIn(local, theme, horizontalCoverage, sideMargin).frame.toCanvas;
         return ground.within(Matrix3x2::Scale(1 / avenueToLayer.a)
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
@@ -52,12 +52,10 @@ namespace ClaFi::PathArt::HighWire
         const Brush lanePaint = linePaint(farPaint, nearPaint);
         const Brush centerPaint = linePaint(Color::between(farPaint, yellow, .65f), yellow);
         const auto addMark = [&](PixelPath& path, const float left, const float right, const float start, const float end) {
-            const float first = avenue.camera.projectDepth(start);
-            const float last = avenue.camera.projectDepth(end);
-            const float firstY = std::lerp(base, height, first);
-            const float lastY = std::lerp(base, height, last);
-            addQuad(path, { left * first, firstY }, { right * first, firstY },
-                { right * last, lastY }, { left * last, lastY });
+            const float firstY = std::lerp(base, height, start);
+            const float lastY = std::lerp(base, height, end);
+            addQuad(path, { left * start, firstY }, { right * start, firstY },
+                { right * end, lastY }, { left * end, lastY });
         };
         const float lineWidth = road * .009f;
         const float centerStripeWidth = .85f * lineWidth;
@@ -146,9 +144,8 @@ namespace ClaFi::PathArt::HighWire
             constexpr float k_jointSpacing{ .24f };
             const float nearDistance = side > 0 ? 1 - 2 * k_jointSpacing : 1;
             const auto point = [&](const float depth, const float offset, const float elevation) {
-                const float scale = avenue.camera.projectDepth(depth);
-                return FloatPoint{ side * offset * scale,
-                    avenue.horizon + (avenue.height - avenue.horizon - elevation) * scale };
+                return FloatPoint{ side * offset * depth,
+                    avenue.horizon + (avenue.height - avenue.horizon - elevation) * depth };
             };
             const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
                 const float outerOffset, const float outerHeight) {
@@ -215,9 +212,8 @@ namespace ClaFi::PathArt::HighWire
         const float base = avenue.horizon;
         const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
-        const auto lightPavement = [&](const float roadDepth, const float offset, const float width, const float length, const Color light) {
-            const Color glow = avenue.streetHaze(roadDepth).glowing(light);
-            const float depth = avenue.camera.projectDepth(roadDepth);
+        const auto lightPavement = [&](const float depth, const float offset, const float width, const float length, const Color light) {
+            const Color glow = avenue.streetHaze(depth).glowing(light);
             const float radiusX = width * road * depth;
             const float radiusY = length * (height - base) * depth;
             const FloatPoint extent = ground.toCanvas.transformExtent({ radiusX, radiusY });

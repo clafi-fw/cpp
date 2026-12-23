@@ -31,12 +31,10 @@ namespace ClaFi::PathArt::HighWire
         float y = avenue.horizon - 27;
         forEachBuilding(avenue, 0, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             const float distance = x * building.side;
-            const float backScale = avenue.camera.projectDepth(building.back);
-            const float frontScale = avenue.camera.projectDepth(building.front);
-            if (distance >= building.curb * backScale
-                && distance <= (building.curb + building.faceWidth) * frontScale)
+            if (distance >= building.curb * building.back
+                && distance <= (building.curb + building.faceWidth) * building.front)
             {
-                const float depth = std::min(distance / building.curb, frontScale);
+                const float depth = std::min(distance / building.curb, building.front);
                 y = std::min(y, avenue.horizon + (building.roof - k_atticHeight) * depth);
             }
         });
@@ -413,7 +411,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint along = (farEave - nearEave) * (1 / (3 * lot));
         const FloatPoint origin = nearEave + along * lot;
         const SceneFrame reflection = frame.within(Matrix3x2{
-            .a = along.x, .b = along.y, .d = avenue.camera.projectDepth(building.front) * (lowestSill - building.roof) / riverDepth,
+            .a = along.x, .b = along.y, .d = building.front * (lowestSill - building.roof) / riverDepth,
             .e = origin.x, .f = origin.y
         });
         {

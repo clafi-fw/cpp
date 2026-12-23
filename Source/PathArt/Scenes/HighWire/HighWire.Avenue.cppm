@@ -25,19 +25,7 @@ namespace ClaFi::PathArt::HighWire
         return std::array<std::wstring_view, 4>{ L"Off", L"Low", L"Medium", L"High" };
     }
 
-    // Both viewpoints follow the same street layout and animation clock.
-    export enum class CameraPosition
-    {
-        Rooftops,
-        TheAvenue
-    };
-
-    export constexpr auto enumNames(CameraPosition)
-    {
-        return std::array<std::wstring_view, 2>{ L"She", L"They" };
-    }
-
-    // The sky and city lighting share this palette in both viewpoints.
+    // The sky, street lighting, and window reflections share this palette.
     export enum class HighWireTheme
     {
         Sunset,
@@ -67,9 +55,6 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_horizonParallax{ 0.36f };
     export inline constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
 
-    // The street camera's ground band, from the frame's bottom edge to its horizon, in road
-    // half-widths.
-    export inline constexpr float k_streetGroundBand{ .85f };
     export inline constexpr float k_shopDoorStart{ .39f };
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
@@ -132,15 +117,6 @@ namespace ClaFi::PathArt::HighWire
 
     export CameraPose cameraPose(const FloatRect& viewport, float cycle, CameraSway sway);
 
-    struct AvenueCamera
-    {
-        float advance;
-        float hazeDistanceScale{ 1 };
-
-        [[nodiscard]] constexpr float distanceTo(float depth) const;
-        [[nodiscard]] constexpr float projectDepth(float depth) const;
-    };
-
     export constexpr Color ambientColor(const HighWireTheme theme, const Color color)
     {
         if (theme == HighWireTheme::Sunset)
@@ -163,8 +139,6 @@ namespace ClaFi::PathArt::HighWire
         float halfWidth;
         float height;
         float horizon;
-        float cameraDrop;
-        AvenueCamera camera;
         float roadHalfWidth;
         float scale;
         float walkHalfWidth{ halfWidth };
@@ -179,7 +153,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] LinearGradient asphaltGradient() const;
     };
 
-    export Avenue avenueIn(const SceneFrame& frame, CameraPosition position, HighWireTheme theme,
+    export Avenue avenueIn(const SceneFrame& frame, HighWireTheme theme,
         float horizontalCoverage = 1.0f, float sideMargin = k_cameraSideMargin);
 
     export void addQuad(PixelPath& path, FloatPoint a, FloatPoint b, FloatPoint c,
@@ -245,33 +219,14 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(color, air, amount * k_glowHazeShare).withAlpha(color.alpha);
     }
 
-    constexpr float AvenueCamera::distanceTo(const float depth) const
-    {
-        if (depth <= 0)
-        {
-            return std::numeric_limits<float>::infinity();
-        }
-        // World depth is inverse distance from the original camera.
-        constexpr float k_nearPlaneDistance{ .20f };
-        return std::max(1 / depth - advance, k_nearPlaneDistance);
-    }
-
     // At a given distance the same share of every surface color gives way to the air.
     constexpr AvenueHaze Avenue::streetHaze(const float depth) const
     {
         constexpr float k_halfContrastDistance{ 7.5f };
-        const float distance = camera.distanceTo(depth) * camera.hazeDistanceScale;
+        constexpr float k_nearPlaneDistance{ .20f };
+        const float distance = depth > 0 ? std::max(1 / depth, k_nearPlaneDistance)
+            : std::numeric_limits<float>::infinity();
         return { ambientColor(theme, 0xFFB78773), 1 - k_halfContrastDistance / (k_halfContrastDistance + distance) };
-    }
-
-    constexpr float AvenueCamera::projectDepth(const float depth) const
-    {
-        if (advance == 0 || depth <= k_tunnelDepth)
-        {
-            return depth;
-        }
-        // Only the projection needs to match the fixed backdrop at the tunnel mouth.
-        return (1 - advance * k_tunnelDepth) / distanceTo(depth);
     }
 
     LinearGradient Avenue::pavementGradient(const auto& colorAt) const
@@ -279,10 +234,9 @@ namespace ClaFi::PathArt::HighWire
         // The pavement's lighting stays fixed in the street. Beyond its endpoints only haze changes.
         constexpr float k_nearDepth{ .54f };
         const float back = tunnelBackDepth();
-        const float endDepth = camera.projectDepth(1);
         LinearGradient paint = {
             .startPoint = { 0, std::lerp(horizon, height, back) },
-            .endPoint = { 0, std::lerp(horizon, height, endDepth) }
+            .endPoint = { 0, height }
         };
         constexpr int k_intervals{ 8 };
         paint.stops.reserve(k_intervals + 3);
@@ -291,7 +245,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const float position = static_cast<float>(step) / k_intervals;
             const float depth = std::lerp(k_tunnelDepth, k_nearDepth, position);
-            const float stop = (camera.projectDepth(depth) - back) / (endDepth - back);
+            const float stop = (depth - back) / (1 - back);
             paint.stops.push_back({ stop, colorAt(depth, position) });
         }
         paint.stops.push_back({ 1, colorAt(1, 1) });
@@ -300,8 +254,7 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr FloatPoint Building::wallPoint(const Avenue& avenue, const float depth, const float elevation, const float setback) const
     {
-        const float scale = avenue.camera.projectDepth(depth);
-        return { side * (curb + setback) * scale, avenue.horizon + elevation * scale };
+        return { side * (curb + setback) * depth, avenue.horizon + elevation * depth };
     }
 
     export void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
@@ -331,7 +284,6 @@ namespace ClaFi::PathArt::HighWire
                 if (index != k_openLot && depth >= farDepth && wallBack < front)
                 {
                     const float faceWidth = 125 + 80 * pseudoRandom(index, 11);
-                    // Both cameras see the same floors, even when a tall pane stretches the street below the wire.
                     const float roof = buildingRoofElevation(index);
                     constexpr float k_groundElevation = k_avenueHeight * (1 - k_rooftopHorizonShare);
                     const Building building = {
@@ -340,7 +292,7 @@ namespace ClaFi::PathArt::HighWire
                         .back = wallBack,
                         .front = front,
                         .curb = curb,
-                        .roof = roof - avenue.cameraDrop,
+                        .roof = roof,
                         .floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25)),
                         .faceWidth = faceWidth,
                         .hasCellTower = index == k_cellTowerBuilding,
@@ -354,9 +306,8 @@ namespace ClaFi::PathArt::HighWire
                         ? std::max(fixtureHeight, k_rooftopSignHeight) : fixtureHeight;
                     const float overhang = std::max(k_shopSignProjection + 12,
                         building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
-                    const float backScale = avenue.camera.projectDepth(wallBack);
-                    if (backScale * (building.curb - overhang) <= rowLimit
-                        && avenue.horizon + backScale * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
+                    if (wallBack * (building.curb - overhang) <= rowLimit
+                        && avenue.horizon + wallBack * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                     {
                         visit(building);
                     }

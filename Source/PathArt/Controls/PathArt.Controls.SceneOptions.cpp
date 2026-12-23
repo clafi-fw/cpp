@@ -105,9 +105,11 @@ namespace ClaFi::PathArt::Controls
         for (std::size_t index = 0; index != switches.size(); ++index)
         {
             if (std::ranges::any_of(choices, [index](const SceneChoice& choice) {
-                return choice.combinedViewSwitch == index || choice.checkboxSwitch == index;
+                return choice.checkboxSwitch == index;
             }))
+            {
                 continue;
+            }
 
             addSwitch(*this, index);
         }
@@ -312,7 +314,6 @@ namespace ClaFi::PathArt::Controls
         };
         const auto addOptions = [&](SingleSelectionStackView& row, const std::size_t index) {
             const SceneChoice& choice = choices[index];
-            const auto combined = choice.combinedViewSwitch;
             const bool illustrated = !choice.optionIcons.empty();
             for (std::size_t option = 0; option != choice.options.size(); ++option)
             {
@@ -324,35 +325,10 @@ namespace ClaFi::PathArt::Controls
                         scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), index, option, m_bindings.time());
                     });
                 }
-                connectChoiceButton(*this, item, [&scene, index, option, combined]() {
-                    return (!combined || !scene.isSwitchOn(*combined)) && scene.chosenOption(index) == option;
+                connectChoiceButton(*this, item, [&scene, index, option]() {
+                    return scene.chosenOption(index) == option;
                 }, [this, index, option]() {
                     m_bindings.chooseOption(index, option);
-                });
-            }
-            if (combined)
-            {
-                const std::size_t split = *combined;
-                Button& item = addChoiceButton(row, scene.switches()[split], illustrated);
-                item.tooltipText() = TooltipText{ scene.switchTooltip(split) };
-                if (illustrated)
-                {
-                    item.onDrawIcon([this, &scene, index](DrawIconEvent& event) {
-                        const FloatRect bounds = event.iconRect();
-                        const float middle = event.iconCenter().y;
-                        scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, bounds.top, bounds.right, middle },
-                            index, 0, m_bindings.time());
-                        scene.drawCanvasChoiceIcon(event.canvas(), { bounds.left, middle, bounds.right, bounds.bottom },
-                            index, 1, m_bindings.time());
-                    });
-                }
-                connectChoiceButton(*this, item, [&scene, split]() {
-                    return scene.isSwitchOn(split);
-                }, [this, &scene, split]() {
-                    if (!scene.isSwitchOn(split))
-                    {
-                        m_bindings.toggleSwitch(split);
-                    }
                 });
             }
             row.syncCurrentItemToSelection();

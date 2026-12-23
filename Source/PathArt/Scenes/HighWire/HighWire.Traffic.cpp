@@ -82,7 +82,7 @@ namespace ClaFi::PathArt::HighWire
         bool isApproaching;
         float pixelsPerUnit;
         int lane;
-        float projectedDepth;
+        float depth;
     };
 
     void addWheels(PixelPath& path, const Vehicle& vehicle, const VehicleView& view, const auto& point)
@@ -143,11 +143,11 @@ namespace ClaFi::PathArt::HighWire
     };
     constexpr float k_reflectionDepth{ 2.5f };
 
-    Avenue reflectionAvenue(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme)
+    Avenue reflectionAvenue(const SceneFrame& frame, const HighWireTheme theme)
     {
         const FloatRect viewport{ 0, 0, 1200 * k_wideCameraCoverage, 670 };
         const SceneFrame city = SceneFrame::FromBounds(frame.canvas, cameraBounds(viewport));
-        return avenueIn(city, position, theme, k_wideCameraCoverage);
+        return avenueIn(city, theme, k_wideCameraCoverage);
     }
 
     FloatRect reflectionBounds(const Avenue& avenue, const int roadSide)
@@ -208,7 +208,7 @@ namespace ClaFi::PathArt::HighWire
     {
         // The middle of the pane samples y = 100 at the crosswalk. The same sky feeds all
         // three lanes before the glass bends the reflected street.
-        const float crossing = avenue.camera.projectDepth(k_crosswalkMiddle) * glass.height / k_reflectionDepth;
+        const float crossing = k_crosswalkMiddle * glass.height / k_reflectionDepth;
         const SceneFrame sky = glass.within(Matrix3x2::Scale(k_carGlassCenter * crossing / 100));
         const FloatRect bounds = sky.toCanvas.inverse().mapRect(glass.canvas.clipBox());
         const bool night = avenue.theme == HighWireTheme::Night;
@@ -269,7 +269,7 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(center, outer, .25f);
     }
 
-    void drawCarGlassLayer(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
+    void drawCarGlassLayer(const SceneFrame& frame, const HighWireTheme theme,
         const int roadSide, const WindowProjection& projection)
     {
         // A live fallback draws into a single pane. Keep its tint if the layer cannot be replayed.
@@ -292,15 +292,15 @@ namespace ClaFi::PathArt::HighWire
             const Cpu::HeldRasterClip heldClip{};
             canvas.beginPaint(nullptr, whole);
             const SceneFrame glass = SceneFrame::FromBounds(canvas, FloatRect::FromSize(k_reflectionSize));
-            Avenue avenue = reflectionAvenue(glass, position, theme);
+            Avenue avenue = reflectionAvenue(glass, theme);
             // The sloped glass can see buildings outside the camera's field of view.
             avenue.sceneryBounds.left = -avenue.halfWidth;
             avenue.sceneryBounds.right = avenue.halfWidth;
             const Matrix3x2 toStreet = Matrix3x2::Translation(static_cast<float>(margin), 0)
                 * Matrix3x2::Scale(4, sourceSize.y / k_reflectionSize.y);
-            const SceneFrame streetView = glass.within(toStreet);
-            drawGlassSky(streetView, avenue);
-            drawReflectedStreet(avenue, streetView, projection, k_reflectionDepth);
+            const SceneFrame reflectedStreet = glass.within(toStreet);
+            drawGlassSky(reflectedStreet, avenue);
+            drawReflectedStreet(avenue, reflectedStreet, projection, k_reflectionDepth);
             canvas.endPaint(nullptr, whole, street);
         }
 
@@ -445,10 +445,10 @@ namespace ClaFi::PathArt::HighWire
         frame.canvas.drawBitmap(pane, {});
     }
 
-    void drawRoadLayer(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
+    void drawRoadLayer(const SceneFrame& frame, const HighWireTheme theme,
         const int roadSide, const RoadGlass glass, const float reflectance)
     {
-        const Avenue avenue = reflectionAvenue(frame, position, theme);
+        const Avenue avenue = reflectionAvenue(frame, theme);
         const FloatRect road = reflectionBounds(avenue, roadSide);
         const Matrix3x2 toRoad = Matrix3x2::FromExtent({}, k_reflectionSize, road);
         const Color tint = ambientColor(theme, 0xFF242338);
@@ -470,7 +470,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillRectangle(FloatRect::FromSize(k_reflectionSize), SolidColor{ tint.withOpacity(1 - reflectance) });
     }
 
-    template<CameraPosition position, HighWireTheme theme, int side>
+    template<HighWireTheme theme, int side>
     WindowReflections::Direction directionReflections()
     {
         constexpr auto k_filter = SceneLayer::Sampling::Bilinear;
@@ -479,40 +479,36 @@ namespace ClaFi::PathArt::HighWire
                 .end = SceneLayer{ [](const SceneFrame& frame) {
                     constexpr WindowProjection k_windshield{ side, { .57f, 1.08f }, { .62f, -.24f }, .105f, .44f };
                     constexpr WindowProjection k_rearWindow{ side, { .58f, 1.16f }, { .71f, -.32f }, .12f, .47f };
-                    drawCarGlassLayer(frame, position, theme, side, side < 0 ? k_windshield : k_rearWindow);
+                    drawCarGlassLayer(frame, theme, side, side < 0 ? k_windshield : k_rearWindow);
                 }, k_filter },
                 .side = SceneLayer{ [](const SceneFrame& frame) {
-                    drawRoadLayer(frame, position, theme, side, RoadGlass::CarSide, .46f);
+                    drawRoadLayer(frame, theme, side, RoadGlass::CarSide, .46f);
                 }, k_filter }
             },
             .buses = {
                 .end = SceneLayer{ [](const SceneFrame& frame) {
-                    drawRoadLayer(frame, position, theme, side, RoadGlass::BusEnd, .60f);
+                    drawRoadLayer(frame, theme, side, RoadGlass::BusEnd, .60f);
                 }, k_filter },
                 .side = SceneLayer{ [](const SceneFrame& frame) {
-                    drawRoadLayer(frame, position, theme, side, RoadGlass::BusSide, .52f);
+                    drawRoadLayer(frame, theme, side, RoadGlass::BusSide, .52f);
                 }, k_filter }
             }
         };
     }
 
-    WindowReflections makeWindowReflections(const CameraPosition position, const HighWireTheme theme)
+    WindowReflections makeWindowReflections(const HighWireTheme theme)
     {
-        const auto make = [theme]<CameraPosition camera>() -> WindowReflections {
-            if (theme == HighWireTheme::Night)
-            {
-                return {
-                    directionReflections<camera, HighWireTheme::Night, -1>(),
-                    directionReflections<camera, HighWireTheme::Night, 1>()
-                };
-            }
+        if (theme == HighWireTheme::Night)
+        {
             return {
-                directionReflections<camera, HighWireTheme::Sunset, -1>(),
-                directionReflections<camera, HighWireTheme::Sunset, 1>()
+                directionReflections<HighWireTheme::Night, -1>(),
+                directionReflections<HighWireTheme::Night, 1>()
             };
+        }
+        return {
+            directionReflections<HighWireTheme::Sunset, -1>(),
+            directionReflections<HighWireTheme::Sunset, 1>()
         };
-        return position == CameraPosition::TheAvenue ? make.template operator()<CameraPosition::TheAvenue>()
-            : make.template operator()<CameraPosition::Rooftops>();
     }
 
     SceneFrame carSideReflection(const SceneFrame& layer, const float glassSlope, const bool isApproaching)
@@ -528,7 +524,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint top, const FloatPoint bottom, const float halfWidth)
     {
         const float axis = (view.lane % 3 + .5f) * k_laneWidth;
-        const float depth = view.projectedDepth * k_carGlassSize.y / k_reflectionDepth;
+        const float depth = view.depth * k_carGlassSize.y / k_reflectionDepth;
         const float height = depth * (view.isApproaching ? .22f : .19f);
         const Matrix3x2 pane = {
             .a = halfWidth / k_paneRadius,
@@ -546,7 +542,7 @@ namespace ClaFi::PathArt::HighWire
         // Anchor the baked view at the pane center. Travel along the lane rolls the road
         // through the glass and the driver's offset moves it sideways.
         const float ratio = busEndHeightRatio(view.isApproaching, cameraHeight);
-        const float depth = view.projectedDepth * k_reflectionSize.y / k_reflectionDepth;
+        const float depth = view.depth * k_reflectionSize.y / k_reflectionDepth;
         const float slope = (view.isApproaching ? -k_busLane : k_busLane) * k_layerAspect;
         return { 2 * depth * (ratio * slope + laneOffset), 2 * depth * ratio * (1 - ratio) };
     }
@@ -554,7 +550,7 @@ namespace ClaFi::PathArt::HighWire
     float busSideOffset(const VehicleView& view, const float laneOffset, const float cameraHeight)
     {
         const float ratio = std::midpoint(k_busSideSill, k_busWindowTop) / cameraHeight;
-        const float depth = view.projectedDepth * k_reflectionSize.y / k_reflectionDepth;
+        const float depth = view.depth * k_reflectionSize.y / k_reflectionDepth;
         return 2 * laneOffset * depth * (1 - ratio) * (1 - .5f * view.taper);
     }
 
@@ -1028,11 +1024,10 @@ namespace ClaFi::PathArt::HighWire
         {
             for (const Vehicle& vehicle : traffic.lanes[lane])
             {
-                const float front = vehicle.farBumper;
+                const float nearDepth = vehicle.farBumper;
                 const HeadlightBeams beams = beamsFrom(vehicle, avenue.theme);
                 // The vehicles drawn over the pavement mask the beams and leave the spill beside them visible.
-                const float nearDepth = avenue.camera.projectDepth(front);
-                const float farDepth = avenue.camera.projectDepth(std::max(k_tunnelDepth, front - beams.reach));
+                const float farDepth = std::max(k_tunnelDepth, nearDepth - beams.reach);
                 const float halfLength = (nearDepth - farDepth) * .5f;
                 // Light can enter the frame before the vehicle does.
                 const auto onRoad = [&](const float depth) {
@@ -1047,7 +1042,7 @@ namespace ClaFi::PathArt::HighWire
                 const float middle = std::midpoint(nearDepth, farDepth);
                 const float halfWidth = 10 * roadScale * middle;
                 const float intensity = .65f * beams.strength;
-                const Color light = avenue.streetHaze(front).glowing(k_headlightColor);
+                const Color light = avenue.streetHaze(nearDepth).glowing(k_headlightColor);
                 const RadialGradient beam{
                     .offset = { 0, .84f }, .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, light.withOpacity(intensity) }, { .20f, light.withOpacity(.60f * intensity) },
@@ -1101,17 +1096,16 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const float projectedDepth = avenue.camera.projectDepth(depth);
                 // The two projected bumpers set both the direction and the change of scale along the body.
-                const float taper = 1 - avenue.camera.projectDepth(farBumper) / projectedDepth;
+                const float taper = 1 - farBumper / depth;
                 if (taper <= 0)
                 {
                     continue;
                 }
-                const float scale = projectedDepth * roadScale;
+                const float scale = depth * roadScale;
                 const FloatPoint bumper = {
-                    lateral * projectedDepth,
-                    avenue.horizon + groundHeight * projectedDepth
+                    lateral * depth,
+                    avenue.horizon + groundHeight * depth
                 };
                 // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
                 const FloatPoint farOffset = FloatPoint{ lateral + roadShiftX, groundHeight } * (-taper / roadScale);
@@ -1130,7 +1124,7 @@ namespace ClaFi::PathArt::HighWire
                     ? smoothStep(farDepth,
                         farDepth + (k_tunnelDepth - farDepth) * k_tunnelShadeSolidShare, depth)
                     : 1.0f;
-                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, projectedDepth };
+                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth };
                 const std::span<CarLamps> lampsBehind = deferredLamps
                     ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
                 const AvenueHaze haze = avenue.streetHaze(depth);

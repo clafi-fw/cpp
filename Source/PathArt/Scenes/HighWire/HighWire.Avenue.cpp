@@ -12,7 +12,6 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    // Both panes need scenery beyond the widest lens, including room for camera sway.
     constexpr float k_verticalCameraMargin{ .95f };
 
     float maxCameraTravel(const FloatPoint size)
@@ -71,8 +70,7 @@ namespace ClaFi::PathArt::HighWire
 
     float Avenue::depthFractionPerRoadUnit() const
     {
-        const float rooftopGroundHeight = height - horizon + cameraDrop;
-        return roadHalfWidth / (k_roadHalfWidth * rooftopGroundHeight);
+        return roadHalfWidth / (k_roadHalfWidth * (height - horizon));
     }
 
     LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
@@ -89,57 +87,34 @@ namespace ClaFi::PathArt::HighWire
         return pavementGradient(0xFFA98673, 0xFF0E0E18);
     }
 
-    Avenue avenueIn(const SceneFrame& frame, const CameraPosition position, const HighWireTheme theme,
+    Avenue avenueIn(const SceneFrame& frame, const HighWireTheme theme,
         const float horizontalCoverage, const float sideMargin)
     {
         constexpr float k_rooftopViewTop{ .115f };
-        constexpr float k_streetViewCoverage{ 3.4f };
         // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
         const float viewportWidth = frame.width / (1 + 2 * sideMargin);
         const float viewportHeight = frame.height / (1 + 2 * k_verticalCameraMargin);
-        // Extra scenery on the sides shares the lens and street layout of the single-camera view.
         const float coverage = std::max(horizontalCoverage, 1.0f);
-        const float singleWidth = viewportWidth / coverage;
-        const float scale = std::min(singleWidth / 510, viewportHeight / k_avenueHeight);
+        const float viewWidth = viewportWidth / coverage;
+        const float scale = std::min(viewWidth / 510, viewportHeight / k_avenueHeight);
         const float width = viewportWidth / scale;
         const float height = viewportHeight / scale;
-        const float layoutWidth = singleWidth / scale;
+        const float layoutWidth = viewWidth / scale;
         const float roadHalfWidth = std::min(layoutWidth * .205f, 174.0f);
-        const bool streetView = position == CameraPosition::TheAvenue;
-        const float rooftopHorizon = height * k_rooftopHorizonShare;
-        const float streetBand = k_streetGroundBand * roadHalfWidth;
-        const float horizon = streetView ? height - streetBand : rooftopHorizon;
-        const float cameraDrop = horizon - rooftopHorizon;
-        const float rooftopScale = scale / k_viewFraction;
-        const float cameraScale = streetView
-            ? std::min(singleWidth / (1.24f * roadHalfWidth), viewportHeight / (.71f * roadHalfWidth))
-            : rooftopScale;
-        // The camera position sets the haze. Lens coverage and manual zoom only change the framing.
-        const AvenueCamera camera{
-            .advance = streetView ? .36f / k_crosswalkMiddle : 0.0f,
-            .hazeDistanceScale = rooftopScale / cameraScale
-        };
-        // Keep both curbs in the street view wherever the crossing lies along the avenue.
-        const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
-        const float sceneScale = streetView ? cameraScale / (k_streetViewCoverage * crossingDepth) : cameraScale;
-        const float rooftopViewWidth = width * k_viewFraction;
-        FloatRect viewport = FloatRect::FromDimensions({ -.5f * rooftopViewWidth, height * k_rooftopViewTop },
-            { rooftopViewWidth, height * k_viewFraction });
-        if (streetView)
-        {
-            const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
-            const float crossingY = std::lerp(horizon, height, crossingDepth);
-            viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
-        }
+        const float horizon = height * k_rooftopHorizonShare;
+        const float sceneScale = scale / k_viewFraction;
+        const float visibleWidth = width * k_viewFraction;
+        const FloatRect viewport = FloatRect::FromDimensions({ -.5f * visibleWidth, height * k_rooftopViewTop },
+            { visibleWidth, height * k_viewFraction });
         // The wire and skyline extend four road half-widths on either side of the street.
-        const float halfWidth = streetView ? width * .5f : std::min(width * .5f, 4 * roadHalfWidth);
+        const float halfWidth = std::min(width * .5f, 4 * roadHalfWidth);
         // Keep the camera's overscan and one extra pixel for sampling the edge of a cached layer.
         const FloatRect sceneryBounds = cameraBounds(viewport, sideMargin).inflated(1 / sceneScale);
         const Matrix3x2 view = Matrix3x2::Translation(viewportWidth * sideMargin, viewportHeight * k_verticalCameraMargin)
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {
-            frame.within(view), theme, sceneryBounds, halfWidth, height, horizon, cameraDrop, camera,
+            frame.within(view), theme, sceneryBounds, halfWidth, height, horizon,
             roadHalfWidth, sceneScale, halfWidth / coverage
         };
     }

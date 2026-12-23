@@ -86,7 +86,6 @@ namespace ClaFi::PathArt
         bool showOnCanvas{};
         std::span<const DrawIcon> optionIcons{};
         bool isLocalTheme{}; // The options name the themes this scene accepts in wearLocalTheme().
-        std::optional<std::size_t> combinedViewSwitch{};
         std::optional<std::size_t> checkboxSwitch{}; // switch shown beneath this choice's options
 
         [[nodiscard]] constexpr std::wstring_view tooltipFor(const std::size_t option) const
@@ -174,8 +173,6 @@ namespace ClaFi::PathArt
         virtual void animationTick() {}
         // The choices the scene offers beside its look, none unless it states them. See PathArt
         [[nodiscard]] virtual std::span<const SceneChoice> choices() const { return {}; }
-        // The two panes' colors, top first, or empty for a single view. See PathArt#scenechoice
-        [[nodiscard]] virtual std::span<const SceneReadoutColors> canvasChoicePanes(std::size_t) const { return {}; }
         // Draws the canvas button for a choice at the current scene time. See PathArt#scenechoice
         virtual void drawCanvasChoiceIcon(Graphics::Canvas& canvas, const FloatRect& bounds,
             std::size_t choiceIndex, std::size_t option, SceneTime) const
@@ -219,14 +216,10 @@ namespace ClaFi::PathArt
         virtual void dragView(FloatPoint, const FloatRect&) {}
         // Moves the view by wheel notches, counted as MouseWheelEvent counts them.
         virtual void scrollView(float) {}
-        // The view under the pointer. Its index stays valid through a drag or wheel gesture.
-        [[nodiscard]] virtual std::size_t viewIndexAt(FloatPoint, const FloatRect&) const { return 0; }
-        virtual void dragViewIn(std::size_t, FloatPoint by, const FloatRect& bounds) { dragView(by, bounds); }
-        virtual void scrollViewIn(std::size_t, float notches) { scrollView(notches); }
-        virtual void scrollViewAt(std::size_t viewIndex, float notches, FloatPoint) { scrollViewIn(viewIndex, notches); }
+        // The pointer is in the same coordinates as the bounds passed to draw().
+        virtual void scrollViewAt(float notches, FloatPoint) { scrollView(notches); }
         // A press holds the view (true); letGoView or clickView ends the hold. See PathArt
         virtual void holdView(bool) {}
-        virtual void holdViewIn(std::size_t, bool held) { holdView(held); }
         // Lets go of the view at the pointer's speed, 0 where it stood still. See PathArt
         virtual void letGoView(FloatPoint, const FloatRect&) {}
         // Lets go of the view after a click, by default as a still let-go. See PathArt

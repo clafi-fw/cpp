@@ -27,8 +27,8 @@ namespace ClaFi::PathArt::HighWire
         return {
             building.wallPoint(avenue, left, base, setback),
             building.wallPoint(avenue, right, base, setback),
-            avenue.camera.projectDepth(left) * scale,
-            avenue.camera.projectDepth(right) * scale
+            left * scale,
+            right * scale
         };
     }
 

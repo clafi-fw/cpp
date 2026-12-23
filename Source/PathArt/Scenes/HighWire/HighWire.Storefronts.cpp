@@ -18,8 +18,7 @@ namespace ClaFi::PathArt::HighWire
     void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const int side,
         const float depth, const FloatPoint center)
     {
-        const float scale = avenue.camera.projectDepth(depth);
-        const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(scale));
+        const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(depth));
         const float wallX = side * k_shopSignProjection;
         const AvenueHaze haze = avenue.streetHaze(depth);
         const SolidColor enamel{ haze(0xFF352D39) };
@@ -475,13 +474,12 @@ namespace ClaFi::PathArt::HighWire
         };
         if (building.facesSideStreet())
         {
-            const float scale = avenue.camera.projectDepth(building.front);
             forEachDisplayBay([&](const float start, const float end) {
                 const float center = building.faceWidth * std::midpoint(start, end);
                 const FloatPoint base = building.wallPoint(avenue, building.front, ground, center);
                 const float spread = .77f * story;
                 const float width = building.faceWidth * (end - start);
-                frame.drawGlow(base, spread * scale, displayLight.withOpacity(.46f), spread / width);
+                frame.drawGlow(base, spread * building.front, displayLight.withOpacity(.46f), spread / width);
             });
         }
         drawFace([&](const float along, const float height) {

@@ -12,7 +12,7 @@ namespace ClaFiApps
     using namespace ClaFi;
     using ClaFi::Controls::Panel;
 
-    // Routes pointer gestures to the view under the pointer in a rendered scene.
+    // Routes pointer gestures to the rendered scene.
     export class SceneViewPanel : public Panel
     {
     public:
@@ -68,11 +68,10 @@ namespace ClaFiApps
         bool m_pointerShowsHand{}; // where a drag from the pointer would move the view
         // Where the pointer stood at the last move of a drag that moves the view.
         std::optional<PointInForm> m_dragPos{};
-        std::size_t m_dragViewIndex{};
         bool m_pressBecameDrag{}; // it left the slack a click is allowed
         std::vector<DragStep> m_dragSteps{};
         FloatPoint m_glideSpeed{}; // pixels a second
-        std::map<std::size_t, WheelZoom> m_pendingWheel{};
+        WheelZoom m_pendingWheel{};
         Clock::time_point m_lastAdvance{ Clock::now() };
     };
 
@@ -85,7 +84,7 @@ namespace ClaFiApps
         m_pressBecameDrag = false;
         m_dragSteps.clear();
         m_glideSpeed = {};
-        m_pendingWheel.clear();
+        m_pendingWheel = {};
         m_scene = nullptr;
     }
 
@@ -113,27 +112,19 @@ namespace ClaFiApps
             return;
         if (!m_dragPos && m_glideSpeed != FloatPoint{})
         {
-            m_scene->dragViewIn(m_dragViewIndex, sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
+            m_scene->dragView(sceneMovement(m_glideSpeed * seconds), m_sceneRenderBounds);
             m_glideSpeed = m_glideSpeed * std::exp(-seconds / k_glideSlowing);
             if (m_glideSpeed.length() < k_glideStop)
                 m_glideSpeed = {};
         }
-        for (auto it = m_pendingWheel.begin(); it != m_pendingWheel.end();)
+        float& pending = m_pendingWheel.notches;
+        if (pending != 0)
         {
-            float& pending = it->second.notches;
-            const FloatPoint point = scenePoint(it->second.pointer);
+            const FloatPoint point = scenePoint(m_pendingWheel.pointer);
             const float notches = pending * (1.0f - std::exp(-seconds / k_notchEasing));
-            if (std::abs(pending - notches) < 0.002f)
-            {
-                m_scene->scrollViewAt(it->first, pending, point);
-                it = m_pendingWheel.erase(it);
-            }
-            else
-            {
-                m_scene->scrollViewAt(it->first, notches, point);
-                pending -= notches;
-                ++it;
-            }
+            const float step = std::abs(pending - notches) < .002f ? pending : notches;
+            m_scene->scrollViewAt(step, point);
+            pending -= step;
         }
     }
 
@@ -158,12 +149,11 @@ namespace ClaFiApps
         if (event.control != this || !dragMovesViewFrom(pressPos))
             return;
         m_dragPos = pressPos;
-        m_dragViewIndex = m_scene->viewIndexAt(scenePoint(pressPos), m_sceneRenderBounds);
-        m_pendingWheel.erase(m_dragViewIndex);
+        m_pendingWheel = {};
         m_pressBecameDrag = false;
         m_dragSteps.clear();
         m_glideSpeed = {};
-        m_scene->holdViewIn(m_dragViewIndex, true);
+        m_scene->holdView(true);
     }
 
     void SceneViewPanel::nestedDrag(DragEvent& event)
@@ -180,7 +170,7 @@ namespace ClaFiApps
         m_dragPos = current;
         if (by != FloatPoint{})
         {
-            m_scene->dragViewIn(m_dragViewIndex, sceneMovement(by), m_sceneRenderBounds);
+            m_scene->dragView(sceneMovement(by), m_sceneRenderBounds);
             m_dragSteps.push_back({ .at = Clock::now(), .by = by });
             invalidate();
         }
@@ -249,17 +239,14 @@ namespace ClaFiApps
             Panel::nestedMouseWheel(event);
             return;
         }
-        const FloatPoint point = scenePoint(event.posOnForm);
-        const std::size_t viewIndex = m_scene->viewIndexAt(point, m_sceneRenderBounds);
-        if (m_scene->usesWheelEasing() && !(m_dragPos && m_dragViewIndex == viewIndex))
+        if (m_scene->usesWheelEasing() && !m_dragPos)
         {
-            WheelZoom& wheel = m_pendingWheel[viewIndex];
-            wheel.notches += event.delta;
-            wheel.pointer = event.posOnForm;
+            m_pendingWheel.notches += event.delta;
+            m_pendingWheel.pointer = event.posOnForm;
         }
         else
         {
-            m_scene->scrollViewAt(viewIndex, event.delta, point);
+            m_scene->scrollViewAt(event.delta, scenePoint(event.posOnForm));
         }
         event.handled = true;
         invalidate();

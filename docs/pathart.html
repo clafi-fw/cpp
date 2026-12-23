@@ -358,60 +358,36 @@ scene.wearTheme(themeIndex);</code></pre>
             the window opens the mill. MillSceneCli always renders the mill when the command omits
             <code>--scene</code>.</p>
 
-            <p><code>--scene "High Wire"</code> opens a city avenue at sunset. Open
-            <strong>Scene options</strong> in the canvas context menu or the dropdown on the High Wire tile.
-            Under <strong>Theme</strong>, hover over <strong>Sunset</strong> or
-            <strong>Night</strong> to preview it on both cameras. Click to save the theme, or move away
-            to return to the current pick. To open or render the night view from the command line,
-            add <code>--theme Night</code>. The default camera, <strong>She</strong>, opens at its
-            widest zoom with the tightrope walker and the crosswalk in view. <strong>They</strong>
-            gives a closer view of pedestrians and traffic at the crosswalk. The top row of the scene
-            options has three camera buttons, <strong>She</strong>, <strong>They</strong>, and
-            <strong>Both</strong>, beside the two theme buttons, <strong>Sunset</strong> and <strong>Night</strong>.
-            <strong>Follow her</strong> is off by default. Check it beneath the camera buttons to pan with the walker.
-            It follows her in <strong>She</strong> and in the rooftop pane of <strong>Both</strong>.
+            <p><code>--scene "High Wire"</code> shows the tightrope walker and the avenue below.
+            The default theme is <strong>Sunset</strong>. Click the button at the upper left of the canvas
+            to switch between <strong>Sunset</strong> and <strong>Night</strong>. Its icon and caption
+            show the theme the click will select. To preview either theme, open <strong>Scene options</strong>
+            in the canvas context menu or the dropdown on the High Wire tile. Hover over a theme to
+            preview it, then click to save it or move away to restore the selection.
+            To open or render the night view from the command line, add <code>--theme Night</code>.</p>
+            <p>Check <strong>Follow her</strong> beneath the theme button or in <strong>Scene options</strong>
+            to pan with the walker. Tracking is off by default.
             At maximum zoom the camera aims to leave 69% of the view ahead of her and 31% behind her.
             During a turn-step-turn feint, the camera holds its horizontal position while she steps back and turns forward again.
             Spins and backward steps also keep the lead on the same side. When she turns to start
             the return crossing, the camera eases the lead to the other side. It accelerates from rest and slows
             as it approaches the new framing. Zooming out slows the response and shortens the pan.
-            At the widest zoom, the camera holds its horizontal position as she walks and turns. You can still drag to turn it.
-            Grabbing either pane pauses its sway and tracking at the pose on screen. Only the drag moves
-            that camera until release. The other pane can keep moving. Drag the rooftop view to choose
-            its height. When you release the rooftop view, tracking pauses for three seconds.
-            The camera then eases back to its horizontal lead over three seconds.
-            Turning on <strong>Follow her</strong> keeps the height you see, even when her head or feet
-            are close to an edge. If her head or feet cross the edge of the rooftop pane, the camera
-            moves vertically until she fits and holds that height.
-            Clear <strong>Follow her</strong> to stop tracking. The rooftop camera keeps its current
-            framing, and you can drag or zoom from there.
-            You can also switch cameras with the button at the upper left of the canvas. The street view
-            slides up from below the rooftops. Switching back slides the rooftops down into view.
-            On the rooftops the button shows
-            <strong>They</strong> beneath two pedestrians on glowing crosswalk stripes. At street level it
-            shows <strong>She</strong> beneath the tightrope walker. Double-clicking the camera button switches views once.
-            Select <strong>Both</strong> in the menu or check it beneath the canvas button to stop the slide
-            halfway. Each half shows its camera's full vertical view and twice the width of the
-            single-camera shot. Opening either camera zooms into the center of its wide image as the pane grows.
-            Each view has a button in its upper-left corner. <strong>She</strong> shows the
-            tightrope walker and <strong>They</strong> shows the pedestrians on the crosswalk.
-            Click either button to open that view full size, or clear the checkbox to return to your previous camera.
-            Drag across the canvas to turn the camera left, right, up, or down. That camera's sway
-            pauses while you hold it and resumes from the same position on release.
-            Roll the wheel forward to zoom in at the pointer or backward to zoom out. The point
-            under the pointer stays in place until the camera reaches the edge of the scenery.
-            With <strong>Follow her</strong> on, tracking resumes three seconds after the rooftop zoom finishes.
-            In <strong>Both</strong>, the drag turns the pane where you pressed, and the wheel zooms
-            the pane under the pointer. Each camera keeps
-            its framing when opened full size. With settings storage enabled, MillScene restores both
-            framings the next time it opens. The <code>High Wire</code> settings store each camera's
-            <code>AimX</code>, <code>AimY</code>, <code>Zoom</code>, <code>ZoomPanX</code>, and
-            <code>ZoomPanY</code> in its own section. <code>RooftopCamera</code> holds the framing for
-            <strong>She</strong> along with <code>FollowWalker</code>.
-            <code>StreetCamera</code> holds the framing for <strong>They</strong>.
-            In the <strong>Camera sway</strong> row below the divider, choose Off for a steady view
-            or Low, Medium, or High for increasing horizontal and vertical drift. The horizon stays
-            level at every setting. The default is Medium.</p>
+            At the widest zoom, the camera holds its horizontal position as she walks and turns.</p>
+            <p>Drag across the canvas to turn the camera left, right, up, or down. Holding the view pauses
+            sway and tracking while the city keeps moving. Sway resumes from the same position on release.
+            Roll the wheel forward to zoom in at the pointer or backward to zoom out. The point under
+            the pointer stays in place until the camera reaches the edge of the scenery.</p>
+            <p>With <strong>Follow her</strong> on, tracking resumes three seconds after a drag or zoom.
+            The camera eases back to its horizontal lead over three seconds. It keeps the height you chose
+            until her head or feet cross the edge of the view, then adjusts the height to keep her in frame.
+            Clear <strong>Follow her</strong> to stop tracking and keep the current framing.</p>
+            <p>With settings storage enabled, MillScene saves the theme and camera settings directly
+            in the <code>High Wire</code> section. It stores <code>Theme</code>, <code>CameraSway</code>,
+            <code>FollowWalker</code>, <code>AimX</code>, <code>AimY</code>, <code>Zoom</code>,
+            <code>ZoomPanX</code>, and <code>ZoomPanY</code>.</p>
+            <p>In <strong>Scene options</strong>, use the <strong>Camera sway</strong> row to
+            choose Off for a steady view or Low, Medium, or High for increasing horizontal and vertical drift.
+            The horizon stays level at every setting. The default is Medium.</p>
             <p>Set <code>SceneChoice::tooltip</code> to show a shared hint, or supply individual hints in <code>optionTooltips</code>.
             Set <code>SceneChoice::isLocalTheme</code> on the choice whose options name the themes accepted by
             <code>wearLocalTheme()</code>. MillScene includes this choice in the scene's options submenu.
@@ -419,30 +395,26 @@ scene.wearTheme(themeIndex);</code></pre>
             A choice with two options can supply a drawing for each in <code>optionIcons</code>.
             MillScene then shows one button with the destination's caption and tooltip. It draws the option's
             icon by default. Override <code>Scene::drawCanvasChoiceIcon</code> to draw it from scene state and time.
-            When both options are visible in stacked panes, return their readout colors in option order from
-            <code>Scene::canvasChoicePanes</code> to give each pane its own button.
-            Set <code>SceneChoice::combinedViewSwitch</code> to the index in <code>Scene::switches()</code>
-            that shows both views. MillScene adds it as the last tool button in the group. Selecting
-            either single view must turn that switch off in <code>chooseOption()</code>.
             Set <code>SceneChoice::checkboxSwitch</code> to a switch index to place its checkbox
             directly beneath the choice's buttons.</p>
             <p>For a custom High Wire camera, <code>walkerCameraTargetXAt()</code> takes the lead
             distance in avenue coordinates. A positive distance places the target on the side she faces.
             <code>walkerCameraPoseAt()</code> gives her horizontal position in avenue coordinates and
             the horizontal component of her facing direction, from &minus;1 (left) to 1 (right).
-            <code>walkerVerticalSpanOnCanvas()</code> gives her projected top and bottom in canvas coordinates.
-            When reserving extra scenery, pass the same <code>sideMargin</code> to <code>cameraBounds()</code>,
-            <code>avenueIn()</code> and <code>streetLayerFrame()</code>. It is a fraction of the viewport
-            width reserved on each side.</p>
-            <p>For a scene with multiple interactive views, return a stable index from
-            <code>Scene::viewIndexAt(point, bounds)</code> and handle <code>holdViewIn()</code>, <code>dragViewIn()</code>, and
-            <code>scrollViewAt(viewIndex, notches, point)</code> for that index. MillScene keeps the index from the press
-            through the drag and any glide. It passes the wheel position in scene coordinates for each eased
-            zoom step. The default handler forwards the notches to <code>scrollViewIn()</code>.
-            By default, MillScene continues a released drag and eases wheel motion for each view.
+            <code>walkerVerticalSpanOnCanvas()</code> gives her projected top and bottom in canvas coordinates.</p>
+            <p>Build the High Wire layout with <code>avenueIn(frame, theme)</code>. Pass the same
+            <code>HighWireTheme</code> to <code>streetLayerFrame(ground, theme)</code> for the pavement
+            and <code>makeWindowReflections(theme)</code> for the vehicles. To reserve extra scenery,
+            pass the same <code>horizontalCoverage</code> and <code>sideMargin</code> to
+            <code>avenueIn()</code> and <code>streetLayerFrame()</code>. The side margin is a fraction
+            of the viewport width. Use it on both sides by passing it to <code>cameraBounds()</code>.</p>
+            <p>Implement <code>dragView()</code> to move the scene during a drag and
+            <code>scrollView()</code> to handle wheel notches. For zoom at the pointer, override
+            <code>scrollViewAt(notches, point)</code>. MillScene passes the pointer position in scene
+            coordinates for each eased zoom step. The default handler forwards the notches to
+            <code>scrollView()</code>. By default, MillScene continues a released drag and eases wheel motion.
             Return <code>false</code> from <code>usesViewInertia()</code> to stop the drag on release.
-            Wheel easing follows that setting unless the scene overrides <code>usesWheelEasing()</code>.
-            Single-view scenes can implement <code>dragView()</code> and <code>scrollView()</code>.</p>
+            Wheel easing follows that setting unless the scene overrides <code>usesWheelEasing()</code>.</p>
             <p><strong>Resume playback on startup</strong> in Scene options saves the last displayed time for
             Chase, Clockwork, Earth and High Wire. Each scene has its own checkbox, enabled by default.
             Clearing it starts the next session at zero. Earth keeps its orbit and camera settings in either mode.

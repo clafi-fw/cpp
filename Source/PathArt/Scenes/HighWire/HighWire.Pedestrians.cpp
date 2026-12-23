@@ -6,7 +6,6 @@ import ClaFi.PathArt.HighWire.StreetLights;
 import ClaFi.PathArt.HighWire.Traffic;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
-import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -493,7 +492,7 @@ namespace ClaFi::PathArt::HighWire
         return std::min(1.0f, lightFrom(-k_crosswalkLampOffset) + lightFrom(k_crosswalkLampOffset));
     }
 
-    void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const HighWireTheme theme, const auto& haze)
+    void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const HighWireTheme theme, const AvenueHaze& haze)
     {
         constexpr std::array<Color, 8> k_coats{ 0xFF375057, 0xFF894B43, 0xFF474257, 0xFF926B48,
             0xFF4F5B6F, 0xFF693E4A, 0xFF53584F, 0xFFAB8C76 };
@@ -554,44 +553,6 @@ namespace ClaFi::PathArt::HighWire
             SolidColor{ surfaceColor(k_heads[person.index % k_heads.size()], .44f) });
     }
 
-    SceneFrame crosswalkIconFrame(Canvas& canvas, const FloatRect& bounds)
-    {
-        const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 13);
-        return frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
-            * Matrix3x2::Scale(frame.unit));
-    }
-
-    void drawIconCrosswalk(const SceneFrame& group)
-    {
-        PixelPath stripes;
-        for (int stripe = -2; stripe <= 2; ++stripe)
-        {
-            const float farX = 1.9f * stripe + .4f;
-            const float nearX = 2.4f * stripe - .4f;
-            addQuad(stripes, { farX - .45f, 2.5f }, { farX + .45f, 2.5f },
-                { nearX + .64f, 5.7f }, { nearX - .64f, 5.7f });
-        }
-        group.drawGlow({ 0, 4.1f }, 2.3f, k_crosswalkLight.withOpacity(.42f), .36f);
-        group.drawPath(stripes, SolidColor{ k_crosswalkLight.withOpacity(.30f) }, .5f);
-        group.fillPath(stripes, LinearGradient::Simple({ 0, 2.5f }, { 0, 5.7f }, k_crosswalkPaint, k_crosswalkLight));
-    }
-
-    void drawStreetIcon(Canvas& canvas, const FloatRect& bounds)
-    {
-        if (bounds.empty())
-        {
-            return;
-        }
-        const SceneFrame group = crosswalkIconFrame(canvas, bounds);
-        drawIconCrosswalk(group);
-        drawPedestrian(group.within(Matrix3x2::Translation(-2.7f, 2.9f) * Matrix3x2::Scale(.92f)),
-            { .index = 1, .roadOffset = -.90f, .depth = k_signalCrossingDepth, .stride = .78f, .crossingDirection = 1 },
-            HighWireTheme::Sunset, std::identity{});
-        drawPedestrian(group.within(Matrix3x2::Translation(2.3f, 4.1f)),
-            { .index = 4, .roadOffset = .85f, .depth = k_signalCrossingDepth, .stride = -.82f, .crossingDirection = -1 },
-            HighWireTheme::Sunset, std::identity{});
-    }
-
     void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
         const float nearDepth)
     {
@@ -605,7 +566,7 @@ namespace ClaFi::PathArt::HighWire
             }
             const float onCurb = std::clamp((std::abs(person.roadOffset) - 1) * 40, 0.0f, 1.0f);
             const float curbHeight = onCurb * k_curbHeightFraction * avenue.roadHalfWidth;
-            const float depth = avenue.camera.projectDepth(person.depth);
+            const float depth = person.depth;
             const float x = person.roadOffset * avenue.roadHalfWidth * depth;
             const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth * pedestrianSize(person.index);
@@ -617,15 +578,14 @@ namespace ClaFi::PathArt::HighWire
     void drawPedestriansAndLamps(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
         const float farDepth, const float nearDepth)
     {
-        for (const float lampDepth : k_streetLampDepths)
+        for (const float depth : k_streetLampDepths)
         {
-            if (lampDepth < farDepth || lampDepth >= nearDepth)
+            if (depth < farDepth || depth >= nearDepth)
             {
                 continue;
             }
-            drawPedestrians(avenue, ground, remainingPeople, lampDepth);
-            const AvenueHaze haze = avenue.streetHaze(lampDepth);
-            const float depth = avenue.camera.projectDepth(lampDepth);
+            drawPedestrians(avenue, ground, remainingPeople, depth);
+            const AvenueHaze haze = avenue.streetHaze(depth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
             const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
             for (const int side : { -1, 1 })

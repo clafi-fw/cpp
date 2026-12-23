@@ -14,10 +14,7 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    // How far a caster's height throws the shadow in the street camera, which keeps the coach
-    // roof's shadow above the gantry there. Every camera keeps that share of its own band.
-    constexpr float k_streetShadowReach{ .40f };
-    constexpr float k_shadowDepthPerHeight = k_streetShadowReach / (k_streetGroundBand * k_roadHalfWidth);
+    constexpr float k_shadowDepthPerHeight = (8.0f / 17.0f) / k_roadHalfWidth;
     constexpr float k_bridgeGroundShade{ .46f };
     constexpr float k_bridgeWallShade{ .32f };
     constexpr float k_deckY{ -69 };
@@ -37,8 +34,6 @@ namespace ClaFi::PathArt::HighWire
         scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
         distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale },
         sideways{ shadowRay(avenue, 0, {}).sideways },
-        // The shadow covers the same share of the ground band in every camera, so both views
-        // darken the same buildings.
         reachPerHeight{ k_shadowDepthPerHeight * distanceToHorizon }
     {
     }
@@ -133,11 +128,9 @@ namespace ClaFi::PathArt::HighWire
                 (depth / k_tunnelDepth - 1) * projection.distanceToHorizon };
         };
         const float wallHeight = (avenue.height - avenue.horizon - building.roof) / projection.scale;
-        const float backDepth = avenue.camera.projectDepth(building.back);
-        const float frontDepth = avenue.camera.projectDepth(building.front);
-        const FloatPoint back = foot(backDepth, 0);
-        const FloatPoint corner = foot(frontDepth, 0);
-        const FloatPoint end = foot(frontDepth, building.faceWidth);
+        const FloatPoint back = foot(building.back, 0);
+        const FloatPoint corner = foot(building.front, 0);
+        const FloatPoint end = foot(building.front, building.faceWidth);
         std::vector<FloatPoint> polygon;
         std::vector<FloatPoint> clipped;
         polygon.reserve(8);
@@ -169,8 +162,8 @@ namespace ClaFi::PathArt::HighWire
                 shadow.close();
             }
         };
-        addFace(back, corner, wallHeight * backDepth, wallHeight * frontDepth);
-        addFace(corner, end, wallHeight * frontDepth, wallHeight * frontDepth);
+        addFace(back, corner, wallHeight * building.back, wallHeight * building.front);
+        addFace(corner, end, wallHeight * building.front, wallHeight * building.front);
         const Color ink = avenue.streetHaze(building.front)(0xFF000000);
         bridge.fillPath(shadow, SolidColor{ ink.withOpacity(k_bridgeWallShade) });
     }
