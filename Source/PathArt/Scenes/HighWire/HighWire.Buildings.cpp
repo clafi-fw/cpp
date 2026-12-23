@@ -760,7 +760,18 @@ namespace ClaFi::PathArt::HighWire
         fillShape(frame, endLedges, SolidColor{ endLedgeColor });
         fillShape(frame, floorBands, SolidColor{ endGlass.withOpacity(.59f) });
         fillShape(frame, windowSills, SolidColor{ sillStone });
-        // A filled glow reaches the mullions across the middle of each lit pane.
+        fillShape(frame, rails, SolidColor{ charcoal });
+        fillShape(frame, railHighlights, SolidColor{ Color::between(streetLedgeColor, trimHighlight, .6f) });
+        if (hasIronBalcony)
+        {
+            const float sill = roof + (balconyFloor + .80f) * story;
+            const float farEnd = bayDepth(balconyBay, .12f);
+            const float nearEnd = bayDepth(balconyBay, .82f);
+            const Color sideColor = Color::between(masonry, shadow, streetShade);
+            drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),
+                avenue.camera.projectDepth(std::midpoint(farEnd, nearEnd)), sillStone, Color::between(sideColor, charcoal, .65f));
+        }
+        // The glow spills across the mullions and railings in front of each lit pane.
         for (int bay = 0; bay < k_windowBays; ++bay)
         {
             spillLight(streetGlows[bay], litStreetGlowReaches[bay], lampGlow.withOpacity(k_windowGlowOpacity));
@@ -800,17 +811,6 @@ namespace ClaFi::PathArt::HighWire
         const Color slate = shadedMaterial(0xFF544655);
         fillShape(frame, attic, SolidColor{ slate });
         drawRooftopAnimals(avenue, frame, building, shadedMaterial, charcoal);
-        fillShape(frame, rails, SolidColor{ charcoal });
-        fillShape(frame, railHighlights, SolidColor{ Color::between(streetLedgeColor, trimHighlight, .6f) });
-        if (hasIronBalcony)
-        {
-            const float sill = roof + (balconyFloor + .80f) * story;
-            const float farEnd = bayDepth(balconyBay, .12f);
-            const float nearEnd = bayDepth(balconyBay, .82f);
-            const Color sideColor = Color::between(masonry, shadow, streetShade);
-            drawIronBalcony(frame, wall(farEnd, sill, -2), wall(nearEnd, sill, -2),
-                avenue.camera.projectDepth(std::midpoint(farEnd, nearEnd)), sillStone, Color::between(sideColor, charcoal, .65f));
-        }
         drawDormers(frame, building, avenue, Color::between(masonry, shadow, streetShade),
             Color::between(masonry, shadow, k_endShade), Color::between(slate, ledgeColor, .14f),
             Color::between(slate, ledgeColor, .36f), endGlass);
