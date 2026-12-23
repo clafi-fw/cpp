@@ -472,7 +472,7 @@ namespace ClaFi::PathArt::HighWire
 
     Color roomLight(const AvenueHaze& haze, const Color light, const std::size_t lightIndex)
     {
-        return haze.glowing(Color::between(light, k_roomLights[lightIndex], .90f));
+        return haze.glowing(Color::between(light, k_roomLights[lightIndex], .55f));
     }
 
     Color windowGlow(const HighWireTheme theme, const AvenueHaze& haze, const Color light)
