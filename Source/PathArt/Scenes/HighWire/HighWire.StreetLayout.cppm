@@ -8,7 +8,7 @@ namespace ClaFi::PathArt::HighWire
 {
     export inline constexpr float k_roadHalfWidth{ 95 };
     export inline constexpr float k_curbHeightFraction{ .014f };
-    export inline constexpr float k_signalCrossingDistance{ .3171f };
+    export inline constexpr float k_signalCrossingDistance{ .15f };
     export inline constexpr float k_crosswalkDepthSpan{ .035f };
     export inline constexpr float k_vehicleStopGap{ 16.0f };
 
@@ -27,13 +27,13 @@ namespace ClaFi::PathArt::HighWire
     }
 
     export inline constexpr float k_signalCrossingDepth{ roadDepthAtDistance(k_signalCrossingDistance) };
-    export inline constexpr float k_signalDepth{ k_signalCrossingDepth - .01f };
-    export inline constexpr std::array<float, 8> k_streetLampDepths{ .101f, .126f, .158f, .201f, .345f, .47f, .67f, .96f };
+    export inline constexpr float k_signalDepth{ .96f * k_signalCrossingDepth };
+    export inline constexpr std::array<float, 8> k_streetLampDepths{ .101f, .126f, .158f, .201f, .345f, .47f, .73f, .96f };
     export inline constexpr Color k_streetLampLight{ 0xFFFFD59A };
     export inline constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
     export inline constexpr Color k_crosswalkLight{ 0xFFEAF4FF };
     export inline constexpr float k_crosswalkLampOffset{ .48f }; // in road half-widths
-    export inline constexpr float k_crosswalkLightHalfWidth{ .76f }; // in road half-widths
-    export inline constexpr float k_crosswalkLightHalfDepth{ .085f }; // as a fraction of the crossing depth
+    export inline constexpr float k_crosswalkLightHalfWidth{ .90f }; // in road half-widths
+    export inline constexpr float k_crosswalkLightHalfDepth{ .12f }; // as a fraction of the crossing depth
     export inline constexpr float k_crosswalkMiddle = k_signalCrossingDepth * (1 + .5f * k_crosswalkDepthSpan);
 }

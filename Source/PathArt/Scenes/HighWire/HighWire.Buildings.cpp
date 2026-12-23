@@ -302,7 +302,7 @@ namespace ClaFi::PathArt::HighWire
         };
         if (building.hasCellTower)
         {
-            const float seatedCatSetback = std::lerp(5.0f, building.faceWidth - 5, .83f);
+            const float seatedCatSetback = std::lerp(5.0f, building.faceWidth - 5, .66f);
             drawCatAtEave(perch(building.front, k_atticHeight, seatedCatSetback, .90f),
                 material(0xFF3E3946), material(0xFFA09A99), haze);
             drawRooftopCat(perch(building.front, k_atticHeight, 34, 1), material(0xFF754B44), false, haze);

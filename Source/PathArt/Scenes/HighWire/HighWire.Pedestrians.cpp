@@ -399,7 +399,7 @@ namespace ClaFi::PathArt::HighWire
         const float offset = person.roadOffset * relativeDepth;
         const auto lightFrom = [&](const float lampOffset) {
             const float across = (offset - lampOffset) / k_crosswalkLightHalfWidth;
-            return std::max(0.0f, 1 - std::sqrt(across * across + along * along));
+            return std::max(0.0f, 1 - across * across - along * along);
         };
         return std::min(1.0f, lightFrom(-k_crosswalkLampOffset) + lightFrom(k_crosswalkLampOffset));
     }
@@ -412,8 +412,9 @@ namespace ClaFi::PathArt::HighWire
         const float illumination = crosswalkIllumination(person);
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
         const auto surfaceColor = [&](const Color color, const float exposure) {
-            const Color shaded = ambientColor(theme, Color::between(color, k_cityShadow, shade));
-            return haze(Color::between(shaded, k_crosswalkLight, exposure * illumination)).withOpacity(person.opacity);
+            const Color shaded = Color::between(color, k_cityShadow, shade);
+            const Color lit = Color::between(ambientColor(theme, shaded), shaded, illumination);
+            return haze(Color::between(lit, k_crosswalkLight, exposure * illumination)).withOpacity(person.opacity);
         };
         const bool inProfile = person.crossingDirection != 0;
         const float stepX = person.stride * (inProfile ? 1.85f : .35f);

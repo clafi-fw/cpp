@@ -1129,7 +1129,7 @@ namespace ClaFi::PathArt::HighWire
             const double turnEndCycle = startCycle + (blockNumber + pass->endTime / passes.back().endTime) * blockCycles;
             walk = resizeWalk(*walk, range, *pass, seconds, direction, passNumber, turnEndCycle);
         }
-        constexpr float k_wireCenterHeightFraction{ .395f };
+        constexpr float k_wireCenterHeightFraction{ .456f };
         const FloatPoint leftAnchor = avenue.anchorAt(-1, k_wireCenterHeightFraction);
         const FloatPoint rightAnchor = avenue.anchorAt(1, k_wireCenterHeightFraction);
         const FloatPoint origin = { walk->shift * figureScale, avenue.height * k_wireCenterHeightFraction };

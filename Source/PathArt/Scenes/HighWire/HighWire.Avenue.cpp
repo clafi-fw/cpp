@@ -87,7 +87,7 @@ namespace ClaFi::PathArt::HighWire
         const float horizontalCoverage, const float sideMargin)
     {
         constexpr float k_rooftopViewTop{ .115f };
-        constexpr float k_streetViewCoverage{ 1.25f };
+        constexpr float k_streetViewCoverage{ 3.4f };
         // The layer includes spare scenery on all sides. Compose the avenue in the visible viewport.
         const float viewportWidth = frame.width / (1 + 2 * sideMargin);
         const float viewportHeight = frame.height / (1 + 2 * k_verticalCameraMargin);
@@ -113,13 +113,14 @@ namespace ClaFi::PathArt::HighWire
             .advance = streetView ? .36f / k_crosswalkMiddle : 0.0f,
             .hazeDistanceScale = rooftopScale / cameraScale
         };
-        const float sceneScale = streetView ? cameraScale / k_streetViewCoverage : cameraScale;
+        // Keep both curbs in the street view wherever the crossing lies along the avenue.
+        const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
+        const float sceneScale = streetView ? cameraScale / (k_streetViewCoverage * crossingDepth) : cameraScale;
         const float rooftopViewWidth = width * k_viewFraction;
         FloatRect viewport = FloatRect::FromDimensions({ -.5f * rooftopViewWidth, height * k_rooftopViewTop },
             { rooftopViewWidth, height * k_viewFraction });
         if (streetView)
         {
-            const float crossingDepth = camera.projectDepth(k_crosswalkMiddle);
             const FloatPoint viewSize = { viewportWidth / sceneScale, viewportHeight / sceneScale };
             const float crossingY = std::lerp(horizon, height, crossingDepth);
             viewport = FloatRect::FromDimensions({ -.5f * viewSize.x, crossingY - .68f * viewSize.y }, viewSize);
@@ -165,12 +166,14 @@ namespace ClaFi::PathArt::HighWire
         // The low roof between the taller blocks silhouettes the two dormer birds against different backgrounds.
         switch (index)
         {
+            case k_cellTowerBuilding:
+                return -29.0f;
             case k_antennaBirdBuilding - 1:
                 return -84.28f;
             case k_antennaBirdBuilding:
                 return -37.00f;
             case k_grayCatBuilding:
-                return -110.71f;
+                return -83.90f;
             default:
                 return 67 - 183 * pseudoRandom(index, 8.7f);
         }

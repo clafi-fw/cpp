@@ -1284,13 +1284,13 @@ namespace ClaFi::PathArt
 
     Dom::Dt::Section HighWireScene::viewSchema()
     {
-        const auto framing = [] {
+        const auto framing = [](const CameraFraming& camera) {
             return Dom::Dt::Section{
-                Dom::Dt::Value{ k_aimXNode, 0.0f },
-                Dom::Dt::Value{ k_aimYNode, 0.0f },
-                Dom::Dt::Value{ k_zoomNode, 1.0f },
-                Dom::Dt::Value{ k_zoomPanXNode, 0.0f },
-                Dom::Dt::Value{ k_zoomPanYNode, 0.0f }
+                Dom::Dt::Value{ k_aimXNode, camera.aim.x },
+                Dom::Dt::Value{ k_aimYNode, camera.aim.y },
+                Dom::Dt::Value{ k_zoomNode, camera.zoom },
+                Dom::Dt::Value{ k_zoomPanXNode, camera.zoomPan.x },
+                Dom::Dt::Value{ k_zoomPanYNode, camera.zoomPan.y }
             };
         };
         return Dom::Dt::Section{
@@ -1300,11 +1300,11 @@ namespace ClaFi::PathArt
             Dom::Dt::Value{ k_cameraPositionNode, CameraPosition::Rooftops },
             Dom::Dt::Value{ k_splitViewNode, false },
             Dom::Dt::Value{ k_themeNode, HighWireTheme::Sunset },
-            Dom::Dt::Section{ k_rooftopCameraNode, framing(),
+            Dom::Dt::Section{ k_rooftopCameraNode, framing(k_defaultRooftopCamera),
                 Dom::Dt::Value{ k_followWalkerNode, k_defaultFollowWalker },
                 Dom::Dt::Value{ k_followPanOffsetYNode, 0.0f } // accepted in older settings
             },
-            Dom::Dt::Section{ k_streetCameraNode, framing() }
+            Dom::Dt::Section{ k_streetCameraNode, framing({}) }
         };
     }
 }
