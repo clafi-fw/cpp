@@ -95,8 +95,8 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_rooftopSignHeight{ 50 };
     export inline constexpr int k_antennaBirdBuilding{ 68 };
     export inline constexpr int k_grayCatBuilding{ 69 };
-    inline constexpr int k_lastLeftBuilding{ 9 };
-    inline constexpr int k_lastRightBuilding{ k_grayCatBuilding + 1 };
+    inline constexpr int k_lastLeftBuilding{ k_loungingCatBuilding };
+    inline constexpr int k_lastRightBuilding{ k_grayCatBuilding };
     export inline constexpr float k_dormerHalfWidth{ 4 };
     export inline constexpr float k_tunnelDarkY{ -36 };
 
@@ -305,8 +305,6 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_lotScale{ 1.045f };
         constexpr float k_railwayFront{ k_tunnelDepth * k_lotScale };
         const float curb = 1.30f * avenue.roadHalfWidth;
-        // Both outer walls fit inside the manual camera's travel even in portrait views.
-        const float rowEnd = 6.75f * avenue.roadHalfWidth;
         for (const int side : { -1, 1 })
         {
             const int lastBuilding = side < 0 ? k_lastLeftBuilding : k_lastRightBuilding;
@@ -326,8 +324,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 if (index != k_openLot && depth >= farDepth && wallBack < front)
                 {
-                    const float faceWidth = index == lastBuilding ? rowEnd / front - curb
-                        : 125 + 80 * pseudoRandom(index, 11);
+                    const float faceWidth = 125 + 80 * pseudoRandom(index, 11);
                     // Both cameras see the same floors, even when a tall pane stretches the street below the wire.
                     const float roof = buildingRoofElevation(index);
                     constexpr float k_groundElevation = k_avenueHeight * (1 - k_rooftopHorizonShare);

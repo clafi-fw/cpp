@@ -381,12 +381,12 @@ namespace ClaFi::PathArt::HighWire
         const float bottom = std::max(height, avenue.sceneryBounds.bottom) + padding;
         const float bottomDepth = (bottom - base) / (height - base);
         const float halfAsphalt = bottomDepth * (road + padding + road * padding / (height - base));
-        avenue.frame.fillRectangle({ -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bottom },
+        avenue.frame.fillRectangle({ -avenue.halfWidth, base, avenue.halfWidth, bottom },
             avenue.pavementGradient(0xFFB98B76, 0xFF201D2A));
         const float backDepth = avenue.tunnelBackDepth();
         const float bankY = std::lerp(base, height, backDepth);
         const AvenueHaze haze = avenue.streetHaze(backDepth);
-        avenue.frame.fillRectangle({ -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bankY },
+        avenue.frame.fillRectangle({ -avenue.halfWidth, base, avenue.halfWidth, bankY },
             riverGradient(avenue.theme, haze, base, bankY));
         const SceneFrame river = avenue.frame.within(Matrix3x2::Translation(0, base));
         const float riverDepth = bankY - base;
