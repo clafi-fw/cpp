@@ -13,6 +13,13 @@ namespace ClaFi::PathArt::HighWire
 
     export inline constexpr int k_shopFacadeFloors{ 2 };
     export inline constexpr float k_shopWindowHeadInset{ .28f };
+    export inline constexpr float k_shopWindowSill{ .15f };
+
+    export void forEachDisplayBay(const auto& visit)
+    {
+        visit(.05f, .36f);
+        visit(.57f, .95f);
+    }
 
     // A storefront's sign and merchandise follow its trade.
     export enum class ShopKind

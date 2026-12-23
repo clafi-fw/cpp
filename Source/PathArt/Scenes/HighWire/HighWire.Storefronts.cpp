@@ -321,8 +321,9 @@ namespace ClaFi::PathArt::HighWire
                 const float spring = std::max(transomTop, sill);
                 addArchedWindow(displayWindows, atHeight, start, end, sill, spring, archCrown);
             };
-            addWindow(.05f, .36f, .15f);
-            addWindow(.57f, .95f, .15f);
+            forEachDisplayBay([&](const float start, const float end) {
+                addWindow(start, end, k_shopWindowSill);
+            });
             if (shopFloors == 2 || cafe)
             {
                 addWindow(k_shopDoorStart, k_shopDoorEnd, shopFloors == 2 ? .78f : k_doorHeight);
@@ -330,7 +331,7 @@ namespace ClaFi::PathArt::HighWire
 
             const FloatPoint top = atHeight(.5f, archedStorefront ? archCrown : windowHead);
             const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
-            const FloatPoint bottom = top + normal * ((atHeight(.5f, .15f).y - top.y) * normal.y);
+            const FloatPoint bottom = top + normal * ((atHeight(.5f, k_shopWindowSill).y - top.y) * normal.y);
             fillShape(frame, displayWindows, LinearGradient{ top, bottom, {
                 { 0, haze.glowing(Color::between(shop.windowLight, paint, .51f)) }, { .64f, displayLight },
                 { 1, haze.glowing(Color::between(shop.windowLight, accent, .58f)) }
@@ -422,18 +423,17 @@ namespace ClaFi::PathArt::HighWire
                 drawCounterDisplay(counter, shop.kind, display);
             }
 
-            addPanel(fittings, .05f, .36f, .15f, k_counterHeight);
-            addPanel(fittings, .57f, .95f, .15f, k_counterHeight);
+            forEachDisplayBay([&](const float start, const float end) {
+                addPanel(fittings, start, end, k_shopWindowSill, k_counterHeight);
+            });
             if (shop.kind != ShopKind::Records || shopFloors == 2)
             {
                 const float middle = std::midpoint(transom, transomTop);
-                const auto addTransom = [&](const float start, const float end) {
+                forEachDisplayBay([&](const float start, const float end) {
                     addPanel(fittings, start, end, transom, transomTop);
                     displayWindows.moveTo(atHeight(start, middle));
                     displayWindows.lineTo(atHeight(end, middle));
-                };
-                addTransom(.05f, .36f);
-                addTransom(.57f, .95f);
+                });
             }
             fillShape(frame, fittings, SolidColor{ haze(ink) });
             frame.canvas.drawPath(displayWindows, { PathDrawLayer::OuterGlow(

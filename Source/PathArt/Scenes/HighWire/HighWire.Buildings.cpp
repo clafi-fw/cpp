@@ -496,12 +496,6 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame wall = glass.within(Matrix3x2::Scale(glass.width / depth, glass.height / depth));
         const float ground = avenue.height - avenue.horizon + avenue.cameraDrop;
         const float bend = projection.curvature;
-        const auto curved = [bend](const FloatPoint point) {
-            return FloatPoint{
-                point.x + bend * point.y * point.y,
-                point.y - bend * point.x * point.x
-            };
-        };
         forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             if (building.side != projection.buildingSide
                 || avenue.camera.projectDepth(building.back) == avenue.camera.projectDepth(building.front))
@@ -513,19 +507,19 @@ namespace ClaFi::PathArt::HighWire
             const auto point = [&](const float along, const float floor) {
                 const float projectedDepth = avenue.camera.projectDepth(std::lerp(building.back, building.front, along));
                 const float elevation = std::lerp(roof, 1.0f, floor / floors);
-                return (projection.alongStreet + projection.downWall * elevation) * projectedDepth;
+                return projection.wallAt(elevation) * projectedDepth;
             };
             const auto panel = [&](PixelPath& path, const float left, const float right, const float top, const float bottom) {
                 const FloatPoint start = point(left, top);
                 FloatPoint from = start;
-                path.moveTo(curved(start));
+                path.moveTo(projection.curved(start));
                 // The quadratic distortion maps each straight edge to one quadratic Bezier.
                 for (const FloatPoint to : { point(right, top), point(right, bottom), point(left, bottom), start })
                 {
                     path.quadTo({
                         std::midpoint(from.x, to.x) + bend * from.y * to.y,
                         std::midpoint(from.y, to.y) - bend * from.x * to.x
-                    }, curved(to));
+                    }, projection.curved(to));
                     from = to;
                 }
                 path.close();
@@ -539,6 +533,8 @@ namespace ClaFi::PathArt::HighWire
                 panel(ledges, 0, 1, top, bottom);
             });
             std::array<PixelPath, k_roomLights.size()> lights;
+            const int shopFloors = shopFloorCount(building.index);
+            const Shop& shop = k_shops[building.index % k_shops.size()];
             PixelPath displays;
             for (int bay = 0; bay < k_windowBays; ++bay)
             {
@@ -552,13 +548,23 @@ namespace ClaFi::PathArt::HighWire
                     const float sill = floor + k_windowSillInStories;
                     panel(panes, left, right, sill - k_windowHeightInStories, sill);
                 }
-                panel(displays, left, right, floors - 1.8f, floors - .2f);
+                if (shopFloors < k_shopFacadeFloors)
+                {
+                    const float sill = floors - k_shopFacadeFloors + k_windowSillInStories;
+                    panel(displays, left, right, sill - k_windowHeightInStories, sill);
+                }
             }
+            forEachDisplayBay([&](const float left, const float right) {
+                panel(displays, left, right, floors - shopFloors + k_shopWindowHeadInset, floors - k_shopWindowSill);
+            });
+            PixelPath surround;
+            panel(surround, 0, 1, floors - k_shopFacadeFloors, floors);
             const AvenueHaze haze = avenue.streetHaze(building.front);
             const auto material = [&](const Color color) {
                 return SolidColor{ Color::between(tint, haze(ambientColor(avenue.theme, color)), projection.reflectance) };
             };
             fillShape(wall, facade, material(k_wallShadow));
+            fillShape(wall, surround, material(shop.lacquer));
             fillShape(wall, ledges, material(0xFF956F64));
             const Color light = buildingLight(avenue.theme, building.index);
             const Color lampGlow = windowGlow(avenue.theme, haze, light);
@@ -574,7 +580,7 @@ namespace ClaFi::PathArt::HighWire
                     fillShape(wall, lights[i], reflectedLight(pane));
                 }
             }
-            fillShape(wall, displays, reflectedLight(haze.glowing(k_shops[building.index % k_shops.size()].windowLight)));
+            fillShape(wall, displays, reflectedLight(haze.glowing(shop.windowLight)));
         });
     }
 

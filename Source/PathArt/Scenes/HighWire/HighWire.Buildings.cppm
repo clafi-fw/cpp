@@ -20,6 +20,19 @@ namespace ClaFi::PathArt::HighWire
         FloatPoint downWall;
         float curvature;
         float reflectance;
+
+        [[nodiscard]] FloatPoint wallAt(const float elevation) const
+        {
+            return alongStreet + downWall * elevation;
+        }
+
+        [[nodiscard]] constexpr FloatPoint curved(const FloatPoint point) const
+        {
+            return {
+                point.x + curvature * point.y * point.y,
+                point.y - curvature * point.x * point.x
+            };
+        }
     };
 
     export void drawReflectedStreet(const Avenue&, const SceneFrame& glass, const WindowProjection&, float depth);
