@@ -11,7 +11,7 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawDistantRoofs(const Avenue&);
 
-    export LinearGradient riverGradient(HighWireTheme theme, float farBankY, float nearBankY);
+    export LinearGradient riverGradient(HighWireTheme theme, const AvenueHaze&, float farBankY, float nearBankY);
 
     export void drawRoadSurface(const Avenue&);
 

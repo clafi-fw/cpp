@@ -66,9 +66,7 @@ namespace ClaFi::PathArt::HighWire
         const Color far = ambientColor(theme, farColor);
         const Color near = ambientColor(theme, nearColor);
         return pavementGradient([&](const float depth, const float position) {
-            // Half the warmth at the far end comes from light on the pavement itself.
-            const float warmth = std::lerp(.5f, 1.0f, camera.hazeShare(depth));
-            return Color::between(near, far, (1 - position) * warmth);
+            return streetHaze(depth)(Color::between(far, near, position));
         });
     }
 
@@ -83,13 +81,13 @@ namespace ClaFi::PathArt::HighWire
         // Extra scenery on the sides shares the lens and street layout of the single-camera view.
         const float coverage = std::max(horizontalCoverage, 1.0f);
         const float singleWidth = viewportWidth / coverage;
-        const float scale = std::min(singleWidth / 510, viewportHeight / 670);
+        const float scale = std::min(singleWidth / 510, viewportHeight / k_avenueHeight);
         const float width = viewportWidth / scale;
         const float height = viewportHeight / scale;
         const float layoutWidth = singleWidth / scale;
         const float roadHalfWidth = std::min(layoutWidth * .205f, 174.0f);
         const bool streetView = position == CameraPosition::TheAvenue;
-        const float rooftopHorizon = height * .645f;
+        const float rooftopHorizon = height * k_rooftopHorizonShare;
         const float streetBand = k_streetGroundBand * roadHalfWidth;
         const float horizon = streetView ? height - streetBand : rooftopHorizon;
         const float cameraDrop = horizon - rooftopHorizon;

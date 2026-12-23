@@ -143,13 +143,12 @@ namespace ClaFi::PathArt::HighWire
         const auto inStreetShade = [shade, theme](const Color color) {
             return ambientColor(theme, Color::between(color, k_cityShadow, shade));
         };
-        const Color body = haze(inStreetShade(paint));
-        const Color glass = Color::between(body, haze(inStreetShade(0xFF23263A)), .88f);
+        const Color body = inStreetShade(paint);
+        const Color glass = Color::between(body, inStreetShade(0xFF23263A), .88f);
         const Color sky = theme == HighWireTheme::Night ? Color{ 0xFF728CC0 } : Color{ 0xFFFFDBA8 };
-        const Color reflection = haze(sky);
-        const Color roof = Color::between(body, reflection, isBus ? .36f : .26f);
+        const Color roof = Color::between(body, sky, isBus ? .36f : .26f);
         const auto fill = [&](const Color color) {
-            fillShape(car, path, SolidColor{ color });
+            fillShape(car, path, SolidColor{ haze(color) });
             path.clear();
         };
         // The near bumper is the origin. Positive across faces the center of the road.
@@ -211,7 +210,7 @@ namespace ClaFi::PathArt::HighWire
         fill(Color::between(body, glass, .41f * detail));
         if (detail > 0)
         {
-            fillBox(car, { .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, SolidColor{ body.withOpacity(detail) });
+            fillBox(car, { .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, SolidColor{ haze(body).withOpacity(detail) });
         }
         const float busWindowBase = view.isApproaching ? 4.7f : 7.1f;
         if (isBus)
@@ -252,27 +251,28 @@ namespace ClaFi::PathArt::HighWire
         if (isBus)
         {
             const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
-            const Color cabinLight = Color::between(glass, haze.glowing(cabin), .34f);
+            const Color cabinLight = haze.glowing(Color::between(glass, cabin, .34f));
             path.addRect({ -.16f, -12.1f, .16f, -busWindowBase });
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
                 sidePanel(start, start + .14f, 10.1f, 12.1f);
             }
-            fill(cabinLight.withOpacity(detail));
+            fillShape(car, path, SolidColor{ cabinLight.withOpacity(detail) });
+            path.clear();
             fillBox(car, { -3.2f, -13.6f, 3.2f, -13 }, SolidColor{ haze.glowing(0xFFFFC67E).withOpacity(detail) });
             // Both hatch colors start at the roof color so the rim cannot darken the center as it fades.
             deck(3.2f, .37f, .58f, shoulder);
             fill(Color::between(roof, glass, detail));
             deck(2.9f, .39f, .57f, shoulder);
-            const Color hatch = Color::between(glass, haze(cabin), .34f);
+            const Color hatch = Color::between(glass, cabin, .34f);
             fill(Color::between(roof, hatch, detail));
         }
         else
         {
             addQuad(path, point(-4.2f, roofStart, 6.9f), point(4.2f, roofStart, 6.9f),
                 point(4.36f, std::lerp(roofStart, sill, .22f), 6.2f), point(-4.64f, std::lerp(roofStart, sill, .6f), 5));
-            fill(Color::between(glass, reflection, .23f).withOpacity(detail));
+            fill(Color::between(glass, sky, .23f).withOpacity(detail));
         }
     }
 

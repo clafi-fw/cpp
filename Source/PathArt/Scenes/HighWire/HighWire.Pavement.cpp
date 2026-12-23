@@ -80,20 +80,6 @@ namespace ClaFi::PathArt::HighWire
         fillShape(ground, stripes, SolidColor{ haze.glowing(crossingPaint) });
     }
 
-    LinearGradient curbDetail(const Avenue& avenue, const Color farColor, const Color nearColor)
-    {
-        // The pavement already carries the street's lighting gradient. Fade the contrast
-        // of curbs and joints without tinting the ground a second time.
-        const Color far = ambientColor(avenue.theme, farColor);
-        const Color near = ambientColor(avenue.theme, nearColor);
-        return avenue.pavementGradient([&](const float depth, const float position) {
-            const AvenueHaze haze = avenue.camera.hazeAt(depth);
-            const Color color = Color::between(far, near, position);
-            const float opacity = haze.contrast * (1 - haze.nearTint);
-            return color.withAlpha(static_cast<ColorByte>(color.alpha * opacity));
-        });
-    }
-
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
     {
         const float road = avenue.roadHalfWidth;
@@ -101,9 +87,9 @@ namespace ClaFi::PathArt::HighWire
         const float curbBack = 1.025f * road;
         const float sidewalkBack = 1.45f * road;
         const Brush sidewalkPaint = avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C);
-        const Brush facePaint = curbDetail(avenue, 0xFF9B7867, 0xFF12111E);
-        const Brush capPaint = curbDetail(avenue, 0xFFCEAB91, 0xFF383138);
-        const Brush jointPaint = curbDetail(avenue, 0x50201C26, 0x50201C26);
+        const Brush facePaint = avenue.pavementGradient(0xFF9B7867, 0xFF12111E);
+        const Brush capPaint = avenue.pavementGradient(0xFFCEAB91, 0xFF383138);
+        const Brush jointPaint = avenue.pavementGradient(0x50201C26, 0x50201C26);
         // Each curb has its own paths so their raster bounds stop at that side of the road.
         for (const int side : { -1, 1 })
         {
