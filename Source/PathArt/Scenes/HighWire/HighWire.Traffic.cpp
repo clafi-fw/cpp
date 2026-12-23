@@ -27,6 +27,21 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_lensY{ -1.875f };
+    constexpr Color k_headlightColor{ 0xFFFFF8E5 };
+
+    struct HeadlightBeams
+    {
+        float reach;
+        float strength;
+    };
+
+    HeadlightBeams beamsFrom(const Vehicle& source, const HighWireTheme theme)
+    {
+        const float front = source.farBumper;
+        const float reach = (source.depth - front) * (source.isBus ? 1.25f : 2.6f);
+        const float strength = (theme == HighWireTheme::Night ? .40f : .23f) * smoothStep(k_tunnelDepth, .35f, front);
+        return { reach, strength };
+    }
 
     float lensHalfWidth(const float distance)
     {
@@ -605,6 +620,36 @@ namespace ClaFi::PathArt::HighWire
         windows.clear();
     }
 
+    FloatRect endPanel(const Vehicle& vehicle)
+    {
+        const float width = vehicle.halfWidth() - .18f;
+        return { -width, vehicle.isBus ? -14.8f : -3.5f, width, vehicle.isBus ? -1.05f : -.67f };
+    }
+
+    void lightRearPanel(const SceneFrame& car, const Vehicle& vehicle, const Vehicle& follower,
+        const HighWireTheme theme, const AvenueHaze& haze, const float roadScale)
+    {
+        const HeadlightBeams beams = beamsFrom(follower, theme);
+        const float fraction = (follower.farBumper - vehicle.depth) / beams.reach;
+        const float intensity = beams.strength * (1 - smoothStep(0, 1, fraction));
+        if (vehicle.depth < k_tunnelDepth || intensity <= 0)
+        {
+            return;
+        }
+        // Project both lamps into the leading vehicle's coordinates, including each driver's lane offset.
+        const float center = (follower.lateral - vehicle.lateral) / roadScale;
+        const float offset = follower.lampOffset();
+        const Color light = haze(k_headlightColor);
+        for (const float x : { center - offset, center + offset })
+        {
+            car.fillRectangle(endPanel(vehicle), RadialGradient{
+                .center = { x, k_lensY }, .radiusX = std::lerp(5.5f, 12.0f, fraction), .radiusY = 3.8f,
+                .stops = { { 0, light.withOpacity(intensity) }, { .5f, light.withOpacity(.65f * intensity) },
+                    { 1, light.withOpacity(0) } }
+            });
+        }
+    }
+
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
         WindowReflections::Glass& layers, const SceneFrame& endGlass, const SceneFrame& sideGlass,
         const Color paint, const HighWireTheme theme, const AvenueHaze& haze, PixelPath& path,
@@ -644,8 +689,9 @@ namespace ClaFi::PathArt::HighWire
                 point(halfWidth, end, top), point(halfWidth, start, top));
         };
 
-        const float shoulder = isBus ? 14.8f : 3.5f;
-        const float base = isBus ? 1.05f : .67f;
+        const FloatRect panel = endPanel(vehicle);
+        const float shoulder = -panel.top;
+        const float base = -panel.bottom;
         const float bottom = std::lerp(base, .13f, detail);
         const float sill = view.isApproaching ? .25f : .13f;
         const float farSill = view.isApproaching ? .87f : .75f;
@@ -693,7 +739,7 @@ namespace ClaFi::PathArt::HighWire
         fill(sidePaint);
         if (detail > 0)
         {
-            fillPanel({ .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, haze(body).withOpacity(detail));
+            fillPanel(panel, haze(body).withOpacity(detail));
         }
         const float busSill = busWindowBase(view.isApproaching);
         const float reflectionPresence = smoothStep(10, 28, pixelWidth);
@@ -801,7 +847,7 @@ namespace ClaFi::PathArt::HighWire
             float speed;
         };
         constexpr std::array<Lane, 6> k_lanes{ {
-            { 20, .028f }, { 23, .032f }, { 32, .049f },
+            { 20, .031f }, { 23, .032f }, { 32, .049f },
             { 31, .054f }, { 23, .030f }, { 21, .029f }
         } };
         const auto [carCount, speed] = k_lanes[lane];
@@ -818,7 +864,7 @@ namespace ClaFi::PathArt::HighWire
             const int index = lane * 32 + place;
             const bool bus = busLane && place % 6 == (lane == 0 ? 1 : 3);
             const float clearance = pseudoRandom(index, 7);
-            const float gap = 1.1f + 4.4f * clearance * clearance;
+            const float gap = 4.5f + 2.5f * clearance * clearance;
             const float reaction = pseudoRandom(index, 29);
             // The lead driver can anticipate green. Each follower reacts to the car ahead.
             if (place == 0)
@@ -925,7 +971,7 @@ namespace ClaFi::PathArt::HighWire
                 const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - std::sin(car.pacePhase))
                     / car.paceFrequency;
                 const float freePosition = stop + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
-                const float spacing = bumperSpacing(direction * leader, direction, nearerBus, .55f * car.bumperGap, bodyScale);
+                const float spacing = bumperSpacing(direction * leader, direction, nearerBus, car.bumperGap, bodyScale);
                 const float limit = leader - spacing;
                 // Shrink the easing distance to zero at a stop so the leader cannot pull a waiting driver forward.
                 const float catchupDistance = std::min(.28f * spacing, std::abs(freePosition - stop));
@@ -978,19 +1024,16 @@ namespace ClaFi::PathArt::HighWire
     {
         const float height = avenue.height - avenue.horizon;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
-        const float strength = avenue.theme == HighWireTheme::Night ? .40f : .23f;
         const FloatRect clip = ground.canvas.clipBox();
         for (int lane = 3; lane < std::ssize(traffic.lanes); ++lane)
         {
-            float rearAhead = k_tunnelDepth;
             for (const Vehicle& vehicle : traffic.lanes[lane])
             {
                 const float front = vehicle.farBumper;
-                const float reach = (vehicle.depth - front) * (vehicle.isBus ? 1.25f : 2.6f);
-                const float end = std::max(front - reach, rearAhead);
-                rearAhead = std::max(k_tunnelDepth, vehicle.depth);
+                const HeadlightBeams beams = beamsFrom(vehicle, avenue.theme);
+                // The vehicles drawn over the pavement mask the beams and leave the spill beside them visible.
                 const float nearDepth = avenue.camera.projectDepth(front);
-                const float farDepth = avenue.camera.projectDepth(end);
+                const float farDepth = avenue.camera.projectDepth(std::max(k_tunnelDepth, front - beams.reach));
                 const float halfLength = (nearDepth - farDepth) * .5f;
                 // Light can enter the frame before the vehicle does.
                 const auto onRoad = [&](const float depth) {
@@ -1002,13 +1045,10 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                // A short gap in the queue leaves less room for the two beams to spread.
-                const float fraction = (front - end) / reach;
                 const float middle = std::midpoint(nearDepth, farDepth);
-                const float halfWidth = std::lerp(3.5f, 10.0f, fraction) * roadScale * middle;
-                const float intensity = strength * smoothStep(k_tunnelDepth, .35f, front)
-                    * smoothStep(0, .35f, fraction);
-                const Color light = avenue.streetHaze(front).glowing(0xFFFFF8E5);
+                const float halfWidth = 10 * roadScale * middle;
+                const float intensity = beams.strength;
+                const Color light = avenue.streetHaze(front).glowing(k_headlightColor);
                 const RadialGradient beam{
                     .offset = { 0, .84f }, .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, light.withOpacity(intensity) }, { .20f, light.withOpacity(.60f * intensity) },
@@ -1053,8 +1093,10 @@ namespace ClaFi::PathArt::HighWire
             };
             const float laneX = laneCenter(avenue, lane);
             const std::size_t laneStart = deferredLamps ? deferredLamps->size() : 0;
-            for (const Vehicle& vehicle : traffic.lanes[lane])
+            const std::vector<Vehicle>& vehicles = traffic.lanes[lane];
+            for (std::size_t i = 0; i < vehicles.size(); ++i)
             {
+                const Vehicle& vehicle = vehicles[i];
                 const auto& [index, bus, depth, farBumper, lateral] = vehicle;
                 if (depth < farDepth || depth >= nearDepth)
                 {
@@ -1104,6 +1146,10 @@ namespace ClaFi::PathArt::HighWire
                     : reflection;
                 drawVehicle(car, vehicle, view, bus ? layers.buses : layers.cars, endGlass, sideGlass,
                     k_paint[index % k_paint.size()], avenue.theme, haze, path, lampsBehind);
+                if (!approaching && i + 1 < vehicles.size())
+                {
+                    lightRearPanel(car, vehicle, vehicles[i + 1], avenue.theme, haze, roadScale);
+                }
                 const float offset = vehicle.lampOffset();
                 const float distance = 1 - smoothStep(.06f, .45f, depth);
                 const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
