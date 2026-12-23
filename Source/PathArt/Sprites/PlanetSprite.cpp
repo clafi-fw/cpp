@@ -61,7 +61,7 @@ namespace ClaFi::PathArt
             const FloatPoint offset = pointOnEllipse({}, { 1.0f, earth.orbitTilt }, turn);
             const FloatPoint center = earth.center + offset * orbitRadius;
             const float radius = earth.radius * 0.3f;
-            fillDisc(frame, center, radius, SolidColor{ PlanetColors::Moon });
+            frame.fillCircle(center, radius, SolidColor{ PlanetColors::Moon });
             shadeBall(frame, center, radius, earth.light, PlanetColors::Night.withOpacity(0.8f));
         }
     }
@@ -98,7 +98,7 @@ namespace ClaFi::PathArt
                     for (std::size_t i = 0; i != bandCount; ++i)
                     {
                         const float top = center.y - radius + (static_cast<float>(i) + 0.5f) * bandStep;
-                        fillBox(frame,
+                        frame.fillRectangle(
                             { center.x - radius, top, center.x + radius, top + radius * 0.22f },
                             SolidColor{ PlanetColors::JupiterBands[i] });
                     }
@@ -110,7 +110,7 @@ namespace ClaFi::PathArt
                             center.x + std::sin(spotTurn) * radius * 0.75f,
                             center.y + radius * 0.3f
                         };
-                        fillOval(frame, spot, radius * 0.22f * std::cos(spotTurn), radius * 0.13f,
+                        frame.fillEllipse(spot, radius * 0.22f * std::cos(spotTurn), radius * 0.13f,
                             SolidColor{ PlanetColors::GreatSpot });
                     }
                     break;
@@ -126,17 +126,17 @@ namespace ClaFi::PathArt
                                 center.x + std::sin(landTurn) * radius * 0.7f,
                                 center.y + static_cast<float>(i - 1) * radius * 0.45f
                             };
-                            fillOval(frame, land, radius * 0.42f * std::cos(landTurn), radius * 0.3f,
+                            frame.fillEllipse(land, radius * 0.42f * std::cos(landTurn), radius * 0.3f,
                                 SolidColor{ PlanetColors::Land });
                         }
                     }
-                    fillOval(frame, { center.x, center.y - radius * 0.92f }, radius * 0.6f,
+                    frame.fillEllipse({ center.x, center.y - radius * 0.92f }, radius * 0.6f,
                         radius * 0.22f, SolidColor{ PlanetColors::Ice });
                     break;
                 case Planet::Mars:
-                    fillOval(frame, { center.x, center.y - radius * 0.9f }, radius * 0.5f,
+                    frame.fillEllipse({ center.x, center.y - radius * 0.9f }, radius * 0.5f,
                         radius * 0.2f, SolidColor{ PlanetColors::MarsCap });
-                    fillOval(frame, { center.x - radius * 0.2f, center.y + radius * 0.1f },
+                    frame.fillEllipse({ center.x - radius * 0.2f, center.y + radius * 0.1f },
                         radius * 0.4f, radius * 0.2f, SolidColor{ PlanetColors::MarsPlain });
                     break;
                 case Planet::Venus:
@@ -150,7 +150,7 @@ namespace ClaFi::PathArt
                             center.x + radius,
                             bandY + radius * 0.08f
                         };
-                        fillBox(frame, band, SolidColor{ PlanetColors::White.withOpacity(0.12f) });
+                        frame.fillRectangle(band, SolidColor{ PlanetColors::White.withOpacity(0.12f) });
                     }
                     break;
                 case Planet::Mercury:

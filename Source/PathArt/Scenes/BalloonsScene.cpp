@@ -55,19 +55,19 @@ namespace ClaFi::PathArt
             strokeShape(frame, shine, SolidColor{ 0x65FFF1BB }, 2.7f);
             for (int i = -1; i <= 1; i += 2)
             {
-                drawSegment(frame, { i * 12.0f, 44 }, { i * 7.0f, 63 },
+                frame.drawLine({ i * 12.0f, 44 }, { i * 7.0f, 63 },
                     SolidColor{ 0xFF664539 }, 1.9f);
-                drawSegment(frame, { i * 5.0f, 44 }, { i * 6.0f, 62 },
+                frame.drawLine({ i * 5.0f, 44 }, { i * 6.0f, 62 },
                     SolidColor{ 0xFF94724C }, 1.3f);
             }
-            fillRoundedBox(frame, { -13, 40, 13, 45 }, 2, SolidColor{ 0xFF955A3D });
-            fillOval(frame, { 0, 47 }, 3, 2 + 5 * heat, SolidColor{ 0xFFFFBA57 });
-            fillRoundedBox(frame, { -9, 61, 9, 74 }, 2.8f,
+            frame.fillRoundedRectangle({ -13, 40, 13, 45 }, 2, SolidColor{ 0xFF955A3D });
+            frame.fillEllipse({ 0, 47 }, 3, 2 + 5 * heat, SolidColor{ 0xFFFFBA57 });
+            frame.fillRoundedRectangle({ -9, 61, 9, 74 }, 2.8f,
                 LinearGradient::Simple({ -9, 62 }, { 9, 74 }, 0xFFCE975E, 0xFF72483C));
-            fillRoundedBox(frame, { -10, 60, 10, 64 }, 1.7f, SolidColor{ 0xFF976A4C });
+            frame.fillRoundedRectangle({ -10, 60, 10, 64 }, 1.7f, SolidColor{ 0xFF976A4C });
             for (int i = -1; i <= 1; ++i)
             {
-                drawSegment(frame, { i * 4.0f - 1, 65 }, { i * 4.0f, 71 },
+                frame.drawLine({ i * 4.0f - 1, 65 }, { i * 4.0f, 71 },
                     SolidColor{ 0x96F1C280 }, 1);
             }
         }
@@ -164,12 +164,12 @@ namespace ClaFi::PathArt
         const float width = frame.width / frame.unit;
         const float height = frame.height / frame.unit;
         const SceneFrame valley = frame.within(Matrix3x2::Scale(frame.unit));
-        fillBox(valley, { 0, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
+        valley.fillRectangle({ 0, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
             { 0, 0xFF85B9C3 }, { 0.36f, 0xFFFFD6AF }, { 0.63f, 0xFFFFE5AD }, { 1, 0xFFE9AD8E }
         } });
         const FloatPoint sun = { width * 0.62f, height * 0.54f };
         drawGlow(valley, sun, 101, 0x87FFF2BB);
-        fillDisc(valley, sun, 30, SolidColor{ 0xFFFFF4C5 });
+        valley.fillCircle(sun, 30, SolidColor{ 0xFFFFF4C5 });
         for (int i = 0; i < 11; ++i)
         {
             const float x = width * pseudoRandom(i, 4.1f);

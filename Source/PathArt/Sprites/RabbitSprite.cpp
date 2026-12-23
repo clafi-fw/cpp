@@ -51,20 +51,20 @@ namespace ClaFi::PathArt
             const float lean = side * 0.2f + (side < 0.0f ? twitch : -twitch * 0.5f);
             const SceneFrame ear = rabbit.within(Matrix3x2::Translation(side * 6.0f, -30.0f + sunk)
                 * Matrix3x2::Rotation(lean));
-            fillOval(ear, { 0.0f, -15.0f }, 5.5f, 17.0f, fur);
-            fillOval(ear, { 0.0f, -14.0f }, 2.6f, 12.0f, SolidColor{ RabbitColors::EarInside });
+            ear.fillEllipse({ 0.0f, -15.0f }, 5.5f, 17.0f, fur);
+            ear.fillEllipse({ 0.0f, -14.0f }, 2.6f, 12.0f, SolidColor{ RabbitColors::EarInside });
         }
-        fillDisc(rabbit, { 0.0f, -18.0f + sunk }, 15.0f, fur);
-        fillOval(rabbit, { 0.0f, -8.0f + sunk }, 13.0f, 7.0f, SolidColor{ RabbitColors::Muzzle });
+        rabbit.fillCircle({ 0.0f, -18.0f + sunk }, 15.0f, fur);
+        rabbit.fillEllipse({ 0.0f, -8.0f + sunk }, 13.0f, 7.0f, SolidColor{ RabbitColors::Muzzle });
         for (const float side : { -1.0f, 1.0f })
         {
             const FloatPoint eye = { side * 5.5f + look, -21.0f + sunk };
-            fillDisc(rabbit, eye, 2.4f, SolidColor{ RabbitColors::Eye });
-            fillDisc(rabbit, eye + FloatPoint{ -0.8f, -0.8f }, 0.8f,
+            rabbit.fillCircle(eye, 2.4f, SolidColor{ RabbitColors::Eye });
+            rabbit.fillCircle(eye + FloatPoint{ -0.8f, -0.8f }, 0.8f,
                 SolidColor{ RabbitColors::EyeShine });
         }
         const float sniff = 0.6f * std::sin(k_2Pi * time * 5.0f);
-        fillOval(rabbit, { look * 0.5f, -13.0f + sunk + sniff }, 2.6f, 1.9f,
+        rabbit.fillEllipse({ look * 0.5f, -13.0f + sunk + sniff }, 2.6f, 1.9f,
             SolidColor{ RabbitColors::Nose });
         PixelPath whiskers;
         for (const float side : { -1.0f, 1.0f })
@@ -79,7 +79,7 @@ namespace ClaFi::PathArt
         if (pose.rise > 0.85f)
         {
             for (const float side : { -1.0f, 1.0f })
-                fillOval(rabbit, { side * 11.0f, -1.0f + (1.0f - pose.rise) * 30.0f }, 5.5f, 3.6f,
+                rabbit.fillEllipse({ side * 11.0f, -1.0f + (1.0f - pose.rise) * 30.0f }, 5.5f, 3.6f,
                     fur);
         }
     }

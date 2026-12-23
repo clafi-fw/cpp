@@ -39,7 +39,7 @@ namespace ClaFi::PathArt
     {
         const SceneFrame tree = frame.within(Matrix3x2::Translation(foot)
             * Matrix3x2::Scale(size));
-        fillOval(tree, { 4.0f, 0.0f }, 46.0f, 8.0f, SolidColor{ colors.shadow });
+        tree.fillEllipse({ 4.0f, 0.0f }, 46.0f, 8.0f, SolidColor{ colors.shadow });
 
         PixelPath trunk;
         trunk.moveTo(-6.0f, 0.0f);
@@ -48,13 +48,13 @@ namespace ClaFi::PathArt
         trunk.lineTo(7.0f, 0.0f);
         trunk.close();
         fillShape(tree, trunk, SolidColor{ colors.trunk });
-        fillBox(tree, { -6.0f, -46.0f, -2.0f, 0.0f }, SolidColor{ colors.trunkShade });
+        tree.fillRectangle({ -6.0f, -46.0f, -2.0f, 0.0f }, SolidColor{ colors.trunkShade });
 
         const std::array<Color, 3> tones{ colors.crown, colors.crownMiddle, colors.crownLight };
         for (const Clump& clump : k_clumps)
         {
             const Color tone = tones[static_cast<std::size_t>(clump.tone)];
-            fillDisc(tree, clump.center, clump.radius, SolidColor{ tone });
+            tree.fillCircle(clump.center, clump.radius, SolidColor{ tone });
         }
 
         // One path for both, so where they overlap the shade is no darker.

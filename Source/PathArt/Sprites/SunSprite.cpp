@@ -48,7 +48,7 @@ namespace ClaFi::PathArt
         }
         fillShape(frame, rays[0], SolidColor{ SunColors::RayLight });
         fillShape(frame, rays[1], SolidColor{ SunColors::RayDeep });
-        fillDisc(frame, center, radius, RadialGradient{
+        frame.fillCircle(center, radius, RadialGradient{
             .center = center,
             .offset = { -radius * 0.2f, -radius * 0.2f },
             .radiusX = radius,

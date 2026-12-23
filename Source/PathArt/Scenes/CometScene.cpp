@@ -285,7 +285,7 @@ namespace ClaFi::PathArt
                     addSparkle(sparkles, center, radius);
                 }
                 fillShape(frame, sparkles, LinearGradient::Simple(head, tail, headColor, clear));
-                fillDisc(frame, head, 1.25f * frame.unit, SolidColor{ headColor });
+                frame.fillCircle(head, 1.25f * frame.unit, SolidColor{ headColor });
             }
         }
 
@@ -565,7 +565,7 @@ namespace ClaFi::PathArt
             rock.transform(flatten); // squash the geometry while preserving the gradient angle
             fillShape(stone, rock, diagonalGradient({ 0.0f, 0.0f }, 22.0f * squish,
                 k_rockGradientSlope, light, shade));
-            fillOval(details, { -5.0f, -17.0f }, 6.5f, 2.6f, SolidColor{ shine }, -0.25f);
+            details.fillEllipse({ -5.0f, -17.0f }, 6.5f, 2.6f, SolidColor{ shine }, -0.25f);
             strokeShape(details, crack, SolidColor{ crackColor }, 0.6f);
         }
     }
@@ -895,7 +895,7 @@ namespace ClaFi::PathArt
         if (pass.afterglow > 0.0f)
         {
             const float flash = 0.16f * std::pow(1.0f - pass.afterglow, 5.0f);
-            fillBox(frame, { 0.0f, 0.0f, width, lakeY },
+            frame.fillRectangle({ 0.0f, 0.0f, width, lakeY },
                 SolidColor{ CometSceneColors::Flash.withOpacity(flash) });
         }
         drawStars(frame, cycleTime, StarField{
@@ -1119,7 +1119,7 @@ namespace ClaFi::PathArt
     void CometScene::drawSky(const SceneFrame& frame)
     {
         const float lakeY = frame.height * k_lakeShare;
-        fillBox(frame, FloatRect::FromSize({ frame.width, lakeY }), LinearGradient{
+        frame.fillRectangle(FloatRect::FromSize({ frame.width, lakeY }), LinearGradient{
             .startPoint = { 0.0f, 0.0f },
             .endPoint = { 0.0f, lakeY },
             .stops = {
@@ -1161,7 +1161,7 @@ namespace ClaFi::PathArt
     void CometScene::drawLakeWater(const SceneFrame& frame)
     {
         const float lakeY = frame.height * k_lakeShare;
-        fillBox(frame, { 0.0f, lakeY, frame.width, frame.height }, LinearGradient::Simple(
+        frame.fillRectangle({ 0.0f, lakeY, frame.width, frame.height }, LinearGradient::Simple(
             { 0.0f, lakeY }, { 0.0f, frame.height }, CometSceneColors::LakeTop,
             CometSceneColors::LakeBottom));
     }
@@ -1169,7 +1169,7 @@ namespace ClaFi::PathArt
     void CometScene::drawLakeShade(const SceneFrame& frame)
     {
         const float lakeY = frame.height * k_lakeShare;
-        fillBox(frame, { 0.0f, lakeY, frame.width, frame.height }, LinearGradient::Simple(
+        frame.fillRectangle({ 0.0f, lakeY, frame.width, frame.height }, LinearGradient::Simple(
             { 0.0f, lakeY }, { 0.0f, frame.height }, CometSceneColors::LakeShadeTop,
             CometSceneColors::LakeShadeBottom));
     }
@@ -1184,7 +1184,7 @@ namespace ClaFi::PathArt
         const Color shoreTop = k_sceneTheme.hazed(CometSceneColors::Greenery, k_shoreParallax);
         const Color shoreBase = k_sceneTheme.hazed(materialBase(CometSceneColors::Greenery),
             k_shoreParallax);
-        fillBox(frame, { 0.0f, lakeY - 2.0f * unit, width, lakeY + 3.0f * unit }, SolidColor{ shoreBase });
+        frame.fillRectangle({ 0.0f, lakeY - 2.0f * unit, width, lakeY + 3.0f * unit }, SolidColor{ shoreBase });
         const float spacing = 11.0f * unit;
         const int count = static_cast<int>(std::ceil(width / spacing)) + 2;
         for (int i = 0; i != count; ++i)

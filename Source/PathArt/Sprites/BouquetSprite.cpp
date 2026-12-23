@@ -50,7 +50,7 @@ namespace ClaFi::PathArt
         };
         for (const Leaf& leaf : k_leaves)
         {
-            fillOval(bouquet, leaf.middle, 4.0f, 9.0f,
+            bouquet.fillEllipse(leaf.middle, 4.0f, 9.0f,
                 SolidColor{ leaf.turn < 0.0f ? BouquetColors::Leaf : BouquetColors::LeafShade },
                 leaf.turn);
         }
@@ -62,8 +62,8 @@ namespace ClaFi::PathArt
         const RoseColors rose = roseColorsOf(pose.roses);
         for (const FloatPoint at : k_roses)
         {
-            fillDisc(bouquet, at, 6.2f, SolidColor{ rose.petals });
-            fillDisc(bouquet, at + FloatPoint{ 0.8f, -0.6f }, 2.6f, SolidColor{ rose.heart });
+            bouquet.fillCircle(at, 6.2f, SolidColor{ rose.petals });
+            bouquet.fillCircle(at + FloatPoint{ 0.8f, -0.6f }, 2.6f, SolidColor{ rose.heart });
         }
 
         PixelPath cone;
@@ -83,7 +83,7 @@ namespace ClaFi::PathArt
             bow.close();
         }
         fillShape(bouquet, bow, SolidColor{ BouquetColors::Ribbon });
-        fillDisc(bouquet, { 0.0f, 12.0f }, 2.2f, SolidColor{ BouquetColors::Ribbon });
+        bouquet.fillCircle({ 0.0f, 12.0f }, 2.2f, SolidColor{ BouquetColors::Ribbon });
     }
 
     namespace

@@ -22,8 +22,8 @@ namespace ClaFi::PathArt
             * Matrix3x2::Scale(size));
 
         drawSpruceShadow(frame, foot, size, colors.shadow);
-        fillBox(tree, { -6.0f, -26.0f, 6.0f, 0.0f }, SolidColor{ colors.trunk });
-        fillBox(tree, { -6.0f, -26.0f, -1.0f, 0.0f }, SolidColor{ colors.trunkShade });
+        tree.fillRectangle({ -6.0f, -26.0f, 6.0f, 0.0f }, SolidColor{ colors.trunk });
+        tree.fillRectangle({ -6.0f, -26.0f, -1.0f, 0.0f }, SolidColor{ colors.trunkShade });
 
         const SolidColor needles{ colors.needles };
         const SolidColor sunlit{ colors.sunlit.faded(0.75f) };
@@ -72,6 +72,6 @@ namespace ClaFi::PathArt
             return;
         const SceneFrame tree = frame.within(Matrix3x2::Translation(foot)
             * Matrix3x2::Scale(size));
-        fillOval(tree, { 4.0f, 0.0f }, 40.0f, 7.0f, SolidColor{ shadow });
+        tree.fillEllipse({ 4.0f, 0.0f }, 40.0f, 7.0f, SolidColor{ shadow });
     }
 }

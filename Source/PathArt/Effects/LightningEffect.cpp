@@ -31,7 +31,7 @@ namespace ClaFi::PathArt
 
         // Soft sky flash
         const float opacityFill = lightning.strength * flicker * fade * 0.15f;
-        fillBox(frame, { 0.0f, 0.0f, w, h },
+        frame.fillRectangle({ 0.0f, 0.0f, w, h },
             SolidColor{ lightning.color.withOpacity(opacityFill) });
 
         // Lightning bolt path generation

@@ -211,13 +211,13 @@ namespace ClaFi::PathArt
         const auto inOpacity = [&](Color color) {
             return SolidColor{ color.faded(opacity) };
         };
-        drawSegment(frame, control.center, control.legBarCenter,
+        frame.drawLine(control.center, control.legBarCenter,
             inOpacity(MarionetteColors::BarPeg), 3.0f * unit);
-        drawSegment(frame, control.kneeEndLeft, control.kneeEndRight,
+        frame.drawLine(control.kneeEndLeft, control.kneeEndRight,
             inOpacity(MarionetteColors::LegBar), 4.5f * unit);
-        drawSegment(frame, control.endLeft, control.endRight,
+        frame.drawLine(control.endLeft, control.endRight,
             inOpacity(MarionetteColors::BarDark), 7.5f * unit);
-        drawSegment(frame, control.endLeft, control.endRight, inOpacity(MarionetteColors::Bar),
+        frame.drawLine(control.endLeft, control.endRight, inOpacity(MarionetteColors::Bar),
             5.0f * unit);
     }
 
@@ -231,10 +231,10 @@ namespace ClaFi::PathArt
         {
             const FloatPoint hip = left ? puppet.hipLeft : puppet.hipRight;
             const Limb& leg = left ? puppet.legLeft : puppet.legRight;
-            drawSegment(frame, hip, leg.joint, wood, 6.5f * unit);
-            drawSegment(frame, leg.joint, leg.end, wood, 6.0f * unit);
-            fillDisc(frame, leg.joint, 4.0f * unit, woodJoint);
-            fillOval(frame, leg.end + FloatPoint{ (left ? -3.0f : 3.0f) * unit, 2.0f * unit },
+            frame.drawLine(hip, leg.joint, wood, 6.5f * unit);
+            frame.drawLine(leg.joint, leg.end, wood, 6.0f * unit);
+            frame.fillCircle(leg.joint, 4.0f * unit, woodJoint);
+            frame.fillEllipse(leg.end + FloatPoint{ (left ? -3.0f : 3.0f) * unit, 2.0f * unit },
                 8.0f * unit, 4.5f * unit,
                 SolidColor{ MarionetteColors::Shoe });
         }
@@ -272,25 +272,25 @@ namespace ClaFi::PathArt
         {
             const FloatPoint shoulder = left ? puppet.shoulderLeft : puppet.shoulderRight;
             const Limb& arm = left ? puppet.armLeft : puppet.armRight;
-            drawSegment(frame, shoulder, arm.joint, SolidColor{ MarionetteColors::Sleeve },
+            frame.drawLine(shoulder, arm.joint, SolidColor{ MarionetteColors::Sleeve },
                 6.0f * unit);
-            drawSegment(frame, arm.joint, arm.end, wood, 5.0f * unit);
-            fillDisc(frame, arm.joint, 3.6f * unit, woodJoint);
-            fillDisc(frame, arm.end, 4.2f * unit, SolidColor{ MarionetteColors::Skin });
+            frame.drawLine(arm.joint, arm.end, wood, 5.0f * unit);
+            frame.fillCircle(arm.joint, 3.6f * unit, woodJoint);
+            frame.fillCircle(arm.end, 4.2f * unit, SolidColor{ MarionetteColors::Skin });
         }
 
-        fillDisc(frame, puppet.head, 15.0f * unit, SolidColor{ MarionetteColors::Skin });
+        frame.fillCircle(puppet.head, 15.0f * unit, SolidColor{ MarionetteColors::Skin });
         const SceneFrame face = frame.within(Matrix3x2::Translation(puppet.head)
             * Matrix3x2::Rotation(puppet.lean * 1.6f + puppet.headTilt));
-        fillOval(face, { -8.0f * unit, 4.0f * unit }, 4.0f * unit, 2.6f * unit,
+        face.fillEllipse({ -8.0f * unit, 4.0f * unit }, 4.0f * unit, 2.6f * unit,
             SolidColor{ MarionetteColors::Cheek });
-        fillOval(face, { 8.0f * unit, 4.0f * unit }, 4.0f * unit, 2.6f * unit,
+        face.fillEllipse({ 8.0f * unit, 4.0f * unit }, 4.0f * unit, 2.6f * unit,
             SolidColor{ MarionetteColors::Cheek });
-        fillDisc(face, { -5.5f * unit, -2.0f * unit }, 1.9f * unit,
+        face.fillCircle({ -5.5f * unit, -2.0f * unit }, 1.9f * unit,
             SolidColor{ MarionetteColors::Ink });
-        fillDisc(face, { 5.5f * unit, -2.0f * unit }, 1.9f * unit,
+        face.fillCircle({ 5.5f * unit, -2.0f * unit }, 1.9f * unit,
             SolidColor{ MarionetteColors::Ink });
-        fillDisc(face, { 0.0f, 2.5f * unit }, 2.4f * unit,
+        face.fillCircle({ 0.0f, 2.5f * unit }, 2.4f * unit,
             SolidColor{ MarionetteColors::Nose });
         PixelPath smile;
         smile.moveTo(-4.85f * unit, 7.5f * unit);
@@ -302,7 +302,7 @@ namespace ClaFi::PathArt
         cap.lineTo(5.0f * unit, -34.0f * unit);
         cap.close();
         fillShape(face, cap, SolidColor{ MarionetteColors::Cap });
-        fillDisc(face, { 5.0f * unit, -35.0f * unit }, 3.5f * unit,
+        face.fillCircle({ 5.0f * unit, -35.0f * unit }, 3.5f * unit,
             SolidColor{ MarionetteColors::Pompom });
     }
 }

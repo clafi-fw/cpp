@@ -431,15 +431,15 @@ namespace ClaFi::PathArt::HighWire
             const ScopedCanvasClip lids{ frame.canvas, eye, &frame.toCanvas };
             const FloatPoint center = point(.48f + .19f * side * heading, -.33f * height);
             const float radius = std::min(1.52f - .32f * heading * heading, .30f * width);
-            fillOval(frame, center, radius, 1.52f, ink(0xFF39212C));
-            fillOval(frame, center, .85f * radius, 1.29f, LinearGradient::Simple({ 0, -.85f }, { 0, 1.20f },
+            frame.fillEllipse(center, radius, 1.52f, ink(0xFF39212C));
+            frame.fillEllipse(center, .85f * radius, 1.29f, LinearGradient::Simple({ 0, -.85f }, { 0, 1.20f },
                 Color(0xFF43202D).withOpacity(visibility), Color(0xFFFFBE58).withOpacity(visibility)));
-            fillOval(frame, center, .56f * radius, .85f, ink(0xFF211824));
+            frame.fillEllipse(center, .56f * radius, .85f, ink(0xFF211824));
 
             // The figure reverses at the end of the wire. The light stays on the same side.
             const float lightOffset = std::copysign(radius, frame.toCanvas.a);
-            fillOval(frame, center - FloatPoint{ .34f * lightOffset, .39f }, .22f * radius, .33f, ink(0xFFFFFBEC));
-            fillOval(frame, center + FloatPoint{ .39f * lightOffset, .70f }, .10f * radius, .15f, ink(0xFFFFDF9A));
+            frame.fillEllipse(center - FloatPoint{ .34f * lightOffset, .39f }, .22f * radius, .33f, ink(0xFFFFFBEC));
+            frame.fillEllipse(center + FloatPoint{ .39f * lightOffset, .70f }, .10f * radius, .15f, ink(0xFFFFDF9A));
         }
 
         const float wing = .13f * (1 - std::max(0.0f, side * heading));
@@ -656,7 +656,7 @@ namespace ClaFi::PathArt::HighWire
                             { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
             strokeShape(f, napeWisp, SolidColor{ 0xFF4A343C }, .5f);
         }
-        fillOval(f, { bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
+        f.fillEllipse({ bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
         PixelPath neck;
         neck.moveTo(nape);
         neck.quadTo(point(-.1f, -116.6f, -3.5f, -116.3f), point(-4.6f, -123.3f, -4.85f, -123.3f));
@@ -718,7 +718,7 @@ namespace ClaFi::PathArt::HighWire
 
         if (back > 0)
         {
-            fillOval(f, { bunX, bunY }, 6.0f, 5.3f,
+            f.fillEllipse({ bunX, bunY }, 6.0f, 5.3f,
                 SolidColor{ Color(0xFF44313A).withOpacity(smoothStep(0, .75f, back)) });
         }
     }
@@ -921,7 +921,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 164);
         const SceneFrame figure = frame.within(Matrix3x2::Translation(frame.width * 0.5f,
             frame.height * 0.5f + frame.unit * 68) * Matrix3x2::Scale(frame.unit));
-        fillDisc(figure, { 0, -64 }, 65, SolidColor{ 0xFFFFCC8D });
+        figure.fillCircle({ 0, -64 }, 65, SolidColor{ 0xFFFFCC8D });
         const WirePass pass;
         WalkerPose pose = pass.poseAt(0);
         pose.standing = 1;

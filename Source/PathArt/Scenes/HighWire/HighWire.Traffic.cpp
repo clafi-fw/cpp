@@ -36,14 +36,13 @@ namespace ClaFi::PathArt::HighWire
 
     void CarLamps::draw() const
     {
-        const SolidColor light{ emission.withOpacity(presence) };
-        const float halfWidth = lensHalfWidth(distance);
-        const float halfHeight = .575f + .28f * distance;
-        // The lens follows the car's perspective. Its halo spreads around the projected center.
+        const Color light = emission.withOpacity(presence);
+        const FloatPoint extent = {
+            lensHalfWidth(distance) * car.toCanvas.a,
+            (.575f + .28f * distance) * car.toCanvas.d
+        };
         SceneFrame haloFrame = car;
         haloFrame.toCanvas = Matrix3x2::Identity();
-        // Use the rectangle fast path when camera roll moves a lens corner by less than a tenth of a pixel.
-        const float lensSkew = std::abs(car.toCanvas.b) * halfWidth + std::abs(car.toCanvas.c) * halfHeight;
         const Color haloColor = emission.withOpacity((isApproaching ? .48f : .43f) * presence);
         for (const PixelPath& clip : clips)
         {
@@ -53,18 +52,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
             drawGlow(haloFrame, center, haloRadius, haloColor);
-            if (lensSkew < .1f)
-            {
-                const FloatPoint extent = {
-                    halfWidth * std::abs(car.toCanvas.a),
-                    halfHeight * std::abs(car.toCanvas.d)
-                };
-                fillBox(haloFrame, FloatRect::FromCenter(center, extent), light);
-            }
-            else
-            {
-                fillBox(car, { x - halfWidth, k_lensY - halfHeight, x + halfWidth, k_lensY + halfHeight }, light);
-            }
+            car.canvas.fillRectangle(FloatRect::FromCenter(center, extent), light);
         }
         for (std::size_t i = 0; i < clips.size(); ++i)
         {
@@ -220,7 +208,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame sky = glass.within(Matrix3x2::Scale(k_carGlassCenter * crossing / 100));
         const FloatRect bounds = sky.toCanvas.inverse().mapRect(glass.canvas.clipBox());
         const bool night = avenue.theme == HighWireTheme::Night;
-        fillBox(sky, bounds, LinearGradient{ { 0, 0 }, { 0, bounds.bottom }, {
+        sky.fillRectangle(bounds, LinearGradient{ { 0, 0 }, { 0, bounds.bottom }, {
             { 0, night ? 0xFF485579 : 0xFF945E62 },
             { .15f, night ? 0xFF283D68 : 0xFFBC816C },
             { .50f, night ? 0xFF192748 : 0xFF875A69 },
@@ -230,7 +218,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr FloatPoint k_center{ 24, 100 };
         drawGlow(sky, k_center, 42, night ? 0x784D83CF : 0x8AFF9F52);
         drawGlow(sky, k_center, 16, night ? 0xAFB1D7FF : 0xCFFFDA81);
-        fillDisc(sky, k_center, 7.6f, LinearGradient::Simple({ 24, 92 }, { 24, 108 },
+        sky.fillCircle(k_center, 7.6f, LinearGradient::Simple({ 24, 92 }, { 24, 108 },
             night ? 0xFFF2F6FC : 0xFFFFEDB1, night ? 0xFFAAC9F2 : 0xFFFFB971));
         if (night)
         {
@@ -241,7 +229,7 @@ namespace ClaFi::PathArt::HighWire
             maria.cubicTo({ 18, 104 }, { 17, 99 }, { 20, 96 });
             maria.close();
             fillShape(sky, maria, SolidColor{ 0x355276A1 });
-            fillDisc(sky, { 26, 103 }, 1.4f, SolidColor{ 0x30466798 });
+            sky.fillCircle({ 26, 103 }, 1.4f, SolidColor{ 0x30466798 });
         }
 
         // Each bank spans a fraction of its depth. A negative width reverses the trailing edge.
@@ -283,7 +271,7 @@ namespace ClaFi::PathArt::HighWire
         // A live fallback draws into a single pane. Keep its tint if the layer cannot be replayed.
         if (frame.toCanvas != Matrix3x2::Identity())
         {
-            fillBox(frame, FloatRect::FromSize(k_carGlassSize), SolidColor{ ambientColor(theme, 0xFF242338) });
+            frame.fillRectangle(FloatRect::FromSize(k_carGlassSize), SolidColor{ ambientColor(theme, 0xFF242338) });
             return;
         }
         const IntSize size = k_carGlassSize.toInt();
@@ -472,10 +460,10 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            fillBox(frame, FloatRect::FromSize(k_reflectionSize), SolidColor{ tint });
+            frame.fillRectangle(FloatRect::FromSize(k_reflectionSize), SolidColor{ tint });
             return;
         }
-        fillBox(frame, FloatRect::FromSize(k_reflectionSize), SolidColor{ tint.withOpacity(1 - reflectance) });
+        frame.fillRectangle(FloatRect::FromSize(k_reflectionSize), SolidColor{ tint.withOpacity(1 - reflectance) });
     }
 
     template<CameraPosition position, HighWireTheme theme, int side>
@@ -572,21 +560,48 @@ namespace ClaFi::PathArt::HighWire
         float sill;
     };
 
+    void drawReflection(Canvas& canvas, SceneLayer& layer, const SceneFrame& reflection, const auto&... window)
+    {
+        const FloatSize size = { reflection.width, reflection.height };
+        layer.prepare({ .bounds = FloatRect::FromSize(size), .backend = canvas.backend()->type() });
+        const ScopedCanvasClip clip{ canvas, window... };
+        const ScopedCanvasTransform devicePixels{ canvas };
+        layer.draw(reflection, {}, SceneLayer::ZoomDetail::Prepared);
+    }
+
+    void drawBusWindow(const SceneFrame& car, const FloatRect& pane, SceneLayer& layer,
+        const SceneFrame& reflection, const Color glass, const float presence)
+    {
+        const FloatRect bounds = car.toCanvas.mapRect(pane);
+        if (presence > 0)
+        {
+            if (car.canvas.backend()->type() == BackendType::Direct2D)
+            {
+                drawReflection(car.canvas, layer, reflection, bounds);
+            }
+            else
+            {
+                // CPU layer sampling rounds a rectangular clip out to whole pixels. A mask keeps fractional edges.
+                PixelPath window;
+                window.addRect(bounds);
+                drawReflection(car.canvas, layer, reflection, window);
+            }
+        }
+        if (presence < 1)
+        {
+            car.canvas.fillRectangle(bounds, glass.withOpacity(1 - presence));
+        }
+    }
+
     void drawWindows(const SceneFrame& car, PixelPath& windows, SceneLayer& layer, const SceneFrame& reflection,
         const Color glass, const float presence, const GlassFade fade = {})
     {
-        // Distant windows stay in the solid fill with the wheels and grille.
+        // Distant windows stay in the solid fill with the wheels.
         if (presence == 0)
         {
             return;
         }
-        const FloatSize size = { reflection.width, reflection.height };
-        layer.prepare({ .bounds = FloatRect::FromSize(size), .backend = car.canvas.backend()->type() });
-        {
-            const ScopedCanvasClip clip{ car.canvas, windows, &car.toCanvas };
-            const ScopedCanvasTransform devicePixels{ car.canvas };
-            layer.draw(reflection, {}, SceneLayer::ZoomDetail::Prepared);
-        }
+        drawReflection(car.canvas, layer, reflection, windows, &car.toCanvas);
         if (fade.top < fade.sill)
         {
             // The tint stays with the pane as the reflected street moves through it.
@@ -622,6 +637,9 @@ namespace ClaFi::PathArt::HighWire
         const auto fill = [&](const Color color) {
             fillShape(car, path, SolidColor{ haze(color) });
             path.clear();
+        };
+        const auto fillPanel = [&](const FloatRect& bounds, const Color color) {
+            car.canvas.fillRectangle(car.toCanvas.mapRect(bounds), color);
         };
         // The near bumper is the origin. Positive across faces the center of the road.
         const auto point = [&](const float across, const float along, const float height) {
@@ -669,10 +687,9 @@ namespace ClaFi::PathArt::HighWire
         };
         if (!lampsBehind.empty())
         {
-            const float roll = halfWidth * std::abs(car.toCanvas.b);
-            const float bodyTop = car.toCanvas.transform(point(0, 1, shoulder)).y - roll;
+            const float bodyTop = car.toCanvas.transform(point(0, 1, shoulder)).y;
             const float cabinTop = isBus ? std::numeric_limits<float>::infinity()
-                : car.toCanvas.transform(point(0, roofEnd, k_roofHeight)).y - roll;
+                : car.toCanvas.transform(point(0, roofEnd, k_roofHeight)).y;
             clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
         }
         const Color sidePaint = Color::between(body, glass, .41f * detail);
@@ -687,7 +704,7 @@ namespace ClaFi::PathArt::HighWire
         fill(sidePaint);
         if (detail > 0)
         {
-            fillBox(car, { .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, SolidColor{ haze(body).withOpacity(detail) });
+            fillPanel({ .18f - halfWidth, -shoulder, halfWidth - .18f, -base }, haze(body).withOpacity(detail));
         }
         const float busSill = busWindowBase(view.isApproaching);
         const float reflectionPresence = smoothStep(10, 28, pixelWidth);
@@ -697,8 +714,8 @@ namespace ClaFi::PathArt::HighWire
             deck(halfWidth - .18f, .01f, .99f, shoulder);
             sidePanel(.01f, .99f, 4, 4.7f);
             fill(roof);
-            path.addRect({ -6.5f, -k_busWindowTop, 6.5f, -busSill });
-            drawWindows(car, path, layers.end, endGlass, distantGlass, reflectionPresence);
+            drawBusWindow(car, { -6.5f, -k_busWindowTop, 6.5f, -busSill }, layers.end, endGlass,
+                distantGlass, reflectionPresence);
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
@@ -729,29 +746,30 @@ namespace ClaFi::PathArt::HighWire
         drawWindows(car, path, layers.side, sideGlass, distantGlass, reflectionPresence);
         if (isBus)
         {
-            path.addRect({ -5.2f, -14.1f, 5.2f, -12.5f });
+            fillPanel({ -5.2f, -14.1f, 5.2f, -12.5f }, distantGlass);
         }
         addWheels(path, vehicle, view, point);
-        path.addRect({ -2.65f, -2.48f, 2.65f, -1.27f });
         fill(glass);
+        fillPanel({ -2.65f, -2.48f, 2.65f, -1.27f }, distantGlass);
         if (detail == 0)
         {
             return;
         }
-        path.addRect({ -1.13f, -2.23f, 1.13f, -1.52f });
+        const FloatRect plate = { -1.13f, -2.23f, 1.13f, -1.52f };
         if (isBus)
         {
             const Color cabin = theme == HighWireTheme::Night ? Color{ 0xFFE2AC74 } : sky;
-            const Color cabinLight = haze.glowing(Color::between(glass, cabin, .34f));
-            path.addRect({ -.16f, -k_busWindowTop, .16f, -busSill });
+            const Color cabinLight = haze.glowing(Color::between(glass, cabin, .34f)).withOpacity(detail);
+            fillPanel(plate, cabinLight);
+            fillPanel({ -.16f, -k_busWindowTop, .16f, -busSill }, cabinLight);
             for (int bay = 0; bay < 6; ++bay)
             {
                 const float start = .025f + .16f * bay;
                 sidePanel(start, start + .14f, 10.1f, k_busWindowTop);
             }
-            fillShape(car, path, SolidColor{ cabinLight.withOpacity(detail) });
+            fillShape(car, path, SolidColor{ cabinLight });
             path.clear();
-            fillBox(car, { -3.2f, -13.6f, 3.2f, -13 }, SolidColor{ haze.glowing(0xFFFFC67E).withOpacity(detail) });
+            fillPanel({ -3.2f, -13.6f, 3.2f, -13 }, haze.glowing(0xFFFFC67E).withOpacity(detail));
             // Both hatch colors start at the roof color so the rim cannot darken the center as it fades.
             deck(3.2f, .37f, .58f, shoulder);
             fill(Color::between(roof, glass, detail));
@@ -761,7 +779,7 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            fill(Color::between(glass, sky, .23f).withOpacity(detail));
+            fillPanel(plate, haze(Color::between(glass, sky, .23f)).withOpacity(detail));
         }
     }
 
@@ -945,6 +963,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr std::array<Color, 7> k_paint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
             0xFFA28077, 0xFF666A76, 0xFF7D5656, 0xFF96664A };
         const float groundHeight = avenue.height - avenue.horizon;
+        const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
         const float rooftopGroundHeight = groundHeight + avenue.cameraDrop;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
@@ -995,8 +1014,10 @@ namespace ClaFi::PathArt::HighWire
                     lateral * projectedDepth,
                     avenue.horizon + groundHeight * projectedDepth
                 };
-                const FloatPoint farOffset = FloatPoint{ lateral, groundHeight } * (-taper / roadScale);
-                const SceneFrame car = ground.within(Matrix3x2::Translation(bumper) * Matrix3x2::Scale(scale));
+                // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
+                const FloatPoint farOffset = FloatPoint{ lateral + roadShiftX, groundHeight } * (-taper / roadScale);
+                SceneFrame car = ground.within(Matrix3x2::Translation(bumper) * Matrix3x2::Scale(scale));
+                car.toCanvas.c = 0;
                 const float pixelsPerUnit = scale * groundScale;
                 // Allow for the roof and the lamp halos outside the segment joining the bumpers.
                 const FloatRect footprint = FloatRect::FromPoints(car.toCanvas.transform({}),
@@ -1028,7 +1049,7 @@ namespace ClaFi::PathArt::HighWire
                 const float offset = vehicle.halfWidth() - 1.8f;
                 const float distance = 1 - smoothStep(.06f, .45f, depth);
                 const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
-                const float haloRadius = radius * FloatPoint{ car.toCanvas.a, car.toCanvas.b }.length();
+                const float haloRadius = radius * car.toCanvas.a;
                 const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
                     car.toCanvas.transform({ offset, k_lensY })).inflated(haloRadius);
                 if (!clip.intersects(bounds))

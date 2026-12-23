@@ -176,7 +176,7 @@ namespace ClaFi::PathArt
 
     void GhostScene::drawSky(const SceneFrame& frame)
     {
-        fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
+        frame.fillRectangle(FloatRect::FromSize({ frame.width, frame.height }),
             LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height * 0.8f },
                 GhostSceneColors::SkyTop, GhostSceneColors::SkyBottom));
     }
@@ -189,14 +189,14 @@ namespace ClaFi::PathArt
         drawGlow(frame, moon, 190.0f * unit, GhostSceneColors::MoonHalo.withOpacity(0.28f));
         drawGlow(frame, moon, 80.0f * unit, GhostSceneColors::MoonGlow.withOpacity(0.35f));
         const FloatPoint moonCorner = { moonRadius, moonRadius };
-        fillDisc(frame, moon, moonRadius,
+        frame.fillCircle(moon, moonRadius,
             LinearGradient::Simple(moon - moonCorner, moon + moonCorner,
             GhostSceneColors::MoonLight, GhostSceneColors::MoonShade));
-        fillOval(frame, moon + FloatPoint{ -14.0f * unit, -10.0f * unit }, 9.0f * unit, 7.0f * unit,
+        frame.fillEllipse(moon + FloatPoint{ -14.0f * unit, -10.0f * unit }, 9.0f * unit, 7.0f * unit,
             SolidColor{ GhostSceneColors::Crater.withOpacity(0.55f) });
-        fillOval(frame, moon + FloatPoint{ 16.0f * unit, 12.0f * unit }, 12.0f * unit, 9.0f * unit,
+        frame.fillEllipse(moon + FloatPoint{ 16.0f * unit, 12.0f * unit }, 12.0f * unit, 9.0f * unit,
             SolidColor{ GhostSceneColors::Crater.withOpacity(0.45f) });
-        fillOval(frame, moon + FloatPoint{ 4.0f * unit, -22.0f * unit }, 5.0f * unit, 4.0f * unit,
+        frame.fillEllipse(moon + FloatPoint{ 4.0f * unit, -22.0f * unit }, 5.0f * unit, 4.0f * unit,
             SolidColor{ GhostSceneColors::Crater.withOpacity(0.5f) });
     }
 

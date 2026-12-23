@@ -24,7 +24,7 @@ namespace ClaFi::PathArt
             const float x = std::lerp(motes.lamp.x, motes.pool.x, depth) + scatter * depth;
             const float radius = (0.7f + 1.1f * pseudoRandom(i, 2.0f)) * frame.unit;
             const float opacity = 0.45f * std::sin(std::numbers::pi_v<float> * rise);
-            fillDisc(frame, { x, y }, radius, SolidColor{ motes.color.withOpacity(opacity) });
+            frame.fillCircle({ x, y }, radius, SolidColor{ motes.color.withOpacity(opacity) });
         }
     }
 }

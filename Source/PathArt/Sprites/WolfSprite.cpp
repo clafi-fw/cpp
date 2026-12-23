@@ -115,13 +115,13 @@ namespace ClaFi::PathArt
             const FloatPoint shinStart = knee + shinDirection * k_shinRadius;
             const Brush legGradient = LinearGradient::Simple(leg.hip, paw,
                 leg.far ? farLight : coat.light, leg.far ? farUnlit : unlit);
-            drawSegment(wolf, shinStart, paw, legGradient, 2.0f * k_shinRadius);
-            drawSegment(wolf, leg.hip, knee, legGradient, 2.0f * k_thighRadius);
+            wolf.drawLine(shinStart, paw, legGradient, 2.0f * k_shinRadius);
+            wolf.drawLine(leg.hip, knee, legGradient, 2.0f * k_thighRadius);
             const SolidColor pad{ leg.far ? farPad : nearPad };
-            fillOval(wolf, paw + FloatPoint{ 2.0f, 1.0f }, 6.5f, 3.6f, pad, -lower * 0.3f);
+            wolf.fillEllipse(paw + FloatPoint{ 2.0f, 1.0f }, 6.5f, 3.6f, pad, -lower * 0.3f);
             const SolidColor studFace{ leg.far ? farStud : nearStud };
-            fillDisc(wolf, leg.hip, 1.6f, pad);
-            fillDisc(wolf, leg.hip + FloatPoint{ -0.15f, -0.2f }, 1.1f, studFace);
+            wolf.fillCircle(leg.hip, 1.6f, pad);
+            wolf.fillCircle(leg.hip + FloatPoint{ -0.15f, -0.2f }, 1.1f, studFace);
         };
         drawLeg(k_legs[0]);
         drawLeg(k_legs[1]);
@@ -226,7 +226,7 @@ namespace ClaFi::PathArt
         lick.quadTo({ -3.0f, 8.0f }, { 0.0f, 0.0f });
         lick.close();
         fillShape(tongue, lick, SolidColor{ coat.tongue });
-        fillOval(snoutFrame, { 45.0f, -6.0f }, 3.8f, 3.2f, SolidColor{ WolfColors::Ink });
+        snoutFrame.fillEllipse({ 45.0f, -6.0f }, 3.8f, 3.2f, SolidColor{ WolfColors::Ink });
         if (pose.dazed > 0.5f)
         {
             PixelPath crossed;
@@ -238,8 +238,8 @@ namespace ClaFi::PathArt
         }
         else
         {
-            fillDisc(head, { 20.0f, -12.0f }, 5.5f, SolidColor{ WolfColors::EyeWhite });
-            fillDisc(head, { 22.5f, -12.0f + pose.glance }, 2.8f, SolidColor{ WolfColors::Ink });
+            head.fillCircle({ 20.0f, -12.0f }, 5.5f, SolidColor{ WolfColors::EyeWhite });
+            head.fillCircle({ 22.5f, -12.0f + pose.glance }, 2.8f, SolidColor{ WolfColors::Ink });
         }
     }
 

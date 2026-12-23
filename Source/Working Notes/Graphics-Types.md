@@ -47,9 +47,8 @@ per glyph blending would leave seams.
 
 ## RectPainter
 
-A rect filled through RectPainter and the same rect filled as a path came out differently in
-three ways, until PathArt's fillBox began filling rects to keep scene frames off the path
-rasterizer and showed them:
+Using RectPainter in PathArt's `SceneFrame::fillRectangle` exposed three differences between
+filling a rectangle directly and filling the same rectangle as a path.
 
 - **A solid color ignored a path clip.** Both solid routes write pixels straight, and the clip
   reaches a pixel only through a coverage mask, so Jupiter's bands spilled past the planet. Under

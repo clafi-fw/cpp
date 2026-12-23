@@ -90,10 +90,10 @@ namespace ClaFi::PathArt
         {
             const SolidColor rim{ GuitarColors::Rim };
             const SolidColor wood{ GuitarColors::Wood };
-            fillDisc(guitar, { 0.0f, 0.0f }, 42.0f, rim);
-            fillDisc(guitar, { 46.0f, 0.0f }, 32.0f, rim);
-            fillBox(guitar, { 0.0f, -30.0f, 46.0f, 30.0f }, rim);
-            fillBox(guitar, { 60.0f, -7.0f, 176.0f, 7.0f }, SolidColor{ GuitarColors::Neck });
+            guitar.fillCircle({ 0.0f, 0.0f }, 42.0f, rim);
+            guitar.fillCircle({ 46.0f, 0.0f }, 32.0f, rim);
+            guitar.fillRectangle({ 0.0f, -30.0f, 46.0f, 30.0f }, rim);
+            guitar.fillRectangle({ 60.0f, -7.0f, 176.0f, 7.0f }, SolidColor{ GuitarColors::Neck });
             PixelPath head;
             head.moveTo(174.0f, -9.0f);
             head.lineTo(198.0f, -12.0f);
@@ -108,15 +108,15 @@ namespace ClaFi::PathArt
                 pegs.addCubicEllipse({ pegX, 14.0f }, 2.6f, 2.6f);
             }
             fillShape(guitar, pegs, SolidColor{ GuitarColors::Peg });
-            fillDisc(guitar, { 0.0f, 0.0f }, 39.5f, wood);
-            fillDisc(guitar, { 46.0f, 0.0f }, 29.5f, wood);
-            fillBox(guitar, { 0.0f, -27.5f, 46.0f, 27.5f }, wood);
+            guitar.fillCircle({ 0.0f, 0.0f }, 39.5f, wood);
+            guitar.fillCircle({ 46.0f, 0.0f }, 29.5f, wood);
+            guitar.fillRectangle({ 0.0f, -27.5f, 46.0f, 27.5f }, wood);
             drawGlow(guitar, { -10.0f, 10.0f }, 40.0f, GuitarColors::WoodShade);
-            fillDisc(guitar, { 30.0f, 0.0f }, 12.0f, SolidColor{ GuitarColors::SoundHole });
+            guitar.fillCircle({ 30.0f, 0.0f }, 12.0f, SolidColor{ GuitarColors::SoundHole });
             PixelPath rosette;
             rosette.addCubicEllipse({ 30.0f, 0.0f }, 14.5f, 14.5f);
             strokeShape(guitar, rosette, SolidColor{ GuitarColors::Rosette }, 1.6f);
-            fillBox(guitar, { -22.0f, -12.0f, -16.0f, 12.0f }, SolidColor{ GuitarColors::Neck });
+            guitar.fillRectangle({ -22.0f, -12.0f, -16.0f, 12.0f }, SolidColor{ GuitarColors::Neck });
             PixelPath frets;
             for (int fret = 0; fret != 9; ++fret)
             {
@@ -141,8 +141,8 @@ namespace ClaFi::PathArt
         // A tom in units about the middle of its head.
         void drawTom(const SceneFrame& drum)
         {
-            fillBox(drum, { -42.0f, 0.0f, 42.0f, 30.0f }, SolidColor{ DrumColors::Shell });
-            fillBox(drum, { -42.0f, 0.0f, 42.0f, 30.0f }, LinearGradient::Simple({ -42.0f, 0.0f },
+            drum.fillRectangle({ -42.0f, 0.0f, 42.0f, 30.0f }, SolidColor{ DrumColors::Shell });
+            drum.fillRectangle({ -42.0f, 0.0f, 42.0f, 30.0f }, LinearGradient::Simple({ -42.0f, 0.0f },
                 { 42.0f, 0.0f }, DrumColors::ShellLight, DrumColors::ShellShade));
             PixelPath lacing;
             for (int i = 0; i != 8; ++i)
@@ -153,18 +153,18 @@ namespace ClaFi::PathArt
             }
             strokeShape(drum, lacing, SolidColor{ DrumColors::Lacing }, 1.1f);
             const SolidColor hoop{ DrumColors::Hoop };
-            fillBox(drum, { -43.0f, -1.0f, 43.0f, 4.0f }, hoop);
-            fillBox(drum, { -43.0f, 27.0f, 43.0f, 32.0f }, hoop);
-            fillOval(drum, { 0.0f, 31.0f }, 43.0f, 6.0f, SolidColor{ DrumColors::Underside });
-            fillOval(drum, { 0.0f, 0.0f }, 43.0f, 8.5f, hoop);
-            fillOval(drum, { 0.0f, -0.6f }, 40.0f, 7.0f, SolidColor{ DrumColors::Skin });
+            drum.fillRectangle({ -43.0f, -1.0f, 43.0f, 4.0f }, hoop);
+            drum.fillRectangle({ -43.0f, 27.0f, 43.0f, 32.0f }, hoop);
+            drum.fillEllipse({ 0.0f, 31.0f }, 43.0f, 6.0f, SolidColor{ DrumColors::Underside });
+            drum.fillEllipse({ 0.0f, 0.0f }, 43.0f, 8.5f, hoop);
+            drum.fillEllipse({ 0.0f, -0.6f }, 40.0f, 7.0f, SolidColor{ DrumColors::Skin });
         }
 
         void drawStick(const SceneFrame& upper, const FloatPoint tail, const float angle)
         {
             const FloatPoint tip = pointOnCircle(tail, k_stickLength, angle);
-            drawSegment(upper, tail, tip, SolidColor{ DrumColors::Stick }, 3.6f);
-            fillDisc(upper, tip, 3.0f, SolidColor{ DrumColors::StickTip });
+            upper.drawLine(tail, tip, SolidColor{ DrumColors::Stick }, 3.6f);
+            upper.fillCircle(tip, 3.0f, SolidColor{ DrumColors::StickTip });
         }
 
         // The bass drum lying on its side, its batter head turned a little to the audience.
@@ -172,15 +172,15 @@ namespace ClaFi::PathArt
         {
             const FloatPoint middle = k_bassDrumMiddle;
             const SolidColor metal{ DrumColors::Metal };
-            drawSegment(kit, { -60.0f, -24.0f }, { -84.0f, 0.0f }, metal, 3.0f);
+            kit.drawLine({ -60.0f, -24.0f }, { -84.0f, 0.0f }, metal, 3.0f);
             const FloatRect shell = {
                 -70.0f,
                 middle.y - 48.0f,
                 0.0f,
                 middle.y + 48.0f
             };
-            fillBox(kit, shell, SolidColor{ DrumColors::Shell });
-            fillBox(kit, shell, LinearGradient::Simple({ 0.0f, shell.top }, { 0.0f, shell.bottom },
+            kit.fillRectangle(shell, SolidColor{ DrumColors::Shell });
+            kit.fillRectangle(shell, LinearGradient::Simple({ 0.0f, shell.top }, { 0.0f, shell.bottom },
                 DrumColors::ShellLight, DrumColors::ShellShade));
             PixelPath rods;
             for (const float angle : { -1.05f, -0.52f, 0.0f, 0.52f, 1.05f })
@@ -191,10 +191,10 @@ namespace ClaFi::PathArt
             }
             strokeShape(kit, rods, SolidColor{ DrumColors::Lacing }, 1.1f);
             const SolidColor hoop{ DrumColors::Hoop };
-            fillRoundedBox(kit, { -73.0f, shell.top - 2.0f, -66.0f, shell.bottom + 2.0f }, 3.0f,
+            kit.fillRoundedRectangle({ -73.0f, shell.top - 2.0f, -66.0f, shell.bottom + 2.0f }, 3.0f,
                 hoop);
-            fillOval(kit, { 0.0f, middle.y }, 11.0f, 50.0f, hoop);
-            fillOval(kit, { 0.0f, middle.y }, 8.0f, 47.0f,
+            kit.fillEllipse({ 0.0f, middle.y }, 11.0f, 50.0f, hoop);
+            kit.fillEllipse({ 0.0f, middle.y }, 8.0f, 47.0f,
                 SolidColor{ Color::between(DrumColors::Skin, DrumColors::SkinStruck, kicked) });
         }
 
@@ -212,17 +212,17 @@ namespace ClaFi::PathArt
             const FloatPoint boardToe = footboardToeAt(press);
             const SolidColor metal{ DrumColors::Metal };
             const SolidColor dark{ DrumColors::MetalDark };
-            fillBox(kit, { 2.0f, -3.0f, 16.0f, 0.0f }, dark);
-            drawSegment(kit, { 8.0f, 0.0f }, k_beaterAxle, metal, 3.0f, StrokeCap::Butt);
+            kit.fillRectangle({ 2.0f, -3.0f, 16.0f, 0.0f }, dark);
+            kit.drawLine({ 8.0f, 0.0f }, k_beaterAxle, metal, 3.0f, StrokeCap::Butt);
             const float beaterAngle = std::lerp(0.5f, -0.1f, press);
             const FloatPoint ball = k_beaterAxle
                 + rotated({ 0.0f, -k_beaterLength }, beaterAngle);
-            drawSegment(kit, k_beaterAxle, ball, metal, 3.0f);
-            fillOval(kit, ball, 6.5f, 7.5f, SolidColor{ DrumColors::Felt });
-            fillDisc(kit, k_beaterAxle, 3.2f, dark);
-            drawSegment(kit, boardToe, k_beaterAxle + FloatPoint{ 2.0f, 2.0f }, dark, 1.6f);
-            fillBox(kit, { boardHeel.x - 6.0f, -3.0f, boardHeel.x + 4.0f, 0.0f }, dark);
-            drawSegment(kit, boardHeel, boardToe, metal, 5.0f);
+            kit.drawLine(k_beaterAxle, ball, metal, 3.0f);
+            kit.fillEllipse(ball, 6.5f, 7.5f, SolidColor{ DrumColors::Felt });
+            kit.fillCircle(k_beaterAxle, 3.2f, dark);
+            kit.drawLine(boardToe, k_beaterAxle + FloatPoint{ 2.0f, 2.0f }, dark, 1.6f);
+            kit.fillRectangle({ boardHeel.x - 6.0f, -3.0f, boardHeel.x + 4.0f, 0.0f }, dark);
+            kit.drawLine(boardHeel, boardToe, metal, 5.0f);
         }
 
         // The footboard pressed, 0 to 1, and the bass drum's head struck, 1 at each kick.
@@ -363,8 +363,8 @@ namespace ClaFi::PathArt
             * Matrix3x2::Scale(unit));
         const SolidColor metal{ DrumColors::Metal };
 
-        drawSegment(kit, { -96.0f, 0.0f }, k_cymbal, metal, 3.0f, StrokeCap::Butt);
-        drawSegment(kit, { -112.0f, 0.0f }, { -80.0f, 0.0f }, SolidColor{ DrumColors::MetalDark },
+        kit.drawLine({ -96.0f, 0.0f }, k_cymbal, metal, 3.0f, StrokeCap::Butt);
+        kit.drawLine({ -112.0f, 0.0f }, { -80.0f, 0.0f }, SolidColor{ DrumColors::MetalDark },
             3.0f);
         const float shaken = std::clamp(m_crashAge / 1.4f, 0.0f, 1.0f);
         const float wobble = m_crashAge >= 0.0f
@@ -373,12 +373,12 @@ namespace ClaFi::PathArt
         const float kickWobble = 0.18f * kickVibration(m_kicked, 9.0f);
         const SceneFrame plate = kit.within(Matrix3x2::Translation(k_cymbal)
             * Matrix3x2::Rotation(0.12f + wobble + kickWobble));
-        fillOval(plate, { 0.0f, 0.0f }, 34.0f, 5.5f, SolidColor{ DrumColors::Cymbal });
-        fillOval(plate, { 0.0f, -1.0f }, 30.0f, 3.4f, SolidColor{ DrumColors::CymbalShine });
-        fillDisc(plate, { 0.0f, -2.0f }, 3.0f, SolidColor{ DrumColors::CymbalBell });
+        plate.fillEllipse({ 0.0f, 0.0f }, 34.0f, 5.5f, SolidColor{ DrumColors::Cymbal });
+        plate.fillEllipse({ 0.0f, -1.0f }, 30.0f, 3.4f, SolidColor{ DrumColors::CymbalShine });
+        plate.fillCircle({ 0.0f, -2.0f }, 3.0f, SolidColor{ DrumColors::CymbalBell });
 
         drawBassDrum(kit, m_kicked);
-        drawSegment(kit, { -34.0f, -98.0f }, { -34.0f, -114.0f }, metal, 3.0f, StrokeCap::Butt);
+        kit.drawLine({ -34.0f, -98.0f }, { -34.0f, -114.0f }, metal, 3.0f, StrokeCap::Butt);
         drawTom(kit.within(Matrix3x2::Translation(-32.0f, -126.0f) * Matrix3x2::Rotation(0.2f)
             * Matrix3x2::Scale(0.6f)));
         drawPedal(kit, m_pedalPress);

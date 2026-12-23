@@ -32,13 +32,13 @@ namespace ClaFi::PathArt
         const float flicker = 0.75f + 0.15f * beat + 0.1f * std::sin(k_2Pi * 91.0f * cycleTime);
         drawGlow(frame, { x, y - 12.0f * unit }, 60.0f * unit,
             JackOLanternColors::PumpkinGlow.withOpacity(0.32f * flicker));
-        fillOval(frame, { x - 9.0f * unit, y - 12.0f * unit }, 11.0f * unit, 12.0f * unit,
+        frame.fillEllipse({ x - 9.0f * unit, y - 12.0f * unit }, 11.0f * unit, 12.0f * unit,
             SolidColor{ JackOLanternColors::PumpkinShade });
-        fillOval(frame, { x + 9.0f * unit, y - 12.0f * unit }, 11.0f * unit, 12.0f * unit,
+        frame.fillEllipse({ x + 9.0f * unit, y - 12.0f * unit }, 11.0f * unit, 12.0f * unit,
             SolidColor{ JackOLanternColors::PumpkinShade });
-        fillOval(frame, { x, y - 13.0f * unit }, 12.0f * unit, 13.0f * unit,
+        frame.fillEllipse({ x, y - 13.0f * unit }, 12.0f * unit, 13.0f * unit,
             SolidColor{ JackOLanternColors::Pumpkin });
-        drawSegment(frame, { x, y - 25.0f * unit }, { x + 3.0f * unit, y - 31.0f * unit },
+        frame.drawLine({ x, y - 25.0f * unit }, { x + 3.0f * unit, y - 31.0f * unit },
             SolidColor{ JackOLanternColors::Stem }, 3.0f * unit);
 
         // the carved face: two eyes and a jagged mouth

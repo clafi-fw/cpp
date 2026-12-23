@@ -365,9 +365,9 @@ it cover. Measured at 3840 x 2160: 170 dots of 1.5 units scattered across the fr
 one path and 0.22 ms filled one by one; a box over the whole frame took 17 ms through the path
 rasterizer and 1.3 ms as a rectangle fill, and with a gradient 19 ms and 9.3 ms. Direct2D builds a
 geometry for every fillPath, so there the count of fills is what adds up. Direct2D was not
-measured. So ScatteredShapes fills one by one on the CPU backend and gathers into one path on
-Direct2D, and fillBox, with drawGlow through it, fills a rectangle whenever the frame only moves
-and scales.
+measured. ScatteredShapes fills one by one on the CPU backend and gathers into one path on
+Direct2D. `SceneFrame::fillRectangle` uses a rectangle fill whenever the frame only moves and
+scales. `drawGlow` uses the same method.
 
 **Scattered shapes first shared a path on every backend**, on the reasoning that a fill per path
 was the cost. At 3840 x 2160 that put the Chase's front grass at 41 ms of an 88 ms frame, and
@@ -3200,11 +3200,11 @@ from above: the hare's body, haunch and hind foot, forelegs and ears darken down
 shade a quarter of the way to black; her head and muzzle take one gradient, light to shade, and her
 white tail grays toward its underside. The hedgehog's spines and back darken from the top of its
 spines to the ground, and its face and snout take one gradient, each a quarter of the way to black
-at the bottom. Shown soft (25 per cent) and strong (45); Oj (11:07) "Soft, soft". fillOval reads its
-brush about the oval's own middle, so the hare's muzzle and the hedgehog's face are paths, filled in
-the frame's coordinates like the head they join. In Clear Day the hare's darkest parts stand about
-0.10 to 0.12 from the lawn and hills - her underside, below the light and shade the figures are
-measured by.
+at the bottom. Shown soft (25 per cent) and strong (45). Oj (11:07) "Soft, soft".
+`SceneFrame::fillEllipse` places the brush origin at the ellipse center. The hare's muzzle and the
+hedgehog's face use paths to share the head's gradient in frame coordinates.
+In Clear Day the hare's darkest parts stand about 0.10 to 0.12 from the lawn and hills - her
+underside, below the light and shade the figures are measured by.
 
 Then (Oj, 11:23 to 11:37) Paper Sketch: "The animals read well and don't need changes. The stems and
 toadstool look washed out. Make stems darker, toadstool a step more vivid. Remove the big flower

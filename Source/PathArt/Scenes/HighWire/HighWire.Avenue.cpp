@@ -40,19 +40,27 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_aimAmplitude{ .007f };
         const float yaw = k_aimAmplitude * (.72f * std::sin(3 * phase + .25f) + .28f * std::sin(phase - .55f));
         const float pitch = k_aimAmplitude * (.72f * std::sin(2 * phase - .55f) + .28f * std::sin(3 * phase + .8f));
-        const float maxRoll = std::min(.005f, .015f * shorter / std::max(width, height)) * strength;
         const float travel = maxCameraTravel({ width, height }) * (.65f * strength);
         return {
             { focalLength * std::tan(yaw), focalLength * std::tan(pitch) },
             { travel * (.75f * std::sin(3 * phase) + .25f * std::sin(5 * phase)),
-              travel * (.75f * std::sin(2 * phase - .6f) + .25f * std::sin(4 * phase + .4f)) },
-            maxRoll * (.72f * std::sin(2 * phase + .18f) + .28f * std::sin(5 * phase - .65f))
+              travel * (.75f * std::sin(2 * phase - .6f) + .25f * std::sin(4 * phase + .4f)) }
         };
     }
 
     FloatPoint Avenue::anchorAt(const int side, const float centerHeightFraction) const
     {
         return { side * halfWidth, height * (centerHeightFraction - .045f) };
+    }
+
+    SceneFrame Avenue::uprightAt(const SceneFrame& ground, const FloatPoint base, const float size) const
+    {
+        // The ground shifts with depth. A vertical object shares its base's depth from bottom to top.
+        const FloatPoint origin = ground.toCanvas.transform(base);
+        SceneFrame upright = frame.within(Matrix3x2::Scale(size));
+        upright.toCanvas.e = origin.x;
+        upright.toCanvas.f = origin.y;
+        return upright;
     }
 
     float Avenue::tunnelBackDepth() const

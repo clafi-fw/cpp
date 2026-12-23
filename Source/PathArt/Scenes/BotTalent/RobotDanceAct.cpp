@@ -62,11 +62,11 @@ namespace ClaFi::PathArt
             const SceneFrame machine = frame.within(Matrix3x2::Translation(foot)
                 * Matrix3x2::Scale(frame.unit));
             const SolidColor recess{ Recess };
-            fillRoundedBox(machine, { -40.0f, -9.0f, -23.0f, 0.0f }, 2.0f, recess);
-            fillRoundedBox(machine, { 15.0f, -9.0f, 32.0f, 0.0f }, 2.0f, recess);
-            drawSegment(machine, { -22.0f, -42.0f }, { -22.0f, -52.0f }, recess, 4.0f);
-            drawSegment(machine, { 10.0f, -42.0f }, { 10.0f, -52.0f }, recess, 4.0f);
-            drawSegment(machine, { -22.0f, -52.0f }, { 10.0f, -52.0f }, SolidColor{ Rim }, 4.0f);
+            machine.fillRoundedRectangle({ -40.0f, -9.0f, -23.0f, 0.0f }, 2.0f, recess);
+            machine.fillRoundedRectangle({ 15.0f, -9.0f, 32.0f, 0.0f }, 2.0f, recess);
+            machine.drawLine({ -22.0f, -42.0f }, { -22.0f, -52.0f }, recess, 4.0f);
+            machine.drawLine({ 10.0f, -42.0f }, { 10.0f, -52.0f }, recess, 4.0f);
+            machine.drawLine({ -22.0f, -52.0f }, { 10.0f, -52.0f }, SolidColor{ Rim }, 4.0f);
 
             PixelPath lid;
             lid.moveTo(-44.0f, -33.0f);
@@ -82,14 +82,14 @@ namespace ClaFi::PathArt
             end.lineTo(34.0f, -6.0f);
             end.close();
             fillShape(machine, end, SolidColor{ End });
-            fillBox(machine, { -44.0f, -33.0f, 34.0f, -6.0f }, SolidColor{ Panel });
+            machine.fillRectangle({ -44.0f, -33.0f, 34.0f, -6.0f }, SolidColor{ Panel });
             for (const float y : { -25.0f, -20.0f, -15.0f })
             {
-                drawSegment(machine, { -34.0f, y }, { -13.0f, y }, recess, 2.0f);
+                machine.drawLine({ -34.0f, y }, { -13.0f, y }, recess, 2.0f);
             }
-            fillDisc(machine, { 12.0f, -19.0f }, 2.7f, SolidColor{ Indicator });
-            fillRoundedBox(machine, { 37.0f, -28.0f, 55.0f, -15.0f }, 3.0f, SolidColor{ Rim });
-            fillOval(machine, { 54.0f, -21.5f }, 3.5f, 5.0f, recess);
+            machine.fillCircle({ 12.0f, -19.0f }, 2.7f, SolidColor{ Indicator });
+            machine.fillRoundedRectangle({ 37.0f, -28.0f, 55.0f, -15.0f }, 3.0f, SolidColor{ Rim });
+            machine.fillEllipse({ 54.0f, -21.5f }, 3.5f, 5.0f, recess);
 
             drawGlow(machine, { 62.0f, -21.5f }, 5.0f, Vapor.faded(0.24f * light), 0.42f);
             constexpr int k_puffs{ 8 };
@@ -331,7 +331,7 @@ namespace ClaFi::PathArt
         const float light = 1.0f - m_blackout;
         Color stageWash = RobotDanceLighting::StageWash;
         stageWash.blend(stageWash.fullyOpaque(), m_blackout);
-        fillBox(frame, stage, SolidColor{ stageWash });
+        frame.fillRectangle(stage, SolidColor{ stageWash });
 
         const float shadowX = m_android.pelvis.x + std::min(173.0f * unit, frame.width * 0.18f);
         const float lightX = std::lerp(frame.width * 0.56f, shadowX, 0.48f);
@@ -360,7 +360,7 @@ namespace ClaFi::PathArt
         Color duskBelow = RobotDanceLighting::DuskBelow;
         duskAbove.blend(duskAbove.fullyOpaque(), m_blackout);
         duskBelow.blend(duskBelow.fullyOpaque(), m_blackout);
-        fillBox(frame, stage, LinearGradient::Simple({ 0.0f, m_backdropY - 125.0f * unit },
+        frame.fillRectangle(stage, LinearGradient::Simple({ 0.0f, m_backdropY - 125.0f * unit },
             { 0.0f, m_floorY }, duskAbove, duskBelow));
         const float frontLight = 0.55f * (1.0f - smoothStep(0.0f, 0.28f, m_blackout))
             + m_closingLight;

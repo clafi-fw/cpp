@@ -283,7 +283,7 @@ namespace ClaFi::PathArt
                     bouquet.middle.y -= 9.0f * unit * std::abs(std::sin(k_pi * lying / 0.2f))
                         * std::exp(-lying / 0.12f);
                 }
-                fillOval(frame, land + FloatPoint{ 0.0f, 7.0f * unit }, 26.0f * unit, 4.0f * unit,
+                frame.fillEllipse(land + FloatPoint{ 0.0f, 7.0f * unit }, 26.0f * unit, 4.0f * unit,
                     SolidColor{ k_bouquetShadow });
             }
             drawBouquet(frame, bouquet);

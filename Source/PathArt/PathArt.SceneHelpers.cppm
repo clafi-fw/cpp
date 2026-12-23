@@ -26,6 +26,14 @@ namespace ClaFi::PathArt
         [[nodiscard]] SceneFrame within(const Matrix3x2& local) const;
         // Reflects the scene across the horizontal line at y in this frame.
         [[nodiscard]] SceneFrame mirroredAbout(float y) const;
+
+        void drawLine(FloatPoint from, FloatPoint to, const Brush&, float strokeWidth,
+            StrokeCap = StrokeCap::Round) const;
+        void fillCircle(FloatPoint center, float radius, const Brush&) const;
+        void fillEllipse(FloatPoint center, float radiusX, float radiusY, const Brush&,
+            float angle = 0.0f) const;
+        void fillRectangle(const FloatRect&, const Brush&) const;
+        void fillRoundedRectangle(const FloatRect&, float radius, const Brush&) const;
     };
 
     // Where points lie on a sphere's map, and the ground each stands for. See PathArt#mapquery
@@ -106,13 +114,6 @@ namespace ClaFi::PathArt
         const Matrix3x2& local = Matrix3x2::Identity());
     export void strokeShape(const SceneFrame&, const PixelPath&, const Brush&, float width,
         StrokeCap = StrokeCap::Round, const Matrix3x2& local = Matrix3x2::Identity());
-    export void drawSegment(const SceneFrame&, FloatPoint from, FloatPoint to, const Brush&,
-        float width, StrokeCap = StrokeCap::Round);
-    export void fillDisc(const SceneFrame&, FloatPoint center, float radius, const Brush&);
-    export void fillOval(const SceneFrame&, FloatPoint center, float radiusX, float radiusY,
-        const Brush&, float angle = 0.0f);
-    export void fillBox(const SceneFrame&, const FloatRect&, const Brush&);
-    export void fillRoundedBox(const SceneFrame&, const FloatRect&, float radius, const Brush&);
     // A PointGlow around `center`; an xRatio below 1 widens it.
     export void drawGlow(const SceneFrame&, FloatPoint center, float spread, Color,
         float xRatio = 1.0f);

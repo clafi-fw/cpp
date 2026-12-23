@@ -182,7 +182,7 @@ namespace ClaFi::PathArt::HighWire
             const AvenueHaze haze = avenue.streetHaze(std::lerp(back, k_tunnelDepth, position));
             return GradientStop{ position, haze(ambientColor(avenue.theme, color)) };
         };
-        fillBox(bridge, { -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
+        bridge.fillRectangle({ -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
             shade(0, 0xFF06060D), shade(k_tunnelShadeSolidShare, 0xF81A1724),
             shade(.72f, 0xC3322930), shade(1, 0x00322930)
         } });
@@ -211,23 +211,21 @@ namespace ClaFi::PathArt::HighWire
         fillShape(bridge, archFace(96, -50), material(0xFF514148));
         fillShape(bridge, archFace(101, -54), material(0xFF70564F));
         fillShape(bridge, archFace(107, -60), material(0xFF654D4B));
-        PixelPath joints;
+        const SolidColor mortar = material(0xFF514043);
         for (int stone = 1; stone < 12; ++stone)
         {
             const float angle = k_2Pi * stone / 24;
             const float x = std::cos(angle);
             const float y = std::sin(angle);
-            joints.moveTo(101 * x, -9 - 45 * y);
-            joints.lineTo(107 * x, -9 - 51 * y);
+            bridge.drawLine({ 101 * x, -9 - 45 * y }, { 107 * x, -9 - 51 * y }, mortar, 1.4f);
         }
-        strokeShape(bridge, joints, material(0xFF514043), 1.4f);
         PixelPath keystone;
         addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
         fillShape(bridge, keystone, material(0xFF785D55));
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, k_deckY));
-        fillBox(track, { -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, material(0xFF654F4C));
-        fillBox(track, { -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, material(0xFF5C4A4B));
+        track.fillRectangle({ -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, material(0xFF654F4C));
+        track.fillRectangle({ -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, material(0xFF5C4A4B));
         struct CabinLight
         {
             Color ceiling;
@@ -246,13 +244,13 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float left = trainX + k_coachSpacing * coach;
                 const float right = left + k_coachWidth;
-                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, material(0xFF514044));
+                track.fillRectangle({ left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, material(0xFF514044));
                 for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
                 {
-                    fillDisc(track, { wheel, -5 }, 3.5f, material(0xFF433840));
+                    track.fillCircle({ wheel, -5 }, 3.5f, material(0xFF433840));
                 }
-                fillRoundedBox(track, { left, -25, right, -6 }, 3, material(0xFF694441));
-                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, material(0xFF876557));
+                track.fillRoundedRectangle({ left, -25, right, -6 }, 3, material(0xFF694441));
+                track.fillRoundedRectangle({ left + 1, k_coachRoofY, right - 1, -22 }, 2, material(0xFF876557));
                 const CabinLight& light = k_cabinLights[coach];
                 const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 },
                     haze.glowing(light.ceiling), haze.glowing(light.sill));
@@ -260,12 +258,12 @@ namespace ClaFi::PathArt::HighWire
                 for (int window = 0; window < 7; ++window)
                 {
                     const float pane = left + 4 + 9.5f * window;
-                    fillBox(track, { pane - .75f, -18.75f, pane + 7.25f, -9.25f }, glow);
-                    fillBox(track, { pane, -18, pane + 6.5f, -10 }, cabinLight);
+                    track.fillRectangle({ pane - .75f, -18.75f, pane + 7.25f, -9.25f }, glow);
+                    track.fillRectangle({ pane, -18, pane + 6.5f, -10 }, cabinLight);
                 }
             }
         }
-        fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, material(0xFF4F3F45));
-        fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, material(0xFF70564F));
+        track.fillRectangle({ -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, material(0xFF4F3F45));
+        track.fillRectangle({ -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, material(0xFF70564F));
     }
 }

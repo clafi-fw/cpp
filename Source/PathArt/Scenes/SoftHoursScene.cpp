@@ -330,15 +330,15 @@ namespace ClaFi::PathArt
             strokeShape(frame, curve({ 481, 146 }, {
                 { { 502, 148 }, { 524, 147 }, { 545, 148 } }
             }), SolidColor{ 0xC8F6E8BA }, 0.8f);
-            drawSegment(frame, { 530, 160 }, { 557, 160.4f }, SolidColor{ 0xB2D8D8C4 }, 0.65f);
+            frame.drawLine({ 530, 160 }, { 557, 160.4f }, SolidColor{ 0xB2D8D8C4 }, 0.65f);
             fillShape(frame, curve({ 610, 177.4f }, {
                 { { 614, 176.8f }, { 621, 177 }, { 626, 176.9f } },
                 { { 625, 178.7f }, { 620, 178.8f }, { 617, 178.4f } },
                 { { 613, 178.3f }, { 611, 178 }, { 610, 177.4f } }
             }), LinearGradient::Simple({ 610, 177 }, { 625, 178 }, 0xAA775335, 0xFF513C31));
-            fillOval(frame, { 626, 176.9f }, 2.4f, 1.3f,
+            frame.fillEllipse({ 626, 176.9f }, 2.4f, 1.3f,
                 LinearGradient::Simple({ 624, 177.7f }, { 627, 176.2f }, 0xFFB18D56, 0xFFFFEDBE));
-            fillOval(frame, { 626.7f, 176.5f }, 1.3f, 0.85f, SolidColor{ 0xFFFFEEC6 });
+            frame.fillEllipse({ 626.7f, 176.5f }, 1.3f, 0.85f, SolidColor{ 0xFFFFEEC6 });
         }
 
         void drawTree(const SceneFrame& frame, const float left)
@@ -371,10 +371,10 @@ namespace ClaFi::PathArt
                 const ScopedCanvasClip clipScope{ frame.canvas, wood, &frame.toCanvas };
                 const SceneFrame trunk = frame.within(Matrix3x2::Translation(81, 229)
                     * Matrix3x2::Rotation(0.20f));
-                fillOval(trunk, { -6, 0 }, 13, 81, RadialGradient{ {}, {}, 13, 81, {
+                trunk.fillEllipse({ -6, 0 }, 13, 81, RadialGradient{ {}, {}, 13, 81, {
                     { 0, 0xC3352D30 }, { 0.52f, 0xA13B3234 }, { 1, 0x003B3234 }
                 } });
-                fillOval(trunk, { 7, 5 }, 6.5f, 72, RadialGradient{ {}, {}, 6.5f, 72, {
+                trunk.fillEllipse({ 7, 5 }, 6.5f, 72, RadialGradient{ {}, {}, 6.5f, 72, {
                     { 0, 0x9AE4DABA }, { 0.57f, 0x61D7CBA9 }, { 1, 0x00D7CBA9 }
                 } });
             }
@@ -418,7 +418,7 @@ namespace ClaFi::PathArt
         {
             const SceneFrame crown = frame.within(Matrix3x2::Translation(at)
                 * Matrix3x2::Rotation(angle) * Matrix3x2::Scale(size, size * heightScale));
-            fillBox(crown, { -3, -3, 3, 6 }, SolidColor{ metal });
+            crown.fillRectangle({ -3, -3, 3, 6 }, SolidColor{ metal });
             const LinearGradient knurl{ { -8, -3 }, { 8, 1 }, {
                 { 0, 0xFF493C31 }, { 0.28f, metal }, { 0.50f, 0xFFFFECB0 },
                 { 0.78f, metal }, { 1, 0xFF48362C }
@@ -438,7 +438,7 @@ namespace ClaFi::PathArt
         void drawCopperCase(const SceneFrame& ledge)
         {
             const SceneFrame frame = copperCaseFrame(ledge);
-            fillOval(frame, { -6, 2 }, 64, 43, SolidColor{ 0x92503229 });
+            frame.fillEllipse({ -6, 2 }, 64, 43, SolidColor{ 0x92503229 });
             drawCrown(frame, { 61, -3 }, 1.5f, 1.2f, 0xFFE58948);
             PixelPath lid;
             lid.addCubicEllipse({}, 62, 42);
@@ -459,7 +459,7 @@ namespace ClaFi::PathArt
             strokeShape(frame, curve({ 37, 28 }, {
                 { { 48, 23 }, { 55, 13 }, { 55, 7 } }
             }), SolidColor{ 0xFFFAAE5D }, 1.65f);
-            fillOval(frame, { 47, 20 }, 2.2f, 1.1f, SolidColor{ 0xFFFFE7B9 });
+            frame.fillEllipse({ 47, 20 }, 2.2f, 1.1f, SolidColor{ 0xFFFFE7B9 });
         }
 
         constexpr float ledgeEdgeX(const float y)
@@ -496,9 +496,9 @@ namespace ClaFi::PathArt
                 { 0, 0xFFC68C52 }, { 0.27f, 0xFFAF6B3F }, { 0.7f, 0xFF925835 },
                 { 1, 0xFFAE703F }
             } });
-            drawSegment(frame, { left, 263 }, { 241, 267 },
+            frame.drawLine({ left, 263 }, { 241, 267 },
                 LinearGradient::Simple({ 47, 263 }, { 167, 266 }, 0x628D5B41, 0xFFE4AD69), 1.35f);
-            drawSegment(frame, { 241, 268 }, { front, bottom }, SolidColor{ 0xC7E3A564 }, 1.4f);
+            frame.drawLine({ 241, 268 }, { front, bottom }, SolidColor{ 0xC7E3A564 }, 1.4f);
             PixelPath grain;
             for (int i = 0; i < 285; ++i)
             {
@@ -1046,7 +1046,7 @@ namespace ClaFi::PathArt
                 }
             }
             strokeShape(fly, legs, SolidColor{ 0xE1403434 }, 0.48f);
-            fillOval(fly, { 1.8f, 0 }, 2.9f, 1.5f, SolidColor{ 0xFF565744 });
+            fly.fillEllipse({ 1.8f, 0 }, 2.9f, 1.5f, SolidColor{ 0xFF565744 });
             for (const float side : { -1.0f, 1.0f })
             {
                 const SceneFrame wingFrame = fly.within(Matrix3x2::Translation(-0.9f, side * 0.5f)
@@ -1059,9 +1059,9 @@ namespace ClaFi::PathArt
                     0xDB796F57, 0xA9F4E6B9));
                 strokeShape(wingFrame, wing, SolidColor{ 0xB563655B }, 0.38f);
             }
-            fillOval(fly, { -0.9f, 0 }, 1.8f, 1.65f, SolidColor{ 0xFF434637 });
-            fillDisc(fly, { -3.1f, 0 }, 1.45f, SolidColor{ 0xFF352E34 });
-            fillDisc(fly, { -3.45f, 0.55f }, 0.53f, SolidColor{ 0xFFE4C7A5 });
+            fly.fillEllipse({ -0.9f, 0 }, 1.8f, 1.65f, SolidColor{ 0xFF434637 });
+            fly.fillCircle({ -3.1f, 0 }, 1.45f, SolidColor{ 0xFF352E34 });
+            fly.fillCircle({ -3.45f, 0.55f }, 0.53f, SolidColor{ 0xFFE4C7A5 });
         }
 
         void drawWatch(const SceneFrame& frame, const Watch& watch, const float sway,
@@ -1209,9 +1209,9 @@ namespace ClaFi::PathArt
             drawHand(frame, watch, hours, 0.59f, sway, width * 0.54f);
             drawHand(frame, watch, minutes, 0.81f, sway, width * 0.35f);
             const FloatPoint pin = drooped(watch, watch.pivot, sway);
-            fillDisc(frame, pin, width * 0.83f, SolidColor{ 0xFF48444A });
-            fillDisc(frame, pin, width * 0.47f, SolidColor{ midtone });
-            fillDisc(frame, { pin.x - 0.55f, pin.y - 0.75f }, width * 0.19f, SolidColor{ glint });
+            frame.fillCircle(pin, width * 0.83f, SolidColor{ 0xFF48444A });
+            frame.fillCircle(pin, width * 0.47f, SolidColor{ midtone });
+            frame.fillCircle({ pin.x - 0.55f, pin.y - 0.75f }, width * 0.19f, SolidColor{ glint });
         }
 
         void drawHangingWatch(const SceneFrame& frame, const float phase, const float turns,
@@ -1376,29 +1376,29 @@ namespace ClaFi::PathArt
         const Composition picture = compositionIn(frame);
         const SceneFrame& coast = picture.frame;
         const FloatRect view = picture.visible;
-        fillBox(coast, { view.left, view.top, view.right, 179 },
+        coast.fillRectangle({ view.left, view.top, view.right, 179 },
             LinearGradient{ { 0, std::min(-14.0f, view.top) }, { 7, 175 }, {
                 { 0, 0xFF315C93 }, { 0.20f, 0xFF80A3CA }, { 0.37f, 0xFFCDD8D7 },
                 { 0.55f, 0xFFF3E6B8 }, { 0.73f, 0xFFFFEDB4 }, { 1, 0xFFFFF8DD }
             } });
         drawGlow(coast, { view.right * 0.54f, 129 }, 75, 0xD2FFF2C3, 0.23f);
-        fillBox(coast, { view.left, 149, view.right, 182 },
+        coast.fillRectangle({ view.left, 149, view.right, 182 },
             LinearGradient{ { 72, 144 }, { 630, 177 }, {
                 { 0, 0xFF8BA3BA }, { 0.35f, 0xFFC9D6D7 }, { 0.70f, 0xFFFFFAE5 },
                 { 1, 0xFFEEE4BC }
             } });
-        fillBox(coast, { view.left, 142, view.right, 174 },
+        coast.fillRectangle({ view.left, 142, view.right, 174 },
             LinearGradient{ { 0, 142 }, { 0, 174 }, {
                 { 0, 0x00FFF5D3 }, { 0.20f, 0xCFFFF3D1 }, { 0.48f, 0xB8FFF7DB },
                 { 1, 0x00FFFFEA }
             } });
         drawGlow(coast, { view.right * 0.54f, 162 }, 43, 0xCCFFFFF0, 0.22f);
-        fillBox(coast, { view.left, 192, view.right, view.bottom },
+        coast.fillRectangle({ view.left, 192, view.right, view.bottom },
             LinearGradient{ { 0, 178 }, { -8, 534 }, {
                 { 0, 0xFFC49158 }, { 0.064f, 0xFFA07349 }, { 0.14f, 0xFF73513F },
                 { 0.31f, 0xFF493535 }, { 0.57f, 0xFF332A2F }, { 1, 0xFF282328 }
             } });
-        fillBox(coast, { view.left, 192, view.right, view.bottom },
+        coast.fillRectangle({ view.left, 192, view.right, view.bottom },
             RadialGradient{ { view.right * 0.80f, 175 }, {}, view.right * 0.68f, 168, {
                 { 0, 0xC8DB9A55 }, { 0.27f, 0x76AC7445 }, { 0.69f, 0x10442F31 },
                 { 1, 0x552B222C }
@@ -1416,7 +1416,7 @@ namespace ClaFi::PathArt
         const FloatPoint backLeft{ -ledgeOffset, 150 };
         const SceneFrame sunlight = ledge.within(Matrix3x2::Translation(109, 226)
             * Matrix3x2::Rotation(-0.30f));
-        fillOval(sunlight, {}, 133, 43, RadialGradient{ {}, {}, 133, 43, {
+        sunlight.fillEllipse({}, 133, 43, RadialGradient{ {}, {}, 133, 43, {
             { 0, 0xDDD39943 }, { 0.31f, 0xBFC28A3C }, { 0.65f, 0x799F622F }, { 1, 0x009F622F }
         } });
         fillShape(ledge, polygon({ frontLeft, { 124, 193 }, { 105, 270 }, { frontLeft.x, 270 } }),
@@ -1424,7 +1424,7 @@ namespace ClaFi::PathArt
                 { 0, 0xCA3D292B }, { 0.39f, 0xC3422B2B }, { 0.68f, 0x95492F2A },
                 { 0.88f, 0x414E342B }, { 1, 0x004E342B }
             } });
-        fillOval(ledge, { 88, k_frontCorner.y + k_boardDepth.y }, 82, 7.5f,
+        ledge.fillEllipse({ 88, k_frontCorner.y + k_boardDepth.y }, 82, 7.5f,
             RadialGradient{ {}, {}, 82, 7.5f, {
                 { 0, 0x9C372724 }, { 0.64f, 0x6B412D28 }, { 1, 0x00412D28 }
             } });
@@ -1441,10 +1441,10 @@ namespace ClaFi::PathArt
         fillShape(ledge, mirror, RadialGradient{ { 195, 150 }, {}, 52, 17, {
             { 0, 0xA1ECE8D4 }, { 0.48f, 0x68D7DEDA }, { 1, 0x00C5D6DC }
         } });
-        fillOval(ledge, { 48.5f, 218.2f }, 16, 2.3f, RadialGradient{ {}, {}, 16, 2.3f, {
+        ledge.fillEllipse({ 48.5f, 218.2f }, 16, 2.3f, RadialGradient{ {}, {}, 16, 2.3f, {
             { 0, 0xC02B2327 }, { 0.50f, 0x9B2F2426 }, { 0.80f, 0x60332626 }, { 1, 0x00332626 }
         } });
-        fillOval(ledge, { 55, 218 }, 8, 1.35f, RadialGradient{ {}, {}, 8, 1.35f, {
+        ledge.fillEllipse({ 55, 218 }, 8, 1.35f, RadialGradient{ {}, {}, 8, 1.35f, {
             { 0, 0xE0282224 }, { 1, 0x00282224 }
         } });
         fillShape(ledge, curve({ 54, 218 }, {

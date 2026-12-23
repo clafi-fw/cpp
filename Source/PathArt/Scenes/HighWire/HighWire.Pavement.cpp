@@ -124,8 +124,11 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void forEachPavementLight(const Avenue& avenue, const auto& visit)
+    void drawPavementLights(const Avenue& avenue, const SceneFrame& ground)
     {
+        // Place the glow at road depth and measure its two radii in canvas coordinates.
+        SceneFrame pixels = ground;
+        pixels.toCanvas = Matrix3x2::Identity();
         const float base = avenue.horizon;
         const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
@@ -134,10 +137,12 @@ namespace ClaFi::PathArt::HighWire
             const float depth = avenue.camera.projectDepth(roadDepth);
             const float radiusX = width * road * depth;
             const float radiusY = length * (height - base) * depth;
+            const FloatPoint extent = ground.toCanvas.transformExtent({ radiusX, radiusY });
             const float y = std::lerp(base, height, depth);
             for (const int side : { -1, 1 })
             {
-                visit({ side * offset * road * depth, y }, radiusX, radiusY, glow);
+                const FloatPoint center = ground.toCanvas.transform({ side * offset * road * depth, y });
+                drawGlow(pixels, center, extent.y, glow, extent.y / extent.x);
             }
         };
         for (const float depth : k_streetLampDepths)
@@ -150,23 +155,15 @@ namespace ClaFi::PathArt::HighWire
 
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)
     {
-        fillBox(ground, bounds, avenue.asphaltGradient());
+        ground.fillRectangle(bounds, avenue.asphaltGradient());
         drawRoadMarks(avenue, ground);
-        // The reflection cache has different pixel scales along and across the road.
-        SceneFrame pixels = ground;
-        pixels.toCanvas = Matrix3x2::Identity();
-        forEachPavementLight(avenue, [&](const FloatPoint center, const float width, const float height, const Color light) {
-            const FloatPoint extent = ground.toCanvas.transformExtent({ width, height });
-            drawGlow(pixels, ground.toCanvas.transform(center), extent.y, light, extent.y / extent.x);
-        });
+        drawPavementLights(avenue, ground);
     }
 
     void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
     {
         drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
-        forEachPavementLight(avenue, [&](const FloatPoint center, const float width, const float height, const Color light) {
-            drawGlow(ground, center, height, light, height / width);
-        });
+        drawPavementLights(avenue, ground);
     }
 }

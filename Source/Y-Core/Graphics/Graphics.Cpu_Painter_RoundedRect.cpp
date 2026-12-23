@@ -21,14 +21,19 @@ namespace ClaFi::Graphics::Cpu
         FloatPoint bottomLeft{};
     };
 
-    static float nearJoint(float edge, float radius)
+    static FloatPoint cornerJoint(const FloatPoint edge, float& radius, const Corner corner)
     {
-        return radius > 0.0f ? std::floor(edge + radius) : edge;
-    }
-
-    static float farJoint(float edge, float radius)
-    {
-        return radius > 0.0f ? std::ceil(edge - radius) : edge;
+        const bool left = corner == Corner::TopLeft || corner == Corner::BottomLeft;
+        const bool top = corner == Corner::TopLeft || corner == Corner::TopRight;
+        const float x = left ? std::floor(edge.x + radius) : std::ceil(edge.x - radius);
+        const float y = top ? std::floor(edge.y + radius) : std::ceil(edge.y - radius);
+        // A subpixel arc can lose either span when snapped. Keep both bands inside the bounds.
+        if ((left ? x <= edge.x : x >= edge.x) || (top ? y <= edge.y : y >= edge.y))
+        {
+            radius = 0.0f;
+            return edge;
+        }
+        return { x, y };
     }
 
     // No corner reaches past the middle of the shorter side, so two corners on one edge never
@@ -41,11 +46,10 @@ namespace ClaFi::Graphics::Cpu
         result.radii = parts.radii;
         result.radii.clamp(0.0f, cap);
 
-        const CornerRadii& radii = result.radii;
-        result.topLeft = { nearJoint(bounds.left, radii.topLeft), nearJoint(bounds.top, radii.topLeft) };
-        result.topRight = { farJoint(bounds.right, radii.topRight), nearJoint(bounds.top, radii.topRight) };
-        result.bottomRight = { farJoint(bounds.right, radii.bottomRight), farJoint(bounds.bottom, radii.bottomRight) };
-        result.bottomLeft = { nearJoint(bounds.left, radii.bottomLeft), farJoint(bounds.bottom, radii.bottomLeft) };
+        result.topLeft = cornerJoint(bounds.topLeft(), result.radii.topLeft, Corner::TopLeft);
+        result.topRight = cornerJoint(bounds.topRight(), result.radii.topRight, Corner::TopRight);
+        result.bottomRight = cornerJoint(bounds.bottomRight(), result.radii.bottomRight, Corner::BottomRight);
+        result.bottomLeft = cornerJoint(bounds.bottomLeft(), result.radii.bottomLeft, Corner::BottomLeft);
         return result;
     }
 

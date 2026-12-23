@@ -23,7 +23,7 @@ namespace ClaFi::PathArt
             PixelPath stems;
             for (const float headX : { 0.0f, 12.0f })
             {
-                fillOval(note, { headX, 0.0f }, 4.6f, 3.3f, ink, -0.45f);
+                note.fillEllipse({ headX, 0.0f }, 4.6f, 3.3f, ink, -0.45f);
                 stems.moveTo(headX + 4.0f, -1.0f);
                 stems.lineTo(headX + 4.0f, -17.0f);
                 if (!pair)

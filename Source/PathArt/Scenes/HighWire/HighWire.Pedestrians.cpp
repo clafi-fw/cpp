@@ -418,12 +418,9 @@ namespace ClaFi::PathArt::HighWire
         const bool inProfile = person.crossingDirection != 0;
         const float stepX = person.stride * (inProfile ? 1.85f : .35f);
         const float stepY = person.stride * (inProfile ? .25f : .85f);
-        PixelPath legs;
-        legs.moveTo(-.6f - stepX, -stepY);
-        legs.lineTo(-.6f, -3.8f);
-        legs.moveTo(.6f, -3.8f);
-        legs.lineTo(.6f + stepX, stepY);
-        strokeShape(figure, legs, SolidColor{ surfaceColor(0xFF413B45, .07f) }, 1.05f);
+        const SolidColor trousers = { surfaceColor(0xFF413B45, .07f) };
+        figure.drawLine({ -.6f - stepX, -stepY }, { -.6f, -3.8f }, trousers, 1.05f);
+        figure.drawLine({ .6f, -3.8f }, { .6f + stepX, stepY }, trousers, 1.05f);
         const float bob = .28f * std::abs(person.stride);
         const float shoulder = inProfile ? 1.20f : 1.55f;
         const Color coat = k_coats[person.index % k_coats.size()];
@@ -433,15 +430,14 @@ namespace ClaFi::PathArt::HighWire
         {
             coatBrush = LinearGradient::Simple({ 0, -7.0f + bob }, { 0, -2.9f + bob }, surfaceColor(coat, .48f), hem);
         }
-        fillRoundedBox(figure, { -shoulder, -7.0f + bob, shoulder, -2.9f + bob }, 1.15f, coatBrush);
-        PixelPath sleeves;
+        figure.fillRoundedRectangle({ -shoulder, -7.0f + bob, shoulder, -2.9f + bob }, 1.15f, coatBrush);
+        const SolidColor sleeves = { surfaceColor(Color::between(coat, 0xFF3D353E, .23f), .24f) };
         for (const int side : { -1, 1 })
         {
-            sleeves.moveTo(side * .65f * shoulder, -6.05f + bob);
-            sleeves.lineTo(side * (shoulder - .8f * stepX), -3.95f + bob - side * .4f * stepY);
+            figure.drawLine({ side * .65f * shoulder, -6.05f + bob },
+                { side * (shoulder - .8f * stepX), -3.95f + bob - side * .4f * stepY }, sleeves, 1.0f);
         }
-        strokeShape(figure, sleeves, SolidColor{ surfaceColor(Color::between(coat, 0xFF3D353E, .23f), .24f) }, 1.0f);
-        fillOval(figure, { .46f * person.crossingDirection, -7.8f + bob }, 1.18f, 1.35f,
+        figure.fillEllipse({ .46f * person.crossingDirection, -7.8f + bob }, 1.18f, 1.35f,
             SolidColor{ surfaceColor(k_heads[person.index % k_heads.size()], .44f) });
     }
 
@@ -501,7 +497,7 @@ namespace ClaFi::PathArt::HighWire
             const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth
                 * (.60f + .03f * (person.index % 5));
-            const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
+            const SceneFrame figure = avenue.uprightAt(ground, { x, y }, scale);
             drawPedestrian(figure, person, avenue.theme, avenue.streetHaze(person.depth));
         }
     }
@@ -523,7 +519,7 @@ namespace ClaFi::PathArt::HighWire
             for (const int side : { -1, 1 })
             {
                 const float x = side * 1.035f * avenue.roadHalfWidth * depth;
-                const SceneFrame post = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
+                const SceneFrame post = avenue.uprightAt(ground, { x, y }, scale);
                 const StreetPole pole = streetPole(post, .575f, side, haze);
                 const StreetPole base = streetPole(post, 1.12f, side, haze);
                 PixelPath mast;
@@ -532,7 +528,7 @@ namespace ClaFi::PathArt::HighWire
                 mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
                 mast.lineTo(-13.0f * side, -35.5f);
                 strokeShape(post, mast, pole.brush, 2 * pole.halfWidth);
-                fillRoundedBox(post, { -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
+                post.fillRoundedRectangle({ -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
                 drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight, haze);
             }
         }

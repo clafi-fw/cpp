@@ -33,7 +33,7 @@ namespace ClaFi::PathArt
             wing.close();
             fillShape(bat, wing, black);
         }
-        fillOval(bat, { 0.0f, 1.0f }, 3.6f, 5.2f, black);
+        bat.fillEllipse({ 0.0f, 1.0f }, 3.6f, 5.2f, black);
         PixelPath ears;
         ears.moveTo(-3.0f, -3.0f);
         ears.lineTo(-2.2f, -7.0f);

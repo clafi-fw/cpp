@@ -69,16 +69,16 @@ namespace ClaFi::PathArt
         void drawDoorway(const SceneFrame& tower)
         {
             const SceneFrame frame = doorwayFrame(tower);
-            fillOval(tower, { k_sill.x, 58 }, 24, 23, RadialGradient{
+            tower.fillEllipse({ k_sill.x, 58 }, 24, 23, RadialGradient{
                 .center = {}, .radiusX = 24, .radiusY = 23,
                 .stops = { { 0, 0x94FFE79A }, { 0.28f, 0x61FFDF86 }, { 0.64f, 0x20EBC288 },
                     { 1, 0x00EBC288 } }
             });
-            fillRoundedBox(frame, { k_leftJamb - 1, k_doorHeadY - 1, k_doorHingeX + 1, 66 },
+            frame.fillRoundedRectangle({ k_leftJamb - 1, k_doorHeadY - 1, k_doorHingeX + 1, 66 },
                 1.1f, SolidColor{ 0xFFA38C60 });
-            fillRoundedBox(frame, { k_leftJamb, k_doorHeadY, k_doorHingeX, k_sill.y }, 0.7f,
+            frame.fillRoundedRectangle({ k_leftJamb, k_doorHeadY, k_doorHingeX, k_sill.y }, 0.7f,
                 LinearGradient::Simple({ 0, k_doorHeadY }, { 0, k_sill.y }, 0xFFFFE99A, 0xFFFFF3BE));
-            fillOval(tower, k_sill + k_doorwayLightReach * 0.275f, 27, 4.3f, RadialGradient{
+            tower.fillEllipse(k_sill + k_doorwayLightReach * 0.275f, 27, 4.3f, RadialGradient{
                 .center = {}, .offset = { 12, 0 }, .radiusX = 27, .radiusY = 4.3f,
                 .stops = { { 0, 0x5DFFCF88 }, { 1, 0x00F6C784 } }
             }, std::atan2(-k_doorwayLightReach.y, -k_doorwayLightReach.x));
@@ -86,7 +86,7 @@ namespace ClaFi::PathArt
             const FloatPoint doorBottom{ k_openDoorEdge, k_sill.y - 1 };
             fillPolygon(frame, { { k_doorHingeX, k_doorHeadY }, doorTop, doorBottom, { k_doorHingeX, k_sill.y } },
                 LinearGradient::Simple({ k_openDoorEdge, 52 }, { k_doorHingeX, 52 }, 0xFF915F49, 0xFF4A4146));
-            drawSegment(frame, doorTop, doorBottom, SolidColor{ 0xBFFFCC83 }, 0.5f);
+            frame.drawLine(doorTop, doorBottom, SolidColor{ 0xBFFFCC83 }, 0.5f);
         }
 
         PixelPath headlandShelf(const FloatPoint foot)
@@ -254,8 +254,8 @@ namespace ClaFi::PathArt
                         constexpr float k_legLength{ 5.4f };
                         const FloatPoint towardHip = FloatPoint{ hipX, -6.4f } - ankle;
                         const FloatPoint hip = ankle + towardHip * (k_legLength / towardHip.length());
-                        drawSegment(frame, hip, ankle, wool, 1.9f);
-                        drawSegment(frame, ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
+                        frame.drawLine(hip, ankle, wool, 1.9f);
+                        frame.drawLine(ankle, ankle + FloatPoint{ 1.3f * bodyFacing, 0.1f }, wool, 1.8f);
                     };
                     drawLeg(-stance, leftAnkle);
                     drawLeg(stance, rightAnkle);
@@ -263,7 +263,7 @@ namespace ClaFi::PathArt
                     {
                         fillPolygon(frame, { sleeve, hand, phoneBase, elbow, pocket }, wool);
                         fillPolygon(frame, { hand, phoneTop, phoneLeft, phoneBase }, SolidColor{ 0xFF202934 });
-                        drawSegment(frame, phoneTop, hand, SolidColor{ Color{ 0xFFC3C7B0 }.faded(photo) },
+                        frame.drawLine(phoneTop, hand, SolidColor{ Color{ 0xFFC3C7B0 }.faded(photo) },
                             0.65f * photo);
                     }
                     PixelPath coat;
@@ -277,20 +277,20 @@ namespace ClaFi::PathArt
                     fillShape(frame, coat, wool);
                     const FloatPoint sleeveEnd = FloatPoint::between({ 0.6f * stride - lean + backView, -8.2f },
                         elbow, photo);
-                    drawSegment(frame, { lean + 1.8f * backView, -14 }, sleeveEnd,
+                    frame.drawLine({ lean + 1.8f * backView, -14 }, sleeveEnd,
                         SolidColor{ 0xB06C6261 }, 0.75f);
                     if (backView > 0)
                     {
-                        drawSegment(frame, { lean - 1.8f, -15.3f }, { lean + 1.8f, -15.1f },
+                        frame.drawLine({ lean - 1.8f, -15.3f }, { lean + 1.8f, -15.1f },
                             SolidColor{ Color{ 0xC06C6261 }.faded(backView) }, 0.8f);
                     }
 
-                    fillOval(frame, { headX, -17.6f }, 2.05f, 2.4f, wool);
+                    frame.fillEllipse({ headX, -17.6f }, 2.05f, 2.4f, wool);
                     fillPolygon(frame, { { headX + headFacing, -18.8f }, { headX + 3.0f * profile, -17.2f },
                         { headX + headFacing, -16.8f } }, wool);
                     const SolidColor cap = { 0xFF39404B };
-                    fillOval(frame, { headX, -19.8f }, 2.5f, 1.15f, cap);
-                    fillOval(frame, { headX + profile, -19.2f }, 3.0f, 0.55f, cap);
+                    frame.fillEllipse({ headX, -19.8f }, 2.5f, 1.15f, cap);
+                    frame.fillEllipse({ headX + profile, -19.2f }, 3.0f, 0.55f, cap);
                 }
             }
             const float flash = smoothStep(3.65f, 3.71f, shot) * (1 - smoothStep(3.71f, 3.99f, shot));
@@ -299,7 +299,7 @@ namespace ClaFi::PathArt
                 const FloatPoint lens = phoneLeft + FloatPoint{ 0.35f, 0.4f };
                 drawGlow(frame, lens, 18, Color{ 0xD5FFF2D6 }.faded(flash));
                 drawGlow(frame, lens, 3.5f, Color{ 0xFFFFFFFF }.faded(flash), 0.38f);
-                fillDisc(frame, lens, 1.35f, SolidColor{ Color{ 0xFFFFFFFF }.faded(flash) });
+                frame.fillCircle(lens, 1.35f, SolidColor{ Color{ 0xFFFFFFFF }.faded(flash) });
             }
         }
 
@@ -337,14 +337,14 @@ namespace ClaFi::PathArt
             drawTowerCourse(frame, 15, 44, k_red);
             fillPolygon(frame, { { -17, -70 }, { 17, -70 }, { 18, -60 }, { -18, -60 } },
                 LinearGradient::Simple({ 0, -70 }, { 0, -60 }, 0x88172438, 0x00172438));
-            fillRoundedBox(frame, { -3.4f, -41, 2.6f, -30 }, 2.8f, SolidColor{ 0xFF26293E });
-            fillRoundedBox(frame, k_secondFloorWindow, 2.8f, SolidColor{ 0xFF28334A });
+            frame.fillRoundedRectangle({ -3.4f, -41, 2.6f, -30 }, 2.8f, SolidColor{ 0xFF26293E });
+            frame.fillRoundedRectangle(k_secondFloorWindow, 2.8f, SolidColor{ 0xFF28334A });
 
-            fillBox(frame, { -13, -100, 14, -75 }, LinearGradient{ { 0, -100 }, { 0, -75 }, {
+            frame.fillRectangle({ -13, -100, 14, -75 }, LinearGradient{ { 0, -100 }, { 0, -75 }, {
                 { 0, 0xFFE8A165 }, { 0.6f, 0xFFF1B572 }, { 1, 0xFFC19A7C }
             } });
             drawGlow(frame, k_lamp, 13, 0xDAFFE29A);
-            fillOval(frame, k_lamp, 5.6f, 7.1f, SolidColor{ 0xFFFFF3C4 });
+            frame.fillEllipse(k_lamp, 5.6f, 7.1f, SolidColor{ 0xFFFFF3C4 });
             const LinearGradient iron{ { -24, -80 }, { 24, -80 }, {
                 { 0, 0xFF9E8970 }, { 0.24f, 0xFF68513B }, { 0.5f, 0xFF3E342D },
                 { 0.8f, 0xFF292535 }, { 1, 0xFF1B2236 }
@@ -352,23 +352,23 @@ namespace ClaFi::PathArt
             for (int post = -1; post <= 1; ++post)
             {
                 const float x = 13.0f * post;
-                drawSegment(frame, { x, -100 }, { x, -75 }, iron, 1.7f);
+                frame.drawLine({ x, -100 }, { x, -75 }, iron, 1.7f);
             }
-            drawSegment(frame, { 0.5f, -120 }, { 0.5f, -116 }, SolidColor{ 0xFF472D33 }, 1.6f);
+            frame.drawLine({ 0.5f, -120 }, { 0.5f, -116 }, SolidColor{ 0xFF472D33 }, 1.6f);
             fillPolygon(frame, { { -19, -99 }, { 0.5f, -117 }, { 21, -99 } },
                 LinearGradient::Simple({ -10, -108 }, { 21, -108 }, 0xFF692A2D, 0xFF481F2C));
             fillPolygon(frame, { { -19, -99 }, { 0.5f, -117 }, { -12, -99 } },
                 SolidColor{ 0xFFC55E48 });
 
-            drawSegment(frame, { -23, -83 }, { 24, -83 }, iron, 1.8f);
+            frame.drawLine({ -23, -83 }, { 24, -83 }, iron, 1.8f);
             for (const float x : { -23.0f, 24.0f })
-                drawSegment(frame, { x, -83 }, { x, -75 }, iron, 1.7f);
+                frame.drawLine({ x, -83 }, { x, -75 }, iron, 1.7f);
             fillPolygon(frame, { { -24, -75 }, { 25, -75 }, { 18, -68 }, { -18, -68 } },
                 LinearGradient{ { -24, -72 }, { 24, -72 }, {
                     { 0, 0xFFAA9272 }, { 0.19f, 0xFF746654 }, { 0.26f, 0xFF252A3B },
                     { 1, 0xFF152239 }
                 } });
-            fillRoundedBox(frame, { -35, 65, 35, 71 }, 2, LinearGradient::Simple({ -35, 65 }, { 30, 71 },
+            frame.fillRoundedRectangle({ -35, 65, 35, 71 }, 2, LinearGradient::Simple({ -35, 65 }, { 30, 71 },
                 0xFF414455, 0xFF252D44));
             drawDoorway(frame);
         }
@@ -384,7 +384,7 @@ namespace ClaFi::PathArt
                 return;
             const FloatRect pane = k_secondFloorWindow.inflated(-0.6f);
             drawGlow(tower, pane.center(), 12, Color{ 0x40F0C283 }.faded(light));
-            fillRoundedBox(tower, pane, 2.2f, LinearGradient::Simple(pane.topLeft(), pane.bottomRight(),
+            tower.fillRoundedRectangle(pane, 2.2f, LinearGradient::Simple(pane.topLeft(), pane.bottomRight(),
                 Color{ 0xFFDBAB71 }.faded(light), Color{ 0xFFF7DCA0 }.faded(light)));
         }
 
@@ -402,7 +402,7 @@ namespace ClaFi::PathArt
             const FloatPoint center = { length - radius, 0 };
             const float spread = 5.0f + length * 0.036f;
             const auto plume = [&](const float halfWidth, const Color light) {
-                fillOval(beam, center, radius, halfWidth, RadialGradient{
+                beam.fillEllipse(center, radius, halfWidth, RadialGradient{
                     .center = {},
                     .offset = { -center.x, 0 },
                     .radiusX = radius,
@@ -589,7 +589,7 @@ namespace ClaFi::PathArt
                 const float spread = (i - 4) * 3.2f;
                 const float crest = strength * (4 + 5 * pseudoRandom(i, 8.3f)) * 4 * flight * (1 - flight);
                 const float x = strength * spread * (0.14f + flight);
-                drawSegment(surface, { x - strength * spread * 0.09f, -crest * 0.73f }, { x, -crest },
+                surface.drawLine({ x - strength * spread * 0.09f, -crest * 0.73f }, { x, -crest },
                     foam, strength * (1.15f - 0.5f * flight));
             }
         }
@@ -939,10 +939,10 @@ namespace ClaFi::PathArt
         const FloatPoint moon = { width * k_moonShare, horizon * 0.57f };
         drawGlow(coast, moon, 104, 0x27F6D9A8, 0.62f);
         drawGlow(coast, moon, 41, 0xDCFFE6B4);
-        fillDisc(coast, moon, 24, SolidColor{ 0xFFC9B896 });
-        fillOval(coast, { moon.x - 8, moon.y + 4 }, 6, 4, SolidColor{ 0x29A28A71 }, -0.6f);
-        fillDisc(coast, { moon.x - 13, moon.y - 3 }, 3, SolidColor{ 0x20A28A71 });
-        fillDisc(coast, { moon.x + 7, moon.y - 10 }, 4, SolidColor{ 0x23A28A71 });
+        coast.fillCircle(moon, 24, SolidColor{ 0xFFC9B896 });
+        coast.fillEllipse({ moon.x - 8, moon.y + 4 }, 6, 4, SolidColor{ 0x29A28A71 }, -0.6f);
+        coast.fillCircle({ moon.x - 13, moon.y - 3 }, 3, SolidColor{ 0x20A28A71 });
+        coast.fillCircle({ moon.x + 7, moon.y - 10 }, 4, SolidColor{ 0x23A28A71 });
         const FloatPoint foot = FloatSize{ width, height } * k_towerFootShare;
         const float bearing = k_2Pi * time.cycleTime + 2.65f;
         const FloatPoint beam = pointOnCircle({}, 1.0f, bearing);
@@ -1033,13 +1033,13 @@ namespace ClaFi::PathArt
         const float height = frame.height / frame.unit;
         const float horizon = height * k_horizonShare;
         const SceneFrame coast = frame.within(Matrix3x2::Scale(frame.unit));
-        fillBox(coast, { 0, 0, width, horizon }, LinearGradient{ { 0, 0 }, { 0, horizon }, {
+        coast.fillRectangle({ 0, 0, width, horizon }, LinearGradient{ { 0, 0 }, { 0, horizon }, {
             { 0, 0xFF0E1930 }, { 0.53f, 0xFF30405A }, { 0.88f, 0xFF957785 }, { 1, 0xFFDCAB9A }
         } });
         drawIsland(coast, width, horizon);
-        fillBox(coast, { 0, horizon, width, height },
+        coast.fillRectangle({ 0, horizon, width, height },
             LinearGradient::Simple({ 0, horizon }, { 0, height }, 0xFF7C778C, 0xFF142E44));
-        fillBox(coast, { 0, horizon - 12, width, horizon + 12 },
+        coast.fillRectangle({ 0, horizon - 12, width, horizon + 12 },
             LinearGradient{ { 0, horizon - 12 }, { 0, horizon + 12 }, {
                 { 0, 0x00C3ADB5 }, { 0.32f, 0x38C3ADB5 }, { 0.5f, 0xCBC3ADB5 },
                 { 0.70f, 0x48C3ADB5 }, { 1, 0x00C3ADB5 }

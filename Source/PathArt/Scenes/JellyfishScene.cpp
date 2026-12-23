@@ -138,7 +138,7 @@ namespace ClaFi::PathArt
             const SceneFrame bell = body.within(Matrix3x2::Scale(bellWidth, 0.91f + 0.23f * contraction));
             if (light > 0.005f)
             {
-                fillOval(bell, { -2, -24 }, 116, 103, RadialGradient{
+                bell.fillEllipse({ -2, -24 }, 116, 103, RadialGradient{
                     .center = {}, .radiusX = 116, .radiusY = 103,
                     .stops = { { 0, colors.crown.withOpacity(0.76f * light) },
                         { 0.42f, colors.filament.withOpacity(0.37f * light) },
@@ -208,7 +208,7 @@ namespace ClaFi::PathArt
                 const float angle = 0.25f * std::numbers::pi_v<float>
                     + i * 0.5f * std::numbers::pi_v<float>;
                 const FloatPoint organ = pointOnEllipse({ -3, -29 }, { 7, 4 }, angle);
-                fillOval(bell, organ, 5.5f, 2.7f, SolidColor{ colors.crown.withOpacity(0.44f) },
+                bell.fillEllipse(organ, 5.5f, 2.7f, SolidColor{ colors.crown.withOpacity(0.44f) },
                     0.65f * std::sin(2 * angle));
             }
             PixelPath lip;
@@ -219,7 +219,7 @@ namespace ClaFi::PathArt
             {
                 const float x = (pseudoRandom(i, 3.4f) - 0.5f) * 83;
                 const float y = -13 + 0.003f * x * x - 9 * pseudoRandom(i, 5.1f);
-                fillDisc(bell, { x, y }, 0.75f + 0.85f * pseudoRandom(i, 1.2f),
+                bell.fillCircle({ x, y }, 0.75f + 0.85f * pseudoRandom(i, 1.2f),
                     SolidColor{ colors.crown });
             }
         }
@@ -490,8 +490,8 @@ namespace ClaFi::PathArt
             body.quadTo({ 4, 6 }, { 12, 0 });
             body.close();
             fillShape(fish, body, scales);
-            drawSegment(fish, { -5, 0.5f }, { 7, 0 }, silver, 0.8f);
-            fillDisc(fish, { 8, -0.5f }, 0.85f, eye);
+            fish.drawLine({ -5, 0.5f }, { 7, 0 }, silver, 0.8f);
+            fish.fillCircle({ 8, -0.5f }, 0.85f, eye);
         }
 
         void drawPassingShoal(const SceneFrame& water, const float width, const float height,
@@ -592,7 +592,7 @@ namespace ClaFi::PathArt
                 {
                     const FloatPoint eye = k_peekingPort + FloatPoint{ x, -0.35f };
                     drawGlow(wreck, eye, 1.0f, 0x2B72A19F);
-                    fillDisc(wreck, eye, 0.38f, SolidColor{ 0x6681A5A1 });
+                    wreck.fillCircle(eye, 0.38f, SolidColor{ 0x6681A5A1 });
                 }
             }
         }
@@ -623,7 +623,7 @@ namespace ClaFi::PathArt
             fillShape(fish, dorsal, silhouette);
             const float flank = 12.5f * facing;
             const float thickness = 3.0f * towardViewer;
-            fillOval(fish, {}, std::hypot(flank, thickness), 8.0f, silhouette);
+            fish.fillEllipse({}, std::hypot(flank, thickness), 8.0f, silhouette);
         }
 
         void drawReefRock(const SceneFrame& water, const FloatPoint foot, const float width,
@@ -653,7 +653,7 @@ namespace ClaFi::PathArt
             const float tilt, const Color lip)
         {
             const SceneFrame sand = bed.within(Matrix3x2::Translation(hinge));
-            fillOval(sand, { 0, -0.10f * size.y }, size.x * 0.83f, size.y * 0.20f, SolidColor{ 0x49102835 });
+            sand.fillEllipse({ 0, -0.10f * size.y }, size.x * 0.83f, size.y * 0.20f, SolidColor{ 0x49102835 });
             const SceneFrame shell = sand.within(Matrix3x2::Rotation(tilt) * Matrix3x2::Scale(size));
             const auto rim = [](const float angle) -> FloatPoint {
                 return rotated({ 0.0f, -1.0f }, angle);
@@ -728,7 +728,7 @@ namespace ClaFi::PathArt
                     const float radius = 2.7f + age * (14 + 12 * eddy) + 2.5f * (1 - trail);
                     const float opacity = (0.08f + 0.075f * load) * smoothStep(0, 0.15f, age)
                         * (1 - smoothStep(0.32f, 1, age));
-                    fillOval(sand, center, radius, radius * 0.72f, RadialGradient{
+                    sand.fillEllipse(center, radius, radius * 0.72f, RadialGradient{
                         .center = {}, .radiusX = radius, .radiusY = radius * 0.72f,
                         .stops = { { 0, silt.faded(opacity) }, { 0.52f, silt.faded(0.43f * opacity) },
                             { 1, silt.withOpacity(0) } }
@@ -770,7 +770,7 @@ namespace ClaFi::PathArt
             apron.quadTo({ -29, 10 }, { -39, 3 });
             apron.close();
             fillShape(sand, apron, LinearGradient::Simple({ -2, -4 }, { 0, 10 }, blades.faded(0.35f * settled), ground.withOpacity(0)));
-            fillOval(sand, { 0, 0 }, 21, 4, SolidColor{ ground.faded(0.65f * settled) });
+            sand.fillEllipse({ 0, 0 }, 21, 4, SolidColor{ ground.faded(0.65f * settled) });
             const float driftPerStroke = currentTravel(width, k_farBed.parallax) / (20 * 0.84f);
             drawDisturbedSand(sandAt(departure), strokes + 5, (bout + 3) % 4, silt, driftPerStroke);
             drawDisturbedSand(sand, strokes, bout, silt, driftPerStroke);
@@ -793,7 +793,7 @@ namespace ClaFi::PathArt
                 }
                 strokeShape(crab, legs, silhouette, 1.7f, StrokeCap::Round);
                 const FloatPoint claw = { side * (19 + 3 * scoop), -8 - 7 * scoop };
-                drawSegment(crab, { side * 9, -2 }, claw, silhouette, 2.7f);
+                crab.drawLine({ side * 9, -2 }, claw, silhouette, 2.7f);
                 const SceneFrame pincer = crab.within(Matrix3x2::Translation(claw) * Matrix3x2::Scale(side * 1.18f, 1.18f));
                 PixelPath fingers;
                 fingers.moveTo(-3, 1);
@@ -804,8 +804,8 @@ namespace ClaFi::PathArt
                 fingers.quadTo({ 0, 5 }, { -3, 1 });
                 fingers.close();
                 fillShape(pincer, fingers, clawTip);
-                drawSegment(crab, { side * 5, -5 }, { side * 7, -11 }, silhouette, 1.6f);
-                fillDisc(crab, { side * 7, -11 }, 1.5f, silhouette);
+                crab.drawLine({ side * 5, -5 }, { side * 7, -11 }, silhouette, 1.6f);
+                crab.fillCircle({ side * 7, -11 }, 1.5f, silhouette);
             }
             PixelPath back;
             back.moveTo(-14, -4);
@@ -1059,7 +1059,7 @@ namespace ClaFi::PathArt
                         return;
                     if (layer.softFocus)
                     {
-                        fillOval(current, center, radius, radius * 0.86f, RadialGradient{
+                        current.fillEllipse(center, radius, radius * 0.86f, RadialGradient{
                             .center = {}, .radiusX = radius, .radiusY = radius * 0.86f,
                             .stops = { { 0, tint }, { 0.44f, tint.faded(0.62f) }, { 1, tint.withOpacity(0) } }
                         });
@@ -1211,12 +1211,12 @@ namespace ClaFi::PathArt
         const float width = frame.width / frame.unit;
         const float height = frame.height / frame.unit;
         const SceneFrame water = frame.within(Matrix3x2::Scale(frame.unit));
-        fillBox(water, { 0, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
+        water.fillRectangle({ 0, 0, width, height }, LinearGradient{ { 0, 0 }, { 0, height }, {
             { 0, 0xFF286975 }, { 0.42f, 0xFF194757 }, { 0.78f, 0xFF295666 }, { 1, 0xFF163548 }
         } });
         const float hazeWidth = width * 0.68f;
         const float hazeHeight = height * 0.32f;
-        fillOval(water, { width * 0.58f, height * 0.70f }, hazeWidth, hazeHeight, RadialGradient{
+        water.fillEllipse({ width * 0.58f, height * 0.70f }, hazeWidth, hazeHeight, RadialGradient{
             .center = {}, .radiusX = hazeWidth, .radiusY = hazeHeight,
             .stops = { { 0, 0x183E9E9F }, { 1, 0x003E9E9F } }
         });
@@ -1225,7 +1225,7 @@ namespace ClaFi::PathArt
             const float x = (width + height * 0.24f) * pseudoRandom(i, 5.1f);
             const float span = 10 + 48 * pseudoRandom(i, 7.2f);
             const float reach = height * (0.82f + 0.25f * pseudoRandom(i, 3.4f));
-            fillOval(water, { x, -0.14f * height }, span, reach, RadialGradient{
+            water.fillEllipse({ x, -0.14f * height }, span, reach, RadialGradient{
                 .center = {}, .radiusX = span, .radiusY = reach,
                 .stops = { { 0, 0x2678D9CA }, { 0.63f, 0x1678D9CA }, { 1, 0x0078D9CA } }
             }, 0.26f);

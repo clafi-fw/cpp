@@ -50,7 +50,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame balcony = frame.within(Matrix3x2{
             .a = span.x / width, .b = span.y / width, .d = scale, .e = farEnd.x, .f = farEnd.y
         });
-        fillBox(balcony, { -2, 0, width + 2, 7 }, SolidColor{ sillStone });
+        balcony.fillRectangle({ -2, 0, width + 2, 7 }, SolidColor{ sillStone });
         PixelPath railing;
         railing.moveTo(0, -17);
         railing.lineTo(width, -17);
@@ -103,17 +103,14 @@ namespace ClaFi::PathArt::HighWire
 
         const SolidColor steel = { metal };
         strokeShape(antenna, lead, steel, .43f);
-        drawSegment(antenna, { 0, 0 }, boomAt(0), steel, 1.15f);
-        drawSegment(antenna, boomAt(-11), boomAt(12), steel, .85f);
-        PixelPath elements;
+        antenna.drawLine({ 0, 0 }, boomAt(0), steel, 1.15f);
+        antenna.drawLine(boomAt(-11), boomAt(12), steel, .85f);
         for (int rod = 0; rod < 5; ++rod)
         {
             const FloatPoint center = boomAt(-10.5f + rod * 5.5f);
             const FloatPoint tip = rodDirection * (8.0f - rod * 1.04f);
-            elements.moveTo(center - tip);
-            elements.lineTo(center + tip);
+            antenna.drawLine(center - tip, center + tip, steel, .70f);
         }
-        strokeShape(antenna, elements, steel, .70f);
     }
 
     void drawCellTower(const SceneFrame& tower, const Color steel, const Color panel)
@@ -123,7 +120,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr std::array<float, 5> k_braceHeights = { 0, 20, 36, 48, 56 };
         const SolidColor frameColor{ steel };
         const SolidColor shadedMetal{ Color::between(steel, panel, .36f) };
-        drawSegment(tower, { 3, 0 }, { 0, -k_cellTowerHeight }, shadedMetal, .95f);
+        tower.drawLine({ 3, 0 }, { 0, -k_cellTowerHeight }, shadedMetal, .95f);
         PixelPath braces;
         float lowerWidth = k_baseHalfWidth;
         for (std::size_t i = 1; i < k_braceHeights.size(); ++i)
@@ -141,17 +138,17 @@ namespace ClaFi::PathArt::HighWire
         for (const float side : { -1.0f, 1.0f })
         {
             const float foot = side * k_baseHalfWidth;
-            drawSegment(tower, { foot, 0 }, { side * k_topHalfWidth, -k_braceHeights.back() }, frameColor, 1.35f);
-            fillBox(tower, { foot - 2.1f, -1.2f, foot + 2.1f, 1 }, frameColor);
+            tower.drawLine({ foot, 0 }, { side * k_topHalfWidth, -k_braceHeights.back() }, frameColor, 1.35f);
+            tower.fillRectangle({ foot - 2.1f, -1.2f, foot + 2.1f, 1 }, frameColor);
         }
         for (const float y : { -54.0f, -63.0f })
         {
-            drawSegment(tower, { -6, y + 1 }, { 5.7f, y }, frameColor, 1.1f);
+            tower.drawLine({ -6, y + 1 }, { 5.7f, y }, frameColor, 1.1f);
         }
-        fillRoundedBox(tower, k_cellTowerLeftPanel, .8f, shadedMetal);
-        fillRoundedBox(tower, { -7.7f, k_cellTowerLeftPanel.top, -5.6f, -50.4f }, .6f, SolidColor{ panel });
-        fillRoundedBox(tower, k_cellTowerRightPanel, .8f, shadedMetal);
-        fillRoundedBox(tower, { 5.1f, k_cellTowerRightPanel.top, k_cellTowerRightPanel.right, -52 },
+        tower.fillRoundedRectangle(k_cellTowerLeftPanel, .8f, shadedMetal);
+        tower.fillRoundedRectangle({ -7.7f, k_cellTowerLeftPanel.top, -5.6f, -50.4f }, .6f, SolidColor{ panel });
+        tower.fillRoundedRectangle(k_cellTowerRightPanel, .8f, shadedMetal);
+        tower.fillRoundedRectangle({ 5.1f, k_cellTowerRightPanel.top, k_cellTowerRightPanel.right, -52 },
             .6f, SolidColor{ panel });
     }
 
@@ -171,7 +168,7 @@ namespace ClaFi::PathArt::HighWire
         face.quadTo({ .4f, -6.55f }, { -1.3f, -6.95f });
         face.close();
         fillShape(head, face, SolidColor{ haze(coat) });
-        fillOval(head, { 1.24f, -9.18f }, .52f, .35f, SolidColor{ haze(0xFFB59872) });
+        head.fillEllipse({ 1.24f, -9.18f }, .52f, .35f, SolidColor{ haze(0xFFB59872) });
 
         PixelPath whiskers;
         whiskers.moveTo(1.98f, -8.04f);
@@ -415,7 +412,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const FloatPoint eye = { side * .78f + building.side * .16f, 0 };
             drawGlow(eyes, eye, .81f, haze.glowing(0xFFFFC451).withOpacity(.64f * opening));
-            fillOval(eyes, eye, .46f, .27f * opening, SolidColor{ haze.glowing(0xFFFFEBA2) }, -side * .16f * opening);
+            eyes.fillEllipse(eye, .46f, .27f * opening, SolidColor{ haze.glowing(0xFFFFEBA2) }, -side * .16f * opening);
         }
     }
 
@@ -664,14 +661,12 @@ namespace ClaFi::PathArt::HighWire
         PixelPath sideWall;
         addQuad(sideWall, wall(back, roof), wall(front, roof), wall(front, ground), wall(back, ground));
         fillShape(frame, sideWall, SolidColor{ haze(sideColor) });
-        PixelPath frontWall;
-        addQuad(frontWall, wall(front, roof), wall(front, roof, faceWidth),
-            wall(front, ground, faceWidth), wall(front, ground));
-        fillShape(frame, frontWall, SolidColor{ haze(endColor) });
+        const auto endPanel = [&](const float top, const float bottom, const float inset = 0.0f) {
+            return FloatRect::FromPoints(wall(front, top, inset), wall(front, bottom, faceWidth));
+        };
+        frame.fillRectangle(endPanel(roof, ground), SolidColor{ haze(endColor) });
         PixelPath streetLedges;
-        PixelPath endLedges;
         PixelPath streetBands;
-        PixelPath endBands;
         PixelPath streetWindows;
         PixelPath unlitStreetWindows;
         std::array<PixelPath, k_roomLights.size()> windowsByLight;
@@ -717,6 +712,11 @@ namespace ClaFi::PathArt::HighWire
         const auto endWall = [&](const float across, const float elevation) {
             return wall(front, elevation, across);
         };
+        const Brush river = riverGradient(avenue.theme, haze, wall(front, roof).y,
+            wall(front, ground - shopFloors * story).y);
+        const SolidColor tint = { haze(windowTint).withOpacity(1 - k_riverReflection) };
+        const SolidColor shade = { haze(k_cityShadow).withOpacity(facadeShade) };
+        const SolidColor dimLight = { haze(Color::between(endGlass, light, .25f)) };
         for (int floor = 0; floor < upperFloors; ++floor)
         {
             // The walls are drawn from the roof down. Count the arches from the street up.
@@ -785,15 +785,19 @@ namespace ClaFi::PathArt::HighWire
                     {
                         addStreetWindow(unlitStreetWindows);
                     }
+                    const FloatRect pane = FloatRect::FromPoints(endWall(left, lintel), endWall(right, sill));
                     if (endRoom.isLit)
                     {
-                        const FloatPoint innerHead = wall(front, lintel, left);
-                        const FloatPoint outerSill = wall(front, sill, right);
-                        const FloatRect pane = { std::min(innerHead.x, outerSill.x), innerHead.y,
-                            std::max(innerHead.x, outerSill.x), outerSill.y };
                         if (neonInFront && neonInFront->overlaps(pane))
                         {
-                            addEndWindow(dimEndWindows);
+                            if (arched)
+                            {
+                                addEndWindow(dimEndWindows);
+                            }
+                            else
+                            {
+                                frame.fillRectangle(pane, dimLight);
+                            }
                         }
                         else
                         {
@@ -811,9 +815,15 @@ namespace ClaFi::PathArt::HighWire
                             }
                         }
                     }
-                    else
+                    else if (arched)
                     {
                         addEndWindow(endWindows);
+                    }
+                    else
+                    {
+                        frame.fillRectangle(pane, river);
+                        frame.fillRectangle(pane, tint);
+                        frame.fillRectangle(pane, shade);
                     }
                 }
                 const float mullion = std::lerp(farEdge, nearEdge, 0.5f);
@@ -830,11 +840,6 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        forEachFacadeBand(building, roof, ground, [&](const float top, const float bottom) {
-            addQuad(streetBands, wall(back, top), wall(front, top), wall(front, bottom), wall(back, bottom));
-            addQuad(endBands, wall(front, top), wall(front, top, faceWidth),
-                wall(front, bottom, faceWidth), wall(front, bottom));
-        });
         drawStreetWindowReflection(frame, avenue, building, streetWindows, ground - shopFloors * story, haze(windowTint));
         for (std::size_t i = 0; i < windowsByLight.size(); ++i)
         {
@@ -860,20 +865,17 @@ namespace ClaFi::PathArt::HighWire
         }
         if (!unlitStreetWindows.isEmpty())
         {
-            fillShape(frame, unlitStreetWindows, SolidColor{ haze(k_cityShadow).withOpacity(facadeShade) });
+            fillShape(frame, unlitStreetWindows, shade);
         }
         if (!endWindows.isEmpty())
         {
-            const FloatPoint endRoof = wall(front, roof);
-            const FloatPoint endSill = wall(front, ground - shopFloors * story);
-            fillShape(frame, endWindows, riverGradient(avenue.theme, haze, endRoof.y, endSill.y));
-            fillShape(frame, endWindows,
-                SolidColor{ haze(windowTint).withOpacity(1 - k_riverReflection) });
-            fillShape(frame, endWindows, SolidColor{ haze(k_cityShadow).withOpacity(facadeShade) });
+            fillShape(frame, endWindows, river);
+            fillShape(frame, endWindows, tint);
+            fillShape(frame, endWindows, shade);
         }
         if (!dimEndWindows.isEmpty())
         {
-            fillShape(frame, dimEndWindows, SolidColor{ haze(Color::between(endGlass, light, .25f)) });
+            fillShape(frame, dimEndWindows, dimLight);
         }
         if (!shopUpperEndWindows.isEmpty())
         {
@@ -888,16 +890,18 @@ namespace ClaFi::PathArt::HighWire
         }
         addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
             wall(front, eaves, -2), wall(back, eaves, -2));
-        addQuad(endLedges, wall(front, roof, -2), wall(front, roof, faceWidth),
-            wall(front, eaves, faceWidth), wall(front, eaves, -2));
         fillShape(frame, streetLedges, SolidColor{ haze(streetLedgeColor) });
-        fillShape(frame, endLedges, SolidColor{ haze(endLedgeColor) });
+        frame.fillRectangle(endPanel(roof, eaves, -2), SolidColor{ haze(endLedgeColor) });
         const auto bandPaint = [&](const Color wallColor) {
             const Color white = ambientColor(avenue.theme, 0xFFFFFFFF);
             return SolidColor{ haze(Color::between(wallColor, white, .05f)) };
         };
+        const SolidColor endBand = bandPaint(endColor);
+        forEachFacadeBand(building, roof, ground, [&](const float top, const float bottom) {
+            addQuad(streetBands, wall(back, top), wall(front, top), wall(front, bottom), wall(back, bottom));
+            frame.fillRectangle(endPanel(top, bottom), endBand);
+        });
         fillShape(frame, streetBands, bandPaint(sideColor));
-        fillShape(frame, endBands, bandPaint(endColor));
         fillShape(frame, windowSills, SolidColor{ haze(sillStone) });
         fillShape(frame, rails, SolidColor{ haze(charcoal) });
         fillShape(frame, railHighlights, SolidColor{ haze(Color::between(streetLedgeColor, trimHighlight, .6f)) });

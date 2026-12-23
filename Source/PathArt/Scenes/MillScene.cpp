@@ -667,7 +667,7 @@ namespace ClaFi::PathArt
         drawShoreCattails(frame, theme(), cycleTime, false);
         drawReedBeds(frame, theme(), cycleTime, false);
         const TimberMillPose mill = millPoseOf(frame, cycleTime);
-        fillOval(frame, { mill.base.x + 10.0f * mill.size, mill.base.y + 2.0f * mill.size },
+        frame.fillEllipse({ mill.base.x + 10.0f * mill.size, mill.base.y + 2.0f * mill.size },
             80.0f * mill.size, 6.0f * mill.size, SolidColor{ theme().shadow.faded(0.8f) });
         drawTimberMillSmoke(frame, mill, millColors);
         drawTimberMillWheel(frame, mill, millColors);
@@ -1250,7 +1250,7 @@ namespace ClaFi::PathArt
 
         void drawSky(const SceneFrame& frame, const SceneTheme& theme, const FloatPoint sun)
         {
-            fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
+            frame.fillRectangle(FloatRect::FromSize({ frame.width, frame.height }),
                 LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height * k_horizonShare },
                 theme.skyTop, theme.skyBottom));
             
@@ -1345,17 +1345,17 @@ namespace ClaFi::PathArt
                 const float x = tree.foot.x;
                 const float y = tree.foot.y;
                 const float size = tree.size;
-                fillBox(frame, { x - 3.0f * size, y - 22.0f * size, x + 3.0f * size, y }, bark);
-                fillDisc(frame, { x, y - 32.0f * size }, 16.0f * size, crown);
-                fillDisc(frame, { x - 9.0f * size, y - 25.0f * size }, 11.0f * size, crownLight);
-                fillDisc(frame, { x + 9.0f * size, y - 26.0f * size }, 12.0f * size, crownMiddle);
+                frame.fillRectangle({ x - 3.0f * size, y - 22.0f * size, x + 3.0f * size, y }, bark);
+                frame.fillCircle({ x, y - 32.0f * size }, 16.0f * size, crown);
+                frame.fillCircle({ x - 9.0f * size, y - 25.0f * size }, 11.0f * size, crownLight);
+                frame.fillCircle({ x + 9.0f * size, y - 26.0f * size }, 12.0f * size, crownMiddle);
             }
         }
 
         void drawValley(const SceneFrame& frame, const SceneTheme& theme)
         {
             const float groundY = frame.height * k_horizonShare;
-            fillBox(frame, { 0.0f, groundY, frame.width, frame.height },
+            frame.fillRectangle({ 0.0f, groundY, frame.width, frame.height },
                 landGradient(frame, theme, groundY, 0.0f));
             const LinearGradient knollLand = landGradient(frame, theme, frame.height * 0.5f,
                 k_knollParallax);
@@ -1777,15 +1777,15 @@ namespace ClaFi::PathArt
             shape.lineTo(-14.0f, 0.0f);
             shape.close();
             fillShape(body, shape, SolidColor{ colors.body });
-            fillOval(body, { -3.0f, -8.0f }, 9.0f, 4.0f, SolidColor{ colors.wing }, -0.15f);
-            fillDisc(body, { 10.0f, -16.0f + duck.paddle * 0.6f }, 6.0f, SolidColor{ colors.body });
+            body.fillEllipse({ -3.0f, -8.0f }, 9.0f, 4.0f, SolidColor{ colors.wing }, -0.15f);
+            body.fillCircle({ 10.0f, -16.0f + duck.paddle * 0.6f }, 6.0f, SolidColor{ colors.body });
             shape.clear();
             shape.moveTo(15.0f, -16.0f);
             shape.lineTo(22.0f, -14.5f);
             shape.lineTo(15.0f, -13.0f);
             shape.close();
             fillShape(body, shape, SolidColor{ colors.beak });
-            fillDisc(body, { 12.0f, -17.5f }, 1.1f, SolidColor{ colors.eye });
+            body.fillCircle({ 12.0f, -17.5f }, 1.1f, SolidColor{ colors.eye });
         }
 
         void drawDuckWake(const SceneFrame& frame, const SwimmingDuck& duck,
@@ -1848,7 +1848,7 @@ namespace ClaFi::PathArt
                 };
                 const SceneFrame fish = frame.within(Matrix3x2::Translation(arc)
                     * Matrix3x2::Rotation(-0.9f + 1.8f * age) * Matrix3x2::Scale(size));
-                fillOval(fish, {}, 11.0f, 4.0f, scales);
+                fish.fillEllipse({}, 11.0f, 4.0f, scales);
                 PixelPath tail;
                 tail.moveTo(-9.0f, 0.0f);
                 tail.lineTo(-17.0f, -5.0f);
@@ -1890,7 +1890,7 @@ namespace ClaFi::PathArt
                 fillShape(butterfly, shape, wing, lower);
                 strokeShape(butterfly, shape, edge, 0.8f, StrokeCap::Round, lower);
             }
-            fillBox(butterfly, { -0.6f, -5.0f, 0.6f, 4.0f }, edge);
+            butterfly.fillRectangle({ -0.6f, -5.0f, 0.6f, 4.0f }, edge);
         }
 
         // A layer's weather falls in a frame as tall as its bottom row, so it stops there, and at
@@ -2016,7 +2016,7 @@ namespace ClaFi::PathArt
                 const float x = w * flower.xShare;
                 const float y = nearBankTopAt(frame, x) + flower.depth * unit;
                 const float sway = std::sin(swayPhase + static_cast<float>(i)) * 2.0f * unit;
-                drawSegment(frame, { x, y + 18.0f * unit }, { x + sway, y },
+                frame.drawLine({ x, y + 18.0f * unit }, { x + sway, y },
                     SolidColor{ grass }, 1.6f * unit);
                 PixelPath petalRing;
                 for (int p = 0; p != 6; ++p)
@@ -2028,7 +2028,7 @@ namespace ClaFi::PathArt
                 }
                 const Color petal = petals[static_cast<std::size_t>(flower.petal)];
                 fillShape(frame, petalRing, SolidColor{ petal });
-                fillDisc(frame, { x + sway, y }, 2.4f * unit, SolidColor{ flowerHeart });
+                frame.fillCircle({ x + sway, y }, 2.4f * unit, SolidColor{ flowerHeart });
             }
         }
 

@@ -91,7 +91,7 @@ namespace ClaFi::PathArt
                 k_chimneyTop.y - rise * 80.0f - std::sin(rise * 3.0f) * 6.0f
             };
             const float opacity = 0.3f * (1.0f - rise) * std::min(1.0f, rise * 10.0f);
-            fillDisc(mill, center, 3.5f + rise * 17.0f, SolidColor{ colors.smoke.faded(opacity) });
+            mill.fillCircle(center, 3.5f + rise * 17.0f, SolidColor{ colors.smoke.faded(opacity) });
         }
     }
 
@@ -175,7 +175,7 @@ namespace ClaFi::PathArt
                 landing.y - rise * 16.0f
             };
             const float opacity = 0.4f * (1.0f - rise) * std::min(1.0f, rise * 8.0f);
-            fillDisc(mill, center, 2.0f + rise * 6.0f, SolidColor{ colors.foam.faded(opacity) });
+            mill.fillCircle(center, 2.0f + rise * 6.0f, SolidColor{ colors.foam.faded(opacity) });
         }
 
         // Drops running down the wheel's left side, where the water pushes it, to the river.
@@ -191,7 +191,7 @@ namespace ClaFi::PathArt
                 const float angle = -2.0f - 1.6f * fall;
                 const float reach = k_wheelRadius + 4.0f + 3.0f * std::sin(index * 3.1f);
                 const FloatPoint top = pointOnCircle(k_wheelCenter, reach, angle);
-                drawSegment(mill, top, { top.x - 1.0f, top.y + 7.0f },
+                mill.drawLine(top, { top.x - 1.0f, top.y + 7.0f },
                     SolidColor{ colors.foam.faded(k_waterOpacity * (1.0f - fall * 0.6f)) }, 1.6f);
             }
         }
@@ -231,13 +231,13 @@ namespace ClaFi::PathArt
                 + static_cast<float>(i) / static_cast<float>(k_wings);
             const SceneFrame wing = hub.within(Matrix3x2::Rotation(turns * k_2Pi));
             fillShape(wing, cloth, SolidColor{ colors.wingFabric.faded(0.72f) });
-            drawSegment(wing, { 30.0f, -45.0f }, { 30.0f, -115.0f },
+            wing.drawLine({ 30.0f, -45.0f }, { 30.0f, -115.0f },
                 SolidColor{ colors.timber.faded(0.85f) }, 2.0f, StrokeCap::Butt);
             fillShape(wing, stock, SolidColor{ colors.timber });
-            fillBox(wing, { -3.5f, -k_stockLength, -1.3f, 0.0f }, SolidColor{ timberShade });
+            wing.fillRectangle({ -3.5f, -k_stockLength, -1.3f, 0.0f }, SolidColor{ timberShade });
         }
-        fillDisc(hub, {}, 9.0f, SolidColor{ colors.timber });
-        fillDisc(hub, {}, 4.0f, SolidColor{ timberShade });
+        hub.fillCircle({}, 9.0f, SolidColor{ colors.timber });
+        hub.fillCircle({}, 4.0f, SolidColor{ timberShade });
     }
 
     namespace
@@ -394,7 +394,7 @@ namespace ClaFi::PathArt
                 { { 0.0f, k_plinthTop }, { 0.0f, -42.0f } },
                 { { 6.0f, k_plinthTop }, { 6.0f, -42.0f } }
             }), doorTrim, 1.2f, StrokeCap::Butt);
-            fillDisc(house, { 7.0f, -31.0f }, 1.5f, SolidColor{ colors.stoneLight });
+            house.fillCircle({ 7.0f, -31.0f }, 1.5f, SolidColor{ colors.stoneLight });
             strokeShape(house, doorway, doorTrim, 2.6f, StrokeCap::Butt);
         }
 
@@ -409,7 +409,7 @@ namespace ClaFi::PathArt
             for (const FloatPoint middle : k_windowMiddles)
             {
                 const FloatRect pane = FloatRect::FromCenter(middle, { k_halfWidth, k_halfHeight });
-                fillBox(house, pane, glass);
+                house.fillRectangle(pane, glass);
                 PixelPath paneOutline;
                 paneOutline.addRect(pane);
                 strokeShape(house, paneOutline, windowFrame, 2.6f);
@@ -432,9 +432,9 @@ namespace ClaFi::PathArt
 
             const FloatRect stack = { 30.0f, -168.0f, 43.0f, -118.0f };
             const FloatRect cap = { 28.0f, -172.0f, 45.0f, -167.0f };
-            fillBox(house, stack,
+            house.fillRectangle(stack,
                 SolidColor{ Color::between(colors.stoneLight, colors.stoneDark, 0.3f) });
-            fillBox(house, cap, SolidColor{ colors.stoneDark });
+            house.fillRectangle(cap, SolidColor{ colors.stoneDark });
             // Half a joint in from each edge, as round the plinth.
             const float edge = k_jointWidth * 0.5f;
             PixelPath mortar;

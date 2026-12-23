@@ -45,7 +45,7 @@ namespace ClaFi::PathArt
         shape.lineTo(6.0f, -1.0f);
         shape.close();
         fillShape(frontEar, shape, ears);
-        fillDisc(head, { -30.0f, 3.5f }, 2.6f, ears);
+        head.fillCircle({ -30.0f, 3.5f }, 2.6f, ears);
 
         if (!pose.eyesOpen)
             return;

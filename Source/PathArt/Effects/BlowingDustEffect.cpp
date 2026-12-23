@@ -66,7 +66,7 @@ namespace ClaFi::PathArt
             const float speed = std::max(0.001f, velocity.length());
             const float length = 2.5f * frame.unit * std::clamp(speed / drift, 0.4f, 2.0f);
             const FloatPoint tip = particle.center + velocity / speed * length;
-            drawSegment(frame, particle.center, tip, SolidColor{ color.faded(dust.opacity) }, frame.unit);
+            frame.drawLine(particle.center, tip, SolidColor{ color.faded(dust.opacity) }, frame.unit);
         }
     }
 

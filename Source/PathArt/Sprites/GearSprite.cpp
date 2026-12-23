@@ -108,10 +108,10 @@ namespace ClaFi::PathArt
         fillShape(frame, hub, LinearGradient::Simple(center - hubCorner, center + hubCorner,
             gear.metal.light, gear.metal.shade));
         strokeShape(frame, hub, SolidColor{ GearColors::Edge.withOpacity(0.5f) }, frame.unit);
-        fillDisc(frame, center, std::max(radius * 0.08f, 3.0f * frame.unit),
+        frame.fillCircle(center, std::max(radius * 0.08f, 3.0f * frame.unit),
             SolidColor{ GearColors::Axle });
         const float glintRadius = std::max(radius * 0.03f, 1.2f * frame.unit);
-        fillDisc(frame, center - FloatPoint{ frame.unit, frame.unit }, glintRadius,
+        frame.fillCircle(center - FloatPoint{ frame.unit, frame.unit }, glintRadius,
             SolidColor{ GearColors::AxleGlint });
     }
 }

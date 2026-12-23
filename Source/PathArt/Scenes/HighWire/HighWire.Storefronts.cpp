@@ -24,8 +24,8 @@ namespace ClaFi::PathArt::HighWire
         const AvenueHaze haze = avenue.streetHaze(depth);
         const SolidColor enamel{ haze(0xFF352D39) };
         const SolidColor bracket{ haze(0xFF52454B) };
-        drawSegment(sign, { wallX, -4 }, { 0, -4 }, bracket, 1.1f);
-        drawSegment(sign, { wallX, 1.8f }, { 0, -4 }, bracket, .8f);
+        sign.drawLine({ wallX, -4 }, { 0, -4 }, bracket, 1.1f);
+        sign.drawLine({ wallX, 1.8f }, { 0, -4 }, bracket, .8f);
 
         PixelPath tube;
         PixelPath accent;
@@ -33,7 +33,7 @@ namespace ClaFi::PathArt::HighWire
         {
             case ShopKind::Coffee:
             {
-                fillRoundedBox(sign, { -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
+                sign.fillRoundedRectangle({ -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
                 tube.moveTo(-5, -.7f);
                 tube.lineTo(2.5f, -.7f);
                 tube.quadTo({ 2.3f, 3.2f }, { -.8f, 3.2f });
@@ -48,7 +48,7 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::Records:
             {
-                fillDisc(sign, {}, 7.4f, enamel);
+                sign.fillCircle({}, 7.4f, enamel);
                 tube.addCubicEllipse({}, 5.6f, 5.6f);
                 tube.moveTo(-3.9f, -.5f);
                 tube.quadTo({ -3.5f, -3.0f }, { -1.4f, -3.6f });
@@ -57,7 +57,7 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::IceCream:
             {
-                fillRoundedBox(sign, { -6.3f, -8, 6.3f, 8 }, 5, enamel);
+                sign.fillRoundedRectangle({ -6.3f, -8, 6.3f, 8 }, 5, enamel);
                 tube.moveTo(-4, -.8f);
                 tube.cubicTo({ -4.4f, -7.4f }, { 4.6f, -7.4f }, { 4, -.8f });
                 tube.quadTo({ 2.2f, 1.1f }, { .7f, -.7f });
@@ -70,7 +70,7 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::Glasses:
             {
-                fillRoundedBox(sign, { -9, -4.7f, 9, 4.7f }, 3.5f, enamel);
+                sign.fillRoundedRectangle({ -9, -4.7f, 9, 4.7f }, 3.5f, enamel);
                 for (const float x : { -3.5f, 3.5f })
                 {
                     tube.addCubicEllipse({ x, .4f }, 2.6f, 2.3f);
@@ -108,7 +108,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const SceneFrame record = display.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(radius));
         const Color vinyl = Color::between(paint.ink, 0xFF24222D, .84f);
-        fillDisc(record, {}, 1, SolidColor{ paint.haze(vinyl) });
+        record.fillCircle({}, 1, SolidColor{ paint.haze(vinyl) });
         PixelPath grooves;
         grooves.moveTo(.22f, -.80f);
         grooves.quadTo({ .67f, -.69f }, { .81f, -.23f });
@@ -117,8 +117,8 @@ namespace ClaFi::PathArt::HighWire
         grooves.moveTo(.73f, .26f);
         grooves.quadTo({ .59f, .66f }, { .23f, .75f });
         strokeShape(record, grooves, SolidColor{ paint.haze(Color::between(vinyl, paint.ivory, .49f)) }, .06f);
-        fillDisc(record, {}, .35f, SolidColor{ paint.haze(Color::between(paint.ivory, 0xFFF5AC59, .85f)) });
-        fillDisc(record, {}, .095f, SolidColor{ paint.haze(vinyl) });
+        record.fillCircle({}, .35f, SolidColor{ paint.haze(Color::between(paint.ivory, 0xFFF5AC59, .85f)) });
+        record.fillCircle({}, .095f, SolidColor{ paint.haze(vinyl) });
     }
 
     void drawShopMerchandise(const SceneFrame& shelf, const ShopKind kind, const DisplayPaint& paint)
@@ -131,25 +131,25 @@ namespace ClaFi::PathArt::HighWire
             case ShopKind::Coffee:
             {
                 // Espresso machine and a grinder with a glass hopper.
-                fillBox(shelf, { 3, -5.4f, 5, 0 }, ink);
-                fillRoundedBox(shelf, { 2.4f, -7.5f, 16, -3.9f }, 1.0f, accent);
-                fillBox(shelf, { 3, -1, 16, 0 }, ink);
+                shelf.fillRectangle({ 3, -5.4f, 5, 0 }, ink);
+                shelf.fillRoundedRectangle({ 2.4f, -7.5f, 16, -3.9f }, 1.0f, accent);
+                shelf.fillRectangle({ 3, -1, 16, 0 }, ink);
                 for (const float x : { 7.0f, 12.0f })
                 {
-                    fillBox(shelf, { x, -4, x + 1, -2.9f }, ink);
-                    fillRoundedBox(shelf, { x - 1, -2.7f, x + 1.8f, -.9f }, .6f, ivory);
+                    shelf.fillRectangle({ x, -4, x + 1, -2.9f }, ink);
+                    shelf.fillRoundedRectangle({ x - 1, -2.7f, x + 1.8f, -.9f }, .6f, ivory);
                 }
                 PixelPath hopper;
                 addQuad(hopper, { 20, -8 }, { 26, -8 }, { 24.2f, -4 }, { 21.8f, -4 });
                 fillShape(shelf, hopper, accent);
-                fillRoundedBox(shelf, { 20.8f, -4.4f, 25.2f, 0 }, .6f, ink);
+                shelf.fillRoundedRectangle({ 20.8f, -4.4f, 25.2f, 0 }, .6f, ink);
                 break;
             }
             case ShopKind::Records:
             {
                 const SceneFrame sleeve = shelf.within(Matrix3x2::Translation(6, -.8f) * Matrix3x2::Rotation(-.08f));
                 drawVinylRecord(shelf, { 19, -5.5f }, 5.6f, paint);
-                fillBox(sleeve, { 0, -10.8f, 11.4f, 0 }, ivory);
+                sleeve.fillRectangle({ 0, -10.8f, 11.4f, 0 }, ivory);
                 PixelPath cover;
                 addQuad(cover, { 0, -3.7f }, { 11.4f, -9.5f }, { 11.4f, -6.6f }, { 0, -.8f });
                 fillShape(sleeve, cover, accent);
@@ -165,10 +165,10 @@ namespace ClaFi::PathArt::HighWire
                 caseGlass.lineTo(19, -7.5f);
                 caseGlass.lineTo(19, 0);
                 strokeShape(shelf, caseGlass, ink, .65f);
-                fillOval(shelf, { 5.8f, -2.6f }, 2.5f, 1.9f, accent);
-                fillOval(shelf, { 10.7f, -2.6f }, 2.6f, 2.6f, ivory);
-                fillOval(shelf, { 15.8f, -2.6f }, 2.5f, 2.1f, accent);
-                fillBox(shelf, { 1.6f, -2.8f, 19.4f, 0 }, ink);
+                shelf.fillEllipse({ 5.8f, -2.6f }, 2.5f, 1.9f, accent);
+                shelf.fillEllipse({ 10.7f, -2.6f }, 2.6f, 2.6f, ivory);
+                shelf.fillEllipse({ 15.8f, -2.6f }, 2.5f, 2.1f, accent);
+                shelf.fillRectangle({ 1.6f, -2.8f, 19.4f, 0 }, ink);
                 PixelPath cones;
                 for (const float x : { 23.0f, 26.5f })
                 {
@@ -182,8 +182,8 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::Glasses:
             {
-                fillBox(shelf, { 5, -1.1f, 25, 0 }, accent);
-                fillBox(shelf, { 14.5f, -4.8f, 15.5f, -.8f }, accent);
+                shelf.fillRectangle({ 5, -1.1f, 25, 0 }, accent);
+                shelf.fillRectangle({ 14.5f, -4.8f, 15.5f, -.8f }, accent);
                 PixelPath spectacles;
                 for (const float x : { 10.1f, 19.9f })
                 {
@@ -210,18 +210,18 @@ namespace ClaFi::PathArt::HighWire
         {
             case ShopKind::Coffee:
             {
-                fillOval(counter, {}, 3.7f, .7f, ink);
-                fillBox(counter, { -.55f, -6.5f, .55f, 0 }, ink);
-                fillOval(counter, { 0, -6.6f }, 7, 1, accent);
-                fillRoundedBox(counter, { -2.7f, -9.3f, 0, -7.3f }, .7f, ivory);
+                counter.fillEllipse({}, 3.7f, .7f, ink);
+                counter.fillRectangle({ -.55f, -6.5f, .55f, 0 }, ink);
+                counter.fillEllipse({ 0, -6.6f }, 7, 1, accent);
+                counter.fillRoundedRectangle({ -2.7f, -9.3f, 0, -7.3f }, .7f, ivory);
                 for (const float x : { -8.5f, 8.5f })
                 {
                     const float outerLeg = x + std::copysign(2.3f, x);
                     const float innerLeg = x - std::copysign(1.8f, x);
-                    drawSegment(counter, { outerLeg, -6.7f }, { outerLeg, 0 }, ink, .58f);
-                    drawSegment(counter, { innerLeg, -3.7f }, { innerLeg, 0 }, ink, .58f);
-                    fillRoundedBox(counter, { outerLeg - .8f, -7.4f, outerLeg + .8f, -5.3f }, .5f, accent);
-                    fillOval(counter, { x, -3.5f }, 2.9f, .9f, ink);
+                    counter.drawLine({ outerLeg, -6.7f }, { outerLeg, 0 }, ink, .58f);
+                    counter.drawLine({ innerLeg, -3.7f }, { innerLeg, 0 }, ink, .58f);
+                    counter.fillRoundedRectangle({ outerLeg - .8f, -7.4f, outerLeg + .8f, -5.3f }, .5f, accent);
+                    counter.fillEllipse({ x, -3.5f }, 2.9f, .9f, ink);
                 }
                 break;
             }
@@ -230,7 +230,7 @@ namespace ClaFi::PathArt::HighWire
                 drawVinylRecord(counter, { 3.5f, -5.2f }, 6, paint);
                 const SceneFrame sleeve = counter.within(Matrix3x2::Translation(-9.4f, 0) * Matrix3x2::Rotation(-.06f));
                 const Color coverPaint = Color::between(paint.accent, 0xFFB75E4E, .85f);
-                fillBox(sleeve, { 0, -10.5f, 10.8f, 0 }, SolidColor{ paint.haze(coverPaint) });
+                sleeve.fillRectangle({ 0, -10.5f, 10.8f, 0 }, SolidColor{ paint.haze(coverPaint) });
                 PixelPath cover;
                 cover.moveTo(0, -.8f);
                 cover.lineTo(4.6f, -7.5f);
@@ -241,9 +241,9 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::IceCream:
             {
-                drawSegment(counter, { 1, -6 }, { 4.6f, -11 }, accent, 1.3f);
-                fillDisc(counter, { -2.2f, -6 }, 2.2f, accent);
-                fillDisc(counter, { 1.4f, -6.6f }, 2.5f, ivory);
+                counter.drawLine({ 1, -6 }, { 4.6f, -11 }, accent, 1.3f);
+                counter.fillCircle({ -2.2f, -6 }, 2.2f, accent);
+                counter.fillCircle({ 1.4f, -6.6f }, 2.5f, ivory);
                 PixelPath bowl;
                 bowl.moveTo(-5.5f, -6);
                 bowl.lineTo(5.5f, -6);
@@ -260,11 +260,11 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::Glasses:
             {
-                fillBox(counter, { -3.5f, -5, -2.5f, -.7f }, ink);
-                fillOval(counter, { -3, -.6f }, 3.8f, .7f, ink);
-                fillOval(counter, { -3, -7.2f }, 3.4f, 4.1f, ink, -.18f);
-                fillOval(counter, { -3, -7.3f }, 2.7f, 3.4f, ivory, -.18f);
-                fillRoundedBox(counter, { 2.5f, -2.4f, 9.4f, 0 }, 1.1f, accent);
+                counter.fillRectangle({ -3.5f, -5, -2.5f, -.7f }, ink);
+                counter.fillEllipse({ -3, -.6f }, 3.8f, .7f, ink);
+                counter.fillEllipse({ -3, -7.2f }, 3.4f, 4.1f, ink, -.18f);
+                counter.fillEllipse({ -3, -7.3f }, 2.7f, 3.4f, ivory, -.18f);
+                counter.fillRoundedRectangle({ 2.5f, -2.4f, 9.4f, 0 }, 1.1f, accent);
                 break;
             }
         }
@@ -300,16 +300,23 @@ namespace ClaFi::PathArt::HighWire
             {
                 return;
             }
-            PixelPath surround;
-            addPanel(surround, 0, 1, 0, k_shopFacadeFloors - .03f);
-            fillShape(frame, surround, SolidColor{ haze(paint) });
-            const Color joinery = Color::between(paint, accent, .37f);
+            const auto fillPanel = [&](const float start, const float end, const float sill, const float head,
+                const Brush& brush) {
+                if (across.y == 0)
+                {
+                    frame.fillRectangle(FloatRect::FromPoints(atHeight(start, head), atHeight(end, sill)), brush);
+                    return;
+                }
+                PixelPath panel;
+                addPanel(panel, start, end, sill, head);
+                fillShape(frame, panel, brush);
+            };
+            fillPanel(0, 1, 0, k_shopFacadeFloors - .03f, SolidColor{ haze(paint) });
+            const SolidColor joinery = { haze(Color::between(paint, accent, .37f)) };
             const Color ink = Color::between(paint, shop.windowLight, .19f);
-            PixelPath molding;
-            addPanel(molding, 0, 1, shopFloors - .12f, shopFloors - .07f);
-            addPanel(molding, .035f, .37f, .11f, .15f);
-            addPanel(molding, .56f, .965f, .11f, .15f);
-            fillShape(frame, molding, SolidColor{ haze(joinery) });
+            fillPanel(0, 1, shopFloors - .12f, shopFloors - .07f, joinery);
+            fillPanel(.035f, .37f, .11f, .15f, joinery);
+            fillPanel(.56f, .965f, .11f, .15f, joinery);
 
             PixelPath displayWindows;
             const auto addWindow = [&](const float start, const float end, const float sill) {
@@ -338,19 +345,15 @@ namespace ClaFi::PathArt::HighWire
             } });
 
             constexpr float k_doorGlassHead{ k_doorHeight - .035f };
-            PixelPath doorway;
-            addPanel(doorway, k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight);
-            fillShape(frame, doorway, SolidColor{ haze(Color::between(paint, endGlass, .5f)) });
-            const auto addDoorGlass = [&](PixelPath& path) {
-                addPanel(path, k_shopDoorStart + .013f, k_shopDoorEnd - .013f, .16f, k_doorGlassHead);
-            };
-            PixelPath doorGlass;
-            addDoorGlass(doorGlass);
-            fillShape(frame, doorGlass, LinearGradient::Simple(atHeight(k_shopDoorCenter, k_doorHeight),
+            constexpr float k_glassStart{ k_shopDoorStart + .013f };
+            constexpr float k_glassEnd{ k_shopDoorEnd - .013f };
+            fillPanel(k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight,
+                SolidColor{ haze(Color::between(paint, endGlass, .5f)) });
+            fillPanel(k_glassStart, k_glassEnd, .16f, k_doorGlassHead, LinearGradient::Simple(atHeight(k_shopDoorCenter, k_doorHeight),
                 atHeight(k_shopDoorCenter, .16f), haze.glowing(Color::between(shop.windowLight, paint, .38f)), haze(ink)));
             if (cafe && shopFloors == 1)
             {
-                addDoorGlass(displayWindows);
+                addPanel(displayWindows, k_glassStart, k_glassEnd, .16f, k_doorGlassHead);
             }
 
             constexpr float k_counterHeight{ .25f };
@@ -377,7 +380,7 @@ namespace ClaFi::PathArt::HighWire
                         const float reach = atHeight(x, lightHeight - .42f).y - center.y;
                         const SceneFrame pendant = frame.within({ .a = acrossLight.x, .b = acrossLight.y,
                             .d = reach, .e = center.x, .f = center.y });
-                        fillBox(pendant, { -1, -1, 1, 1 }, RadialGradient{
+                        pendant.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
                             .offset = { 0, -.55f }, .radiusX = 1, .radiusY = 1,
                             .stops = { { 0, haze.glowing(ivory).withOpacity(.72f) }, { .48f, displayLight.withOpacity(.32f) },
                                 { 1, displayLight.withOpacity(0) } }

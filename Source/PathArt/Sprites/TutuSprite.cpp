@@ -54,13 +54,13 @@ namespace ClaFi::PathArt
         const auto solid = [&](const Color color) {
             return SolidColor{ tinted(color, look) };
         };
-        fillOval(tutu, { 0.0f, k_topY + 7.0f }, 76.0f, 16.0f, solid(TutuColors::Shade));
+        tutu.fillEllipse({ 0.0f, k_topY + 7.0f }, 76.0f, 16.0f, solid(TutuColors::Shade));
         // Neighboring frills overlap, so each is filled on its own.
         for (int i = 0; i != k_frillCount; ++i)
         {
             const float angle = k_2Pi * static_cast<float>(i) / k_frillCount + turn;
             const FloatPoint at = pointOnEllipse({ 0.0f, k_topY + 4.0f }, { 75.0f, 15.0f }, angle);
-            fillDisc(tutu, at, 4.5f,
+            tutu.fillCircle(at, 4.5f,
                 solid(i % 2 == 1 ? TutuColors::Frill : TutuColors::FrillShade));
         }
         PixelPath top;
@@ -79,7 +79,7 @@ namespace ClaFi::PathArt
         strokeShape(tutu, pleats, solid(TutuColors::Pleat), 1.0f);
         strokeShape(tutu, top, solid(TutuColors::Rim), 1.2f);
 
-        fillRoundedBox(tutu, { -32.0f, -9.0f, 32.0f, 2.0f }, 5.0f, solid(TutuColors::Band));
+        tutu.fillRoundedRectangle({ -32.0f, -9.0f, 32.0f, 2.0f }, 5.0f, solid(TutuColors::Band));
         PixelPath bow;
         for (const float side : { -1.0f, 1.0f })
         {
@@ -89,6 +89,6 @@ namespace ClaFi::PathArt
             bow.close();
         }
         fillShape(tutu, bow, solid(TutuColors::Bow));
-        fillDisc(tutu, { 0.0f, -3.5f }, 2.8f, solid(TutuColors::BowKnot));
+        tutu.fillCircle({ 0.0f, -3.5f }, 2.8f, solid(TutuColors::BowKnot));
     }
 }

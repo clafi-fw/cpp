@@ -83,19 +83,8 @@ namespace ClaFi::Graphics::Cpu
         const SolidColor* solidBg = std::get_if<SolidColor>(&m_backGroundColor);
         const SolidColor* solidBorder = std::get_if<SolidColor>(&m_borderColor);
 
-        bool canUseFastPath = true;
-
-        if (!solidBg && m_backGroundColor.index() != 0)
-        {
-            canUseFastPath = false;
-        }
-
-        if (!solidBorder && m_borderColor.index() != 0)
-        {
-            canUseFastPath = false;
-        }
-
-        if (canUseFastPath)
+        // Direct pixel writes bypass the coverage mask of a path clip.
+        if (solidBg && solidBorder && !g_rasterBuffers.hasActiveClip)
         {
             rasterizeWithSolidColors(boundary);
             return;

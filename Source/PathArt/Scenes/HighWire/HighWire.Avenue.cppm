@@ -11,7 +11,7 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    // Scales the camera's drift and roll over the animation cycle.
+    // Scales the camera's drift over the animation cycle.
     export enum class CameraSway
     {
         Off,
@@ -127,7 +127,6 @@ namespace ClaFi::PathArt::HighWire
     {
         FloatPoint aim;
         FloatPoint travel;
-        float roll;
     };
 
     export CameraPose cameraPose(const FloatRect& viewport, float cycle, CameraSway sway);
@@ -170,6 +169,7 @@ namespace ClaFi::PathArt::HighWire
         float walkHalfWidth{ halfWidth };
 
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
+        [[nodiscard]] SceneFrame uprightAt(const SceneFrame& ground, FloatPoint base, float size) const;
         [[nodiscard]] float tunnelBackDepth() const;
         [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;

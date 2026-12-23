@@ -65,9 +65,9 @@ namespace ClaFi::PathArt
                 });
             }
             const SolidColor trimLine{ AccordionColors::TrimLine };
-            drawSegment(accordion, { -halfWidth, k_top + 6.0f }, { halfWidth, k_top + 6.0f },
+            accordion.drawLine({ -halfWidth, k_top + 6.0f }, { halfWidth, k_top + 6.0f },
                 trimLine, 1.2f, StrokeCap::Butt);
-            drawSegment(accordion, { -halfWidth, k_bottom - 6.0f }, { halfWidth, k_bottom - 6.0f },
+            accordion.drawLine({ -halfWidth, k_bottom - 6.0f }, { halfWidth, k_bottom - 6.0f },
                 trimLine, 1.2f, StrokeCap::Butt);
 
             const FloatRect buttonEnd = {
@@ -83,7 +83,7 @@ namespace ClaFi::PathArt
                 k_bottom + 4.0f,
             };
             const SolidColor end{ AccordionColors::End };
-            fillRoundedBox(accordion, buttonEnd, 4.0f, end);
+            accordion.fillRoundedRectangle(buttonEnd, 4.0f, end);
             PixelPath buttons;
             for (int row = 0; row != 6; ++row)
             {
@@ -93,8 +93,8 @@ namespace ClaFi::PathArt
                         k_top + 6.0f + static_cast<float>(row) * 11.0f }, 1.9f, 1.9f);
             }
             fillShape(accordion, buttons, SolidColor{ AccordionColors::Button });
-            fillRoundedBox(accordion, keyEnd, 4.0f, end);
-            fillBox(accordion, { halfWidth + 4.0f, k_top, halfWidth + 18.0f, k_bottom },
+            accordion.fillRoundedRectangle(keyEnd, 4.0f, end);
+            accordion.fillRectangle({ halfWidth + 4.0f, k_top, halfWidth + 18.0f, k_bottom },
                 SolidColor{ AccordionColors::Keys });
             PixelPath keyLines;
             PixelPath blackKeys;

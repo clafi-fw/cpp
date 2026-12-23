@@ -68,8 +68,8 @@ namespace ClaFi::PathArt
                     phase + static_cast<float>(i) * k_2Pi / 4.0f));
             }
             strokeShape(frame, spokes, steel, 4.0f * size);
-            fillDisc(frame, center, 8.0f * size, SolidColor{ EscapementColors::EscapeHub });
-            fillDisc(frame, center, 3.5f * size, SolidColor{ EscapementColors::Pivot });
+            frame.fillCircle(center, 8.0f * size, SolidColor{ EscapementColors::EscapeHub });
+            frame.fillCircle(center, 3.5f * size, SolidColor{ EscapementColors::Pivot });
         }
 
         void drawAnchor(const SceneFrame& frame, const FloatPoint pivot, const float swing,
@@ -92,8 +92,8 @@ namespace ClaFi::PathArt
                 pallets.close();
             }
             fillShape(anchor, pallets, SolidColor{ EscapementColors::Pallet });
-            fillDisc(anchor, {}, 7.0f, SolidColor{ EscapementColors::RodLight });
-            fillDisc(anchor, {}, 2.8f, SolidColor{ EscapementColors::Pivot });
+            anchor.fillCircle({}, 7.0f, SolidColor{ EscapementColors::RodLight });
+            anchor.fillCircle({}, 2.8f, SolidColor{ EscapementColors::Pivot });
         }
     }
 
@@ -116,14 +116,14 @@ namespace ClaFi::PathArt
         const FloatPoint pivot = pose.wheelCenter - FloatPoint{ 0.0f, 76.0f * size };
         const FloatPoint bob = pivot + rotated({ 0.0f, 320.0f * size }, -pose.swing);
         const FloatPoint rodHalf = { 4.0f, 0.0f };
-        drawSegment(frame, pivot, bob, LinearGradient::Simple(pivot - rodHalf, pivot + rodHalf,
+        frame.drawLine(pivot, bob, LinearGradient::Simple(pivot - rodHalf, pivot + rodHalf,
             EscapementColors::RodLight, EscapementColors::RodShade), 5.0f * size);
         const float bobRadius = 36.0f * size;
         const FloatPoint bobCorner = { bobRadius, bobRadius };
-        fillDisc(frame, bob, bobRadius, LinearGradient::Simple(bob - bobCorner, bob + bobCorner,
+        frame.fillCircle(bob, bobRadius, LinearGradient::Simple(bob - bobCorner, bob + bobCorner,
             EscapementColors::BobLight, EscapementColors::BobShade));
         const FloatPoint faceCorner = { 26.0f * size, 26.0f * size };
-        fillDisc(frame, bob, 26.0f * size,
+        frame.fillCircle(bob, 26.0f * size,
             LinearGradient::Simple(bob + faceCorner, bob - faceCorner,
             EscapementColors::BobFaceLight, EscapementColors::BobFaceShade));
         drawGlow(frame, bob - FloatPoint{ 12.0f * size, 12.0f * size }, 14.0f * size,

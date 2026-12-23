@@ -71,7 +71,7 @@ namespace ClaFi::PathArt
                     BallColors::Shine);
             }
             const float unit = frame.unit;
-            fillDisc(frame, middle, radius * 0.15f, SolidColor{ BallColors::Hub });
+            frame.fillCircle(middle, radius * 0.15f, SolidColor{ BallColors::Hub });
             PixelPath hub;
             hub.addCubicEllipse(middle, radius * 0.15f, radius * 0.15f);
             strokeShape(frame, hub, SolidColor{ BallColors::Line }, 1.2f * unit);
@@ -129,7 +129,7 @@ namespace ClaFi::PathArt
     void BallBalanceAct::draw(const SceneFrame& frame) const
     {
         const float unit = frame.unit;
-        fillOval(frame, { m_ball.x, m_floorY + 2.0f * unit }, 50.0f * unit, 7.0f * unit,
+        frame.fillEllipse({ m_ball.x, m_floorY + 2.0f * unit }, 50.0f * unit, 7.0f * unit,
             SolidColor{ BallColors::Shadow });
         drawCircusBall(frame, m_ball, k_ballRadius * unit, m_ballTurn);
         const FloatPoint tutuOrigin = {

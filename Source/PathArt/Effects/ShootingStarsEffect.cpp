@@ -31,7 +31,7 @@ namespace ClaFi::PathArt
             const FloatPoint head = from + heading * (160.0f * unit * flight);
             const FloatPoint tail = head - heading * (50.0f * unit);
             const float brightness = 0.9f * std::sin(std::numbers::pi_v<float> * flight);
-            drawSegment(frame, head, tail, LinearGradient::Simple(head, tail,
+            frame.drawLine(head, tail, LinearGradient::Simple(head, tail,
                 stars.color.withOpacity(brightness), stars.color.withOpacity(0.0f)), 1.6f * unit);
         }
     }

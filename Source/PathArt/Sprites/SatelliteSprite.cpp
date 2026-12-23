@@ -63,13 +63,13 @@ namespace ClaFi::PathArt
         const float panelHalfHeight = std::max(std::abs(30.0f * panelTurn), 1.2f);
         for (const float side : { -1.0f, 1.0f })
         {
-            drawSegment(craft, { side * 36.0f, 0.0f }, { side * 74.0f, 0.0f },
+            craft.drawLine({ side * 36.0f, 0.0f }, { side * 74.0f, 0.0f },
                 SolidColor{ lit(SatelliteColors::Boom) }, 4.0f, StrokeCap::Butt);
             const float left = side > 0.0f ? 74.0f : -222.0f;
             const FloatRect panel = { left, -panelHalfHeight, left + 148.0f, panelHalfHeight };
             if (panelTurn > 0.0f)
             {
-                fillBox(craft, panel, LinearGradient::Simple(panel.topLeft(), panel.bottomRight(),
+                craft.fillRectangle(panel, LinearGradient::Simple(panel.topLeft(), panel.bottomRight(),
                     lit(SatelliteColors::PanelLight), lit(SatelliteColors::PanelDeep)));
                 PixelPath grid;
                 for (int i = 1; i != 6; ++i)
@@ -94,7 +94,7 @@ namespace ClaFi::PathArt
             else
             {
                 // the back: the cells' ribs and the spar along the boom
-                fillBox(craft, panel, LinearGradient::Simple(panel.topLeft(), panel.bottomRight(),
+                craft.fillRectangle(panel, LinearGradient::Simple(panel.topLeft(), panel.bottomRight(),
                     lit(SatelliteColors::PanelBackLight), lit(SatelliteColors::PanelBackShade)));
                 PixelPath ribs;
                 for (int i = 1; i != 6; ++i)
@@ -105,7 +105,7 @@ namespace ClaFi::PathArt
                 }
                 strokeShape(craft, ribs, SolidColor{ lit(SatelliteColors::PanelRib) }, 1.6f,
                     StrokeCap::Butt);
-                drawSegment(craft, { left, 0.0f }, { left + 148.0f, 0.0f },
+                craft.drawLine({ left, 0.0f }, { left + 148.0f, 0.0f },
                     SolidColor{ lit(SatelliteColors::PanelSpar) }, 3.0f, StrokeCap::Butt);
             }
             PixelPath frameLine;
@@ -118,8 +118,8 @@ namespace ClaFi::PathArt
         module.drawRoundedRect(FloatRect{ -22.0f, -62.0f, 22.0f, -38.0f }, 5.0f, 5.0f);
         fillShape(craft, module, LinearGradient::Simple({ -22.0f, 0.0f }, { 22.0f, 0.0f },
             lit(SatelliteColors::ModuleLight), lit(SatelliteColors::ModuleShade)));
-        drawSegment(craft, { 10.0f, -62.0f }, { 22.0f, -92.0f }, frameMetal, 1.4f);
-        drawSegment(craft, { -8.0f, -62.0f }, { -14.0f, -84.0f }, frameMetal, 1.4f);
+        craft.drawLine({ 10.0f, -62.0f }, { 22.0f, -92.0f }, frameMetal, 1.4f);
+        craft.drawLine({ -8.0f, -62.0f }, { -14.0f, -84.0f }, frameMetal, 1.4f);
         PixelPath body;
         body.drawRoundedRect(FloatRect{ -36.0f, -40.0f, 36.0f, 40.0f }, 4.0f, 4.0f);
         fillShape(craft, body, LinearGradient{
@@ -146,7 +146,7 @@ namespace ClaFi::PathArt
         const SolidColor darkCrease{ SatelliteColors::CreaseDark.withOpacity(creaseOpacity) };
         strokeShape(craft, lightCreases, lightCrease, 1.0f, StrokeCap::Butt);
         strokeShape(craft, darkCreases, darkCrease, 1.0f, StrokeCap::Butt);
-        drawSegment(craft, { 0.0f, 40.0f }, { 0.0f, 56.0f }, frameMetal, 3.0f);
+        craft.drawLine({ 0.0f, 40.0f }, { 0.0f, 56.0f }, frameMetal, 3.0f);
         PixelPath dish;
         dish.moveTo(-30.0f, 58.0f);
         dish.quadTo({ 0.0f, 86.0f }, { 30.0f, 58.0f });
@@ -154,7 +154,7 @@ namespace ClaFi::PathArt
         fillShape(craft, dish, LinearGradient::Simple({ -30.0f, 58.0f }, { 30.0f, 72.0f },
             lit(SatelliteColors::DishLight), lit(SatelliteColors::DishShade)));
         const SolidColor feed{ lit(SatelliteColors::Feed) };
-        drawSegment(craft, { 0.0f, 66.0f }, { 0.0f, 78.0f }, feed, 2.0f);
+        craft.drawLine({ 0.0f, 66.0f }, { 0.0f, 78.0f }, feed, 2.0f);
 
         // The navigation lights blink in turn, red and green on the panel tips, the strobe on top.
         const float unit = frame.unit;
@@ -165,21 +165,21 @@ namespace ClaFi::PathArt
         {
             drawGlow(frame, lampAt({ -224.0f, 0.0f }), 12.0f * unit,
                 SatelliteColors::RedLight.withOpacity(0.8f));
-            fillDisc(frame, lampAt({ -224.0f, 0.0f }), 2.4f * unit,
+            frame.fillCircle(lampAt({ -224.0f, 0.0f }), 2.4f * unit,
                 SolidColor{ SatelliteColors::RedLamp });
         }
         if (fractionalPart(blinkTime * 16.0f + 0.5f) < 0.3f)
         {
             drawGlow(frame, lampAt({ 224.0f, 0.0f }), 12.0f * unit,
                 SatelliteColors::GreenLight.withOpacity(0.8f));
-            fillDisc(frame, lampAt({ 224.0f, 0.0f }), 2.4f * unit,
+            frame.fillCircle(lampAt({ 224.0f, 0.0f }), 2.4f * unit,
                 SolidColor{ SatelliteColors::GreenLamp });
         }
         if (fractionalPart(blinkTime * 20.0f) < 0.05f)
         {
             drawGlow(frame, lampAt({ 0.0f, -64.0f }), 16.0f * unit,
                 SatelliteColors::Strobe.withOpacity(0.9f));
-            fillDisc(frame, lampAt({ 0.0f, -64.0f }), 2.6f * unit,
+            frame.fillCircle(lampAt({ 0.0f, -64.0f }), 2.6f * unit,
                 SolidColor{ SatelliteColors::Strobe });
         }
     }

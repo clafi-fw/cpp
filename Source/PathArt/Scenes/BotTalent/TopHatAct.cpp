@@ -204,7 +204,7 @@ namespace ClaFi::PathArt
                 offset.x *= 1.3f;
                 offset.y -= 10.0f * unit * puff;
                 const FloatPoint at = brim + offset;
-                fillDisc(frame, at, (9.0f + 8.0f * puff) * unit,
+                frame.fillCircle(at, (9.0f + 8.0f * puff) * unit,
                     SolidColor{ TopHatActColors::Puff.withOpacity(0.55f * (1.0f - puff)) });
             }
         }

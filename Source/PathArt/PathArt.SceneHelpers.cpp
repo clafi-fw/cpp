@@ -12,33 +12,16 @@ namespace ClaFi::PathArt
 
     namespace
     {
-        // The brush placed the way `toCanvas` places the box it fills: moved, and scaled alike
-        // both ways.
-        [[nodiscard]] Brush brushOnCanvas(const Brush& brush, const Matrix3x2& toCanvas)
+        // Direct2D transforms the entire primitive. The CPU maps a box by two corners and a circle by one radius.
+        [[nodiscard]] bool usesDirect2D(const Canvas& canvas)
         {
-            const float scale = toCanvas.a;
-            return std::visit([&](const auto& source) -> Brush {
-                using Kind = std::decay_t<decltype(source)>;
-                Kind placed = source;
-                if constexpr (std::is_same_v<Kind, LinearGradient>)
-                {
-                    placed.startPoint = toCanvas.transform(source.startPoint);
-                    placed.endPoint = toCanvas.transform(source.endPoint);
-                }
-                else if constexpr (std::is_same_v<Kind, RadialGradient>)
-                {
-                    placed.center = toCanvas.transform(source.center);
-                    placed.offset = source.offset * scale;
-                    placed.radiusX = source.radiusX * scale;
-                    placed.radiusY = source.radiusY * scale;
-                }
-                else if constexpr (std::is_same_v<Kind, PointGlow>)
-                {
-                    placed.lightPos = toCanvas.transform(source.lightPos);
-                    placed.lightSpread = source.lightSpread * scale;
-                }
-                return placed;
-            }, brush);
+            return canvas.backend() && canvas.backend()->type() == BackendType::Direct2D;
+        }
+
+        [[nodiscard]] bool keepsCirclesRound(const Matrix3x2& transform)
+        {
+            return (transform.a == transform.d && transform.b == -transform.c)
+                || (transform.a == -transform.d && transform.b == transform.c);
         }
     }
 
@@ -72,6 +55,91 @@ namespace ClaFi::PathArt
     SceneFrame SceneFrame::mirroredAbout(const float y) const
     {
         return within(Matrix3x2::Translation(0.0f, 2.0f * y) * Matrix3x2::Scale(1.0f, -1.0f));
+    }
+
+    void SceneFrame::drawLine(const FloatPoint from, const FloatPoint to,
+        const Brush& brush, const float strokeWidth, const StrokeCap cap) const
+    {
+        if (cap == StrokeCap::Round)
+        {
+            const ScopedCanvasTransform transform{ canvas, toCanvas };
+            canvas.drawLine(from, to, brush, strokeWidth);
+            return;
+        }
+        PixelPath path;
+        path.moveTo(from);
+        path.lineTo(to);
+        strokeShape(*this, path, brush, strokeWidth, cap);
+    }
+
+    void SceneFrame::fillCircle(const FloatPoint center, const float radius, const Brush& brush) const
+    {
+        if (radius <= 0.0f)
+        {
+            return;
+        }
+        if (keepsCirclesRound(canvas.transform() * toCanvas) || usesDirect2D(canvas))
+        {
+            const ScopedCanvasTransform transform{ canvas, toCanvas };
+            canvas.fillCircle(center, radius, brush);
+            return;
+        }
+        PixelPath path;
+        path.drawCircle(center, radius);
+        fillShape(*this, path, brush);
+    }
+
+    void SceneFrame::fillEllipse(const FloatPoint center, const float radiusX, const float radiusY,
+        const Brush& brush, const float angle) const
+    {
+        if (radiusX <= 0.0f || radiusY <= 0.0f)
+        {
+            return;
+        }
+        // The brush shares the oval's origin and rotation.
+        const SceneFrame oval = within(Matrix3x2::Translation(center) * Matrix3x2::Rotation(angle));
+        if (radiusX == radiusY)
+        {
+            oval.fillCircle({}, radiusX, brush);
+            return;
+        }
+        const ScopedCanvasTransform transform{ oval.canvas, oval.toCanvas };
+        oval.canvas.fillEllipse({}, radiusX, radiusY, brush);
+    }
+
+    void SceneFrame::fillRectangle(const FloatRect& rect, const Brush& brush) const
+    {
+        const Matrix3x2 toPixels = canvas.transform() * toCanvas;
+        if ((toPixels.b == 0 && toPixels.c == 0) || usesDirect2D(canvas))
+        {
+            const ScopedCanvasTransform transform{ canvas, toCanvas };
+            canvas.fillRectangle(rect, brush);
+            return;
+        }
+        PixelPath path;
+        path.addRect(rect);
+        fillShape(*this, path, brush);
+    }
+
+    void SceneFrame::fillRoundedRectangle(const FloatRect& rect, const float radius,
+        const Brush& brush) const
+    {
+        if (radius <= 0)
+        {
+            fillRectangle(rect, brush);
+            return;
+        }
+        const Matrix3x2 toPixels = canvas.transform() * toCanvas;
+        if ((toPixels.b == 0 && toPixels.c == 0 && keepsCirclesRound(toPixels)) || usesDirect2D(canvas))
+        {
+            const ScopedCanvasTransform transform{ canvas, toCanvas };
+            canvas.fillRoundedRectangle(rect, std::min(radius, rect.width() * .5f),
+                std::min(radius, rect.height() * .5f), brush);
+            return;
+        }
+        PixelPath path;
+        path.drawRoundedRect(rect, radius, radius);
+        fillShape(*this, path, brush);
     }
 
     bool nearSegment(const FloatPoint offset, const FloatPoint edge, const float reachSquared)
@@ -241,68 +309,13 @@ namespace ClaFi::PathArt
         frame.canvas.drawPath(path, std::span<const PathDrawLayer>{ &stroke, 1 }, &toCanvas);
     }
 
-    void drawSegment(const SceneFrame& frame, const FloatPoint from, const FloatPoint to,
-        const Brush& brush, const float width, const StrokeCap cap)
-    {
-        PixelPath path;
-        path.moveTo(from);
-        path.lineTo(to);
-        strokeShape(frame, path, brush, width, cap);
-    }
-
-    void fillDisc(const SceneFrame& frame, const FloatPoint center, const float radius,
-        const Brush& brush)
-    {
-        if (radius <= 0.0f)
-            return;
-        PixelPath path;
-        path.drawCircle(center, radius);
-        fillShape(frame, path, brush);
-    }
-
-    void fillOval(const SceneFrame& frame, const FloatPoint center, const float radiusX,
-        const float radiusY, const Brush& brush, const float angle)
-    {
-        if (radiusX <= 0.0f || radiusY <= 0.0f)
-            return;
-        PixelPath path;
-        path.drawEllipse({}, radiusX, radiusY);
-        fillShape(frame, path, brush, Matrix3x2::Translation(center) * Matrix3x2::Rotation(angle));
-    }
-
-    // Under a frame that only moves and scales, the box is a rectangle fill, which the CPU backend
-    // paints without the path rasterizer and Direct2D without building a geometry.
-    void fillBox(const SceneFrame& frame, const FloatRect& box, const Brush& brush)
-    {
-        const Matrix3x2& toCanvas = frame.toCanvas;
-        const bool square = toCanvas.b == 0.0f && toCanvas.c == 0.0f && toCanvas.a == toCanvas.d;
-        if (square && toCanvas.a > 0.0f)
-        {
-            const FloatRect onCanvas = FloatRect::FromCorners(
-                toCanvas.transform(box.topLeft()), toCanvas.transform(box.bottomRight()));
-            frame.canvas.fillRectangle(onCanvas, brushOnCanvas(brush, toCanvas));
-            return;
-        }
-        PixelPath path;
-        path.addRect(box);
-        fillShape(frame, path, brush);
-    }
-
-    void fillRoundedBox(const SceneFrame& frame, const FloatRect& box, const float radius,
-        const Brush& brush)
-    {
-        PixelPath path;
-        path.drawRoundedRect(box, radius, radius);
-        fillShape(frame, path, brush);
-    }
-
     void drawGlow(const SceneFrame& frame, const FloatPoint center, const float spread,
         const Color color, const float xRatio)
     {
         if (color.isTransparent() || spread <= 0.0f)
             return;
         const float halfWidth = spread / xRatio;
-        fillBox(frame,
+        frame.fillRectangle(
             FloatRect::FromCenter(center, { halfWidth, spread }),
             PointGlow{
                 .lightPos = center,

@@ -48,7 +48,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame& frame = avenue.frame;
         const FloatPoint sun = sunPosition(avenue);
         const bool night = avenue.theme == HighWireTheme::Night;
-        fillDisc(frame, sun, k_sunRadius, LinearGradient::Simple(
+        frame.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
             { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
             night ? 0xFFF4F6F1 : 0xFFFFF7C8, night ? 0xFFB7CCE2 : 0xFFFFE4A1));
         if (night)
@@ -78,7 +78,7 @@ namespace ClaFi::PathArt::HighWire
                 const float distance = 31 * std::sqrt(pseudoRandom(crater, 57));
                 const float radius = .55f + 1.65f * pseudoRandom(crater, 36);
                 const FloatPoint center = pointOnCircle({}, distance, angle);
-                fillOval(moon, center, radius, .78f * radius, SolidColor{ 0x2574839E });
+                moon.fillEllipse(center, radius, .78f * radius, SolidColor{ 0x2574839E });
             }
         }
 
@@ -91,7 +91,7 @@ namespace ClaFi::PathArt::HighWire
             { -371, 12 }, { -294, 100 }, { -207, 60 }, { -126, 174 }, { -38, 60 },
             { 68, 16 }, { 159, 147 }, { 266, 20 }, { 374, 134 }
         };
-        // Leave room for the wisp tips and camera roll in narrow views.
+        // Leave room for the wisp tips in narrow views.
         const float cloudScale = std::min(1.0f, avenue.halfWidth * .66f / 550);
         for (int bank = 0; bank < std::ssize(k_cloudBanks); ++bank)
         {
@@ -177,7 +177,8 @@ namespace ClaFi::PathArt::HighWire
         const float top = avenue.horizon + 6 * k_riverTowerLayer - lift;
         const float story = (avenue.horizon - top) / k_floors;
         const float bayWidth = k_width / (k_bays + 1);
-        PixelPath unlit;
+        const AvenueHaze haze = avenue.streetHaze(k_skylineDepths[k_riverTowerLayer]);
+        const SolidColor unlit = { haze(ambientColor(avenue.theme, 0xFF423545)) };
         PixelPath amber;
         PixelPath gold;
         constexpr float k_paneHeightShare{ .45f };
@@ -188,11 +189,19 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float center = k_left + (bay + 1) * bayWidth;
                 const float light = pseudoRandom(floor * k_bays + bay, 8.0f);
-                PixelPath& panes = light < .45f ? unlit : (light < .80f ? amber : gold);
                 const float left = center - .22f * bayWidth;
                 const float right = center + .22f * bayWidth;
                 const float sill = head + k_paneHeightShare * story;
-                addQuad(panes, { left, head }, { right, head }, { right, sill }, { left, sill });
+                const FloatRect pane = { left, head, right, sill };
+                if (light < .45f)
+                {
+                    avenue.frame.fillRectangle(pane, unlit);
+                }
+                else
+                {
+                    PixelPath& panes = light < .80f ? amber : gold;
+                    panes.addRect(pane);
+                }
             }
         }
         for (int bay = -1; bay <= 1; ++bay)
@@ -200,11 +209,8 @@ namespace ClaFi::PathArt::HighWire
             const float center = k_left + (k_distantSpireCenter + .065f * bay) * k_width;
             const float head = top - (bay == 0 ? .20f : .15f) * lift;
             const float sill = top - .055f * lift;
-            addQuad(amber, { center - .21f, head }, { center + .21f, head },
-                { center + .21f, sill }, { center - .21f, sill });
+            amber.addRect({ center - .21f, head, center + .21f, sill });
         }
-        const AvenueHaze haze = avenue.streetHaze(k_skylineDepths[k_riverTowerLayer]);
-        fillShape(avenue.frame, unlit, SolidColor{ haze(ambientColor(avenue.theme, 0xFF423545)) });
         const float paneReach = k_windowGlowShare * k_paneHeightShare * story;
         const auto drawSkylineWindows = [&](const PixelPath& panes, const Color paneLight) {
             const PathDrawLayer spill = PathDrawLayer::OuterGlow(paneLight.withOpacity(k_windowGlowOpacity),
@@ -246,11 +252,11 @@ namespace ClaFi::PathArt::HighWire
         const AvenueHaze near = avenue.streetHaze(k_skylineDepths.back());
         drawRow(k_farRoofline, k_farSkylineStone, far);
         const Color stone = ambientColor(avenue.theme, Color::between(k_farSkylineStone, k_nearSkylineStone, .5f));
-        fillBox(skyline, { -478, -88, -471, -60 }, SolidColor{ far(stone) });
+        skyline.fillRectangle({ -478, -88, -471, -60 }, SolidColor{ far(stone) });
         drawRow(k_nearRoofline, k_nearSkylineStone, near);
         for (const float lintel : { -65.0f, -60.5f, -56.0f })
         {
-            fillBox(skyline, { -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(k_skylineAmberWindow) });
+            skyline.fillRectangle({ -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(k_skylineAmberWindow) });
         }
     }
 
@@ -262,17 +268,17 @@ namespace ClaFi::PathArt::HighWire
         const auto surface = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
-        fillBox(skyline, { 108.2f, -46, 119.5f, 0 }, surface(0xFFC49780));
-        fillBox(skyline, { 117, -46, 119.5f, 0 }, surface(0xFFB98D79));
+        skyline.fillRectangle({ 108.2f, -46, 119.5f, 0 }, surface(0xFFC49780));
+        skyline.fillRectangle({ 117, -46, 119.5f, 0 }, surface(0xFFB98D79));
         for (const float x : { 110.0f, 112.5f, 115.0f })
         {
-            fillBox(skyline, { x, -44.5f, x + .60f, 0 }, surface(0xFFBC907C));
+            skyline.fillRectangle({ x, -44.5f, x + .60f, 0 }, surface(0xFFBC907C));
         }
-        fillBox(skyline, { 98.5f, -36.5f, 111.7f, 0 }, surface(0xFFB98C78));
-        fillBox(skyline, { 109.6f, -36.5f, 111.7f, 0 }, surface(0xFFAE8170));
+        skyline.fillRectangle({ 98.5f, -36.5f, 111.7f, 0 }, surface(0xFFB98C78));
+        skyline.fillRectangle({ 109.6f, -36.5f, 111.7f, 0 }, surface(0xFFAE8170));
         for (float lintel = -34.2f; lintel < -1; lintel += 3.6f)
         {
-            fillBox(skyline, { 99.6f, lintel, 108.8f, lintel + .8f }, surface(0xFFC69981));
+            skyline.fillRectangle({ 99.6f, lintel, 108.8f, lintel + .8f }, surface(0xFFC69981));
         }
         for (int layer = 0; layer < std::ssize(k_skylineSpacing); ++layer)
         {
@@ -300,8 +306,8 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Scale(.70f));
         constexpr float k_top{ -56 };
         const SolidColor masonry = surface(0xFF875B53);
-        fillBox(tower, { -8, k_top, 8, 0 }, masonry);
-        fillBox(tower, { -11, k_top, 11, k_top + 3 }, masonry);
+        tower.fillRectangle({ -8, k_top, 8, 0 }, masonry);
+        tower.fillRectangle({ -11, k_top, 11, k_top + 3 }, masonry);
         PixelPath cupola;
         cupola.moveTo(-9, k_top);
         cupola.quadTo({ -9, k_top - 7 }, { -3, k_top - 11 });
@@ -312,12 +318,12 @@ namespace ClaFi::PathArt::HighWire
         fillShape(tower, cupola, masonry);
         for (int arch = -1; arch <= 1; ++arch)
         {
-            fillRoundedBox(tower, { arch * 4.0f - 1, k_top + 4, arch * 4.0f + 1, k_top + 11 },
+            tower.fillRoundedRectangle({ arch * 4.0f - 1, k_top + 4, arch * 4.0f + 1, k_top + 11 },
                 1, surface(0xFFA37D71));
         }
         constexpr float k_musicBackdropRoof{ -31.5f };
-        fillBox(skyline, { 65, k_musicBackdropRoof, 89, 0 }, surface(0xFFA87C6E));
-        fillBox(skyline, { 85.5f, k_musicBackdropRoof, 89, 0 }, surface(0xFF9F7469));
+        skyline.fillRectangle({ 65, k_musicBackdropRoof, 89, 0 }, surface(0xFFA87C6E));
+        skyline.fillRectangle({ 85.5f, k_musicBackdropRoof, 89, 0 }, surface(0xFF9F7469));
     }
 
     LinearGradient riverGradient(const HighWireTheme theme, const AvenueHaze& haze, const float farBankY, const float nearBankY)
@@ -375,20 +381,18 @@ namespace ClaFi::PathArt::HighWire
         const float bottom = std::max(height, avenue.sceneryBounds.bottom) + padding;
         const float bottomDepth = (bottom - base) / (height - base);
         const float halfAsphalt = bottomDepth * (road + padding + road * padding / (height - base));
-        fillBox(avenue.frame, { -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bottom },
+        avenue.frame.fillRectangle({ -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bottom },
             avenue.pavementGradient(0xFFB98B76, 0xFF201D2A));
         const float backDepth = avenue.tunnelBackDepth();
         const float bankY = std::lerp(base, height, backDepth);
         const AvenueHaze haze = avenue.streetHaze(backDepth);
-        fillBox(avenue.frame, { -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bankY },
+        avenue.frame.fillRectangle({ -avenue.halfWidth - padding, base, avenue.halfWidth + padding, bankY },
             riverGradient(avenue.theme, haze, base, bankY));
         const SceneFrame river = avenue.frame.within(Matrix3x2::Translation(0, base));
         const float riverDepth = bankY - base;
-        PixelPath water;
-        addQuad(water, { avenue.sceneryBounds.left, 0 }, { avenue.sceneryBounds.right, 0 },
-            { avenue.sceneryBounds.right, riverDepth }, { avenue.sceneryBounds.left, riverDepth });
         {
-            const ScopedCanvasClip clipScope{ river.canvas, water, &river.toCanvas };
+            const FloatRect water = { avenue.sceneryBounds.left, 0, avenue.sceneryBounds.right, riverDepth };
+            const ScopedCanvasClip clipScope{ river.canvas, river.toCanvas.mapRect(water) };
             drawRiverTowerShadow(river, avenue, haze, riverDepth);
         }
         PixelPath asphalt;
@@ -414,7 +418,7 @@ namespace ClaFi::PathArt::HighWire
         });
         {
             const ScopedCanvasClip clipScope{ frame.canvas, panes, &frame.toCanvas };
-            fillBox(reflection, { -lot, 0, 2 * lot, riverDepth }, riverGradient(avenue.theme, haze, 0, riverDepth));
+            reflection.fillRectangle({ -lot, 0, 2 * lot, riverDepth }, riverGradient(avenue.theme, haze, 0, riverDepth));
             drawRiverTowerShadow(reflection, avenue, haze, riverDepth);
         }
         fillShape(frame, panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
@@ -423,7 +427,7 @@ namespace ClaFi::PathArt::HighWire
     void drawNightSky(const Avenue& avenue, const float cycleTime)
     {
         const FloatRect bounds{ -avenue.halfWidth, 0, avenue.halfWidth, avenue.height };
-        fillBox(avenue.frame, avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, avenue.height }, {
+        avenue.frame.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, avenue.height }, {
             { 0, 0xFF0B1028 }, { .22f, 0xFF172346 }, { .45f, 0xFF334972 },
             { .65f, 0xFF667493 }, { 1, 0xFF252E49 }
         } });
@@ -453,7 +457,7 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            fillBox(sky, avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
+            sky.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
                 { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
                 { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
             } });

@@ -39,7 +39,7 @@ namespace ClaFi::PathArt
     {
         const SceneFrame hat = topHatFrame(frame, pose);
         const float up = pose.upsideDown ? -1.0f : 1.0f;
-        fillOval(hat, { 0.0f, 0.0f }, k_brimRadius, k_brimDepth, SolidColor{ TopHatColors::Brim });
+        hat.fillEllipse({ 0.0f, 0.0f }, k_brimRadius, k_brimDepth, SolidColor{ TopHatColors::Brim });
         PixelPath crown;
         crown.moveTo(-23.0f, 0.0f);
         crown.lineTo(23.0f, 0.0f);
@@ -55,10 +55,10 @@ namespace ClaFi::PathArt
         band.lineTo(-23.6f, -13.0f * up);
         band.close();
         fillShape(hat, band, SolidColor{ TopHatColors::Band });
-        fillOval(hat, { 0.0f, -k_crownHeight * up }, 25.0f, 4.5f,
+        hat.fillEllipse({ 0.0f, -k_crownHeight * up }, 25.0f, 4.5f,
             SolidColor{ TopHatColors::CrownTop });
         if (pose.upsideDown)
-            fillOval(hat, { 0.0f, -0.5f }, k_openingRadius, k_openingDepth,
+            hat.fillEllipse({ 0.0f, -0.5f }, k_openingRadius, k_openingDepth,
                 SolidColor{ TopHatColors::Inside });
     }
 

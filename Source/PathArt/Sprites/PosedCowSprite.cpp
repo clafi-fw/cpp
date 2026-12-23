@@ -43,7 +43,7 @@ namespace ClaFi::PathArt
         const float legSwing = pose.stride ? std::sin(stepAngle) * 0.32f : 0.0f;
         const float hipY = -30.0f - bob;
 
-        fillOval(cow, { -2.0f, 1.0f }, 52.0f, 6.0f, SolidColor{ colors.shadow.faded(0.9f) });
+        cow.fillEllipse({ -2.0f, 1.0f }, 52.0f, 6.0f, SolidColor{ colors.shadow.faded(0.9f) });
         drawLeg(cow, { -34.0f, hipY }, -legSwing, farLimb, tipInk);
         drawLeg(cow, { 26.0f, hipY }, legSwing, farLimb, tipInk);
 
@@ -54,7 +54,7 @@ namespace ClaFi::PathArt
         tail.quadTo({ -58.0f + pose.tailSwing * 10.0f, -44.0f - k_bodyLift },
             { tailTip, -24.0f - k_bodyLift });
         strokeShape(cow, tail, SolidColor{ farLimb }, 2.6f);
-        fillOval(cow, { tailTip, -22.0f - k_bodyLift }, 3.0f, 6.0f, tipInk, pose.tailSwing);
+        cow.fillEllipse({ tailTip, -22.0f - k_bodyLift }, 3.0f, 6.0f, tipInk, pose.tailSwing);
 
         const SceneFrame body = cow.within(Matrix3x2::Translation(0.0f, -bodyRise));
         PixelPath outline;
@@ -78,11 +78,11 @@ namespace ClaFi::PathArt
         const SolidColor spots{ colors.spots };
         {
             const ScopedCanvasClip clipScope{ frame.canvas, outline, &bodyToCanvas };
-            fillOval(body, { -28.0f, -54.0f }, 14.0f, 10.0f, spots, 0.3f);
-            fillOval(body, { 8.0f, -44.0f }, 11.0f, 9.0f, spots, -0.4f);
-            fillOval(body, { 34.0f, -60.0f }, 8.0f, 6.0f, spots, 0.2f);
+            body.fillEllipse({ -28.0f, -54.0f }, 14.0f, 10.0f, spots, 0.3f);
+            body.fillEllipse({ 8.0f, -44.0f }, 11.0f, 9.0f, spots, -0.4f);
+            body.fillEllipse({ 34.0f, -60.0f }, 8.0f, 6.0f, spots, 0.2f);
         }
-        fillOval(body, { -16.0f, -28.0f }, 7.0f, 4.0f, SolidColor{ colors.snout });
+        body.fillEllipse({ -16.0f, -28.0f }, 7.0f, 4.0f, SolidColor{ colors.snout });
 
         drawLeg(cow, { -40.0f, hipY }, legSwing, colors.body, tipInk);
         drawLeg(cow, { 32.0f, hipY }, -legSwing, colors.body, tipInk);
@@ -110,12 +110,12 @@ namespace ClaFi::PathArt
         shape.arcTo({ 11.0f, 11.0f }, 0.0f, ArcSize::Small, ArcSweep::Clockwise, { -2.0f, -12.0f });
         shape.close();
         fillShape(head, shape, SolidColor{ colors.body });
-        fillOval(head, { 29.0f, 5.0f + pose.chew * 0.5f }, 8.0f, 7.5f,
+        head.fillEllipse({ 29.0f, 5.0f + pose.chew * 0.5f }, 8.0f, 7.5f,
             SolidColor{ colors.snout });
-        fillDisc(head, { 32.0f, 3.0f }, 1.3f, SolidColor{ colors.detail });
-        fillDisc(head, { 12.0f, -4.0f }, 2.2f, SolidColor{ colors.detail });
-        fillOval(head, { 4.0f, -6.0f }, 6.0f, 5.0f, spots);
-        fillOval(head, { 0.0f, -10.0f }, 8.0f, 3.5f, SolidColor{ far }, -0.6f);
+        head.fillCircle({ 32.0f, 3.0f }, 1.3f, SolidColor{ colors.detail });
+        head.fillCircle({ 12.0f, -4.0f }, 2.2f, SolidColor{ colors.detail });
+        head.fillEllipse({ 4.0f, -6.0f }, 6.0f, 5.0f, spots);
+        head.fillEllipse({ 0.0f, -10.0f }, 8.0f, 3.5f, SolidColor{ far }, -0.6f);
         horn.clear();
         horn.moveTo(4.0f, -12.0f);
         horn.quadTo({ 3.5f, -17.0f }, { 8.0f, -19.5f });

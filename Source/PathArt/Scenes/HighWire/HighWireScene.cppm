@@ -153,7 +153,7 @@ namespace ClaFi::PathArt
         std::optional<SceneTime> m_lastSceneTime{};
         float m_followDragX{};
         float m_followDragPanX{};
-        FloatPoint m_followHeightPan{};
+        float m_followPanY{};
         float m_visibleFollowReturnShare{ 1.0f };
         FollowAxis m_followCorrectionY{};
         bool m_startFollowFromManualPan{};

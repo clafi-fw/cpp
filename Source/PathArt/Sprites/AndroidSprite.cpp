@@ -246,7 +246,7 @@ namespace ClaFi::PathArt
     {
         const SceneFrame body = bodyFrameOf(frame, pose);
         drawLegs(body, pose);
-        fillRoundedBox(body, k_pelvisBox, 8.0f, SolidColor{ AndroidColors::Pelvis });
+        body.fillRoundedRectangle(k_pelvisBox, 8.0f, SolidColor{ AndroidColors::Pelvis });
         // A tutu looks the same from every side, so it keeps its width as the figure turns.
         if (pose.wearsTutu)
         {
@@ -271,24 +271,24 @@ namespace ClaFi::PathArt
         const SceneFrame upper = androidUpperFrame(frame, pose);
         const SceneFrame head = upper.within(headToUpper(pose));
         drawLegs(body, pose, &silhouette);
-        fillRoundedBox(body, k_pelvisBox, 8.0f, silhouette);
-        fillRoundedBox(upper, k_torsoBox, 18.0f, silhouette);
+        body.fillRoundedRectangle(k_pelvisBox, 8.0f, silhouette);
+        upper.fillRoundedRectangle(k_torsoBox, 18.0f, silhouette);
         if (pose.wearsSequinJacket)
         {
             drawSequinJacket(upper, pose, &silhouette);
         }
-        fillBox(neckFrameOf(upper, pose), k_neckBox, silhouette);
-        fillDisc(head, { -38.0f, -28.0f }, 8.0f, silhouette);
-        fillDisc(head, { 38.0f, -28.0f }, 8.0f, silhouette);
-        fillRoundedBox(head, k_skullBox, 22.0f, silhouette);
+        neckFrameOf(upper, pose).fillRectangle(k_neckBox, silhouette);
+        head.fillCircle({ -38.0f, -28.0f }, 8.0f, silhouette);
+        head.fillCircle({ 38.0f, -28.0f }, 8.0f, silhouette);
+        head.fillRoundedRectangle(k_skullBox, 22.0f, silhouette);
         if (pose.wearsFedora)
         {
             drawFedora(head, &silhouette);
         }
         const float antennaFoot = pose.wearsFedora ? k_fedoraAntennaFoot : -58.0f;
         const float stalkTop = antennaFoot - k_antennaStalkLength;
-        drawSegment(head, { 0.0f, antennaFoot }, { 0.0f, stalkTop }, silhouette, 3.0f);
-        fillDisc(head, { 0.0f, stalkTop - k_antennaTipRadius }, k_antennaTipRadius, silhouette);
+        head.drawLine({ 0.0f, antennaFoot }, { 0.0f, stalkTop }, silhouette, 3.0f);
+        head.fillCircle({ 0.0f, stalkTop - k_antennaTipRadius }, k_antennaTipRadius, silhouette);
         drawArms(upper, pose, &silhouette);
     }
 
@@ -408,9 +408,9 @@ namespace ClaFi::PathArt
                 if (pose.kneeling)
                 {
                     const FloatPoint knee = side.foot;
-                    fillOval(body, knee + FloatPoint{ sign * 2.0f, 4.0f }, 12.0f, 8.0f, foot);
-                    drawSegment(body, hip, knee, limb, 16.0f);
-                    fillDisc(body, knee, 9.0f, joint);
+                    body.fillEllipse(knee + FloatPoint{ sign * 2.0f, 4.0f }, 12.0f, 8.0f, foot);
+                    body.drawLine(hip, knee, limb, 16.0f);
+                    body.fillCircle(knee, 9.0f, joint);
                     continue;
                 }
                 const BendToward outward = which == AudienceSide::Left
@@ -418,23 +418,23 @@ namespace ClaFi::PathArt
                     : BendToward::Right;
                 Limb leg = stretchToward(hip, side.foot, 47.0f, 47.0f, outward);
                 leg.joint.x += side.kneeOffsetX;
-                drawSegment(body, hip, leg.joint, limb, 16.0f);
-                drawSegment(body, leg.joint, leg.end, limb, 16.0f);
-                fillDisc(body, leg.joint, 9.0f, joint);
+                body.drawLine(hip, leg.joint, limb, 16.0f);
+                body.drawLine(leg.joint, leg.end, limb, 16.0f);
+                body.fillCircle(leg.joint, 9.0f, joint);
                 if (pose.wearsPointeShoes && !silhouette)
                     drawPointeRibbons(body, leg);
                 const SceneFrame sole = body.within(Matrix3x2::Translation(leg.end)
                     * Matrix3x2::Rotation(side.footTurn));
                 const float toeSide = which == AudienceSide::Left ? -19.0f : -13.0f;
-                fillRoundedBox(sole, { toeSide, -3.0f, toeSide + 32.0f, 14.0f }, 6.0f, foot);
+                sole.fillRoundedRectangle({ toeSide, -3.0f, toeSide + 32.0f, 14.0f }, 6.0f, foot);
                 if (pose.wearsPointeShoes && !silhouette)
                 {
-                    drawSegment(sole, { toeSide + 4.0f, 1.0f }, { toeSide + 28.0f, 1.0f },
+                    sole.drawLine({ toeSide + 4.0f, 1.0f }, { toeSide + 28.0f, 1.0f },
                         SolidColor{ AndroidColors::SatinShine }, 1.6f);
                 }
                 else if (pose.highlightFeet && !silhouette)
                 {
-                    drawSegment(sole, { toeSide + 6.0f, 1.0f }, { toeSide + 26.0f, 1.0f },
+                    sole.drawLine({ toeSide + 6.0f, 1.0f }, { toeSide + 26.0f, 1.0f },
                         SolidColor{ AndroidColors::FootHighlight }, 2.0f);
                 }
             }
@@ -475,13 +475,13 @@ namespace ClaFi::PathArt
                 for (int i = 0; i != 3; ++i)
                 {
                     const float top = -92.0f + static_cast<float>(i) * 13.0f;
-                    fillRoundedBox(upper, { -20.0f, top, 20.0f, top + 6.0f }, 3.0f,
+                    upper.fillRoundedRectangle({ -20.0f, top, 20.0f, top + 6.0f }, 3.0f,
                         SolidColor{ AndroidColors::Vent });
                 }
             }
             else
             {
-                fillRoundedBox(upper, { -24.0f, -89.0f, 24.0f, -49.0f }, 7.0f,
+                upper.fillRoundedRectangle({ -24.0f, -89.0f, 24.0f, -49.0f }, 7.0f,
                     SolidColor{ AndroidColors::Panel });
                 const int chasing = static_cast<int>(fractionalPart(pose.cycleTime * 32.0f) * 3.0f);
                 for (int i = 0; i != 3; ++i)
@@ -493,18 +493,18 @@ namespace ClaFi::PathArt
                         || (pose.lights == ChestLights::Pink && i == k_pinkLight);
                     if (lit)
                         drawGlow(upper, light, 12.0f, color.withOpacity(0.6f));
-                    fillDisc(upper, light, 4.2f,
+                    upper.fillCircle(light, 4.2f,
                         SolidColor{ color.withOpacity(lit ? 1.0f : 0.28f) });
                 }
             }
-            fillBox(neckFrameOf(upper, pose), k_neckBox, SolidColor{ AndroidColors::Neck });
+            neckFrameOf(upper, pose).fillRectangle(k_neckBox, SolidColor{ AndroidColors::Neck });
         }
 
         void drawSequin(const SceneFrame& frame, const FloatPoint center, const float shimmer)
         {
             const float phase = fractionalPart(shimmer);
             const float highlight = 1.0f - smoothStep(0.0f, 0.22f, std::abs(phase - 0.5f));
-            fillDisc(frame, center, 1.1f + 0.9f * highlight,
+            frame.fillCircle(center, 1.1f + 0.9f * highlight,
                 SolidColor{ Color::between(JacketColors::Sequin, JacketColors::Glint, highlight) });
         }
 
@@ -514,7 +514,7 @@ namespace ClaFi::PathArt
             const SolidColor cloth = silhouette ? *silhouette : SolidColor{ JacketColors::Cloth };
             if (pose.facing < 0.0f)
             {
-                fillRoundedBox(upper, k_torsoBox, 18.0f, cloth);
+                upper.fillRoundedRectangle(k_torsoBox, 18.0f, cloth);
             }
             for (const float side : { -1.0f, 1.0f })
             {
@@ -564,11 +564,11 @@ namespace ClaFi::PathArt
         {
             if (silhouette)
             {
-                drawSegment(upper, from, to, *silhouette, width);
+                upper.drawLine(from, to, *silhouette, width);
                 return;
             }
-            drawSegment(upper, from, to, SolidColor{ JacketColors::Edge }, width);
-            drawSegment(upper, from, to, SolidColor{ JacketColors::Cloth }, width - 2.8f);
+            upper.drawLine(from, to, SolidColor{ JacketColors::Edge }, width);
+            upper.drawLine(from, to, SolidColor{ JacketColors::Cloth }, width - 2.8f);
             const FloatPoint span = to - from;
             const float length = span.length();
             if (length < 8.0f)
@@ -635,8 +635,8 @@ namespace ClaFi::PathArt
             const bool fromBehind = pose.facing < 0.0f;
             const SceneFrame head = upper.within(headToUpper(pose));
             const SolidColor joint{ AndroidColors::Joint };
-            fillDisc(head, { -38.0f, -28.0f }, 8.0f, joint);
-            fillDisc(head, { 38.0f, -28.0f }, 8.0f, joint);
+            head.fillCircle({ -38.0f, -28.0f }, 8.0f, joint);
+            head.fillCircle({ 38.0f, -28.0f }, 8.0f, joint);
             PixelPath skull;
             skull.drawRoundedRect(k_skullBox, 22.0f, 22.0f);
             fillShape(head, skull, LinearGradient::Simple({ -30.0f, -58.0f }, { 30.0f, 0.0f },
@@ -645,16 +645,16 @@ namespace ClaFi::PathArt
             strokeShape(head, skull, SolidColor{ AndroidColors::MetalEdge }, 1.6f);
             if (fromBehind)
             {
-                fillRoundedBox(head, { -22.0f, -44.0f, 22.0f, -20.0f }, 9.0f,
+                head.fillRoundedRectangle({ -22.0f, -44.0f, 22.0f, -20.0f }, 9.0f,
                     SolidColor{ AndroidColors::HeadShade.withOpacity(0.7f) });
-                fillDisc(head, { -14.0f, -32.0f }, 2.2f, SolidColor{ AndroidColors::Vent });
-                fillDisc(head, { 14.0f, -32.0f }, 2.2f, SolidColor{ AndroidColors::Vent });
+                head.fillCircle({ -14.0f, -32.0f }, 2.2f, SolidColor{ AndroidColors::Vent });
+                head.fillCircle({ 14.0f, -32.0f }, 2.2f, SolidColor{ AndroidColors::Vent });
             }
             else
             {
                 // bowing, the face goes down and the eyes look at the floor
                 const float faceDrop = 6.0f * pose.bow;
-                fillRoundedBox(head, { -28.0f, -46.0f + faceDrop, 28.0f, -21.0f + faceDrop }, 10.0f,
+                head.fillRoundedRectangle({ -28.0f, -46.0f + faceDrop, 28.0f, -21.0f + faceDrop }, 10.0f,
                     SolidColor{ AndroidColors::Visor });
                 const float blink = fractionalPart(pose.cycleTime * 4.0f + 0.2f) > 0.975f
                     ? 0.15f
@@ -673,7 +673,7 @@ namespace ClaFi::PathArt
                         left + 14.0f,
                         eyeY + eyeHeight * 0.5f
                     };
-                    fillRoundedBox(head, eye, 4.0f * opening, SolidColor{ AndroidColors::Eye });
+                    head.fillRoundedRectangle(eye, 4.0f * opening, SolidColor{ AndroidColors::Eye });
                 }
                 PixelPath grille;
                 for (int i = 0; i != 3; ++i)
@@ -703,12 +703,12 @@ namespace ClaFi::PathArt
                 drawTopHat(head, k_wornHat);
                 drawTopHatBrimLip(head, k_wornHat);
             }
-            drawSegment(antennaFrame, { 0.0f, antennaFoot }, { 0.0f, stalkTop },
+            antennaFrame.drawLine({ 0.0f, antennaFoot }, { 0.0f, stalkTop },
                 SolidColor{ AndroidColors::Neck }, 3.0f);
             if (antennaLit)
                 drawGlow(antennaFrame, { 0.0f, ballY }, 14.0f,
                     AndroidColors::AntennaGlow.withOpacity(0.6f));
-            fillDisc(antennaFrame, { 0.0f, ballY }, k_antennaTipRadius,
+            antennaFrame.fillCircle({ 0.0f, ballY }, k_antennaTipRadius,
                 SolidColor{ antennaLit ? AndroidColors::AntennaOn : AndroidColors::AntennaOff });
         }
 
@@ -730,7 +730,7 @@ namespace ClaFi::PathArt
                 }
                 else
                 {
-                    drawSegment(upper, shoulder, arm.joint, limb, 13.0f);
+                    upper.drawLine(shoulder, arm.joint, limb, 13.0f);
                 }
                 if (silhouette || !pose.side(which).forearmOnTop)
                 {
@@ -738,7 +738,7 @@ namespace ClaFi::PathArt
                 }
                 if (!pose.wearsSequinJacket)
                 {
-                    fillDisc(upper, shoulder, 11.0f, joint);
+                    upper.fillCircle(shoulder, 11.0f, joint);
                 }
             }
         }
@@ -776,7 +776,7 @@ namespace ClaFi::PathArt
             fillShape(hand, glove, LinearGradient::Simple({ 2.0f, -8.0f }, { 4.0f, 13.0f },
                 GloveColors::White, GloveColors::Shade));
             strokeShape(hand, glove, SolidColor{ GloveColors::Seam }, 0.9f);
-            drawSegment(hand, { -7.0f, -5.0f }, { -7.0f, 6.0f },
+            hand.drawLine({ -7.0f, -5.0f }, { -7.0f, 6.0f },
                 SolidColor{ GloveColors::Seam }, 0.8f);
             constexpr std::array<FloatPoint, 5> k_sequins{
                 FloatPoint{ -2.0f, 1.0f }, { 2.0f, -3.0f }, { 3.0f, 4.0f },
@@ -784,7 +784,7 @@ namespace ClaFi::PathArt
             };
             for (const FloatPoint center : k_sequins)
             {
-                fillDisc(hand, center, 0.85f, SolidColor{ GloveColors::Sequin });
+                hand.fillCircle(center, 0.85f, SolidColor{ GloveColors::Sequin });
             }
         }
 
@@ -805,8 +805,8 @@ namespace ClaFi::PathArt
             }
             else
             {
-                drawSegment(upper, arm.joint, arm.end, limb, 12.0f);
-                fillDisc(upper, arm.joint, 7.5f, joint);
+                upper.drawLine(arm.joint, arm.end, limb, 12.0f);
+                upper.fillCircle(arm.joint, 7.5f, joint);
             }
             if (side.handShape == HandShape::Fist)
             {
@@ -828,7 +828,7 @@ namespace ClaFi::PathArt
             }
             else
             {
-                fillDisc(upper, arm.end, side.palmRadius, hand);
+                upper.fillCircle(arm.end, side.palmRadius, hand);
             }
         }
     }

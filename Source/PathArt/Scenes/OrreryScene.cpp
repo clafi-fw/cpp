@@ -256,7 +256,7 @@ namespace ClaFi::PathArt
     {
         const float width = frame.width;
         const float height = frame.height;
-        fillBox(frame, { 0.0f, 0.0f, width, height }, LinearGradient::Simple({ 0.0f, 0.0f },
+        frame.fillRectangle({ 0.0f, 0.0f, width, height }, LinearGradient::Simple({ 0.0f, 0.0f },
             { width, height }, OrreryColors::SpaceTop, OrreryColors::SpaceBottom));
         // the Milky Way, a band of glows corner to corner
         for (int i = 0; i != 12; ++i)

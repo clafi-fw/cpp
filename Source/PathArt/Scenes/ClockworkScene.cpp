@@ -265,7 +265,7 @@ namespace ClaFi::PathArt
         const float unit = frame.unit;
         const float width = frame.width;
         const float height = frame.height;
-        fillBox(frame, { 0.0f, 0.0f, width, height },
+        frame.fillRectangle({ 0.0f, 0.0f, width, height },
             LinearGradient::Simple({ 0.0f, 0.0f }, { width, height }, ClockworkColors::BackTop,
                 ClockworkColors::BackBottom));
         const float inset = 14.0f * unit;
@@ -316,33 +316,33 @@ namespace ClaFi::PathArt
         const FloatPoint gauge = pipework.gauge;
         const float gaugeRadius = pipework.gaugeRadius;
         const float branchHalf = 6.0f * size;
-        drawSegment(frame, gauge + FloatPoint{ gaugeRadius, 0.0f }, { pipeX, gauge.y },
+        frame.drawLine(gauge + FloatPoint{ gaugeRadius, 0.0f }, { pipeX, gauge.y },
             pipeMetal({ 0.0f, gauge.y - branchHalf }, { 0.0f, gauge.y + branchHalf }),
             2.0f * branchHalf, StrokeCap::Butt);
 
         const float pipeHalf = k_pipeRadius * size;
         const float rightEnd = frame.width - inset;
-        drawSegment(frame, { inset, pipeY }, { rightEnd, pipeY },
+        frame.drawLine({ inset, pipeY }, { rightEnd, pipeY },
             pipeMetal({ 0.0f, pipeY - pipeHalf }, { 0.0f, pipeY + pipeHalf }), 2.0f * pipeHalf,
             StrokeCap::Butt);
         const float pipeTop = pipeY - (k_valveHeight - valveBody.bottom) * size;
-        drawSegment(frame, { pipeX, pipeY + pipeHalf }, { pipeX, pipeTop },
+        frame.drawLine({ pipeX, pipeY + pipeHalf }, { pipeX, pipeTop },
             pipeMetal({ pipeX - pipeHalf, 0.0f }, { pipeX + pipeHalf, 0.0f }), 2.0f * pipeHalf,
             StrokeCap::Butt);
         const FloatPoint junction = { pipeX, pipeY };
         const FloatPoint junctionCorner = { 14.0f * size, 14.0f * size };
-        fillDisc(frame, junction, 14.0f * size,
+        frame.fillCircle(junction, 14.0f * size,
             pipeMetal(junction - junctionCorner, junction + junctionCorner));
         const SceneFrame upright = uprightPipeFrame(frame, pipework, size);
         const LinearGradient brass = LinearGradient::Simple({ -9.0f, 0.0f }, { 12.0f, 0.0f },
             ClockworkColors::FlangeLight, ClockworkColors::BobShade);
         const float ringTop = valveBody.bottom + 6.0f;
-        fillRoundedBox(upright, { -12.0f, ringTop, 12.0f, ringTop + 8.0f }, 2.0f, brass);
-        drawSegment(upright, {}, k_safetyOutlet, brass, 6.0f, StrokeCap::Butt);
-        drawSegment(upright, k_safetyOutlet - FloatPoint{ 0.0f, 3.5f },
+        upright.fillRoundedRectangle({ -12.0f, ringTop, 12.0f, ringTop + 8.0f }, 2.0f, brass);
+        upright.drawLine({}, k_safetyOutlet, brass, 6.0f, StrokeCap::Butt);
+        upright.drawLine(k_safetyOutlet - FloatPoint{ 0.0f, 3.5f },
             k_safetyOutlet + FloatPoint{ 0.0f, 3.5f }, SolidColor{ ClockworkColors::FlangeLight },
             2.5f);
-        fillBox(upright, valveBody, SolidColor{ ClockworkColors::SteelShade });
+        upright.fillRectangle(valveBody, SolidColor{ ClockworkColors::SteelShade });
         const float flangeHalf = 13.0f * size;
         const LinearGradient flangeMetal = LinearGradient::Simple({ 0.0f, pipeY - flangeHalf },
             { 0.0f, pipeY + flangeHalf }, ClockworkColors::FlangeLight, ClockworkColors::BobShade);
@@ -356,7 +356,7 @@ namespace ClaFi::PathArt
                 flangeX + 4.0f * size,
                 pipeY + flangeHalf
             };
-            fillBox(frame, flange, flangeMetal);
+            frame.fillRectangle(flange, flangeMetal);
         }
 
         const float valveX = pipework.valveX;
@@ -366,17 +366,17 @@ namespace ClaFi::PathArt
             valveX + 7.0f * size,
             pipeY - 8.0f * size
         };
-        fillBox(frame, valve, LinearGradient::Simple({ 0.0f, pipeY - 28.0f * size },
+        frame.fillRectangle(valve, LinearGradient::Simple({ 0.0f, pipeY - 28.0f * size },
             { 0.0f, pipeY }, ClockworkColors::BobFaceLight, ClockworkColors::BobShade));
-        drawSegment(frame, { valveX - 16.0f * size, pipeY - 30.0f * size },
+        frame.drawLine({ valveX - 16.0f * size, pipeY - 30.0f * size },
             { valveX + 16.0f * size, pipeY - 30.0f * size },
             SolidColor{ ClockworkColors::Valve }, 5.0f * size);
 
         const FloatPoint gaugeCorner = { gaugeRadius, gaugeRadius };
-        fillDisc(frame, gauge, gaugeRadius + 6.0f * size,
+        frame.fillCircle(gauge, gaugeRadius + 6.0f * size,
             LinearGradient::Simple(gauge - gaugeCorner, gauge + gaugeCorner,
             ClockworkColors::GaugeRimLight, ClockworkColors::BobShade));
-        fillDisc(frame, gauge, gaugeRadius, SolidColor{ ClockworkColors::GaugeFace });
+        frame.fillCircle(gauge, gaugeRadius, SolidColor{ ClockworkColors::GaugeFace });
         PixelPath ticks;
         for (int i = 0; i <= 10; ++i)
         {
@@ -416,10 +416,10 @@ namespace ClaFi::PathArt
             + 0.26f * (lowerBurstAge - smoothStep(0.0f, 0.24f, lowerBurstAge));
         const float degrees = std::lerp(k_gaugeLowDegrees, k_gaugeHighDegrees,
             std::clamp(pressure, 0.0f, 1.0f));
-        drawSegment(frame, pipework.gauge,
+        frame.drawLine(pipework.gauge,
             onDial(pipework, degrees, pipework.gaugeRadius * 0.82f),
             SolidColor{ ClockworkColors::Needle }, 2.4f * size);
-        fillDisc(frame, pipework.gauge, 4.0f * size, SolidColor{ ClockworkColors::GaugeInk });
+        frame.fillCircle(pipework.gauge, 4.0f * size, SolidColor{ ClockworkColors::GaugeInk });
     }
 
     namespace
@@ -594,22 +594,22 @@ namespace ClaFi::PathArt
             }
             strokeShape(frame, legs, SolidColor{ ClockworkColors::Shadow }, 2.8f);
             strokeShape(frame, legs, SolidColor{ ClockworkColors::SpiderLeg }, 1.35f);
-            fillOval(frame, { 0.0f, 4.0f }, 6.5f, 8.0f, LinearGradient::Simple(
+            frame.fillEllipse({ 0.0f, 4.0f }, 6.5f, 8.0f, LinearGradient::Simple(
                 { -4.0f, -2.0f }, { 4.0f, 8.0f }, ClockworkColors::SpiderShellLight,
                 ClockworkColors::SpiderShell));
             PixelPath marking;
             marking.moveTo(-3.5f, 3.0f);
             marking.quadTo({ 0.0f, 7.5f }, { 3.5f, 3.0f });
             strokeShape(frame, marking, SolidColor{ ClockworkColors::FlangeLight }, 1.4f);
-            fillOval(frame, { 0.0f, -4.5f }, 5.1f, 4.8f,
+            frame.fillEllipse({ 0.0f, -4.5f }, 5.1f, 4.8f,
                 SolidColor{ ClockworkColors::SpiderShell });
             const float eyeRadius = std::lerp(1.25f, 3.0f, eyeWidening);
             const float eyeOffset = std::lerp(2.0f, 3.2f, eyeWidening);
             for (const float side : { -1.0f, 1.0f })
             {
                 const FloatPoint eye{ side * eyeOffset, -6.5f - eyeWidening };
-                fillDisc(frame, eye, eyeRadius, SolidColor{ ClockworkColors::GaugeFace });
-                fillDisc(frame, eye, 1.05f * eyeWidening, SolidColor{ ClockworkColors::Needle });
+                frame.fillCircle(eye, eyeRadius, SolidColor{ ClockworkColors::GaugeFace });
+                frame.fillCircle(eye, 1.05f * eyeWidening, SolidColor{ ClockworkColors::Needle });
             }
         }
 
@@ -623,7 +623,7 @@ namespace ClaFi::PathArt
             if (phase < k_silkBreak)
             {
                 const float silk = smoothStep(k_spiderLosesGrip, k_spiderApex, phase);
-                drawSegment(frame, k_safetyOutlet, spinneret,
+                frame.drawLine(k_safetyOutlet, spinneret,
                     SolidColor{ ClockworkColors::Steam.withOpacity(0.55f * silk) }, 1.0f);
                 return;
             }
@@ -658,8 +658,8 @@ namespace ClaFi::PathArt
             const float lift = smoothStep(0.0f, 0.075f, steamAge)
                 * (1.0f - smoothStep(0.25f, 0.63f, steamAge));
             const float capY = -7.0f - 4.5f * release.scale * lift;
-            drawSegment(frame, { 0.0f, capY }, {}, SolidColor{ ClockworkColors::SteelLight }, 3.0f);
-            fillRoundedBox(frame, { -10.0f, capY - 3.0f, 10.0f, capY + 2.0f }, 2.0f,
+            frame.drawLine({ 0.0f, capY }, {}, SolidColor{ ClockworkColors::SteelLight }, 3.0f);
+            frame.fillRoundedRectangle({ -10.0f, capY - 3.0f, 10.0f, capY + 2.0f }, 2.0f,
                 SolidColor{ ClockworkColors::Valve });
             if (steamAge > 0.0f && steamAge < 0.7f)
             {

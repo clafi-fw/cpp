@@ -55,7 +55,7 @@ namespace ClaFi::PathArt
         }
         strokeShape(turning, spokes, SolidColor{ colors.spokes }, 3.2f);
 
-        fillDisc(wheel, {}, 7.0f, SolidColor{ colors.hub });
-        fillDisc(wheel, {}, 3.5f, SolidColor{ colors.axle });
+        wheel.fillCircle({}, 7.0f, SolidColor{ colors.hub });
+        wheel.fillCircle({}, 3.5f, SolidColor{ colors.axle });
     }
 }

@@ -589,7 +589,7 @@ namespace ClaFi::PathArt
             const float farthest = std::max(disc.center.x, frame.width - disc.center.x);
             if (farthest >= disc.radius)
             {
-                fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
+                frame.fillRectangle(FloatRect::FromSize({ frame.width, frame.height }),
                     LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height },
                         EarthSceneColors::SpaceTop, EarthSceneColors::SpaceBottom));
                 return;
@@ -597,7 +597,7 @@ namespace ClaFi::PathArt
             const float limbLowest = disc.center.y
                 - std::sqrt(disc.radius * disc.radius - farthest * farthest);
             const float bottom = std::min(frame.height, limbLowest + 2.0f * frame.unit);
-            fillBox(frame, FloatRect::FromSize({ frame.width, bottom }),
+            frame.fillRectangle(FloatRect::FromSize({ frame.width, bottom }),
                 LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, frame.height },
                     EarthSceneColors::SpaceTop, EarthSceneColors::SpaceBottom));
         }
@@ -608,7 +608,7 @@ namespace ClaFi::PathArt
             outline.drawCircle(disc.center, disc.radius);
             const ScopedCanvasClip clipScope{ frame.canvas, outline, &frame.toCanvas };
             const float top = disc.center.y - disc.radius;
-            fillBox(frame, FloatRect::FromSize({ frame.width, frame.height }),
+            frame.fillRectangle(FloatRect::FromSize({ frame.width, frame.height }),
                 LinearGradient::Simple({ 0.0f, top }, { 0.0f, top + disc.radius * 0.45f },
                 EarthSceneColors::OceanLimb, EarthSceneColors::OceanDeep));
         }

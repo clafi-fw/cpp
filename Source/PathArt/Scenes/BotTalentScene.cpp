@@ -141,9 +141,9 @@ namespace ClaFi::PathArt
             };
             swing = std::exp(-joltAge / 0.9f) * std::sin(k_2Pi * joltAge * 1.3f);
             // The stage moved off an edge leaves a strip there, filled in the stage's own colors.
-            fillBox(frame, FloatRect::FromSize({ frame.width, 10.0f * unit }),
+            frame.fillRectangle(FloatRect::FromSize({ frame.width, 10.0f * unit }),
                 SolidColor{ BotTalentColors::WallTop });
-            fillBox(frame, { 0.0f, frame.height - 10.0f * unit, frame.width, frame.height },
+            frame.fillRectangle({ 0.0f, frame.height - 10.0f * unit, frame.width, frame.height },
                 SolidColor{ BotTalentColors::FloorFront });
         }
         const SceneFrame shaken = joltAge >= 0.0f
@@ -225,13 +225,13 @@ namespace ClaFi::PathArt
         const float centerX = width * 0.5f;
         const float floorTop = height * k_floorTopShare;
 
-        fillBox(frame, { 0.0f, 0.0f, width, floorTop },
+        frame.fillRectangle({ 0.0f, 0.0f, width, floorTop },
             LinearGradient::Simple({ 0.0f, 0.0f }, { 0.0f, floorTop }, BotTalentColors::WallTop,
                 BotTalentColors::WallBottom));
         drawGlow(frame, { centerX - 40.0f * unit, floorTop - 30.0f * unit }, 300.0f * unit,
             BotTalentColors::WallGlow.withOpacity(0.35f), 0.55f);
 
-        fillBox(frame, { 0.0f, floorTop, width, height },
+        frame.fillRectangle({ 0.0f, floorTop, width, height },
             LinearGradient::Simple({ 0.0f, floorTop }, { 0.0f, height }, BotTalentColors::FloorBack,
                 BotTalentColors::FloorFront));
 
@@ -259,7 +259,7 @@ namespace ClaFi::PathArt
             seam.lineTo(width, y);
         }
         seams.draw();
-        fillBox(frame, { 0.0f, floorTop - 4.0f * unit, width, floorTop + 3.0f * unit },
+        frame.fillRectangle({ 0.0f, floorTop - 4.0f * unit, width, floorTop + 3.0f * unit },
             SolidColor{ BotTalentColors::FloorEdge.withOpacity(0.85f) });
     }
 

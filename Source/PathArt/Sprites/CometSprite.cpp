@@ -304,7 +304,7 @@ namespace ClaFi::PathArt
             }
             drawGlow(frame, head, 48.0f * unit, CometColors::Coma.withOpacity(0.55f));
             drawGlow(frame, head, 16.0f * unit, CometColors::Nucleus.withOpacity(0.95f));
-            fillDisc(frame, head, 4.0f * unit, SolidColor{ CometColors::Nucleus });
+            frame.fillCircle(head, 4.0f * unit, SolidColor{ CometColors::Nucleus });
         }
     }
 }

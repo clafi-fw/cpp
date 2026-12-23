@@ -75,8 +75,8 @@ namespace ClaFi::PathArt
         const FloatPoint direction = along * (1.0f / length);
         const FloatPoint tail = hand - direction * (8.0f * unit);
         const FloatPoint tipStart = tip - direction * (10.0f * unit);
-        drawSegment(frame, tail, tip, SolidColor{ WandColors::Shaft }, 5.5f * unit);
-        drawSegment(frame, tipStart, tip, SolidColor{ WandColors::Tip }, 5.5f * unit);
+        frame.drawLine(tail, tip, SolidColor{ WandColors::Shaft }, 5.5f * unit);
+        frame.drawLine(tipStart, tip, SolidColor{ WandColors::Tip }, 5.5f * unit);
     }
 
     MarionetteStand marionetteStandOf(const ActStage& stage)
@@ -105,13 +105,13 @@ namespace ClaFi::PathArt
         if (pose.shown < 1.0f)
             fading.emplace(frame.canvas, pose.shown);
         const float unit = frame.unit;
-        fillOval(frame, stand.foot + FloatPoint{ 0.0f, unit }, 24.0f * unit, 5.0f * unit,
+        frame.fillEllipse(stand.foot + FloatPoint{ 0.0f, unit }, 24.0f * unit, 5.0f * unit,
             SolidColor{ StandColors::Foot });
         const float bend = k_standBowAngle * pose.bow;
         FloatPoint top = stand.top;
         if (bend <= 0.0f)
         {
-            drawSegment(frame, stand.foot, stand.top, SolidColor{ StandColors::Pole }, 6.0f * unit,
+            frame.drawLine(stand.foot, stand.top, SolidColor{ StandColors::Pole }, 6.0f * unit,
                 StrokeCap::Butt);
         }
         else
@@ -130,10 +130,10 @@ namespace ClaFi::PathArt
         const FloatPoint hookDirection = { -armDirection.y, armDirection.x };
         const float poleToHook = stand.hook.x - stand.top.x;
         const FloatPoint hookTop = top + armDirection * poleToHook;
-        drawSegment(frame, top - armDirection * (4.0f * unit),
+        frame.drawLine(top - armDirection * (4.0f * unit),
             top + armDirection * (poleToHook + 5.0f * unit), SolidColor{ StandColors::Arm },
             6.0f * unit);
-        drawSegment(frame, hookTop + hookDirection * (2.0f * unit),
+        frame.drawLine(hookTop + hookDirection * (2.0f * unit),
             hookTop + hookDirection * (stand.hook.y - stand.top.y - 4.0f * unit),
             SolidColor{ StandColors::Hook }, 2.0f * unit);
     }

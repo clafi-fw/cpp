@@ -111,7 +111,7 @@ namespace ClaFi::PathArt
         fillShape(head, mouth, SolidColor{ GatorColors::Mouth });
         drawGlow(head, k_mouthBack + FloatPoint{ 6.0f, -4.0f },
             36.0f * std::min(1.0f, pose.gape * 2.0f), GatorColors::Throat);
-        fillOval(head, { 78.0f, 1.0f }, 30.0f, 3.5f, SolidColor{ GatorColors::Tongue });
+        head.fillEllipse({ 78.0f, 1.0f }, 30.0f, 3.5f, SolidColor{ GatorColors::Tongue });
         PixelPath jaw;
         jaw.moveTo(k_mouthBack.x - 6.0f, 0.0f);
         jaw.lineTo(k_jawTip, 2.0f);
@@ -170,8 +170,8 @@ namespace ClaFi::PathArt
         snout.close();
         fillShape(upper, snout, LinearGradient::Simple({ 0.0f, -30.0f }, { 0.0f, 0.0f },
             GatorColors::Body, GatorColors::Dark));
-        fillDisc(upper, { 145.0f, -15.0f }, 5.5f, SolidColor{ GatorColors::Body });
-        fillDisc(upper, { 147.0f, -17.0f }, 1.6f, SolidColor{ GatorColors::Pupil });
+        upper.fillCircle({ 145.0f, -15.0f }, 5.5f, SolidColor{ GatorColors::Body });
+        upper.fillCircle({ 147.0f, -17.0f }, 1.6f, SolidColor{ GatorColors::Pupil });
         PixelPath pores;
         for (float x = 64.0f; x < 140.0f; x += 16.0f)
             pores.addCubicEllipse({ x, -12.0f }, 1.4f, 1.4f);
@@ -184,15 +184,15 @@ namespace ClaFi::PathArt
         bump.close();
         fillShape(upper, bump, SolidColor{ GatorColors::Body });
         const FloatPoint eye = { 34.0f, -33.0f };
-        fillOval(upper, eye, 7.5f, 5.0f, SolidColor{ GatorColors::Eye }, -0.2f);
-        fillOval(upper, eye + FloatPoint{ pose.glance, 0.0f }, 1.6f, 4.3f,
+        upper.fillEllipse(eye, 7.5f, 5.0f, SolidColor{ GatorColors::Eye }, -0.2f);
+        upper.fillEllipse(eye + FloatPoint{ pose.glance, 0.0f }, 1.6f, 4.3f,
             SolidColor{ GatorColors::Pupil });
         if (pose.lid > 0.0f)
         {
             PixelPath eyeShape;
             eyeShape.addCubicEllipse(eye, 8.0f, 5.4f);
             const ScopedCanvasClip clipScope{ upper.canvas, eyeShape, &upper.toCanvas };
-            fillBox(upper, { 24.0f, -40.0f, 44.0f, -38.5f + 10.5f * pose.lid },
+            upper.fillRectangle({ 24.0f, -40.0f, 44.0f, -38.5f + 10.5f * pose.lid },
                 SolidColor{ GatorColors::Dark });
         }
     }
@@ -232,9 +232,9 @@ namespace ClaFi::PathArt
         void drawLeg(const SceneFrame& body, const float x, const bool far)
         {
             const SolidColor color{ far ? GatorColors::Dark : GatorColors::Body };
-            drawSegment(body, { x, -14.0f }, { x + 8.0f, -2.0f }, color, 14.0f);
+            body.drawLine({ x, -14.0f }, { x + 8.0f, -2.0f }, color, 14.0f);
             for (int toe = 0; toe != 3; ++toe)
-                drawSegment(body, { x + 8.0f, -2.0f },
+                body.drawLine({ x + 8.0f, -2.0f },
                     { x + 14.0f + static_cast<float>(toe) * 5.0f, 2.0f }, color, 4.0f);
         }
     }

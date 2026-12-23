@@ -69,21 +69,21 @@ namespace ClaFi::PathArt
         const float look = 5.0f * pose.heading;
         const float blink = fractionalPart(cycleTime * 6.0f + 0.3f) > 0.97f ? 0.12f : 1.0f;
         const SolidColor blush{ GhostColors::Blush };
-        fillOval(ghost, { -24.0f + look, -8.0f }, 6.0f, 3.5f, blush);
-        fillOval(ghost, { 24.0f + look, -8.0f }, 6.0f, 3.5f, blush);
-        fillOval(ghost, { -13.0f + look, -24.0f }, 6.0f, 9.0f * blink,
+        ghost.fillEllipse({ -24.0f + look, -8.0f }, 6.0f, 3.5f, blush);
+        ghost.fillEllipse({ 24.0f + look, -8.0f }, 6.0f, 3.5f, blush);
+        ghost.fillEllipse({ -13.0f + look, -24.0f }, 6.0f, 9.0f * blink,
             SolidColor{ GhostColors::Face });
-        fillOval(ghost, { 13.0f + look, -24.0f }, 6.0f, 9.0f * blink,
+        ghost.fillEllipse({ 13.0f + look, -24.0f }, 6.0f, 9.0f * blink,
             SolidColor{ GhostColors::Face });
         if (blink > 0.5f)
         {
             const SolidColor glint{ GhostColors::White };
-            fillDisc(ghost, { -15.0f + look, -28.0f }, 2.0f, glint);
-            fillDisc(ghost, { 11.0f + look, -28.0f }, 2.0f, glint);
+            ghost.fillCircle({ -15.0f + look, -28.0f }, 2.0f, glint);
+            ghost.fillCircle({ 11.0f + look, -28.0f }, 2.0f, glint);
         }
         // The mouth opens and closes eight times a cycle.
         const float open = 0.5f + 0.5f * std::sin(k_2Pi * 8.0f * cycleTime);
-        fillOval(ghost, { look * 0.6f, -2.0f }, 5.0f + 2.0f * open, 4.0f + 7.0f * open,
+        ghost.fillEllipse({ look * 0.6f, -2.0f }, 5.0f + 2.0f * open, 4.0f + 7.0f * open,
             SolidColor{ GhostColors::Face });
     }
 }

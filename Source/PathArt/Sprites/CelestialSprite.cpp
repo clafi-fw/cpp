@@ -51,7 +51,7 @@ namespace ClaFi::PathArt
         for (const Crater& each : k_craters)
         {
             const FloatPoint middle = pose.center + each.middle * unit;
-            fillOval(frame, middle, each.radii.x * unit, each.radii.y * unit,
+            frame.fillEllipse(middle, each.radii.x * unit, each.radii.y * unit,
                 SolidColor{ crater.faded(each.opacity * pose.night) });
         }
     }

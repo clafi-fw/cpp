@@ -277,9 +277,9 @@ namespace ClaFi::PathArt
         for (std::size_t i = 0; i != m_balls.size(); ++i)
         {
             const FloatPoint at = androidUpperToFrame(frame, m_android, m_balls[i]);
-            fillDisc(frame, at, 12.0f * unit, SolidColor{ JugglingColors::Rim });
-            fillDisc(frame, at, 10.6f * unit, SolidColor{ JugglingColors::Balls[i] });
-            fillDisc(frame, at - FloatPoint{ 3.5f, 3.5f } * unit, 3.2f * unit,
+            frame.fillCircle(at, 12.0f * unit, SolidColor{ JugglingColors::Rim });
+            frame.fillCircle(at, 10.6f * unit, SolidColor{ JugglingColors::Balls[i] });
+            frame.fillCircle(at - FloatPoint{ 3.5f, 3.5f } * unit, 3.2f * unit,
                 SolidColor{ JugglingColors::Shine });
         }
     }

@@ -140,9 +140,9 @@ namespace ClaFi::PathArt
                 drawGlow(bell, FloatPoint{ -0.35f, -0.4f } * k_radius, k_radius * 0.6f,
                     KettlebellColors::Shine);
             }
-            fillRoundedBox(bell, { -15.0f, -5.0f, 15.0f, 8.0f }, 3.0f,
+            bell.fillRoundedRectangle({ -15.0f, -5.0f, 15.0f, 8.0f }, 3.0f,
                 SolidColor{ KettlebellColors::Plate });
-            drawSegment(bell, { -9.0f, 1.5f }, { 9.0f, 1.5f },
+            bell.drawLine({ -9.0f, 1.5f }, { 9.0f, 1.5f },
                 SolidColor{ KettlebellColors::PlateLine }, 2.0f, StrokeCap::Butt);
         }
 
@@ -158,7 +158,7 @@ namespace ClaFi::PathArt
                     continue;
                 const FloatPoint at = ear
                     + FloatPoint{ side * (6.0f + 26.0f * share), -(4.0f + 34.0f * share) } * unit;
-                fillDisc(frame, at, (4.0f + 9.0f * share) * unit,
+                frame.fillCircle(at, (4.0f + 9.0f * share) * unit,
                     SolidColor{ KettlebellColors::Steam.faded(1.0f - share) });
             }
         }
@@ -174,7 +174,7 @@ namespace ClaFi::PathArt
                 const float spreadShare = spread * (0.5f + 0.5f * pseudoRandom(i, 97.0f));
                 const float reach = (20.0f + 70.0f * spreadShare) * unit;
                 const float rise = (4.0f + 22.0f * settle * pseudoRandom(i, 98.0f)) * unit;
-                fillDisc(frame, { landed.x + side * reach, landed.y - rise },
+                frame.fillCircle({ landed.x + side * reach, landed.y - rise },
                     (6.0f + 14.0f * settle) * unit,
                     SolidColor{ KettlebellColors::Dust.faded(1.0f - settle) });
             }
@@ -302,7 +302,7 @@ namespace ClaFi::PathArt
         {
             const float near = std::clamp(1.0f - (m_restY - m_bell.y) / (300.0f * unit), 0.3f,
                 1.0f);
-            fillOval(frame, { m_bell.x, m_floorY + unit }, 30.0f * unit * near, 5.0f * unit * near,
+            frame.fillEllipse({ m_bell.x, m_floorY + unit }, 30.0f * unit * near, 5.0f * unit * near,
                 SolidColor{ KettlebellColors::Shadow.faded(near) });
         }
         drawAndroid(frame, m_android);

@@ -24,7 +24,7 @@ namespace ClaFi::PathArt
                 burst.vent.y - 150.0f * size * std::pow(age, 0.8f)
             };
             const float fade = 1.0f - age;
-            fillDisc(frame, puff, (6.0f + 26.0f * age) * size,
+            frame.fillCircle(puff, (6.0f + 26.0f * age) * size,
                 SolidColor{ burst.color.withOpacity(0.42f * fade * fade) });
         }
     }

@@ -49,7 +49,7 @@ namespace ClaFi::PathArt
                 continue;
             pos.y += std::cos(t * k_2Pi + sway) * 30.0f * unit;
             drawGlow(frame, pos, 15.0f * unit, fireflies.glow.faded(0.5f * opacity));
-            fillDisc(frame, pos, 3.5f * unit, SolidColor{ fireflies.light.faded(opacity) });
+            frame.fillCircle(pos, 3.5f * unit, SolidColor{ fireflies.light.faded(opacity) });
         }
     }
 }
