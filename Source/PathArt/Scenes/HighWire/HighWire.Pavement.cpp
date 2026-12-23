@@ -33,13 +33,38 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
 
+    LinearGradient pavementDetail(const Avenue& avenue, const Color farColor, const Color nearColor)
+    {
+        // The pavement already carries the street's lighting gradient. Fade the contrast
+        // of paint and joints against that surface without tinting the ground a second time.
+        const Color far = ambientColor(avenue.theme, farColor);
+        const Color near = ambientColor(avenue.theme, nearColor);
+        LinearGradient paint = {
+            .startPoint = { 0, std::lerp(avenue.horizon, avenue.height, k_tunnelDepth) },
+            .endPoint = { 0, avenue.pavementGradientBottom }
+        };
+        const float endDepth = (paint.endPoint.y - avenue.horizon) / (avenue.height - avenue.horizon);
+        constexpr int k_intervals{ 8 };
+        paint.stops.reserve(k_intervals + 1);
+        for (int step = 0; step <= k_intervals; ++step)
+        {
+            const float position = static_cast<float>(step) / k_intervals;
+            const float projected = std::lerp(k_tunnelDepth, endDepth, position);
+            const AvenueHaze haze{ avenue.camera.worldDepth(projected) };
+            const Color color = Color::between(far, near, position);
+            const float opacity = haze.contrast * (1 - haze.nearTint);
+            paint.stops.push_back({ position, color.withAlpha(static_cast<ColorByte>(color.alpha * opacity)) });
+        }
+        return paint;
+    }
+
     void drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
     {
         const float base = avenue.horizon;
         const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
         const float backDepth = avenue.tunnelBackDepth();
-        const Brush roadPaint = avenue.pavementGradient(0xFFCEA88C, 0xFF786E74);
+        const Brush roadPaint = pavementDetail(avenue, 0xFFCEA88C, 0xFF786E74);
         PixelPath dash;
         for (int lane = -2; lane <= 2; ++lane)
         {
@@ -60,7 +85,8 @@ namespace ClaFi::PathArt::HighWire
                 fillShape(ground, dash, roadPaint);
             }
         }
-        const Brush crossingPaint = SolidColor{ avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint };
+        const AvenueHaze haze = streetHaze(avenue.theme, k_crosswalkMiddle);
+        const Color crossingPaint = avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const float farDepth = avenue.camera.projectDepth(k_signalCrossingDepth);
         const float nearDepth = avenue.camera.projectDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan));
         const float farY = base + (height - base) * farDepth;
@@ -72,7 +98,7 @@ namespace ClaFi::PathArt::HighWire
             addQuad(stripes, { x * farDepth, farY }, { (x + road / 17) * farDepth, farY },
                 { (x + road / 17) * nearDepth, nearY }, { x * nearDepth, nearY });
         }
-        fillShape(ground, stripes, crossingPaint);
+        fillShape(ground, stripes, SolidColor{ haze(crossingPaint) });
     }
 
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
@@ -81,6 +107,10 @@ namespace ClaFi::PathArt::HighWire
         const float curbHeight = k_curbHeightFraction * road;
         const float curbBack = 1.025f * road;
         const float sidewalkBack = 1.45f * road;
+        const Brush sidewalkPaint = avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C);
+        const Brush facePaint = pavementDetail(avenue, 0xFF9B7867, 0xFF12111E);
+        const Brush capPaint = pavementDetail(avenue, 0xFFCEAB91, 0xFF383138);
+        const Brush jointPaint = pavementDetail(avenue, 0x50201C26, 0x50201C26);
         // Each curb has its own paths so their raster bounds stop at that side of the road.
         for (const int side : { -1, 1 })
         {
@@ -108,10 +138,10 @@ namespace ClaFi::PathArt::HighWire
                 addQuad(joints, point(farEdge, road, curbHeight), point(depth, road, curbHeight),
                     point(depth, sidewalkBack, curbHeight), point(farEdge, sidewalkBack, curbHeight));
             }
-            fillShape(ground, sidewalk, avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C));
-            fillShape(ground, face, avenue.pavementGradient(0xFF9B7867, 0xFF12111E));
-            fillShape(ground, cap, avenue.pavementGradient(0xFFCEAB91, 0xFF383138));
-            fillShape(ground, joints, SolidColor{ 0x50201C26 });
+            fillShape(ground, sidewalk, sidewalkPaint);
+            fillShape(ground, face, facePaint);
+            fillShape(ground, cap, capPaint);
+            fillShape(ground, joints, jointPaint);
         }
     }
 

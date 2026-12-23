@@ -404,18 +404,16 @@ namespace ClaFi::PathArt::HighWire
         return std::min(1.0f, lightFrom(-k_crosswalkLampOffset) + lightFrom(k_crosswalkLampOffset));
     }
 
-    void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const HighWireTheme theme)
+    void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const HighWireTheme theme, const auto& haze)
     {
         constexpr std::array<Color, 8> k_coats{ 0xFF375057, 0xFF894B43, 0xFF474257, 0xFF926B48,
             0xFF4F5B6F, 0xFF693E4A, 0xFF53584F, 0xFFAB8C76 };
         constexpr std::array<Color, 4> k_heads{ 0xFF42353D, 0xFF6E5048, 0xFF3D3238, 0xFF8D6A56 };
-        const float contrast = std::min(.47f + 1.45f * person.depth, 1.0f);
         const float illumination = crosswalkIllumination(person);
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
         const auto surfaceColor = [&](const Color color, const float exposure) {
-            const Color hazedColor = Color::between(0xFF9A796E, color, contrast);
-            const Color shaded = ambientColor(theme, Color::between(hazedColor, k_cityShadow, shade));
-            return Color::between(shaded, k_crosswalkLight, exposure * illumination).withOpacity(person.opacity);
+            const Color shaded = ambientColor(theme, Color::between(color, k_cityShadow, shade));
+            return haze(Color::between(shaded, k_crosswalkLight, exposure * illumination)).withOpacity(person.opacity);
         };
         const bool inProfile = person.crossingDirection != 0;
         const float stepX = person.stride * (inProfile ? 1.85f : .35f);
@@ -478,9 +476,11 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame group = crosswalkIconFrame(canvas, bounds);
         drawIconCrosswalk(group);
         drawPedestrian(group.within(Matrix3x2::Translation(-2.7f, 2.9f) * Matrix3x2::Scale(.92f)),
-            { .index = 1, .roadOffset = -.90f, .depth = k_signalCrossingDepth, .stride = .78f, .crossingDirection = 1 }, HighWireTheme::Sunset);
+            { .index = 1, .roadOffset = -.90f, .depth = k_signalCrossingDepth, .stride = .78f, .crossingDirection = 1 },
+            HighWireTheme::Sunset, std::identity{});
         drawPedestrian(group.within(Matrix3x2::Translation(2.3f, 4.1f)),
-            { .index = 4, .roadOffset = .85f, .depth = k_signalCrossingDepth, .stride = -.82f, .crossingDirection = -1 }, HighWireTheme::Sunset);
+            { .index = 4, .roadOffset = .85f, .depth = k_signalCrossingDepth, .stride = -.82f, .crossingDirection = -1 },
+            HighWireTheme::Sunset, std::identity{});
     }
 
     void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
@@ -502,7 +502,7 @@ namespace ClaFi::PathArt::HighWire
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth
                 * (.60f + .03f * (person.index % 5));
             const SceneFrame figure = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
-            drawPedestrian(figure, person, avenue.theme);
+            drawPedestrian(figure, person, avenue.theme, streetHaze(avenue.theme, person.depth));
         }
     }
 
@@ -516,6 +516,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             drawPedestrians(avenue, ground, remainingPeople, lampDepth);
+            const AvenueHaze haze = streetHaze(avenue.theme, lampDepth);
             const float depth = avenue.camera.projectDepth(lampDepth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
             const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
@@ -523,8 +524,8 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float x = side * 1.035f * avenue.roadHalfWidth * depth;
                 const SceneFrame post = ground.within(Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale));
-                const StreetPole pole = streetPole(post, .575f, side);
-                const StreetPole base = streetPole(post, 1.12f, side);
+                const StreetPole pole = streetPole(post, .575f, side, haze);
+                const StreetPole base = streetPole(post, 1.12f, side, haze);
                 PixelPath mast;
                 mast.moveTo(0, -1.5f);
                 mast.lineTo(0, -28);
@@ -532,7 +533,7 @@ namespace ClaFi::PathArt::HighWire
                 mast.lineTo(-13.0f * side, -35.5f);
                 strokeShape(post, mast, pole.brush, 2 * pole.halfWidth);
                 fillRoundedBox(post, { -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
-                drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight);
+                drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight, haze);
             }
         }
         drawPedestrians(avenue, ground, remainingPeople, nearDepth);

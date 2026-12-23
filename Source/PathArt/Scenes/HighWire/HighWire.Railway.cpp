@@ -178,6 +178,10 @@ namespace ClaFi::PathArt::HighWire
 
     void drawRailwayBridge(const SceneFrame& bridge, const float trainX, const HighWireTheme theme)
     {
+        const AvenueHaze haze = streetHaze(theme, k_tunnelDepth);
+        const auto material = [&](const Color color) {
+            return SolidColor{ haze(ambientColor(theme, color)) };
+        };
         const auto archFace = [&](const float halfOpening, const float crownY) {
             PixelPath face;
             face.moveTo(-k_bridgeHalfSpan, k_deckY);
@@ -192,9 +196,9 @@ namespace ClaFi::PathArt::HighWire
             face.close();
             return face;
         };
-        fillShape(bridge, archFace(96, -50), SolidColor{ ambientColor(theme, 0xFF514148) });
-        fillShape(bridge, archFace(101, -54), SolidColor{ ambientColor(theme, 0xFF70564F) });
-        fillShape(bridge, archFace(107, -60), SolidColor{ ambientColor(theme, 0xFF654D4B) });
+        fillShape(bridge, archFace(96, -50), material(0xFF514148));
+        fillShape(bridge, archFace(101, -54), material(0xFF70564F));
+        fillShape(bridge, archFace(107, -60), material(0xFF654D4B));
         PixelPath joints;
         for (int stone = 1; stone < 12; ++stone)
         {
@@ -204,14 +208,14 @@ namespace ClaFi::PathArt::HighWire
             joints.moveTo(101 * x, -9 - 45 * y);
             joints.lineTo(107 * x, -9 - 51 * y);
         }
-        strokeShape(bridge, joints, SolidColor{ ambientColor(theme, 0xFF514043) }, 1.4f);
+        strokeShape(bridge, joints, material(0xFF514043), 1.4f);
         PixelPath keystone;
         addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
-        fillShape(bridge, keystone, SolidColor{ ambientColor(theme, 0xFF785D55) });
+        fillShape(bridge, keystone, material(0xFF785D55));
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, k_deckY));
-        fillBox(track, { -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, SolidColor{ ambientColor(theme, 0xFF654F4C) });
-        fillBox(track, { -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, SolidColor{ ambientColor(theme, 0xFF5C4A4B) });
+        fillBox(track, { -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, material(0xFF654F4C));
+        fillBox(track, { -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, material(0xFF5C4A4B));
         struct CabinLight
         {
             Color ceiling;
@@ -230,13 +234,13 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float left = trainX + k_coachSpacing * coach;
                 const float right = left + k_coachWidth;
-                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, SolidColor{ ambientColor(theme, 0xFF514044) });
+                fillBox(track, { left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, material(0xFF514044));
                 for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
                 {
-                    fillDisc(track, { wheel, -5 }, 3.5f, SolidColor{ ambientColor(theme, 0xFF433840) });
+                    fillDisc(track, { wheel, -5 }, 3.5f, material(0xFF433840));
                 }
-                fillRoundedBox(track, { left, -25, right, -6 }, 3, SolidColor{ ambientColor(theme, 0xFF694441) });
-                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, SolidColor{ ambientColor(theme, 0xFF876557) });
+                fillRoundedBox(track, { left, -25, right, -6 }, 3, material(0xFF694441));
+                fillRoundedBox(track, { left + 1, k_coachRoofY, right - 1, -22 }, 2, material(0xFF876557));
                 const CabinLight& light = k_cabinLights[coach];
                 const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 }, light.ceiling, light.sill);
                 for (int window = 0; window < 7; ++window)
@@ -247,7 +251,7 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, SolidColor{ ambientColor(theme, 0xFF4F3F45) });
-        fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, SolidColor{ ambientColor(theme, 0xFF70564F) });
+        fillBox(track, { -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, material(0xFF4F3F45));
+        fillBox(track, { -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, material(0xFF70564F));
     }
 }

@@ -117,7 +117,6 @@ namespace ClaFi::PathArt::HighWire
         Color farColor{ 0xFFDB9C7C };
         Color nearColor{ 0xFFB89180 };
 
-        [[nodiscard]] constexpr Color softenNear(Color color) const;
         [[nodiscard]] constexpr Color operator()(Color color) const;
         [[nodiscard]] constexpr Color inShade(HighWireTheme theme, Color color) const;
     };
@@ -141,6 +140,7 @@ namespace ClaFi::PathArt::HighWire
         float advance;
 
         [[nodiscard]] constexpr float projectDepth(float depth) const;
+        [[nodiscard]] constexpr float worldDepth(float projectedDepth) const;
     };
 
     export constexpr Color ambientColor(const HighWireTheme theme, const Color color)
@@ -221,19 +221,24 @@ namespace ClaFi::PathArt::HighWire
         return buildingIndex == k_antennaBirdBuilding ? 48.0f : 28.0f;
     }
 
-    constexpr Color AvenueHaze::softenNear(const Color color) const
-    {
-        return Color::between(color, nearColor, nearTint);
-    }
-
     constexpr Color AvenueHaze::operator()(const Color color) const
     {
-        return softenNear(Color::between(farColor, color, contrast));
+        const Color distant = Color::between(farColor, color, contrast);
+        return Color::between(distant, nearColor, nearTint).withAlpha(color.alpha);
     }
 
     constexpr Color AvenueHaze::inShade(const HighWireTheme theme, const Color color) const
     {
         return ambientColor(theme, Color::between(color, k_cityShadow, materialShade));
+    }
+
+    // Street surfaces have their own lighting. Only the haze takes the buildings' shade.
+    export constexpr AvenueHaze streetHaze(const HighWireTheme theme, const float depth)
+    {
+        AvenueHaze haze{ depth };
+        haze.farColor = haze.inShade(theme, haze.farColor);
+        haze.nearColor = haze.inShade(theme, haze.nearColor);
+        return haze;
     }
 
     constexpr float AvenueCamera::projectDepth(const float depth) const
@@ -247,6 +252,15 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_nearPlaneDistance{ .20f };
         const float distance = std::max(1 / depth - advance, k_nearPlaneDistance);
         return (1 - advance * k_tunnelDepth) / distance;
+    }
+
+    constexpr float AvenueCamera::worldDepth(const float projectedDepth) const
+    {
+        if (projectedDepth <= k_tunnelDepth)
+        {
+            return projectedDepth;
+        }
+        return projectedDepth / (1 + advance * (projectedDepth - k_tunnelDepth));
     }
 
     constexpr FloatPoint Building::wallPoint(const Avenue& avenue, const float depth, const float elevation, const float setback) const

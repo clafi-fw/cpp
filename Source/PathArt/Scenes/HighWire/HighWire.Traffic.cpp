@@ -31,8 +31,7 @@ namespace ClaFi::PathArt::HighWire
     void CarLamps::draw() const
     {
         const Color emission = isApproaching ? Color{ 0xFFFFFBF1 } : Color{ 0xFFFF382D };
-        const SolidColor light{ Color::between(emission, 0xFFA48A7A, .06f * distance)
-            .withOpacity(presence) };
+        const SolidColor light{ emission.withOpacity(presence) };
         const float halfWidth = lensHalfWidth(distance);
         const float halfHeight = .575f + .28f * distance;
         // The lens follows the car's perspective. Its halo spreads around the projected center.
@@ -144,10 +143,7 @@ namespace ClaFi::PathArt::HighWire
         const auto inStreetShade = [shade, theme](const Color color) {
             return ambientColor(theme, Color::between(color, k_cityShadow, shade));
         };
-        // The haze takes the buildings' shade, while the vehicles keep the street's lighting.
-        AvenueHaze haze{ depth };
-        haze.farColor = haze.inShade(theme, haze.farColor);
-        haze.nearColor = haze.inShade(theme, haze.nearColor);
+        const AvenueHaze haze = streetHaze(theme, depth);
         const Color body = haze(inStreetShade(paint));
         const Color glass = Color::between(body, haze(inStreetShade(0xFF23263A)), .88f);
         const Color sky = theme == HighWireTheme::Night ? Color{ 0xFF728CC0 } : Color{ 0xFFFFDBA8 };

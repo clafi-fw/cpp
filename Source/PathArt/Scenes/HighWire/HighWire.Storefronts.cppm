@@ -38,7 +38,7 @@ namespace ClaFi::PathArt::HighWire
         Shop{ ShopKind::Glasses, 0xFF455A74, 0xFFA7C7ED, 0xFF8FC5FF }
     };
 
-    export void drawNeonShopSign(const SceneFrame& frame, const Shop&, int side, float depth, FloatPoint center);
+    export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, int side, float depth, FloatPoint center);
 
     export void addArchedWindow(PixelPath& path, const auto& point, const float left, const float right,
         const float sill, const float spring, const float crown)

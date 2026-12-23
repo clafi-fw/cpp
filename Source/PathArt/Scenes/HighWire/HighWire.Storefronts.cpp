@@ -15,13 +15,15 @@ namespace ClaFi::PathArt::HighWire
     // A storefront's halo, as a share of its display glass height.
     constexpr float k_displayGlowShare{ .04f };
 
-    void drawNeonShopSign(const SceneFrame& frame, const Shop& shop, const int side, const float depth, const FloatPoint center)
+    void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const int side,
+        const float depth, const FloatPoint center)
     {
-        const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(depth));
+        const float scale = avenue.camera.projectDepth(depth);
+        const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(scale));
         const float wallX = side * k_shopSignProjection;
-        const float clarity = std::min(.50f + depth * 1.3f, 1.0f);
-        const SolidColor enamel{ Color::between(0xFF776366, 0xFF352D39, clarity) };
-        const SolidColor bracket{ 0xFF52454B };
+        const AvenueHaze haze = streetHaze(avenue.theme, depth);
+        const SolidColor enamel{ haze(0xFF352D39) };
+        const SolidColor bracket{ haze(0xFF52454B) };
         drawSegment(sign, { wallX, -4 }, { 0, -4 }, bracket, 1.1f);
         drawSegment(sign, { wallX, 1.8f }, { 0, -4 }, bracket, .8f);
 
@@ -82,8 +84,7 @@ namespace ClaFi::PathArt::HighWire
                 break;
             }
         }
-        const auto lightTube = [&](const PixelPath& path, const Color color) {
-            const Color glass = Color::between(0xFFCC9E90, color, clarity);
+        const auto lightTube = [&](const PixelPath& path, const Color glass) {
             sign.canvas.drawPath(path, {
                 PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.3f),

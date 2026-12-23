@@ -507,15 +507,15 @@ namespace ClaFi::PathArt::HighWire
         const Color charcoal = shadedMaterial(0xFF443B4C);
         const Color windowTint = ambientColor(avenue.theme, Color::between(haze(0xFF2F2735), k_cityShadow, haze.ambientShade));
         const Color endGlass = Color::between(windowTint, k_cityShadow, facadeShade);
-        Color light = haze(0xFFE6B07F);
-        Color lampGlow = haze(0xFFFFE5A9);
+        Color light{ 0xFFE6B07F };
+        Color lampGlow{ 0xFFFFE5A9 };
         if (avenue.theme == HighWireTheme::Night)
         {
             const Color roomLight = Color::between(0xFFF0AE73, 0xFFFFE3AD, pseudoRandom(index, 81));
             light = Color::between(0xFF8388A4, roomLight, .45f + .55f * shade);
             lampGlow = Color::between(light, 0xFFFFE6B9, .20f + .25f * shade);
         }
-        const Color trimHighlight = haze.inShade(avenue.theme, light);
+        const Color trimHighlight = shadedMaterial(light);
         const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
         const float eaves = roof + 3.5f;
         PixelPath sideWall;
@@ -555,7 +555,7 @@ namespace ClaFi::PathArt::HighWire
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop& shop = k_shops[index % k_shops.size()];
         const Color shopPaint = Color::between(ambientColor(avenue.theme, haze(shop.lacquer)), shadow, .52f * haze.materialShade);
-        const Color displayLight = Color::between(shop.windowLight, haze(shop.windowLight), .50f);
+        const Color displayLight = shop.windowLight;
         std::optional<RooftopNeonFace> neonInFront;
         if (hasRooftopNeon(index + 1))
         {
@@ -791,7 +791,7 @@ namespace ClaFi::PathArt::HighWire
         }
         if (hasRooftopNeon(index))
         {
-            drawRooftopNeon(frame, rooftopNeonFace(avenue, building), charcoal, index);
+            drawRooftopNeon(frame, rooftopNeonFace(avenue, building), charcoal, index, streetHaze(avenue.theme, front));
         }
         PixelPath attic;
         addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - k_atticHeight, 5),
@@ -819,7 +819,7 @@ namespace ClaFi::PathArt::HighWire
             Color::between(slate, ledgeColor, .36f), endGlass);
         const float bracketDepth = std::midpoint(bayDepth(k_windowBays - 2, k_windowBayEnd),
             bayDepth(k_windowBays - 1, k_windowBayStart));
-        drawNeonShopSign(frame, shop, side, avenue.camera.projectDepth(bracketDepth),
+        drawNeonShopSign(avenue, frame, shop, side, bracketDepth,
             wall(bracketDepth, ground - k_shopSignCenterInStories * story, -k_shopSignProjection));
     }
 
@@ -844,8 +844,8 @@ namespace ClaFi::PathArt::HighWire
         };
         addWire({ -3.2f, -53.5f }, chimney, .67f, .74f);
         addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
-        const Color wire = AvenueHaze{ mast.front }.softenNear(0xFF362F3B);
-        const Color shadedWire = ambientColor(avenue.theme, Color::between(wire, k_cityShadow, avenueShadeAtDepth(mast.front)));
-        strokeShape(frame, wires, SolidColor{ shadedWire.withOpacity(.85f) }, .32f * avenue.camera.projectDepth(mast.front));
+        const AvenueHaze haze = streetHaze(avenue.theme, mast.front);
+        const Color wire = ambientColor(avenue.theme, Color::between(0xFF362F3B, k_cityShadow, avenueShadeAtDepth(mast.front)));
+        strokeShape(frame, wires, SolidColor{ haze(wire).withOpacity(.85f) }, .32f * avenue.camera.projectDepth(mast.front));
     }
 }

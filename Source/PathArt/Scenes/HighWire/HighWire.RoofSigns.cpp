@@ -235,7 +235,8 @@ namespace ClaFi::PathArt::HighWire
         bottomLetters.lineTo(face.point(99, 17));
     }
 
-    void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex)
+    void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex,
+        const AvenueHaze& haze)
     {
         const float scale = std::midpoint(face.leftScale, face.rightScale);
         PixelPath rack;
@@ -266,7 +267,7 @@ namespace ClaFi::PathArt::HighWire
             PixelPath topLetters;
             PixelPath bottomLetters;
             addIceCreamNeon(face, cone, scoops, topLetters, bottomLetters);
-            const SolidColor backing{ 0xFF5C4A51 };
+            const SolidColor backing{ haze(0xFF5C4A51) };
             strokeShape(frame, cone, backing, 3.2f * scale);
             strokeShape(frame, scoops, backing, 3.2f * scale);
             strokeShape(frame, topLetters, backing, 3.2f * scale);
@@ -280,7 +281,7 @@ namespace ClaFi::PathArt::HighWire
         if (buildingIndex == k_musicRooftopBuilding)
         {
             addMusicNeon(face, letters);
-            strokeShape(frame, letters, SolidColor{ 0xFF666C65 }, 3.4f * scale);
+            strokeShape(frame, letters, SolidColor{ haze(0xFF666C65) }, 3.4f * scale);
             lightTubes(letters, 0xFF93B3A7, .38f);
             return;
         }
@@ -289,7 +290,7 @@ namespace ClaFi::PathArt::HighWire
         if (cafe)
         {
             addCafeNeon(face, emblem, letters);
-            const SolidColor copper{ 0xFF965951 };
+            const SolidColor copper{ haze(0xFF965951) };
             strokeShape(frame, emblem, copper, 3.2f * scale);
             strokeShape(frame, letters, copper, 3.2f * scale);
         }

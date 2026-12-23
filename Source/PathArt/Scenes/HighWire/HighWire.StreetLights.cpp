@@ -68,7 +68,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawPedestrianSignal(const SceneFrame& pole, const int side, const Color light,
-        const float phase)
+        const float phase, const AvenueHaze& haze)
     {
         constexpr float k_lensRadius{ 3.05f };
         constexpr float k_bodyHalfWidth{ 4.25f };
@@ -80,7 +80,7 @@ namespace ClaFi::PathArt::HighWire
         });
         fillRoundedBox(face,
             { -k_bodyHalfWidth, -k_bodyHalfHeight, k_bodyHalfWidth, k_bodyHalfHeight },
-            1.0f, SolidColor{ 0xFF2A2630 });
+            1.0f, SolidColor{ haze(0xFF2A2630) });
         fillDisc(face, {}, k_lensRadius, SolidColor{ light });
         // The face's y grows down the canvas; the figure is drawn with its head up.
         const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
@@ -105,14 +105,14 @@ namespace ClaFi::PathArt::HighWire
         drawSignalHalo(pole, center, k_lensRadius, light);
     }
 
-    void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color light)
+    void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color light, const AvenueHaze& haze)
     {
         drawGlow(fixture, { 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f);
-        fillRoundedBox(fixture, { -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, SolidColor{ 0xFF51474A });
+        fillRoundedBox(fixture, { -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, SolidColor{ haze(0xFF51474A) });
         fillOval(fixture, { 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
     }
 
-    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side)
+    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AvenueHaze& haze)
     {
         constexpr float k_minWidthPixels = 1.5f;
         constexpr float k_shadedWidthPixels = 4.0f;
@@ -124,7 +124,7 @@ namespace ClaFi::PathArt::HighWire
         if (widthPixels <= k_minWidthPixels)
         {
             const float visibleHalfWidth = pixelsPerUnit > 0 ? .5f * k_minWidthPixels / pixelsPerUnit : halfWidth;
-            return { visibleHalfWidth, SolidColor{ k_flatColor } };
+            return { visibleHalfWidth, SolidColor{ haze(k_flatColor) } };
         }
         const float curbEdge = side * halfWidth;
         LinearGradient gradient = { { -curbEdge, 0 }, { curbEdge, 0 }, {
@@ -133,12 +133,12 @@ namespace ClaFi::PathArt::HighWire
         const float shading = smoothStep(k_minWidthPixels, k_shadedWidthPixels, widthPixels);
         for (GradientStop& stop : gradient.stops)
         {
-            stop.color = Color::between(k_flatColor, stop.color, shading);
+            stop.color = haze(Color::between(k_flatColor, stop.color, shading));
         }
         return { halfWidth, std::move(gradient) };
     }
 
-    void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart)
+    void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart, const AvenueHaze& haze)
     {
         struct Lamp
         {
@@ -152,8 +152,8 @@ namespace ClaFi::PathArt::HighWire
             { 12.6f, 0xFFFFBF43, phase >= k_amberStart },
             { 21.2f, 0xFF67D6A3, phase >= greenStart && phase < k_amberStart }
         };
-        fillRoundedBox(head, { -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ 0xFF755C4B });
-        fillRoundedBox(head, { -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ 0xFF292631 });
+        fillRoundedBox(head, { -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ haze(0xFF755C4B) });
+        fillRoundedBox(head, { -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ haze(0xFF292631) });
         for (const Lamp& lamp : lamps)
         {
             if (lamp.lit)
@@ -163,9 +163,9 @@ namespace ClaFi::PathArt::HighWire
         }
         for (const Lamp& lamp : lamps)
         {
-            fillOval(head, { 0, lamp.y - .8f }, 4.3f, k_lensRadius, SolidColor{ 0xFF25232E });
+            fillOval(head, { 0, lamp.y - .8f }, 4.3f, k_lensRadius, SolidColor{ haze(0xFF25232E) });
             fillDisc(head, { 0, lamp.y }, k_lensRadius,
-                SolidColor{ lamp.lit ? lamp.color : Color::between(0xFF25232E, lamp.color, .16f) });
+                SolidColor{ lamp.lit ? lamp.color : haze(Color::between(0xFF25232E, lamp.color, .16f)) });
             if (lamp.lit)
             {
                 fillDisc(head, { -.6f, lamp.y - .6f }, 1.5f,
@@ -174,7 +174,8 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawCrosswalkSign(const SceneFrame& sign)
+    // The reflective colors stay bright. Only the dark ink takes the street haze.
+    void drawCrosswalkSign(const SceneFrame& sign, const AvenueHaze& haze)
     {
         fillRoundedBox(sign, { -5.3f, -5.3f, 5.3f, 5.3f }, .7f, SolidColor{ 0xFFBEB9AF });
         fillRoundedBox(sign, { -4.9f, -4.9f, 4.9f, 4.9f }, .5f, SolidColor{ 0xFF41657E });
@@ -184,7 +185,7 @@ namespace ClaFi::PathArt::HighWire
         triangle.lineTo(-4.5f, 3.8f);
         triangle.close();
         fillShape(sign, triangle, SolidColor{ 0xFFF1E8D6 });
-        const SolidColor ink{ 0xFF343944 };
+        const SolidColor ink{ haze(0xFF343944) };
         fillDisc(sign, { .65f, -1.8f }, .63f, ink);
         PixelPath figure;
         figure.moveTo(.35f, -.8f);
@@ -201,10 +202,10 @@ namespace ClaFi::PathArt::HighWire
         strokeShape(sign, figure, ink, .72f);
     }
 
-    void drawTwoWayTrafficSign(const SceneFrame& sign)
+    void drawTwoWayTrafficSign(const SceneFrame& sign, const AvenueHaze& haze)
     {
         const SceneFrame diamond = sign.within(Matrix3x2::Rotation(k_2Pi / 8));
-        const SolidColor ink{ 0xFF3E3536 };
+        const SolidColor ink{ haze(0xFF3E3536) };
         fillRoundedBox(diamond, { -3.9f, -3.9f, 3.9f, 3.9f }, .5f, ink);
         fillRoundedBox(diamond, { -3.5f, -3.5f, 3.5f, 3.5f }, .35f, SolidColor{ 0xFFEBC77D });
 
@@ -227,13 +228,14 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_top{ -46 };
         constexpr float k_bottom{ -40.5f };
         constexpr int k_braceCount{ 24 };
+        const AvenueHaze haze = streetHaze(avenue.theme, k_signalDepth);
         const float depth = avenue.camera.projectDepth(k_signalDepth);
         const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
         const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
         const SceneFrame gantry = ground.within(Matrix3x2::Translation(0, y) * Matrix3x2::Scale(scale));
-        const SolidColor steel{ 0xFF544B50 };
-        const SolidColor rim{ 0xFF827270 };
+        const SolidColor steel{ haze(0xFF544B50) };
+        const SolidColor rim{ haze(0xFF827270) };
         const Color pedestrianLight = pedestrianSignalLight(phase);
         // Draw the braces before the posts so each pole hides where they meet it.
         for (const int side : { -1, 1 })
@@ -255,16 +257,16 @@ namespace ClaFi::PathArt::HighWire
         {
             const float postX = side * k_halfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
-            fillOval(post, { .6f, 0 }, 2.45f, .85f, SolidColor{ 0x423E3339 });
-            const StreetPole pole = streetPole(post, 1.1f, side);
-            const StreetPole base = streetPole(post, 1.7f, side);
+            fillOval(post, { .6f, 0 }, 2.45f, .85f, SolidColor{ haze(0x423E3339) });
+            const StreetPole pole = streetPole(post, 1.1f, side, haze);
+            const StreetPole base = streetPole(post, 1.7f, side, haze);
             fillBox(post, { -pole.halfWidth, k_top, pole.halfWidth, 0 }, pole.brush);
             fillRoundedBox(post, { -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
-            drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight, phase);
+            drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight, phase, haze);
         }
         // The top rail draws over the posts; the rest of the frame sits behind them.
         drawSegment(gantry, { -k_halfSpan, k_top }, { k_halfSpan, k_top }, rim, 1.45f);
-        drawTwoWayTrafficSign(gantry.within(Matrix3x2::Translation(0, std::midpoint(k_top, k_bottom))));
+        drawTwoWayTrafficSign(gantry.within(Matrix3x2::Translation(0, std::midpoint(k_top, k_bottom))), haze);
         for (const int side : { -1, 1 })
         {
             const float signalX = side * .65f * k_roadHalfWidth;
@@ -272,9 +274,9 @@ namespace ClaFi::PathArt::HighWire
             const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
             drawSegment(gantry, { signalX, k_bottom }, { signalX, k_bottom + 2.5f }, steel, 1.05f);
             const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_bottom + 2.5f) * Matrix3x2::Scale(.4f));
-            drawVehicleSignal(head, phase, greenStart);
-            drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, std::midpoint(k_top, k_bottom))));
-            drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_bottom + 1.5f)), 3.7f, k_crosswalkLight);
+            drawVehicleSignal(head, phase, greenStart, haze);
+            drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, std::midpoint(k_top, k_bottom))), haze);
+            drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_bottom + 1.5f)), 3.7f, k_crosswalkLight, haze);
         }
     }
 }
