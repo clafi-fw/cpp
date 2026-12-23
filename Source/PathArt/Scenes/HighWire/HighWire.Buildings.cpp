@@ -65,7 +65,8 @@ namespace ClaFi::PathArt::HighWire
 
     void drawTvAntenna(const SceneFrame& frame, const Building& building, const Avenue& avenue, const Color metal)
     {
-        const float depth = std::lerp(building.back, building.front, .60f);
+        const bool byCat = building.index == k_loungingCatBuilding;
+        const float depth = std::lerp(building.back, building.front, byCat ? .395f : .60f);
         const float ridge = building.roof - k_atticHeight;
         const FloatPoint base = building.wallPoint(avenue, depth, ridge, 5);
         const float scale = avenue.camera.projectDepth(depth);
@@ -83,8 +84,8 @@ namespace ClaFi::PathArt::HighWire
         };
 
         const float cableRoute = pseudoRandom(antennaSeed, 26);
-        const float entryDepth = std::lerp(building.back, building.front,
-            std::lerp(.10f, .94f, pseudoRandom(antennaSeed, 19)));
+        const float entryDepth = byCat ? std::midpoint(building.back, building.front)
+            : std::lerp(building.back, building.front, std::lerp(.10f, .94f, pseudoRandom(antennaSeed, 19)));
         const FloatPoint roofEntry = cableRoute > .67f
             ? building.wallPoint(avenue, building.front, building.roof - k_chimneyHeight + 1, 19.5f)
             : building.wallPoint(avenue, entryDepth, ridge, 5);
@@ -332,12 +333,13 @@ namespace ClaFi::PathArt::HighWire
         {
             drawDormerBird(2);
         }
-        else if (building.index == k_grayCatBuilding)
+        else if (building.index == k_grayCatBuilding || building.index == k_loungingCatBuilding)
         {
-            const SceneFrame forepaws = perch(building.back, k_atticHeight, 5, 1);
+            const bool leftRoof = building.index == k_loungingCatBuilding;
+            const SceneFrame forepaws = perch(building.back, k_atticHeight, 5, leftRoof ? .80f : 1);
             drawRooftopCat(forepaws.within(Matrix3x2::Translation(-6, 0)), material(0xFF443C45), true,
                 avenue.streetHaze(building.back));
-            drawDormerBird(1);
+            drawDormerBird(leftRoof ? 0 : 1);
         }
     }
 

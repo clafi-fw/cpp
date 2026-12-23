@@ -87,6 +87,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_cellTowerHeight{ 75 };
     inline constexpr int k_cellTowerBuilding{ 6 };
     inline constexpr int k_openLot{ k_cellTowerBuilding + 1 };
+    export inline constexpr int k_loungingCatBuilding{ k_openLot + 1 };
     export inline constexpr int k_cafeRooftopBuilding{ 4 };
     inline constexpr int k_opticianRooftopBuilding{ 63 };
     export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
@@ -339,8 +340,8 @@ namespace ClaFi::PathArt::HighWire
                         .floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25)),
                         .faceWidth = faceWidth,
                         .hasCellTower = index == k_cellTowerBuilding,
-                        .hasTvAntenna = index == k_cellTowerBuilding || index == k_grayCatBuilding
-                            || pseudoRandom(index, 150) < .40f
+                        .hasTvAntenna = index == k_cellTowerBuilding || index == k_loungingCatBuilding
+                            || index == k_grayCatBuilding || pseudoRandom(index, 150) < .40f
                     };
                     // Projecting signs and rooftop fixtures can enter the frame before the walls.
                     const float rooftopHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight

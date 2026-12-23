@@ -682,8 +682,18 @@ namespace ClaFi::PathArt
         }
         drawRailwayBridge(street, bridge, trainX);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        std::optional<Building> antennaBirdRoof;
-        std::optional<Building> grayCatRoof;
+        struct Dormer
+        {
+            int buildingIndex;
+            int bay;
+            float blinkDelay;
+            std::optional<Building> roof{};
+        };
+        std::array dormers{
+            Dormer{ k_antennaBirdBuilding, 1, 0 },
+            Dormer{ k_grayCatBuilding, 0, 4 },
+            Dormer{ k_loungingCatBuilding, 0, 11 }
+        };
         std::array sidewalkDepths = k_buildingLayerEdges;
         forEachBuilding(street, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             // The midpoint selects the facade's layer. Its sidewalk starts at the far end of the wall.
@@ -691,13 +701,12 @@ namespace ClaFi::PathArt
             const auto nearEdge = std::ranges::upper_bound(k_buildingLayerEdges, middle);
             const std::size_t layer = static_cast<std::size_t>(nearEdge - k_buildingLayerEdges.begin() - 1);
             sidewalkDepths[layer] = std::min(sidewalkDepths[layer], building.back);
-            if (building.index == k_antennaBirdBuilding)
+            for (Dormer& dormer : dormers)
             {
-                antennaBirdRoof = building;
-            }
-            else if (building.index == k_grayCatBuilding)
-            {
-                grayCatRoof = building;
+                if (building.index == dormer.buildingIndex)
+                {
+                    dormer.roof = building;
+                }
             }
         });
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
@@ -712,17 +721,13 @@ namespace ClaFi::PathArt
             city.buildings[layer].draw(frame, layerShift, viewDetail);
             if (layer + 1 == city.buildings.size())
             {
-                constexpr float k_blinkDelaySeconds{ 4 };
-                const float eyeOpening = dormerEyeOpening(cycle * k_sceneSeconds);
-                const float delayedOpening = dormerEyeOpening(fractionalPart(cycle - k_blinkDelaySeconds / k_sceneSeconds)
-                    * k_sceneSeconds);
-                if (antennaBirdRoof)
+                for (const Dormer& dormer : dormers)
                 {
-                    drawDormerEyes(street, *antennaBirdRoof, 1, layerShift, eyeOpening);
-                }
-                if (grayCatRoof)
-                {
-                    drawDormerEyes(street, *grayCatRoof, 0, layerShift, delayedOpening);
+                    if (dormer.roof)
+                    {
+                        const float seconds = fractionalPart(cycle - dormer.blinkDelay / k_sceneSeconds) * k_sceneSeconds;
+                        drawDormerEyes(street, *dormer.roof, dormer.bay, layerShift, dormerEyeOpening(seconds));
+                    }
                 }
             }
             const float farDepth = sidewalkDepths[layer];

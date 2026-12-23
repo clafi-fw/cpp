@@ -166,10 +166,12 @@ namespace ClaFi::PathArt::HighWire
         // The low roof between the taller blocks silhouettes the two dormer birds against different backgrounds.
         switch (index)
         {
+            case k_cellTowerBuilding - 1:
+                return -63.76f;
             case k_cellTowerBuilding:
                 return -29.0f;
-            case k_openLot + 1:
-                return -37.71f;
+            case k_loungingCatBuilding:
+                return -62.76f;
             case k_antennaBirdBuilding - 1:
                 return -84.28f;
             case k_antennaBirdBuilding:
