@@ -298,17 +298,24 @@ namespace ClaFi::PathArt::Controls
             return;
         }
 
-        StackPanel* iconGroups = nullptr;
-        const auto addIconGroup = [&](const std::wstring_view caption) -> StackPanel& {
-            if (!iconGroups)
+        const auto hasGroup = [](const SceneChoice& choice) {
+            return choice.isLocalTheme || !choice.optionIcons.empty() || !choice.groupName.empty();
+        };
+        StackPanel* choiceGroups = nullptr;
+        if (std::ranges::any_of(choices, hasGroup))
+        {
+            choiceGroups = &add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
+            if (!std::ranges::all_of(choices, hasGroup))
             {
-                iconGroups = &add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
+                add<Divider>();
             }
-            else
+        }
+        const auto addGroup = [choiceGroups](const std::wstring_view caption) -> StackPanel& {
+            if (choiceGroups->hasControls())
             {
-                iconGroups->add<Divider>(VerticalAlign::Fill);
+                choiceGroups->add<Divider>(VerticalAlign::Fill);
             }
-            StackPanel& group = iconGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
+            StackPanel& group = choiceGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
             group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
             return group;
         };
@@ -335,13 +342,15 @@ namespace ClaFi::PathArt::Controls
         };
         const auto addCheckbox = [this](StackPanel& group, const SceneChoice& choice) {
             if (choice.checkboxSwitch)
+            {
                 addSwitch(group, *choice.checkboxSwitch);
+            }
         };
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
             if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
             {
-                StackPanel& group = addIconGroup(choices[index].name);
+                StackPanel& group = addGroup(choices[index].name);
                 addOptions(group.add<SingleSelectionStackView>(
                     Orientation::Horizontal, Spacing{ 3.0f }, CurrentItemSync::OnFocusLoss), index);
                 addCheckbox(group, choices[index]);
@@ -351,27 +360,36 @@ namespace ClaFi::PathArt::Controls
         {
             if (choices[index].isLocalTheme)
             {
-                StackPanel& group = addIconGroup(choices[index].name);
+                StackPanel& group = addGroup(choices[index].name);
                 addLocalThemeOptions(index, group);
                 addCheckbox(group, choices[index]);
             }
         }
-        if (iconGroups && std::ranges::any_of(choices, [](const SceneChoice& choice) {
-            return !choice.isLocalTheme && choice.optionIcons.empty();
-        }))
-        {
-            add<Divider>();
-        }
+        StackPanel* textGroup = this;
+        std::wstring_view groupName{};
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
-            if (!choices[index].isLocalTheme && choices[index].optionIcons.empty())
+            const SceneChoice& choice = choices[index];
+            if (choice.isLocalTheme || !choice.optionIcons.empty())
             {
-                SingleSelectionStackView& row = add<SingleSelectionStackView>(
-                    Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing },
-                    CurrentItemSync::OnFocusLoss);
-                row.add<Label>(Text{ choices[index].name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
-                addOptions(row, index);
-                addCheckbox(*this, choices[index]);
+                continue;
+            }
+            if (groupName != choice.groupName)
+            {
+                groupName = choice.groupName;
+                textGroup = groupName.empty() ? this : &addGroup(groupName);
+            }
+            if (!groupName.empty())
+            {
+                addCheckbox(*textGroup, choice);
+            }
+            SingleSelectionStackView& row = textGroup->add<SingleSelectionStackView>(
+                Orientation::Horizontal, Spacing{ k_pickerCaptionSpacing }, CurrentItemSync::OnFocusLoss);
+            row.add<Label>(Text{ choice.name, L":" }, TextFormat{ InkGrade::Strong }, VerticalAlign::Center);
+            addOptions(row, index);
+            if (groupName.empty())
+            {
+                addCheckbox(*textGroup, choice);
             }
         }
     }

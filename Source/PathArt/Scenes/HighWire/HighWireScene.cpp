@@ -43,14 +43,15 @@ namespace ClaFi::PathArt
             L"Watch the city at sunset", L"Watch the city by moonlight"
         };
 
+        constexpr std::wstring_view k_cameraGroupName{ L"Camera" };
         constexpr std::size_t k_themeChoice{ 0 };
         constexpr std::size_t k_followWalkerSwitch{ 0 };
         constexpr std::array k_choices{
             SceneChoice{ .name = L"Theme", .options = k_themes, .optionTooltips = k_themeTooltips,
-                .showOnCanvas = true, .optionIcons = k_themeIcons, .isLocalTheme = true,
-                .checkboxSwitch = k_followWalkerSwitch },
-            SceneChoice{ L"Camera sway", k_cameraSwayOptions,
-                L"Adds subtle camera motion. Turn it off if you experience motion sickness." }
+                .showOnCanvas = true, .optionIcons = k_themeIcons, .isLocalTheme = true },
+            SceneChoice{ .name = L"Sway", .options = k_cameraSwayOptions,
+                .tooltip = L"Adds subtle camera motion. Turn it off if you experience motion sickness.",
+                .checkboxSwitch = k_followWalkerSwitch, .groupName = k_cameraGroupName }
         };
 
         constexpr std::array<std::wstring_view, 1> k_switches{ L"Follow her" };
@@ -977,21 +978,23 @@ namespace ClaFi::PathArt
     void HighWireScene::storeView(Dom::Section& view) const
     {
         (view / k_themeNode).set(m_savedTheme);
-        (view / k_cameraSwayNode).set(m_cameraSway);
-        (view / k_followWalkerNode).set(m_followAfterDrag.value_or(m_followWalker));
-        m_framing.store(view);
+        Dom::Section& camera = view.childSection(k_cameraGroupName);
+        (camera / k_cameraSwayNode).set(m_cameraSway);
+        (camera / k_followWalkerNode).set(m_followAfterDrag.value_or(m_followWalker));
+        m_framing.store(camera);
     }
 
     void HighWireScene::restoreView(const Dom::Section& view)
     {
         m_savedTheme = (view / k_themeNode).get<HighWireTheme>();
         setCityTheme(m_savedTheme);
-        m_cameraSway = (view / k_cameraSwayNode).get<CameraSway>();
+        const Dom::Section& camera = view.childSection(k_cameraGroupName);
+        m_cameraSway = (camera / k_cameraSwayNode).get<CameraSway>();
         m_isViewHeld = false;
         m_followAfterDrag.reset();
-        m_followWalker = (view / k_followWalkerNode).get<bool>();
+        m_followWalker = (camera / k_followWalkerNode).get<bool>();
         m_stoppedCamera = {};
-        m_framing = CameraFraming::restored(view);
+        m_framing = CameraFraming::restored(camera);
         m_followDragX = 0;
         m_followPanY = m_framing.zoomPan.y;
         m_followCamera.reset();
@@ -1014,14 +1017,17 @@ namespace ClaFi::PathArt
         return Dom::Dt::Section{
             k_name,
             playbackSchema(),
-            Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
-            Dom::Dt::Value{ k_themeNode, HighWireTheme::Sunset },
-            Dom::Dt::Value{ k_followWalkerNode, k_defaultFollowWalker },
-            Dom::Dt::Value{ k_aimXNode, k_defaultFraming.aim.x },
-            Dom::Dt::Value{ k_aimYNode, k_defaultFraming.aim.y },
-            Dom::Dt::Value{ k_zoomNode, k_defaultFraming.zoom },
-            Dom::Dt::Value{ k_zoomPanXNode, k_defaultFraming.zoomPan.x },
-            Dom::Dt::Value{ k_zoomPanYNode, k_defaultFraming.zoomPan.y }
+            Dom::Dt::Value{ k_themeNode, k_defaultTheme },
+            Dom::Dt::Section{
+                k_cameraGroupName,
+                Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },
+                Dom::Dt::Value{ k_followWalkerNode, k_defaultFollowWalker },
+                Dom::Dt::Value{ k_aimXNode, k_defaultFraming.aim.x },
+                Dom::Dt::Value{ k_aimYNode, k_defaultFraming.aim.y },
+                Dom::Dt::Value{ k_zoomNode, k_defaultFraming.zoom },
+                Dom::Dt::Value{ k_zoomPanXNode, k_defaultFraming.zoomPan.x },
+                Dom::Dt::Value{ k_zoomPanYNode, k_defaultFraming.zoomPan.y }
+            }
         };
     }
 }

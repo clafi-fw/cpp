@@ -359,14 +359,16 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>--scene</code>.</p>
 
             <p><code>--scene "High Wire"</code> shows the tightrope walker and the avenue below.
-            The default theme is <strong>Sunset</strong>. Click the button at the upper left of the canvas
+            The default theme is <strong>Night</strong>. Click the button at the upper left of the canvas
             to switch between <strong>Sunset</strong> and <strong>Night</strong>. Its icon and caption
             show the theme the click will select. To preview either theme, open <strong>Scene options</strong>
             in the canvas context menu or the dropdown on the High Wire tile. Hover over a theme to
             preview it, then click to save it or move away to restore the selection.
-            To open or render the night view from the command line, add <code>--theme Night</code>.</p>
-            <p>Check <strong>Follow her</strong> beneath the theme button or in <strong>Scene options</strong>
-            to pan with the walker. Tracking is off by default.
+            To open or render the sunset view from the command line, add <code>--theme Sunset</code>.</p>
+            <p><strong>Follow her</strong> is on by default. The camera pans with the walker as you zoom in.
+            In <strong>Scene options</strong>, <strong>Follow her</strong> appears above
+            <strong>Sway</strong> in the <strong>Camera</strong> group. MillScene also shows
+            the checkbox beneath the theme button on the canvas.
             At maximum zoom the camera aims to leave 69% of the view ahead of her and 31% behind her.
             During a turn-step-turn feint, the camera holds its horizontal position while she steps back and turns forward again.
             Spins and backward steps also keep the lead on the same side. When she turns to start
@@ -381,11 +383,11 @@ scene.wearTheme(themeIndex);</code></pre>
             The camera eases back to its horizontal lead over three seconds. It keeps the height you chose
             until her head or feet cross the edge of the view, then adjusts the height to keep her in frame.
             Clear <strong>Follow her</strong> to stop tracking and keep the current framing.</p>
-            <p>With settings storage enabled, MillScene saves the theme and camera settings directly
-            in the <code>High Wire</code> section. It stores <code>Theme</code>, <code>CameraSway</code>,
-            <code>FollowWalker</code>, <code>AimX</code>, <code>AimY</code>, <code>Zoom</code>,
-            <code>ZoomPanX</code>, and <code>ZoomPanY</code>.</p>
-            <p>In <strong>Scene options</strong>, use the <strong>Camera sway</strong> row to
+            <p>MillScene and the screensaver store the theme and playback settings in the
+            <code>High Wire</code> section. Its <code>Camera</code> section holds
+            <code>CameraSway</code>, <code>FollowWalker</code>, <code>AimX</code>, <code>AimY</code>,
+            <code>Zoom</code>, <code>ZoomPanX</code>, and <code>ZoomPanY</code>.</p>
+            <p>Under <strong>Camera</strong>, use the <strong>Sway</strong> row to
             choose Off for a steady view or Low, Medium, or High for increasing horizontal and vertical drift.
             The horizon stays level at every setting. The default is Medium.</p>
             <p>Set <code>SceneChoice::tooltip</code> to show a shared hint, or supply individual hints in <code>optionTooltips</code>.
@@ -395,8 +397,10 @@ scene.wearTheme(themeIndex);</code></pre>
             A choice with two options can supply a drawing for each in <code>optionIcons</code>.
             MillScene then shows one button with the destination's caption and tooltip. It draws the option's
             icon by default. Override <code>Scene::drawCanvasChoiceIcon</code> to draw it from scene state and time.
-            Set <code>SceneChoice::checkboxSwitch</code> to a switch index to place its checkbox
-            directly beneath the choice's buttons.</p>
+            Give consecutive text choices the same <code>SceneChoice::groupName</code> to show
+            them under one heading. Set <code>SceneChoice::checkboxSwitch</code> to a switch index.
+            Its checkbox appears above the buttons for grouped text choices and below them for
+            other choices.</p>
             <p>For a custom High Wire camera, <code>walkerCameraTargetXAt()</code> takes the lead
             distance in avenue coordinates. A positive distance places the target on the side she faces.
             <code>walkerCameraPoseAt()</code> gives her horizontal position in avenue coordinates and

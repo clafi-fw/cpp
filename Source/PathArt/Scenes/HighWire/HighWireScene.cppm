@@ -121,11 +121,12 @@ namespace ClaFi::PathArt
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
-        static constexpr bool k_defaultFollowWalker{ false };
+        static constexpr HighWire::HighWireTheme k_defaultTheme{ HighWire::HighWireTheme::Night };
+        static constexpr bool k_defaultFollowWalker{ true };
         static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = .9f, .zoomPan = {} };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
-        HighWire::HighWireTheme m_theme{ HighWire::HighWireTheme::Sunset };
-        HighWire::HighWireTheme m_savedTheme{ HighWire::HighWireTheme::Sunset };
+        HighWire::HighWireTheme m_theme{ k_defaultTheme };
+        HighWire::HighWireTheme m_savedTheme{ k_defaultTheme };
         CityLayers m_city{ m_theme };
         bool m_followWalker{ k_defaultFollowWalker };
         std::optional<bool> m_followAfterDrag{};

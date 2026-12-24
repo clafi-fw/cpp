@@ -86,7 +86,8 @@ namespace ClaFi::PathArt
         bool showOnCanvas{};
         std::span<const DrawIcon> optionIcons{};
         bool isLocalTheme{}; // The options name the themes this scene accepts in wearLocalTheme().
-        std::optional<std::size_t> checkboxSwitch{}; // switch shown beneath this choice's options
+        std::optional<std::size_t> checkboxSwitch{}; // index in the scene's switches()
+        std::wstring_view groupName{}; // heading shared by consecutive text choices
 
         [[nodiscard]] constexpr std::wstring_view tooltipFor(const std::size_t option) const
         {
