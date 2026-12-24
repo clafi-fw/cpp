@@ -9,6 +9,15 @@ target_sources(ClaFi PUBLIC FILE_SET CXX_MODULES FILES ${clafi_modules})
 target_include_directories(ClaFi PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Controls")
 # The compiler reads the same target features when producing and importing each module.
 target_compile_options(ClaFi PUBLIC -mavx2 -mfma -Wno-unknown-pragmas)
+
+# Separate sections let the linker discard unused functions and data within a module.
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    target_compile_options(ClaFi PUBLIC
+        "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:-ffunction-sections;-fdata-sections>")
+    target_link_options(ClaFi INTERFACE
+        "$<$<CONFIG:Release,RelWithDebInfo,MinSizeRel>:LINKER:--gc-sections>")
+endif()
+
 if(NOT CLAFI_COMPACT_EVENTS)
     target_compile_definitions(ClaFi PUBLIC CLAFI_COMPACT_EVENTS=0)
 endif()
