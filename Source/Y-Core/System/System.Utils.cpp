@@ -502,23 +502,6 @@ namespace ClaFi
         trimRight(s);
     }
 
-    namespace
-    {
-        // The locale the environment names, or the classic one where this machine has no such
-        // locale installed.
-        [[nodiscard]] std::locale userLocale()
-        {
-            try
-            {
-                return std::locale{ "" };
-            }
-            catch (const std::runtime_error&)
-            {
-                return std::locale::classic();
-            }
-        }
-    }
-
     std::wstring trimAndCollapseWhitespace(const std::wstring_view text,
         const std::wstring_view blanks)
     {
@@ -539,13 +522,37 @@ namespace ClaFi
         return result;
     }
 
-    // The user's locale rather than std::towlower, which reads the C locale and folds A to Z alone.
-    // Looked up once: a search in force folds every paragraph it draws.
+    namespace
+    {
+        [[nodiscard]] const std::ctype<wchar_t>& userCharacterFacet()
+        {
+            try
+            {
+#ifdef _WIN32
+                // A full locale links unused facets from the static MSVC runtime.
+                class WideCharacterFacet final : public std::ctype_byname<wchar_t>
+                {
+                public:
+                    using std::ctype_byname<wchar_t>::ctype_byname;
+                };
+                static const WideCharacterFacet characters{ "" };
+                return characters;
+#else
+                static const std::locale locale{ "" };
+                return std::use_facet<std::ctype<wchar_t>>(locale);
+#endif
+            }
+            catch (const std::runtime_error&)
+            {
+                return std::use_facet<std::ctype<wchar_t>>(std::locale::classic());
+            }
+        }
+    }
+
     void foldCase(std::wstring& text)
     {
-        static const std::locale locale = userLocale();
-        static const std::ctype<wchar_t>& folding = std::use_facet<std::ctype<wchar_t>>(locale);
-        folding.tolower(text.data(), text.data() + text.size());
+        static const std::ctype<wchar_t>& characters = userCharacterFacet();
+        characters.tolower(text.data(), text.data() + text.size());
     }
 
     wchar_t lowerUnit(const wchar_t value)
