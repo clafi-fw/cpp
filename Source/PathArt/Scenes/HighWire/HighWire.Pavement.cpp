@@ -124,8 +124,7 @@ namespace ClaFi::PathArt::HighWire
             addMark(stripes, center - .5f * stripeWidth, center + .5f * stripeWidth,
                 k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension);
         }
-        const AvenueHaze haze = avenue.streetHaze(k_crosswalkMiddle);
-        ground.fillPath(stripes, SolidColor{ haze.glowing(crossingPaint) });
+        ground.fillPath(stripes, lanePaint);
     }
 
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
