@@ -4,6 +4,7 @@ import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
@@ -34,7 +35,7 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
 
-    void drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
+    [[nodiscard]] PixelPath drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
     {
         const float base = avenue.horizon;
         const float height = avenue.height;
@@ -125,6 +126,7 @@ namespace ClaFi::PathArt::HighWire
                 k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension);
         }
         ground.fillPath(stripes, lanePaint);
+        return stripes;
     }
 
     void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
@@ -203,7 +205,7 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void drawPavementLights(const Avenue& avenue, const SceneFrame& ground)
+    void drawPavementLights(const Avenue& avenue, const SceneFrame& ground, const PixelPath& stripes)
     {
         // Place the glow at road depth and measure its two radii in canvas coordinates.
         SceneFrame pixels = ground;
@@ -227,22 +229,38 @@ namespace ClaFi::PathArt::HighWire
         {
             lightPavement(depth, .90f, .42f, .075f, k_streetLampLight.withOpacity(.29f));
         }
-        lightPavement(k_crosswalkMiddle, k_crosswalkLampOffset, k_crosswalkLightHalfWidth, k_crosswalkLightHalfDepth,
-            k_crosswalkLight.withOpacity(.36f));
+
+        const float crossingY = std::lerp(base, height, k_crosswalkMiddle);
+        const float radiusY = k_crosswalkLightHalfDepth * (height - base) * k_crosswalkMiddle;
+        const FloatRect litArea = FloatRect::FromCenter({ 0, crossingY }, { road, radiusY });
+        if (!isVisible(ground, litArea))
+        {
+            return;
+        }
+        const auto lightCrosswalk = [&](const PixelPath& surface, const float opacity) {
+            const ScopedCanvasClip clip{ ground.canvas, surface, &ground.toCanvas };
+            lightPavement(k_crosswalkMiddle, k_crosswalkLampOffset, k_crosswalkLightHalfWidth, k_crosswalkLightHalfDepth,
+                k_crosswalkLight.withOpacity(opacity));
+        };
+        PixelPath asphalt = stripes;
+        asphalt.addRect(litArea);
+        asphalt.setFillRule(FillRule::EvenOdd);
+        lightCrosswalk(asphalt, .25f);
+        lightCrosswalk(stripes, .50f);
     }
 
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)
     {
         ground.fillRectangle(bounds, avenue.asphaltGradient());
-        drawRoadMarks(avenue, ground);
-        drawPavementLights(avenue, ground);
+        const PixelPath stripes = drawRoadMarks(avenue, ground);
+        drawPavementLights(avenue, ground, stripes);
     }
 
     void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
     {
-        drawRoadMarks(avenue, ground);
+        const PixelPath stripes = drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
         drawShopLights(avenue, ground);
-        drawPavementLights(avenue, ground);
+        drawPavementLights(avenue, ground, stripes);
     }
 }
