@@ -1272,6 +1272,16 @@ namespace ClaFi::PathArt::HighWire
                 const std::span<CarLamps> lampsBehind = deferredLamps
                     ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
                 const AvenueHaze haze = avenue.streetHaze(depth);
+                const float offset = vehicle.lampOffset();
+                const float proximity = smoothStep(.06f, .45f, depth);
+                const Color emission = haze.glowing(approaching ? 0xFFFFFBF1 : 0xFFFF382D);
+                // Mirror each lamp across the road before the body covers the top of its reflection.
+                const float reflectance = avenue.theme == HighWireTheme::Night ? .13f : .085f;
+                const Color reflectedLight = emission.withOpacity(reflectance * proximity * lampPresence);
+                for (const float x : { -offset, offset })
+                {
+                    car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
+                }
                 const float laneOffset = (lateral - laneX) * slopeScale;
                 constexpr float k_paneOffset{ std::midpoint(k_carSideSillOffset, k_carSideHeadOffset) };
                 const float paneX = lateral + (approaching ? k_paneOffset : -k_paneOffset) * roadScale;
@@ -1287,8 +1297,7 @@ namespace ClaFi::PathArt::HighWire
                 {
                     lightRearPanel(car, vehicle, vehicles[i + 1], avenue.theme, haze, roadScale);
                 }
-                const float offset = vehicle.lampOffset();
-                const float distance = 1 - smoothStep(.06f, .45f, depth);
+                const float distance = 1 - proximity;
                 const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
                 const float haloRadius = radius * car.toCanvas.a;
                 const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
@@ -1297,7 +1306,6 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const Color emission = haze.glowing(approaching ? 0xFFFFFBF1 : 0xFFFF382D);
                 const CarLamps lamps = { car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {} };
                 // Only lights under the bridge shadow need a second pass.
                 if (deferredLamps && bumper.y + (k_lensY - radius) * scale <= shadowEdge)
