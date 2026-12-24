@@ -70,8 +70,10 @@ jobs:
             app=$(jq -r .app <<< "$entry")
             version=$(jq -r .version <<< "$entry")
             stage="$RUNNER_TEMP/stage/$app"
-            mkdir -p "$stage"
+            symbols="$RUNNER_TEMP/symbols/$app-$version-linux-x86_64"
+            mkdir -p "$stage" "$symbols"
             cp "$bin/$app" "$stage/"
+            cp "$RUNNER_TEMP/linux/symbols/$app.debug" "$symbols/"
             jq -r '.files[]' <<< "$entry" | while read -r file; do
               cp "$bin/$file" "$stage/"
             done
@@ -79,6 +81,12 @@ jobs:
             chmod 755 "$stage/$app" "$stage/clafi-check.sh"
             tar -czf "dist/$app-$version-linux-x86_64.tar.gz" -C "$RUNNER_TEMP/stage" "$app"
           done
+      - name: Save Linux symbols
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-symbols
+          path: ${{ runner.temp }}/symbols/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: linux
@@ -137,6 +145,11 @@ jobs:
           fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
+          name: linux
+          path: dist
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: windows-*
           path: dist
           merge-multiple: true
       - name: Prepare release notes and checksums

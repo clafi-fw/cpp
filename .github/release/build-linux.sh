@@ -4,7 +4,8 @@
 #
 #   build-linux.sh <source dir> <work dir> <target>...
 #
-# The build tree goes to <work dir>/build and the executables to <work dir>/bin.
+# Under the work directory, build holds the original binaries, bin the stripped copies and
+# symbols the matching debug files.
 
 set -euo pipefail
 
@@ -30,14 +31,25 @@ cmake -S "$src" -B "$work/build" -G Ninja -Wno-experimental \
     -DCLAFI_PLATFORM=wayland \
     -DCLAFI_NO_DIAGNOSTIC=ON \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$work/bin"
+    -DCMAKE_RUNTIME_OUTPUT_DIRECTORY="$work/build/bin"
 cmake --build "$work/build" --target "$@" -- -k 0
 
-# The oldest glibc an executable starts on is the newest symbol version it asks for.
+# Always split the original link output, even when Ninja reuses it on an incremental build.
+mkdir -p "$work/bin" "$work/symbols"
 status=0
 for target in "$@"; do
-    executable="$work/bin/$target"
     echo "--- $target"
+    original="$work/build/bin/$target"
+    executable="$work/bin/$target"
+    symbols="$work/symbols/$target.debug"
+    objcopy --only-keep-debug "$original" "$symbols"
+    chmod 644 "$symbols"
+    objcopy --strip-unneeded --add-gnu-debuglink="$symbols" "$original" "$executable"
+    if [ "$target" = PascalScripts ]; then
+        cmake -DOUTPUT_DIR="$work/bin" -P "$src/Tools/PascalScripts/CopyLanguage.cmake"
+    fi
+
+    # Check the shipped file against the oldest supported glibc and the static dependencies.
     needed=$(objdump -p "$executable" | sed -n 's/^ *NEEDED *//p')
     printf '%s\n' "$needed" | sed 's/^/      /'
     for unwanted in libc++.so.1 libc++abi.so.1 libunibreak.so; do
