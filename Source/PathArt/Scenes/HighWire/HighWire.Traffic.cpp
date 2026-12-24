@@ -1279,11 +1279,13 @@ namespace ClaFi::PathArt::HighWire
                 const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - car.initialPace)
                     / car.paceFrequency;
                 float freePosition = target.position + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
-                if (cycleOffset == 0 && place == 1 && leadStart > 0)
+                constexpr float k_queueReactionSeconds{ .35f };
+                const float rollStart = leadRelease + k_queueReactionSeconds * static_cast<float>(place);
+                if (cycleOffset == 0 && leadStart > 0 && place > 0 && target.arrival <= rollStart)
                 {
-                    // Roll up to the vacated stop line. Blend back into traffic over the next four car spaces.
-                    const float space = stopLine - target.position;
-                    const float roll = smoothStep(0, 1.6f + .4f * car.rampTime, seconds - leadRelease - .35f);
+                    // Each driver takes the space ahead and rejoins the normal schedule over four spaces.
+                    const float space = queue[place - 1].position - target.position;
+                    const float roll = smoothStep(0, 1.6f + .4f * car.rampTime, seconds - rollStart);
                     const float underway = smoothStep(0, 4 * space, freePosition - target.position);
                     freePosition += space * roll * (1 - underway);
                 }

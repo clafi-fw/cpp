@@ -440,8 +440,8 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>sideStreet</code> at the ice cream shop.</p>
             <p>Call <code>trafficAt(avenue, signalPhase, crowd.vehicleGreenStart, crowd.leadStarts)</code>.
             One lead car in each direction starts as soon as the last pedestrian clears its lane.
-            The car behind it rolls up to the stop line and waits for green before entering
-            the crossing. Pass <code>crowd.vehicleGreenStart</code> to
+            The cars behind it roll forward one at a time as the space ahead opens up.
+            They wait for green before entering the crossing. Pass <code>crowd.vehicleGreenStart</code> to
             <code>drawCrosswalkGantry()</code> for the lights.</p>
             <p>The crowd advances in fixed steps between frames. After a seek or a change in street
             dimensions, it reconstructs a short stretch of motion. Passing positions can differ slightly
