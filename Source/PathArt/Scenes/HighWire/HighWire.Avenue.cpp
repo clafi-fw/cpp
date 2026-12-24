@@ -2,6 +2,7 @@ module ClaFi.PathArt.HighWire.Avenue;
 
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -119,6 +120,18 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
+    bool isVisible(const SceneFrame& frame, const FloatRect& bounds)
+    {
+        const Matrix3x2& transform = frame.canvas.transform();
+        const Matrix3x2 toPixels = transform * frame.toCanvas;
+        const FloatPoint center = toPixels.transform(bounds.center());
+        const FloatPoint extent = toPixels.transformExtent(bounds.dimensions() * .5f);
+        // The root clip is in pixels. A nested clip can be in a different coordinate system.
+        const FloatRect clip = transform == Matrix3x2::Identity()
+            ? frame.canvas.clipBox() : FloatRect::FromSize(frame.canvas.size().toFloat());
+        return clip.inflated(2).intersects(FloatRect::FromCenter(center, extent));
+    }
+
     void addQuad(PixelPath& path, const FloatPoint a, const FloatPoint b, const FloatPoint c,
         const FloatPoint d)
     {
@@ -162,5 +175,47 @@ namespace ClaFi::PathArt::HighWire
             default:
                 return 67 - 183 * pseudoRandom(index, 8.7f);
         }
+    }
+
+    template<int firstIndex, int lastIndex>
+    std::array<Building, lastIndex - firstIndex + 1> makeBuildingRow(const int side, float lotStart)
+    {
+        constexpr float k_groundElevation = k_avenueHeight * (1 - k_rooftopHorizonShare);
+        std::array<Building, lastIndex - firstIndex + 1> row{};
+        float back = lotStart;
+        for (int index = firstIndex; index <= lastIndex; ++index)
+        {
+            const float front = lotStart * (1.24f + 0.32f * pseudoRandom(index, 3));
+            const float roof = buildingRoofElevation(index);
+            row[index - firstIndex] = {
+                .side = side,
+                .index = index,
+                .back = back,
+                .front = front,
+                .curb = 0,
+                .roof = roof,
+                .floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25)),
+                .faceWidth = 125 + 80 * pseudoRandom(index, 11),
+                .hasCellTower = index == k_cellTowerBuilding,
+                .hasTvAntenna = index == k_cellTowerBuilding || index == k_loungingCatBuilding
+                    || index == k_grayCatBuilding || pseudoRandom(index, 150) < .40f
+            };
+            // Adjoining walls meet at the same corner. The side street keeps its full width.
+            lotStart = front * k_lotScale;
+            back = index == k_openLot ? lotStart : front;
+        }
+        return row;
+    }
+
+    std::span<const Building> buildingRow(const int side)
+    {
+        // The curb and the cut at the railway depend on the view. The lots stay fixed.
+        static const auto s_left = makeBuildingRow<0, k_lastLeftBuilding>(-1, .06f);
+        static const auto s_right = makeBuildingRow<62, k_lastRightBuilding>(1, .07f);
+        if (side < 0)
+        {
+            return s_left;
+        }
+        return s_right;
     }
 }

@@ -49,7 +49,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
             { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
             night ? 0xFFF4F6F1 : 0xFFFFF7C8, night ? 0xFFB7CCE2 : 0xFFFFE4A1));
-        if (night)
+        if (night && isVisible(frame, FloatRect::FromCenter(sun, FloatPoint{ k_sunRadius })))
         {
             constexpr float k_moonDrawingRadius{ 34 };
             const SceneFrame moon = frame.within(Matrix3x2::Translation(sun)
@@ -93,6 +93,7 @@ namespace ClaFi::PathArt::HighWire
         };
         // Leave room for the wisp tips in narrow views.
         const float cloudScale = std::min(1.0f, avenue.halfWidth * .66f / 550);
+        PixelPath wisp;
         for (int bank = 0; bank < std::ssize(k_cloudBanks); ++bank)
         {
             const CloudBank& placement = k_cloudBanks[bank];
@@ -100,6 +101,10 @@ namespace ClaFi::PathArt::HighWire
             const float cloudY = skylineY(avenue, center) - placement.heightAboveRoof;
             const SceneFrame cloud = frame.within(Matrix3x2::Translation(center, cloudY)
                 * Matrix3x2::Scale(cloudScale));
+            if (!isVisible(cloud, { -153, -12, 153, 22 }))
+            {
+                continue;
+            }
             for (int i = 0; i < 15; ++i)
             {
                 const int seed = bank * 23 + i;
@@ -107,7 +112,11 @@ namespace ClaFi::PathArt::HighWire
                 const float y = 13 * pseudoRandom(seed, 2);
                 const float length = 11 + 61 * pseudoRandom(seed, 4.9f);
                 const float thickness = 1.0f + 4.3f * pseudoRandom(seed, 9.1f);
-                PixelPath wisp;
+                if (!isVisible(cloud, { x - length, y - 2 * thickness, x + length, y + 1.5f * thickness }))
+                {
+                    continue;
+                }
+                wisp.clear();
                 wisp.moveTo(x - length, y);
                 wisp.quadTo({ x - length * 0.38f, y }, { x - length * 0.15f, y - thickness });
                 wisp.quadTo({ x, y - thickness * 2 }, { x + length * 0.21f, y - thickness * 0.6f });
@@ -358,10 +367,11 @@ namespace ClaFi::PathArt::HighWire
         const ScopedCanvasOpacity shadowLayer{ river.canvas, paint.opacity };
         const LinearGradient shade = LinearGradient::Simple({ 0, 0 }, { 0, riverDepth },
             haze(ambientColor(avenue.theme, paint.farBankSample)), haze(ambientColor(avenue.theme, paint.nearBankSample)));
+        PixelPath shadow;
         for (const FloatPoint sample : k_sunDiscSamples)
         {
             const ShadowRay ray = shadowRay(avenue, rayOriginX, sample * k_groundShadowSampleRadius);
-            PixelPath shadow;
+            shadow.clear();
             addDistantRoof(shadow, k_riverTowerLayer, k_riverTowerLot, 0, 0, [&](const FloatPoint point) -> FloatPoint {
                 const float reach = -point.y * ray.reachPerHeight;
                 const float across = point.x / k_skylineSpacing[k_riverTowerLayer] - k_riverTowerLot;

@@ -183,6 +183,10 @@ namespace ClaFi::PathArt::HighWire
 
     void drawRailwayBridge(const Avenue& avenue, const SceneFrame& bridge, const float trainX)
     {
+        if (!isVisible(bridge, { -k_bridgeHalfSpan, k_deckY - 27, k_bridgeHalfSpan, 0 }))
+        {
+            return;
+        }
         const AvenueHaze haze = avenue.streetHaze(k_tunnelDepth);
         const auto material = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
@@ -237,6 +241,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float left = trainX + k_coachSpacing * coach;
                 const float right = left + k_coachWidth;
+                if (!isVisible(track, { left, k_coachRoofY, right + 3, 0 }))
+                {
+                    continue;
+                }
                 track.fillRectangle({ left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, material(0xFF514044));
                 for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
                 {

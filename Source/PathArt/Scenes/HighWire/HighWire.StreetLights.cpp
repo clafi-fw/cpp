@@ -235,8 +235,15 @@ namespace ClaFi::PathArt::HighWire
             const float signalX = side * k_signalOffset;
             const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
             const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_signalY) * Matrix3x2::Scale(.4f));
-            drawVehicleSignal(head, phase, greenStart, haze);
-            drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_lowerRailY + 1.5f)), 3.7f, k_crosswalkLight, haze);
+            if (isVisible(head, { -14, -10, 14, 35 }))
+            {
+                drawVehicleSignal(head, phase, greenStart, haze);
+            }
+            const SceneFrame fixture = gantry.within(Matrix3x2::Translation(lampX, k_lowerRailY + 1.5f));
+            if (isVisible(fixture, { -12, -10, 12, 10 }))
+            {
+                drawLuminaire(fixture, 3.7f, k_crosswalkLight, haze);
+            }
         }
     }
 
@@ -252,6 +259,10 @@ namespace ClaFi::PathArt::HighWire
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
         const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, k_signalDepth);
         const SceneFrame gantry = avenue.uprightAt(ground, { 0, y }, scale);
+        if (!isVisible(gantry, { -k_halfSpan - 14, k_top - 6, k_halfSpan + 14, 2 }))
+        {
+            return { gantry, haze, phase, greenStart };
+        }
         const SolidColor steel{ haze(0xFF544B50) };
         const SolidColor rim{ haze(0xFF827270) };
         const Color pedestrianLight = haze.glowing(pedestrianSignalLight(phase));
@@ -275,6 +286,10 @@ namespace ClaFi::PathArt::HighWire
         {
             const float postX = side * k_halfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
+            if (!isVisible(post, { -14, k_top - 1, 14, 2 }))
+            {
+                continue;
+            }
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(0x423E3339) });
             const StreetPole pole = streetPole(post, 1.1f, side, haze);
             const StreetPole base = streetPole(post, 1.7f, side, haze);
@@ -284,13 +299,21 @@ namespace ClaFi::PathArt::HighWire
         }
         // The top rail draws over the posts; the rest of the frame sits behind them.
         gantry.drawLine({ -k_halfSpan, k_top }, { k_halfSpan, k_top }, rim, 1.45f);
-        drawTwoWayTrafficSign(gantry.within(Matrix3x2::Translation(0, k_signY)), haze);
+        const SceneFrame sign = gantry.within(Matrix3x2::Translation(0, k_signY));
+        if (isVisible(sign, { -6, -6, 6, 6 }))
+        {
+            drawTwoWayTrafficSign(sign, haze);
+        }
         for (const int side : { -1, 1 })
         {
             const float signalX = side * k_signalOffset;
             const float signX = side * .86f * k_roadHalfWidth;
             gantry.drawLine({ signalX, k_lowerRailY }, { signalX, k_signalY }, steel, 1.05f);
-            drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, k_signY)), haze);
+            const SceneFrame crosswalk = gantry.within(Matrix3x2::Translation(signX, k_signY));
+            if (isVisible(crosswalk, { -6, -6, 6, 6 }))
+            {
+                drawCrosswalkSign(crosswalk, haze);
+            }
         }
         return { gantry, haze, phase, greenStart };
     }

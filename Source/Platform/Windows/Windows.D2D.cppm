@@ -88,6 +88,15 @@ namespace ClaFi::PlatformImplementation::Windows
         void drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform = nullptr) override;
 
     private:
+        using GradientStops = std::vector<GradientStop>;
+
+        struct GradientStopsHash
+        {
+            [[nodiscard]] std::size_t operator()(const GradientStops&) const;
+        };
+
+        using GradientCache = std::unordered_map<GradientStops, ComPtr<ID2D1GradientStopCollection>, GradientStopsHash>;
+
         struct ImagePush
         {
             ComPtr<ID2D1RenderTarget> previousTarget;
@@ -147,7 +156,7 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] ID2D1BitmapRenderTarget* image(int index);
 
         ID2D1Brush* getNativeBrushInternal(const Brush& brush);
-        ComPtr<ID2D1GradientStopCollection> createStopCollection(const std::vector<GradientStop>& stops);
+        ComPtr<ID2D1GradientStopCollection> gradientStops(const GradientStops& stops);
         ComPtr<ID2D1PathGeometry> buildPathGeometry(const PixelPath& path, bool isFilled);
         [[nodiscard]] ID2D1StrokeStyle* strokeStyle(StrokeCap, StrokeJoin);
 
@@ -199,8 +208,11 @@ namespace ClaFi::PlatformImplementation::Windows
         // A push that reached no render target counts as nothing, which is what the pop reads.
         int m_opacityLayers{ 0 };
 
-        // --- **Single unified cache for all brushes** ---
         std::unordered_map<Brush, ComPtr<ID2D1Brush>, BrushHash> m_brushCache;
+
+        // The stops stay the same as a gradient moves. Keep two generations on this device.
+        GradientCache m_gradientStops{};
+        GradientCache m_previousGradientStops{};
 
         // Each style is made on first use. The factory owns them, so a lost device keeps them.
         CapStyles m_miterJoined{};

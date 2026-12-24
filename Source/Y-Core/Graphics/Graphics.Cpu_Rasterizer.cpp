@@ -291,7 +291,7 @@ namespace ClaFi::Graphics::Cpu
     // eight pixels from `left` that a point on row `py` within `reach` of the edge can fall in:
     // the edge's run over the rows `reach` either side, widened by `reach`.
     static void markNearEdge(const RenderEdge& edge, const float py, const float reach,
-        const int left, std::vector<int>& nearEdges)
+        const int left, std::vector<int>& nearEdges, int& firstGroup, int& endGroup)
     {
         float from = 0.0f;
         float to = 1.0f;
@@ -317,15 +317,21 @@ namespace ClaFi::Graphics::Cpu
         const int last = static_cast<int>(std::floor((std::max(fromX, toX) + reach
             - static_cast<float>(left)) / 8.0f));
         if (last < 0 || first > lastGroup)
+        {
             return;
-        ++nearEdges[static_cast<std::size_t>(std::max(first, 0))];
-        --nearEdges[static_cast<std::size_t>(std::min(last, lastGroup) + 1)];
+        }
+        const int begin = std::max(first, 0);
+        const int end = std::min(last, lastGroup) + 1;
+        firstGroup = std::min(firstGroup, begin);
+        endGroup = std::max(endGroup, end);
+        ++nearEdges[static_cast<std::size_t>(begin)];
+        --nearEdges[static_cast<std::size_t>(end)];
     }
 
     // **The coverage of a fill, row by row**, handed to the sink eight pixels at a time: a fill
     // that builds a mask stores it, and a fill that blends as it walks takes it instead, so what a
     // pixel is covered by is decided in one place for both.
-    template<typename CoverageSink>
+    template<RasterBuffers::FillTarget destination, typename CoverageSink>
     void RasterBuffers::walkFill(const FloatRect& bounds, const float outset, const FillRule rule,
         const CoverageSink& sink)
     {
@@ -352,6 +358,9 @@ namespace ClaFi::Graphics::Cpu
             const float py = static_cast<float>(y) + 0.5f;
             const EdgeIndices& activeEdges = edgeIndices(y, startY);
 
+            int firstGroup = groups;
+            int endGroup = 0;
+            int winding = 0;
             int numCrossing = 0;
             int numSdf = 0;
             std::fill(nearEdges.begin(), nearEdges.end(), 0);
@@ -366,9 +375,19 @@ namespace ClaFi::Graphics::Cpu
                 {
                     if (numCrossing < k_maxRowEdges)
                     {
-                        float xInt = e.p1.x + (py - e.p1.y) * e.dx * e.invDy;
+                        const float xInt = e.p1.x + (py - e.p1.y) * e.dx * e.invDy;
+                        const int direction = e.dy > 0.0f ? 1 : -1;
                         crossingXInts[numCrossing] = _mm256_set1_ps(xInt);
-                        crossingDirs[numCrossing] = _mm256_set1_epi32(e.dy > 0.0f ? 1 : -1);
+                        crossingDirs[numCrossing] = _mm256_set1_epi32(direction);
+                        if constexpr (destination == FillTarget::Surface)
+                        {
+                            // Crossings outside the clip can enclose the entire visible row.
+                            const float offset = std::clamp(xInt - startX, 0.0f, static_cast<float>(width));
+                            const int group = static_cast<int>(offset) / 8;
+                            firstGroup = std::min(firstGroup, std::max(0, group - 1));
+                            endGroup = std::max(endGroup, std::min(groups, group + 2));
+                            winding += direction;
+                        }
                         ++numCrossing;
                     }
                 }
@@ -384,13 +403,18 @@ namespace ClaFi::Graphics::Cpu
                     prepped.vDyDy = _mm256_set1_ps(dy * e.dy);
                     prepped.vDyScalar = _mm256_set1_ps(dy);
                     prepped.vInvLenSq = _mm256_set1_ps(e.invLenSq);
-                    markNearEdge(e, py, reach, startX, nearEdges);
+                    markNearEdge(e, py, reach, startX, nearEdges, firstGroup, endGroup);
                 }
+            }
+            // Masks overwrite every pixel. A surface can skip the exterior only where winding is zero.
+            if (destination == FillTarget::Mask || winding != 0)
+            {
+                firstGroup = 0;
+                endGroup = groups;
             }
             int nearCount = 0;
 
-            // 2. Horizontal loop: no branches, no divisions.
-            for (int xOffset = 0; xOffset < width; xOffset += 8)
+            for (int xOffset = firstGroup * 8; xOffset < endGroup * 8; xOffset += 8)
             {
                 __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(startX + xOffset)), env.vSteps);
                 __m256 minEdgeDistSq = _mm256_set1_ps(1e10f);
@@ -398,7 +422,14 @@ namespace ClaFi::Graphics::Cpu
                 // Inside the path by the rule the fill carries: parity of the crossings either
                 // side of the pixel, or their net direction. SVG's initial rule is the net one.
                 __m256i vInsideMask = env.vZeroi;
-                if (rule == FillRule::EvenOdd)
+                if (destination == FillTarget::Surface && numCrossing == 2 && winding == 0)
+                {
+                    // With two opposite crossings, both fill rules select the pixels between them.
+                    vInsideMask = _mm256_castps_si256(_mm256_xor_ps(
+                        _mm256_cmp_ps(vPx, crossingXInts[0], _CMP_GT_OQ),
+                        _mm256_cmp_ps(vPx, crossingXInts[1], _CMP_GT_OQ)));
+                }
+                else if (rule == FillRule::EvenOdd)
                 {
                     for (int i = 0; i < numCrossing; ++i)
                     {
@@ -467,7 +498,7 @@ namespace ClaFi::Graphics::Cpu
     {
         float* const maskStart = mask.data();
         const int stride = m_maskStride;
-        walkFill(bounds, outset, rule,
+        walkFill<FillTarget::Mask>(bounds, outset, rule,
             [&](const int row, const int xOffset, const int remaining, const __m256 alpha) {
                 float* maskRow = maskStart + static_cast<std::ptrdiff_t>(row) * stride;
                 if (remaining >= 8)
@@ -614,79 +645,6 @@ namespace ClaFi::Graphics::Cpu
         }, brush);
     }
 
-    // A diagonal strip can occupy only a few columns of a wide box at any one height.
-    // Keep the original edges for coverage and the original gradient across all the bands.
-    bool RasterBuffers::fillGradientBands(const PixelView& target, const FloatRect& bounds,
-        const FillRule rule, const FloatPoint startPoint, const FloatPoint endPoint,
-        const std::span<const GradientStop> stops)
-    {
-        constexpr int k_bandHeight{ 32 };
-        constexpr int k_minExtent{ 128 };
-        if (m_edgeCache.size() != 4 || bounds.shortSide() < k_minExtent)
-        {
-            return false;
-        }
-
-        const IntRect box = bounds.roundedOut();
-        // The smaller masks must save at least a third of the box to pay for band setup.
-        double pixelBudget = (2.0 / 3.0) * box.width() * box.height();
-        std::vector<IntRect> bands;
-        for (int top = box.top; top < box.bottom;)
-        {
-            const int bottom = top + std::min(k_bandHeight, box.bottom - top);
-            double left = box.right;
-            double right = box.left;
-            // Include the antialiased fringe even where an edge crosses a band boundary.
-            constexpr double k_fringe{ 2.0 };
-            for (const RenderEdge& edge : m_edgeCache)
-            {
-                if (edge.minY > bottom + k_fringe || edge.maxY < top - k_fringe)
-                {
-                    continue;
-                }
-                double fromX = edge.p1.x;
-                double toX = edge.p2.x;
-                if (edge.invDy != 0.0f)
-                {
-                    const auto xAt = [&](const double y) {
-                        const double along = std::clamp((y - edge.p1.y) / edge.dy, 0.0, 1.0);
-                        return std::lerp(static_cast<double>(edge.p1.x), static_cast<double>(edge.p2.x), along);
-                    };
-                    fromX = xAt(top - k_fringe);
-                    toX = xAt(bottom + k_fringe);
-                }
-                // Far-offscreen endpoints can lose more than a pixel in the float crossing calculation.
-                const double padding = k_fringe + 8.0 * std::numeric_limits<float>::epsilon() * std::abs(edge.dx);
-                left = std::min(left, std::min(fromX, toX) - padding);
-                right = std::max(right, std::max(fromX, toX) + padding);
-            }
-            const IntRect band{
-                static_cast<int>(std::floor(std::max(left, static_cast<double>(box.left)))), top,
-                static_cast<int>(std::ceil(std::min(right, static_cast<double>(box.right)))), bottom
-            };
-            if (!band.empty())
-            {
-                pixelBudget -= band.area();
-                if (pixelBudget < 0)
-                {
-                    return false;
-                }
-                bands.push_back(band);
-            }
-            top = bottom;
-        }
-
-        for (const IntRect& band : bands)
-        {
-            const FloatRect clipped = FloatRect::intersection(band.toFloat(), bounds);
-            prepareForEffect(band.width(), band.height(), false);
-            prepareEdgeBuckets(clipped, 0.5f);
-            rasterizeFill(clipped, 0.0f, rule);
-            compositeLinearGradient(target.subView(clipped), startPoint, endPoint, stops, mask.data(), m_maskStride);
-        }
-        return true;
-    }
-
     // The ramp includes both endpoints and one entry per 1/256th between them.
     constexpr int k_gradientRampLast = 256;
 
@@ -719,8 +677,35 @@ namespace ClaFi::Graphics::Cpu
         };
     }
 
-    // Solid colors and vertical gradients blend as the rows are walked. A tilted linear
-    // gradient can use a smaller coverage mask for each band of a four-edged fill.
+    [[nodiscard]] static auto linearRampPosition(const FloatPoint start, const FloatPoint axis)
+    {
+        const __m256 originX = _mm256_set1_ps(start.x);
+        const __m256 originY = _mm256_set1_ps(start.y);
+        const __m256 dx = _mm256_set1_ps(axis.x);
+        const __m256 dy = _mm256_set1_ps(axis.y);
+        const __m256 inverse = _mm256_set1_ps(inverseAxisLengthSquared(axis));
+        return [=](const float y) {
+            const __m256 vertical = _mm256_mul_ps(_mm256_sub_ps(_mm256_set1_ps(y), originY), dy);
+            return [=](const __m256 x) {
+                const __m256 horizontal = _mm256_mul_ps(_mm256_sub_ps(x, originX), dx);
+                return _mm256_mul_ps(_mm256_add_ps(horizontal, vertical), inverse);
+            };
+        };
+    }
+
+    static void blendRampBlock(Color* pixels, const __m256i lanes, const ColorAsUint* ramp,
+        const __m256 position, const __m256 coverage, const SimdEnv& env)
+    {
+        const __m256i indices = rampIndices(position, env);
+        const __m256i colors = _mm256_i32gather_epi32(reinterpret_cast<const int*>(ramp), indices, 4);
+        const __m256 alpha = _mm256_cvtepi32_ps(_mm256_srli_epi32(colors, 24));
+        const __m256 alphaNorm = _mm256_set1_ps(256.0f / 255.0f);
+        const __m256i weights = _mm256_cvtps_epi32(_mm256_mul_ps(alpha,
+            _mm256_mul_ps(alphaNorm, coverage)));
+        const __m256i opaque = _mm256_set1_epi32(0xFF000000);
+        blendAndStoreBlock(pixels, lanes, _mm256_or_si256(colors, opaque), weights, env);
+    }
+
     bool RasterBuffers::fillPath(const PixelView& target, const Brush& brush,
         const Matrix3x2* brushTransform, const FillRule rule, const FloatRect& bounds)
     {
@@ -747,7 +732,7 @@ namespace ClaFi::Graphics::Cpu
                 const __m256 vBaseAlpha = _mm256_set1_ps(brushArg.color.opacity());
                 Color* row = nullptr;
                 int cachedRow = -1;
-                walkFill(bounds, 0.0f, rule,
+                walkFill<FillTarget::Surface>(bounds, 0.0f, rule,
                     [&](const int rowIndex, const int xOffset, const int remaining,
                         const __m256 coverage) {
                         if (rowIndex != cachedRow)
@@ -768,13 +753,27 @@ namespace ClaFi::Graphics::Cpu
                 const FloatPoint startPoint = transformPoint(brushTransform, brushArg.startPoint);
                 const FloatPoint endPoint = transformPoint(brushTransform, brushArg.endPoint);
                 const FloatPoint axis = endPoint - startPoint;
-                if (axis.x != 0.0f)
-                {
-                    return fillGradientBands(target, bounds, rule, startPoint, endPoint, brushArg.stops);
-                }
-
                 ColorAsUint ramp[k_gradientRampLast + 1];
                 buildGradientRamp(brushArg.stops, ramp);
+                if (axis.x != 0.0f)
+                {
+                    const auto rowPosition = linearRampPosition(startPoint, axis);
+                    walkFill<FillTarget::Surface>(bounds, 0.0f, rule, [&](const int rowIndex,
+                        const int xOffset, const int remaining, const __m256 coverage) {
+                        if (_mm256_movemask_ps(_mm256_cmp_ps(coverage, env.vZero, _CMP_EQ_OQ)) == 0xFF)
+                        {
+                            return;
+                        }
+                        const int x = startX + xOffset;
+                        const int y = startY + rowIndex;
+                        const auto positionAt = rowPosition(static_cast<float>(y) + .5f);
+                        const __m256 centers = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
+                        blendRampBlock(target.scanLineAbs({ x, y }), laneMask(remaining), ramp,
+                            positionAt(centers), coverage, env);
+                    });
+                    return true;
+                }
+
                 const auto indexAt = verticalRampIndex(startPoint.y, axis);
                 const __m256 vAlphaNorm = _mm256_set1_ps(256.0f / 255.0f);
                 constexpr std::uint32_t k_opaqueAlpha{ 0xFF000000u };
@@ -783,7 +782,7 @@ namespace ClaFi::Graphics::Cpu
                 int cachedRow = -1;
                 __m256i vColor = _mm256_setzero_si256();
                 __m256 vColorAlpha = env.vZero;
-                walkFill(bounds, 0.0f, rule,
+                walkFill<FillTarget::Surface>(bounds, 0.0f, rule,
                     [&](const int rowIndex, const int xOffset, const int remaining,
                         const __m256 coverage) {
                         if (rowIndex != cachedRow)
@@ -868,6 +867,28 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
+        // Paths with different gradient endpoints can share the same color ramp.
+        constexpr std::size_t k_maxCachedStops{ 16 };
+        struct Ramp
+        {
+            std::array<GradientStop, k_maxCachedStops> stops{};
+            std::size_t count{};
+            std::array<ColorAsUint, k_gradientRampLast + 1> colors{};
+        };
+        static thread_local std::array<Ramp, 8> cache{};
+        static thread_local std::size_t nextIndex{};
+        if (stops.size() <= k_maxCachedStops)
+        {
+            for (const Ramp& entry : cache)
+            {
+                if (entry.count == stops.size() && std::equal(stops.begin(), stops.end(), entry.stops.begin()))
+                {
+                    std::ranges::copy(entry.colors, ramp);
+                    return;
+                }
+            }
+        }
+
         std::size_t segment = 0;
         for (int i = 0; i <= k_gradientRampLast; ++i)
         {
@@ -892,6 +913,15 @@ namespace ClaFi::Graphics::Cpu
             k = std::min(1.0f, std::max(0.0f, k));
             ramp[i] = Color::between(from.color, to.color, k).asUint();
         }
+
+        if (stops.size() <= k_maxCachedStops)
+        {
+            Ramp& entry = cache[nextIndex];
+            nextIndex = (nextIndex + 1) % cache.size();
+            entry.count = stops.size();
+            std::ranges::copy(stops, entry.stops.begin());
+            std::copy_n(ramp, entry.colors.size(), entry.colors.begin());
+        }
     }
 
     template<typename RowPosition>
@@ -905,11 +935,6 @@ namespace ClaFi::Graphics::Cpu
         }
 
         SimdEnv env;
-        const __m256 vAlphaNorm = _mm256_set1_ps(256.0f / 255.0f);
-        const __m256i vOpaqueMask = _mm256_set1_epi32(0xFF000000);
-
-        // A kilobyte on the stack, built once per call. The inner loop reads it with a single
-        // gather, so it blends no stop colors per pixel.
         ColorAsUint ramp[k_gradientRampLast + 1];
         buildGradientRamp(stops, ramp);
 
@@ -949,15 +974,7 @@ namespace ClaFi::Graphics::Cpu
 
                 __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(rowLeft + xOffset)),
                     env.vSteps);
-                const __m256i vTI = rampIndices(positionAt(vPx), env);
-                __m256i vSrcColors = _mm256_i32gather_epi32(reinterpret_cast<const int*>(ramp), vTI, 4);
-
-                __m256 vColorAlphaF = _mm256_cvtepi32_ps(_mm256_srli_epi32(vSrcColors, 24));
-                __m256i vWeightI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlphaF,
-                    _mm256_mul_ps(vAlphaNorm, vPathAlpha)));
-
-                blendAndStoreBlock(pixelRow, vLoadMask, _mm256_or_si256(vSrcColors, vOpaqueMask),
-                    vWeightI, env);
+                blendRampBlock(pixelRow, vLoadMask, ramp, positionAt(vPx), vPathAlpha, env);
 
                 pixelRow += 8;
             }
@@ -1073,20 +1090,7 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        const __m256 vP1x = _mm256_set1_ps(startPoint.x);
-        const __m256 vP1y = _mm256_set1_ps(startPoint.y);
-        const __m256 vDx = _mm256_set1_ps(axis.x);
-        const __m256 vDy = _mm256_set1_ps(axis.y);
-        const __m256 vInvLenSq = _mm256_set1_ps(inverseAxisLengthSquared(axis));
-
-        compositeRamp(target, stops, [&](float py){
-            const __m256 vRy = _mm256_sub_ps(_mm256_set1_ps(py), vP1y);
-            return [&, vRy](__m256 vPx){
-                __m256 vRx = _mm256_sub_ps(vPx, vP1x);
-                __m256 vDot = _mm256_add_ps(_mm256_mul_ps(vRx, vDx), _mm256_mul_ps(vRy, vDy));
-                return _mm256_mul_ps(vDot, vInvLenSq);
-            };
-        }, maskBase, maskStride);
+        compositeRamp(target, stops, linearRampPosition(startPoint, axis), maskBase, maskStride);
     }
 
     void RasterBuffers::compositeRadialGradient(const PixelView& target,

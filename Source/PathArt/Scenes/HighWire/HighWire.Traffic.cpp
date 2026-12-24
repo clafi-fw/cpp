@@ -977,10 +977,13 @@ namespace ClaFi::PathArt::HighWire
         float bumperGap;
         float paceFrequency;
         float pacePhase;
+        float initialPace;
         float paceSwing;
+        float lateralOffset;
     };
 
     constexpr int k_busInterval{ 6 };
+    constexpr int k_laneCapacity{ 32 };
 
     std::vector<LaneCar> makeTrafficLane(const int lane)
     {
@@ -993,6 +996,7 @@ namespace ClaFi::PathArt::HighWire
             { 20, .031f }, { 23, .032f }, { 32, .049f },
             { 31, .054f }, { 23, .030f }, { 21, .029f }
         } };
+        static_assert(std::ranges::max(k_lanes, {}, &Lane::carCount).carCount <= k_laneCapacity);
         const auto [carCount, speed] = k_lanes[lane];
         const bool busLane = lane == 0 || lane == 5;
         const bool fastLane = lane == 2 || lane == 3;
@@ -1004,7 +1008,7 @@ namespace ClaFi::PathArt::HighWire
         cars.reserve(carCount);
         for (int place = 0; place < carCount; ++place)
         {
-            const int index = lane * 32 + place;
+            const int index = lane * k_laneCapacity + place;
             const bool bus = busLane && place % k_busInterval == (lane == 0 ? 1 : 3);
             const float clearance = pseudoRandom(index, 7);
             const float gap = 4.5f + 2.5f * clearance * clearance;
@@ -1025,7 +1029,9 @@ namespace ClaFi::PathArt::HighWire
             const float frequency = k_2Pi / (7.0f + 2.0f * pseudoRandom(index, 21));
             const float phase = k_2Pi * pseudoRandom(index, 24);
             const float swing = .17f + .14f * pseudoRandom(index, 26);
-            cars.push_back({ index, bus, arrival, releaseSeconds, cruise, ramp, gap, frequency, phase, swing });
+            const float lateralOffset = 9 * (pseudoRandom(index, 6) - .5f);
+            cars.push_back({ index, bus, arrival, releaseSeconds, cruise, ramp, gap, frequency, phase,
+                std::sin(phase), swing, lateralOffset });
         }
         return cars;
     }
@@ -1081,6 +1087,30 @@ namespace ClaFi::PathArt::HighWire
         const float stopLine = direction < 0
             ? -roadDistanceAtDepth(k_signalCrossingDepth * (1 - k_vehicleStopGap * bodyScale), k_signalCrossingDistance)
             : nearEdge - bumperSpacing(nearEdge, direction, cars.front().bus, k_vehicleStopGap, bodyScale);
+        // All three signal cycles use the same standing queue.
+        struct QueueStop
+        {
+            float position{};
+            float arrival{};
+            float ramp{};
+        };
+        std::array<QueueStop, k_laneCapacity> queue;
+        float stop = stopLine;
+        for (std::size_t place = 0; place < cars.size(); ++place)
+        {
+            const LaneCar& car = cars[place];
+            if (place > 0)
+            {
+                const bool isNearerBus = direction < 0 ? cars[place - 1].bus : car.bus;
+                stop -= bumperSpacing(direction * stop, direction, isNearerBus, car.bumperGap, bodyScale);
+            }
+            const float arrival = car.arrivalSeconds - (stopLine - stop) / car.cruiseSpeed;
+            queue[place] = {
+                stop,
+                arrival,
+                std::min(car.releaseSeconds - arrival, car.rampTime)
+            };
+        }
         // Shift the drivers' reactions with the actual green, then ease back onto the timetable by amber.
         const float departureDelay = (greenStart - k_earliestVehicleGreen) * k_signalCycleSeconds
             * (1 - smoothStep(greenStart, k_amberStart, phase));
@@ -1091,33 +1121,25 @@ namespace ClaFi::PathArt::HighWire
         {
             const float seconds = (phase + cycleOffset) * k_signalCycleSeconds;
             const float departureSeconds = seconds - (cycleOffset == 0 ? departureDelay : 0);
-            float stop = stopLine;
             for (std::size_t place = 0; place < cars.size(); ++place)
             {
                 const LaneCar& car = cars[place];
                 const bool nearerBus = direction < 0 ? busAhead : car.bus;
-                if (place > 0)
+                const QueueStop& target = queue[place];
+                float travel = seconds - target.arrival;
+                if (target.ramp > 0)
                 {
-                    stop -= bumperSpacing(direction * stop, direction, nearerBus, car.bumperGap, bodyScale);
-                }
-                // Arrival is timed at the stop line. A standing queue meets the driver farther upstream.
-                const float queueArrival = car.arrivalSeconds - (stopLine - stop) / car.cruiseSpeed;
-                const float wait = car.releaseSeconds - queueArrival;
-                float travel = seconds - queueArrival;
-                if (wait > 0)
-                {
-                    const float ramp = std::min(wait, car.rampTime);
-                    travel = rampedTravelTime(departureSeconds - car.releaseSeconds, ramp)
-                        - rampedTravelTime(queueArrival - seconds, ramp);
+                    travel = rampedTravelTime(departureSeconds - car.releaseSeconds, target.ramp)
+                        - rampedTravelTime(target.arrival - seconds, target.ramp);
                 }
                 // Integrate the change in cruising speed from the driver's own stopping position.
-                const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - std::sin(car.pacePhase))
+                const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - car.initialPace)
                     / car.paceFrequency;
-                const float freePosition = stop + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
+                const float freePosition = target.position + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
                 const float spacing = bumperSpacing(direction * leader, direction, nearerBus, car.bumperGap, bodyScale);
                 const float limit = leader - spacing;
                 // Shrink the easing distance to zero at a stop so the leader cannot pull a waiting driver forward.
-                const float catchupDistance = std::min(.28f * spacing, std::abs(freePosition - stop));
+                const float catchupDistance = std::min(.28f * spacing, std::abs(freePosition - target.position));
                 const float blend = std::max(0.0f, catchupDistance - std::abs(limit - freePosition));
                 leader = std::min(freePosition, limit);
                 if (blend > 0)
@@ -1128,7 +1150,7 @@ namespace ClaFi::PathArt::HighWire
                 const float distance = direction * leader;
                 if (distance >= 0 && distance < 1)
                 {
-                    visit(car.index, car.bus, roadDepthAtDistance(distance));
+                    visit(car, roadDepthAtDistance(distance));
                 }
             }
         }
@@ -1148,10 +1170,10 @@ namespace ClaFi::PathArt::HighWire
             std::vector<Vehicle>& vehicles = traffic.lanes[lane];
             vehicles.reserve(trafficLane(lane).size());
             const float laneX = laneCenter(avenue, lane);
-            forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const int index, const bool bus, const float depth) {
-                const float farBumper = depth * (1 - carLength(bus, depth) * bodyScale);
-                const float lateral = laneX + 9 * (pseudoRandom(index, 6) - .5f);
-                vehicles.push_back({ index, bus, depth, farBumper, lateral });
+            forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const LaneCar& car, const float depth) {
+                const float farBumper = depth * (1 - carLength(car.bus, depth) * bodyScale);
+                const float lateral = laneX + car.lateralOffset;
+                vehicles.push_back({ car.index, car.bus, depth, farBumper, lateral });
             });
             // Draw both queues from far to near so a roof can hide the next bumper.
             if (lane < 3)

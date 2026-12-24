@@ -19,6 +19,10 @@ namespace ClaFi::PathArt::HighWire
         const float depth, const FloatPoint center)
     {
         const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(depth));
+        if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, { -15, -12, 15, 12 }))
+        {
+            return;
+        }
         const float wallX = side * k_shopSignProjection;
         const AvenueHaze haze = avenue.streetHaze(depth);
         const SolidColor enamel{ haze(0xFF352D39) };
@@ -335,6 +339,20 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_transomTop = k_transom + .028f;
         constexpr float k_transomCenter = std::midpoint(k_transom, k_transomTop);
         const auto drawFace = [&](const auto& atHeight, const auto& canopyEdge, const Color paint, const bool cornerDisplay) {
+            if (frame.canvas.backend()->type() == BackendType::Cpu)
+            {
+                const auto faceBounds = [&](const auto& point) {
+                    FloatRect bounds = FloatRect::FromPoints(point(0, 0), point(1, k_shopFacadeFloors));
+                    bounds.unionWith(FloatRect::FromPoints(point(1, 0), point(0, k_shopFacadeFloors)));
+                    return bounds;
+                };
+                FloatRect face = faceBounds(atHeight);
+                face.unionWith(faceBounds(canopyEdge));
+                if (!isVisible(frame, face.inflated(2 * k_displayGlowShare * face.height())))
+                {
+                    return;
+                }
+            }
             const auto addPanel = [&](PixelPath& path, const float start, const float end, const float sill, const float head) {
                 addQuad(path, atHeight(start, head), atHeight(end, head), atHeight(end, sill), atHeight(start, sill));
             };

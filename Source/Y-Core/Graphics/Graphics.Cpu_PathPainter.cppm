@@ -342,7 +342,7 @@ namespace ClaFi::Graphics::Cpu
 
         for (const auto& layer : layers)
         {
-            // A fill may blend as it walks or composite its own bands.
+            // A direct fill already blended its coverage into the surface.
             bool drawn = false;
             if (layer.geometry.mode == PathRenderMode::Fill)
             {

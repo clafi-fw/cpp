@@ -101,23 +101,28 @@ namespace ClaFi::PathArt::HighWire
             float spin;
             float drift;
         };
-        const auto history = [&](float age) {
-            return pass.poseAt(seconds - age);
+        const auto ring = [&](const WalkerPose& cloth, float age) {
+            const float previousYaw = pass.poseAt(seconds - (age + .52f)).hipYaw;
+            return Ring{
+                cloth.hipYaw,
+                std::remainder(cloth.hipYaw - previousYaw, k_2Pi) / 1.11f,
+                .50f * (cloth.bodyX - pose.bodyX)
+            };
         };
-        const auto ring = [&](float age) {
-            const WalkerPose cloth = history(age);
-            return Ring{ cloth.hipYaw, std::remainder(cloth.hipYaw - history(age + .52f).hipYaw, k_2Pi) / 1.11f,
-                          .50f * (cloth.bodyX - pose.bodyX) };
-        };
-        const Ring hip = ring(0);
-        const Ring knee = ring(.26f);
-        const Ring hem = ring(.57f);
+        const Ring hip = ring(pose, 0);
+        const Ring knee = ring(pass.poseAt(seconds - .26f), .26f);
+        const Ring hem = ring(pass.poseAt(seconds - .57f), .57f);
+        const float upperTurn = std::remainder(knee.yaw - hip.yaw, k_2Pi);
+        const float lowerTurn = std::remainder(hem.yaw - knee.yaw, k_2Pi);
         const auto atDepth = [&](float v) {
             const Ring& a = v < .5f ? hip : knee;
             const Ring& b = v < .5f ? knee : hem;
             const float t = v < .5f ? 2 * v : 2 * v - 1;
-            return Ring{ a.yaw + t * std::remainder(b.yaw - a.yaw, k_2Pi), std::lerp(a.spin, b.spin, t),
-                          std::lerp(a.drift, b.drift, t) };
+            return Ring{
+                a.yaw + t * (v < .5f ? upperTurn : lowerTurn),
+                std::lerp(a.spin, b.spin, t),
+                std::lerp(a.drift, b.drift, t)
+            };
         };
         const auto mix = [](FloatPoint a, FloatPoint b, float t) {
             return FloatPoint::between(a, b, t);
@@ -131,6 +136,7 @@ namespace ClaFi::PathArt::HighWire
         const float billow = smoothStep(.15f, .85f, .5f - .5f * std::cos(angle));
         const float gustEnvelope = .5f + .5f * std::sin(.5f * angle + 1.7f);
         const float waveAmplitude = billow * (4.2f + 2.0f * gustEnvelope);
+        constexpr float k_edgeWidth{ .08f };
         const auto leftEdgeBase = [&](float u, float v) {
             if (v < .24f)
             {
@@ -146,15 +152,8 @@ namespace ClaFi::PathArt::HighWire
                 ? cubic({ -31, -41 }, { -38, -35 }, { -38, -39 }, { -47, -37 }, (v - .67f) / .19f)
                 : quad({ -47, -37 }, { -50, -30 }, { -56, -28 }, (v - .86f) / .14f);
             const FloatPoint outline = cubic({ -31, -41 }, { -38, -33.3f }, { -48, -38 }, { -56, -28 }, t);
-            const float edgeShare = smoothStep(.08f, 0, u);
+            const float edgeShare = smoothStep(k_edgeWidth, 0, u);
             return mix(relaxed, mix(raised, outline, edgeShare), billow);
-        };
-        const auto leftEdge = [&](float u, float v) {
-            const FloatPoint base = leftEdgeBase(u, v);
-            const float wave = waveAmplitude *
-                std::sin(std::numbers::pi_v<float> * v) *
-                std::sin(k_2Pi * v - 1.75f * angle + .6f);
-            return base + FloatPoint{ .2f * wave, -wave };
         };
         const auto rightEdge = [&](float v) {
             if (v < .57f)
@@ -178,26 +177,62 @@ namespace ClaFi::PathArt::HighWire
             }
             return cubic({ 2, -29 }, { 9, -28 }, { 14, -36 }, { 21, -32 }, (u - .75f) / .25f);
         };
-        const auto drape = [&](float u, float v) {
-            FloatPoint p = mix(leftEdge(u, v), rightEdge(v), u) +
-                   (hemEdge(u) - mix({ -56, -28 }, { 21, -32 }, u)) * smoothStep(0, 1, v);
-            // Slightly narrower A-line toward the hem.
-            p.x *= 1 - (k_narrowerSilhouette ? .10f : 0.0f) * smoothStep(0, 1, v);
+        struct SkirtRow
+        {
+            Ring cloth;
+            float depth;
+            float heading;
+            float drop;
+            float loose;
+            float arch;
+            FloatPoint wave;
+            FloatPoint left;
+            FloatPoint right;
+        };
+        const auto rowAt = [&](float v) {
+            const Ring cloth = atDepth(v);
+            const float arch = std::sin(std::numbers::pi_v<float> * v);
+            const float wave = waveAmplitude * arch * std::sin(k_2Pi * v - 1.75f * angle + .6f);
+            return SkirtRow{
+                .cloth = cloth,
+                .depth = v,
+                .heading = std::cos(cloth.yaw),
+                .drop = smoothStep(0, 1, v),
+                .loose = smoothStep(.30f, 1, v),
+                .arch = arch,
+                .wave = { .2f * wave, -wave },
+                .left = leftEdgeBase(k_edgeWidth, v),
+                .right = rightEdge(v)
+            };
+        };
+        const auto drape = [&](float u, const SkirtRow& row) {
+            const FloatPoint left = u < k_edgeWidth ? leftEdgeBase(u, row.depth) : row.left;
+            FloatPoint p = mix(left + row.wave, row.right, u) +
+                (hemEdge(u) - mix({ -56, -28 }, { 21, -32 }, u)) * row.drop;
+            if constexpr (k_narrowerSilhouette)
+            {
+                p.x *= 1 - .10f * row.drop;
+            }
             return p;
         };
         // The belt follows the hips. Lower rings retain the previous heading and translation longer.
-        const auto freeSurface = [&](float u, float v) {
-            const Ring cloth = atDepth(v);
-            const float drop = smoothStep(0, 1, v);
-            const float loose = smoothStep(.30f, 1, v);
-            const float heading = std::cos(cloth.yaw);
+        const float hipSwing = std::abs(std::sin(pose.hipYaw));
+        const auto freeSurface = [&](float u, const SkirtRow& row) {
+            const Ring& cloth = row.cloth;
+            const float loose = row.loose;
+            const float heading = row.heading;
             const float turned = .5f * (1 - heading);
-            const FloatPoint base = drape(u, v);
-            const FloatPoint other = drape(1 - u, v);
-            const FloatPoint p = mix(base, { -other.x, other.y }, turned);
-            const float downwind = std::clamp((18 - std::lerp(base.x, other.x, turned)) / 74, 0.0f, 1.0f);
+            FloatPoint p = drape(u, row);
+            float windX = p.x;
+            if (turned != 0)
+            {
+                const FloatPoint other = drape(1 - u, row);
+                windX = std::lerp(p.x, other.x, turned);
+                p = mix(p, { -other.x, other.y }, turned);
+            }
+            const float downwind = std::clamp((18 - windX) / 74, 0.0f, 1.0f);
             const float fullness = smoothStep(-86, -22, p.y) * (.26f + .74f * downwind);
-            const float delay = .9f * drop + 1.75f * downwind;
+            const float delay = .9f * row.drop + 1.75f * downwind;
             const float gust = std::sin(3 * angle - delay);
             const float ripple = std::sin(6 * angle - 2.7f * delay);
             const float flare = std::abs(cloth.spin);
@@ -206,7 +241,7 @@ namespace ClaFi::PathArt::HighWire
             const float liftedEdge = .55f * flare + .45f * span * cloth.spin;
             return FloatPoint {
                 p.x + loose * (sweep + 5 * span * flare) +
-                    4.6f * std::sin(std::numbers::pi_v<float> * v) * span * std::abs(std::sin(pose.hipYaw)) -
+                    4.6f * row.arch * span * hipSwing -
                     heading * fullness * (4.4f * gust + ripple),
                 p.y - 10 * loose * liftedEdge - 1.8f * loose * flare * std::sin(cloth.yaw + 4 * u) -
                     fullness * (6.4f * gust + 2.2f * ripple)
@@ -245,12 +280,29 @@ namespace ClaFi::PathArt::HighWire
             }
             return side * push * smoothStep(-79, -68, edge.y);
         };
-        // Fold the cloth over the advancing thigh before allowing its free edge to swing away.
-        const auto surface = [&](float u, float v) {
-            FloatPoint p = freeSurface(u, v);
-            const float left = clearance(freeSurface(0, v), -1);
-            const float right = clearance(freeSurface(1, v), 1);
-            p.x += left * (1 - u) * (1 - u) + right * u * u;
+        const auto skirtEdge = [&](float u, float v) {
+            FloatPoint p = freeSurface(u, rowAt(v));
+            p.x += clearance(p, u == 0 ? -1.0f : 1.0f);
+            return p;
+        };
+        // All pleats at a given depth share the same clearance over the advancing thigh.
+        struct FittedRow
+        {
+            SkirtRow row;
+            float leftPush;
+            float rightPush;
+        };
+        const auto fittedRowAt = [&](float v) {
+            const SkirtRow row = rowAt(v);
+            return FittedRow{
+                row,
+                clearance(freeSurface(0, row), -1),
+                clearance(freeSurface(1, row), 1)
+            };
+        };
+        const auto surface = [&](float u, const FittedRow& fitted) {
+            FloatPoint p = freeSurface(u, fitted.row);
+            p.x += fitted.leftPush * (1 - u) * (1 - u) + fitted.rightPush * u * u;
             return p;
         };
 
@@ -262,20 +314,21 @@ namespace ClaFi::PathArt::HighWire
         dress.moveTo(upperBend.transform(neckline.left));
         dress.quadTo(bodiceAt(0, -110), upperBend.transform(neckline.right));
         dress.cubicTo(edge(7, -110, 8.6f, -111), edge(12, -105, 10, -106), edge(10, -100, 10, -103));
-        dress.quadTo(edge(7, -92, 7, -96), surface(1, 0));
+        dress.quadTo(edge(7, -92, 7, -96), skirtEdge(1, 0));
         constexpr int sideSteps = 30;
         constexpr int edgeSteps = 56;
         for (int i = 1; i <= sideSteps; ++i)
         {
-            dress.lineTo(surface(1, static_cast<float>(i) / sideSteps));
+            dress.lineTo(skirtEdge(1, static_cast<float>(i) / sideSteps));
         }
+        const FittedRow hemRow = fittedRowAt(1);
         for (int i = 1; i <= edgeSteps; ++i)
         {
-            dress.lineTo(surface(1 - static_cast<float>(i) / edgeSteps, 1));
+            dress.lineTo(surface(1 - static_cast<float>(i) / edgeSteps, hemRow));
         }
         for (int i = 1; i <= sideSteps; ++i)
         {
-            dress.lineTo(surface(0, 1 - static_cast<float>(i) / sideSteps));
+            dress.lineTo(skirtEdge(0, 1 - static_cast<float>(i) / sideSteps));
         }
 
         dress.quadTo(edge(-7, -96, -7, -92), edge(-10, -103, -10, -100));
@@ -304,59 +357,69 @@ namespace ClaFi::PathArt::HighWire
                       { 2 * heading, -20 },
                       { { 0, fabric.bodice }, { .43f, fabric.waist }, { .78f, fabric.skirt }, { 1, fabric.hem } } });
         // Project the same fabric pleats around each ring; they narrow as they pass around its side.
-        constexpr int pleats = 6;
-        constexpr int rows = 24;
-        for (int pleat = 0; pleat < pleats; ++pleat)
+        constexpr int k_pleats{ 6 };
+        constexpr int k_rowIntervals{ 24 };
+        constexpr int k_rowCount{ k_rowIntervals + 1 };
+        std::array<FittedRow, k_rowCount> pleatRows{};
+        std::array<float, k_rowCount> twist{};
+        const float wind = .08f * std::sin(3 * angle);
+        for (int i = 0; i < k_rowCount; ++i)
         {
-            const float longitude = k_2Pi * (static_cast<float>(pleat) + .5f) / pleats;
-            const auto direction = [&](float v) {
-                const Ring cloth = atDepth(v);
-                return longitude + cloth.yaw +
-                       std::cos(longitude) * (.16f * std::sin(3 * v) * v + .08f * std::sin(3 * angle) * v * v);
+            const float v = .035f + .95f * i / k_rowIntervals;
+            pleatRows[i] = fittedRowAt(v);
+            twist[i] = .16f * std::sin(3 * v) * v + wind * v * v;
+        }
+        PixelPath fold;
+        std::array<FloatPoint, k_rowCount> returnEdge{};
+        for (int pleat = 0; pleat < k_pleats; ++pleat)
+        {
+            const float longitude = k_2Pi * (static_cast<float>(pleat) + .5f) / k_pleats;
+            const float twistShare = std::cos(longitude);
+            const float widthScale = 1 + .18f * std::sin(longitude);
+            int visibleRows = 0;
+            const auto drawFold = [&] {
+                if (visibleRows > 1)
+                {
+                    for (int j = visibleRows - 1; j >= 0; --j)
+                    {
+                        fold.lineTo(returnEdge[j]);
+                    }
+                    fold.close();
+                    torso.fillPath(fold, LinearGradient{ { 0, -86 }, { 0, -20 },
+                        { { 0, fabric.upperPleat }, { .48f, fabric.middlePleat }, { 1, fabric.lowerPleat } } });
+                }
+                fold.clear();
+                visibleRows = 0;
             };
-            const auto foldAt = [&](float v, float side) {
-                const float phase = direction(v);
-                const float front = std::max(0.0f, std::cos(phase)) * smoothStep(.07f, .32f, std::cos(phase));
-                const float u = .5f + .485f * std::sin(phase) +
-                                side * (.014f + .046f * v) * front * (1 + .18f * std::sin(longitude));
-                return surface(u, v);
-            };
-            int first = -1;
-            const auto depth = [&](int i) {
-                return .035f + .95f * i / rows;
-            };
-            for (int i = 0; i <= rows + 1; ++i)
+            for (int i = 0; i < k_rowCount; ++i)
             {
-                if (i <= rows && std::cos(direction(depth(i))) > .07f)
+                const FittedRow& fitted = pleatRows[i];
+                const float phase = longitude + fitted.row.cloth.yaw + twistShare * twist[i];
+                const float facing = std::cos(phase);
+                if (facing <= .07f)
                 {
-                    if (first < 0)
+                    if (visibleRows > 0)
                     {
-                        first = i;
+                        drawFold();
                     }
+                    continue;
                 }
-                else if (first >= 0)
+                const float front = facing * smoothStep(.07f, .32f, facing);
+                const float halfWidth = .75f * (.014f + .046f * fitted.row.depth) * front * widthScale;
+                const float center = .5f + .485f * std::sin(phase);
+                const FloatPoint left = surface(center - halfWidth, fitted);
+                if (visibleRows == 0)
                 {
-                    if (i - first > 1)
-                    {
-                        PixelPath fold;
-                        fold.moveTo(foldAt(depth(first), -.75f));
-                        for (int j = first + 1; j < i; ++j)
-                        {
-                            fold.lineTo(foldAt(depth(j), -.75f));
-                        }
-                        for (int j = i - 1; j >= first; --j)
-                        {
-                            fold.lineTo(foldAt(depth(j), .75f));
-                        }
-                        fold.close();
-                        torso.fillPath(fold,
-                            LinearGradient{ { 0, -86 },
-                                             { 0, -20 },
-                                             { { 0, fabric.upperPleat }, { .48f, fabric.middlePleat }, { 1, fabric.lowerPleat } } });
-                    }
-                    first = -1;
+                    fold.moveTo(left);
                 }
+                else
+                {
+                    fold.lineTo(left);
+                }
+                returnEdge[visibleRows] = surface(center + halfWidth, fitted);
+                ++visibleRows;
             }
+            drawFold();
         }
         // A sliver of lining shows on the side lifted by the turn, then disappears as the skirt settles.
         const float flare = std::abs(hem.spin);
@@ -364,17 +427,17 @@ namespace ClaFi::PathArt::HighWire
         if (!liningColor.isTransparent())
         {
             PixelPath underside;
-            underside.moveTo(surface(0, 1));
+            underside.moveTo(surface(0, hemRow));
             for (int i = 1; i <= edgeSteps; ++i)
             {
-                underside.lineTo(surface(static_cast<float>(i) / edgeSteps, 1));
+                underside.lineTo(surface(static_cast<float>(i) / edgeSteps, hemRow));
             }
             for (int i = edgeSteps; i >= 0; --i)
             {
                 const float u = static_cast<float>(i) / edgeSteps;
                 const float side = (2 * u - 1) * hem.spin;
                 const float width = (.046f * flare + .041f * side) * std::sin(std::numbers::pi_v<float> * u);
-                underside.lineTo(surface(u, 1 - width));
+                underside.lineTo(surface(u, fittedRowAt(1 - width)));
             }
             underside.close();
             torso.fillPath(underside, SolidColor{ liningColor });
@@ -803,14 +866,16 @@ namespace ClaFi::PathArt::HighWire
             const float arch = .9f * std::sin(std::numbers::pi_v<float> * along) * swing * profile;
             return std::lerp(toeY, sideSole, smoothStep(0.08f, 0.28f, std::abs(profile))) - arch;
         };
+        const float leftSole = soleAt(left);
+        const float rightSole = soleAt(right);
         PixelPath sole;
         sole.moveTo(heelX - 1.45f, ankle.y - 1.85f);
-        sole.quadTo({ std::lerp(heelX, left, .65f), soleAt(left) - 2.0f }, { left, soleAt(left) - .8f });
-        sole.quadTo({ left - .1f, soleAt(left) }, { left + .9f, soleAt(left) });
-        sole.lineTo(right - .8f, soleAt(right));
-        sole.quadTo({ right + .08f, soleAt(right) + .05f }, { toeX, soleAt(right) + .05f });
-        sole.quadTo({ toeX - .1f, soleAt(right) - .7f }, { right - .2f, soleAt(right) - .9f });
-        sole.quadTo({ std::lerp(heelX, right, .6f), soleAt(right) - 2.2f }, { heelX + 1.45f, ankle.y - 1.85f });
+        sole.quadTo({ std::lerp(heelX, left, .65f), leftSole - 2.0f }, { left, leftSole - .8f });
+        sole.quadTo({ left - .1f, leftSole }, { left + .9f, leftSole });
+        sole.lineTo(right - .8f, rightSole);
+        sole.quadTo({ right + .08f, rightSole + .05f }, { toeX, rightSole + .05f });
+        sole.quadTo({ toeX - .1f, rightSole - .7f }, { right - .2f, rightSole - .9f });
+        sole.quadTo({ std::lerp(heelX, right, .6f), rightSole - 2.2f }, { heelX + 1.45f, ankle.y - 1.85f });
         sole.close();
         frame.fillPath(sole, skin);
     }
@@ -845,14 +910,33 @@ namespace ClaFi::PathArt::HighWire
     {
         const float hipAcross = hipOffset(pose);
         const auto [bodyX, bodyHeight] = walkerBodyOrigin(pose, hipAcross, height);
-        const bool night = theme == HighWireTheme::Night;
-        const auto drawFootAndLeg = [&](const WalkerFoot& foot, float x) {
-            const float grade = (height(foot.ballX + 1) - height(foot.ballX - 1)) * .5f;
-            drawLeg(figure, foot, { x, bodyHeight - 68 }, height(foot.ballX), grade, pose.standing,
-                night ? 0xFFAA8582 : 0xFF7E5343);
+        const auto grade = [&](const WalkerFoot& foot) {
+            return (height(foot.ballX + 1) - height(foot.ballX - 1)) * .5f;
         };
-        drawFootAndLeg(pose.farFoot, bodyX + hipAcross);
-        drawFootAndLeg(pose.nearFoot, bodyX - hipAcross);
+        const float farGrade = grade(pose.farFoot);
+        const float nearGrade = grade(pose.nearFoot);
+        const float farHeight = height(pose.farFoot.ballX);
+        const float nearHeight = height(pose.nearFoot.ballX);
+        const float footReach = std::max(std::abs(pose.farFoot.ballX - bodyX), std::abs(pose.nearFoot.ballX - bodyX));
+        const float heelDrop = k_soleLength * std::max(std::abs(farGrade), std::abs(nearGrade));
+        const float footRise = std::max(std::abs(farHeight - bodyHeight), std::abs(nearHeight - bodyHeight)) + heelDrop;
+        // A steep wire can put the leg controls outside the usual stride.
+        if (footReach < k_strideLength && footRise < .5f * k_hipHeight)
+        {
+            // Leave room on both sides for the hem during a turn.
+            FloatRect figureBounds = { -320, -176, 320, 64 };
+            figureBounds.offset(bodyX, bodyHeight);
+            if (!isVisible(figure, figureBounds))
+            {
+                return;
+            }
+        }
+        const bool night = theme == HighWireTheme::Night;
+        const Color legColor = night ? 0xFFAA8582 : 0xFF7E5343;
+        drawLeg(figure, pose.farFoot, { bodyX + hipAcross, bodyHeight - k_hipHeight }, farHeight,
+            farGrade, pose.standing, legColor);
+        drawLeg(figure, pose.nearFoot, { bodyX - hipAcross, bodyHeight - k_hipHeight }, nearHeight,
+            nearGrade, pose.standing, legColor);
         const SceneFrame torso = figure.within(Matrix3x2::Translation(bodyX, bodyHeight));
         const Matrix3x2 lean = Matrix3x2::Translation(0, k_waistY) * Matrix3x2::RotationDeg(pose.lean) *
                                Matrix3x2::Translation(0, -k_waistY);

@@ -40,7 +40,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift, ZoomDetail) const;
         [[nodiscard]] bool drawTransformed(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
             FloatPoint shift, ZoomDetail, std::span<const IntRect> clips = {}) const;
-        // A band of rows of the kept pixels, from the first column drawn in it to the last.
+        // One rectangle of kept pixels. A wide gap can split a row band in two.
         struct Band
         {
             Graphics::Bitmap pixels{};

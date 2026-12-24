@@ -1258,7 +1258,7 @@ namespace ClaFi::PlatformImplementation::Windows
                 shadow.color.withOpacity(opacity * falloffAt(shadow.falloff, t))
             });
         }
-        return createStopCollection(stops);
+        return gradientStops(stops);
     }
 
     // **A device can go away** under a running process - a driver reset, a driver update, a switch
@@ -1353,6 +1353,8 @@ namespace ClaFi::PlatformImplementation::Windows
     void Direct2DBackend::discardTarget()
     {
         m_brushCache.clear();
+        m_gradientStops.clear();
+        m_previousGradientStops.clear();
         m_clipTypeStack.clear();
         m_opacityLayers = 0;
         m_imageStack.clear();
@@ -1500,7 +1502,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // 2. Resource Allocation on cache-miss with safety guards
         ComPtr<ID2D1Brush> nativeBrush;
         const auto createRadialBrush = [&](const RadialGradient& gradient) {
-            const ComPtr<ID2D1GradientStopCollection> stops = createStopCollection(gradient.stops);
+            const ComPtr<ID2D1GradientStopCollection> stops = gradientStops(gradient.stops);
             if (!stops)
                 return;
 
@@ -1533,7 +1535,7 @@ namespace ClaFi::PlatformImplementation::Windows
             }
             else if constexpr (std::is_same_v<T, LinearGradient>)
             {
-                ComPtr<ID2D1GradientStopCollection> stopCollection = createStopCollection(arg.stops);
+                ComPtr<ID2D1GradientStopCollection> stopCollection = gradientStops(arg.stops);
                 if (stopCollection)
                 {
                     ComPtr<ID2D1LinearGradientBrush> linearBrush;
@@ -1578,8 +1580,38 @@ namespace ClaFi::PlatformImplementation::Windows
         return nativeBrush.Get();
     }
 
-    ComPtr<ID2D1GradientStopCollection> Direct2DBackend::createStopCollection(const std::vector<GradientStop>& stops)
+    std::size_t Direct2DBackend::GradientStopsHash::operator()(const GradientStops& stops) const
     {
+        std::size_t hash = stops.size();
+        for (const GradientStop& stop : stops)
+        {
+            hash = hash * 31 + std::hash<float>{}(stop.position);
+            hash = hash * 31 + std::hash<ColorAsUint>{}(stop.color.asUint());
+        }
+        return hash;
+    }
+
+    ComPtr<ID2D1GradientStopCollection> Direct2DBackend::gradientStops(const GradientStops& stops)
+    {
+        constexpr std::size_t k_generationSize{ 256 };
+        constexpr std::size_t k_maxCachedStops{ 32 };
+        const bool canCache = stops.size() <= k_maxCachedStops;
+        if (canCache)
+        {
+            if (const auto found = m_gradientStops.find(stops); found != m_gradientStops.end())
+            {
+                return found->second;
+            }
+            if (m_gradientStops.size() == k_generationSize)
+            {
+                m_previousGradientStops.clear();
+                m_previousGradientStops.swap(m_gradientStops);
+            }
+            if (auto previous = m_previousGradientStops.extract(stops))
+            {
+                return m_gradientStops.insert(std::move(previous)).position->second;
+            }
+        }
         std::vector<D2D1_GRADIENT_STOP> d2dStops;
         d2dStops.reserve(stops.size());
         for (const auto& stop : stops)
@@ -1589,6 +1621,10 @@ namespace ClaFi::PlatformImplementation::Windows
 
         ComPtr<ID2D1GradientStopCollection> collection;
         checkHr(m_renderTarget->CreateGradientStopCollection(d2dStops.data(), static_cast<UINT32>(d2dStops.size()), D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, collection.GetAddressOf()));
+        if (canCache)
+        {
+            m_gradientStops.emplace(stops, collection);
+        }
         return collection;
     }
 

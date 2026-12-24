@@ -56,7 +56,7 @@ namespace ClaFi::Graphics::Cpu
             float glowSpreadScale = 1.0f,
             bool useOwnMask = true
         );
-        // Draws a fill directly or in narrow bands when its brush and edges allow it.
+        // A direct fill blends coverage into the surface as each row is traced.
         [[nodiscard]] bool fillPath(
             const PixelView& target,
             const Brush& brush,
@@ -79,13 +79,16 @@ namespace ClaFi::Graphics::Cpu
         std::vector<BakedPathPoint> m_worldPoints;
         std::vector<BakedPathPoint> m_bakedPointsCache;
     private:
-        void compositeSolid(const PixelView&, Color color);
-        [[nodiscard]] bool fillGradientBands(const PixelView& target, const FloatRect& bounds,
-            FillRule rule, FloatPoint startPoint, FloatPoint endPoint, std::span<const GradientStop> stops);
-        static void buildGradientRamp(std::span<const GradientStop> stops, ColorAsUint* ramp);
+        enum class FillTarget
+        {
+            Mask,
+            Surface
+        };
 
-        // The coverage of a fill row by row, eight pixels at a time, handed to the sink.
-        template<typename CoverageSink>
+    private:
+        void compositeSolid(const PixelView&, Color color);
+        static void buildGradientRamp(std::span<const GradientStop> stops, ColorAsUint* ramp);
+        template<FillTarget destination, typename CoverageSink>
         void walkFill(const FloatRect& bounds, float outset, FillRule rule,
             const CoverageSink& sink);
 

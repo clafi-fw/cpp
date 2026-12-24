@@ -83,6 +83,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr int k_grayCatBuilding{ 69 };
     inline constexpr int k_lastLeftBuilding{ k_loungingCatBuilding };
     inline constexpr int k_lastRightBuilding{ k_grayCatBuilding };
+    inline constexpr float k_lotScale{ 1.045f };
     export inline constexpr float k_dormerHalfWidth{ 4 };
     export inline constexpr float k_tunnelDarkY{ -36 };
 
@@ -156,6 +157,8 @@ namespace ClaFi::PathArt::HighWire
     export Avenue avenueIn(const SceneFrame& frame, HighWireTheme theme,
         float horizontalCoverage = 1.0f, float sideMargin = k_cameraSideMargin);
 
+    export [[nodiscard]] bool isVisible(const SceneFrame& frame, const FloatRect& bounds);
+
     export void addQuad(PixelPath& path, FloatPoint a, FloatPoint b, FloatPoint c,
         FloatPoint d);
 
@@ -201,7 +204,7 @@ namespace ClaFi::PathArt::HighWire
             || index == k_iceCreamRooftopBuilding || index == k_musicRooftopBuilding;
     }
 
-    float buildingRoofElevation(int index);
+    [[nodiscard]] std::span<const Building> buildingRow(int side);
 
     export constexpr float tvAntennaHeight(const int buildingIndex)
     {
@@ -261,60 +264,39 @@ namespace ClaFi::PathArt::HighWire
         const auto& visit)
     {
         const float railwayBack = avenue.tunnelBackDepth();
-        constexpr float k_lotScale{ 1.045f };
         constexpr float k_railwayFront{ k_tunnelDepth * k_lotScale };
         const float curb = 1.30f * avenue.roadHalfWidth;
         for (const int side : { -1, 1 })
         {
-            const int lastBuilding = side < 0 ? k_lastLeftBuilding : k_lastRightBuilding;
             const float sideLimit = side < 0 ? -avenue.sceneryBounds.left : avenue.sceneryBounds.right;
-            float lotStart = side < 0 ? 0.06f : 0.07f;
-            float back = lotStart;
             const float rowLimit = std::min(sideLimit, avenue.halfWidth);
-            for (int i = 0; back * avenue.roadHalfWidth < rowLimit; ++i)
+            for (const Building& lot : buildingRow(side))
             {
-                const int index = i + (side + 1) * 31;
-                const float front = lotStart * (1.24f + 0.32f * pseudoRandom(index, 3));
-                const float wallBack = front <= railwayBack ? back : std::max(back, k_railwayFront);
-                const float depth = std::midpoint(wallBack, front);
-                if (depth >= nearDepth || index > lastBuilding)
+                const int index = lot.index;
+                const float wallBack = lot.front <= railwayBack ? lot.back : std::max(lot.back, k_railwayFront);
+                const float depth = std::midpoint(wallBack, lot.front);
+                if (depth >= nearDepth || lot.back * avenue.roadHalfWidth >= rowLimit)
                 {
                     break;
                 }
-                if (index != k_openLot && depth >= farDepth && wallBack < front)
+                if (index != k_openLot && depth >= farDepth && wallBack < lot.front)
                 {
-                    const float faceWidth = 125 + 80 * pseudoRandom(index, 11);
-                    const float roof = buildingRoofElevation(index);
-                    constexpr float k_groundElevation = k_avenueHeight * (1 - k_rooftopHorizonShare);
-                    const Building building = {
-                        .side = side,
-                        .index = index,
-                        .back = wallBack,
-                        .front = front,
-                        .curb = curb,
-                        .roof = roof,
-                        .floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25)),
-                        .faceWidth = faceWidth,
-                        .hasCellTower = index == k_cellTowerBuilding,
-                        .hasTvAntenna = index == k_cellTowerBuilding || index == k_loungingCatBuilding
-                            || index == k_grayCatBuilding || pseudoRandom(index, 150) < .40f
-                    };
                     // Projecting signs and rooftop fixtures can enter the frame before the walls.
-                    const float fixtureHeight = building.hasCellTower ? k_atticHeight + k_cellTowerHeight
-                        : building.hasTvAntenna ? k_atticHeight + tvAntennaHeight(index) : k_chimneyHeight;
+                    const float fixtureHeight = lot.hasCellTower ? k_atticHeight + k_cellTowerHeight
+                        : lot.hasTvAntenna ? k_atticHeight + tvAntennaHeight(index) : k_chimneyHeight;
                     const float rooftopHeight = hasRooftopNeon(index)
                         ? std::max(fixtureHeight, k_rooftopSignHeight) : fixtureHeight;
                     const float overhang = std::max(k_shopSignProjection + 12,
-                        building.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
-                    if (wallBack * (building.curb - overhang) <= rowLimit
-                        && avenue.horizon + wallBack * (building.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
+                        lot.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
+                    if (wallBack * (curb - overhang) <= rowLimit
+                        && avenue.horizon + wallBack * (lot.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                     {
-                        visit(building);
+                        Building building = lot;
+                        building.back = wallBack;
+                        building.curb = curb;
+                        visit(std::as_const(building));
                     }
                 }
-                // Adjoining walls meet at the same corner. The side street keeps its full width.
-                lotStart = front * k_lotScale;
-                back = index == k_openLot ? lotStart : front;
             }
         }
     }
