@@ -6,7 +6,7 @@ import ClaFi.Browser.Control;
 import ClaFi.Browser.PageData;
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.SearchBox;
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeEditor;
 import ClaFi.Controls.TextBox;
 import ClaFi.Documents.BasePage;
 import ClaFi.Documents.Browser;

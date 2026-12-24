@@ -1461,7 +1461,7 @@ into shortens it rather than widening the control.</p>
   <text class="ww-n" x="430" y="204">is a taller one</text>
 </svg>
 
-<pre><code><span class="tp">CodeBox</span>&amp; m_source{ m_box.<span class="fn">createBody</span>&lt;<span class="tp">CodeBox</span>&gt;(
+<pre><code><span class="tp">CodeView</span>&amp; m_source{ m_box.<span class="fn">createBody</span>&lt;<span class="tp">CodeView</span>&gt;(
     <span class="cm">// Source is lines. The box is as wide as its longest one and the bar reaches it.</span>
     <span class="tp">WordWrap</span>::No,
     <span class="tp">Padding</span>{ <span class="st">6.0f</span> }
@@ -1914,7 +1914,7 @@ the body takes what is left.</p>
     <span class="tp">BodyProps</span>&lt;&gt;{}
 ) };
 <span class="tp">Splitter</span>&amp; m_split{ <span class="fn">createSplitter</span>(<span class="tp">PanelSlot</span>::Left) };
-<span class="tp">ScrollBoxWith</span>&lt;<span class="tp">CodeBox</span>&gt;&amp; m_view{ <span class="fn">createBody</span>&lt;<span class="tp">ScrollBoxWith</span>&lt;<span class="tp">CodeBox</span>&gt;&gt;(
+<span class="tp">ScrollBoxWith</span>&lt;<span class="tp">CodeView</span>&gt;&amp; m_view{ <span class="fn">createBody</span>&lt;<span class="tp">ScrollBoxWith</span>&lt;<span class="tp">CodeView</span>&gt;&gt;(
     <span class="tp">HostProps</span>{ <span class="tp">ScrollBars</span>::Both },
     <span class="tp">BodyProps</span>&lt;&gt;{}
 ) };</code></pre>

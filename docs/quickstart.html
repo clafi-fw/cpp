@@ -634,15 +634,17 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 put <code>Console</code> on a line of its own. This omits the common style groups
                 and the automatic diagnostic window. List any other bricks on separate lines.</p>
             <p>Import the modules you use. The <code>ClaFi</code> module exports common controls.
-                For example, list <code>CodeEditor</code> to use <code>CodeBox</code>. The build
-                includes <code>Syntax</code> automatically.</p>
+                For example, list <code>CodeView</code> to display source code or
+                <code>CodeEditor</code> to edit it. Both include <code>Syntax</code>.</p>
             <table>
                 <tr><th>Brick</th><th>Example import</th><th>Libraries</th></tr>
                 <tr><td>AppMenu</td><td><code>ClaFi.Controls.AppButton</code> or
                     <code>ClaFi.App.AppMenu</code></td><td>ClaFiAppMenu</td></tr>
                 <tr><td>Syntax</td><td><code>ClaFi.Core.Syntax.Lexer</code></td><td>ClaFiSyntax</td></tr>
-                <tr><td>CodeEditor</td><td><code>ClaFi.Controls.CodeBox</code> or
-                    <code>ClaFi.Controls.CodeBlock</code></td><td>ClaFiCodeEditor, ClaFiSyntax</td></tr>
+                <tr><td>CodeView</td><td><code>ClaFi.Controls.CodeView</code> or
+                    <code>ClaFi.Controls.CodeBlock</code></td><td>ClaFiCodeView, ClaFiSyntax</td></tr>
+                <tr><td>CodeEditor</td><td><code>ClaFi.Controls.CodeEditor</code></td>
+                    <td>ClaFiCodeEditor, ClaFiCodeView, ClaFiSyntax</td></tr>
                 <tr><td>Article</td><td><code>ClaFi.Controls.DoDont</code></td>
                     <td>Compiled into the application</td></tr>
                 <tr><td>HexView</td><td><code>ClaFi.Controls.HexView</code></td><td>ClaFiHexView</td></tr>
@@ -657,7 +659,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                     <td>Compiled into the application</td></tr>
             </table>
             <p><code>Article</code> provides the <code>Do</code> and <code>Dont</code> styles.
-                It shares <code>CodeBlockStyle</code> with <code>CodeEditor</code>. Selecting either
+                It shares <code>CodeBlockStyle</code> with <code>CodeView</code>. Selecting either
                 requires <code>CodeBlock</code> in the default theme. The article theme in
                 <code>Showcase/Shared</code> includes all three styles.</p>
             <p>To add a brick that only supplies a style, declare
@@ -670,7 +672,8 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 <strong>Required elements</strong> and click <strong>Paste</strong>.</p>
             <p>In Visual Studio, add the listed library projects alongside <code>ClaFi.vcxproj</code>.
                 Under <em>Project Dependencies</em>, set the application to depend on those libraries.
-                Set ClaFiCodeEditor to depend on ClaFiSyntax, ClaFiBrowser on ClaFiAppMenu,
+                Set ClaFiCodeView to depend on ClaFiSyntax and ClaFiCodeEditor on both ClaFiCodeView
+                and ClaFiSyntax. Set ClaFiBrowser to depend on ClaFiAppMenu
                 and ClaFiDocumentPages on both ClaFiBrowser and ClaFiAppMenu.
                 Command-line MSBuild and CMake resolve
                 these dependencies from the brick declarations.</p>

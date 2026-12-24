@@ -27,7 +27,7 @@ import ClaFi.Browser.Control;
 import ClaFi.Controls.Base.StackBase;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.CheckBox;
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.ColorSlider;
 import ClaFi.Controls.Grids;
 import ClaFi.Controls.Grids_Dt;
@@ -93,7 +93,7 @@ namespace Themes_App
         [[nodiscard]] StackPanel& optionsPanel() { return m_optionsPanel; }
         [[nodiscard]] StackPanel& contentOptionsPanel() { return m_contentOptionsPanel; }
         void hideContentOptions();
-        [[nodiscard]] CodeBox& codeBox() { return m_codeBox; }
+        [[nodiscard]] CodeView& codeView() { return m_codeView; }
     private:
         StackPanel& m_optionsPanel{ createLeftBar<ScrollBox>(
             ScrollBars::Vertical,
@@ -119,7 +119,7 @@ namespace Themes_App
         ) };
 
         // The document the page shows, read in the language the page names.
-        CodeBox& m_codeBox{ m_codeScrollBox.createBody<CodeBox>(
+        CodeView& m_codeView{ m_codeScrollBox.createBody<CodeView>(
             Orientation::Vertical,
             Padding{ 12.0f }
         ) };
@@ -219,9 +219,9 @@ namespace Themes_App
         //
         void refreshActiveCodeView();
         // The theme as one document, written into a box in the format's own spelling.
-        void showSerializedTheme(const Dom::FileFormatBase&, CodeBox&);
+        void showSerializedTheme(const Dom::FileFormatBase&, CodeView&);
         // The document a box shows, replacing the one it holds.
-        void showCode(const std::wstring& code, CodeBox&);
+        void showCode(const std::wstring& code, CodeView&);
         // A pick was made on this page. The action has already moved the answer and refreshed
         // every presenter of it; what is left is the document this page is showing.
         void codeContentOptionPicked(ClickEvent&);
@@ -403,7 +403,7 @@ namespace Themes_App
         Panel{ params, Spacing{ 8.0f, 0.0f }, std::forward<Args>(args)... }
     {
         // A show enters the page at the document, past the choices beside it.
-        setCurrentItem(m_codeBox);
+        setCurrentItem(m_codeView);
     }
 
     template<typename ...Args>
@@ -446,10 +446,10 @@ namespace Themes_App
             recordThemeEdit(EditPhase::Settled, m_darkModeFloorStepName);
             });
 
-        m_cppView.page.codeBox().setLanguage(Syntax::Languages::Cpp);
-        m_claFiView.page.codeBox().setLanguage(Syntax::Languages::ClaFi);
-        m_xmlView.page.codeBox().setLanguage(Syntax::Languages::Xml);
-        m_jsonView.page.codeBox().setLanguage(Syntax::Languages::Json);
+        m_cppView.page.codeView().setLanguage(Syntax::Languages::Cpp);
+        m_claFiView.page.codeView().setLanguage(Syntax::Languages::ClaFi);
+        m_xmlView.page.codeView().setLanguage(Syntax::Languages::Xml);
+        m_jsonView.page.codeView().setLanguage(Syntax::Languages::Json);
 
         m_cppView.page.hideContentOptions();
         for (ThemeCodePage* page : { &m_claFiView.page, &m_xmlView.page, &m_jsonView.page })

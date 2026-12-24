@@ -1930,10 +1930,16 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\Syntax\Syntax.Types.cppm">
       <Filter>Y_Core\Syntax</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CodeBox.cpp">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CodeView.cpp">
       <Filter>Controls</Filter>
     </ClCompile>
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CodeBox.cppm">
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CodeView.cppm">
+      <Filter>Controls</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CodeEditor.cpp">
+      <Filter>Controls</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.CodeEditor.cppm">
       <Filter>Controls</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.HexView.cpp">

@@ -1,7 +1,7 @@
 export module TextEngine_App.Main;
 
 import ClaFi.Controls.AppButton;
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeEditor;
 import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -33,7 +33,7 @@ namespace TextEngine_App
         class PageSearch;
     private:
         ScrollBoxWith<TextBox>& m_featuresPage;
-        ScrollBoxWith<CodeBox>& m_codePage;
+        ScrollBoxWith<CodeEditor>& m_codePage;
         ScrollBoxWith<TextBox>& m_ledgerPage;
         ScrollBoxWith<TextBox>& m_emojiPage;
         ScrollBoxWith<TextBox>& m_scriptsPage;

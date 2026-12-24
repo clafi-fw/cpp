@@ -20,8 +20,8 @@ control groups in dependency order. A console target lists `Console` to omit the
 and automatic diagnostic window. ElementTable checks requirements after registering every owner.
 The public identifier is a token. Each table assigns its own indices.
 
-Article owns the DoDont control and provides Do and Dont. Article and CodeEditor both depend
-on CodeBlockStyle, so SeeDocs can require CodeBlock without linking the editor controls.
+Article owns the DoDont control and provides Do and Dont. Article and CodeView both depend
+on CodeBlockStyle, so SeeDocs can require CodeBlock without linking the source viewer.
 
 The Information page lists the names from the running application's element table on one
 comma-separated line. In Themes, Paste appends new names to the Required elements list.
@@ -39,7 +39,8 @@ libraries and compiles the remaining units alongside `Application.Bricks.cpp`. E
 has its own element order even when the library files are identical.
 
 - Syntax includes the lexer and language definitions. The Pascal definitions use the indentation
-  rules. CodeEditor adds CodeBox and CodeBlock. HexView reads bytes independently of either.
+  rules. CodeView adds the source viewer and CodeBlock. CodeEditor adds editing commands.
+  HexView reads bytes independently.
 - Browser supplies navigation. DocumentPages adds the document browser, pages and path utilities.
   The theme picker uses Folder and List from the common library. SeeDocsCli uses TextFile.
 - PathArt supplies the scenes, themes, sprites and effects. PathArtControls adds SceneOptions.

@@ -5,7 +5,7 @@ import PascalScripts_App.Scripts;
 
 import ClaFi.Documents.Page;
 
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeEditor;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.ScrollBox;
@@ -29,10 +29,10 @@ namespace PascalScripts_App
     using namespace ::ClaFi;
     using namespace ::ClaFi::Controls;
 
-    export class ScriptEditor : public CodeBox
+    export class ScriptEditor : public CodeEditor
     {
     public:
-        using CodeBox::CodeBox;
+        using CodeEditor::CodeEditor;
     public:
         void replaceTitleBlock(std::size_t oldLength, std::wstring_view replacement,
             bool continueEdit = false);

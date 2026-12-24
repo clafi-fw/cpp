@@ -742,7 +742,7 @@ m_save.<span class="fn">detach</span>(someButton);</pre>
             first call, including when registration calls back into the same group. The application
             borrows the actions. Keep them alive while they are registered.</p>
             <p><code>StdActions::toggleComment</code> appears as <strong>Toggle comment</strong> in an
-            editable <code>CodeBox</code> whose language defines a line comment. It toggles line comments
+            editable <code>CodeEditor</code> whose language defines a line comment. It toggles line comments
             on the selected lines or the caret line as one undo step. Its shortcut is <kbd>Ctrl+/</kbd>.</p>
             <div class="info"><strong>They are above Core because an action holds an icon.</strong>
             <code>AppActions</code> is the scope and stays in Core, which cannot see <code>Icons</code>. Delete

@@ -224,9 +224,8 @@ namespace ClaFi::Syntax
 
         // Delphi's Object Pascal, and the scripts written in its subset. The tables state no
         // string: its escape is a doubled quote, which is the hook's to read, as are the compiler
-        // directives inside a comment's brackets and the numbers spelled with $ and %. The one
-        // language here whose texts declare names a box completes to.
-        constexpr Language Pascal{
+        // directives inside a comment's brackets and the numbers spelled with $ and %.
+        constexpr Language PascalPreview{
             .name = L"Pascal",
             .keywords = PascalTables::Keywords,
             .types = PascalTables::Types,
@@ -242,11 +241,17 @@ namespace ClaFi::Syntax
             .callIsFunction = true,
             .hook = pascalHook,
             .detect = pascalDetector,
-            .declarations = pascalDeclarations,
-            .parameters = pascalParameters,
-            .indent = pascalIndent,
             .blocks = pascalBlocks,
         };
+
+        // Editing also needs declarations, parameter lists and indentation rules.
+        constexpr Language Pascal = [] {
+            Language language = PascalPreview;
+            language.declarations = pascalDeclarations;
+            language.parameters = pascalParameters;
+            language.indent = pascalIndent;
+            return language;
+        }();
 
         // Comments as well, since the files that hold settings carry them. Strict JSON has none,
         // and a document with none is read the same.

@@ -68,7 +68,7 @@ clafi_brick(Grids LIBRARY
 clafi_brick(Syntax LIBRARY
     SOURCES Y-Core/Syntax/*.cppm Y-Core/Syntax/*.cpp)
 
-# Article text and the editor share a style even when the editor controls are absent.
+# Article text and CodeView share the CodeBlock style.
 clafi_brick(CodeBlockStyle PROVIDES CodeBlock)
 
 clafi_brick(Article
@@ -77,11 +77,16 @@ clafi_brick(Article
     PROVIDES Do Dont
     REQUIRES CodeBlock)
 
-clafi_brick(CodeEditor LIBRARY
-    SOURCES Controls/Controls.CodeBox.cppm Controls/Controls.CodeBox.cpp
+clafi_brick(CodeView LIBRARY
+    SOURCES Controls/Controls.CodeView.cppm Controls/Controls.CodeView.cpp
             Controls/Controls.CodeBlock.cppm Controls/Controls.CodeBlock.cpp
     DEPENDS Syntax CodeBlockStyle
-    REQUIRES TextBox Tooltip CodeBlock)
+    REQUIRES TextBox CodeBlock)
+
+clafi_brick(CodeEditor LIBRARY
+    SOURCES Controls/Controls.CodeEditor.cppm Controls/Controls.CodeEditor.cpp
+    DEPENDS CodeView Syntax
+    REQUIRES Tooltip)
 
 clafi_brick(HexView LIBRARY
     SOURCES Controls/Controls.HexView.cppm Controls/Controls.HexView.cpp

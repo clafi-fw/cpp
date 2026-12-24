@@ -9,7 +9,7 @@ color has moved.
 
 ## ThemeColors
 
-The six shipped windowed apps build the starter theme from app-side source. CodeEditor requires
+The six shipped windowed apps build the starter theme from app-side source. CodeView requires
 CodeBlock, so the starter includes that style. SeeDocs adds DoDont, Do and Dont.
 
 Seeding a file read with the application default would let a palette alone pass the publisher

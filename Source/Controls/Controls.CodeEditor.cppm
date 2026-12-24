@@ -1,20 +1,19 @@
 module;
 #include "../Y-Core/System/EventBindings.h"
 
-export module ClaFi.Controls.CodeBox;
+export module ClaFi.Controls.CodeEditor;
 
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.DropList;
-import ClaFi.Controls.FoldingTextBox;
+import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.Syntax.Completion;
 import ClaFi.Core.Syntax.Indent;
-import ClaFi.Core.Syntax.Lines;
 import ClaFi.Core.Syntax.Lexer;
 import ClaFi.Core.Syntax.Types;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Core.TextEngine.History;
-import ClaFi.Core.TextEngine.Layout;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
 import ClaFi.Core.Context.FormContext;
@@ -26,35 +25,11 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Controls
 {
-    export class CodeBox;
-
-    // Whether the box asks which language each text it is handed is in. See Controls
-    export enum class DetectLanguage
-    {
-        No,
-        Yes
-    };
-
-    // Whether a CodeBox draws a line down each block its text opens. See Controls#indentguides
-    export enum class IndentGuides
-    {
-        No,
-        Yes
-    };
-
-    // Whether the box reads the indent unit off each text it is handed. See Controls
+    // Read the indentation unit from each new text. See Controls#detectindent
     export enum class DetectIndent
     {
         No,
         Yes
-    };
-
-    // Asked which language the text the box was handed is in. See Controls
-    export struct DetectLanguageEvent : public EventOf<const CodeBox>
-    {
-        DetectLanguageEvent(const CodeBox&, std::wstring_view wholeText);
-        std::wstring_view text;        // the whole text, plain
-        Syntax::Language language{};   // the answer, or none, which leaves the text plain
     };
 
     // Which names a place on a line lists. See Controls#completionlist
@@ -98,19 +73,13 @@ namespace ClaFi::Controls
 
     using ParameterTooltipForm = Form<ParameterTooltip>;
 
-    // A text box that colors its text as source in a language. See Controls
-    export class CodeBox : public FoldingTextBox, private ColorOverlay
+    // Adds indentation, comment commands, completion and parameter hints to CodeView. See Controls
+    export class CodeEditor : public CodeView
     {
     public:
         template<typename... Args>
-        explicit CodeBox(const CreateParams&, Args&&...);
+        explicit CodeEditor(const CreateParams&, Args&&...);
     public:
-        // The language the text is read as. The default reads nothing, and the text stands plain.
-        DECLARE_WRITABLE_PROPERTY(Syntax::Language, language, setLanguage, Syntax::Language{})
-        // What each kind of token is drawn in.
-        DECLARE_REF_PROPERTY(Syntax::Inks, inks, Syntax::defaultInks())
-        // Whether the language is asked of OnDetectLanguage instead of read from language.
-        DECLARE_WRITABLE_PROPERTY(DetectLanguage, detectLanguage, setDetectLanguage, DetectLanguage::No)
         // The names the box completes to, held by whoever states them. None completes nothing.
         DECLARE_WRITABLE_PROPERTY(const Syntax::CompletionEntries*, completion, setCompletion,
             nullptr)
@@ -121,16 +90,7 @@ namespace ClaFi::Controls
             Syntax::IndentUnit{})
         // Whether the unit is read off each text the box is handed. See Controls#detectindent
         DECLARE_WRITABLE_PROPERTY(DetectIndent, detectIndent, setDetectIndent, DetectIndent::Yes)
-        // Whether a line runs down each block the text opens. See Controls#indentguides
-        DECLARE_WRITABLE_PROPERTY(IndentGuides, indentGuides, setIndentGuides, IndentGuides::Yes)
     public:
-        // Asked which language a text the box was handed whole is in. See Controls
-        DECLARE_EVENT(DetectLanguageEvent, OnDetectLanguage, onDetectLanguage)
-    public:
-        // States the language and ends detection: the whole text is read again in it.
-        void setLanguage(const Syntax::Language&);
-        // Yes asks at once for the text the box holds, and again for every text handed whole.
-        void setDetectLanguage(DetectLanguage);
         // States the list the box completes from, or none. Named, not copied: it outlives the box.
         void setCompletion(const Syntax::CompletionEntries*);
         // States the title block the box completes in, or none. Named, not copied, as the list is.
@@ -139,14 +99,12 @@ namespace ClaFi::Controls
         void showCompletion();
         // Cancel pending completions and close the list.
         void hideList() override;
-        // Shows the signature of the call the caret stands in - Ctrl+Shift+Space. See
-        // Controls#parametertooltip
+        // Show the current call's signature with Ctrl+Shift+Space. See Controls#parametertooltip
         void showParameterTooltip();
         // States the unit and ends detection: every indent the box writes is written in it.
         void setIndentUnit(const Syntax::IndentUnit&);
         // Yes reads the unit off the text the box holds now, and off every text handed whole.
         void setDetectIndent(DetectIndent);
-        void setIndentGuides(IndentGuides);
         // Past the end while it takes typing - the last line goes up to where the next is written.
         [[nodiscard]] ScrollMetrics scrollMetrics() const override;
         // What the box writes a level as: what the text says where it is read, else the property.
@@ -157,28 +115,21 @@ namespace ClaFi::Controls
         // Places the lines the selection reaches, or every line, where the language places them.
         void reindentLines();
     protected:
-        void layoutTextChanged(const Text&, const TextEdit*) const override;
+        void updateSyntax(std::wstring_view text, const TextEdit* edit) const override;
         void textEdited() override;
         void caretMoved() override;
         void nestedKeyDown(KeyDownEvent&) override;
         void editModeCharPress(CharPressEvent&) override;
-        // Past the blanks the line opens with, and to the line's start from there.
-        [[nodiscard]] std::size_t rowHome(CaretHit) const override;
         // A paste of several lines moved as one block to where the language places it.
         void textPasted(const TextRange&) override;
         void adjustContextPopup(AdjustContextPopupEvent&) override;
-        // The text read for folding, with the displayed text's offsets and line breaks.
-        [[nodiscard]] virtual std::wstring_view foldingText() const;
-        [[nodiscard]] const FoldBlocks& foldBlocks() const override;
-        [[nodiscard]] std::wstring foldClosingTag(const FoldBlock&) const override;
-        void paintBehindText(PaintEvent&, TextLayout&, FloatPoint origin) override;
         void foldsChanged() override;
     private:
         // A refresh can follow an open request before the layout settles.
         class PopupRequest
         {
         public:
-            void post(CodeBox& box, bool opening, void (CodeBox::*update)(bool));
+            void post(CodeEditor& box, bool opening, void (CodeEditor::*update)(bool));
             void cancel();
             [[nodiscard]] bool pending() const { return m_layoutRequest.pending(); }
         private:
@@ -195,11 +146,7 @@ namespace ClaFi::Controls
             std::size_t caretOffsetInLine{ 0 };   // zero-based offset within text
         };
     private:
-        // The language the text is read in from now on: the answer while detecting, else the one
-        // stated. Reads the whole text again.
-        void rebuildSyntaxState(std::wstring_view text) const;
-        void paragraphColors(std::size_t paragraph, std::wstring_view paragraphText,
-            std::vector<ColorSpan>& out) const override;
+        void updateDetectedIndent(std::wstring_view text) const;
         // Asks for the list to be brought up to the text, once the input that asked has been
         // delivered. Opening lists a name being typed; otherwise a list up is narrowed or taken
         // down, and none is put up.
@@ -265,11 +212,6 @@ namespace ClaFi::Controls
     private:
         static constexpr float k_maxVisibleCompletionRows{ 10.0f };   // a longer list scrolls
         static constexpr float k_completionMinWidth{ 180.0f };
-        // The state every line starts in, kept beside the layout's shaping and on the same terms
-        // - a memo of the box's own text, brought into step whenever the layout is.
-        mutable Syntax::LineStates m_lineStates;
-        // Reusable token buffer for a single line.
-        mutable Syntax::Tokens m_lineTokens;
         CompletionItems m_completionItems{};   // what the list can show, built when stale
         std::vector<std::size_t> m_filteredCompletionIndices{};
         // The list asked for on a key, answered once the input that asked has been delivered.
@@ -294,9 +236,6 @@ namespace ClaFi::Controls
         mutable std::optional<Syntax::IndentUnit> m_detectedIndentUnit{};
         // After Escape, the next Tab moves focus. Modifier keys preserve this setting.
         bool m_nextTabMovesFocus{ false };
-        mutable Syntax::SourceBlocks m_sourceBlocks{};
-        mutable Syntax::ParentBlocksByClosingLine m_parentBlocksByClosingLine{};
-        mutable bool m_isSourceBlockCacheStale{ true };
         ScopedEventConnection m_formPositionChangeConnection{};
         ScopedEventConnection m_formFocusChangeConnection{};
     };
@@ -306,35 +245,17 @@ namespace ClaFi::Controls
 
 
     template<typename... Args>
-    CodeBox::CodeBox(const CreateParams& params, Args&&... args)
+    CodeEditor::CodeEditor(const CreateParams& params, Args&&... args)
         :
-        // Source is lines, and a line is never broken to the box it is drawn in - see HexView.
-        // It is columns too, which only the monospace style keeps. Both before the caller's own
-        // arguments, so a stated WordWrap or TextFormat still wins.
-        FoldingTextBox{
-            params,
-            GutterStyle::Divided,
-            WordWrap::No,
-            TextFormat{ TextStyles::Code },
-            std::forward<Args>(args)...
-        },
-        INIT_PROPERTY(language),
-        INIT_PROPERTY(inks),
-        INIT_PROPERTY(detectLanguage),
+        CodeView{ params, ReadOnly::No, std::forward<Args>(args)... },
         INIT_PROPERTY(completion),
         INIT_PROPERTY(titleBlock),
         INIT_PROPERTY(indentUnit),
-        INIT_PROPERTY(detectIndent),
-        INIT_PROPERTY(indentGuides)
+        INIT_PROPERTY(detectIndent)
     {
-        m_layout.setColorOverlay(this);
-        // The line states stand beside the text from construction on, ahead of the first sync.
-        rebuildSyntaxState(text().plainText());
-        // The tooltip stands where the window stood when it was placed, and it is the box's alone
-        // to take down: the window moving out from under it, or losing the focus, takes it down
-        // the way the form takes a popup down.
+        updateDetectedIndent(text().plainText());
         m_formPositionChangeConnection = form().onPositionChange(
-            this, &CodeBox::hideParameterTooltip);
+            this, &CodeEditor::hideParameterTooltip);
         m_formFocusChangeConnection = form().onFocusChange([this](FormFocusChangeEvent&) {
             if (!form().window().isFocused())
             {

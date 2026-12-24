@@ -546,24 +546,24 @@ namespace Themes_App
         if (page == &m_cppView.page)
         {
             m_cppModuleText = themeToModule(m_editTheme, themeModuleName(pageData().name));
-            showCode(m_cppModuleText, m_cppView.page.codeBox());
+            showCode(m_cppModuleText, m_cppView.page.codeView());
             return;
         }
         if (page == &m_claFiView.page)
         {
-            showSerializedTheme(Dom::FileFormat::ClaFi{}, m_claFiView.page.codeBox());
+            showSerializedTheme(Dom::FileFormat::ClaFi{}, m_claFiView.page.codeView());
             return;
         }
         if (page == &m_xmlView.page)
         {
-            showSerializedTheme(Dom::FileFormat::Xml{}, m_xmlView.page.codeBox());
+            showSerializedTheme(Dom::FileFormat::Xml{}, m_xmlView.page.codeView());
             return;
         }
         if (page == &m_jsonView.page)
-            showSerializedTheme(Dom::FileFormat::Json{}, m_jsonView.page.codeBox());
+            showSerializedTheme(Dom::FileFormat::Json{}, m_jsonView.page.codeView());
     }
 
-    void ThemePage::showSerializedTheme(const Dom::FileFormatBase& format, CodeBox& box)
+    void ThemePage::showSerializedTheme(const Dom::FileFormatBase& format, CodeView& box)
     {
         Dom::Value<AppTheme> themeNode{ nullptr, m_editTheme };
         themesManager().saveTheme(m_editTheme, themeNode);
@@ -589,7 +589,7 @@ namespace Themes_App
         showCode(output.text(), box);
     }
 
-    void ThemePage::showCode(const std::wstring& code, CodeBox& box)
+    void ThemePage::showCode(const std::wstring& code, CodeView& box)
     {
         box.setPlainDisplayText(code, InvalidationScope::Layout);
     }

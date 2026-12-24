@@ -3,7 +3,7 @@ module Themes_App.CodeBlockPreview;
 import Themes_App.PreviewPageBase;
 
 import ClaFi.Controls.CodeBlock;
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeView;
 
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Syntax.Languages;
@@ -17,7 +17,7 @@ namespace Themes_App
         :
         PreviewPageBase{ params }
     {
-        CodeBox& box = m_block.body();
+        CodeView& box = m_block.body();
         box.setLanguage(Syntax::Languages::Cpp);
         box.text() << k_code;
     }

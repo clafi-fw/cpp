@@ -281,7 +281,7 @@ namespace ClaFi::Syntax
         [[nodiscard]] PascalWords pascalWords(const std::wstring_view text)
         {
             PascalWords words;
-            visitTokenLines(Languages::Pascal, text, [&](const std::wstring_view line,
+            visitTokenLines(Languages::PascalPreview, text, [&](const std::wstring_view line,
                 const std::size_t start, const Tokens& tokens) {
                 appendLineWords(line, start, tokens, words);
             }, TokenMode::WithIdentifiers);
@@ -648,7 +648,7 @@ namespace ClaFi::Syntax
                 for (const PascalParameterGroup& group : parameterGroups())
                 {
                     std::wstring_view type = group.type.viewOf(m_text);
-                    if (endOfIdentifier(type, 0, Languages::Pascal) != type.size())
+                    if (endOfIdentifier(type, 0, Languages::PascalPreview) != type.size())
                     {
                         type = {};
                     }
@@ -1860,7 +1860,7 @@ namespace ClaFi::Syntax
     // shape of a script, which a text of another language could share.
     Claim pascalDetector(const std::wstring_view source)
     {
-        const std::wstring text = codeOnly(Languages::Pascal, source);
+        const std::wstring text = codeOnly(Languages::PascalPreview, source);
         const PascalSigns signs = readPascalSigns(text);
         const bool closesProgram = signs.block && endsWithIgnoringCase(trimmed(text), L"end.");
         if (signs.header || signs.directive || closesProgram)

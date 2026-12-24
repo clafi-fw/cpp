@@ -3,7 +3,7 @@ module PascalScripts_App.ScriptPage;
 import ClaFi.Documents.Page;
 import ClaFi.Browser.Control;
 
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeEditor;
 import ClaFi.Controls.TextBox;
 
 import ClaFi.Core.DomEngine;

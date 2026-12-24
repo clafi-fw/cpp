@@ -37,12 +37,12 @@ namespace PascalScripts_App
         {
             return m_defaultStorages;
         }
-        // The names the host offers, for a CodeBox to complete. Empty without a file.
+        // The names the host offers, for a CodeEditor to complete. Empty without a file.
         [[nodiscard]] const Syntax::CompletionEntries& completionEntries() const
         {
             return m_completionEntries;
         }
-        // The comment lines a script opens with, for a CodeBox to complete. Empty without a file.
+        // The comment lines a script opens with, for a CodeEditor to complete. Empty without a file.
         [[nodiscard]] const Syntax::TitleBlock& titleBlock() const { return m_titleBlock; }
     private:
         [[nodiscard]] static std::filesystem::path findConfigFile(

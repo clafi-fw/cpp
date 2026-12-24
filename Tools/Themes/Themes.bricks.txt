@@ -1,4 +1,4 @@
 Grids
-CodeEditor
+CodeView
 DocumentPages
 Article

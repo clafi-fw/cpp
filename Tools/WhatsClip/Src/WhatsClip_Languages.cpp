@@ -66,7 +66,7 @@ namespace ClaFi::Tools::WhatsClip
             Syntax::Languages::Json,
             Syntax::Languages::Xml,
             Syntax::Languages::Cpp,
-            Syntax::Languages::Pascal,
+            Syntax::Languages::PascalPreview,
             Syntax::Languages::Text,
         };
     }

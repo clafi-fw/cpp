@@ -1,5 +1,6 @@
-module ClaFi.Controls.CodeBox;
+module ClaFi.Controls.CodeEditor;
 
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.DropList;
 import ClaFi.Controls.FoldingTextBox;
 import ClaFi.Controls.TextBox;
@@ -116,13 +117,6 @@ namespace ClaFi::Controls
         }
     }
 
-    DetectLanguageEvent::DetectLanguageEvent(const CodeBox& box, const std::wstring_view wholeText)
-        :
-        EventOf<const CodeBox>{ box },
-        text{ wholeText }
-    {
-    }
-
     // CompletionItem
 
     bool CompletionItem::inForceAt(const std::size_t pos) const
@@ -168,24 +162,9 @@ namespace ClaFi::Controls
         return WithTextLayout<FormControlBase>::measureText(event, maxDimensions, text);
     }
 
-    // CodeBox
+    // CodeEditor
 
-    void CodeBox::setLanguage(const Syntax::Language& language)
-    {
-        m_language = language;
-        m_detectLanguage = DetectLanguage::No;
-        rebuildSyntaxState(text().plainText());
-        invalidateFormAlign();
-    }
-
-    void CodeBox::setDetectLanguage(const DetectLanguage value)
-    {
-        m_detectLanguage = value;
-        rebuildSyntaxState(text().plainText());
-        invalidateFormAlign();
-    }
-
-    void CodeBox::setCompletion(const Syntax::CompletionEntries* entries)
+    void CodeEditor::setCompletion(const Syntax::CompletionEntries* entries)
     {
         m_completion = entries;
         m_completionItemsStale = true;
@@ -193,20 +172,20 @@ namespace ClaFi::Controls
         hideParameterTooltip();
     }
 
-    void CodeBox::setTitleBlock(const Syntax::TitleBlock* block)
+    void CodeEditor::setTitleBlock(const Syntax::TitleBlock* block)
     {
         m_titleBlock = block;
         m_completionItemsStale = true;
         configureCompletionList();
     }
 
-    void CodeBox::showCompletion()
+    void CodeEditor::showCompletion()
     {
         m_explicitCompletionRequested = true;
         updateCompletionLater(true);
     }
 
-    void CodeBox::hideList()
+    void CodeEditor::hideList()
     {
         m_completionRequest.cancel();
         m_explicitCompletionRequested = false;
@@ -216,59 +195,51 @@ namespace ClaFi::Controls
             updateParameterTooltipLater(false);
     }
 
-    void CodeBox::showParameterTooltip()
+    void CodeEditor::showParameterTooltip()
     {
         updateParameterTooltipLater(true);
     }
 
-    void CodeBox::setIndentUnit(const Syntax::IndentUnit& value)
+    void CodeEditor::setIndentUnit(const Syntax::IndentUnit& value)
     {
         m_indentUnit = value;
         m_detectIndent = DetectIndent::No;
         m_detectedIndentUnit.reset();
     }
 
-    void CodeBox::setDetectIndent(const DetectIndent value)
+    void CodeEditor::setDetectIndent(const DetectIndent value)
     {
         m_detectIndent = value;
-        m_detectedIndentUnit.reset();
-        if (value == DetectIndent::Yes)
-            m_detectedIndentUnit = Syntax::detectIndentUnit(text().plainText());
+        updateDetectedIndent(text().plainText());
     }
 
-    void CodeBox::setIndentGuides(const IndentGuides value)
-    {
-        m_indentGuides = value;
-        invalidate();
-    }
-
-    ScrollMetrics CodeBox::scrollMetrics() const
+    ScrollMetrics CodeEditor::scrollMetrics() const
     {
         ScrollMetrics result = TextBox::scrollMetrics();
         result.allowScrollPastEnd = readOnly() == ReadOnly::No;
         return result;
     }
 
-    Syntax::IndentUnit CodeBox::indentUnitInUse() const
+    Syntax::IndentUnit CodeEditor::indentUnitInUse() const
     {
         return m_detectedIndentUnit.value_or(m_indentUnit);
     }
 
-    void CodeBox::indentLines()
+    void CodeEditor::indentLines()
     {
         if (readOnly() == ReadOnly::Yes)
             return;
         shiftIndentation(false);
     }
 
-    void CodeBox::outdentLines()
+    void CodeEditor::outdentLines()
     {
         if (readOnly() == ReadOnly::Yes)
             return;
         shiftIndentation(true);
     }
 
-    void CodeBox::reindentLines()
+    void CodeEditor::reindentLines()
     {
         if (readOnly() == ReadOnly::Yes)
             return;
@@ -283,26 +254,18 @@ namespace ClaFi::Controls
             linesStepName(L"Reindent", last - first + 1));
     }
 
-    void CodeBox::layoutTextChanged(const Text& text, const TextEdit* edit) const
+    void CodeEditor::updateSyntax(const std::wstring_view text, const TextEdit* edit) const
     {
         m_declarationsStale = true;
-        m_isSourceBlockCacheStale = true;
         if (!edit)
         {
-            rebuildSyntaxState(text.plainText());
-            return;
+            m_completionItemsStale = true;
+            updateDetectedIndent(text);
         }
-
-        const std::size_t firstEditedLine = m_lineStates.lineAt(edit->replacedRange.start);
-        const std::size_t lastEditedLine = m_lineStates.lineAt(edit->replacedRange.end());
-        const std::size_t oldLineCount = m_lineStates.lineCount();
-        m_lineStates.applyEdit(text.plainText(), *edit);
-        const std::ptrdiff_t lineDelta = static_cast<std::ptrdiff_t>(m_lineStates.lineCount())
-            - static_cast<std::ptrdiff_t>(oldLineCount);
-        adjustFoldsForEdit(firstEditedLine, lastEditedLine, lineDelta);
+        CodeView::updateSyntax(text, edit);
     }
 
-    void CodeBox::textEdited()
+    void CodeEditor::textEdited()
     {
         TextBox::textEdited();
         m_nextTabMovesFocus = false;
@@ -315,7 +278,7 @@ namespace ClaFi::Controls
             updateParameterTooltipLater(false);
     }
 
-    void CodeBox::caretMoved()
+    void CodeEditor::caretMoved()
     {
         FoldingTextBox::caretMoved();
         m_nextTabMovesFocus = false;
@@ -331,7 +294,7 @@ namespace ClaFi::Controls
             updateParameterTooltipLater(false);
     }
 
-    void CodeBox::nestedKeyDown(KeyDownEvent& event)
+    void CodeEditor::nestedKeyDown(KeyDownEvent& event)
     {
         // Every press settles whether its character belongs in the text before the character
         // arrives - see charPress.
@@ -412,7 +375,7 @@ namespace ClaFi::Controls
         TextBox::nestedKeyDown(event);
     }
 
-    void CodeBox::editModeCharPress(CharPressEvent& event)
+    void CodeEditor::editModeCharPress(CharPressEvent& event)
     {
         if (!m_acceptNextChar)
         {
@@ -449,26 +412,13 @@ namespace ClaFi::Controls
             updateParameterTooltipLater(true);
     }
 
-    std::size_t CodeBox::rowHome(const CaretHit caretHit) const
-    {
-        const std::size_t rowStart = TextBox::rowHome(caretHit);
-        const std::size_t line = m_lineStates.lineAt(rowStart);
-        if (rowStart != m_lineStates.lineStart(line))
-        {
-            return rowStart;
-        }
-        const std::wstring_view lineText = m_lineStates.lineText(text().plainText(), line);
-        const std::size_t caret = std::clamp(caretHit.pos, rowStart, rowStart + lineText.size());
-        return rowStart + Syntax::homeIndex(lineText, caret - rowStart);
-    }
-
-    void CodeBox::textPasted(const TextRange& pasted)
+    void CodeEditor::textPasted(const TextRange& pasted)
     {
         Syntax::IndentLines lines = sourceLines();
         applyIndentEdit(Syntax::pasteEdit(lines, pasted, indentUnitInUse()), EditKind::Automatic);
     }
 
-    void CodeBox::adjustContextPopup(AdjustContextPopupEvent& event)
+    void CodeEditor::adjustContextPopup(AdjustContextPopupEvent& event)
     {
         if (readOnly() == ReadOnly::No)
         {
@@ -480,173 +430,20 @@ namespace ClaFi::Controls
         TextBox::adjustContextPopup(event);
     }
 
-    std::wstring_view CodeBox::foldingText() const
-    {
-        return text().plainText();
-    }
-
-    const FoldBlocks& CodeBox::foldBlocks() const
-    {
-        if (m_isSourceBlockCacheStale)
-        {
-            const Syntax::IndentLines lines{ m_lineStates, foldingText() };
-            m_sourceBlocks = Syntax::sourceBlocks(m_lineStates.language(), lines,
-                &m_parentBlocksByClosingLine);
-            m_isSourceBlockCacheStale = false;
-        }
-        return m_sourceBlocks;
-    }
-
-    std::wstring CodeBox::foldClosingTag(const FoldBlock& block) const
-    {
-        return Syntax::foldClosingTag(block, m_parentBlocksByClosingLine);
-    }
-
-    void CodeBox::paintBehindText(PaintEvent& event, TextLayout& layout, const FloatPoint origin)
-    {
-        if (m_indentGuides == IndentGuides::No || foldBlocks().empty())
-        {
-            return;
-        }
-        const std::wstring_view plain = text().plainText();
-        const Syntax::IndentLines lines{ m_lineStates, plain };
-
-        // The lines in view, by where the viewport's top and bottom fall in the text.
-        const FloatRect view = event.viewport();
-        const std::size_t firstShown = layout.paragraphIndexAtY(view.top - origin.y);
-        const std::size_t lastShown = layout.paragraphIndexAtY(view.bottom - origin.y);
-
-        // The caret's block: of the blocks whose opener and closer lie either side of its line,
-        // the last to open, since the blocks stand in the order they open.
-        std::size_t caretBlock = m_sourceBlocks.size();
-        const EditProps* edit = editProps();
-        if (edit && edit->hasCaret())
-        {
-            const std::size_t caretLine = m_lineStates.lineAt(caretPos());
-            for (std::size_t index = 0; index != m_sourceBlocks.size(); ++index)
-            {
-                const Syntax::SourceBlock& block = m_sourceBlocks[index];
-                if (block.openingLineIndex < caretLine && caretLine < block.closingLineIndex)
-                {
-                    caretBlock = index;
-                }
-            }
-        }
-
-        // A guide is one device pixel wide, at the middle of its pixel column, which is where a
-        // stroke that wide lands whole. The caret's block stands a grade over the rest.
-        const Color guideInk = event.textRgb(InkGrade::Faint);
-        const Color caretGuideInk = event.textRgb(InkGrade::Subtle);
-        Graphics::Canvas& canvas = event.canvas();
-        for (std::size_t index = 0; index != m_sourceBlocks.size(); ++index)
-        {
-            const Syntax::SourceBlock& block = m_sourceBlocks[index];
-            if (block.closingLineIndex <= firstShown || block.openingLineIndex >= lastShown
-                || isLineHidden(block.openingLineIndex) || isLineHidden(block.openingLineIndex + 1)
-                || isLineHidden(block.closingLineIndex))
-            {
-                continue;
-            }
-
-            // At the opener line's first character, over the lines between the opener and the
-            // closer that are blank or start right of it - not a middle word standing at the
-            // block's own column, a private or an except.
-            const std::wstring_view openerText = lines.text(block.openingLineIndex);
-            const std::size_t column = Syntax::indentColumns(openerText);
-            const CaretHit openerHit = {
-                m_lineStates.lineStart(block.openingLineIndex)
-                    + ClaFi::countLeadingBlanks(openerText),
-                false,
-            };
-            const float x = std::floor(origin.x + layout.getCaretRect(openerHit).left) + 0.5f;
-            const Color& ink = index == caretBlock ? caretGuideInk : guideInk;
-            const auto crosses = [&](const std::size_t line){
-                const std::wstring_view lineText = lines.text(line);
-                return ClaFi::isBlankLine(lineText)
-                    || Syntax::indentColumns(lineText) > column;
-            };
-
-            std::size_t line = std::max(block.openingLineIndex + 1, firstShown);
-            const std::size_t end = std::min(block.closingLineIndex, lastShown + 1);
-            while (line < end)
-            {
-                if (!crosses(line))
-                {
-                    ++line;
-                    continue;
-                }
-                const std::size_t runFirst = line;
-                while (line < end && crosses(line))
-                {
-                    ++line;
-                }
-                const std::size_t runLast = line - 1;
-                const CaretHit firstHit = { m_lineStates.lineStart(runFirst), false };
-                const CaretHit lastHit = { m_lineStates.lineStart(runLast), false };
-                const FloatPoint top = {
-                    x,
-                    std::round(origin.y + layout.getCaretRect(firstHit).top),
-                };
-                const FloatPoint bottom = {
-                    x,
-                    std::round(origin.y + layout.getCaretRect(lastHit).bottom),
-                };
-                canvas.drawLine(top, bottom, ink, 1.0f);
-            }
-        }
-    }
-
-    void CodeBox::foldsChanged()
+    void CodeEditor::foldsChanged()
     {
         hideList();
         hideParameterTooltip();
     }
 
-    void CodeBox::rebuildSyntaxState(const std::wstring_view text) const
+    void CodeEditor::updateDetectedIndent(const std::wstring_view text) const
     {
-        m_completionItemsStale = true;
-        m_declarationsStale = true;
-        m_isSourceBlockCacheStale = true;
-        clearCollapsedBlocks();
         m_detectedIndentUnit.reset();
         if (m_detectIndent == DetectIndent::Yes)
             m_detectedIndentUnit = Syntax::detectIndentUnit(text);
-        if (m_detectLanguage == DetectLanguage::No)
-        {
-            m_lineStates.reset(m_language, text);
-            return;
-        }
-
-        DetectLanguageEvent event{ *this, text };
-        emitEvent(event);
-        m_lineStates.reset(event.language, text);
     }
 
-    void CodeBox::paragraphColors(const std::size_t paragraph,
-        const std::wstring_view paragraphText, std::vector<ColorSpan>& out) const
-    {
-        m_lineStates.tokensOf(paragraph, paragraphText, m_lineTokens);
-
-        // A kind with no ink of its own is drawn in the text's, and states no span for it.
-        const Ink textInk{};
-        for (const Syntax::Token& token : m_lineTokens)
-        {
-            const Ink& ink = m_inks[token.kind];
-            if (ink == textInk)
-                continue;
-
-            // Two tokens in one ink standing side by side are one span.
-            if (!out.empty() && out.back().range.end() == token.range.start
-                && out.back().value == ColorDef{ ink })
-            {
-                out.back().range.length += token.range.length;
-                continue;
-            }
-            out.push_back({ token.range, ink });
-        }
-    }
-
-    void CodeBox::PopupRequest::post(CodeBox& box, const bool opening, void (CodeBox::*update)(bool))
+    void CodeEditor::PopupRequest::post(CodeEditor& box, const bool opening, void (CodeEditor::*update)(bool))
     {
         m_openRequested = m_openRequested || opening;
         m_layoutRequest.post(box.form(), [this, &box, update] {
@@ -654,28 +451,28 @@ namespace ClaFi::Controls
         });
     }
 
-    void CodeBox::PopupRequest::cancel()
+    void CodeEditor::PopupRequest::cancel()
     {
         m_layoutRequest.cancel();
         m_openRequested = false;
     }
 
-    FloatRect CodeBox::popupAnchor(const std::size_t caret, const std::size_t start) const
+    FloatRect CodeEditor::popupAnchor(const std::size_t caret, const std::size_t start) const
     {
         FloatRect anchor = caretRectInForm(caret);
         anchor.left = caretRectInForm(start).left;
         return anchor;
     }
 
-    void CodeBox::updateCompletionLater(const bool opening)
+    void CodeEditor::updateCompletionLater(const bool opening)
     {
         // A box with nothing to complete from, or one nothing can be typed into, lists nothing.
         if ((!m_completion && !m_titleBlock) || readOnly() == ReadOnly::Yes)
             return;
-        m_completionRequest.post(*this, opening, &CodeBox::updateCompletion);
+        m_completionRequest.post(*this, opening, &CodeEditor::updateCompletion);
     }
 
-    void CodeBox::updateCompletion(const bool opening)
+    void CodeEditor::updateCompletion(const bool opening)
     {
         const bool explicitRequest = std::exchange(m_explicitCompletionRequested, false);
         if (!opening && !isListOpen())
@@ -737,7 +534,7 @@ namespace ClaFi::Controls
         showFilteredCompletions(scope, classes, {}, line, place.wordStart);
     }
 
-    std::optional<Syntax::TitleCompletionContext> CodeBox::titleCompletionContext(
+    std::optional<Syntax::TitleCompletionContext> CodeEditor::titleCompletionContext(
         const CaretLine& line) const
     {
         if (!m_titleBlock)
@@ -746,7 +543,7 @@ namespace ClaFi::Controls
             sourceLines(), line.lineIndex, line.caretOffsetInLine);
     }
 
-    void CodeBox::showFilteredCompletions(const CompletionScope scope,
+    void CodeEditor::showFilteredCompletions(const CompletionScope scope,
         const Syntax::CompletionClasses& owners, const Syntax::CompletionNames& excludedNames,
         const CaretLine& line, const std::size_t wordStart)
     {
@@ -778,7 +575,7 @@ namespace ClaFi::Controls
             updateParameterTooltipLater(false);
     }
 
-    void CodeBox::buildCompletionItems(const Syntax::Language& language)
+    void CodeEditor::buildCompletionItems(const Syntax::Language& language)
     {
         std::vector<CompletionCandidate> sources;
         for (const Syntax::Declaration& declaration : m_declarations)
@@ -864,7 +661,7 @@ namespace ClaFi::Controls
         }
     }
 
-    void CodeBox::filterCompletionItems(const Syntax::Language& language,
+    void CodeEditor::filterCompletionItems(const Syntax::Language& language,
         const CompletionScope scope, const Syntax::CompletionClasses& owners,
         const std::wstring_view typedPrefix, const std::size_t caret,
         const Syntax::CompletionNames& excludedNames)
@@ -906,7 +703,7 @@ namespace ClaFi::Controls
     // the end of the line - a flex space lands every kind on the list's right edge. The tooltip is
     // the signature in the code style and the sentence under it; a keyword, or an entry that says
     // no more than its name, has none.
-    DropListItem CodeBox::completionListItem(const CompletionItem& item,
+    DropListItem CodeEditor::completionListItem(const CompletionItem& item,
         const std::size_t typedPrefixLength)
     {
         DropListItem listItem{};
@@ -925,7 +722,7 @@ namespace ClaFi::Controls
         return listItem;
     }
 
-    void CodeBox::refreshDeclarationsIfNeeded()
+    void CodeEditor::refreshDeclarationsIfNeeded()
     {
         if (!std::exchange(m_declarationsStale, false))
             return;
@@ -937,7 +734,7 @@ namespace ClaFi::Controls
         m_completionItemsStale = true;
     }
 
-    void CodeBox::configureCompletionList()
+    void CodeEditor::configureCompletionList()
     {
         if (!m_completion && !m_titleBlock)
         {
@@ -959,7 +756,7 @@ namespace ClaFi::Controls
         });
     }
 
-    void CodeBox::applyCompletion(const CompletionItem& item)
+    void CodeEditor::applyCompletion(const CompletionItem& item)
     {
         const CaretLine line = caretLine();
         const bool title = item.scope == CompletionScope::Title;
@@ -1015,21 +812,21 @@ namespace ClaFi::Controls
             realignFinishedWord(false);
     }
 
-    bool CodeBox::isParameterTooltipVisible() const
+    bool CodeEditor::isParameterTooltipVisible() const
     {
         return m_parameterTooltip.has_value() && m_parameterTooltip->visible();
     }
 
-    void CodeBox::updateParameterTooltipLater(const bool opening)
+    void CodeEditor::updateParameterTooltipLater(const bool opening)
     {
         // The tooltip reads the list's signatures in the language's own way: a box with no list,
         // one nothing can be typed into, or a language that reads no signature, shows none.
         if (!m_completion || readOnly() == ReadOnly::Yes || !m_lineStates.language().parameters)
             return;
-        m_parameterTooltipRequest.post(*this, opening, &CodeBox::updateParameterTooltip);
+        m_parameterTooltipRequest.post(*this, opening, &CodeEditor::updateParameterTooltip);
     }
 
-    void CodeBox::updateParameterTooltip(const bool opening)
+    void CodeEditor::updateParameterTooltip(const bool opening)
     {
         if (!opening && !isParameterTooltipVisible())
             return;
@@ -1088,7 +885,7 @@ namespace ClaFi::Controls
             m_parameterTooltip->show();
     }
 
-    void CodeBox::hideParameterTooltip()
+    void CodeEditor::hideParameterTooltip()
     {
         // A request still pending would put the tooltip back up after it was taken down.
         m_parameterTooltipRequest.cancel();
@@ -1096,7 +893,7 @@ namespace ClaFi::Controls
             m_parameterTooltip->hide();
     }
 
-    void CodeBox::ensureParameterTooltip()
+    void CodeEditor::ensureParameterTooltip()
     {
         if (m_parameterTooltip.has_value())
             return;
@@ -1114,7 +911,7 @@ namespace ClaFi::Controls
         m_parameterTooltip->setAutoFit(AutoFit::Yes);
     }
 
-    CodeBox::CaretLine CodeBox::caretLine() const
+    CodeEditor::CaretLine CodeEditor::caretLine() const
     {
         const TextLineColumn position = caretLineColumn();
         const std::size_t line = position.line - 1;
@@ -1126,7 +923,7 @@ namespace ClaFi::Controls
         };
     }
 
-    void CodeBox::connectCodeActions()
+    void CodeEditor::connectCodeActions()
     {
         bindAction(*this, StdActions::reindent, [this] {
             return readOnly() == ReadOnly::No;
@@ -1136,7 +933,7 @@ namespace ClaFi::Controls
         }, [this] { toggleComment(); });
     }
 
-    std::wstring_view CodeBox::lineCommentMarker() const
+    std::wstring_view CodeEditor::lineCommentMarker() const
     {
         for (const Syntax::CommentRule& rule : m_lineStates.language().comments)
         {
@@ -1146,7 +943,7 @@ namespace ClaFi::Controls
         return {};
     }
 
-    void CodeBox::toggleComment()
+    void CodeEditor::toggleComment()
     {
         const std::wstring_view marker = lineCommentMarker();
         if (readOnly() == ReadOnly::Yes || marker.empty())
@@ -1226,12 +1023,12 @@ namespace ClaFi::Controls
             landing);
     }
 
-    TextRange CodeBox::selectedRange() const
+    TextRange CodeEditor::selectedRange() const
     {
         return isInEditMode() ? selection() : TextRange{ 0, 0 };
     }
 
-    Syntax::IndentLines CodeBox::sourceLines() const
+    Syntax::IndentLines CodeEditor::sourceLines() const
     {
         // Asked first: it brings the layout, and with it the line states, into step with an edit
         // the layout has not been told about yet - see caretLine.
@@ -1239,7 +1036,7 @@ namespace ClaFi::Controls
         return Syntax::IndentLines{ m_lineStates, text().plainText() };
     }
 
-    void CodeBox::applyIndentEdit(const std::optional<Syntax::IndentEdit>& edit,
+    void CodeEditor::applyIndentEdit(const std::optional<Syntax::IndentEdit>& edit,
         const EditKind kind, const Text& stepName)
     {
         if (!edit.has_value())
@@ -1251,7 +1048,7 @@ namespace ClaFi::Controls
         applyEdit(edit->replaced, Text{ edit->inserted }, kind, stepName, landing);
     }
 
-    void CodeBox::indentWithTab()
+    void CodeEditor::indentWithTab()
     {
         const TextRange range = ensureCaret();
         const TextRange selection = selectedRange();
@@ -1273,7 +1070,7 @@ namespace ClaFi::Controls
         applyEdit(range, Text{ blanks }, range.length ? EditKind::Replace : EditKind::Typing);
     }
 
-    void CodeBox::shiftIndentation(const bool isOutdent)
+    void CodeEditor::shiftIndentation(const bool isOutdent)
     {
         ensureCaret();
         const TextRange selection = selectedRange();
@@ -1284,7 +1081,7 @@ namespace ClaFi::Controls
             linesStepName(isOutdent ? L"Outdent" : L"Indent", last - first + 1));
     }
 
-    Text CodeBox::linesStepName(const std::wstring_view verb, const std::size_t lines)
+    Text CodeEditor::linesStepName(const std::wstring_view verb, const std::size_t lines)
     {
         Text result{};
         result << verb << L' ';
@@ -1292,7 +1089,7 @@ namespace ClaFi::Controls
         return result;
     }
 
-    bool CodeBox::unindentAtCaret()
+    bool CodeEditor::unindentAtCaret()
     {
         const TextRange selection = selectedRange();
         const EditProps* edit = editProps();
@@ -1308,7 +1105,7 @@ namespace ClaFi::Controls
         return true;
     }
 
-    void CodeBox::realignFinishedWord(const bool byCharacter)
+    void CodeEditor::realignFinishedWord(const bool byCharacter)
     {
         const CaretLine line = caretLine();
         const Syntax::Language& language = m_lineStates.language();
@@ -1323,7 +1120,7 @@ namespace ClaFi::Controls
             line.lineStartOffset + line.caretOffsetInLine), EditKind::Automatic);
     }
 
-    void CodeBox::indentAfterBreak()
+    void CodeEditor::indentAfterBreak()
     {
         const CaretLine line = caretLine();
         if (line.lineIndex == 0 || line.caretOffsetInLine != 0)

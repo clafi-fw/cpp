@@ -150,7 +150,7 @@ namespace PascalScripts_App::AppIcon
             return;
         }
 
-        // The keywords keep the hue CodeBox gives them, softened to sit with the body lines.
+        // The keywords keep the hue CodeView gives them, softened to sit with the body lines.
         const Color keywordInk = paper.inkRgb(InkWell::blueInk(InkGrade::Muted));
         drawBars(canvas, transform, k_keywordBars, keywordInk);
         drawBars(canvas, transform, k_bodyBars, paper.textRgb(InkGrade::Subtle));

@@ -5,7 +5,7 @@ import ClaFi.Tools.WhatsClip.LanguagePicker;
 import ClaFi.Tools.WhatsClip.Encodings;
 
 import ClaFi.Controls.CheckBox;
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.Panel;
@@ -280,7 +280,7 @@ namespace ClaFi::Tools::WhatsClip
 
     TextPageBase::TextPageBase(const CreateParams& params, const TextPageOptions& textOptions)
     :
-        Base{ params, HostProps{ ScrollBars::Both }, BodyProps{ ReadOnly::Yes, Padding{ 12.0f } } },
+        Base{ params, HostProps{ ScrollBars::Both }, BodyProps{ Padding{ 12.0f } } },
         m_encodingPicker{ addCornerControl<EncodingPicker>(
             textOptions.encodings,
             k_readoutFontSize,

@@ -11,7 +11,7 @@ import TextEngine_App.Scripts;
 import TextEngine_App.Icon;
 
 import ClaFi.Controls.AppButton;
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeEditor;
 import ClaFi.Controls.DialogTitle;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.PageControl;
@@ -88,7 +88,7 @@ namespace TextEngine_App
 
         // The readout stands in the corner - the square the two bars leave between them - so it
         // shows only while both of a page's bars are up, which is what every page states. The
-        // body is named apart from its box because a page holds a TextBox or a CodeBox, and the
+        // body is named apart from its box because a page holds a TextBox or a CodeEditor, and the
         // readout asks the same of either.
         void showCaretPosition(ScrollBox& page, TextBox& body)
         {
@@ -274,7 +274,7 @@ namespace TextEngine_App
                 Padding{ 16.0f },
             }
         ) },
-        m_codePage{ body().pageControl().add<ScrollBoxWith<CodeBox>>(
+        m_codePage{ body().pageControl().add<ScrollBoxWith<CodeEditor>>(
             HostProps{
                 ScrollBars::Both,
             },

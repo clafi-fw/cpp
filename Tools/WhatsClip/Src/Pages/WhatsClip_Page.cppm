@@ -5,7 +5,7 @@ import ClaFi.Tools.WhatsClip.LanguagePicker;
 import ClaFi.Tools.WhatsClip.Encodings;
 import ClaFi.Tools.WhatsClip.Languages;
 
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.Label;
 import ClaFi.Controls.MessageBar;
@@ -150,10 +150,10 @@ namespace ClaFi::Tools::WhatsClip
         StackPanel* m_statusControls{ nullptr };
     };
 
-    class TextPageBody : public CodeBox
+    class TextPageBody : public CodeView
     {
     public:
-        using CodeBox::CodeBox;
+        using CodeView::CodeView;
         // The decoded text before control characters receive their display marks.
         std::optional<std::wstring> originalDecodedText{};
     protected:

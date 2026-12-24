@@ -162,7 +162,7 @@
                         </ul>
                     </li>
                     <li><a href="#search-results">Search Results</a></li>
-                    <li><a href="#codebox-folding">Folding Text Blocks</a></li>
+                    <li><a href="#codeview-folding">Folding Text Blocks</a></li>
                     <li class="has-children">
                         <div class="nav-item-wrapper">
                             <a href="#links">Adding Links to Controls</a>
@@ -581,7 +581,7 @@ to the destination sheet.</p>
 
 <p><strong>The format is for a preview.</strong> A clipboard viewer, WhatsClip among them, draws the
 copied text with the copied format, as it was drawn where it was copied. A paste ignores it: the box
-pasted into keeps its own format, so a range copied out of a <code>CodeBox</code> pastes in whatever
+pasted into keeps its own format, so a range copied out of a <code>CodeView</code> pastes in whatever
 style the destination box lays its text out in.</p>
 
 <h3 id="search-results">Search Results</h3>
@@ -679,14 +679,14 @@ If you manage a <code>DropList</code> directly, use <code>DropList::isOpen()</co
 whether the list contains any items. Passing an empty list to <code>showList()</code>
 clears the items and hides the popup.</p>
 
-<h3 id="codebox-folding">Folding Text Blocks</h3>
+<h3 id="codeview-folding">Folding Text Blocks</h3>
 
 <p>Click the chevron beside a block to hide or show its contents. The opening paragraph stays
 visible. A collapsed block shows an ellipsis after the opening text when space permits.
 Hover over the ellipsis to preview the hidden text. The preview has room for six lines.
 Further lines continue on the last visible line at 60% of their original opacity.
 Text that runs past the right edge fades to transparent there.
-In <code>CodeBox</code>, the opening and closing tags beside the ellipsis show the same preview.
+In <code>CodeView</code>, the opening and closing tags beside the ellipsis show the same preview.
 Search and copy include the hidden text. Moving the caret into a hidden paragraph opens
 the blocks that contain it.</p>
 
@@ -694,7 +694,7 @@ the blocks that contain it.</p>
 and <strong>Collapse others</strong>. The last command keeps open the blocks containing the
 clicked line.</p>
 
-<p><strong>Source code.</strong> <code>CodeBox</code> takes the block boundaries and closing
+<p><strong>Source code.</strong> <code>CodeView</code> takes the block boundaries and closing
 text from the language. A folded C++ class shows <code>{ ... };</code> and a folded function
 shows <code>{ ... }</code>. JSON objects and arrays fold when their braces or square brackets
 span lines.</p>
@@ -736,15 +736,24 @@ Call <code>Syntax::keepLineForTrailingText(blocks, line, text)</code> with the t
 each closing marker and its punctuation, up to the next matched closing marker or the
 end of the line. Make the call before appending the next block.</p>
 
-<p>In a <code>CodeBox</code> that displays marks for control characters, override
+<p>In a <code>CodeView</code> that displays marks for control characters, override
 <code>foldingText()</code> to supply the original text for folding. Its character offsets
 and line breaks must match the displayed text. WhatsClip uses this to treat a marked
 carriage return at the end of a line as whitespace.</p>
 
-<p>List <code>CodeEditor</code> in
-<code>&lt;target&gt;.bricks.txt</code> and import
-<code>ClaFi.Controls.CodeBox</code>. This brick includes <code>Syntax</code>. For tokenization
-alone, select <code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
+<p>To display source, list <code>CodeView</code> in <code>&lt;target&gt;.bricks.txt</code>
+and import <code>ClaFi.Controls.CodeView</code>. The view starts read-only. It supports
+selection, copying, language detection, syntax coloring, indent guides and folding.
+For Pascal previews, <code>Syntax::Languages::PascalPreview</code> provides detection,
+coloring and folding without linking the routines for editing Pascal.</p>
+
+<p>To edit source, select <code>CodeEditor</code> and import <code>ClaFi.Controls.CodeEditor</code>.
+It derives from <code>CodeView</code> and starts writable. It adds indentation commands,
+comment toggling, completion and parameter hints. Use <code>Syntax::Languages::Pascal</code>
+for the full Pascal editing rules.</p>
+
+<p>Both bricks include <code>Syntax</code>. For tokenization alone, select
+<code>Syntax</code> and import <code>ClaFi.Core.Syntax.Lexer</code> and
 <code>ClaFi.Core.Syntax.Languages</code>.</p>
 
 <p>Import <code>ClaFi.Core.Syntax.Completion</code> to locate the call at the caret.
@@ -1045,10 +1054,13 @@ link behavior.</p>
 
 <p>A class states its format ahead of the arguments it forwards, as it states any other property.
 Along a chain of constructors the caller's value takes precedence for every kind it states, then the
-most derived class's value, then each base in turn. A <code>CodeBox</code> is laid out in the
+most derived class's value, then each base in turn. A <code>CodeView</code> is laid out in the
 monospace style this way, and the text passed to it states no style of its own:</p>
 
-<pre><code><span class="tp">TextBox</span>{ params, <span class="tp">WordWrap</span>::No, <span class="tp">TextFormat</span>{ <span class="tp">TextStyles</span>::Code }, std::<span class="fn">forward</span>&lt;<span class="tp">Args</span>&gt;(args)... }</code></pre>
+<pre><code><span class="tp">FoldingTextBox</span>{
+    params, <span class="tp">GutterStyle</span>::Divided, <span class="tp">ReadOnly</span>::Yes, <span class="tp">WordWrap</span>::No,
+    <span class="tp">TextFormat</span>{ <span class="tp">TextStyles</span>::Code }, std::<span class="fn">forward</span>&lt;<span class="tp">Args</span>&gt;(args)...
+}</code></pre>
 
 <div class="warning">
 <strong>Pass class defaults in the base initializer.</strong> A call to
@@ -1174,7 +1186,7 @@ fourth argument to <code>showList</code>.</p>
 
 <p>Pass a callback as the third argument to <code>setDropList</code> to track placement.
 After each layout pass of the list, the callback can read <code>isListAboveAnchor()</code>.
-A <code>CodeBox</code> uses this to keep the signature tooltip on the opposite side of the
+A <code>CodeEditor</code> uses this to keep the signature tooltip on the opposite side of the
 line from the completion list.</p>
 
 <p>The box keeps focus. The list handles its keys first. <code>onEditModeKeyDown</code>
@@ -1191,7 +1203,7 @@ to true to pick a highlighted row with Tab. With no highlight, Tab still moves f
 Set <code>shouldNavigateWithModifiers</code> to false to leave modified keys to the editor.</li>
 </ul>
 
-<p><code>CodeBox</code> accepts a completion with Enter or Tab. It replaces the typed
+<p><code>CodeEditor</code> accepts a completion with Enter or Tab. It replaces the typed
 prefix in one named undo step. Modified navigation keys remain available to move the caret
 or extend the selection. Escape closes the list or cancels a pending request. If the
 signature tooltip is also visible, a second Escape closes it.</p>
@@ -1733,7 +1745,7 @@ the width the paragraph is placed in, applied as the paragraph is drawn or hit r
 layout, so a box that moves requires no rebuild.</p>
 
 <p>No API reports which paragraphs are on cells. <code>[code]</code> text, a
-<code>CodeBox</code>, a <code>HexView</code> line and a label in a monospace family all use this
+<code>CodeView</code>, a <code>HexView</code> line and a label in a monospace family all use this
 path when they qualify, and a caller reads the same positions and draws the same pixels either
 way.</p>
 

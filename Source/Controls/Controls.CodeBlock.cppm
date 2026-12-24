@@ -1,8 +1,7 @@
 export module ClaFi.Controls.CodeBlock;
 
 import ClaFi.Controls.Base.PanelBase;
-import ClaFi.Controls.CodeBox;
-import ClaFi.Controls.TextBox;
+import ClaFi.Controls.CodeView;
 
 import ClaFi.Core.AppTheme_Elements;
 import ClaFi.Core.AppTheme_Metrics;
@@ -19,7 +18,7 @@ namespace ClaFi::Controls
     }
 
     // Code set apart from the prose around it, in a box of its own. See Controls#codeblock
-    export class CodeBlock : public WithBody<PanelBase, CodeBox>
+    export class CodeBlock : public WithBody<PanelBase, CodeView>
     {
     public:
         template<typename... Args>
@@ -29,15 +28,13 @@ namespace ClaFi::Controls
     protected:
         void paintFrame(PaintEvent&) override;
     private:
-        using Base = WithBody<PanelBase, CodeBox>;
+        using Base = WithBody<PanelBase, CodeView>;
     };
 
 
     //-------------------------------------------------------------------------
 
 
-    // **The block is the theme's and the box is the code's.** The box stands on the block's
-    // surface with no surface of its own, and shows the code until it is told it may be edited.
     template<typename... Args>
     CodeBlock::CodeBlock(const CreateParams& params, Args&&... args)
         :
@@ -47,7 +44,7 @@ namespace ClaFi::Controls
                 ArticleElements::CodeBlock,
                 std::forward<Args>(args)...
             },
-            BodyProps{ ReadOnly::Yes }
+            BodyProps{}
         }
     {
     }

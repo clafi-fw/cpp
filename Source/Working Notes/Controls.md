@@ -97,12 +97,17 @@ Control-Foundation#text-format. This holds for as long as TextStyleId::Code reso
 font of one advance; a proportional fallback would slide the drawn line out from under the
 rects.
 
-## CodeBox
+## CodeView
 
-CodeBox keeps the syntax state at the start of each line in `Syntax::LineStates`.
+CodeView keeps the syntax state at the start of each line in `Syntax::LineStates`.
 `layoutTextChanged` updates it when the layout receives the text. After an edit, the
 box reads from the first affected line until the next line starts in its saved state.
 A full update rebuilds the syntax state from the start of the text.
+
+CodeEditor shares the line states and token buffer with CodeView. It marks declarations
+stale after an edit. A full update also resets completion items and detects the indent
+unit. CodeView initializes the line states before the CodeEditor constructor runs, so
+the editor reads the initial indent unit separately.
 
 ## MenuItem
 

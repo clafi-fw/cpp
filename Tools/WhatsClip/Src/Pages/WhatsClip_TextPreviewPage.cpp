@@ -4,7 +4,7 @@ import ClaFi.Tools.WhatsClip.Page;
 
 import ClaFi.StdActions.Transfer;
 
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.TextBox;
 import ClaFi.Controls.Base.PanelBase;

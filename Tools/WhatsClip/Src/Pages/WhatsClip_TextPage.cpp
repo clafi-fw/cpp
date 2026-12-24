@@ -3,7 +3,7 @@ module ClaFi.Tools.WhatsClip.TextPage;
 import ClaFi.Tools.WhatsClip.Page;
 import ClaFi.Tools.WhatsClip.Encodings;
 
-import ClaFi.Controls.CodeBox;
+import ClaFi.Controls.CodeView;
 import ClaFi.Controls.MessageBar;
 import ClaFi.Controls.ScrollBox;
 import ClaFi.Controls.TextBox;
