@@ -586,10 +586,12 @@ namespace ClaFi::PathArt
             if (farDepth <= k_signalDepth && k_signalDepth < nearDepth)
             {
                 drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, k_signalDepth);
-                drawCrosswalkGantry(street, ground, signalPhase, crowd.vehicleGreenStart);
+                const GantryLights lights = drawCrosswalkGantry(street, ground, signalPhase, crowd.vehicleGreenStart);
                 drawPedestriansAndLamps(street, ground, remainingPeople, k_signalDepth, nearDepth);
                 drawTraffic(street, ground, m_city.windowReflections, traffic,
                     k_signalDepth, std::numeric_limits<float>::infinity());
+                // A bus roof can still be under the lights after its near bumper passes the gantry.
+                lights.draw();
             }
             else
             {

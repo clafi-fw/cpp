@@ -19,5 +19,16 @@ namespace ClaFi::PathArt::HighWire
 
     export [[nodiscard]] StreetPole streetPole(const SceneFrame& post, float halfWidth, int side, const AvenueHaze& haze);
 
-    export void drawCrosswalkGantry(const Avenue&, const SceneFrame& ground, float phase, float greenStart);
+    export struct GantryLights
+    {
+        SceneFrame gantry;
+        AvenueHaze haze;
+        float phase;
+        float greenStart;
+
+        void draw() const;
+    };
+
+    export [[nodiscard]] GantryLights drawCrosswalkGantry(const Avenue&, const SceneFrame& ground,
+        float phase, float greenStart);
 }

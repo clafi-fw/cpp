@@ -224,11 +224,28 @@ namespace ClaFi::PathArt::HighWire
         sign.fillPath(arrow, ink, Matrix3x2::Scale(-1));
     }
 
-    void drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
+    constexpr float k_lowerRailY{ -40.5f };
+    constexpr float k_signalOffset = .65f * k_roadHalfWidth;
+    constexpr float k_signalY = k_lowerRailY + 2.5f;
+
+    void GantryLights::draw() const
+    {
+        for (const int side : { -1, 1 })
+        {
+            const float signalX = side * k_signalOffset;
+            const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
+            const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_signalY) * Matrix3x2::Scale(.4f));
+            drawVehicleSignal(head, phase, greenStart, haze);
+            drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_lowerRailY + 1.5f)), 3.7f, k_crosswalkLight, haze);
+        }
+    }
+
+    GantryLights drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase,
+        const float greenStart)
     {
         constexpr float k_halfSpan = 1.08f * k_roadHalfWidth;
         constexpr float k_top{ -46 };
-        constexpr float k_bottom{ -40.5f };
+        constexpr float k_signY = std::midpoint(k_top, k_lowerRailY);
         constexpr int k_braceCount{ 24 };
         const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
         const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
@@ -243,17 +260,17 @@ namespace ClaFi::PathArt::HighWire
         {
             const float postX = side * k_halfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
-            post.drawLine({ 0, k_bottom + 6 }, { -7.5f * side, k_bottom }, steel, 1.15f);
+            post.drawLine({ 0, k_lowerRailY + 6 }, { -7.5f * side, k_lowerRailY }, steel, 1.15f);
         }
         PixelPath braces;
-        braces.moveTo(-k_halfSpan, k_bottom);
+        braces.moveTo(-k_halfSpan, k_lowerRailY);
         for (int brace = 1; brace <= k_braceCount; ++brace)
         {
             const float x = std::lerp(-k_halfSpan, k_halfSpan, static_cast<float>(brace) / k_braceCount);
-            braces.lineTo(x, brace % 2 == 0 ? k_bottom : k_top);
+            braces.lineTo(x, brace % 2 == 0 ? k_lowerRailY : k_top);
         }
         gantry.drawPath(braces, steel, .83f);
-        gantry.drawLine({ -k_halfSpan, k_bottom }, { k_halfSpan, k_bottom }, steel, 1.65f);
+        gantry.drawLine({ -k_halfSpan, k_lowerRailY }, { k_halfSpan, k_lowerRailY }, steel, 1.65f);
         for (const int side : { -1, 1 })
         {
             const float postX = side * k_halfSpan;
@@ -267,17 +284,14 @@ namespace ClaFi::PathArt::HighWire
         }
         // The top rail draws over the posts; the rest of the frame sits behind them.
         gantry.drawLine({ -k_halfSpan, k_top }, { k_halfSpan, k_top }, rim, 1.45f);
-        drawTwoWayTrafficSign(gantry.within(Matrix3x2::Translation(0, std::midpoint(k_top, k_bottom))), haze);
+        drawTwoWayTrafficSign(gantry.within(Matrix3x2::Translation(0, k_signY)), haze);
         for (const int side : { -1, 1 })
         {
-            const float signalX = side * .65f * k_roadHalfWidth;
+            const float signalX = side * k_signalOffset;
             const float signX = side * .86f * k_roadHalfWidth;
-            const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
-            gantry.drawLine({ signalX, k_bottom }, { signalX, k_bottom + 2.5f }, steel, 1.05f);
-            const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_bottom + 2.5f) * Matrix3x2::Scale(.4f));
-            drawVehicleSignal(head, phase, greenStart, haze);
-            drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, std::midpoint(k_top, k_bottom))), haze);
-            drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_bottom + 1.5f)), 3.7f, k_crosswalkLight, haze);
+            gantry.drawLine({ signalX, k_lowerRailY }, { signalX, k_signalY }, steel, 1.05f);
+            drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, k_signY)), haze);
         }
+        return { gantry, haze, phase, greenStart };
     }
 }
