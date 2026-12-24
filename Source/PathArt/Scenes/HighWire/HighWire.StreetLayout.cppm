@@ -47,10 +47,14 @@ namespace ClaFi::PathArt::HighWire
         return depths;
     }();
 
+    export inline constexpr float k_streetPostOffset{ 1.035f }; // in road half-widths
+    export inline constexpr float k_streetLampReach{ 13 };
+    export inline constexpr float k_streetLampHeight{ 35 };
     export inline constexpr Color k_streetLampLight{ 0xFFFFD59A };
     export inline constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
     export inline constexpr Color k_crosswalkLight{ 0xFFEAF4FF };
     export inline constexpr float k_crosswalkLampOffset{ .48f }; // in road half-widths
+    export inline constexpr float k_crosswalkLampHeight{ 39 };
     export inline constexpr float k_crosswalkLightHalfWidth{ .90f }; // in road half-widths
     export inline constexpr float k_crosswalkLightHalfDepth{ .12f }; // as a fraction of the crossing depth
     export inline constexpr float k_crosswalkMiddle = k_signalCrossingDepth * (1 + .5f * k_crosswalkDepthSpan);
