@@ -1109,6 +1109,7 @@ namespace ClaFi::PathArt::HighWire
         bool bus;
         float arrivalSeconds;
         float releaseSeconds;
+        float rollDelayFromLead;
         float cruiseSpeed;
         float rampTime;
         float bumperGap;
@@ -1141,6 +1142,7 @@ namespace ClaFi::PathArt::HighWire
         // Spread arrivals up to amber. The next lane leader brakes for the upcoming red.
         const float headway = (k_amberStart * k_signalCycleSeconds - firstArrival) / carCount;
         float releaseSeconds = k_earliestVehicleGreen * k_signalCycleSeconds;
+        float rollDelayFromLead = 0;
         std::vector<LaneCar> cars;
         cars.reserve(carCount);
         for (int place = 0; place < carCount; ++place)
@@ -1150,7 +1152,6 @@ namespace ClaFi::PathArt::HighWire
             const float clearance = pseudoRandom(index, 7);
             const float gap = 4.5f + 2.5f * clearance * clearance;
             const float reaction = pseudoRandom(index, 29);
-            // Each follower reacts to the car ahead on the normal signal schedule.
             if (place == 0)
             {
                 releaseSeconds += std::lerp(-.30f, 2.2f, reaction);
@@ -1158,6 +1159,7 @@ namespace ClaFi::PathArt::HighWire
             else
             {
                 releaseSeconds += fastLane ? std::lerp(.25f, .85f, reaction) : std::lerp(.35f, 1.25f, reaction);
+                rollDelayFromLead += std::lerp(.25f, .45f, reaction);
             }
             const float arrivalOffset = place == 0 ? 0.0f : .32f * (pseudoRandom(index, 3) - .5f);
             const float arrival = firstArrival + headway * (place + arrivalOffset);
@@ -1167,8 +1169,21 @@ namespace ClaFi::PathArt::HighWire
             const float phase = k_2Pi * pseudoRandom(index, 24);
             const float swing = .17f + .14f * pseudoRandom(index, 26);
             const float lateralOffset = 9 * (pseudoRandom(index, 6) - .5f);
-            cars.push_back({ index, bus, arrival, releaseSeconds, cruise, ramp, gap, frequency, phase,
-                std::sin(phase), swing, lateralOffset });
+            cars.push_back({
+                .index = index,
+                .bus = bus,
+                .arrivalSeconds = arrival,
+                .releaseSeconds = releaseSeconds,
+                .rollDelayFromLead = rollDelayFromLead,
+                .cruiseSpeed = cruise,
+                .rampTime = ramp,
+                .bumperGap = gap,
+                .paceFrequency = frequency,
+                .pacePhase = phase,
+                .initialPace = std::sin(phase),
+                .paceSwing = swing,
+                .lateralOffset = lateralOffset
+            });
         }
         return cars;
     }
@@ -1279,8 +1294,7 @@ namespace ClaFi::PathArt::HighWire
                 const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - car.initialPace)
                     / car.paceFrequency;
                 float freePosition = target.position + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
-                constexpr float k_queueReactionSeconds{ .35f };
-                const float rollStart = leadRelease + k_queueReactionSeconds * static_cast<float>(place);
+                const float rollStart = leadRelease + car.rollDelayFromLead;
                 if (cycleOffset == 0 && leadStart > 0 && place > 0 && target.arrival <= rollStart)
                 {
                     // Each driver takes the space ahead and rejoins the normal schedule over four spaces.
