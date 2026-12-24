@@ -114,7 +114,7 @@ namespace ClaFi::PathArt::HighWire
     Pedestrian walkAlongSidewalk(const int index, const float stride, const ShopDoor& door, const float offset,
         const float depth, const float progress, const float duration, const float speed, const bool fromShop)
     {
-        if (!door.facesCamera && (door.roadOffset < 0 || door.depth < k_crosswalkMiddle))
+        if (!door.facesCamera && door.depth < k_crosswalkMiddle)
         {
             return walkFromDoor(index, stride, door, offset, depth, progress);
         }
@@ -544,7 +544,7 @@ namespace ClaFi::PathArt::HighWire
         const bool inProfile = person.crossingDirection != 0;
         const bool byShop = person.walkingPastDisplay;
         const float stepX = person.stride * (inProfile ? 1.85f : .35f);
-        const float stepY = person.stride * (inProfile ? .25f : .85f);
+        const float stepY = person.stride * (inProfile ? .25f : std::copysign(.85f, person.roadOffset));
         const SolidColor trousers = { surfaceColor(0xFF413B45, .07f) };
         if (byShop || windowLight > 0)
         {
