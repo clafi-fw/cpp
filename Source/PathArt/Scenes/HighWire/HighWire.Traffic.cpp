@@ -67,7 +67,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
             haloFrame.drawGlow(center, haloRadius, haloColor);
-            car.canvas.fillRectangle(FloatRect::FromCenter(center, extent), light);
+            car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, extent), extent.y, extent.y, light);
         }
         for (std::size_t i = 0; i < clips.size(); ++i)
         {
