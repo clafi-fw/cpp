@@ -437,8 +437,12 @@ scene.wearTheme(themeIndex);</code></pre>
             another and steer around lamp posts and signal posts. The returned <code>StreetCrowd</code>
             lists the pedestrians on the avenue and the side street separately, from far to near.
             Walkers keep their <code>index</code> as they move between <code>people</code> and
-            <code>sideStreet</code> at the ice cream shop. Pass <code>vehicleGreenStart</code> to
-            <code>trafficAt()</code> to let the last walker clear the road.</p>
+            <code>sideStreet</code> at the ice cream shop.</p>
+            <p>Call <code>trafficAt(avenue, signalPhase, crowd.vehicleGreenStart, crowd.leadStarts)</code>.
+            One lead car in each direction starts as soon as the last pedestrian clears its lane.
+            The car behind it rolls up to the stop line and waits for green before entering
+            the crossing. Pass <code>crowd.vehicleGreenStart</code> to
+            <code>drawCrosswalkGantry()</code> for the lights.</p>
             <p>The crowd advances in fixed steps between frames. After a seek or a change in street
             dimensions, it reconstructs a short stretch of motion. Passing positions can differ slightly
             from uninterrupted playback.</p>

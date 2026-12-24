@@ -1150,7 +1150,7 @@ namespace ClaFi::PathArt::HighWire
             const float clearance = pseudoRandom(index, 7);
             const float gap = 4.5f + 2.5f * clearance * clearance;
             const float reaction = pseudoRandom(index, 29);
-            // The lead driver can anticipate green. Each follower reacts to the car ahead.
+            // Each follower reacts to the car ahead on the normal signal schedule.
             if (place == 0)
             {
                 releaseSeconds += std::lerp(-.30f, 2.2f, reaction);
@@ -1213,7 +1213,7 @@ namespace ClaFi::PathArt::HighWire
         return std::lerp(lead.arrivalSeconds - lead.rampTime, lead.arrivalSeconds, progress);
     }
 
-    void forEachLaneCar(const int lane, const float phase, const float greenStart, const float bodyScale,
+    void forEachLaneCar(const int lane, const float phase, const float greenStart, const float leadStart, const float bodyScale,
         const auto& visit)
     {
         const std::vector<LaneCar>& cars = trafficLane(lane);
@@ -1249,15 +1249,19 @@ namespace ClaFi::PathArt::HighWire
             };
         }
         // Shift the drivers' reactions with the actual green, then ease back onto the timetable by amber.
-        const float departureDelay = (greenStart - k_earliestVehicleGreen) * k_signalCycleSeconds
-            * (1 - smoothStep(greenStart, k_amberStart, phase));
+        const float shift = 1 - smoothStep(greenStart, k_amberStart, phase);
+        const float signalDelay = (greenStart - k_earliestVehicleGreen) * k_signalCycleSeconds;
+        // Only the lead driver can enter the crossing before green.
+        const float scheduled = cars.front().releaseSeconds;
+        const float leadRelease = leadStart > 0 ? leadStart * k_signalCycleSeconds
+            : std::max(greenStart * k_signalCycleSeconds, scheduled + signalDelay);
+        const float leadDelay = leadRelease - scheduled;
         float leader = std::numeric_limits<float>::infinity();
         bool busAhead = cars.back().bus;
         // The previous green's last car can still be ahead of the next queue.
         for (const int cycleOffset : { 1, 0, -1 })
         {
             const float seconds = (phase + cycleOffset) * k_signalCycleSeconds;
-            const float departureSeconds = seconds - (cycleOffset == 0 ? departureDelay : 0);
             for (std::size_t place = 0; place < cars.size(); ++place)
             {
                 const LaneCar& car = cars[place];
@@ -1266,13 +1270,23 @@ namespace ClaFi::PathArt::HighWire
                 float travel = seconds - target.arrival;
                 if (target.ramp > 0)
                 {
+                    const float delay = place == 0 ? leadDelay : signalDelay;
+                    const float departureSeconds = seconds - (cycleOffset == 0 ? delay * shift : 0);
                     travel = rampedTravelTime(departureSeconds - car.releaseSeconds, target.ramp)
                         - rampedTravelTime(target.arrival - seconds, target.ramp);
                 }
                 // Integrate the change in cruising speed from the driver's own stopping position.
                 const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - car.initialPace)
                     / car.paceFrequency;
-                const float freePosition = target.position + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
+                float freePosition = target.position + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
+                if (cycleOffset == 0 && place == 1 && leadStart > 0)
+                {
+                    // Roll up to the vacated stop line. Blend back into traffic over the next four car spaces.
+                    const float space = stopLine - target.position;
+                    const float roll = smoothStep(0, 1.6f + .4f * car.rampTime, seconds - leadRelease - .35f);
+                    const float underway = smoothStep(0, 4 * space, freePosition - target.position);
+                    freePosition += space * roll * (1 - underway);
+                }
                 const float spacing = bumperSpacing(direction * leader, direction, nearerBus, car.bumperGap, bodyScale);
                 const float limit = leader - spacing;
                 // Shrink the easing distance to zero at a stop so the leader cannot pull a waiting driver forward.
@@ -1298,7 +1312,8 @@ namespace ClaFi::PathArt::HighWire
         return (lane - 2.5f) * avenue.roadHalfWidth / 3;
     }
 
-    Traffic trafficAt(const Avenue& avenue, const float cycleTime, const float greenStart)
+    Traffic trafficAt(const Avenue& avenue, const float cycleTime, const float greenStart,
+        const std::array<float, 6>& leadStarts)
     {
         const float bodyScale = avenue.depthFractionPerRoadUnit();
         Traffic traffic;
@@ -1307,7 +1322,7 @@ namespace ClaFi::PathArt::HighWire
             std::vector<Vehicle>& vehicles = traffic.lanes[lane];
             vehicles.reserve(trafficLane(lane).size());
             const float laneX = laneCenter(avenue, lane);
-            forEachLaneCar(lane, cycleTime, greenStart, bodyScale, [&](const LaneCar& car, const float depth) {
+            forEachLaneCar(lane, cycleTime, greenStart, leadStarts[lane], bodyScale, [&](const LaneCar& car, const float depth) {
                 const float farBumper = depth * (1 - carLength(car.bus, depth) * bodyScale);
                 const float lateral = laneX + car.lateralOffset;
                 vehicles.push_back({ car.index, car.bus, depth, farBumper, lateral });

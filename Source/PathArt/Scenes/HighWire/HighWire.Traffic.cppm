@@ -67,7 +67,8 @@ namespace ClaFi::PathArt::HighWire
         std::array<std::vector<Vehicle>, 6> lanes;
     };
 
-    export [[nodiscard]] Traffic trafficAt(const Avenue&, float cycleTime, float greenStart);
+    export [[nodiscard]] Traffic trafficAt(const Avenue&, float cycleTime, float greenStart,
+        const std::array<float, 6>& leadStarts);
 
     export void drawHeadlightBeams(const Avenue&, const SceneFrame& ground, const Traffic&);
 

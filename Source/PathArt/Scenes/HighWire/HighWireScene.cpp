@@ -643,7 +643,7 @@ namespace ClaFi::PathArt
         const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
         const float signalPhase = signal.cycleTime;
         const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
-        const Traffic traffic = trafficAt(street, signalPhase, crowd.vehicleGreenStart);
+        const Traffic traffic = trafficAt(street, signalPhase, crowd.vehicleGreenStart, crowd.leadStarts);
         drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
         drawTraffic(street, ground, city.windowReflections, traffic,

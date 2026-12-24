@@ -26,6 +26,7 @@ namespace ClaFi::PathArt::HighWire
         std::vector<Pedestrian> people;
         std::vector<Pedestrian> sideStreet;
         float vehicleGreenStart{ k_earliestVehicleGreen };
+        std::array<float, 6> leadStarts{}; // Early departure phases. Zero keeps the usual reaction to green.
     };
 
     export SceneTime streetTimeAt(SceneTime time, int cycleSeconds);
@@ -46,6 +47,7 @@ namespace ClaFi::PathArt::HighWire
         void advance(const Avenue&, int tick);
     private:
         std::vector<Step> m_steps{};
+        std::array<float, 6> m_leadStarts{};
         int m_tick{ -1 };
         float m_depthScale{};
         float m_roadHalfWidth{};

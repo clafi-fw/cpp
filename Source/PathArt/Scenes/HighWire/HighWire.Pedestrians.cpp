@@ -29,6 +29,7 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr int k_passersPerSide{ 120 };
     constexpr int k_everyNthPasser{ 3 };
+    constexpr int k_runnerRoadSeconds{ 3 };
     constexpr float k_pedestrianRedSeconds = (1 - k_walkEnd + k_walkStart) * k_signalCycleSeconds;
     constexpr int k_shoppersPerBlock{ 8 };
 
@@ -102,6 +103,11 @@ namespace ClaFi::PathArt::HighWire
     constexpr float pedestrianSize(const int index)
     {
         return .60f + .03f * (index % 5);
+    }
+
+    constexpr float personalRadius(const int index)
+    {
+        return 2.25f * pedestrianSize(index) + .18f;
     }
 
     void placeFeetByDisplay(Pedestrian& person)
@@ -281,7 +287,6 @@ namespace ClaFi::PathArt::HighWire
     {
         constexpr float k_waiters = k_passersPerSide * k_pedestrianRedSeconds / (k_signalCycleSeconds * k_everyNthPasser);
         constexpr float k_runnerEntry = k_signalCycleSeconds - .25f;
-        constexpr float k_runnerRoadSeconds{ 3 };
         constexpr float k_shortestWalkSeconds{ 7.25f };
         // A trip changes each person's place in line. Their pace and route preferences stay fixed.
         static const auto s_passers = [] {
@@ -458,6 +463,7 @@ namespace ClaFi::PathArt::HighWire
     {
         StreetCrowd crowd{};
         float sideStreetDepth{ 1 };
+        std::size_t previousGroupEnd{};
     };
 
     WalkingRoutes walkingRoutes(const Avenue& avenue, const SceneTime time)
@@ -521,6 +527,7 @@ namespace ClaFi::PathArt::HighWire
                     // This group gathered at the curb during the preceding signal cycle.
                     const float clearPhase = k_walkEnd - 1 + lastCurbArrival / k_signalCycleSeconds;
                     crowd.vehicleGreenStart = std::max(crowd.vehicleGreenStart, clearPhase);
+                    routes.previousGroupEnd = crowd.people.size();
                 }
             }
         }
@@ -528,6 +535,10 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr int k_stepsPerSecond{ 30 };
+    constexpr int k_signalTicks = k_signalCycleSeconds * k_stepsPerSecond;
+    constexpr int k_walkEndTick = static_cast<int>(k_walkEnd * k_signalTicks);
+    constexpr int k_lastCrossingTick = k_walkEndTick + k_runnerRoadSeconds * k_stepsPerSecond;
+    constexpr int k_amberTick = static_cast<int>(k_amberStart * k_signalTicks);
     constexpr int k_sceneTicks = k_sceneSeconds * k_stepsPerSecond;
     constexpr int k_routeTicks = 2 * k_passersPerSide * k_signalCycleSeconds * k_stepsPerSecond;
     static_assert(k_routeTicks % k_sceneTicks == 0 && k_routeTicks % (k_sidewalkCycleSeconds * k_stepsPerSecond) == 0);
@@ -822,7 +833,7 @@ namespace ClaFi::PathArt::HighWire
                 .target = target,
                 .position = target,
                 .previous = last.tick == previous ? last.position : target,
-                .radius = 2.25f * pedestrianSize(person.index) + .18f,
+                .radius = personalRadius(person.index),
                 .mobility = 1 + 6 * (1 - person.opacity)
             };
             if (last.tick == previous)
@@ -854,6 +865,48 @@ namespace ClaFi::PathArt::HighWire
                 step.tick = tick;
             }
         }
+        const int phaseTick = tick % k_signalTicks;
+        if (phaseTick == k_amberTick)
+        {
+            m_leadStarts = {};
+        }
+        // By the end of the walk signal even the late runner has stepped onto the road.
+        if (phaseTick >= k_walkEndTick && phaseTick <= k_lastCrossingTick)
+        {
+            float rightward = k_roadHalfWidth;
+            float leftward = -k_roadHalfWidth;
+            for (std::size_t i = 0; i < routes.previousGroupEnd; ++i)
+            {
+                const Pedestrian& person = crowd.people[i];
+                if (person.crossingDirection == 0 || person.walkingPastDisplay)
+                {
+                    continue;
+                }
+                const float x = m_steps[person.index].position.x;
+                const float radius = personalRadius(person.index);
+                if (person.crossingDirection > 0)
+                {
+                    rightward = std::min(rightward, x - radius);
+                }
+                else
+                {
+                    leftward = std::max(leftward, x + radius);
+                }
+            }
+            // One of the two inside lanes in each direction gets an impatient lead driver.
+            const int cycle = tick / k_signalTicks;
+            const int approaching = pseudoRandom(cycle, 71) < .5f ? 1 : 2;
+            const int receding = pseudoRandom(cycle, 72) < .5f ? 3 : 4;
+            constexpr float k_laneWidth = k_roadHalfWidth / 3;
+            for (const int lane : { approaching, receding })
+            {
+                const float edge = (lane - 3) * k_laneWidth;
+                if (m_leadStarts[lane] == 0 && leftward <= edge && rightward >= edge + k_laneWidth)
+                {
+                    m_leadStarts[lane] = static_cast<float>(phaseTick) / k_signalTicks;
+                }
+            }
+        }
         m_tick = tick;
     }
 
@@ -873,7 +926,25 @@ namespace ClaFi::PathArt::HighWire
             m_steps.clear();
             m_depthScale = depthScale;
             m_roadHalfWidth = avenue.roadHalfWidth;
+            m_leadStarts = {};
+            const int phaseTick = upper % k_signalTicks;
             m_tick = wrappedIndex(upper - k_warmupSteps, k_routeTicks);
+            if (phaseTick >= k_walkEndTick && phaseTick < k_amberTick)
+            {
+                // A seek past the crossing still needs the two departures that set the cars' positions.
+                const int cycleStart = upper - phaseTick;
+                const int first = cycleStart + k_walkEndTick - k_warmupSteps;
+                const int last = cycleStart + std::min(phaseTick, k_lastCrossingTick);
+                for (int tick = first; tick <= last; ++tick)
+                {
+                    advance(avenue, tick);
+                }
+                if (upper - m_tick > k_warmupSteps)
+                {
+                    m_steps.clear();
+                    m_tick = upper - k_warmupSteps;
+                }
+            }
         }
         while (m_tick != upper)
         {
@@ -882,6 +953,7 @@ namespace ClaFi::PathArt::HighWire
 
         WalkingRoutes routes = walkingRoutes(avenue, time);
         StreetCrowd& crowd = routes.crowd;
+        crowd.leadStarts = m_leadStarts;
         for (Pedestrian& person : crowd.people)
         {
             if (static_cast<std::size_t>(person.index) >= m_steps.size())
