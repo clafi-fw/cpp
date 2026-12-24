@@ -35,5 +35,9 @@ namespace ClaFi::PathArt::HighWire
         }
     };
 
-    export void drawReflectedStreet(const Avenue&, const SceneFrame& glass, const WindowProjection&, float depth);
+    export void drawReflectedStreet(const Avenue&, const SceneFrame& wall, const WindowProjection&);
+
+    export void drawReflectedNeon(const Avenue&, const SceneFrame& lights, const WindowProjection&);
+
+    export Color addReflectedLight(Color street, Color emission);
 }

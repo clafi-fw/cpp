@@ -41,10 +41,10 @@ namespace ClaFi::PathArt::HighWire
         const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
         const float backDepth = avenue.tunnelBackDepth();
-        const Color crossingPaint = avenue.theme == HighWireTheme::Night ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
+        const Color crossingPaint = isMoonlit(avenue.theme) ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFCEA88C), crossingPaint, .25f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), crossingPaint, .25f);
-        const Color yellow = avenue.theme == HighWireTheme::Night ? Color{ 0xFF7C7046 } : Color{ 0xFFB9A463 };
+        const Color yellow = isMoonlit(avenue.theme) ? Color{ 0xFF7C7046 } : Color{ 0xFFB9A463 };
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 return avenue.streetHaze(depth).glowing(Color::between(farColor, nearColor, position));

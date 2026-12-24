@@ -1,6 +1,8 @@
 # PathArt
 
-The author's side of the footnote of the same name.
+These notes use current palette names for earlier versions of the same themes. Measurements
+refer to the versions tested at the time. For the themes each scene offers now, see the lists
+in [PathArt.Themes.cppm](../PathArt/PathArt.Themes.cppm).
 
 ## Scene
 
@@ -8,21 +10,18 @@ Scene was cut out of MillScene when the showcase gained more pictures than the m
 derives from it, named Mill, and the seven others come from createScenes(). The showcase holds the
 mill as a member, since its theme picker drives it, and the others in a list after it.
 
-The theme picker belongs to the mill alone and stands on the mill's page of options; a
-hover preview over the Scene group shows the scene under the pointer and puts the picked one back
-when the pointer leaves. The config keeps the scene by name in `Scene` and the theme in
-`SceneTheme`, so a scene added or moved in the list does not shift what was stored.
+**Mill and Chase share a theme selection.** MillScene saves the palette name under `SceneTheme`.
+High Wire has its own selection under `HighWireTheme`. A hover in Scene options previews a theme
+until the pointer leaves or the user selects it.
 
 The list runs Chase, Bot Talent, Ghost, Clockwork, Comet, Earth, Orrery: the Chase and the Orrery
 changed places (Oj, 2026-11-10, "Swap Orrery and Chase"), and the Chase went to the head (Oj,
 2026-11-14, "Put the Chase before the Bot Talent"). createSceneViewsSchema follows the list, the
 Chase's view first and the Earth's before the Orrery's.
 
-The theme list runs from Clear Day through the day themes to the night ones, Calm Night last
-(Oj, 2026-11-10, "Reverse the scenes theme list, make the Fresh Spring default"; Fresh Spring was
-renamed Clear Day on 2026-11-11). Clear Day is the default by being first: ThemeBlend and the
-showcase both start at index 0. A stored pick is found by name, so it still opens in the theme it
-names.
+**The default belongs to the scene's theme set.** Mill and Chase start with Fresh Morning.
+High Wire starts with Night. Look up a stored name with `ThemeSet::indexNamed()` and use the set's
+`defaultIndex` if the name is missing or unknown.
 
 **Scenes, sprites and effects stand in three folders** (Oj, 2026-11-07, "Make folders for scenes,
 effects, sprites"). A sprite is a figure with a pose of its own - a struct of where it stands and
@@ -244,9 +243,8 @@ the clockwork's metals - belong to the scene.
 - **Clips.** Where the mockup's square cut a part, the code clips at bounds: the mill's reflection
   and wing tips, Bot Talent's android below its waist, the Earth's glow. The ghost's and the
   comet's glows spill a few levels of alpha past bounds (3 to 9 of 255), unclipped.
-- **The mill wears Clear Day.** In the theme it is picked in - Calm Night with no pick stored -
-  the house is a dark gray that reads as nothing on a tile, and a tile is not repainted while a
-  theme is previewed. millColorsOf builds MillColors for draw and drawIcon alike.
+- **The mill icon uses Fresh Morning.** The house was hard to see on the tile in darker themes.
+  The tile keeps its colors during a preview. Both draw and drawIcon use millColorsOf.
 - **Shared colors.** The clockwork's four metals moved out of draw into the file's anonymous
   namespace, and Saturn's color into OrreryColors, so the icons draw with the scenes' own.
 - **Checked.** The icons match the mockup's; every scene's frames are bit-identical to before (the
@@ -744,8 +742,8 @@ Four changes, each measured on its own:
 
 After: 16.74 ms mid-fall, 3.6 ms less, 18 percent, and 19.4 ms at the afterglow - measured
 before the clip change, which takes 0.45 of that off. The frames of the check - 28 at 3840 x 2160, the
-Comet at the three phases, the Mill in Clear Day and Midnight and the Chase in Clear Day - are bit
-for bit identical to the same renders from the unchanged tree.
+Comet at the three phases, the Mill in Fresh Morning and Midnight and the Chase in Fresh
+Morning - are bit for bit identical to the same renders from the unchanged tree.
 
 What is left, in the order the numbers put it: the main reflection's mirrored scene, 2.3 ms of the
 stars, the comet, the two ridges and the shore drawn a second time into the band's canvas; the
@@ -2132,14 +2130,14 @@ for the duck's air streaks.
 01:26: "1. shared" - one pick for both). Whether the figures should take the theme's light was left
 to mockups: Chase in five themes, its world from the theme, the figures once in daylight colors and
 once darkened as far as the meadow is darker than in daylight. Oj: "They both seem OK to me".
-Daylight was recommended and taken: in the theme's light Cyberpunk Night turned the hare red and the
-wolf purple, and Calm Night made both dark silhouettes.
+The daylight colors kept the hare and wolf visible. In Calm Night, darkening the figures with
+the meadow reduced both to silhouettes.
 
 ChaseColors' world colors became ChaseWorldColors, rebuilt every frame from the worn theme by
 worldColorsOf, with k_daylightWorld the old values. The trail by a per-channel ratio came out purple
 at night and pink on snow, so it is scaled by brightness instead: the square root of the meadow's
 brightness over daylight's grassTop, held between 0.25 and 1.15, then 0.35 toward the meadow. The
-mockup measured against Fresh Spring's hillTop. Several themes' shadow color is opaque black, so
+mockup measured against Fresh Morning's hillTop. Several themes' shadow color is opaque black, so
 the Chase keeps its own 0x47.
 
 Bark, leaves and stems are the world's on the tree a run ends at, on the meadow and on the daisy,
@@ -2175,14 +2173,14 @@ of the theme sky's luminance against daylight's, at least 0.3), its chroma scale
 colorfulness and by the light, tinted 0.3 of the sky's shift from daylight, capped at 0.08; then
 one lightness shift for the whole object, the smallest that reaches its threshold against its
 backgrounds, each key color kept between 0.55 of its daylight lightness and 0.3 above it. Without
-the lower bound the gray wolf went black in Winter Night and Twilight. Backgrounds: the meadow and
-the far hills for the runners, the mountains for the wolves too (Oj, 15:18: "in Cyberpunk Night the
-wolf's ears are lost against the mountains"); the trail for what lies on it; the meadow, grass and
-far hills for the verge; hills, mountains and sky for what flies. The trail behind the runners
-forced near-white figures at night and was left out.
+the lower bound the gray wolf went black in Winter Night and Twilight. The runners were checked
+against the meadow and far hills. The wolves also needed contrast against the mountains behind
+their ears. Props on the trail were checked against the trail, verge objects against the meadow,
+grass and far hills, and flying objects against the hills, mountains and sky. Including the trail
+behind the runners forced near-white figures at night, so that comparison was dropped.
 
-Short where the theme leaves no room: Winter Night's black wolf at 0.07, between dark mountains and
-lighter hills; Underwater Realm's gray wolf at 0.149; Desert Dusk's hares at 0.11.
+Some backgrounds left little room for contrast. Winter Night's black wolf measured 0.07 between
+dark mountains and lighter hills. Underwater Realm's gray wolf measured 0.149.
 
 The mill's cow, mill and peeking wolf were measured on renders: each drawn once in magenta for its
 outline, every pixel just outside it paired with the nearest one inside, and the 15th percentile of
@@ -2221,16 +2219,13 @@ the stump's sprout, so those rise too. In the night themes the petals go from 0.
 lightness and the apple's skin from 0.41 to 0.56; themes in full daylight are unchanged. Vintage
 Noir's apple lifts to 0.63 to stand off its gray trail.
 
-Then (Oj, 16:39) "On toxic waste make petals green, and on Cyberpunk and neon make them some toxic
-colors". From mockups of three or four options each (Oj, 16:58: "C C A"): Toxic Waste's petals are
-a glowing mint, 9CFFC4; Cyberpunk Night's an acid yellow, E6FF1A, with the hearts darkened to an
-amber, D4972D, that the petals would otherwise swallow; Neon City Night's an electric cyan, 00FFF0.
+At 16:58 the petals in Toxic Waste changed to mint green (9CFFC4) and those in Neon Metropolis
+to electric cyan (00FFF0).
 The generator sets them outright after the lighting. The meadow's little flowers and the
 butterfly's wing spots wear them too. Each stands at least 0.34 from its meadow.
 
-Then (Oj, 17:07) "On Cyberpunk Night make them magenta, and on Underwater Realm cyan". Cyberpunk
-Night's petals are FF00FF, its sun's magenta, and its hearts the lit yellow again; Underwater
-Realm's are 00FFFF, the color of its bubbles, 0.22 from its teal meadow.
+At 17:07 Underwater Realm's petals changed to the cyan of its bubbles (00FFFF). Their distance
+from the teal meadow measured 0.22.
 
 Then (Oj, 17:10) "Are the two flowers on the lawn supposed to grow together?" They were not: of the
 three flowers in each meadow tile, the first two fell 6 units apart, under a flower's 9.5 across,
@@ -2238,40 +2233,33 @@ and every tile repeated the pair. Each flower now keeps to the middle three fift
 of the tile, so any two stand at least 53 units apart, across tiles too. The pebbles and tufts
 never met (61 and 23 units at the closest).
 
-Then (Oj, 17:17) "the same treatment on the same themes to the red objects - toadstools and apples -
-red but more toxic". From mockups of a neon red, a hot crimson and a lava red (Oj, 17:21: "C B A
-B"): Toxic Waste's caps and apples are lava red, FF3D14 shaded B4290C; Cyberpunk Night's and
-Underwater Realm's hot crimson, FF1460 shaded B30B41; Neon City Night's neon red, FF1F3D shaded
-B31228. Each shade is its red 0.15 darker with 0.85 of the chroma, as daylight's apple is. The
+The toadstool caps and apples took stronger reds. Toxic Waste used FF3D14 shaded B4290C,
+Underwater Realm FF1460 shaded B30B41, and Neon Metropolis FF1F3D shaded B31228.
+Each shade is its red 0.15 darker with 0.85 of the chroma, as daylight's apple is. The
 spots, stalks, flesh, seeds and leaf keep their lit colors. The apples stand at least 0.31 from
 the trail, the toadstools 0.36 from the verge.
 
-Then (Oj, 17:28) "In the magic forest, twilight, lunar eclipse and cherry blossom rose to purple
-petals", and from mockups (Oj, 17:38) "Lunar Eclipce C, others lighter tones", then (17:47)
-"Twilight D, then make the other themes vary them too in the next step - and they are can be merged
-with effect petals; Magic forest D, lighter; Cherry Blossom - take the effect petals". A theme now
-has three petal colors, petal1 to petal3, beside effectColor2 rather than in ChaseTheme, shared
-by the Chase's flowers and the falling petals; ChaseTheme lost its petal. The flowers wear them by
+The flower and weather palettes were combined at 17:47. SceneTheme gained three petal colors,
+petal1 to petal3, beside effectColor2. The Chase's flowers and the falling petals
+share those colors. ChaseTheme lost its petal field. The flowers wear the colors by
 turns - the meadow's three in a tile one each, the daisies and the butterfly's spots by their
 place along the verge or their run (petalOf). The falling petals blend from the effect colors to
 petal1 and petal2 as far as the theme has petals, so Cherry Blossom's are its old effect colors
 and the mill draws the same to the byte. The meadow's petals now all go down before the hearts:
 with three shapes a flower's petals waited for the next tile and covered its heart's edge.
 
-Twilight: FCABC4, E69EE8, BC9AFA. Magic Forest: FDC4D5, EDB6EE, C8B0F9 (0.05 lighter, 0.75 of
-the chroma). Cherry Blossom: its effect colors FFC8DC and FF96B4 and FFAFC8 between them. Lunar
-Eclipse: A15CFF in all three. Every other theme wears one color three times until the next step.
+Twilight used FCABC4, E69EE8 and BC9AFA. Cherry Blossom kept its falling petal colors FFC8DC
+and FF96B4, with FFAFC8 between them. Lunar Eclipse started with A15CFF in all three slots.
 
-Then the next step, from a proposal for the other 21 themes (Oj, 18:06: "lunar eclipse - duller;
-cyberpank - different vivid colors; winter frost - lighter; others are OK"; 18:09: "Midnight -
-darker petals, lighter stems"). A theme left with one petal color now wears it and two neighbors:
-a colored petal (chroma at least 0.06) its hue turned 25 degrees either way; a white one a blushed
-pink and a lilac, 0.05 of chroma as far as the theme has color, no lighter than 0.91, and where
-either is lost on the meadow (under 0.10) the first of cream and pale blue that stands off it -
-Winter Night takes cream for the lilac, Arctic Dawn pale blue for the pink; Vintage Noir two grays,
+The next pass varied petals that still had a single color. Each flower kept that color and
+took two neighboring colors. A colored petal (chroma at least 0.06) took hues 25 degrees either
+side of its own. A white petal took pink and lilac, with up to 0.05 chroma and lightness at
+most 0.91. If either color fell below 0.10 contrast against the meadow, the alternatives were
+cream and pale blue.
+Winter Night takes cream for the lilac and Arctic Dawn pale blue for the pink. Vintage Noir uses two grays,
 0.10 and 0.05 darker. Lunar Eclipse's are the proposal's at 0.6 of the chroma, 0.03 lighter: A07EDC,
-7E8DD8, BC73C3. Cyberpunk Night: FF00FF, 39FF14, E6FF1A. Winter Frost: FED1AD, E9DBA6, B0ECBC -
-lighter only with warmth, as a light gray, pink or lilac sinks into its snow (0.03 to 0.07 from it).
+7E8DD8, BC73C3. Winter Frost used FED1AD, E9DBA6 and B0ECBC. The lighter colors needed warmth,
+since light gray, pink or lilac sank into the snow (0.03 to 0.07 from it).
 Midnight: its proposal 0.18 darker with 1.3 of the chroma, B4ABAF, C993A1, AB96C6; its stem and
 daisy leaf 0.18 lighter, 2C422B and 2E462F, 0.15 from its meadow, where they stood at 0.04 and 0.02.
 
@@ -2283,7 +2271,7 @@ front grass was 0.05 darker, and now takes the stems' green, its dark third blad
 to keep its step. Midnight's grass is the stems' 2C422B, and its petals 0.15 darker again with 1.15
 of the chroma: 877D81, 9D6374, 7F679C.
 
-Then (Oj, 18:26) "On the vintage noire make the apples red". Its apple skin is daylight's, E24F41
+At 18:26 the apples in Vintage Noir took the daylight skin color, E24F41
 shaded 9E2924, the one color in the theme - on the tree, on the verges and on the trail, and the
 crumbs the hare bites off. The flesh, seeds and leaf stay gray. 0.21 and 0.17 from its gray trail.
 
@@ -2312,7 +2300,7 @@ and props against the hills and mountains as they are now drawn: the hazed hills
 the old ones, which stood toward the dark mountain foot, so where a runner had been lifted to stand
 off dark hills it now goes the smaller way, darker - Twilight's, Underwater Realm's, Steampunk's and
 Cherry Blossom's gray wolf and hare, as they are by day; keeping them light instead would have paled
-Fresh Spring's brown hare. Winter Night's runners fall short of 0.15 (0.12, 0.13, 0.15) against its
+Fresh Morning's brown hare. Winter Night's runners fall short of 0.15 (0.12, 0.13, 0.15) against its
 pale hazed snow; Steampunk's gray wolf stands at 0.10.
 
 Then (Oj, 19:27) "blend the foreground grass into the bottom lawn". Three ways rendered: every blade
@@ -2332,11 +2320,9 @@ is 214F17, the same green at the theme's own step, 0.017 darker. The generator's
 kept the old blade's low chroma and turned it gray at that lightness, so it leaves a dark blade
 alone where the theme sets it.
 
-Then (Oj, 19:46) "On unrealistic themes, the objects like stump, signpost, crow, butterfly should
-gain the theme's vibe". Seven themes were taken as unrealistic: Cyberpunk Night, Neon City Night,
-Toxic Waste, Underwater Realm, Magic Forest, Midnight Fantasy and Steampunk Adventure. Lunar
-Eclipse, Vintage Noir and Paper Sketch were offered and left as they are (20:08); the four themes
-out of allThemes were not asked about. The generator's vibes.py gives each of the seven a palette
+**Some themes give the props their own colors.** Neon Metropolis, Toxic Waste, Underwater Realm,
+Midnight Fantasy and Steampunk use this treatment. Lunar Eclipse, Vintage Noir and Paper Sketch
+kept their previous colors. The generator's vibes.py gave each selected theme a palette
 of slots - wood, woodTop, board, life, stone, crack, crow, beak, wing, bird, shell, reed, spines,
 boot, metal and the rest - and maps each plain prop's field to one, with the field whose daylight
 color stands for the slot. A field takes its slot's hue and chroma, its own daylight step of
@@ -2348,14 +2334,13 @@ keep their own rules.
 Two palettes were tuned after the first render. Underwater Realm's driftwood (3F7480) and bird
 needed lifting, which paled the coral sign, so both went darker (1F4048, 1A5A90). Steampunk's
 walnut was pushed near black against its rust meadow, so its wood is an aged oak (A07A50) and its
-reeds copper. Oj took all seven (20:08), with two changes. Cyberpunk Night's rake tines were lost
-in cyan, so they are magenta. Neon City Night's sign is "dark fill and bright outline and letters":
-its board is 101018 and its outline and writing (bough) 00FFF0, through two slots a palette may
+reeds copper. At 20:08 the sign in Neon Metropolis gained a dark fill and bright lettering.
+Its board is 101018 and its outline and writing (bough) 00FFF0, through two slots a palette may
 add, ink and handle, which otherwise fall back to the wood. Its rake's handle is a light B0ACD8,
 0.34 from the trail where it stood near 0.10. A board a step lighter (16141F) fell short against
 the asphalt meadow and lifted the whole group by 0.22.
 
-Then (Oj, 20:25) "On neon city make stems brighter than surface". Its grass, 1B2421 at L 0.25, was
+In Neon Metropolis, the grass (1B2421 at L 0.25) was
 darker than its asphalt lawn, which runs from 333333 to 1C1C1C (L 0.32 to 0.23). It is now 357339,
 the hue of its trees (32CD32) at L 0.50 and 0.11 chroma, 0.21 to 0.29 from the lawn. Its daisy leaf
 is 478D53, 0.08 lighter as daylight's is, and its dark third blade 306E34, the theme's own step of
@@ -2381,14 +2366,14 @@ leaf 5D7C63, the reed stems 48644D; the Mill's lily pad stays 89A88E. The trail 
 0.08 from the meadow's top. The palest petal now stands 0.17 from it and the Mill's cow 0.26, so
 neither falls short.
 
-Then (Oj, 21:02) "remove color from vintage noire stems". The world's greens come from the world
+At 21:02 the stems in Vintage Noir lost their remaining color. The world's greens come from the world
 dump and were never washed out by the theme's saturation as the trail is, so Vintage Noir's plants
 kept a faint green (chroma about 0.02 to 0.03). They are now the gray of the same lightness: the
 grass 353535, the dark third blade 2E2E2E, the daisy leaf 404040 and the grass patch 2D2D2D,
 373737 and 444444. Its mountains (0.026) and crown (0.012) keep their faint tint, as nothing asked
 about them; the props were already gray.
 
-Then (Oj, 21:07) "make trees foliage darker on vintage noire". Its foliage stood near its meadow
+At 21:07 the foliage in Vintage Noir was darkened. Its original color was close to the meadow
 (5A5A5A, L 0.47, against hillTop 505050, L 0.43). treeLeavesBase, the shared field the Mill's trees
 and the Chase's crowns are drawn from, is 323232, and the Chase's crownLight and crownMiddle 404040
 and 373737: each 0.15 darker, and the crowns lose their faint tint. The far hills' trees are these
@@ -2457,8 +2442,8 @@ storm when it took the themes. Oj (22:27) "You shall": drawBackdrop draws drawLi
 sky down to the ground line, after the clouds and before the mountains, so the bolt comes down
 behind them and the flash lights the sky alone. It runs on the effects' time, as the weather does,
 so a rainy theme strikes six times a minute, a strike flickering for 1.5 seconds; the Mill's strike
-three times in its 40 seconds. The bolt is in the theme's sunDisk, as in the Mill: Stormy Night's
-pale blue, Toxic Waste's acid green.
+three times in its 40 seconds. Both scenes use the theme's sunDisk color for the bolt. In Toxic
+Waste the bolt is acid green.
 
 **The crow's eyes** (Oj, 2026-11-10: "The crow after bumping to the wolf gets big eyes"). The crow
 wore an X in place of its eye for the half second of its tumble and the second it flaps off shaken.
@@ -2499,7 +2484,7 @@ and THEME_EDITS for the two shared fields.
 
 **Midnight Fantasy's boot, toadstool and crow** (Oj, 2026-11-11). Oj asked to check every theme for
 figures and props that read dark or dull: "Even on the night themes - they are well lit always". A
-proposal relit every theme's objects from Fresh Spring's colors. Oj took three objects from it, all
+proposal relit every theme's objects from Fresh Morning's colors. Oj took three objects from it, all
 in Midnight Fantasy: "boot, mushroom and crow - and the crow not all the way, just to reveal
 details". The boot keeps its palette's blue at daylight's lightness (646795, 404266, 24253D). The
 crow went first to L 0.34 from its 0.15, which showed its wings but left it as dark as the hills;
@@ -2524,9 +2509,9 @@ Fantasy's own apple (BF4648, L 0.56, chroma 0.156). Its cap is B14E4D (L 0.55, c
 
 **Gaps fixed in the other themes** (Oj, 2026-11-11: "Now regen others, with not 'as by day' but to
 fix gaps"). A second proposal keeps every color as its theme has it, except an object with a gap. A
-key color below L 0.40 and 0.10 under Fresh Spring's reads as black; it is lifted toward Fresh
-Spring's lightness, no further than its background allows. An object whose color is what it is -
-toadstool, ball, duck, peel, butterfly, frog, apple - is brought from under 60 % of Fresh Spring's
+key color below L 0.40 and 0.10 under Fresh Morning's reads as black; it is lifted toward Fresh
+Morning's lightness, no further than its background allows. An object whose color is what it is -
+toadstool, ball, duck, peel, butterfly, frog, apple - is brought from under 60 % of Fresh Morning's
 chroma to 70 %. Anything short of its contrast target is lifted until it reaches it. A toadstool's
 cap or a ball's red is never more vivid than the theme's apple. Oj takes the proposal theme by
 theme.
@@ -2536,12 +2521,11 @@ from L 0.22 to 0.48 (56624F, wings 465140 and 3C4835), where it stood 0.01 from 
 the trail wears the theme's toxic green (blades 3B9119, 4CB325, 5ED731); its blades were near black.
 Steampunk ("+mushroom +apples"): the boot is a step lighter (6E4736). The apples are at 70 % of
 daylight's red (C86553 over 8E4133) and the toadstool's cap just below them (C06556 over 874134);
-both were at under half the red. The generator holds these as OVERRIDES 'ToxicWaste' and
-'SteampunkAdventure'.
+both were at under half the red. The generator stored these overrides for Toxic Waste and Steampunk.
 
 **Everything else well lit** (Oj, 2026-11-11: "Everything else as in Chase well lit, go!"). Every
-theme but Fresh Spring, Vintage Noir, Midnight Fantasy, Toxic Waste and Steampunk takes the first
-proposal, as its sheets showed it. A figure or prop starts from Fresh Spring's color, tinted toward
+theme but Fresh Morning, Vintage Noir, Midnight Fantasy, Toxic Waste and Steampunk takes the first
+proposal, as its sheets showed it. A figure or prop starts from Fresh Morning's color, tinted toward
 the theme's sky, at full color except in Paper Sketch. It then takes the smallest shift that
 reaches its contrast target, never more than 0.10 darker; the black wolf stays 0.12 below ours, and
 the coat details rise with the fur. The vibe themes' colors keep their hue at no less than
@@ -2562,28 +2546,16 @@ High Noon's brown hare (0.13) and frog (0.10). Where a mid-tone meadow left only
 went very light: Underwater Realm's wolf and gray hare near white, Twilight's wolf, High Noon's frog
 a pale lime. At night the black wolves are a mid gray.
 
-Then (Oj, 16:32) "calm the fresh spring green". Three shares of the color were shown: 80 %, 65 %
-and half. Oj asked for a pick and took 80 % ("apply A"). It takes the acid edge off and still reads
-as spring; 65 % turned sage, and half came close to Cherry Blossom's gray-green. Every green of
-Fresh Spring keeps its lightness and hue at 80 % of its chroma: the meadow (hillTop 8AD77A,
-hillBottom 519C4F), the trees (treeLeavesBase 448C47, with the far hills' and the branch run's
-crowns), the reeds and lily pads, the grass, the tufts' blades, the daisy and apple leaves and the
-stump's sprout. The meadow and the trees are the Mill's too, so its hills and pines calm with them.
-The trail, the frog and the props are unchanged. The runners stand 0.27 to 0.36 from the calmer
-meadow, the frog 0.17. The generator holds it as THEME_EDITS and OVERRIDES 'FreshSpring'.
+**Fresh Morning's greens.** The first comparison kept the lightness and hue of the greens and
+tested 80%, 65% and 50% of their chroma. The 80% version gave the meadow hillTop 8AD77A and
+hillBottom 519C4F, with treeLeavesBase 448C47. The change covered the crowns, reeds, lily pads,
+grass, tufts, leaves and stump sprout. The trail, frog and props kept their colors.
+The runners stood 0.27 to 0.36 from the meadow and the frog 0.17.
 
-Then Oj asked for a name, free to take any of the three shares with it, and took the pick whole
-("And conveniently Fresh Spring is a default theme. Do both"): 65 %, named Clear Day. At 65 % the
-green is a calm daylight green rather than spring's, and the name says so. Every green listed above
-is at 65 % of its chroma, lightness and hue kept: the meadow (hillTop 95D389, hillBottom 5E995C),
+The next pass kept 65% of the original chroma at the same lightness and hue. The meadow used
+hillTop 95D389 and hillBottom 5E995C. Other values included
 treeLeavesBase 518952, the reeds 6D8857 and lily pads 71AC79, and the Chase's crowns, grass,
 blades, leaves and sprout. The runners and the frog stand within 0.02 of where they stood at 80 %.
-
-**The theme is ClearDay, named "Clear Day".** The struct, its `.name`, the allThemes entry and the
-mill icon's k_iconTheme carry the new name. A pick stored as "Fresh Spring" is not found by name,
-so the showcase opens in the first theme, which is this one: the stored pick lands where it was
-without a shim. The icon reads only the mill's own colors, which the calmer greens leave alone.
-The generator holds it as THEME_EDITS and OVERRIDES 'ClearDay', and its theme orders name ClearDay.
 
 **Steampunk's stump in dark walnut** (Oj, 2026-11-11: "Make the stump bark in steampunk darker
 much"). The bark is 483013 over 2A1904, L 0.33 and 0.23, where it stood at 0.69 and 0.56. A
@@ -2591,14 +2563,14 @@ walnut at the verge's own lightness (0.45) would melt into it, so the bark goes 
 the rust verge on its lit side and 0.23 on its shaded side. The sawn top (D8B888) stands out pale
 against it. The signpost's post and the apples' stems take bark and barkShade too, and go dark with
 the stump, the apples on the branch run's tree included. The rest of the theme's wood stays aged
-oak. The generator holds it as OVERRIDES 'SteampunkAdventure'.
+oak. The generator stored this as a Steampunk override.
 
 Then (Oj, 21:30) "Make the other tree trunks this color". Every Steampunk trunk is the stump's
 walnut. treeTrunk is 483013: the Mill's pines, and the Chase's far hills' trees, hazed there. The
 branch run's tree is treeBark 483013 over treeBarkShade 2A1904, and its bough 342008, a third of the
 way from the shade to the bark as its red one stood. The Mill's trunks stand 0.13 from the hills'
 top, where the red stood at 0.09. The generator holds treeTrunk in THEME_EDITS and the branch run's
-tree in OVERRIDES 'SteampunkAdventure'.
+tree in the Steampunk overrides.
 
 **The daze stars wear a thin gray outline** (Oj, 2026-11-11: "the yellow stars when the wolf is
 unconscious are not enough pronounced against the far mountains"). By day the hazed mountains and
@@ -2638,7 +2610,7 @@ light tan (E9B47A over C2925C) and brass (C9A04A), which stood pale against the 
 the rake swings up. The trail sits near L 0.54, so a darker rake has to go well below it to read;
 the walnut stands at 0.33. Where the handle crosses Steampunk's dark wolf it shows less. Two more
 steps were shown beside it, lighter (5F482E) and darker (2E2113). The generator holds it as
-OVERRIDES 'SteampunkAdventure'.
+a Steampunk override.
 
 **Winter Night's stump and tuft** (Oj, 2026-11-11: "Winter night grayer stump, icy white tuft").
 The whole stump keeps its lightness at 30 % of its color: bark 716259 over 4A3F39, the sawn top
@@ -2658,11 +2630,10 @@ and 0.26 beside it. The signpost's post and the apples' stems take the stump's b
 with it. The far trees were near black already. The picks are in Midnight's entry of
 well_lit.json.
 
-Then (Oj, 23:04) "On stormy and calm nights darker stumps, trunks and foliage". The two themes held
-the same tree and stump colors, and both take Midnight's step, 0.18 darker: the trunk 3D240F over
-190B04, the branch 241306, the crown 1F541D, 276725 and 225C1E, the stump's bark 492E1A over
-201208, its top 988163 and rings 70563A. Their far trees, a dark gray and teal, are unchanged. The
-picks are in both themes' entries of well_lit.json.
+At 23:04 the tree and stump colors in Calm Night were darkened by 0.18, as in Midnight. The
+trunk became 3D240F over 190B04, the branch 241306 and the crown 1F541D, 276725 and 225C1E.
+The stump's bark became 492E1A over 201208, its top 988163 and its rings 70563A. The far trees
+kept their colors. The values are in the Calm Night entry of well_lit.json.
 
 **Every trunk is the stumps' bark** (Oj, 2026-11-11: "Now all the trunks can reuse the stumps
 colors, the trunk color retires"; asked which, all of them, with the branch in the darker tone).
@@ -2670,17 +2641,15 @@ SceneTheme loses treeTrunk, and ChaseTheme loses treeBark, treeBarkShade and tre
 run's tree is drawn in bark over barkShade, with its branch in barkShade. The far hills' trees take
 bark, hazed, and the Mill's pines read chase.bark. SceneTheme holds 42 colors before `chase`. The
 bark stays in ChaseTheme beside the stump, so the Mill takes its trunks from the Chase's colors.
-Where a theme dresses its stumps in its vibe, its trees follow: Magic Forest's trunks are purple,
-Neon City's slate, Cyberpunk's violet, Underwater's teal and Midnight Fantasy's blue. High Noon and
+The trunks follow the bark color. They are slate in Neon Metropolis, teal in Underwater Realm
+and blue in Midnight Fantasy. High Noon and
 Arctic Dawn lose their red trunks, and Midnight's and Lunar Eclipse's near black far trees show
 their bark. The generator no longer names the four fields - chase_fields, OVERRIDES, THEME_EDITS and
 well_lit.json - and write_themes.py drops the treeTrunk lines of the base it starts from.
 
-Calm and Stormy Night then took back their old trunk color (Oj: "on calm and stormy nights take
-before colors", then "the one from before trunk"): their bark is the gray 3C3232 that treeTrunk
-held, over 1C1616, a step as far down as their tree's shade stood. Their far trees and the Mill's
-pines look as before, and their apple tree, stumps and signpost post are a dark gray. One bark can
-hold only one of their two old colors; the other was the tree's brown, 3D240F over 190B04.
+Calm Night then took back its old trunk color. The shared bark uses the gray 3C3232 from
+treeTrunk over 1C1616. The far trees and the Mill's pines look as before. The apple tree,
+stumps and signpost now use the same gray in place of the old brown 3D240F over 190B04.
 
 Twilight and Midnight took theirs back the same way ("take these two too"). Twilight's bark is the
 mauve gray 503C46 over 2D2027, Midnight's the near black 140F1E over 010102, each over a shade a
@@ -2701,21 +2670,19 @@ and those with their x varied, Oj asked for a pick and took E: three lanes of wa
 barkShade at 30 % of its alpha on every trunk, so drawTrunk takes no strength. pseudoRandom seeds
 them by lane and segment, never by place, so a trunk's grooves hold still as it scrolls.
 
-**Clear Day's land darker** (Oj, 2026-11-12: "Clear Day: overall darker land"). The meadow and hills
+**Darker land in Fresh Morning** (2026-11-12). The meadow and hills
 (hillTop 76B36A, hillBottom 407B3F), the trail (9FA957), the pebbles (8A9241) and the grass (41773F,
 its dark blades 396637) are each 0.10 darker in lightness, their color kept; the middle of three
 steps shown, 0.05 and 0.15 beside it. hillTop and hillBottom are the Mill's hills as well, and the
 far hills are hazed from them. The runners stand closer to the meadow: the wolf 0.16 and 0.26 where
 it stood at 0.24 and 0.35, the hare 0.13 and 0.14 where it stood at 0.17 and 0.21. The tuft on the
 trail stands 0.16, 0.09 and 0.06 from it with its dark, middle and light blades. The generator holds
-the meadow in THEME_EDITS, the trail and pebbles in WORLD_EDITS and the grass in OVERRIDES
-'ClearDay'.
+the meadow in THEME_EDITS, the trail and pebbles in WORLD_EDITS and the grass in OVERRIDES.
 
 Then (Oj, 00:09) "darker sky": skyBottom 94CFDE and, after "darker skytop" (00:12), skyTop 3789BC,
 each the middle of three steps with its color kept - the foot 0.10 darker in lightness, the top
 0.20, so the sky deepens toward the zenith. The sky is the Mill's as well, and the Chase hazes its
-mountains, far hills and their trees toward it, so they darken with it. THEME_EDITS 'ClearDay' holds
-both.
+mountains, far hills and their trees toward it, so they darken with it. THEME_EDITS holds both.
 
 Then (Oj, 00:14) "lighter bottom sky, darker mountains". The mountains were hazed 0.75 toward
 skyBottom, so a lighter skyBottom lightened them more than darker clear colors could darken them:
@@ -2723,16 +2690,16 @@ at the middle step the drawn mountains came out lighter than before, and even ne
 0.03 darker. Two drawing changes were shown - the mountain tops hazed toward the sky at their own
 height, or a weaker haze - and Oj took the weaker ("+weaker haze"). The mountains take
 k_mountainHaze, 0.6 of skyBottom, in every theme, where their distance would give 0.75; the far
-hills keep the haze of their distance. Clear Day's skyBottom is AAE6F5, 0.07 lighter, and its
+hills keep the haze of their distance. Fresh Morning's skyBottom is AAE6F5, 0.07 lighter, and its
 mountains 34779D and 00487C, 0.10 darker. With the weaker haze the mountains stand nearer the gray
-wolves in a few themes: measured against the middle of the mountains, our wolf is 0.13 in Clear Day,
+wolves in a few themes: measured against the middle of the mountains, our wolf is 0.13 in Fresh Morning,
 0.12 in High Noon and 0.14 in Vintage Noir, and the black wolf 0.14 in Underwater Realm and 0.10 in
-Winter Night. The generator hazes the mountains it measures at MOUNTAIN_HAZE, 0.6, and holds Clear
-Day's in THEME_EDITS and OVERRIDES.
+Winter Night. The generator hazes the mountains it measures at MOUNTAIN_HAZE, 0.6, and holds Fresh
+Morning's in THEME_EDITS and OVERRIDES.
 
-Then (Oj, 00:28) "gray reddish path": Clear Day's trail is B69A93 and its pebbles 9F847D, each at
+Then (Oj, 00:28) "gray reddish path": Fresh Morning's trail is B69A93 and its pebbles 9F847D, each at
 its own lightness with chroma 0.035 at hue 35, where they were a yellow olive. The middle of three
-tints shown, 0.02 and 0.05 beside it. WORLD_EDITS 'ClearDay' holds them.
+tints shown, 0.02 and 0.05 beside it. WORLD_EDITS holds them.
 
 Then (Oj, 00:35) "Darker lawn and hills in High Noon": High Noon's hillTop is 4F7000 and its
 hillBottom 70CD71, each 0.10 darker in lightness with its chroma and hue kept, the middle of three
@@ -2763,56 +2730,22 @@ the apple D35F49, the peel EDD795, the duck F6DB74 - and the rake's handle, its 
 0.10 darker, the handle 786552. The middle of three steps; the ball keeps the red it shared with the
 apple, BA7263. well_lit.json holds them.
 
-Then (Oj, 01:07) "Darker land in magic forest", read as Clear Day's land was: the lawn and hills
-(hillTop 006D00, hillBottom 70CD71 - the far hills and the Mill's hills with them), the trail
-5F702D, the pebbles 4F5F1B, the grass 004600 and its dark blades 003B00, each 0.10 darker in
-lightness with its chroma and hue kept as far as the gamut allows, the middle of three steps.
-Measured on the drawn frame, the brown hare's light is 0.15 off the far hills, where it was 0.19,
-and on the darker trail the hare's light is 0.21 off it, where it was 0.14, and the gray wolf's
-shade 0.14, where it was 0.19. THEME_EDITS, WORLD_EDITS and OVERRIDES 'MagicForest' hold them.
-
-Then (Oj, 01:14) "darker bottom hills, lighter (than the lawn) path": Magic Forest's hillBottom is
-50AD52, 0.10 darker again, so the lawn runs from L 0.53 under the trail to 0.65 at the frame's foot,
-and the trail is A4B873, at L 0.75 with its chroma and hue kept, lighter than any of the lawn; the
-pebbles 92A562 keep their step below it. The middle of three pairs (the foot 0.05, 0.10 or 0.15
-darker with the trail at 0.72, 0.75 or 0.78). On the light trail the brown hare is 0.12 off it and
-0.14 off the far hills, short of 0.15; the gray wolf is 0.18 off the trail.
-
-Then (Oj, 01:21) "Magic forest: darker rake": its handle 915FAA, the handle's shade 6E4184 and its
-metal A891D7, each 0.10 darker in lightness with its chroma and hue kept, the middle of three steps.
-well_lit.json holds them. Then (01:25) "Darker metal": the metal is 6C5697, 0.20 darker again, at L
-0.50 between the handle (0.57) and its shade (0.46); the middle of 0.10, 0.20 and 0.30.
-
-Then (Oj, 01:28) "Tuft with colors of hedgehog": Magic Forest's trail tuft takes the hedgehog's own
-colors - its dark blades the dark spines 7B6CAD, its middle blades the light spines 9A88D8 and its
-light blades the ear D0B9C9. Shown beside the spines alone (a tone between them for the middle
-blades) and the spines with the face F2D8EA. Against the light trail the blades stand 0.25, 0.22 and
-0.16 off it. well_lit.json holds them.
-
-Then (Oj, 01:33) "make the bunny pink": Magic Forest's running hare, the brownHare, is pink - its
-light CC809E, fur BD7290, shade AB627F and belly F2D1DD, each at its own lightness, at hue 355 with
-chroma 0.10 (the belly 0.04); the middle of 0.07, 0.10 and 0.13. Its ears' insides, nose, mouth,
-whiskers and tail stay. The pink stands 0.19 off the far hills and the trail, where the brown stood
-0.14 and 0.12. well_lit.json holds it.
-
 Then (Oj, 01:38) "For the mill wings frame use the stump and its groove color - mill wings frame may
 go": SceneTheme's millWingWood and millWingWoodStroke are retired, and the Mill draws its wing
 frames in the stumps' bark, outlined in barkShade - the color the grooves are drawn in, at full
 strength. Every theme's Mill changes; the Chase does not. The SceneTheme position comments move down
 two from millWingFabric on, and colorsNum() is 40 + ChaseTheme::colorsNum(). The most visible
-changes: Steampunk's white frames turn its dark brown, Vintage Noir's and Midnight's turn near
-black, and the vibe themes' frames take their wood - Magic Forest purple, Neon City and Cyberpunk
-their slate and violet.
+changes were in the wing frames. Steampunk's white frames turned dark brown. Vintage Noir and
+Midnight used near black, and Neon Metropolis used slate.
 
 Then (Oj, 01:49) "On summer sunset make the bark darker": bark 75441D and barkShade 48260C, each
 0.10 darker in lightness with its chroma and hue kept, the middle of three steps - its stumps, every
 trunk, the signpost's post and the Mill's pines and wing frames with them. well_lit.json holds them.
 
-Then (Oj, 01:56), with a painting of a golden autumn afternoon - a white cow by a river, a wooden
-windmill and water wheel, golden hills and amber trees under a blue sky with golden clouds: "That's
-a true warm orange fall". Warm Orange Fall was a dusk theme - a brown sky over near-black green
-hills and a near-black mill - and is repainted after the picture, from colors sampled off it. The
-sky runs from a soft blue AFC4CE to gold F0C484, with peach clouds and a pale sun. The lawn and
+**Warm Autumn.** At 01:56 a painting of a golden autumn afternoon supplied the new colors.
+The painting showed a white cow beside a river, a wooden mill and water wheel, golden hills
+and amber trees under a blue sky. The previous palette had a brown sky and very dark hills.
+The new sky runs from soft blue AFC4CE to gold F0C484, with peach clouds and a pale sun. The lawn and
 hills are golden, D59631 over A86A1E; the mountains are drawn the picture's lavender gray (clear
 colors 3C74FC and 2860E8, hazed); the trees are amber, BB7A26 with D99B30 and A5651F; the river a
 pale blue gray; the mill weathered wood, a gray brown house under a brown roof, with canvas sails;
@@ -2824,8 +2757,7 @@ golden day, with three changes measured on the drawn frame: the gray wolf 0.08 d
 6C6C6E), off the lavender mountains by 0.17; the brown hare a deeper red brown (light 915E40), off
 the golden far hills by 0.17; the gray hare 0.10 darker. The trail is Golden Hour's sandy D2C272,
 which its props were measured on. A bluer sky (88AAC4 over EECC94) was tried and set aside for the
-warmer one; it is on the sheet. THEME_EDITS 'WarmOrangeFall' holds the SceneTheme fields and
-well_lit.json every Chase color.
+warmer one. THEME_EDITS held the SceneTheme fields and well_lit.json the Chase colors.
 
 Then (Oj, 02:13) "For the blades outline use the groove. If after that there are no other uses, drop
 the field": the Mill's sails are outlined in barkShade, and millWingFabricStroke, read nowhere else,
@@ -2837,18 +2769,18 @@ at L 0.85, where it was a pink D3B5BB at 0.80, and the pebbles A6A7AA keep their
 middle of 0.80, 0.85 and 0.90. The runners stand further off it (the gray wolf 0.25, the hare 0.24,
 from 0.20 and 0.19). WORLD_EDITS 'CherryBlossom' holds them.
 
-Then (Oj, 02:35) "In Clear Day, make mountains warmer": the mountains' clear colors turn from blue
+At 02:35 the clear mountain colors in Fresh Morning changed from blue
 to mauve, 895C93 over 612C6C - each at its own lightness, hue 320, chroma 1.1 times - and the haze
 toward the pale cyan skyBottom draws them a lavender. Shown beside a lavender (hue 290) and a rose
 (hue 20), which the haze grays out. The gray wolf stays about 0.10 from them, as it was; the hare
 0.14. Then (02:42) "C, less color": the rose at half its chroma, 886565 over 603A3A, which the haze
 draws a soft gray (90A4AD); the middle of 0.75, 0.5 and 0.25 of it. The gray wolf stays 0.10 from
-the mountains, the hare's light 0.11. OVERRIDES 'ClearDay' holds them.
+the mountains, the hare's light 0.11. OVERRIDES holds them.
 
-Then (Oj, 02:48) "On Clear Day make the sun glow white": sunGlow is white FFFFFF at its alpha 64,
+At 02:48 Fresh Morning's sunGlow changed to white FFFFFF at its original alpha 64,
 where it was a yellow FFF078 - the Chase's glow round the sun, and in the Mill the sky's glow and
 the sun's light on the river. Shown beside an ivory FFF9E8 and a stronger white at alpha 96.
-THEME_EDITS 'ClearDay' holds it.
+THEME_EDITS holds it.
 
 Then (Oj, 02:58) "Lets try to adorn the Sun with an outer glow", and of three mockups "A", then
 (03:03) "B": the Chase's sun disc is drawn with an OuterGlow layer under its fill, in sunDisk at
@@ -2863,24 +2795,20 @@ ray as drawn) against the first's 0.055, Winter Night's and Midnight's 0.034 aga
 Sahara Heat's the other way round. Measured with each set drawn alone over the sky drawn without
 rays, each theme's pair now meets at the mean of the two, mostly by alpha with the color kept;
 where full alpha fell short, the color moved away from the sky in lightness - one set in each of
-High Noon, Cherry Blossom, Sahara Heat, Arctic Dawn, Steampunk, Magic Forest, Neon City (its deep
-pink FF1493 now a light pink FFC3FF), Cyberpunk Night, Underwater Realm, Lunar Eclipse, Twilight and
+High Noon, Cherry Blossom, Sahara Heat, Arctic Dawn, Steampunk, Neon Metropolis (its deep pink
+FF1493 became light pink FFC3FF), Underwater Realm, Lunar Eclipse, Twilight and
 Midnight Fantasy. Arctic Dawn's second and Underwater Realm's second could not reach the mean, so
 the first set meets them. Every pair is within 8 % of each other. Shown beside meeting at the weaker
-(A) and at the stronger (C, which the gamut cannot reach in several themes). The four themes outside
-allThemes are untouched. theme_edits.py's SUN_RAYS holds the pairs.
-
-Then (Oj, 03:22) "In the Cyberpunk night make the Tuft magenta": the trail tuft's blades are BB1CB5,
-D640CF and F762EF, each at its own lightness, hue 330, chroma 0.24 - the middle of 0.16, 0.24 and
-the gamut's edge (about 0.30). They stand 0.30 to 0.35 off the trail. well_lit.json holds them.
+(A) and at the stronger (C, which the gamut cannot reach in several themes). The generator
+stored the pairs in SUN_RAYS.
 
 Then (Oj, 03:27), with a screenshot of Golden Hour's Mill: "Those rays are invisible". Equal, the
 pairs had met at the mean of two faint sets in a dozen themes - Golden Hour, Sahara Heat, Warm
-Orange Fall and Paper Sketch at about 0.035, Winter Frost 0.04, Summer Sunset 0.045. Both sets of
+Autumn and Paper Sketch at about 0.035, Winter Frost 0.04, Summer Sunset 0.045. Both sets of
 every theme under 0.11 are lifted to it, alpha first; a ray already at full alpha moves its
 lightness whichever way reaches 0.11 sooner - lighter where the sky allows, darker where a light ray
-over a light sky cannot get lighter (Golden Hour's second set an amber D7A139, Warm Orange Fall's
-D59F57, Steampunk's and Magic Forest's a khaki gray). Shown beside floors of 0.08 and 0.14. Twelve
+over a light sky cannot get lighter (Golden Hour's second set an amber D7A139, Warm Autumn's
+D59F57, Steampunk's a khaki gray). Shown beside floors of 0.08 and 0.14. Twelve
 themes change; every pair stays within 10 % of each other. The footnote states the floor.
 
 Then (Oj, 03:46) "make the stump thump as they pass", and of three mockups "C": the roadside tree
@@ -2898,9 +2826,9 @@ the camera's speed, hazed 0.6, is two MountainRange: k_farRange at 0.07, period 
 1.15 times as tall and 1.0 on in phase, its middle line 70 units above 0.6 of the height, hazed 0.7;
 k_nearRange at 0.18, period near 1500, 0.7 as tall and 2.3 on in phase, its middle line at 0.625 of
 the height, hazed 0.55. The near range is drawn over the far one. A near haze under 0.55 lets Warm
-Orange Fall's blue clear colors through. A wolf's head stands against the near range, a little
-closer to it by day: Clear Day 0.11 to 0.09, High Noon 0.13 to 0.11, Vintage Noir 0.14 to 0.13. The
-generator measures against 0.55.
+Autumn's blue clear colors through. A wolf's head stands against the near range, a little
+closer to it by day: Fresh Morning 0.11 to 0.09, High Noon 0.13 to 0.11,
+Vintage Noir 0.14 to 0.13. The generator measures against 0.55.
 
 Then (Oj, 04:55) "On Summer Sunset make the rakes darker": rakeHandle, rakeHandleShade and rakeMetal
 0.10 darker in OKLab, chroma and hue kept - B of -0.05, -0.10 and -0.15. The handle is A26A36 (L
@@ -2922,7 +2850,7 @@ come down 30 units with their shape kept and a little more sky shows between the
 down instead - 1.0, 0.85 and 0.7 of their height against 1.15 - turned the range into a wall, the
 big and flat look the two ranges were made against, and was not offered.
 
-Then (Oj, 05:20) "Warm clear day sky bottom": skyBottom AAE6F5, a cyan at L 0.89, turned to hue 75
+At 05:20 the lower sky in Fresh Morning changed from AAE6F5, a cyan at L 0.89, to hue 75
 at the same lightness - B of chroma 0.025, 0.045 and 0.065, ECD7BA, a warm cream. Everything hazed
 toward it follows: the mountains go a pinkish beige, the far hills a yellower green, and the sky's
 middle a grayer blue where the gradient crosses from skyTop. A wolf's head stands 0.12 off the near
@@ -2958,23 +2886,23 @@ and the reed heads keep the bark itself.
 Then (Oj, 13:04) "let's try to seamlessly connect the lawn and the hills by starting the hills from
 the lawn's color". The far hills ran from hazed hillTop at 0.62 of the height to hazed hillBottom at
 the ground line, where the lawn starts in its own hillTop, so a seam ran along the strip above the
-trail - strongest in Winter Night, Cyberpunk Night, Magic Forest and High Noon (OKLab 0.39, 0.38,
-0.32 and 0.30 apart). The hills' foot now wears the lawn's hillTop, clear. Three reaches were shown
-on all 24 themes, and B went in: the lawn's color climbs to hazed hillTop at 0.62 of the height (A,
-the whole hill), to hazed hillBottom at the hills' middle line, 0.70 (B), or to hazed hillBottom 20
-units above the ground (C). A turns the hills into the lawn's color - Winter Night's snow,
-Cyberpunk Night's cyan - and leaves Winter Night's wolf 0.04 off them; C reads as a band along the
-foot. Against the hills at a wolf's head (50 units up) and a hare's (35), B takes Clear Day's wolf
+trail. The color difference measured 0.39 in OKLab in Winter Night and 0.30 in High Noon.
+Three gradients were tested. All three kept the lawn's hillTop at the foot of the hills.
+A reached hazed hillTop at 0.62 of the frame height, B reached hazed hillBottom at 0.70, and
+C reached hazed hillBottom 20 units above the ground. A spread the snow color up the hills
+in Winter Night, leaving the wolf only 0.04 from them. C left a band at the foot. B was chosen.
+At a wolf's head (50 units up) and a hare's (35), B takes Fresh Morning's wolf
 from 0.15 to 0.12, Paper Sketch's hare from 0.15 to 0.11 and Summer Sunset's from 0.13 to 0.10, and
 lifts Winter Night's wolf from 0.09 to 0.17.
 
-Then (Oj, 13:38) "Make the Clear Day's lawn darker": hillTop 76B36A -> 58944C (L 0.71 -> 0.61) and
+At 13:38 the lawn in Fresh Morning was darkened. hillTop
+changed from 76B36A to 58944C (L 0.71 to 0.61) and
 hillBottom 407B3F -> 225E23 (L 0.53 -> 0.43), chroma and hue kept - B of 0.05, 0.10 and 0.15
 darker. The far hills' foot and the Mill's hills darken with them. The grass is the theme's own
 41773F, so the tufts on the lawn stand 0.09 and 0.03 off it (OKLab, the near row and the far row),
 where they stood 0.18 and 0.13. The wolf stands 0.13 off the lawn, the hare 0.13.
 
-Then (Oj, 13:46) "Make the clear day's mountains and path less red": mountainTop, mountainFoot, the
+At 13:46 the mountains and path in Fresh Morning were adjusted. The mountainTop, mountainFoot,
 trail and the pebbles keep their OKLab lightness and hue, with 2/3, 1/3 or none of their chroma
 left - B put in: the mountains 886565 / 603A3A -> 786C6C / 4F4242, the trail E6B69A93 -> E6A89F9C,
 the pebbles 9F847D -> 928986. The mountains are hazed toward skyBottom ECD7BA, a warm cream, so
@@ -2997,9 +2925,8 @@ they darken into the sky's top and show as faint outlines against its lower part
 solved against the skyBottom haze and keep their colors, so some now stand close to the layers
 behind them (OKLab, analytic: the gray wolf against the near range's middle and against the far
 hills' middle line, the brown hare against the hills). The night themes all gain.
-- Clear Day's wolf 0.24 -> 0.06 and 0.15 -> 0.07.
+- Fresh Morning's wolf 0.24 -> 0.06 and 0.15 -> 0.07.
 - Vintage Noir's wolf 0.15 -> 0.01 and 0.18 -> 0.06.
-- Magic Forest's wolf against the hills 0.20 -> 0.06.
 - Summer Sunset's wolf 0.22 -> 0.10 and 0.11 -> 0.05, its hare 0.12 -> 0.10.
 - Steampunk's wolf against the hills 0.23 -> 0.10.
 - Cherry Blossom's wolf 0.18 -> 0.10 and 0.15 -> 0.08.
@@ -3040,10 +2967,10 @@ hillTop hazed as the far hills are at 0.62 of the height - the hills' old gradie
 clear hillBottom at the frame's bottom - the lawn's old one; meadowAt gives the flowers' lawn color
 on it. The foreground grass's roots keep hillBottom, the gradient's own bottom. The lawn at the
 ground line now stands 0.42 of the way down that gradient where it was the clear hillTop, so it
-moves by 0.01 to 0.20 (OKLab; Winter Night and Cyberpunk Night 0.20, High Noon and Underwater Realm
-0.13-0.14), and the tufts on it, the theme's grass, with it - lost in Clear Day (0.08 -> 0.01),
-Winter Night (0.20 -> 0.05), Underwater Realm (0.15 -> 0.06), Stormy and Calm Night (0.07 -> 0.02)
-and Midnight Fantasy (0.08 -> 0.03); clearer in High Noon, Magic Forest and Lunar Eclipse. The
+moves by 0.01 to 0.20 (OKLab, Winter Night 0.20, High Noon and Underwater Realm
+0.13-0.14), and the tufts on it, the theme's grass, with it - lost in Fresh Morning (0.08 -> 0.01),
+Winter Night (0.20 -> 0.05), Underwater Realm (0.15 -> 0.06), Calm Night (0.07 -> 0.02)
+and Midnight Fantasy (0.08 -> 0.03). High Noon and Lunar Eclipse gained contrast. The
 figures are measured again in step 4.
 
 Then (Oj, 23:12, from four columns at 22:56) the mountains are hazed by height. The air thins with
@@ -3063,8 +2990,8 @@ rock in the theme's light: 8E8E8E and 616161 - the old rock's lightness without 
 the generator's light rule, darker and tinted as the sky lights them, so night themes sit at its
 floor, a dark gray. The other default shown took each theme's mountains from before the haze
 experiment back out through the new haze; it ran out of range where those were lighter than today's
-skyTop (Clear Day, Paper Sketch), brought Warm Orange Fall back rust against its painting, and sank
-the night ranges into the sky. Clear Day's own picks and Warm Orange Fall's painted blue are
+skyTop (Fresh Morning, Paper Sketch), brought Warm Autumn back rust against its painting, and sank
+the night ranges into the sky. Fresh Morning's own picks and Warm Autumn's painted blue are
 replaced with the rest; a theme's own pick comes after, against the haze as it now is. All 28
 themes, the four unlisted ones too.
 
@@ -3077,7 +3004,7 @@ range at 0.07 already drew 1007 of the 2000 it asked for. The ranges now scroll 
 whole journey over every cycle passed and repeat over their own period, today's drawn 1727 and 1007;
 the hills and the clouds keep the per-cycle fit, which their speed affords.
 
-Tuning it in mockups (Clear Day, then eight themes): with the ranges far, haze follows a point's
+Tuning it in mockups (Fresh Morning, then eight themes): with the ranges far, haze follows a point's
 height on the screen more than its distance, and the far range, drawn taller, came out clearer than
 the near one at the peaks whenever the air thinned quickly; the far range stays paler at every
 height once the air thins over 16 frame heights or more. The haze curve a x / (a x + 1 - a) was the
@@ -3091,24 +3018,20 @@ hills' top takes 0.10, the near range runs 0.39 to 0.36 from foot to peaks, the 
 
 Then (Oj, 01:47) the tufts, the first of step 4's three passes: the tufts, which need no mountains,
 then the mountains, then the figures. The tufts stand in two rows, 7 and 47 units below the ground
-line, and each row is measured against the meadow's gradient where it stands. Nine themes stood
-closer than 0.10 OKLab dE: Clear Day 0.01, Stormy and Calm Night 0.02, Midnight Fantasy 0.03, Winter
-Night, Underwater Realm, Twilight and Paper Sketch about 0.06, Summer Sunset 0.08. Each was shown
-lighter and darker, by the least change in L that reaches 0.10. The darker side carried the figures'
-limit of 0.10 darker, which left Clear Day no darker option; Oj asked what kept it from the darkest
-strip, and the limit was the figures' rule, not the tufts'. Oj took darker past it for Clear Day
-(01:46), 0.125 down in L, 41773F to 1C531C, and then darker for the other eight, down in L by 0.02
-for Summer Sunset, 0.04 Paper Sketch, 0.045 Twilight, 0.05 Underwater Realm, 0.06 Winter Night,
-0.075 Midnight Fantasy and 0.095 Stormy and Calm Night, which reaches 001B10, near black. The
+line, and each row is measured against the meadow's gradient where it stands. Measurements below
+0.10 OKLab dE included Fresh Morning at 0.01, Calm Night at 0.02, Midnight Fantasy at 0.03, Winter
+Night, Underwater Realm, Twilight and Paper Sketch at about 0.06, and Summer Sunset at 0.08. Each
+sample used the smallest change in L that reached 0.10 in either direction. The figures' limit of
+0.10 on darkening initially ruled out a darker sample for Fresh Morning. At 01:46 Oj chose to go
+past that limit for the tufts, reducing L by 0.125 from 41773F to 1C531C. Other reductions included
+0.02 for Summer Sunset, 0.04 for Paper Sketch, 0.045 for Twilight, 0.05 for Underwater Realm,
+0.06 for Winter Night, 0.075 for Midnight Fantasy and 0.095 for Calm Night (001B10, near black). The
 foreground's dark blades take the same change in L, so they keep their step below the grass.
 
-Then (Oj, 01:57) "Tufts are not fixed in Cyberpunk night". Its tufts, 0091A3, stood 0.13 from the
-lawn in OKLab dE, almost all of it hue - teal on blue - and only 0.05 and 0.02 in lightness. A tuft
-is a few strokes two units wide, and at that size the eye reads lightness, so a hue difference does
-not show it. Measured by lightness alone, Cyberpunk Night is the one theme far short; six of the
-nine just darkened stand 0.09 to 0.10. Of darker (157583, L -0.085) and lighter (50C0D3, L +0.15) Oj
-took darker (02:05): lightness 0.13 and 0.10 from the two rows, the foreground's dark blades 1E8184
-to 076769 with it. The six were left as they are.
+**Check lightness as well as color distance on narrow blades.** At two units wide, a tuft
+could measure 0.13 from the lawn in OKLab and still be hard to see. Most of the difference
+was in hue. The two rows differed from the lawn by only 0.05 and 0.02 in lightness. Darkening
+the blades raised those differences to 0.13 and 0.10.
 
 Then (Oj, 02:30 to 07:48) the mountains, step 4's second pass. By day the near range behind a
 runner's head stood at L 0.52 to 0.65, inside the runners' band, and the haze kept it at 0.31 or
@@ -3124,10 +3047,10 @@ highest range and not of the each one, and a nearer range (which is not so tall)
 its own share of that color gradient". Each range had its gradient start at its own line, 0.25 and
 0.38 of the frame's height; both now start at k_mountainTopShare, 0.25.
 
-A then drew the near range's peaks paler than the far range's in Clear Day, High Noon and Magic
-Forest. The shared gradient made the near peaks only about 0.01 darker, top and foot being 0.10 to
+A then drew the near peaks paler than the far peaks in Fresh Morning and High Noon.
+The shared gradient made the near peaks only about 0.01 darker, top and foot being 0.10 to
 0.15 apart in L. The cause was the haze: it went toward skyTop, and there the rock was now lighter
-than skyTop - Clear Day's 0.87 to 1.00 against 0.60 - so the haze darkened it, the far range most.
+than skyTop - Fresh Morning's 0.87 to 1.00 against 0.60 - so the haze darkened it, the far range most.
 Oj (07:16): "the culprit here is the haze so the fix belong there. Taking the skytop was only a
 guess which came out wrong. Moderately moving the haze anchor toward the skybottom will probably
 give better result". Shown at 0.25, 0.5 and 0.75 of the way to skyBottom; the near peaks stop being
@@ -3135,20 +3058,19 @@ paler in every theme from 0.7. Oj (07:48): "Haze target should lay below 0.5 bec
 supposed to give some blue. I guess 0.33 is a good spot." That is k_hazeSkyBottomShare.
 
 At 0.33 each theme's rock moves until the near range at a wolf's head takes B's lightness: lighter
-by day (Clear Day +0.355, High Noon and Magic Forest +0.37), darker at night (Winter Night -0.22);
+by day (Fresh Morning +0.355, High Noon +0.37), darker at night (Winter Night -0.22).
 Toxic Waste and Lunar Eclipse keep theirs. Underwater Realm cannot get there, a lighter air raising
 how dark its range can be, and goes as dark as the rock goes, -0.30. The near peaks still stand
-paler than the far in Clear Day (0.81 against 0.79), High Noon (0.82, 0.80), Magic Forest (0.83,
-0.81), Vintage Noir (0.55, 0.51) and five night themes by 0.01 to 0.02. Against the range 23 runner
+paler than the far in Fresh Morning (0.81 against 0.79), High Noon (0.82, 0.80),
+Vintage Noir (0.55, 0.51) and five night themes by 0.01 to 0.02. Against the range 23 runner
 groups stay short of 0.15 for the figures' pass, mostly hares from 0.109 to 0.149; Underwater
-Realm's black wolf stands at 0.117. The four themes outside allThemes keep their mountains.
+Realm's black wolf stands at 0.117.
 
-Then (Oj, 08:06) "We are still tuning mountains. Now the themes with issues will be hand tuned to
-achieve more overall balanced look. Make the Clear Day mountains darker and bluer". Shown darker by
-0.05 to 0.20 in L and bluer by 0.02 to 0.06 of chroma toward skyTop's hue; Claude picked L -0.15,
+At 08:06 the mountains in Fresh Morning were adjusted by hand. The samples were 0.05 to 0.20
+darker in L and 0.02 to 0.06 bluer in chroma toward skyTop's hue. The first choice was L -0.15,
 blue 0.06. Oj (08:25): "but the layers are indistinguishable?" Where the near ridge stands against
 the far range both points are at one height, so with one gradient they share their clear color and
-only the haze parts them - by as much as the rock differs from the air's color, Clear Day's 73A3BB
+only the haze parts them - by as much as the rock differs from the air's color, Fresh Morning's 73A3BB
 (L 0.69). Darker and bluer took the rock onto that color: the ranges stood 0.003 apart, 0.048
 before. Turning the hue toward green at L -0.15 parted them only from a clearly green rock (hue 140,
 chroma 0.08 for 0.031); Oj (08:44): "Not great. Let's stay on L -0.40 with blue 0.04" - 5F7583 at
@@ -3159,25 +3081,25 @@ Then (Oj, 08:47) "make the tops lighter": mountainTop shown lighter by 0.05 to 0
 Claude held +0.15 so the far peaks would stay off the sky; Oj (08:51): "Nothing is wrong with tops
 disappearing into the sky". A lighter top brings the upper slopes nearer the air's color, so the
 limit is the near range's tallest ridges against the far range behind them: 0.030 at +0.25, 0.024 at
-+0.30. Clear Day's top is AAC2D1, +0.25.
++0.30. Fresh Morning's top is AAC2D1, +0.25.
 
-Then (Oj, 09:03) "Still this one, which have turned from a Clear Day into a foggy morning. Make the
-skytop brighter along with the mountains". Today's skyTop hue, 240, holds only 0.135 of chroma in
+At 09:03 the sky and mountains in Fresh Morning still looked foggy. The top of the sky needed
+more color. The original skyTop hue of 240 held only 0.135 of chroma in
 sRGB at its lightness, so the more vivid skies turned it to hue 250 or 255; Claude picked hue 250 at
 L 0.65, 0B92F8, with the mountains 0.03 bluer, 98C5E2 / 254E67, and Oj agreed (09:21). Part of the
 morning came from skyBottom, a warm cream the haze takes a third of; shown from warm to cool at its
 lightness, Oj took cool 0.04 (09:29): C1E0F0. The ranges stand 0.043 apart at the near range's
 tallest ridges; our wolf 0.08 from the near range behind his head, the hares 0.18 and 0.10. skyTop
-and skyBottom are the theme's own, so Clear Day's Mill scene takes the new sky too.
+and skyBottom are the theme's own, so Fresh Morning's Mill scene takes the new sky too.
 
 Then (Oj, 09:36) "Increase the lawn flowers and foreground grass opacity". The flowers took half the
 lawn's color and a front blade's root all of hillBottom; shown at 35 and 70 per cent, 20 and 40,
 and none. The flowers answer at once; the blades hardly do, their own greens being near the lawn's
-bottom - Clear Day's grass stands 0.04 off it in lightness even fully opaque, so a blade that is to
+bottom - Fresh Morning's grass stands 0.04 off it in lightness even fully opaque, so a blade that is to
 read needs a darker green, not more opacity. Oj (09:39): "B, for both; for all themes": the flowers
 take a fifth of the lawn's color, a blade's root 0.4 of hillBottom.
 
-Then (Oj, 09:39 to 10:41) Clear Day's figures. Every prop stood clear; our wolf stood 0.084 from the
+Then (Oj, 09:39 to 10:41) Fresh Morning's figures. Every prop stood clear; our wolf stood 0.084 from the
 near range behind his head (light 0.51 against 0.56), the hares 0.131 and 0.102, and the black wolf
 only 0.09 below ours. Shown: A, our wolf 0.09 darker with the black wolf 0.12 darker still; B, our
 wolf 0.31 lighter, a silver wolf. Oj (09:52) "The wolf's body is gradient?" - the body alone, light
@@ -3190,7 +3112,7 @@ the eye. Oj (10:32): "I think the head can be made of one piece" - the head's ov
 one outline under one gradient, the snout still lifting about the hinge. Oj (10:41) took D2: head
 and tail light to coat, top to bottom; ears and lower jaw dark. The sprite change is every wolf's in
 every theme; the lighter light and the hares (brown 0.05 and gray 0.155 lighter, details only
-rising) are Clear Day's.
+rising) are Fresh Morning's.
 
 Then (Oj, 10:54) "That wolf requires the other animals to match, at least the hare and hedgehog. BTW
 the hedgehog's head is the same shape" - an oval and a snout, as the wolf's was. A first mock gave
@@ -3203,7 +3125,7 @@ spines to the ground, and its face and snout take one gradient, each a quarter o
 at the bottom. Shown soft (25 per cent) and strong (45). Oj (11:07) "Soft, soft".
 `SceneFrame::fillEllipse` places the brush origin at the ellipse center. The hare's muzzle and the
 hedgehog's face use paths to share the head's gradient in frame coordinates.
-In Clear Day the hare's darkest parts stand about 0.10 to 0.12 from the lawn and hills - her
+In Fresh Morning the hare's darkest parts stand about 0.10 to 0.12 from the lawn and hills - her
 underside, below the light and shade the figures are measured by.
 
 Then (Oj, 11:23 to 11:37) Paper Sketch: "The animals read well and don't need changes. The stems and
@@ -3217,8 +3139,8 @@ leaves take the green, and ChaseTheme.daisyLeaf is gone.
 
 Then (Oj, 11:52) "High Noon is a strange theme with a glowing hills bottom that reads negative.
 Let's try to reverse that". Its land ran from hillTop 4F7000 (L 0.50) at the hills to hillBottom
-70CD71 (L 0.77) at the frame's bottom, lighter downward, as Magic Forest's and Lunar Eclipse's still
-do. Shown: A, the two swapped; B, the lightnesses mirrored with each end's hue kept; C, one green
+70CD71 (L 0.77) at the frame's bottom, lighter downward as in Lunar Eclipse.
+A swapped the two colors. B reversed the lightnesses and kept the hues. C used one green
 over a gentler range. Oj (11:58) "B it is, and darker grass": hillTop 9EC365, a sunlit yellow-green
 at 0.77, over hillBottom 0E781B, a deep green at 0.50. The two are SceneTheme's, so the Mill's High
 Noon turns with them. The runners stand as they did, the gray wolf's light 0.16 to 0.17 off the land
@@ -3233,7 +3155,7 @@ lawn stands at 0.56 behind the tallest tips and 0.50 at the bottom, the tufts' r
 Then (Oj, 12:35) "Now to fix the mountains flip": High Noon's rock, F1F1F6 over C4C4C8 (L 0.96 and
 0.82), is lighter than its air, 5FA4E5 (0.70). The far range takes about twice the near one's share
 of the air, so it came out the darker one, the near range 0.04 to 0.05 lighter where they meet.
-Shown three rocks darker than the air: A, Clear Day's slate blue; B, the sunlit top kept over a dark
+Shown three rocks darker than the air: A, Fresh Morning's slate blue; B, the sunlit top kept over a dark
 gray foot; C, a warm stone. Oj (12:41) took B: mountainFoot 3A3A3D, mountainTop F1F1F6 kept. The
 near range is now 0.04 to 0.07 the darker one. Where it shows behind the runners it stands at 0.52,
 and the gray wolf stands 0.08 and 0.05 off it (light and shade), the gray hare 0.14 and 0.04, the
@@ -3252,7 +3174,7 @@ fields, and keep their names. The generator's keys follow the fields.
 Then (Oj, 13:02) "mock the figures": against High Noon's dark near range ourWolf stood 0.07 and 0.06
 off it (light and shade), ourHare 0.13 and 0.13, theirWolf 0.11 and 0.20, theirHare 0.13 and 0.04;
 the props all stood clear. Shown at the meeting and with ourWolf running: A, each light alone
-lighter, as in Clear Day; B, whole coats lighter, a silver wolf and pale hares; C, whole coats
+lighter, as in Fresh Morning; B, whole coats lighter, a silver wolf and pale hares; C, whole coats
 darker. A and B darkened theirWolf's whole coat 0.045, C 0.17. Oj (13:13) took A: ourWolf.light
 6E849C to 869CB5, ourHare.light AF8763 to CAA17C and theirHare.light 869398 to A0ADB2, each about
 0.08 lighter, and theirWolf's light, shade, coat, far, dark and belly 0.045 darker (light 405063 to
@@ -3263,8 +3185,8 @@ the land. ourWolf's light is 0.30 above theirWolf's.
 Then (Oj, 13:34) "Summer Sunset: mountains separation, washed out grass, the wolf's low contrast".
 Its rock, C3BDBD over 95908F (L 0.80 and 0.66), stood close to its air, A4B4D4 (0.77), so the ranges
 met only 0.02 to 0.03 apart. Shown A, gray with the foot darker; B, rock in the sunset's rose; C,
-dusk violet. Its land, 497E55 over 3B6645, had chroma 0.086 and 0.072, about two thirds of Clear
-Day's; shown 1.4 and 1.7 times as vivid, and 1.5 times and 15 degrees warmer (G3). Oj (13:38):
+dusk violet. Its land, 497E55 over 3B6645, had chroma 0.086 and 0.072, about two thirds of Fresh
+Morning's; shown 1.4 and 1.7 times as vivid, and 1.5 times and 15 degrees warmer (G3). Oj (13:38):
 "Mountains: A; I like G3, but by grass I meant stems". mountainFoot 585453, mountainTop C3BDBD kept,
 the ranges now 0.05 to 0.08 apart; hillTop 4D802B and hillBottom 3E6824, which the Mill's Summer
 Sunset shares.
@@ -3328,12 +3250,12 @@ shade, the hare's from her light to a quarter of the way from her shade to black
 the wolves' bodies darkened 0.13 and 0.09 top to bottom and the hares' 0.24 and 0.28. Shown A, the
 wolves to the hares' quarter; B, all at an eighth; C, the hares to their shade. Oj (14:33) took A:
 drawWolf's body runs from the light to `unlit`, the shade a quarter of the way to black
-(WolfSprite's k_unlitShare, as the hare's). Winter Frost's wolves now darken 0.21 and 0.14; Clear
-Day's ourWolf, whose light alone was lifted, 0.38. Every wolf drawWolf draws takes it - the Chase's
-in every theme, the icon's and Bot Talent's.
+(WolfSprite's k_unlitShare, as the hare's). Winter Frost's wolves now darken 0.21 and 0.14; Fresh
+Morning's ourWolf, whose light alone was lifted, 0.38. Every wolf drawWolf
+draws takes it - the Chase's in every theme, the icon's and Bot Talent's.
 
-Then (Oj, 14:38) "Vintage Noire: remove color from the daze stars, thicken the air and if that
-didn't flip the mountains darken them". Its sky runs from near black to mid gray, so its air is a
+At 14:38 the daze stars and mountains in Vintage Noir were reviewed. Its sky runs from near
+black to mid gray, so its air is a
 dark gray, 424242 (L 0.38), and its rock, 9E9E9E over 7D7D7D, lighter than it: the near range stood
 0.07 lighter than the far one. Thicker air only shrinks that (0.015 at 0.45); the rock has to go
 darker than the air. Shown A, air 0.20 and rock 383838 over 1B1B1B; B, air 0.20 and rock 292929 over
@@ -3403,31 +3325,6 @@ white FFF2DC. Shown the brown the hills had, 7B4630, the ground now 64514A, and 
 darker than the gray sky, fainter than the white ones. effectColor1 is a SceneTheme field, so the
 Mill's Steampunk dust turns brown too; chase.dust, the puffs where the wolf lands, stays CCC0AF.
 
-Then (Oj, 15:44) "Magic Forest: the same treatment as High Noon". Its land ran 006D00 (L 0.46) at
-the top to 50AD52 (0.67) at the bottom, and its rock FEF0FF / CEC1CF (0.97 / 0.83) above the violet
-air 9E92F2 (0.71) left the near range 0.04-0.05 lighter at the edge. Shown the land with each end's
-lightness swapped and hue kept, which with two near equal hues swaps the greens, with the stems as
-they are, 0.07 and 0.13 darker; then on that land the top kept over a foot of 5E505F, 433543 or a
-violet 3F3355. Oj (15:49) "B, M2": hillTop 53AD4E, hillBottom 006D12, the stems kept (0.34 against a
-bottom of 0.46), mountainFoot 433543; the near range 0.03-0.07 the darker one. The land is
-SceneTheme's, so the Mill's Magic Forest turns too. Line comments "Hilltops - light green (sunlit
-canopy)" and "Lower parts of hills - dark green (dense forest)".
-
-Then (Oj, 15:51) "Less saturated green", with the figures still to pick. Shown the land, the trees
-and the stems together at 0.75, 0.55 and 0.40 of their color, lightness and hue kept, as Clear
-Day's were; the trail, the leaves and the frog keep theirs. Oj (15:56) "G2": hillTop 76A372,
-hillBottom 3B653A, treeLeavesBase 52824F, crownLight 5F945B, crownMiddle 568853, treeCrown 5E855E,
-treeCrownLight 6C986C, treeCrownMiddle 638C62, grass 234121, frontGrassDark 1D361B, chase.reedStem
-395C37. The Mill's lily pad, 32CD32, keeps its color.
-
-Then the figures, measured again on the duller land: ourWolf's light 0.08 off, theirWolf's 0.12,
-theirHare's 0.09, ourHare clear. Shown A each light alone lighter with theirWolf a step darker, B
-whole coats lighter, C whole coats darker; Oj (16:01) "A": ourWolf.light 80809B to A3A3BF,
-theirHare.light 8F8890 to ABA3AC, theirWolf light / shade / coat / far / dark / belly 4F4B60 /
-373448 / 423F53 / 2F2A3D / 221D2E / E68C899F to 464256 / 2E2B3F / 393649 / 262134 / 1A1525 /
-E6827F94. Every light stands 0.15 off; ourWolf's shade 0.07 and theirHare's 0.06 where the near
-range is behind them, as in High Noon.
-
 Then (Oj, 23:37) "his legs is whiter than body", and (23:47) "When you know the both body colors you
 can get the exact match". Since 14:27 the body runs from the light to `unlit`, but the near legs
 kept the flat `coat`, which sits between the light and the shade, so in every theme they stood 0.06
@@ -3437,7 +3334,7 @@ coordinates: where a leg crosses the body's edge the two are one color, and belo
 the leg holds `unlit`. The far legs and every pad keep their steps from `coat` - `relit` scales
 `far` and `dark` channel by channel by the ratio that takes `coat` to `unlit`. `coat` still draws
 the head and tail underneath. Every wolf drawWolf draws takes it - the Chase's in every theme, the
-icon's and Bot Talent's. Where `coat` stood far above `unlit`, as in Clear Day, Cherry Blossom
+icon's and Bot Talent's. Where `coat` stood far above `unlit`, as in Fresh Morning, Cherry Blossom
 and Paper Sketch, the far legs and pads go near black.
 
 Then (Oj, 17:54) "Underwater Realm: the wolf's too light, the mountains are too dark, the stems too
@@ -3514,12 +3411,6 @@ step from a near leg to a far one. `far` is drawn nowhere itself; with `coat` it
 Every wolf drawWolf draws takes it. Where a theme's tips are lighter than its legs, as in Lunar
 Eclipse (705C8A over legs at 5A4B6E), the near paws are lighter than the legs.
 
-Then (Oj, 02:06) "make the magic forest hare much much lighter": its ourHare, the pink one, lifted
-0.12, 0.20 and 0.28 in light, fur and shade at its own hue and chroma, the belly as far as L 0.97.
-Oj (02:08) "L2", 0.20 lighter: light FFC9DC, fur FFB1CF, shade EE9FBC, belly E6FFF1F6. Her light
-stands 0.29 to 0.32 off the green behind her, where it was 0.17 to 0.19; her ear inside (F2A2AC) and
-nose now sit darker than her fur.
-
 Then (Oj, 02:24) "In toxic waste make the wolf greener, his tips a bit darker, hare much lighter":
 shown his fur toward the theme's lime (hue 137) at chroma 0.04, 0.07 and 0.10 at its own lightness,
 his tips 0.05, 0.10 and 0.15 darker, and the hare 0.12, 0.20 and 0.28 lighter in her brown. Oj
@@ -3534,32 +3425,29 @@ Then (Oj, 02:31) "Steampunk: darker hedgehog coat": its spines, a light steel gr
 spinesDark 44444C, spinesLight 60606A. On the trail (7D6D5D) the dark spines stand 0.16 off and the
 light ones 0.07, where they were 0.04 and 0.11.
 
-Then (Oj, 02:37) "Twilight: much much lighter hare": its plum-rose hare shown 0.12, 0.20 and 0.28
-lighter at its own hue and chroma. Oj (02:38) "The latest, and to Magic Forest too": both hares at
-the third step, 0.28 above where each started - Twilight light FFEFF7, fur FFD9ED, shade FCBEE0,
-belly E6FFF0F8; Magic Forest light FFF0F5, fur FFDAE7, shade FFBED6, belly E6FFF1F6 (its 02:08 step
-was 0.20). Near white with a blush of their pink, they stand 0.44 to 0.46 off Twilight's land; their
-belly patches all but merge with their bodies. Oj (02:42) "Take to twilight L2 hare, keep the magic
-forest's L3": Twilight's hare at the second step instead, light FFC6E6, fur F4B6D7, shade E1A4C6,
-belly E6FFF0F8, 0.37 to 0.39 off its land.
+At 02:37 Twilight's hare was tested at 0.12, 0.20 and 0.28 above its original lightness,
+with hue and chroma held constant. At 0.28 the coat (FFEFF7, FFD9ED, FCBEE0) stood 0.44 to
+0.46 off the land, but the belly patch nearly disappeared. The second step kept that patch
+visible. The light, fur and shade became FFC6E6, F4B6D7 and E1A4C6, with belly E6FFF0F8.
+The coat then stood 0.37 to 0.39 off the land.
 
 Then (Oj, 02:45) "Take the midnight reeds stems from the other stems": Midnight's chase.reedStem, a
 near-black 031504 that vanished into its dark hills, takes its grass, 2C422B, the color of its
 tufts and daisy stems. The Mill's reed stem, SceneTheme.reedStem, keeps its own.
 
-Then (Oj, 04:16, on a Clear Day screenshot) "Don't like this elephant shaped hill": the near
+Then (Oj, 04:16, on a Fresh Morning screenshot) "Don't like this elephant shaped hill": the near
 range's flat-topped hump, a smaller bump beside it and the long slope after them - a back, a head
 and a trunk. It is one stretch of the ridge and comes back about every two and a half cycles. Shown
 A its phase shift 3.5, B and C its ridges narrowed to a 1150 period with shifts 3.5 and 0.6. Oj
 (04:29) "A": k_nearRange.phaseShift 2.3 -> 3.5; the hump is one summit now, its width kept.
 
-Then (Oj, 04:35, on a Clear Day screenshot) "Make flatter": our wolf's body ran 0.38 from light
+Then (Oj, 04:35, on a Fresh Morning screenshot) "Make flatter": our wolf's body ran 0.38 from light
 to unlit, where most themes' wolves and the hares run about 0.21 - the 10:08 lift had taken light
 alone 0.19 up. Shown, each to 0.21: A light kept and the rest lifted, a pale wolf; B both ends to
 the middle; C the rest kept and light lowered. Oj (04:45) "C": light 91A1AF -> 5F6D7B. Measured
 against the frame without him over 15 moments, his back stands as far off the land as before
 (median 0.14) and his legs keep their 0.28; his light now stands only 0.10 above the black wolf's.
-High Noon, Summer Sunset and Magic Forest, their light lifted the same way, still run 0.29 to 0.39.
+High Noon and Summer Sunset, their light lifted the same way, still run 0.29 to 0.39.
 
 Then (Oj, 04:49) "High Noon and Summer Sunset the same". Summer Sunset: light B0ADB5 -> 79777E,
 his body 0.39 deep -> 0.21; his back off the land falls from a median 0.16 to 0.13 over 15 moments
@@ -3574,13 +3462,7 @@ median 0.155, least 0.059 (was 0.164, 0.063), his legs 0.28 at the median, least
 dark to tips": WolfCoat::dark is WolfCoat::tips - ears, lower jaw, the tail's tip and the near
 paws - in the sprite, WolfCoats::Gray and every theme.
 
-Then (Oj, 05:02) "The same in Magic Forest", as High Noon: shade 5C5C75 -> 8787A2, coat 6E7089 ->
-9B9DB7, far 525269 -> 7D7D96, belly E6B6B4CC -> E6E6E4FD, each 0.15 up in L; light A3A3BF and the
-tips 403F55 stay. His body 0.33 deep -> 0.21; his back off the land a median 0.139, least 0.098 (was
-0.125, 0.086), his legs 0.17, least 0.13 (was 0.22, 0.16). Lowering his light instead would have
-taken his back to 0.04 off the violet range.
-
-Then (Oj, 05:11) "Darker the wolf's tips" in the five night themes and Neon City Night. Their
+Then (Oj, 05:11) "Darker the wolf's tips" in the five night themes and Neon Metropolis. Their
 tips sat level with the body's foot. Shown 0.10, 0.20 and 0.30 darker; the ears stand against a dark
 range or sky, so a darker tip crosses it and the ears vanish on the way (0.03-0.09 at 0.10 and
 0.20). Oj (05:19) "Keep the tips, mock the paws a step darker": the paws leave the tips and take
@@ -3617,8 +3499,7 @@ trail's layer brings a share of the weather back over the runners, where all of 
 Then (Oj, 2026-11-15 13:11) "Reduce the dust particle length 2 times, increase count 2 times", for
 both scenes. A BlowingDust streak runs 5 units back and 1 down, where it ran 10 and 2, and a set
 holds 100 streaks, where it held 50, so each layer's share of them doubles too. Sahara Heat, Vintage
-Noir and Steampunk blow dust in both scenes; Desert Dusk sets hasDust too and is left out of
-allThemes.
+Noir and Steampunk blow dust in both scenes.
 
 Then (Oj, 13:17) "one more round - repeat the same": a streak runs 2.5 units back and 0.5 down, and
 a set holds 200. Stroked a unit wide with round caps, a streak is a short dash now. At 1920 by 1080
@@ -3635,9 +3516,9 @@ Then (Oj, 13:28) "Sahara: brown": Sahara Heat's effectColor1 is 8B5A2B, the shee
 
 Then (Oj, 13:33) "rain droplets: 4 times shorter, 4 times count", in both scenes as with the dust. A
 drop runs 6.25 units, where it ran 25, still stroked 1.5 units wide, and a set holds 400 drops,
-where it held 100, so each layer's share of them is four times as many. Stormy Night and Toxic Waste
-rain. At 1920 by 1080 on the CPU backend a Stormy Night frame takes about 0.5 ms more in the Mill
-and 0.2 ms more in the Chase, near the noise of the measurement.
+where it held 100, so each layer's share of them is four times as many. At 1920 by 1080 on the
+CPU backend, the change added about 0.5 ms per rainy frame in the Mill and 0.2 ms in the Chase.
+Both differences were close to the noise of the measurement.
 
 Then (Oj, 13:37) "Make 2 times longer, keep the count": a drop runs 12.5 units, 400 a set.
 
@@ -3645,10 +3526,10 @@ Then (Oj, 13:44) "Make the birds dark dark green", of Toxic Waste's flock, and (
 have their own color". The flock drew in the Chase's crowBody; SceneTheme has a flock color of its
 own after windowLight, the 41st, so colorsNum() is 41 + ChaseTheme::colorsNum(). Every theme sets
 it, to its crowBody but Toxic Waste, whose flock is 071505, the darkest of three greens shown. The
-other 23 themes draw the same to the byte in both scenes; a crossfade blends flock with the rest.
+other themes tested draw the same to the byte in both scenes; a crossfade blends flock with the rest.
 
-Then (Oj, 13:54) "on vintage noire make the mommy duck dark, the fish dark, the water jet visible",
-and from a sheet of three each, "The fish: A; the water: B (and the fix the sprinkles too); mama
+At 13:54 the duck, fish and water jet in Vintage Noir were tested in three shades each.
+Oj chose "The fish: A; the water: B (and the fix the sprinkles too); mama
 duck: B with the light wing and the white eye". Asked how to wire them: "make foam much lighter -
 it's lacking contrast too, for the others make fields"; then (14:05) "the wheel is also invisible".
 The mother duck wore the Chase's birdBody and birdWing with the cowDetail eye; the fish was
@@ -3659,7 +3540,7 @@ colorsNum() is 46 + ChaseTheme::colorsNum(), and every theme states what it drew
 by the old rules; the rule and k_fishContrast are gone. Vintage Noir's duck is 161616 with an A7A7A7
 wing, the ducklings' shade, and a white eye; its fish 1A1A1A; its trough water white; its foam
 C8FFFFFF, where it was 96B4B4B4, which whitens the drops, the steam, the foam at the wheel's foot,
-the rings and the wakes; its millWheel 404040, where it was 747474. The other 23 themes draw the
+the rings and the wakes; its millWheel 404040, where it was 747474. The other themes tested draw the
 same to the byte in both scenes, and Vintage Noir's Chase too.
 
 Then (Oj, 14:18) "Make the roof darker, the timber lighter", of Vintage Noir, and from a sheet of
@@ -3668,16 +3549,16 @@ where it was 7E7E7E over 555555. The mill's timber was the Chase's bough, which 
 footbridge and the signpost's frame and writing; in Vintage Noir the writing on its 535353 board
 would have gone at 505050. SceneTheme has millTimber after troughWater, the 47th, so colorsNum() is
 47 + ChaseTheme::colorsNum(); every theme sets it to its bough, Vintage Noir to 505050, a step
-darker than the sheet's A. The footbridge and the signpost keep bough. The other 23 themes draw the
-same to the byte in both scenes.
+darker than the sheet's A. The footbridge and the signpost keep bough.
+The other themes tested draw the same to the byte in both scenes.
 
 Then (Oj, 14:26) "so, the dust opacity field is redundant because it replaces the color's alpha?" -
 the other way round: withOpacity replaced the color's alpha with the effect's opacity, so the
-theme's alpha was dropped. Five themes carried one that did nothing: Stormy Night's rain 78, Toxic
-Waste's B4, Winter Frost's and Winter Night's snow DC, Vintage Noir's dust 44. Oj (14:29) picked
+theme's alpha was dropped. Examples included B4 for rain in Toxic Waste, DC for snow in Winter
+Frost and Winter Night, and 44 for dust in Vintage Noir. Oj (14:29) picked
 making the alpha count: the dust, the rain, the snow, the leaves and petals and the fireflies' light
 are drawn with faded(color, opacity), the color's alpha times the opacity, as the fireflies' glow
-already was, and those five effectColor1 alphas are FF, so nothing fades. faded rounds where
+already was. The affected effectColor1 alphas were set to FF. faded rounds where
 withOpacity cut, so in the frames checked the ten themes with rain, snow, leaves, petals or dust
 moved by at most 2 levels in a byte; the rest, the fireflies' themes among them, are the same to the
 byte.
@@ -3710,21 +3591,14 @@ so the colors still stand in one row from skyTop to the end of `chase`: colorsNu
 MillTheme::colorsNum() + ChaseTheme::colorsNum(), 172 as before. The plinth, the chimney and the
 door stay on the Chase's stone and bark, and the footbridge on bough, which the Chase draws too.
 
-Oj had moved Clear Day and High Noon into partitions of ClaFi.PathArt.Themes, one file each under
-Themes/, PathArt.Themes.<Name>.cppm, and given Clear Day new mill colors on the way. The other 26
-followed, among them the four allThemes leaves out - Pastel Dream, Neon Jungle, Desert Dusk and
-Retro 80s - as every interface partition has to be exported by the primary interface.
-PathArt.Themes.cppm keeps the export imports, in allThemes' order with those four after them, then
-allThemes and getTheme. In every theme the mill's colors moved into a `.mill` block before
-`.chase`, each line keeping its comment; the blank lines Oj had put around them in Clear Day and
-High Noon went with them, and High Noon's file lost a line of four spaces after the namespace's
-brace. In the shared items the 28 files stand together after PathArt\Sprites, Clear Day's and High
-Noon's moved there from where Visual Studio had put them, and the filters have a PathArt\Themes
-folder.
+**A theme partition can exist outside the picker.** ClaFi.PathArt.Themes exports the interface
+partitions in `Themes/PathArt.Themes.<Name>.cppm`. The two palette lists in PathArt.Themes.cppm
+determine which themes the scenes offer. Check those lists before using a name with `--theme`.
 
-A dump of every color of all 28 themes by name, with the span from asArray() to colorsEnd(), came
-out the same before and after, and the Mill, the Chase and the Comet the same to the byte in the 24
-listed themes.
+The move to separate files started with the default palette and High Noon. The mill's colors
+moved into a `.mill` block before `.chase`. Visual Studio groups the partitions under
+`PathArt\Themes`. A dump of the colors from asArray() to colorsEnd() matched before and after
+the move. The Mill, Chase and Comet comparison frames also matched byte for byte.
 
 Then (Oj, 2026-11-16 18:14) "why is chase dust much less visible?", and (18:15) "especially the
 black one here", of Vintage Noir's two-tone dust. Against the mill, both at 1920 by 988: the Chase's
@@ -3748,15 +3622,12 @@ Shown: the front at 0.1 with the other three kept, 0.7 of the weather, or all fo
 density over the whole count; Oj (18:42) "B". The layers hold 0.4, 0.27, 0.19 and 0.14, each near
 0.194 in share times size squared, 1.4 times as dense as the layers stood before.
 
-Then (Oj, 19:37) "On Lunar Eclipse, Twilight, Magic Forest make the hare more brown": the three
-themes whose hare ran pink. Each takes the daylight family's brown, at the lightness its own
-background asks for. Lunar Eclipse takes Midnight's honey brown, light C48D61, fur B48055, shade
-A36F47, belly E6E2D3B8; Twilight a fawn a step lighter for its lighter land, E3B78E, CFA175, B98A5D,
-belly E6F7E8D4; Magic Forest a light fawn for its sunlit green, E6C49B, D2AD7D, BC9663, belly
-E6F8E9D2. Her ear inside, nose, tail, whiskers, mouth and teeth keep their colors, and the other
-couple's gray hare stays gray. On the frames drawn at 1600 by 900 her light stands 0.30, 0.32 and
-0.26 off the meadow behind her, where it stood 0.31, 0.38 and 0.38; her shade nearest the trail is
-0.158, 0.063 and 0.074 against it, as Clear Day's 0.088 is.
+At 19:37 the pink hares in Lunar Eclipse and Twilight changed to daylight browns adjusted to
+their backgrounds. Lunar Eclipse used Midnight's honey brown (C48D61, B48055, A36F47 with
+belly E6E2D3B8). Twilight used a lighter fawn (E3B78E, CFA175, B98A5D with belly E6F7E8D4).
+The inner ear, nose, tail, whiskers, mouth and teeth kept their colors. The gray hare stayed gray.
+At 1600 by 900 the light areas measured 0.30 and 0.32 from the meadow, previously 0.31 and 0.38.
+The shade nearest the trail measured 0.158 and 0.063, compared with 0.088 in Fresh Morning.
 
 ## MillScene
 
@@ -3769,7 +3640,7 @@ figures, the life. This is step 1.
 
 - hazed went from ChaseScene's anonymous namespace to ClaFi.PathArt.Air, with
   k_hazeReferenceParallax for the Chase's k_hillParallax as the reference. The Chase's frames came
-  out the same to the bit in Clear Day, Warm Orange Fall and Steampunk at four moments each.
+  out the same to the bit in Fresh Morning, Warm Autumn and Steampunk at four moments each.
 - The valley floor's parallax runs (y - 0.542 h) / (0.80 h - 0.542 h), so the far hills' foot at
   0.56 h stands at 0.07. The mockup hazed the far hills at 0.36 and the floor's far edge at 0.32 in
   clear air; through hazed they take about 0.29.
@@ -3846,10 +3717,10 @@ order: drawMillSmoke, drawMillHouse, drawMillWheel, drawMillWater, drawMillWings
   theme's is 0x47 now.
 - SceneTheme::windowLight: a color after petal3, so colorsNum() is 40 plus the Chase's. Themes
   with no lamp leave it out. Oj (13:51) "B everything" from "Mill window light - options.png": each
-  theme its own lamp - Midnight and Calm Night FFD68C, Stormy Night FFB45A, Twilight FFDCB4 at 0x99,
-  Winter Night FFA65A, Midnight Fantasy E8C8FF, Cyberpunk Night 00FFFF, Lunar Eclipse FF8C66, Neon
-  City Night FFFF66 - and lamps in three dark themes with no stars: Toxic Waste B4FF64, Underwater
-  Realm FFD700, Vintage Noir F0F0DC.
+  theme its own lamp - Midnight and Calm Night FFD68C, Twilight FFDCB4 at 0x99,
+  Winter Night FFA65A, Midnight Fantasy E8C8FF, Lunar Eclipse FF8C66 and Neon Metropolis FFFF66.
+  Three dark themes without stars also gained lamps. Toxic Waste used B4FF64, Underwater Realm
+  FFD700 and Vintage Noir F0F0DC.
 - drawIcon draws the house, the wheel and the wings at 1.7 units, the figure 264 by 241 units.
 - At 1920 x 1080 in the container: 10 to 13.5 ms a frame (9.5 to 13 before), 57 to 68 ms for the
   first.
@@ -3949,7 +3820,7 @@ Then (Oj, 15:54) "Fireflies on the different levels blinks together": drawFirefl
 firefly k of every layer had the same x share, the same wander and the same blink - columns of up to
 four lighting at once. Fireflies gained `seed` (Oj picked it over offsetting each layer's time in
 MillScene, which would have left the columns), read as the shift of both pseudoRandom calls and
-added to each firefly's phase; at 0 the Chase is bit-identical (checked on all 24 themes). The
+added to each firefly's phase; at 0 the Chase is bit-identical (checked on all themes tested). The
 Mill's layers pass the same seed as their weather.
 
 Then (Oj, 16:01) "Swap the wind direction in Mill only": the weather blew toward the left - the rain
@@ -4066,7 +3937,7 @@ before the near bank.
 Then (Oj, 01:25) "use one of the flowers colors for the lily and foliage for the pad": the pad is
 treeLeavesBase, the trees' foliage, and the flower petal2, the pinkish one of the three the near
 bank's daisies wear. Nothing reads lilyPad and lilyFlower now. Cherry Blossom's foliage is its pink
-blossom, so its pad is pink under a deeper pink flower; Warm Orange Fall's pad is autumn orange.
+blossom, so its pad is pink under a deeper pink flower; Warm Autumn's pad is autumn orange.
 
 Then (Oj, 01:34) "clip the water mill to keep only the above the water part": the wheel's clip,
 beside the house, stops at the foot's row as well, and the drops running down its left side stop
@@ -4146,7 +4017,7 @@ Then (Oj, 03:01) "Reduce density": 150 trees to a frame's width, from 220, so th
 15, 12, 27 and 22. They keep their stretches and their depth down the slope; the sunflower layout
 spreads the fewer trees over the same oval.
 
-Then (Oj, 03:03, with a shot of the scene in Clear Day at 3840 by 1975: red crosses over the three
+Then (Oj, 03:03, with a shot of the scene in Fresh Morning at 3840 by 1975: red crosses over the three
 cattails on the far shore past the fir and over the bottom edge at 0.27 of the width, green arrows
 at the pond's left shore and low on the near bank at the left): the three cattails stand on the
 pond's left shore, at 0.168, 0.186 and 0.204 of the width, with the heights and sways they had. The
@@ -4189,7 +4060,7 @@ roofShade at 0.45, 1 unit wide - the triangle roof's straight rows, bent to the 
 footnote's line that the Mill's wing frames were bark, outlined in barkShade, was stale since the
 merge: its timber is bough, and nothing is outlined.
 
-Then (Oj, 03:41, with a shot of the cow drinking in Clear Day: her muzzle and its rings on the
+Then (Oj, 03:41, with a shot of the cow drinking in Fresh Morning: her muzzle and its rings on the
 grass) "The cow is drinking the greenery. Fix that by moving her close to the camera overall - that
 way she'll always have a nice reflection": she grazed at (0.445, 0.718) and drank at (0.362, 0.705),
 beside the river below the bridge, where the river's east bank ran about 0.03 of the width short of
@@ -4202,13 +4073,13 @@ either way, so her reflection shows under her the whole story. Nearer, she is dr
 larger. Checked drinking at 2560 by 1080, 1600 by 1200 and 3840 by 1975. The wolf's fir took its row
 from hers, 0.018 behind; it keeps its row, 0.70, as a number of its own.
 
-Then (Oj, 03:47) "Increase the sun glow on Clear Day, decrease sparkles opacity for all themes":
-Clear Day's sunGlow is 0xA0FFFFFF, from 0x64FFFFFF - 0.63 of white round the sun where it was 0.39.
+At 03:47 the sun glow in Fresh Morning was strengthened and sparkle opacity was reduced across
+themes. Fresh Morning's sunGlow changed from 0x64FFFFFF to 0xA0FFFFFF (opacity 0.39 to 0.63).
 The Chase sets that color's opacity to 0.65 itself (withOpacity), so its frames stay the same to
 the byte; in the Mill the glow on the sky, the glow along the sun's path on the water and the
-glitter all take the theme's opacity, so on Clear Day all three grow by 1.6. A glitter is
+glitter all take the theme's opacity, so on Fresh Morning all three grow by 1.6. A glitter is
 k_glitterOpacity, 0.5, of the sun's glow at its brightest now: half what it was in every theme, and
-0.8 of it on Clear Day, where the glow grew.
+0.8 of it on Fresh Morning, where the glow grew.
 
 Then (Oj, 03:53) "move the cow a bit further. give her a tuft to munch on - there's one in the
 chase": she grazes at (0.458, 0.742), from 0.751 - 0.029 of the height above the shore where it was
@@ -4248,21 +4119,20 @@ draws them - three blades from one root, the outer two 8 high and 4 out, the mid
 the middle blade is as tall as the stroke was, (1.5 + 5 depth) units times 0.6 to 1.2. They keep the
 strokes' places, colors, opacity and width (k_meadowTufts, from k_meadowBlades).
 
-Then (Oj, 04:20, with a shot of Clear Day at 3840 by 1975) "Only vast amount of them is not
+Then (Oj, 04:20, with a shot of Fresh Morning at 3840 by 1975) "Only vast amount of them is not
 visible": most tufts were too faint to see - 0.35 to 0.7 opaque, down to 0.6 pixels wide and 1.5
 units tall at the horizon. Of three tries (the sheet Mill tuft visibility.png) the strongest went
 in: 1200 tufts, from 900, 0.85 opaque at the horizon to 1 at the bottom, (2.5 + 7.5 depth) units
 tall times 0.6 to 1.2, from (1.5 + 5 depth), and at least 1 pixel wide, 1.8 units at the bottom. In
 Calm Night the theme's greens make them bright against the dark field.
 
-Then (Oj, 04:32, with a shot of Calm Night at 3840 by 2160) "On calm and stormy nights small tufts
-shouldn't shine": the meadow's tufts take the Chase's grass and its trail patch's bladeMiddle and
-bladeDark, and the night themes keep the day's bright greens in the two blades - lit on the Chase's
-trail, shining on a dark field. By night a tuft is the field's own color at its band, landAt, a
-shade darker - 0.2, 0.3 and 0.4 of the way to black for the three kinds - mixed in by hasStars, so
-all nine themes with stars take it: Midnight shone as Calm and Stormy Night did, and Cyberpunk
-Night's meadow tufts, magenta from its trail patch, are its blue field darker. Day themes draw as
-they did, to the byte. The cow's grass patch keeps the blades' colors.
+At 04:32 a 3840 by 2160 frame of Calm Night showed bright tufts on the dark meadow. The tufts
+used the Chase's grass and its trail patch's bladeMiddle and bladeDark. Both blades kept their
+bright daytime greens at night on the Chase's trail.
+At night, landAt gives each tuft the field color at its band. The three kinds of tuft
+take that color 0.2, 0.3 and 0.4 of the way to black. The blend uses hasStars, so it also
+darkened Midnight's tufts. Day themes drew the same frames down to the byte.
+The cow's grass patch kept the blades' colors.
 
 Then (Oj, 04:36) "and the cat tails should not too. try to use reeds colors from chase for all
 themes": the cattails, on the near bank and across the pond and in the water, take the Chase's reed
@@ -4277,7 +4147,7 @@ gray ones the Mill's cattails wore in it, stem 0xFF64788C and head 0xFF465A6E, w
 light gray stem, 0xFF9EAEAC, and a brown head, 0xFF785132; both scenes read them, so the Chase's
 roadside reeds and the Mill's cattails are gray-blue in it now. The well-lit generator's
 well_lit.json in Claude Output holds them too - WinterFrost ReedHead and a world.reedStem of its
-own, as Warm Orange Fall has - so a run keeps them; the file before is
+own, as Warm Autumn has - so a run keeps them; the file before is
 well_lit.before_winter_grey_reeds.json. Winter Night keeps its gray stem and brown head.
 
 Then (Oj, 04:49) "Icier, closer to the other grass, and the other grass closer to them": in OKLab
@@ -4304,8 +4174,8 @@ scenes read them; well_lit.json holds all seven for Winter Night, the file befor
 well_lit.before_winter_night_icy.json.
 
 Then (Oj, 05:02) "use the other color for lily - one of the outer flowers": the lily's flower took
-petal2, the pink daisy's color. Of the other two daisies' colors Oj picked petal3, lilac in Clear
-Day and Calm Night, over petal1, the near white (the sheet Mill lily flower options.png). In Cherry
+petal2, the pink daisy's color. Of the other two daisies' colors Oj picked petal3, lilac in Fresh
+Morning and Calm Night, over petal1, the near white (the sheet Mill lily flower options.png). In Cherry
 Blossom the pad is the theme's pink tree leaves, and petal3, a paler pink, shows little on it;
 petal2 was the only one that stood out there.
 
@@ -4339,8 +4209,8 @@ plinth's and the chimney's, where the plinth kept it to itself. The cone covers 
 the line along it.
 
 Then (Oj, 05:30) "Fix the fish contrast, move nearer to the center": a fish was the Chase's light
-stone a third of the way to riverTop, about the water's own lightness in the day themes, so in Clear
-Day it could not be seen on the water. Its color keeps that hue and takes a lightness
+stone a third of the way to riverTop, about the water's own lightness in the day themes, so in Fresh
+Morning it could not be seen on the water. Its color keeps that hue and takes a lightness
 k_fishContrast, 0.3, below the water's - riverTop and riverBottom halfway - in Okhsl lightness, or
 0.3 above it where the water is darker than 0.5, as by night and in Cherry Blossom. The two jumps
 leave the water at (0.53, 0.88) and (0.46, 0.85), from (0.56, 0.86) and (0.42, 0.81), nearer the
@@ -4384,8 +4254,8 @@ Sunset's grass and reed stems are near black already, 0xFF113100 and 0xFF183800 
 any tone; the night themes' banks, at about 0.2, went as far. A color goes k_nearLayerShade, 0.6,
 times its lightness or its darkness, whichever is less: mid tones go the most, 0.3 at 0.5, and every
 tone from 0.5 up goes as it did, so Golden Hour's stems and the snow are as they were. Summer
-Sunset's grass goes 0.11 and its stems 0.12, its bank 0.25, Clear Day's grass 0.18, and Calm Night's
-bank 0.12 where it went 0.48.
+Sunset's grass goes 0.11 and its stems 0.12, its bank 0.25, Fresh
+Morning's grass 0.18, and Calm Night's bank 0.12 where it went 0.48.
 
 Then (Oj, 06:47) "That's not what I meant - they are too dark initially, and that because they were
 hand tuned for the near bank without a general darkening rule", and "I put "In this theme" there for
@@ -4416,14 +4286,14 @@ color on the near layer goes k_nearLayerShade, 0.25, of the way to black, whatev
 mid tone goes twice as far as it did, 0.25 where it went 0.125, and near whites go as far as
 anything: the snow on the bank and the daisies' petals turn gray. Winter Frost's bank comes down
 from Oklab L 0.91 to 0.74, darker than the meadow behind it where it was lighter, Winter Night's
-from 0.71 to 0.61, Golden Hour's from 0.58 to 0.52 and Clear Day's from 0.38 to 0.36.
+from 0.71 to 0.61, Golden Hour's from 0.58 to 0.52 and Fresh Morning's from 0.38 to 0.36.
 
 Then (Oj, 10:26) "return back with lesser white tones lessering": a sheet of the darkness rule with
 a floor, a color going 0.25 times its darkness and never less than 0.0625, 0.125 or 0.19, drew "I
 figured out what i don't like with simple darkening - it not just darkens, it reduces saturation.
 Why is that?". Blending toward black scales the red, green and blue alike, so the hue and the HSV
 saturation hold, but in Oklab the chroma falls in step with the lightness, about 0.19 of it at 0.25:
-Clear Day's grass 0.103 to 0.082. Okhsl saturation, which measures chroma against what the hue holds
+Fresh Morning's grass 0.103 to 0.082. Okhsl saturation, which measures chroma against what the hue holds
 at that lightness, holds for dark greens (0.94 to 0.92) and falls for light colors, which find more
 room as they darken: a daisy's heart 0.92 to 0.75, a pale blue snow 0.48 to 0.11, the snow going
 gray.
@@ -4434,14 +4304,14 @@ kept (greens deep, whites pale), then of Oj's "Okhsl lightness and saturation bo
 same factor" and of half the chroma drop, the last over the whole scene, drew "put in okhsl
 saturation with lightness lowering". A color on the near layer keeps 0.75 of its Okhsl lightness
 and 0.75 of its Okhsl saturation, k_nearLayerShade being the share it loses, and its hue and alpha.
-The lightness comes out as the blend's, near enough. Clear Day's bank goes to Okhsl saturation 0.69
+The lightness comes out as the blend's, near enough. Fresh Morning's bank goes to Okhsl saturation 0.69
 and Oklab chroma 0.068, where the blend left 0.90 and 0.088. Near whites keep much of their tint, as
 Okhsl gives a near white's faint tint a high saturation: a petal of 0xFFF9FEFF stands at saturation
 1.00 with chroma 0.005, and Winter Frost's snowy bank takes chroma 0.058, a light blue, where the
 blend left 0.017. The frame takes no longer to draw.
 
 **High Noon's mill is sun-bleached** (Oj, 2026-11-15, with a shot of High Noon's mill, "Calm the mil
-colors"; from a sheet of its own colors calmed, sun-bleached ones and Clear Day's, "I like B, where
+colors"; from a sheet of its own colors calmed, sun-bleached ones and Fresh Morning's, "I like B, where
 did the roof strips go?"). Its walls were sienna over saddle brown, its roof dark red and firebrick,
 its sails a slate blue at 0x88 and its wheel a dark slate gray, named web colors. They are a pale
 wood, millBodyTop C39A72 over millBodyBottom 8C6849, a faded terracotta roof, a cream canvas,
@@ -4560,7 +4430,7 @@ where it stood, at (0.3, 0.15) of the frame, in the kept sky. By night the disc 
 shows the Ghost scene's three craters at its size, 24 over 46, a fifth of the way to black from the
 disc at the Ghost's opacities times hasStars, so the Chase's moon shows them too. drawSunCorona and
 m_sunRadius are gone; sunStroke, sunCorona1 and sunCorona2 are drawn by no scene. The Chase's frames
-by day are the same to the byte, Clear Day, Golden Hour, Summer Sunset and High Noon checked; by
+by day are the same to the byte, Fresh Morning, Golden Hour, Summer Sunset and High Noon checked; by
 night only the moon's disc differs.
 
 Then (Oj, 07:49) "but keep the outer glow shape", and (07:50) "or use the same ellipse in chase
@@ -4577,14 +4447,14 @@ seen meets the peaks, clearest at night. The sun stands at (0.3, 0.25) of the fr
 Then (Oj, 07:59) "As I see the glow is drawn behind the scene. That is not how it was before - that
 glow should lit everything it reaches": the glow lay in the kept sky, behind the land. Laid over
 everything last, it covered the sun's disc as well and drew it toward sunGlow at 0.65 - Summer
-Sunset's sun went peach, Cyberpunk's pink - and src-over can't undo that; the clouds and the birds
+Sunset's sun went peach. The clouds and birds
 pass in front of the disc, so the disc can't be drawn over the glow either. CelestialSprite splits
 the glow out, drawCelestialGlow beside drawCelestial; the Chase calls both, glow first, as it did,
 and stays the same to the byte. The Mill keeps the glow and the disc in the kept sky, lays the glow
 again last over landOutline, all below the higher of the two ridges, so the mountains it reaches are
 lit as the sky behind them is, and lights each cloud by celestialGlowAt its middle, the cloud's
 color drawn toward sunGlow by that share. A cloud clipped to its own outline and lit by the glow
-over it left its soft rim unlit, a dark edge in Cyberpunk. The ridge shows no seam. drawCloud takes
+over it left a dark edge along its soft rim. The ridge shows no seam. drawCloud takes
 its place and its color; cloudOutline holds the shape. A frame at 1920 x 1080 costs the same within
 the container's noise, perhaps half a millisecond more.
 
@@ -4663,7 +4533,7 @@ calls first and which draws nothing for a clear color; the Mill lays the wolf's 
 drawFirShadow before the gator and the wolf, and draws the fir over it with castsShadow false. Every
 theme's wolfBody and wolfEar are what that shadow (chase.shadow) made of them, blended as
 Color::blend does, so all of him looks as the part inside the shadow looked, and his eyes keep their
-light. Vintage Noir's ear and Neon Jungle's body come out the same. The gator in Sahara Heat wears
+light. Vintage Noir's ear came out the same. The gator in Sahara Heat wears
 wolfBody too and lies on the same shadow. The Chase came out the same to the byte in three themes.
 
 Then (Oj, 2026-11-16) "Remove the peeking wolf's ear color - it has one coat color". SceneTheme
@@ -4698,8 +4568,8 @@ and its reflection under the bridge.
 Then (Oj, 15:02) "remove the water trough field, take the calculated sprinkles color". MillTheme has
 no troughWater and TimberMillColors no water: the trough pours foam at 0.81 of its opacity, the
 drops' at the top of their run down the wheel, both through k_waterOpacity in drawTimberMillWater,
-where it poured troughWater at 0.8. Only the pour's pixels change, in all 24 themes. colorsNum() is
-161: 54 at the root, 8 in MillTheme, 99 in ChaseTheme.
+where it poured troughWater at 0.8. Only the pour's pixels change, in all themes
+tested. colorsNum() is 161: 54 at the root, 8 in MillTheme, 99 in ChaseTheme.
 
 Then (Oj, 15:18) "High Noon: Make the river darker and murkier": from a sheet of three steps, each
 darker, duller and turned further from sky blue toward teal, Oj took the first, A. riverTop is
@@ -4726,7 +4596,7 @@ Then (15:46) "Twilight: make the river darker": from three steps in Oklab L alon
 riverBottom 172546, where they were 465A8C over 28375A: L 0.40 and 0.27 where they stood at 0.47 and
 0.34.
 
-Then (15:50) "warm orange fall: make the river darker": from three steps in Oklab L alone, 0.10,
+At 15:50 the river in Warm Autumn was tested at three darker Oklab L values. Of the steps 0.10,
 0.18 and 0.27, Oj took B. riverTop is 697D88 over riverBottom 2E424D, where they were 9FB4C0 over
 5F7480: L 0.58 and 0.37 where they stood at 0.76 and 0.55.
 
@@ -4739,14 +4609,6 @@ Then (15:56) "B, mock sun colors": a sheet of its gold sun, FFD700 in a white gl
 yellow, a blossom pink, a peach and a white disc in a gold glow; then the butter disc, and then the
 gold one, each in three yellower glows, FFF8D2, FFF8BE and FFF8A9. Oj (16:05) "Keep it": the sun
 stays as it was.
-
-Then (16:05) "Magic Forest: Darker river": from three steps in Oklab L alone, 0.10, 0.18 and 0.27,
-Oj took A. riverTop is 6885BA over riverBottom 4868A3, where they were 86A4DB over 6486C3: L 0.62
-and 0.52 where they stood at 0.72 and 0.62.
-
-Then (16:08) "Magic forest: whiter sails": from three steps lighter and less tinted, kept faintly
-lilac with the sky - AEAECA, CBCBE1 and E6E6F4 - Oj took B. wingFabric is CBCBE1, where it was
-7E7DA0: Oklab L 0.85 and chroma 0.03 where it stood at 0.60 and 0.05.
 
 Then (16:11) "Arctic Dawn: darker river": from three steps in Oklab L alone, 0.10, 0.18 and 0.27, Oj
 took A. riverTop is 8EB8C5 over riverBottom 8A8A8A, where they were ADD8E6 over A9A9A9: L 0.76 and
@@ -4773,7 +4635,7 @@ wear too, where they were 8B4513 over 696969, 808080 over C0C0C0 and 674528. The
 lines and on sunDisk, which named the old colors, are gone.
 
 Then (16:35) "mock the sails", shown on the whitewash and again on the red: its blue calmed, a white
-canvas, a pale slate after the roof, and Clear Day's cream canvas at 0xCC. Oj (16:40) took C, the
+canvas, a pale slate after the roof, and Fresh Morning's cream canvas at 0xCC. Oj (16:40) took C, the
 slate: wingFabric B9C6D0, where it was a powder blue B0E0E6, and the line's comment with it.
 
 Then (16:41) "twilight: mock the house and the bridge": its plum calmed, a dusk slate and a
@@ -4782,16 +4644,16 @@ bodyTop 695361 over bodyBottom 43323D, roofTop 432D40 over roofBottom 2A1828, an
 5B403B, where they were 664A5C over 3E2B38, 492440 over 2A1125 and 6C4134. bough also draws the
 Chase's signpost.
 
-Then (16:52) "Clear day: mock rivers": its murky teal one and two steps lighter, a clearer blue
+At 16:52 the river samples for Fresh Morning included its
+murky teal one and two steps lighter, a clearer blue
 halfway to the first river, a green pond, and the first river, 46B4DC over 286DA0. Oj (16:55) took
 5, the green pond: riverTop 2B7068 over riverBottom 023538, where they were 0E5257 over 011920 -
 Oklab L 0.50 and 0.30 at hues 185 and 200, where they stood at 0.40 and 0.20 at 203 and 219.
 
-Then (16:59) "where the peeking wolf's light make him dark": wolfBody stood light in Arctic Dawn
-9F9F8F, Cyberpunk Night 00B8C1 and Underwater Realm 2EA1A4, and at a mid gray in Lunar Eclipse
-494949. Oj (17:05) "cyberpunk leave him be; underwater, arctic dawn and eclipse: make him surface
-color just a step darker than the fir shadow". The ground under the wolf's fir, as its shadow
-darkens it, measured from renders: B6B4A5, 0A6979 and 363636. From one and two steps of 0.05 Oklab L
+At 16:59 the peeking wolf's wolfBody was light in Arctic Dawn (9F9F8F) and Underwater Realm
+(2EA1A4), and mid gray in Lunar Eclipse (494949). The new color needed to sit just below the
+lightness of the ground in the fir's shadow. The three ground colors
+measured B6B4A5, 0A6979 and 363636. From one and two steps of 0.05 Oklab L
 below it, Oj (17:07) took one in each: wolfBody A6A496 in Arctic Dawn, 005B6A in Underwater Realm
 and 292929 in Lunar Eclipse. Arctic Dawn's shadow lies on pale snow, so its wolf came out a shade
 lighter than he stood.
@@ -4817,10 +4679,9 @@ frame's Ripples for it. That is 10 to 20 clipped strokes a duck each frame: noth
 the CPU backend, and not measured under Direct2D, where each is an axis-aligned clip. Oj saw it
 animated (17:25, "this is right").
 
-Then (17:30) "Make rain droplets more translucent". Of drops at half, 35%, a quarter and 18% of the
-color's alpha times the rain's opacity, in Stormy Night and Toxic Waste, the two themes with rain,
-Oj (17:32) took a quarter: drawRain fills them at rain.opacity * 0.25, where it was 0.5. The Chase's
-rain is the same drops.
+Then (17:30) "Make rain droplets more translucent". The samples used 50%, 35%, 25% and 18% of
+the color's alpha times the rain's opacity. Oj chose 25% at 17:32. In both the Mill and the
+Chase, drawRain now fills the drops at rain.opacity * 0.25, down from 0.5.
 
 Then (17:38) "Make the dust flow more chaotic". Every streak drifted the same three widths a cycle
 on a level line. drawBlowingDust gives each mote a whole number of widths a cycle, two to five, a
@@ -4831,19 +4692,18 @@ along the way its mote moves, from 0.4 to 2 times its 2.5 units as the mote goes
 than its drift. That cut was first only mocked up; Oj (17:43, 17:44) "There's no change", "No change
 in the tree", and a stronger one went in - gusts of 20 to 60 units at 8 to 20 turns, eddies of 12 to
 42 at 15 to 40, one to five widths - then (17:47) "Less chaotic", one between, and (17:49) "The
-first version seems all right, but that was not in the tree": the first stands. Sahara Heat, Desert
-Dusk, Steampunk Adventure and Vintage Noir blow dust, in both scenes.
+first version seems all right, but that was not in the tree": the first stands. Sahara Heat,
+Steampunk and Vintage Noir blow dust in both scenes.
 
 Then (17:56) "dust effect uses 3 colors: from the very dark (the current one) to the very light".
 A middle tone halfway in Oklab between effectColor1 and a light end was mocked, with the light end
 in cream, near white or sand. It would have needed an effectColor3, which shifts every color after
 it, and Oj (18:03) dropped it: "no middle tone then - only dark and light". Of the light ends again
 and effectColor2 as it was, Oj (18:07) took near white in all three - Oklab L 0.97 at 8% of the
-dust's chroma, in its hue: Sahara Heat F9F4F0, Steampunk Adventure F9F4F2, Vintage Noir F5F5F5.
-effectColor2 holds it, which none of the three drew anything with; Steampunk Adventure's comment on
+dust's chroma, in its hue: Sahara Heat F9F4F0, Steampunk F9F4F2, Vintage Noir F5F5F5.
+effectColor2 holds it, which none of the three drew anything with; Steampunk's comment on
 it, steam puffs, went. BlowingDust takes color1 and color2 as FallingLeaves does, every other streak
 in each, and drawWeather hands it the theme's two effect colors, so the Chase's dust is the same.
-Desert Dusk's two are one gold, and its dust stays one color.
 
 Then (18:48) "Let's try randomize color from 1 to 2". Each streak at a random point between the two
 was shown, blended straight or in even steps of Oklab lightness; Oj (19:00) "A". drawBlowingDust
@@ -4879,8 +4739,7 @@ pseudoRandom, which is the same sum.
 share themes", then "1. shared" and "go"). The pick, the crossfade and animationTick went into
 ThemeBlend for ChaseScene to use as well, readoutColors into readoutColorsOf, and the weather block
 into drawWeather. The background bitmap is redrawn when wornVersion() moves. Renders of Fresh
-Spring, Calm Night, Winter Frost, Golden Hour and Cyberpunk Night came out the same to the bit
-before and after.
+Morning, Calm Night, Winter Frost and Golden Hour matched bit for bit before and after.
 
 The crossfade's step reads its target from a member, m_crossFadeTarget, as MillScene's did through
 m_nextTheme. AnimationController::start leaves an animation already heading to the same end value
@@ -4913,7 +4772,7 @@ picked from turned the limbs light below a sky luminance; carried to every limb,
 Twilight's legs and Vintage Noir's horns worse, 2.4 to 1.2 and 2.5 to 1.1, where the backdrop is
 middling. Comparing the contrast of either color never makes a limb worse, and the night themes
 come out as in those renders. Where neither stands out the limbs stay as they were: Lunar Eclipse,
-whose body and detail are one gray, and the legs in Underwater Realm and Cyberpunk Night.
+whose body and detail are one gray, and the legs in Underwater Realm.
 
 The backdrops are read off the theme in MillScene::draw: the sky's gradient at 0.58 of the height,
 and the front hill's at 0.38 of its own, darkened by a tenth as drawHills does.
@@ -5069,7 +4928,7 @@ slope rather than painted along the ground line.
 
 **The hedges nearly vanished on most themes** (Oj: "check the hedges contrast on themes"). Measured
 against the ground they stand on, the hedge color came out at 1.01 to 1.33 of contrast in 22 of the
-24 themes - pastel, night and neon alike, where 1.0 is no contrast at all.
+24 themes tested at the time - pastel, night and neon alike, where 1.0 is no contrast at all.
 
 **Contrast was settled in clear air, once for the object** (Oj: "you don't measure contrast on
 layers. You measure contrast and calculate a contrast color one time for objects and not for
@@ -5083,7 +4942,7 @@ them right on every theme with a simple formula"). Each round of it fixed one th
 another: the black-and-white pole turned Lunar Eclipse's hedges to the hardest contrast a soft theme
 had, and the gentler pole left other themes flat. A hedge has to read on a high-contrast picture and
 vanish into a washed-out one, which no color derived from the hills can do. So the hedge is a theme
-color now, `SceneTheme::hedge`, stated beside the rest in each of the 24 themes; the scenes only
+color now, `SceneTheme::hedge`, stated beside the rest in each theme; the scenes only
 haze it, at 0.2 for the meadow and 0.06 for the far pieces, and the far crowns stay the leaves
 shaded 0.3 in clear air and hazed after. The measuring script and the floor went with the formula.
 
@@ -5128,7 +4987,7 @@ crowns as a ribbon in the air (Oj: "what is this snake-like ribbon hanging in th
 across the tree crowns supposed to depict?").
 
 **The sky's clouds and the far cover were read in the scene**, not in a mock: `MillScene.exe --scene
-Chase --theme "Clear Day" --render ...` at 1920 and 3840 wide, and in Midnight, Paper Sketch and
+Chase --theme "Fresh Morning" --render ...` at 1920 and 3840 wide, and in Midnight, Paper Sketch and
 Underwater Realm. Forty frames at 1920x1080 render in 2.07 s against the Mill's 3.04 s on the same
 machine, the PNG encoding included in both.
 
@@ -5177,8 +5036,8 @@ become 100 in the scene's frame. The readout's `pix` line and the chart's dimens
 size, and the benchmark wraps the upscale with the scene's drawing, so `ms` is the whole frame's
 scene work.
 
-**The bilinear pass measured** on this machine, window 2140 x 1740, CPU backend, Clear Day, first
-frames dropped:
+**The bilinear pass measured** on this machine, window 2140 x
+1740, CPU backend, Fresh Morning, first frames dropped:
 
 | scene | share | pix | draw | FPS |
 |---|---|---|---|---|
@@ -5194,13 +5053,13 @@ sharp. That pass is gone; see the box below.
 
 **The box upscale, 2026-11-30.** The scalar bilinear pass was the cost at 4K, so it became a box:
 a two-source-pixel-per-panel-pixel ratio is an AVX2 block copy, and any other ratio a weighted area
-average. On the same 2140 x 1740 window (Mill, Clear Day): 100% 9.66 ms, 50% 4.86 ms, 33% 3.38 ms;
+average. On the same 2140 x 1740 window (Mill, Fresh Morning): 100% 9.66 ms, 50% 4.86 ms, 33% 3.38 ms;
 the 100% path is the native draw and did not change. The 50% picture is sharp, the 33% visibly
 blockier at the mill's edges and the cow, and the readout and menus stay sharp. The CPU reading
 fell from 521 to 254 percent at 50% and from 404 to 134 at 33%.
 
 **A matched 100% A/B.** The 100% case was first read on the changed build only, so a clean worktree
-at HEAD was built beside it and the two were alternated four times at 1600x895 (Mill, Clear Day,
+at HEAD was built beside it and the two were alternated four times at 1600x895 (Mill, Fresh Morning,
 CPU, `CLAFI_FPS_TRACE`, 12 samples a run after 4 warm-up seconds): before 4.64, 4.65, 4.68 and
 4.66 ms of draw, after 4.65, 4.66, 4.69 and 4.67; frame 15.62 ms in every run, pix 1600x895 in every
 run. The +0.01 ms median is inside the 0.04 ms run-to-run spread, so the native path carries no

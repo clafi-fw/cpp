@@ -140,9 +140,9 @@ fast path that stores a color at 255 whole is not asked for, because compositeRa
 one by its weight.
 
 Chase at 3840 x 1984 on the Linux CPU backend, a Release clang build: draw fell from 41.5 to 25.2
-ms a frame, the sky alone from 13.7 to 3.9, and the meadow from 3.5 to 0.9. Eleven frames drawn at
-that size - the mill, Chase in Clear Day, Twilight, Stormy Night and Sahara Heat, Bot Talent,
-Ghost, Clockwork, Comet, Earth and Orrery - came out the same bit for bit.
+ms a frame, the sky alone from 13.7 to 3.9, and the meadow from 3.5 to 0.9. All eleven test frames
+matched bit for bit. The tests covered the mill, Chase, Bot Talent, Ghost, Clockwork, Comet,
+Earth and Orrery. The Chase samples included Fresh Morning, Twilight and Sahara Heat.
 
 ## streamFillPixels
 

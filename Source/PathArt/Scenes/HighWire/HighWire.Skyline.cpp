@@ -3,6 +3,7 @@ module ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.StarsEffect;
+import ClaFi.PathArt.Types;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -41,15 +42,36 @@ namespace ClaFi::PathArt::HighWire
         return y;
     }
 
+    CitySky skyColors(const HighWireTheme theme)
+    {
+        switch (theme)
+        {
+        case HighWireTheme::Sunset:
+            return { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0xD8FFEBAB, 0x1ABC8491 };
+        case HighWireTheme::Night:
+            return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFFB7CCE2, 0x9DB9D9F0, 0x201A2444 };
+        case HighWireTheme::Dawn:
+            return { 0xFFC3A0D4, 0xFFFFD6AF, 0xFFEDB5B1, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
+        case HighWireTheme::Midday:
+            return { 0xFF3EB5E3, 0xFFD8F6F5, 0xFFFFF2CC, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
+        case HighWireTheme::Twilight:
+            return { 0xFF563685, 0xFFB6559E, 0xFFFF927B, 0xFF512C66, 0xFFFCC7D4, 0xBDFFC0CF, 0x352D256D };
+        case HighWireTheme::Snowfall:
+            return { 0xFF819FBA, 0xFFDAE4E7, 0xFFCEDDE1, 0xFF78899D, 0xBEE8F8FF, 0x88F9FFFF, 0x3891A6C3 };
+        }
+        noReach("Unknown city sky");
+    }
+
     void drawSkyDetails(const Avenue& avenue)
     {
         const SceneFrame& frame = avenue.frame;
         const FloatPoint sun = sunPosition(avenue);
-        const bool night = avenue.theme == HighWireTheme::Night;
+        const SceneTheme& palette = cityPalette(avenue.theme);
+        const CitySky colors = skyColors(avenue.theme);
         frame.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
             { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
-            night ? 0xFFF4F6F1 : 0xFFFFF7C8, night ? 0xFFB7CCE2 : 0xFFFFE4A1));
-        if (night && isVisible(frame, FloatRect::FromCenter(sun, FloatPoint{ k_sunRadius })))
+            palette.sunDisk, colors.diskBottom));
+        if (isMoonlit(avenue.theme) && isVisible(frame, FloatRect::FromCenter(sun, FloatPoint{ k_sunRadius })))
         {
             constexpr float k_moonDrawingRadius{ 34 };
             const SceneFrame moon = frame.within(Matrix3x2::Translation(sun)
@@ -124,7 +146,7 @@ namespace ClaFi::PathArt::HighWire
                 wisp.cubicTo({ x + length * 0.32f, y }, { x, y + thickness * 1.5f }, { x - length, y });
                 wisp.close();
                 cloud.fillPath(wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
-                    night ? 0x388998BC : 0x48FFE2B3, night ? 0x201A2444 : 0x1ABC8491));
+                    palette.cloud, colors.cloudShade));
             }
         }
     }
@@ -411,35 +433,13 @@ namespace ClaFi::PathArt::HighWire
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
-    void drawStreetWindowReflection(const SceneFrame& frame, const Avenue& avenue, const Building& building,
-        const PixelPath& panes, const float lowestSill, const Color glass)
-    {
-        const AvenueHaze haze = avenue.streetHaze(building.front);
-        const float riverDepth = (avenue.height - avenue.horizon) * avenue.tunnelBackDepth();
-        const float lot = k_skylineSpacing[1];
-        const FloatPoint farEave = building.wallPoint(avenue, building.back, building.roof, 0);
-        const FloatPoint nearEave = building.wallPoint(avenue, building.front, building.roof, 0);
-        // One view of the water spans the receding facade, so the tower shadow continues between panes.
-        const FloatPoint along = (farEave - nearEave) * (1 / (3 * lot));
-        const FloatPoint origin = nearEave + along * lot;
-        const SceneFrame reflection = frame.within(Matrix3x2{
-            .a = along.x, .b = along.y, .d = building.front * (lowestSill - building.roof) / riverDepth,
-            .e = origin.x, .f = origin.y
-        });
-        {
-            const ScopedCanvasClip clipScope{ frame.canvas, panes, &frame.toCanvas };
-            reflection.fillRectangle({ -lot, 0, 2 * lot, riverDepth }, riverGradient(avenue.theme, haze, 0, riverDepth));
-            drawRiverTowerShadow(reflection, avenue, haze, riverDepth);
-        }
-        frame.fillPath(panes, SolidColor{ glass.withOpacity(1 - k_riverReflection) });
-    }
-
     void drawNightSky(const Avenue& avenue, const float cycleTime)
     {
         const FloatRect bounds{ -avenue.halfWidth, 0, avenue.halfWidth, avenue.height };
+        const CitySky colors = skyColors(avenue.theme);
         avenue.frame.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, avenue.height }, {
-            { 0, 0xFF0B1028 }, { .22f, 0xFF172346 }, { .45f, 0xFF334972 },
-            { .65f, 0xFF667493 }, { 1, 0xFF252E49 }
+            { 0, cityPalette(avenue.theme).skyTop }, { .22f, colors.upper }, { .45f, colors.lower },
+            { .65f, colors.horizon }, { 1, colors.base }
         } });
 
         const float bottom = .63f * avenue.height;
@@ -460,19 +460,21 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame& sky = avenue.frame;
         const float height = avenue.height;
         const FloatPoint sun = sunPosition(avenue);
-        if (avenue.theme == HighWireTheme::Night)
+        const SceneTheme& palette = cityPalette(avenue.theme);
+        const CitySky colors = skyColors(avenue.theme);
+        if (isMoonlit(avenue.theme))
         {
-            sky.drawGlow(sun, 132, 0x526E9BDE);
-            sky.drawGlow(sun, 61, 0x9DB9D9F0);
+            sky.drawGlow(sun, 132, palette.sunGlow);
+            sky.drawGlow(sun, 61, colors.innerGlow);
         }
         else
         {
             sky.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
-                { 0, 0xFF966F80 }, { 0.19f, 0xFFEAA289 }, { 0.405f, 0xFFFFCA88 },
-                { 0.55f, 0xFFF8A665 }, { 0.70f, 0xFFC98A79 }, { 1, 0xFF665261 }
+                { 0, palette.skyTop }, { .19f, colors.upper }, { .405f, palette.skyBottom },
+                { .55f, colors.lower }, { .70f, colors.horizon }, { 1, colors.base }
             } });
-            sky.drawGlow(sun, 205, 0xBDFFDE89, 0.78f);
-            sky.drawGlow(sun, 96, 0xD8FFEBAB);
+            sky.drawGlow(sun, 205, palette.sunGlow, 0.78f);
+            sky.drawGlow(sun, 96, colors.innerGlow);
         }
         drawSkyDetails(avenue);
     }

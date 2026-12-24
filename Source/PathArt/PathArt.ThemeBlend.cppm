@@ -25,6 +25,8 @@ namespace ClaFi::PathArt
         [[nodiscard]] const SceneTheme& worn() const { return m_worn; }
         // Moves on with every step of the blend, so a scene can tell what it kept has gone stale.
         [[nodiscard]] std::uint64_t wornVersion() const { return m_wornVersion; }
+        // The palette's share of the current blend, for scenes that cache a layer per palette.
+        [[nodiscard]] float paletteShare(std::size_t index) const;
         // Crossfades from the current blend to a palette in themes().
         void pick(std::size_t index);
         // Wears the theme at `index` at once, with no crossfade: what a render draws.
@@ -39,7 +41,7 @@ namespace ClaFi::PathArt
         // Moves the crossfade on between the timer's ticks.
         void tick();
     private:
-        void crossFadeToPicked();
+        void crossFadeTo(std::size_t index);
     private:
         ThemeSet m_themes;
         std::size_t m_pickedIndex{};
@@ -47,6 +49,8 @@ namespace ClaFi::PathArt
         SceneTheme m_worn{};
         SceneTheme m_crossFadeStart{}; // what was worn when the crossfade began
         SceneTheme m_crossFadeTarget{};
+        std::vector<float> m_startShares;
+        float m_progress{ 1.0f };
         SceneWeather m_weather{};
         std::uint64_t m_wornVersion{ 0 };
         AnimationController m_animator{};

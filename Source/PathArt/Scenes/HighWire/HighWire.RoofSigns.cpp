@@ -244,6 +244,48 @@ namespace ClaFi::PathArt::HighWire
         bottomLetters.lineTo(face.point(99, 17));
     }
 
+    NeonTubes rooftopNeonTubes(const RooftopNeonFace& face, const int buildingIndex)
+    {
+        if (buildingIndex == k_iceCreamRooftopBuilding)
+        {
+            constexpr Color k_mint{ 0xFF60FFD0 };
+            NeonTubes tubes(4);
+            auto& cone = tubes[0];
+            auto& scoops = tubes[1];
+            auto& ice = tubes[2];
+            auto& cream = tubes[3];
+            addIceCreamNeon(face, cone.path, scoops.path, ice.path, cream.path);
+            cone.emission = 0xFFFFC578;
+            scoops.emission = 0xFFFF79AA;
+            ice.emission = k_mint;
+            cream.emission = k_mint;
+            return tubes;
+        }
+        if (buildingIndex == k_musicRooftopBuilding)
+        {
+            NeonTubes tubes(1);
+            addMusicNeon(face, tubes.front().path);
+            tubes.front().emission = 0xFFC164FF;
+            return tubes;
+        }
+        NeonTubes tubes(2);
+        auto& emblem = tubes.front();
+        auto& letters = tubes.back();
+        if (hasCafeNeon(buildingIndex))
+        {
+            addCafeNeon(face, emblem.path, letters.path);
+            emblem.emission = 0xFFFFB574;
+            letters.emission = 0xFFFF8B75;
+        }
+        else
+        {
+            addOpticianNeon(face, emblem.path, letters.path);
+            emblem.emission = 0xFFFFC578;
+            letters.emission = 0xFFFF799F;
+        }
+        return tubes;
+    }
+
     void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex,
         const AvenueHaze& haze)
     {
@@ -261,55 +303,34 @@ namespace ClaFi::PathArt::HighWire
         }
         frame.drawPath(rack, SolidColor{ metal }, .85f * scale);
 
-        const auto lightTubes = [&](const PixelPath& tubes, const Color emission, const float brightness = 1.0f) {
-            const Color glass = haze.glowing(emission);
-            const Color core = haze.glowing(Color::between(emission, 0xFFFFF4DC, .75f * brightness));
-            frame.drawPath(tubes, {
-                PathDrawLayer::OuterGlow(glass.withOpacity(.58f * brightness), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
+        const NeonTubes tubes = rooftopNeonTubes(face, buildingIndex);
+        const auto backing = [&](const Color color, const float width) {
+            for (const NeonTube& tube : tubes)
+            {
+                frame.drawPath(tube.path, SolidColor{ haze(color) }, width * scale);
+            }
+        };
+        if (buildingIndex == k_iceCreamRooftopBuilding)
+        {
+            backing(0xFF5C4A51, 3.2f);
+        }
+        else if (buildingIndex == k_musicRooftopBuilding)
+        {
+            backing(0xFF666C65, 3.4f);
+        }
+        else if (hasCafeNeon(buildingIndex))
+        {
+            backing(0xFF965951, 3.2f);
+        }
+        for (const NeonTube& tube : tubes)
+        {
+            const Color glass = haze.glowing(tube.emission);
+            const Color core = haze.glowing(Color::between(tube.emission, 0xFFFFF4DC, .75f));
+            frame.drawPath(tube.path, {
+                PathDrawLayer::OuterGlow(glass.withOpacity(.58f), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.9f * scale),
                 PathDrawLayer::Stroke(core, .72f * scale)
             });
-        };
-        PixelPath letters;
-        if (buildingIndex == k_iceCreamRooftopBuilding)
-        {
-            PixelPath cone;
-            PixelPath scoops;
-            PixelPath topLetters;
-            PixelPath bottomLetters;
-            addIceCreamNeon(face, cone, scoops, topLetters, bottomLetters);
-            const SolidColor backing{ haze(0xFF5C4A51) };
-            frame.drawPath(cone, backing, 3.2f * scale);
-            frame.drawPath(scoops, backing, 3.2f * scale);
-            frame.drawPath(topLetters, backing, 3.2f * scale);
-            frame.drawPath(bottomLetters, backing, 3.2f * scale);
-            lightTubes(cone, 0xFFB08F70, .42f);
-            lightTubes(scoops, 0xFFB07E8C, .42f);
-            lightTubes(topLetters, 0xFF6F8C80, .35f);
-            lightTubes(bottomLetters, 0xFF6F8C80, .35f);
-            return;
         }
-        if (buildingIndex == k_musicRooftopBuilding)
-        {
-            addMusicNeon(face, letters);
-            frame.drawPath(letters, SolidColor{ haze(0xFF666C65) }, 3.4f * scale);
-            lightTubes(letters, 0xFF93B3A7, .38f);
-            return;
-        }
-        PixelPath emblem;
-        const bool hasCafeSign = hasCafeNeon(buildingIndex);
-        if (hasCafeSign)
-        {
-            addCafeNeon(face, emblem, letters);
-            const SolidColor copper{ haze(0xFF965951) };
-            frame.drawPath(emblem, copper, 3.2f * scale);
-            frame.drawPath(letters, copper, 3.2f * scale);
-        }
-        else
-        {
-            addOpticianNeon(face, emblem, letters);
-        }
-        lightTubes(emblem, hasCafeSign ? 0xFFFFB574 : 0xFFFFC578);
-        lightTubes(letters, hasCafeSign ? 0xFFFF8B75 : 0xFFFF799F);
     }
 }

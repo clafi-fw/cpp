@@ -129,7 +129,7 @@ namespace ClaFi::PathArt
         static constexpr bool k_defaultFollowWalker{ true };
         static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = .9f, .zoomPan = {} };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
-        std::array<std::unique_ptr<CityLayers>, 2> m_cities{};
+        std::array<std::unique_ptr<CityLayers>, HighWire::k_cityThemeCount> m_cities{};
         bool m_followWalker{ k_defaultFollowWalker };
         std::optional<bool> m_followAfterDrag{};
         CameraFraming m_framing{ k_defaultFraming };

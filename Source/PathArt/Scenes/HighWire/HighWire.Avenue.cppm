@@ -1,6 +1,8 @@
 export module ClaFi.PathArt.HighWire.Avenue;
 
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.PathArt.Themes;
+import ClaFi.PathArt.Types;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
@@ -29,8 +31,34 @@ namespace ClaFi::PathArt::HighWire
     export enum class HighWireTheme
     {
         Sunset,
-        Night
+        Night,
+        Dawn,
+        Midday,
+        Twilight,
+        Snowfall
     };
+
+    export inline constexpr auto k_cityThemeCount = Themes::highWire.palettes.size();
+    static_assert(k_cityThemeCount == static_cast<std::size_t>(HighWireTheme::Snowfall) + 1);
+
+    export constexpr const SceneTheme& cityPalette(const HighWireTheme theme)
+    {
+        return Themes::highWire.palettes[static_cast<std::size_t>(theme)];
+    }
+
+    export constexpr bool isMoonlit(const HighWireTheme theme)
+    {
+        return cityPalette(theme).hasStars > 0;
+    }
+
+    // Scene layers store function pointers. Bind the palette to each drawing at compile time.
+    export template<typename Make>
+    constexpr auto cityThemeTable(Make make)
+    {
+        return [&]<std::size_t... indices>(std::index_sequence<indices...>) {
+            return std::array{ make.template operator()<static_cast<HighWireTheme>(indices)>()... };
+        }(std::make_index_sequence<k_cityThemeCount>{});
+    }
 
     export inline constexpr float k_viewFraction{ .70f };
     inline constexpr float k_avenueHeight{ 670 };
@@ -50,6 +78,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_horizonParallax{ 0.36f };
     export inline constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
 
+    export inline constexpr float k_buildingOffset{ 1.30f }; // in road half-widths
     export inline constexpr float k_shopDoorStart{ .39f };
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
@@ -60,7 +89,6 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_windowGlowOpacity{ .50f };
     export inline constexpr float k_shopWindowGlowOpacity{ .30f };
     export inline constexpr float k_atticHeight{ 9 };
-    export inline constexpr float k_riverReflection{ .84f };
     export inline constexpr Color k_cityShadow{ 0xFF1D192A };
     export inline constexpr float k_chimneyHeight{ 17 };
     inline constexpr float k_tvAntennaHalfSpan{ 15 };
@@ -90,6 +118,15 @@ namespace ClaFi::PathArt::HighWire
         return std::lerp(distantShade, .57f, smoothStep(.16f, .50f, depth));
     }
 
+    // A sign and its reflection share the paths and colors of the luminous tubes.
+    export struct NeonTube
+    {
+        PixelPath path;
+        Color emission;
+    };
+
+    export using NeonTubes = std::vector<NeonTube>;
+
     export struct AvenueHaze
     {
         Color air;
@@ -115,16 +152,28 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr Color ambientColor(const HighWireTheme theme, const Color color)
     {
-        if (theme == HighWireTheme::Sunset)
-        {
-            return color;
-        }
-        return {
-            static_cast<ColorByte>((color.red + color.blue) / 6),
-            static_cast<ColorByte>((3 * color.green + color.blue) / 8),
-            static_cast<ColorByte>((color.red + 4 * color.blue) / 6),
-            color.alpha
+        const int r = color.red;
+        const int g = color.green;
+        const int b = color.blue;
+        const auto lit = [alpha = color.alpha](const int red, const int green, const int blue) {
+            return Color{ static_cast<ColorByte>(red), static_cast<ColorByte>(green), static_cast<ColorByte>(blue), alpha };
         };
+        switch (theme)
+        {
+        case HighWireTheme::Sunset:
+            return color;
+        case HighWireTheme::Night:
+            return lit((r + b) / 6, (3 * g + b) / 8, (r + 4 * b) / 6);
+        case HighWireTheme::Dawn:
+            return lit(16 + (6 * r + b) / 8, 8 + (5 * g + b) / 8, 27 + (2 * r + 5 * b) / 8);
+        case HighWireTheme::Midday:
+            return lit(8 + (6 * r + g) / 8, 24 + (r + 6 * g) / 8, 33 + (2 * r + 4 * b) / 7);
+        case HighWireTheme::Twilight:
+            return lit(7 + (3 * r + b) / 8, 3 + (2 * g + b) / 8, 15 + (2 * r + 5 * b) / 8);
+        case HighWireTheme::Snowfall:
+            return lit(15 + (2 * r + 3 * b) / 8, 28 + (r + 4 * g + b) / 8, 46 + (3 * r + 3 * b) / 8);
+        }
+        noReach("Unknown city lighting");
     }
 
     export struct Avenue
@@ -217,6 +266,21 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(color, air, amount * k_glowHazeShare).withAlpha(color.alpha);
     }
 
+    constexpr Color streetAirColor(const HighWireTheme theme)
+    {
+        switch (theme)
+        {
+        case HighWireTheme::Sunset:
+        case HighWireTheme::Night:
+            return ambientColor(theme, 0xFFB78773);
+        case HighWireTheme::Twilight:
+            // The towers rise above the bright orange horizon into a darker band of sky.
+            return 0xFFA85B8A;
+        default:
+            return cityPalette(theme).skyBottom;
+        }
+    }
+
     // At a given distance the same share of every surface color gives way to the air.
     constexpr AvenueHaze Avenue::streetHaze(const float depth) const
     {
@@ -224,7 +288,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_nearPlaneDistance{ .20f };
         const float distance = depth > 0 ? std::max(1 / depth, k_nearPlaneDistance)
             : std::numeric_limits<float>::infinity();
-        return { ambientColor(theme, 0xFFB78773), 1 - k_halfContrastDistance / (k_halfContrastDistance + distance) };
+        return { streetAirColor(theme), 1 - k_halfContrastDistance / (k_halfContrastDistance + distance) };
     }
 
     LinearGradient Avenue::pavementGradient(const auto& colorAt) const
@@ -260,7 +324,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const float railwayBack = avenue.tunnelBackDepth();
         constexpr float k_railwayFront{ k_tunnelDepth * k_lotScale };
-        const float curb = 1.30f * avenue.roadHalfWidth;
+        const float curb = k_buildingOffset * avenue.roadHalfWidth;
         for (const int side : { -1, 1 })
         {
             const float sideLimit = side < 0 ? -avenue.sceneryBounds.left : avenue.sceneryBounds.right;

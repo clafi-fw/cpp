@@ -89,6 +89,8 @@ namespace ClaFi::PathArt::Themes
             .skyTop = 0xFF966F80,
             .skyBottom = 0xFFFFCA88,
             .sunDisk = 0xFFFFF7C8,
+            .sunGlow = 0xBDFFDE89,
+            .cloud = 0x48FFE2B3,
             .petal1 = 0xFFFFDBE5,
             .petal2 = 0xFFEC87AB
         },
@@ -97,9 +99,54 @@ namespace ClaFi::PathArt::Themes
             .skyTop = 0xFF0B1028,
             .skyBottom = 0xFF667493,
             .sunDisk = 0xFFF4F6F1,
+            .sunGlow = 0x526E9BDE,
+            .cloud = 0x388998BC,
             .petal1 = 0xFFFFDCEC,
             .petal2 = 0xFFFFA1C9,
-            .nightLighting = 1.0f
+            .hasStars = 1.0f
+        },
+        SceneTheme{
+            .name = L"Dawn",
+            .skyTop = 0xFF786FAE,
+            .skyBottom = 0xFFFFBAC0,
+            .sunDisk = 0xFFFFFBE8,
+            .sunGlow = 0xDCFFAF9D,
+            .cloud = 0x67FFF5E8,
+            .petal1 = 0xFFFFE8EF,
+            .petal2 = 0xFFF47599,
+            .hasPetals = 1.0f
+        },
+        SceneTheme{
+            .name = L"Midday",
+            .skyTop = 0xFF197AC6,
+            .skyBottom = 0xFF94E2F3,
+            .sunDisk = 0xFFFFFFFF,
+            .sunGlow = 0x96FFFBD7,
+            .cloud = 0xA8FFFFFF,
+            .petal1 = 0xFFFFC2DD,
+            .petal2 = 0xFFE8739D
+        },
+        SceneTheme{
+            .name = L"Twilight",
+            .skyTop = 0xFF231848,
+            .skyBottom = 0xFFFF927B,
+            .sunDisk = 0xFFFFF0DC,
+            .sunGlow = 0x91937EEF,
+            .cloud = 0x65FAA0D4,
+            .petal1 = 0xFFFFDCED,
+            .petal2 = 0xFFFF91CC,
+            .hasStars = 1.0f
+        },
+        SceneTheme{
+            .name = L"Snowfall",
+            .skyTop = 0xFF586D8C,
+            .skyBottom = 0xFFB8D1DE,
+            .sunDisk = 0xFFEFF7FF,
+            .sunGlow = 0x94E3F4FF,
+            .cloud = 0x79F0F9FF,
+            .petal1 = 0xFFFFC7D9,
+            .petal2 = 0xFFDA6A98,
+            .hasSnow = 1.0f
         }
     };
 

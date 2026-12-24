@@ -629,7 +629,7 @@ namespace ClaFi::PathArt::HighWire
             const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
             for (const int side : { -1, 1 })
             {
-                const float x = side * 1.035f * avenue.roadHalfWidth * depth;
+                const float x = side * k_streetLampPostOffset * avenue.roadHalfWidth * depth;
                 const SceneFrame post = avenue.uprightAt(ground, { x, y }, scale);
                 if (!isVisible(post, { -24, -45, 24, 2 }))
                 {
@@ -641,10 +641,11 @@ namespace ClaFi::PathArt::HighWire
                 mast.moveTo(0, -1.5f);
                 mast.lineTo(0, -28);
                 mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
-                mast.lineTo(-13.0f * side, -35.5f);
+                mast.lineTo(-k_streetLampReach * side, -k_streetLampHeight - .5f);
                 post.drawPath(mast, pole.brush, 2 * pole.halfWidth);
                 post.fillRoundedRectangle({ -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
-                drawLuminaire(post.within(Matrix3x2::Translation(-13.0f * side, -35)), 3.3f, k_streetLampLight, haze);
+                const SceneFrame fixture = post.within(Matrix3x2::Translation(-k_streetLampReach * side, -k_streetLampHeight));
+                drawLuminaire(fixture, k_streetLampHalfWidth, k_streetLampLight, haze);
             }
         }
         drawPedestrians(avenue, ground, remainingPeople, nearDepth);

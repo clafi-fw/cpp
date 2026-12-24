@@ -342,15 +342,33 @@ namespace ClaFi::PathArt::HighWire
             Color upperPleat, middlePleat, lowerPleat;
             Color lining, stitching;
         };
-        static constexpr Fabric k_sunsetFabric{
-            0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
-            0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D, 0xB7F7BA77
-        };
-        static constexpr Fabric k_nightFabric{
-            0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
-            0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70, 0xC8F6E9FF
-        };
-        const Fabric& fabric = theme == HighWireTheme::Night ? k_nightFabric : k_sunsetFabric;
+        static constexpr std::array<Fabric, k_cityThemeCount> k_fabrics{ {
+            { // Sunset
+                0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
+                0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D, 0xB7F7BA77
+            },
+            { // Night
+                0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
+                0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70, 0xC8F6E9FF
+            },
+            { // Dawn
+                0xFF50243E, 0xFF8F3A62, 0xEAC05D80, 0xD3ED879E,
+                0x19542D46, 0x5661354D, 0x7878314A, 0xFF74304B, 0xCEFFDDD1
+            },
+            { // Midday
+                0xFF172E51, 0xFF175880, 0xEA127B96, 0xD337A0AA,
+                0x19131D40, 0x56133356, 0x78123857, 0xFF114465, 0xD7ADF3E7
+            },
+            { // Twilight
+                0xFF49204E, 0xFFB05D73, 0xEAE7957D, 0xE6FFDA9D,
+                0x1967386A, 0x56A55661, 0x78BA6962, 0xFF863F5E, 0xDCFFF0BA
+            },
+            { // Snowfall
+                0xFF401F37, 0xFF821938, 0xEAAF2544, 0xD3DD4658,
+                0x19501B30, 0x5666162E, 0x78771931, 0xFF66142B, 0xCCFFD8BE
+            }
+        } };
+        const Fabric& fabric = k_fabrics[static_cast<std::size_t>(theme)];
         torso.fillPath(dress,
                   LinearGradient {
                       { -10 * heading, -112 },
@@ -931,12 +949,18 @@ namespace ClaFi::PathArt::HighWire
                 return;
             }
         }
-        const bool night = theme == HighWireTheme::Night;
-        const Color legColor = night ? 0xFFAA8582 : 0xFF7E5343;
+        struct Skin
+        {
+            Color legs, arms, face;
+        };
+        constexpr Skin k_day{ 0xFF7E5343, 0xFF63413E, 0xFF5C3B38 };
+        constexpr Skin k_night{ 0xFFAA8582, 0xFFAA8787, 0xFFA38386 };
+        constexpr Skin k_twilight{ 0xFFF9C49C, 0xFFFFD1AD, 0xFFF0B596 };
+        const Skin skin = theme == HighWireTheme::Twilight ? k_twilight : isMoonlit(theme) ? k_night : k_day;
         drawLeg(figure, pose.farFoot, { bodyX + hipAcross, bodyHeight - k_hipHeight }, farHeight,
-            farGrade, pose.standing, legColor);
+            farGrade, pose.standing, skin.legs);
         drawLeg(figure, pose.nearFoot, { bodyX - hipAcross, bodyHeight - k_hipHeight }, nearHeight,
-            nearGrade, pose.standing, legColor);
+            nearGrade, pose.standing, skin.legs);
         const SceneFrame torso = figure.within(Matrix3x2::Translation(bodyX, bodyHeight));
         const Matrix3x2 lean = Matrix3x2::Translation(0, k_waistY) * Matrix3x2::RotationDeg(pose.lean) *
                                Matrix3x2::Translation(0, -k_waistY);
@@ -947,14 +971,13 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame upper = torso.within(upperBend);
         const float sway = (pose.strideArmSway + std::sin(3 * angle - .4f) +
             pose.standing * .55f * std::sin(5 * angle - .4f)) * std::cos(pose.chestYaw);
-        const Color armColor = night ? 0xFFAA8787 : 0xFF63413E;
-        drawArm(upper, -1, pose.chestYaw, pose.opening, sway, armColor);
-        drawArm(upper, 1, pose.chestYaw, pose.opening, sway, armColor);
+        drawArm(upper, -1, pose.chestYaw, pose.opening, sway, skin.arms);
+        drawArm(upper, 1, pose.chestYaw, pose.opening, sway, skin.arms);
         const Neckline neckline = necklineAt(pose.chestYaw);
         const float blink = dormerEyeOpening(fractionalPart(angle / (4 * k_2Pi) - 4.0f / k_sceneSeconds) *
             k_sceneSeconds);
         drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
-            -1.2f, -.4f * pose.lean, blink, night ? 0xFFA38386 : 0xFF5C3B38);
+            -1.2f, -.4f * pose.lean, blink, skin.face);
         drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds, theme);
     }
 
@@ -987,7 +1010,7 @@ namespace ClaFi::PathArt::HighWire
         addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
         addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
         addSpan(wire.rightAnchor.x, wire.rightDeflection);
-        world.drawPath(cable, SolidColor{ theme == HighWireTheme::Night ? 0xFF11162D : 0xFF544044 }, wire.thickness);
+        world.drawPath(cable, SolidColor{ isMoonlit(theme) ? 0xFF11162D : 0xFF544044 }, wire.thickness);
 
         const auto topOfWire = [&](const float x) {
             return worldHeight(direction * x) - .5f * wire.thickness;

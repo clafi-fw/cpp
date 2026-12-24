@@ -15,6 +15,67 @@ namespace ClaFi::PathArt::HighWire
     // A storefront's halo, as a share of its display glass height.
     constexpr float k_displayGlowShare{ .04f };
 
+    NeonTubes shopNeonTubes(const Shop& shop)
+    {
+        NeonTubes tubes(2);
+        tubes.front().emission = shop.neon;
+        tubes.back().emission = 0xFFFFCA7B;
+        PixelPath& tube = tubes.front().path;
+        PixelPath& accent = tubes.back().path;
+        switch (shop.kind)
+        {
+            case ShopKind::Coffee:
+            {
+                tube.moveTo(-5, -.7f);
+                tube.lineTo(2.5f, -.7f);
+                tube.quadTo({ 2.3f, 3.2f }, { -.8f, 3.2f });
+                tube.quadTo({ -4.5f, 3.2f }, { -5, -.7f });
+                tube.moveTo(2.6f, -.4f);
+                tube.cubicTo({ 6, -1.7f }, { 6, 2.2f }, { 2, 2 });
+                tube.moveTo(-5.4f, 4.7f);
+                tube.lineTo(4.4f, 4.7f);
+                accent.moveTo(-1, -2.2f);
+                accent.cubicTo({ .8f, -3.4f }, { -2.4f, -3.7f }, { -.4f, -5.2f });
+                break;
+            }
+            case ShopKind::Records:
+            {
+                tube.addCubicEllipse({}, 5.6f, 5.6f);
+                tube.moveTo(-3.9f, -.5f);
+                tube.quadTo({ -3.5f, -3.0f }, { -1.4f, -3.6f });
+                accent.addCubicEllipse({}, 1.5f, 1.5f);
+                break;
+            }
+            case ShopKind::IceCream:
+            {
+                tube.moveTo(-4, -.8f);
+                tube.cubicTo({ -4.4f, -7.4f }, { 4.6f, -7.4f }, { 4, -.8f });
+                tube.quadTo({ 2.2f, 1.1f }, { .7f, -.7f });
+                tube.quadTo({ -1.3f, 1.1f }, { -2.4f, -.7f });
+                tube.lineTo(-4, -.8f);
+                accent.moveTo(-3.6f, 1.1f);
+                accent.lineTo(0, 6.2f);
+                accent.lineTo(3.6f, 1.1f);
+                break;
+            }
+            case ShopKind::Glasses:
+            {
+                for (const float x : { -3.5f, 3.5f })
+                {
+                    tube.addCubicEllipse({ x, .4f }, 2.6f, 2.3f);
+                }
+                tube.moveTo(-7.5f, -1.6f);
+                tube.lineTo(-5.9f, -.4f);
+                tube.moveTo(5.9f, -.4f);
+                tube.lineTo(7.5f, -1.6f);
+                accent.moveTo(-1, -.1f);
+                accent.quadTo({ 0, -1.3f }, { 1, -.1f });
+                break;
+            }
+        }
+        return tubes;
+    }
+
     void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const int side,
         const float depth, const FloatPoint center)
     {
@@ -30,73 +91,30 @@ namespace ClaFi::PathArt::HighWire
         sign.drawLine({ wallX, -4 }, { 0, -4 }, bracket, 1.1f);
         sign.drawLine({ wallX, 1.8f }, { 0, -4 }, bracket, .8f);
 
-        PixelPath tube;
-        PixelPath accent;
         switch (shop.kind)
         {
             case ShopKind::Coffee:
-            {
                 sign.fillRoundedRectangle({ -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
-                tube.moveTo(-5, -.7f);
-                tube.lineTo(2.5f, -.7f);
-                tube.quadTo({ 2.3f, 3.2f }, { -.8f, 3.2f });
-                tube.quadTo({ -4.5f, 3.2f }, { -5, -.7f });
-                tube.moveTo(2.6f, -.4f);
-                tube.cubicTo({ 6, -1.7f }, { 6, 2.2f }, { 2, 2 });
-                tube.moveTo(-5.4f, 4.7f);
-                tube.lineTo(4.4f, 4.7f);
-                accent.moveTo(-1, -2.2f);
-                accent.cubicTo({ .8f, -3.4f }, { -2.4f, -3.7f }, { -.4f, -5.2f });
                 break;
-            }
             case ShopKind::Records:
-            {
                 sign.fillCircle({}, 7.4f, enamel);
-                tube.addCubicEllipse({}, 5.6f, 5.6f);
-                tube.moveTo(-3.9f, -.5f);
-                tube.quadTo({ -3.5f, -3.0f }, { -1.4f, -3.6f });
-                accent.addCubicEllipse({}, 1.5f, 1.5f);
                 break;
-            }
             case ShopKind::IceCream:
-            {
                 sign.fillRoundedRectangle({ -6.3f, -8, 6.3f, 8 }, 5, enamel);
-                tube.moveTo(-4, -.8f);
-                tube.cubicTo({ -4.4f, -7.4f }, { 4.6f, -7.4f }, { 4, -.8f });
-                tube.quadTo({ 2.2f, 1.1f }, { .7f, -.7f });
-                tube.quadTo({ -1.3f, 1.1f }, { -2.4f, -.7f });
-                tube.lineTo(-4, -.8f);
-                accent.moveTo(-3.6f, 1.1f);
-                accent.lineTo(0, 6.2f);
-                accent.lineTo(3.6f, 1.1f);
                 break;
-            }
             case ShopKind::Glasses:
-            {
                 sign.fillRoundedRectangle({ -9, -4.7f, 9, 4.7f }, 3.5f, enamel);
-                for (const float x : { -3.5f, 3.5f })
-                {
-                    tube.addCubicEllipse({ x, .4f }, 2.6f, 2.3f);
-                }
-                tube.moveTo(-7.5f, -1.6f);
-                tube.lineTo(-5.9f, -.4f);
-                tube.moveTo(5.9f, -.4f);
-                tube.lineTo(7.5f, -1.6f);
-                accent.moveTo(-1, -.1f);
-                accent.quadTo({ 0, -1.3f }, { 1, -.1f });
                 break;
-            }
         }
-        const auto lightTube = [&](const PixelPath& path, const Color emission) {
-            const Color glass = haze.glowing(emission);
-            sign.drawPath(path, {
+        for (const NeonTube& tube : shopNeonTubes(shop))
+        {
+            const Color glass = haze.glowing(tube.emission);
+            sign.drawPath(tube.path, {
                 PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.3f),
-                PathDrawLayer::Stroke(haze.glowing(Color::between(emission, 0xFFFFF3DE, .65f)), .48f)
+                PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, 0xFFFFF3DE, .65f)), .48f)
             });
-        };
-        lightTube(tube, shop.neon);
-        lightTube(accent, 0xFFFFCA7B);
+        }
     }
 
     struct DisplayPaint

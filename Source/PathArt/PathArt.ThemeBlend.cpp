@@ -98,13 +98,14 @@ namespace ClaFi::PathArt
     ThemeBlend::ThemeBlend(const ThemeSet themes)
         :
         m_themes{ themes },
-        m_pickedIndex{ themes.defaultIndex }
+        m_pickedIndex{ themes.defaultIndex },
+        m_startShares(themes.palettes.size())
     {
         if (m_pickedIndex >= m_themes.palettes.size())
         {
             noReach("The scene needs a default palette in its theme set");
         }
-        crossFadeToPicked();
+        crossFadeTo(m_pickedIndex);
     }
 
     void ThemeBlend::pick(const std::size_t index)
@@ -118,8 +119,7 @@ namespace ClaFi::PathArt
             return;
         }
 
-        m_pickedIndex = index;
-        crossFadeToPicked();
+        crossFadeTo(index);
     }
 
     void ThemeBlend::wear(const std::size_t index)
@@ -129,6 +129,7 @@ namespace ClaFi::PathArt
             noReach("Theme index outside the scene's palette set");
         }
         m_animator.stop(this);
+        m_progress = 1.0f;
         m_pickedIndex = index;
         m_worn = picked();
         applyWeather(m_worn, m_weather);
@@ -144,7 +145,7 @@ namespace ClaFi::PathArt
             return;
         }
         m_weather = weather;
-        crossFadeToPicked();
+        crossFadeTo(m_pickedIndex);
     }
 
     void ThemeBlend::tick()
@@ -152,11 +153,22 @@ namespace ClaFi::PathArt
         m_animator.externalTimerTick();
     }
 
+    float ThemeBlend::paletteShare(const std::size_t index) const
+    {
+        return std::lerp(m_startShares[index], index == m_pickedIndex ? 1.0f : 0.0f, m_progress);
+    }
+
     // **The target is read at every step, not captured.** A crossfade asked for while one runs is
     // that running animation - the controller leaves one heading to the same end value alone - so
     // the step it already has must find the new target and the new start.
-    void ThemeBlend::crossFadeToPicked()
+    void ThemeBlend::crossFadeTo(const std::size_t index)
     {
+        for (std::size_t i = 0; i != m_startShares.size(); ++i)
+        {
+            m_startShares[i] = paletteShare(i);
+        }
+        m_progress = 0.0f;
+        m_pickedIndex = index;
         m_crossFadeStart = m_worn;
         m_crossFadeTarget = picked();
         applyWeather(m_crossFadeTarget, m_weather);
@@ -164,6 +176,7 @@ namespace ClaFi::PathArt
         // colors, and a blend answering the name it came from tells its caller the wrong theme.
         m_worn.name = m_crossFadeTarget.name;
         m_animator.start(this, g_crossFadeSlot, 0.0f, 1.0f, [this](AnimateParams& params) {
+            m_progress = params.value;
             for (std::size_t i = 0; i != SceneTheme::colorsNum(); ++i)
             {
                 m_worn.asArray()[i] = Color{

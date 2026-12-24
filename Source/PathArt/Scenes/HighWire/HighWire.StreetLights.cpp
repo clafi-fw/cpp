@@ -224,7 +224,7 @@ namespace ClaFi::PathArt::HighWire
         sign.fillPath(arrow, ink, Matrix3x2::Scale(-1));
     }
 
-    constexpr float k_lowerRailY{ -40.5f };
+    constexpr float k_lowerRailY{ -k_crosswalkLampHeight - 1.5f };
     constexpr float k_signalOffset = .65f * k_roadHalfWidth;
     constexpr float k_signalY = k_lowerRailY + 2.5f;
 
@@ -239,10 +239,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 drawVehicleSignal(head, phase, greenStart, haze);
             }
-            const SceneFrame fixture = gantry.within(Matrix3x2::Translation(lampX, k_lowerRailY + 1.5f));
+            const SceneFrame fixture = gantry.within(Matrix3x2::Translation(lampX, -k_crosswalkLampHeight));
             if (isVisible(fixture, { -12, -10, 12, 10 }))
             {
-                drawLuminaire(fixture, 3.7f, k_crosswalkLight, haze);
+                drawLuminaire(fixture, k_crosswalkLampHalfWidth, k_crosswalkLight, haze);
             }
         }
     }

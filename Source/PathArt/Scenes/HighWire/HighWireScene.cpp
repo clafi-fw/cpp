@@ -40,13 +40,21 @@ namespace ClaFi::PathArt
         void drawCityThemeIcon(Canvas&, const FloatRect&);
 
         constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
-        constexpr SceneReadoutColors k_sunsetColors{ .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 };
-        constexpr SceneReadoutColors k_nightColors{ .field = 0xFF243552, .series = 0xFFB4CFF1, .ink = 0xFFE6EEFC };
+        constexpr std::array<SceneReadoutColors, k_cityThemeCount> k_readoutColors{ {
+            { .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 },
+            { .field = 0xFF243552, .series = 0xFFB4CFF1, .ink = 0xFFE6EEFC },
+            { .field = 0xFFFAD1D1, .series = 0xFF803B61, .ink = 0xFF352039 },
+            { .field = 0xFFB0E8F4, .series = 0xFF175880, .ink = 0xFF132D49 },
+            { .field = 0xFF442754, .series = 0xFFFFBCAC, .ink = 0xFFFFF0DE },
+            { .field = 0xFFC9DFEB, .series = 0xFF445B7B, .ink = 0xFF1E2A3F }
+        } };
 
-        constexpr std::array k_themes{ Themes::highWire.palettes[0].name, Themes::highWire.palettes[1].name };
-        constexpr std::array k_themeIcons{ drawCityThemeIcon<HighWireTheme::Sunset>, drawCityThemeIcon<HighWireTheme::Night> };
-        constexpr std::array<std::wstring_view, 2> k_themeTooltips{
-            L"Watch the city at sunset", L"Watch the city by moonlight"
+        constexpr auto k_themes = cityThemeTable([]<HighWireTheme theme>() { return cityPalette(theme).name; });
+        constexpr auto k_themeIcons = cityThemeTable([]<HighWireTheme theme>() { return drawCityThemeIcon<theme>; });
+        constexpr std::array<std::wstring_view, k_cityThemeCount> k_themeTooltips{
+            L"Watch the city at sunset", L"Watch the city by moonlight",
+            L"Watch the city at dawn", L"Watch the city at midday",
+            L"Watch the city at twilight", L"Watch the city in winter"
         };
 
         constexpr std::wstring_view k_cameraGroupName{ L"Camera" };
@@ -148,21 +156,33 @@ namespace ClaFi::PathArt
             const SceneFrame frame = SceneFrame::Spanning(canvas, bounds, 40);
             const SceneFrame icon = frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
                 * Matrix3x2::Scale(frame.unit));
-            constexpr bool night = theme == HighWireTheme::Night;
-            icon.fillRoundedRectangle({ -19, -16, 19, 16 }, 4, LinearGradient::Simple({ 0, -16 }, { 0, 16 },
-                night ? 0xFF202C55 : 0xFFBC817C, night ? 0xFF606D94 : 0xFFFFCF93));
-            if constexpr (night)
+            constexpr const SceneTheme& palette = cityPalette(theme);
+            icon.fillRoundedRectangle({ -19, -16, 19, 16 }, 4, LinearGradient::Simple({ 0, -16 }, { 0, 7 },
+                palette.skyTop, palette.skyBottom));
+            if constexpr (isMoonlit(theme))
             {
-                icon.fillCircle({ 6, -7 }, 4.5f, SolidColor{ 0xFFFFE9BF });
+                icon.fillCircle({ 6, -7 }, 4.5f, SolidColor{ palette.sunDisk });
                 icon.fillCircle({ 4.8f, -7.7f }, 1.4f, SolidColor{ 0xFFD8CBB4 });
                 for (const FloatPoint star : { FloatPoint{ -13, -9 }, { -7, -5 }, { -2, -12 }, { 14, -2 } })
                 {
                     icon.fillCircle(star, .75f, SolidColor{ 0xFFDCE7FC });
                 }
             }
+            else if constexpr (theme == HighWireTheme::Snowfall)
+            {
+                for (const FloatPoint snow : { FloatPoint{ -13, -9 }, { -5, -4 }, { 1, -11 }, { 5, -2 }, { 12, -8 } })
+                {
+                    icon.fillCircle(snow, 1.65f, SolidColor{ 0xFFFFFFFF });
+                }
+            }
+            else if constexpr (theme == HighWireTheme::Midday)
+            {
+                icon.fillCircle({ -2, -7 }, 5, SolidColor{ palette.sunDisk });
+                icon.fillEllipse({ 8, -4 }, 7, 1.5f, SolidColor{ 0xDFFFFFFF });
+            }
             else
             {
-                icon.fillCircle({ 0, 4 }, 8, SolidColor{ 0xFFFFE2A3 });
+                icon.fillCircle({ 0, 4 }, 8, SolidColor{ palette.sunDisk });
             }
             PixelPath roofs;
             roofs.moveTo(-19, 3);
@@ -175,7 +195,7 @@ namespace ClaFi::PathArt
             roofs.lineTo(-15, 16);
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
-            icon.fillPath(roofs, SolidColor{ night ? 0xFF263049 : 0xFF785458 });
+            icon.fillPath(roofs, SolidColor{ ambientColor(theme, 0xFF785458) });
         }
 
         struct WeatherLayer
@@ -306,10 +326,10 @@ namespace ClaFi::PathArt
         template<void (*draw)(const Avenue&)>
         ProgressiveSceneLayer cityLayer(const HighWireTheme theme, const float resolution = 1.0f)
         {
-            const SceneLayer::Drawing drawing = theme == HighWireTheme::Night
-                ? drawCityLayer<draw, HighWireTheme::Night>
-                : drawCityLayer<draw, HighWireTheme::Sunset>;
-            return ProgressiveSceneLayer{ drawing, resolution };
+            static constexpr auto k_drawings = cityThemeTable([]<HighWireTheme lighting>() {
+                return drawCityLayer<draw, lighting>;
+            });
+            return ProgressiveSceneLayer{ k_drawings[static_cast<std::size_t>(theme)], resolution };
         }
     }
 
@@ -420,7 +440,7 @@ namespace ClaFi::PathArt
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        return m_themes.picked().nightLighting > 0.0f ? k_nightColors : k_sunsetColors;
+        return k_readoutColors[m_themes.pickedIndex()];
     }
 
     void HighWireScene::prepare(const SceneParams& params)
@@ -431,14 +451,14 @@ namespace ClaFi::PathArt
         }
         SceneParams cityParams = params;
         cityParams.bounds = cameraBounds(wideCameraBounds(params.bounds), k_turnSideMargin);
-        const float night = m_themes.worn().nightLighting;
-        for (const HighWireTheme lighting : { HighWireTheme::Sunset, HighWireTheme::Night })
+        for (std::size_t index = 0; index != m_cities.size(); ++index)
         {
-            if (lighting == HighWireTheme::Night ? night <= 0.0f : night >= 1.0f)
+            if (m_themes.paletteShare(index) <= 0.0f)
             {
-                m_cities[static_cast<std::size_t>(lighting)].reset();
+                m_cities[index].reset();
                 continue;
             }
+            const auto lighting = static_cast<HighWireTheme>(index);
             CityLayers& city = cityLayers(lighting);
             if (params.backend == BackendType::Direct2D)
             {
@@ -577,15 +597,20 @@ namespace ClaFi::PathArt
             .sampledAt = animation.drawnAt,
             .interacting = m_isViewHeld || animation.drawnAt < m_wheelSettlesAt
         };
-        const float night = m_themes.worn().nightLighting;
-        if (night < 1.0f)
+        // An interrupted crossfade can leave more than two palettes visible. Give each
+        // new layer its share of the city drawn so far, keeping the first one opaque.
+        float total = 0.0f;
+        for (std::size_t index = 0; index != m_cities.size(); ++index)
         {
-            drawCityLayers(cityLayers(HighWireTheme::Sunset), frame, bounds, walkCenter, animation, viewDetail);
-        }
-        if (night > 0.0f)
-        {
-            const ScopedCanvasOpacity opacity{ canvas, night };
-            drawCityLayers(cityLayers(HighWireTheme::Night), frame, bounds, walkCenter, animation, viewDetail);
+            const float share = m_themes.paletteShare(index);
+            if (share <= 0.0f)
+            {
+                continue;
+            }
+            total += share;
+            const ScopedCanvasOpacity opacity{ canvas, share / total };
+            CityLayers& city = cityLayers(static_cast<HighWireTheme>(index));
+            drawCityLayers(city, frame, bounds, walkCenter, animation, viewDetail);
         }
         drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), animation.cycle, k_nearWeather);
         m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable;
@@ -598,7 +623,7 @@ namespace ClaFi::PathArt
         const CameraPose& camera = m_swayPhase.pose;
         const FloatPoint citySway = camera.travel * .5f;
         const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
-        if (city.lighting == HighWireTheme::Night)
+        if (isMoonlit(city.lighting))
         {
             drawNightSky(street, cycle);
         }

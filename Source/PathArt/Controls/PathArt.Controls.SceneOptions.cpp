@@ -206,8 +206,7 @@ namespace ClaFi::PathArt::Controls
         const bool hasShortcut = shortcut != choices.end();
         StackPanel& row = column.add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
         SingleSelectionStackView& themes = addSection(row, L"Theme:").add<SingleSelectionStackView>(
-            hasShortcut ? Orientation::Horizontal : Orientation::VerticalWrap,
-            LaneSize{ k_themeLaneSize }, VerticalAlign::Top,
+            Orientation::VerticalWrap, LaneSize{ hasShortcut ? 3 : k_themeLaneSize }, VerticalAlign::Top,
             ItemPreviewMode::CurrentOrHoveredItem, CurrentItemSync::OnFocusLoss);
         column.add<Divider>();
         StackPanel& weatherRow = addSection(column, L"Weather effects:").add<StackPanel>(
@@ -223,10 +222,8 @@ namespace ClaFi::PathArt::Controls
 
         for (std::size_t index = 0; index != palettes.size(); ++index)
         {
-            Button& button = hasShortcut
-                ? addChoiceButton(themes, palettes[index].name, true)
-                : themes.add<ToolButton>(Text{ palettes[index].name }, MouseFocus::Self, ButtonLayout::IconLeft,
-                    IconSize{ k_themeIconSize }, ShowSelectionOnSurface::Yes);
+            Button& button = themes.add<ToolButton>(Text{ palettes[index].name }, MouseFocus::Self,
+                ButtonLayout::IconLeft, IconSize{ k_themeIconSize }, ShowSelectionOnSurface::Yes);
             button.setTag(Tag{ index });
             if (hasShortcut)
             {

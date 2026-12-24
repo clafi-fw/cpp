@@ -307,8 +307,8 @@ namespace MillScene_App
             {
                 continue;
             }
-            if (choice.options.size() == 2 && choice.optionIcons.size() == 2
-                && choice.optionIcons[0] && choice.optionIcons[1])
+            if (choice.options.size() >= 2 && choice.optionIcons.size() == choice.options.size()
+                && std::ranges::all_of(choice.optionIcons, [](const auto icon) { return icon != nullptr; }))
             {
                 auto& button = m_canvasChoices.add<CanvasChoiceButton<Button>>(
                     ButtonLayout::IconTopCenter, FixedSize{ 112.0f, k_choiceButtonHeight },
@@ -323,7 +323,7 @@ namespace MillScene_App
                 });
                 button.onNestedDoubleClick(stopDoubleClick);
                 m_refreshCanvasChoices.emplace_back([this, &scene, &button, choice, index]() {
-                    const std::size_t option = 1 - scene.chosenOption(index);
+                    const std::size_t option = (scene.chosenOption(index) + 1) % choice.options.size();
                     button.setTag(Tag{ option });
                     button.text() = Text{ choice.options[option] };
                     button.tooltipText() = TooltipText{ choice.tooltipFor(option) };

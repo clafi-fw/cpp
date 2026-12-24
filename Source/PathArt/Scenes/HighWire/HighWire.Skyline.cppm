@@ -11,12 +11,15 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawDistantRoofs(const Avenue&);
 
-    export LinearGradient riverGradient(HighWireTheme theme, const AvenueHaze&, float farBankY, float nearBankY);
+    export struct CitySky
+    {
+        Color upper, lower, horizon, base;
+        Color diskBottom, innerGlow, cloudShade;
+    };
+
+    export CitySky skyColors(HighWireTheme theme);
 
     export void drawRoadSurface(const Avenue&);
-
-    export void drawStreetWindowReflection(const SceneFrame& frame, const Avenue&, const Building&,
-        const PixelPath& panes, float lowestSill, Color glass);
 
     export void drawNightSky(const Avenue&, float cycleTime);
 
