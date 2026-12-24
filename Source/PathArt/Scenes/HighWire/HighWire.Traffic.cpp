@@ -734,16 +734,13 @@ namespace ClaFi::PathArt::HighWire
         const float pixelWidth = 2 * halfWidth * view.pixelsPerUnit;
         const float detail = smoothStep(10, 46, pixelWidth);
         const float shade = avenueShadeAtDepth(depth);
-        const auto inStreetShade = [shade, theme](const Color color) {
-            return ambientColor(theme, Color::between(color, k_cityShadow, shade));
-        };
-        // Darken car paint toward the ambient shadow so its hue survives the blue night lighting.
+        // Darken paint toward the ambient shadow so its hue survives the blue night lighting.
         const float paintLight = (theme == HighWireTheme::Night ? .68f : 1.0f) * (1 - .63f * shade);
-        const Color body = isBus ? inStreetShade(paint)
-            : Color::between(ambientColor(theme, k_cityShadow), paint, paintLight);
-        const Color glass = Color::between(body, inStreetShade(0xFF23263A), .88f);
+        const Color body = Color::between(ambientColor(theme, k_cityShadow), paint, paintLight);
+        const Color glassShade = ambientColor(theme, Color::between(0xFF23263A, k_cityShadow, shade));
+        const Color glass = Color::between(body, glassShade, .88f);
         const Color sky = theme == HighWireTheme::Night ? Color{ 0xFF728CC0 } : Color{ 0xFFFFDBA8 };
-        const Color roof = Color::between(body, sky, isBus ? .36f : .16f);
+        const Color roof = Color::between(body, sky, .16f);
         const auto fill = [&](const Color color) {
             car.fillPath(path, SolidColor{ haze(color) });
             path.clear();
@@ -983,6 +980,8 @@ namespace ClaFi::PathArt::HighWire
         float paceSwing;
     };
 
+    constexpr int k_busInterval{ 6 };
+
     std::vector<LaneCar> makeTrafficLane(const int lane)
     {
         struct Lane
@@ -1006,7 +1005,7 @@ namespace ClaFi::PathArt::HighWire
         for (int place = 0; place < carCount; ++place)
         {
             const int index = lane * 32 + place;
-            const bool bus = busLane && place % 6 == (lane == 0 ? 1 : 3);
+            const bool bus = busLane && place % k_busInterval == (lane == 0 ? 1 : 3);
             const float clearance = pseudoRandom(index, 7);
             const float gap = 4.5f + 2.5f * clearance * clearance;
             const float reaction = pseudoRandom(index, 29);
@@ -1209,7 +1208,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    Color carPaint(const Shop& shop, const float lightness)
+    Color vehiclePaint(const Shop& shop, const float lightness)
     {
         const float hue = Hsl{ shop.windowLight }.hue;
         return Hsl{ hue, .82f, lightness }.toColor();
@@ -1220,12 +1219,14 @@ namespace ClaFi::PathArt::HighWire
         std::vector<CarLamps>* deferredLamps)
     {
         static const std::array<Color, 10> s_carPaint{
-            carPaint(k_shops[0], .26f), carPaint(k_shops[1], .64f), 0xFF000000,
-            carPaint(k_shops[2], .69f), carPaint(k_shops[3], .52f), carPaint(k_shops[1], .30f),
-            carPaint(k_shops[0], .58f), carPaint(k_shops[3], .24f), carPaint(k_shops[2], .31f), 0xFFFFFFFF
+            vehiclePaint(k_shops[0], .26f), vehiclePaint(k_shops[1], .64f), 0xFF000000,
+            vehiclePaint(k_shops[2], .69f), vehiclePaint(k_shops[3], .52f), vehiclePaint(k_shops[1], .30f),
+            vehiclePaint(k_shops[0], .58f), vehiclePaint(k_shops[3], .24f), vehiclePaint(k_shops[2], .31f), 0xFFFFFFFF
         };
-        constexpr std::array<Color, 7> k_busPaint{ 0xFF804744, 0xFF9F7853, 0xFF4F4856,
-            0xFFA28077, 0xFF666A76, 0xFF7D5656, 0xFF96664A };
+        static const std::array<Color, 4> s_busPaint{
+            vehiclePaint(k_shops[1], .54f), vehiclePaint(k_shops[2], .62f),
+            vehiclePaint(k_shops[3], .48f), vehiclePaint(k_shops[0], .57f)
+        };
         const float groundHeight = avenue.height - avenue.horizon;
         const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
@@ -1307,7 +1308,7 @@ namespace ClaFi::PathArt::HighWire
                     ? reflection.within(Matrix3x2::Translation(busEndOffset(view, laneOffset, cameraHeight)))
                     : reflection;
                 // Stagger the paint sequence across lanes so matching cars seldom queue side by side.
-                const Color paint = bus ? k_busPaint[index % k_busPaint.size()]
+                const Color paint = bus ? s_busPaint[(index / k_busInterval) % s_busPaint.size()]
                     : s_carPaint[(index + 2 * lane) % s_carPaint.size()];
                 drawVehicle(car, vehicle, view, layers, endGlass, sideGlass, paint, avenue, haze, path, lampsBehind);
                 if (!approaching && i + 1 < vehicles.size())
