@@ -29,9 +29,33 @@ export import :DesertDusk;
 import ClaFi.PathArt.Types;
 import ClaFi.StdLib;
 
-namespace ClaFi::PathArt::Themes {
+namespace ClaFi::PathArt
+{
+    // Scenes with the same key share one theme selection. See PathArt
+    export struct ThemeSet
+    {
+        std::wstring_view key{};
+        std::span<const SceneTheme> palettes{};
+        std::size_t defaultIndex{};
 
-    export constexpr std::array<SceneTheme, 22> allThemes = {
+        [[nodiscard]] constexpr std::optional<std::size_t> indexNamed(std::wstring_view name) const;
+    };
+
+    constexpr std::optional<std::size_t> ThemeSet::indexNamed(const std::wstring_view name) const
+    {
+        const auto found = std::ranges::find(palettes, name, &SceneTheme::name);
+        if (found == palettes.end())
+        {
+            return std::nullopt;
+        }
+        return static_cast<std::size_t>(found - palettes.begin());
+    }
+}
+
+namespace ClaFi::PathArt::Themes
+{
+
+    inline constexpr std::array<SceneTheme, 22> k_countrysidePalettes = {
 
         FreshMorning{},
         HighNoon{},
@@ -59,16 +83,26 @@ namespace ClaFi::PathArt::Themes {
         CalmNight{},
     };
 
-    export [[nodiscard]] constexpr std::optional<std::size_t> themeNamed(const std::wstring_view name)
-    {
-        const auto found = std::ranges::find(allThemes, name, &SceneTheme::name);
-        if (found == allThemes.end())
-            return std::nullopt;
-        return static_cast<std::size_t>(found - allThemes.begin());
-    }
+    inline constexpr std::array k_cityPalettes{
+        SceneTheme{
+            .name = L"Sunset",
+            .skyTop = 0xFF966F80,
+            .skyBottom = 0xFFFFCA88,
+            .sunDisk = 0xFFFFF7C8,
+            .petal1 = 0xFFFFDBE5,
+            .petal2 = 0xFFEC87AB
+        },
+        SceneTheme{
+            .name = L"Night",
+            .skyTop = 0xFF0B1028,
+            .skyBottom = 0xFF667493,
+            .sunDisk = 0xFFF4F6F1,
+            .petal1 = 0xFFFFDCEC,
+            .petal2 = 0xFFFFA1C9,
+            .nightLighting = 1.0f
+        }
+    };
 
-    export const SceneTheme& getTheme(std::size_t index)
-    {
-        return allThemes[index];
-    }
+    export inline constexpr ThemeSet countryside{ L"SceneTheme", k_countrysidePalettes };
+    export inline constexpr ThemeSet highWire{ L"HighWireTheme", k_cityPalettes, 1 };
 }

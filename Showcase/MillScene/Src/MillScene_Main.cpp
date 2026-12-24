@@ -7,6 +7,7 @@ import ClaFi.Core.System.Utils;
 
 import ClaFi.App.Settings;
 import ClaFi.PathArt.Scene;
+import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
 import ClaFi.Controls.Button;
@@ -269,16 +270,19 @@ namespace MillScene_App
         }
     }
 
-    void MillSceneForm::applyThemeToScenes(const std::size_t themeIndex)
+    void MillSceneForm::previewSceneTheme(const PathArt::ThemeSet themes, const std::size_t index)
     {
         for (std::size_t sceneIndex = 0; sceneIndex != sceneCount(); ++sceneIndex)
         {
             PathArt::Scene& scene = sceneAt(sceneIndex);
-            if (scene.offersThemes())
+            if (scene.themes().key == themes.key)
             {
-                scene.setTheme(themeIndex);
+                scene.setTheme(index);
             }
         }
+        m_fpsBenchmark.reset();
+        applySceneColors();
+        m_scenePanel.invalidate();
     }
 
     void MillSceneForm::rebuildCanvasChoices()

@@ -93,13 +93,12 @@ namespace ClaFi::PathArt::Controls
             add<Label>(L"This scene has no options.");
             return;
         }
-        if (scene.offersThemes())
-            buildThemes();
-
+        StackPanel* themeRow = scene.offersThemes() ? &buildThemes() : nullptr;
         if (scene.offersLooks())
+        {
             buildLooks();
-
-        buildChoices();
+        }
+        buildChoices(themeRow);
         const auto choices = scene.choices();
         const auto switches = scene.switches();
         for (std::size_t index = 0; index != switches.size(); ++index)
@@ -151,7 +150,7 @@ namespace ClaFi::PathArt::Controls
     {
         if (effect == WeatherEffect::ThemeDefault)
         {
-            const SceneTheme& theme = Themes::allThemes[m_bindings.selectedThemeIndex];
+            const SceneTheme& theme = m_scene.themes().palettes[m_bindings.selectedThemeIndex];
             const WeatherEffect themeEffect = activeWeatherEffect(theme);
             return themeDefaultText(weatherEffectName(themeEffect));
         }
@@ -161,7 +160,7 @@ namespace ClaFi::PathArt::Controls
     Text SceneOptions::lightningText(const std::optional<bool> lightning) const
     {
         const bool enabled = lightning.value_or(
-            Themes::allThemes[m_bindings.selectedThemeIndex].hasLightning > 0.0f);
+            m_scene.themes().palettes[m_bindings.selectedThemeIndex].hasLightning > 0.0f);
         const std::wstring_view value = lightningName(enabled);
         return lightning.has_value() ? Text{ value } : themeDefaultText(value);
     }
@@ -193,19 +192,25 @@ namespace ClaFi::PathArt::Controls
         looks.syncCurrentItemToSelection(ScrollIntoView::Yes);
     }
 
-    void SceneOptions::buildThemes()
+    StackPanel& SceneOptions::buildThemes()
     {
         StackPanel& column = add<StackPanel>(Orientation::Vertical, Spacing{ k_sceneOptionsGroupSpacing / 2.0f });
-        const auto addSection = [&column](const std::wstring_view caption) -> StackPanel& {
-            StackPanel& section = column.add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
+        const auto addSection = [](StackPanel& parent, const std::wstring_view caption) -> StackPanel& {
+            StackPanel& section = parent.add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
             section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
             return section;
         };
-        SingleSelectionStackView& themes = addSection(L"Theme:").add<SingleSelectionStackView>(
-            Orientation::VerticalWrap, LaneSize{ k_themeLaneSize }, VerticalAlign::Top,
+        const std::span<const SceneTheme> palettes = m_scene.themes().palettes;
+        const std::span<const SceneChoice> choices = m_scene.choices();
+        const auto shortcut = std::ranges::find(choices, true, &SceneChoice::selectsTheme);
+        const bool hasShortcut = shortcut != choices.end();
+        StackPanel& row = column.add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
+        SingleSelectionStackView& themes = addSection(row, L"Theme:").add<SingleSelectionStackView>(
+            hasShortcut ? Orientation::Horizontal : Orientation::VerticalWrap,
+            LaneSize{ k_themeLaneSize }, VerticalAlign::Top,
             ItemPreviewMode::CurrentOrHoveredItem, CurrentItemSync::OnFocusLoss);
         column.add<Divider>();
-        StackPanel& weatherRow = addSection(L"Weather effects:").add<StackPanel>(
+        StackPanel& weatherRow = addSection(column, L"Weather effects:").add<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
         buildWeatherControls(weatherRow);
         themes.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
@@ -216,16 +221,27 @@ namespace ClaFi::PathArt::Controls
             m_bindings.setWeather(m_bindings.weather, SceneOptionEdit::Preview);
         });
 
-        for (std::size_t index = 0; index != Themes::allThemes.size(); ++index)
+        for (std::size_t index = 0; index != palettes.size(); ++index)
         {
-            ToolButton& button = themes.add<ToolButton>(Text{ Themes::allThemes[index].name },
-                Tag{ index }, MouseFocus::Self, ButtonLayout::IconLeft, IconSize{ k_themeIconSize },
-                ShowSelectionOnSurface::Yes);
-            button.onDrawIcon([](DrawIconEvent& event) {
-                const auto themeIndex = event.tag().get<std::size_t>();
-                Themes::allThemes[themeIndex].drawIcon(event.canvas(), event.iconRect(),
-                    event.iconWidth() / 6.0f, 1.0f);
-            });
+            Button& button = hasShortcut
+                ? addChoiceButton(themes, palettes[index].name, true)
+                : themes.add<ToolButton>(Text{ palettes[index].name }, MouseFocus::Self, ButtonLayout::IconLeft,
+                    IconSize{ k_themeIconSize }, ShowSelectionOnSurface::Yes);
+            button.setTag(Tag{ index });
+            if (hasShortcut)
+            {
+                button.tooltipText() = TooltipText{ shortcut->tooltipFor(index) };
+                button.onDrawIcon([this, choiceIndex = static_cast<std::size_t>(shortcut - choices.begin()),
+                    index](DrawIconEvent& event) {
+                    m_scene.drawCanvasChoiceIcon(event.canvas(), event.iconRect(), choiceIndex, index, m_bindings.time());
+                });
+            }
+            else
+            {
+                button.onDrawIcon([palettes, index](DrawIconEvent& event) {
+                    palettes[index].drawIcon(event.canvas(), event.iconRect(), event.iconWidth() / 6.0f, 1.0f);
+                });
+            }
             connectChoiceButton(*this, button, [this, index]() {
                 return m_bindings.selectedThemeIndex == index;
             }, [this, index, &weatherRow]() {
@@ -237,6 +253,7 @@ namespace ClaFi::PathArt::Controls
             });
         }
         themes.syncCurrentItemToSelection(ScrollIntoView::Yes);
+        return row;
     }
 
     void SceneOptions::buildWeatherControls(StackPanel& row)
@@ -289,7 +306,7 @@ namespace ClaFi::PathArt::Controls
             });
     }
 
-    void SceneOptions::buildChoices()
+    void SceneOptions::buildChoices(StackPanel* choiceGroups)
     {
         Scene& scene = m_scene;
         const auto choices = scene.choices();
@@ -299,10 +316,9 @@ namespace ClaFi::PathArt::Controls
         }
 
         const auto hasGroup = [](const SceneChoice& choice) {
-            return choice.isLocalTheme || !choice.optionIcons.empty() || !choice.groupName.empty();
+            return !choice.optionIcons.empty() || !choice.groupName.empty();
         };
-        StackPanel* choiceGroups = nullptr;
-        if (std::ranges::any_of(choices, hasGroup))
+        if (!choiceGroups && std::ranges::any_of(choices, hasGroup))
         {
             choiceGroups = &add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
             if (!std::ranges::all_of(choices, hasGroup))
@@ -316,7 +332,7 @@ namespace ClaFi::PathArt::Controls
                 choiceGroups->add<Divider>(VerticalAlign::Fill);
             }
             StackPanel& group = choiceGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
-            group.add<Label>(Text{ caption, L":" }, TextFormat{ InkGrade::Strong });
+            group.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption }, L":" });
             return group;
         };
         const auto addOptions = [&](SingleSelectionStackView& row, const std::size_t index) {
@@ -348,20 +364,11 @@ namespace ClaFi::PathArt::Controls
         };
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
-            if (!choices[index].isLocalTheme && !choices[index].optionIcons.empty())
+            if (!choices[index].selectsTheme && !choices[index].optionIcons.empty())
             {
                 StackPanel& group = addGroup(choices[index].name);
                 addOptions(group.add<SingleSelectionStackView>(
                     Orientation::Horizontal, Spacing{ 3.0f }, CurrentItemSync::OnFocusLoss), index);
-                addCheckbox(group, choices[index]);
-            }
-        }
-        for (std::size_t index = 0; index != choices.size(); ++index)
-        {
-            if (choices[index].isLocalTheme)
-            {
-                StackPanel& group = addGroup(choices[index].name);
-                addLocalThemeOptions(index, group);
                 addCheckbox(group, choices[index]);
             }
         }
@@ -370,7 +377,7 @@ namespace ClaFi::PathArt::Controls
         for (std::size_t index = 0; index != choices.size(); ++index)
         {
             const SceneChoice& choice = choices[index];
-            if (choice.isLocalTheme || !choice.optionIcons.empty())
+            if (choice.selectsTheme || !choice.optionIcons.empty())
             {
                 continue;
             }
@@ -393,52 +400,4 @@ namespace ClaFi::PathArt::Controls
             }
         }
     }
-
-    void SceneOptions::addLocalThemeOptions(const std::size_t choiceIndex, StackPanel& group)
-    {
-        Scene& scene = m_scene;
-        const SceneChoice& choice = scene.choices()[choiceIndex];
-        SingleSelectionStackView& themes = group.add<SingleSelectionStackView>(
-            Orientation::Horizontal, Spacing{ 3.0f }, ItemPreviewMode::CurrentOrHoveredItem,
-            CurrentItemSync::OnFocusLoss);
-        // The initial choice can be a theme supplied for this session.
-        const auto selectedThemeIndex =
-            std::make_shared<std::size_t>(scene.chosenOption(choiceIndex));
-        const auto previewTheme = [this, &scene, &choice, choiceIndex](
-            const std::size_t optionIndex) {
-            if (scene.chosenOption(choiceIndex) == optionIndex ||
-                !scene.wearLocalTheme(choice.options[optionIndex]))
-            {
-                return;
-            }
-            m_bindings.viewChanged();
-        };
-        themes.onItemPreview([previewTheme](StackViewBase::ItemPreviewEvent& event) {
-            previewTheme(event.item.tag<std::size_t>());
-        });
-        m_restoreSelectionActions.emplace_back([selectedThemeIndex, previewTheme] {
-            previewTheme(*selectedThemeIndex);
-        });
-        for (std::size_t optionIndex = 0; optionIndex != choice.options.size(); ++optionIndex)
-        {
-            Button& item = addChoiceButton(themes, choice.options[optionIndex],
-                !choice.optionIcons.empty());
-            item.setTag(Tag{ optionIndex });
-            if (optionIndex < choice.optionIcons.size() && choice.optionIcons[optionIndex])
-            {
-                item.onDrawIcon([icon = choice.optionIcons[optionIndex]](DrawIconEvent& event) {
-                    icon(event.canvas(), event.iconRect());
-                });
-            }
-            item.tooltipText() = TooltipText{ choice.tooltipFor(optionIndex) };
-            connectChoiceButton(*this, item, [selectedThemeIndex, optionIndex]() {
-                return *selectedThemeIndex == optionIndex;
-            }, [this, selectedThemeIndex, choiceIndex, optionIndex]() {
-                *selectedThemeIndex = optionIndex;
-                m_bindings.chooseOption(choiceIndex, optionIndex);
-            });
-        }
-        themes.syncCurrentItemToSelection(ScrollIntoView::Yes);
-    }
-
 }

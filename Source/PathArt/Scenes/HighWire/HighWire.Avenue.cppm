@@ -32,11 +32,6 @@ namespace ClaFi::PathArt::HighWire
         Night
     };
 
-    export constexpr auto enumNames(HighWireTheme)
-    {
-        return std::array<std::wstring_view, 2>{ L"Sunset", L"Night" };
-    }
-
     export inline constexpr float k_viewFraction{ .70f };
     inline constexpr float k_avenueHeight{ 670 };
     inline constexpr float k_rooftopHorizonShare{ .645f };

@@ -13,18 +13,19 @@ namespace ClaFi::PathArt
     export class ThemeBlend
     {
     public:
-        ThemeBlend();
+        explicit ThemeBlend(ThemeSet themes = Themes::countryside);
         ThemeBlend(const ThemeBlend&) = delete;
         ThemeBlend& operator=(const ThemeBlend&) = delete;
     public:
-        [[nodiscard]] std::size_t pickedIndex() const { return m_pickedIndex; } // in allThemes
+        [[nodiscard]] ThemeSet themes() const { return m_themes; }
+        [[nodiscard]] std::size_t pickedIndex() const { return m_pickedIndex; }
         // The theme picked, blend or no blend - what a caller taking colors or a name means.
-        [[nodiscard]] const SceneTheme& picked() const { return Themes::allThemes[m_pickedIndex]; }
+        [[nodiscard]] const SceneTheme& picked() const { return m_themes.palettes[m_pickedIndex]; }
         // What the scene is drawn in, which between two picks is a blend of them.
         [[nodiscard]] const SceneTheme& worn() const { return m_worn; }
         // Moves on with every step of the blend, so a scene can tell what it kept has gone stale.
         [[nodiscard]] std::uint64_t wornVersion() const { return m_wornVersion; }
-        // Crossfades from what is worn to the theme at `index` of Themes::allThemes.
+        // Crossfades from the current blend to a palette in themes().
         void pick(std::size_t index);
         // Wears the theme at `index` at once, with no crossfade: what a render draws.
         void wear(std::size_t index);
@@ -40,7 +41,8 @@ namespace ClaFi::PathArt
     private:
         void crossFadeToPicked();
     private:
-        std::size_t m_pickedIndex{ 0 };
+        ThemeSet m_themes;
+        std::size_t m_pickedIndex{};
         // **Null until the constructor fades the first theme in** - see ThemeBlend::ThemeBlend.
         SceneTheme m_worn{};
         SceneTheme m_crossFadeStart{}; // what was worn when the crossfade began
@@ -48,6 +50,20 @@ namespace ClaFi::PathArt
         SceneWeather m_weather{};
         std::uint64_t m_wornVersion{ 0 };
         AnimationController m_animator{};
+    };
+
+    export class ThemedScene : public Scene
+    {
+    public:
+        [[nodiscard]] ThemeSet themes() const override { return m_themes.themes(); }
+        void setTheme(std::size_t index) override { m_themes.pick(index); }
+        void wearTheme(std::size_t index) override { m_themes.wear(index); }
+        void setWeather(const SceneWeather& weather) override { m_themes.setWeather(weather); }
+        void animationTick() override { m_themes.tick(); }
+    protected:
+        explicit ThemedScene(ThemeSet themes = Themes::countryside);
+    protected:
+        ThemeBlend m_themes;
     };
 
     // The theme's active particle effect, or WeatherEffect::None.

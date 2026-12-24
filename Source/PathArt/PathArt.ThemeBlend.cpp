@@ -6,6 +6,7 @@ import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Core.System.Animation;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -38,7 +39,7 @@ namespace ClaFi::PathArt
         };
         constexpr std::wstring_view k_vintageNoirName{ Themes::VintageNoir{}.name };
 
-        static_assert(std::ranges::all_of(Themes::allThemes, [](const SceneTheme& theme) {
+        static_assert(std::ranges::all_of(Themes::countryside.palettes, [](const SceneTheme& theme) {
             return std::ranges::count_if(k_weatherStyles, [&theme](const WeatherStyle& style) {
                 return theme.*style.strength > 0.0f;
             }) <= 1;
@@ -94,20 +95,28 @@ namespace ClaFi::PathArt
         }
     }
 
-    // **Always a fade in, never a cut.** The scene stands on a null theme - every color zero and
-    // every effect off - until this, so the first theme rises out of nothing the way every later
-    // one crossfades out of the one before it. A scene restored from a config fades into the
-    // stored theme rather than into the first of the list: the pick lands before the first paint,
-    // and a crossfade restarted from a blend is still one movement.
-    ThemeBlend::ThemeBlend()
+    ThemeBlend::ThemeBlend(const ThemeSet themes)
+        :
+        m_themes{ themes },
+        m_pickedIndex{ themes.defaultIndex }
     {
+        if (m_pickedIndex >= m_themes.palettes.size())
+        {
+            noReach("The scene needs a default palette in its theme set");
+        }
         crossFadeToPicked();
     }
 
     void ThemeBlend::pick(const std::size_t index)
     {
+        if (index >= m_themes.palettes.size())
+        {
+            noReach("Theme index outside the scene's palette set");
+        }
         if (m_pickedIndex == index)
+        {
             return;
+        }
 
         m_pickedIndex = index;
         crossFadeToPicked();
@@ -115,6 +124,10 @@ namespace ClaFi::PathArt
 
     void ThemeBlend::wear(const std::size_t index)
     {
+        if (index >= m_themes.palettes.size())
+        {
+            noReach("Theme index outside the scene's palette set");
+        }
         m_animator.stop(this);
         m_pickedIndex = index;
         m_worn = picked();
@@ -177,6 +190,12 @@ namespace ClaFi::PathArt
             }
             ++m_wornVersion;
         });
+    }
+
+    ThemedScene::ThemedScene(const ThemeSet themes)
+        :
+        m_themes{ themes }
+    {
     }
 
     WeatherEffect activeWeatherEffect(const SceneTheme& theme)

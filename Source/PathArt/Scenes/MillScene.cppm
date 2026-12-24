@@ -16,7 +16,7 @@ namespace ClaFi::PathArt
     using namespace ::ClaFi::Graphics;
 
     // A watermill by a pond in a valley, in a choice of themes. See PathArt
-    export class MillScene : public Scene
+    export class MillScene : public ThemedScene
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return L"Mill"; }
@@ -27,11 +27,6 @@ namespace ClaFi::PathArt
         // The theme it was told to wear, blend or no blend - what a caller taking colors or a
         // name off the scene means.
         [[nodiscard]] const SceneTheme& pickedTheme() const { return m_themes.picked(); }
-        [[nodiscard]] bool offersThemes() const override { return true; }
-        void setTheme(std::size_t index) override { m_themes.pick(index); }
-        void wearTheme(std::size_t index) override { m_themes.wear(index); }
-        void setWeather(const SceneWeather& weather) override { m_themes.setWeather(weather); }
-        void animationTick() override { m_themes.tick(); }
 
         // Exact target bounds passed explicitly to anchor layout geometry
         void draw(Canvas& canvas, const FloatRect& bounds, SceneTime time) override;
@@ -43,7 +38,6 @@ namespace ClaFi::PathArt
         void keepStillLayers(const FloatRect& bounds);
         void drawStillLayer(Canvas&, const Bitmap&, int image, std::uint64_t& revision) const;
     private:
-        ThemeBlend m_themes{};
         WaterReflection m_reflection{}; // what the pond mirrors
         Bitmap m_sky{}; // the sky and the sun or the moon
         Bitmap m_land{}; // the mountains, the valley, the river and what stands still on them

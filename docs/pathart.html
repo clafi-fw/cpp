@@ -136,8 +136,8 @@
             <p class="manuals-link-line"><a class="manuals-link" href="index.html">All manuals</a></p>
         </header>
         <main>
-            <p>PathArt draws animated scenes into a ClaFi canvas. MillScene and ChaseScene use a
-            shared collection of palettes with default weather effects.</p>
+            <p>PathArt draws animated scenes into a ClaFi canvas. Mill, Chase and High Wire
+            support theme previews, crossfades and weather effects.</p>
             <p>List <code>PathArt</code> in <code>&lt;target&gt;.bricks.txt</code> to render scenes.
             Import <code>ClaFi.PathArt.Scene</code> for the base class and
             <code>ClaFi.PathArt.Scenes</code> for <code>createScenes()</code>. For a scene options
@@ -222,12 +222,25 @@ including either endpoint. A zero-length segment returns <code>false</code>.</p>
             The north pole points along positive Y.</p>
 
             <h2 id="theme">Scene themes</h2>
-            <p><code>Scene::offersThemes()</code> reports whether a scene uses
-            <code>Themes::allThemes</code>. Pass an index from that collection to
-            <code>setTheme()</code> for a crossfade or to <code>wearTheme()</code> for an immediate
-            change. Call <code>animationTick()</code> to advance a crossfade. For a scene-specific theme,
-            pass its name to <code>wearLocalTheme()</code>. It applies the theme immediately for the
-            session and returns whether the scene recognized the name.</p>
+            <p><code>Scene::offersThemes()</code> reports whether the scene has a palette set.
+            Import <code>ClaFi.PathArt.Themes</code> to use the <code>ThemeSet</code> returned by
+            <code>scene.themes()</code>. Its <code>palettes</code> hold the choices in display order.
+            Use <code>indexNamed()</code> to find a palette by name. An unknown name returns
+            <code>std::nullopt</code>.</p>
+            <p>Mill and Chase share <code>Themes::countryside</code>, which starts at Fresh Morning.
+            High Wire uses <code>Themes::highWire</code>, which starts at Night. Save the selected
+            palette name under the set's <code>key</code>. Each index belongs to its own set.</p>
+            <pre><code>const auto themes = scene.themes();
+if (scene.offersThemes())
+{
+    scene.wearTheme(themes.indexNamed(savedName).value_or(themes.defaultIndex));
+}</code></pre>
+            <p>Call <code>setTheme(index)</code> to crossfade to a palette and
+            <code>animationTick()</code> to advance the fade. Use <code>wearTheme(index)</code>
+            for immediate application. A scene derived from <code>ThemedScene</code> in
+            <code>ClaFi.PathArt.ThemeBlend</code> inherits both operations and weather overrides.
+            Pass its theme set to the base constructor. Keep the key and palettes alive for the
+            lifetime of the scene and any controls that use them.</p>
             <p>Import <code>ClaFi.PathArt.Themes</code> to use individual palettes such as
             <code>ClaFi::PathArt::Themes::WarmAutumn</code> and
             <code>ClaFi::PathArt::Themes::NeonMetropolis</code>.</p>
@@ -254,7 +267,7 @@ including either endpoint. A zero-length segment returns <code>false</code>.</p>
             <code>Rain</code>, <code>Snow</code>, <code>FallingPetals</code>, <code>BlowingDust</code>,
             <code>Fireflies</code> and <code>FallingLeaves</code>.</p>
             <p><code>activeWeatherEffect()</code> from <code>ClaFi.PathArt.ThemeBlend</code>
-            reads the particle effect of a theme. Pass a palette from <code>Themes::allThemes</code>
+            reads the particle effect of a theme. Pass a palette from <code>scene.themes().palettes</code>
             to look up its default.</p>
             <p>Set <code>SceneWeather::lightning</code> to <code>true</code> or <code>false</code>
             to control lightning independently. An empty value follows the palette. During a
@@ -351,7 +364,7 @@ scene.wearTheme(themeIndex);</code></pre>
             drifts together before the story begins again.
             <code>--scene Balloons</code> follows hot-air balloons over a valley at daybreak.</p>
             <p>Right-click the canvas and open <strong>Scene options</strong>. For Earth, this opens
-            the globe's looks. For Mill and Chase, the theme swatches appear above the
+            the globe's looks. For Mill, Chase and High Wire, the theme choices appear above the
             <strong>Particles</strong> and <strong>Lightning</strong> combo boxes. The line is disabled for scenes without options.</p>
             <p>Without <code>--scene</code>, the MillScene window opens the saved scene and checks
             <code>--theme</code> against it. If there is no saved scene or the scene is unavailable,
@@ -383,16 +396,18 @@ scene.wearTheme(themeIndex);</code></pre>
             The camera eases back to its horizontal lead over three seconds. It keeps the height you chose
             until her head or feet cross the edge of the view, then adjusts the height to keep her in frame.
             Clear <strong>Follow her</strong> to stop tracking and keep the current framing.</p>
-            <p>MillScene and the screensaver store the theme and playback settings in the
-            <code>High Wire</code> section. Its <code>Camera</code> section holds
+            <p>MillScene saves the High Wire palette name under <code>HighWireTheme</code> and the
+            Mill and Chase palette name under <code>SceneTheme</code>. The screensaver saves the
+            palette name under <code>Scene/Theme</code>. The <code>High Wire</code> section holds
+            playback settings. Its <code>Camera</code> section holds
             <code>CameraSway</code>, <code>FollowWalker</code>, <code>AimX</code>, <code>AimY</code>,
             <code>Zoom</code>, <code>ZoomPanX</code>, and <code>ZoomPanY</code>.</p>
             <p>Under <strong>Camera</strong>, use the <strong>Sway</strong> row to
             choose Off for a steady view or Low, Medium, or High for increasing horizontal and vertical drift.
             The horizon stays level at every setting. The default is Medium.</p>
             <p>Set <code>SceneChoice::tooltip</code> to show a shared hint, or supply individual hints in <code>optionTooltips</code>.
-            Set <code>SceneChoice::isLocalTheme</code> on the choice whose options name the themes accepted by
-            <code>wearLocalTheme()</code>. MillScene includes this choice in the scene's options submenu.
+            Set <code>SceneChoice::selectsTheme</code> for a shortcut to the theme picker.
+            Supply the names and icons in the same order as <code>themes().palettes</code>.
             Set <code>SceneChoice::showOnCanvas</code> to offer its options on the canvas as well.
             A choice with two options can supply a drawing for each in <code>optionIcons</code>.
             MillScene then shows one button with the destination's caption and tooltip. It draws the option's
@@ -435,10 +450,12 @@ scene.wearTheme(themeIndex);</code></pre>
             <p>To supply a tooltip for a scene switch, override <code>Scene::switchTooltip(index)</code>
             and return the text for that entry in <code>switches()</code>. Override <code>Scene::showsSwitchOnCanvas(index)</code>
             to offer the switch as a checkbox beneath the canvas choices.</p>
-            <p>The weather settings apply to both Mill and Chase. In <strong>Scene options</strong>,
-            Particles and Lightning each have a Theme default entry that shows the selected theme's
-            value. For a thunderstorm at night, choose the Calm Night theme, set Particles to Rain,
-            and set Lightning to On.</p>
+            <p>MillScene shares weather overrides across Mill, Chase and High Wire.
+            In <strong>Scene options</strong>, <strong>Particles</strong> and <strong>Lightning</strong>
+            each show the selected palette's value under <strong>Theme default</strong>.
+            Sunset and Night both start with no particles and lightning off. To see a storm over
+            the city, set Particles to Rain and Lightning to On. Lightning appears behind the
+            skyline. Particles pass between buildings and on both sides of the wire.</p>
             <p>In Settings, <strong>Render scale</strong> draws the scene at 25, 33, 50, 75, or 100
             percent of the panel's pixels and scales the result to the panel. The
             <strong>pix</strong> reading shows the resolution the scene is drawn at. On the GPU,

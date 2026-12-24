@@ -113,8 +113,7 @@ namespace MillScene_App
             return std::nullopt;
         }
         options.sceneIndex = index.value_or(0);
-        if (!options.themeName.empty() && !PathArt::Themes::themeNamed(options.themeName)
-            && !options.scenes[options.sceneIndex]->wearLocalTheme(options.themeName))
+        if (!options.themeName.empty() && !options.scenes[options.sceneIndex]->themes().indexNamed(options.themeName))
         {
             error = L"no theme is offered under " + options.themeName;
             return std::nullopt;

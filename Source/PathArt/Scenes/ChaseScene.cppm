@@ -13,7 +13,7 @@ import ClaFi.StdLib;
 namespace ClaFi::PathArt
 {
     // A wolf chases a hare across a scrolling landscape, and keeps falling over. See PathArt
-    export class ChaseScene : public Scene
+    export class ChaseScene : public ThemedScene
     {
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
@@ -23,11 +23,6 @@ namespace ClaFi::PathArt
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
-        [[nodiscard]] bool offersThemes() const override { return true; }
-        void setTheme(std::size_t index) override { m_themes.pick(index); }
-        void wearTheme(std::size_t index) override { m_themes.wear(index); }
-        void setWeather(const SceneWeather& weather) override { m_themes.setWeather(weather); }
-        void animationTick() override { m_themes.tick(); }
         [[nodiscard]] static Dom::Dt::Section viewSchema();
     private:
         using TileDrawer = std::function<void(float tileLeft, float tileWidth)>;
@@ -66,6 +61,5 @@ namespace ClaFi::PathArt
         static constexpr std::wstring_view k_name{ L"Chase" };
         // Three 20-second runs: two over obstacles, then the one into the branch.
         static constexpr std::chrono::seconds k_cycle{ 60 };
-        ThemeBlend m_themes{}; // what the scene is drawn in
     };
 }

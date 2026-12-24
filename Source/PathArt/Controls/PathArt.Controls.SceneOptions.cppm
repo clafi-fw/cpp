@@ -34,11 +34,10 @@ namespace ClaFi::PathArt::Controls
         void restoreSelectedOptions();
     private:
         void buildLooks();
-        void buildThemes();
+        StackPanel& buildThemes();
         void buildWeatherControls(StackPanel&);
-        void buildChoices();
+        void buildChoices(StackPanel* choiceGroups);
         void addSwitch(StackPanel& group, std::size_t index);
-        void addLocalThemeOptions(std::size_t choiceIndex, StackPanel& group);
         [[nodiscard]] Text weatherEffectText(WeatherEffect) const;
         [[nodiscard]] Text lightningText(std::optional<bool> lightning) const;
     private:

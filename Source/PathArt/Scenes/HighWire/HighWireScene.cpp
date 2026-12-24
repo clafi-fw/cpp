@@ -10,6 +10,12 @@ import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.HighWire.StreetLights;
 import ClaFi.PathArt.HighWire.Traffic;
 import ClaFi.PathArt.HighWire.Walker;
+import ClaFi.PathArt.FirefliesEffect;
+import ClaFi.PathArt.LightningEffect;
+import ClaFi.PathArt.WeatherEffect;
+import ClaFi.PathArt.ThemeBlend;
+import ClaFi.PathArt.Themes;
+import ClaFi.PathArt.Types;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.SceneLayer;
@@ -37,7 +43,7 @@ namespace ClaFi::PathArt
         constexpr SceneReadoutColors k_sunsetColors{ .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 };
         constexpr SceneReadoutColors k_nightColors{ .field = 0xFF243552, .series = 0xFFB4CFF1, .ink = 0xFFE6EEFC };
 
-        constexpr auto k_themes = enumNames(HighWireTheme{});
+        constexpr std::array k_themes{ Themes::highWire.palettes[0].name, Themes::highWire.palettes[1].name };
         constexpr std::array k_themeIcons{ drawCityThemeIcon<HighWireTheme::Sunset>, drawCityThemeIcon<HighWireTheme::Night> };
         constexpr std::array<std::wstring_view, 2> k_themeTooltips{
             L"Watch the city at sunset", L"Watch the city by moonlight"
@@ -48,7 +54,7 @@ namespace ClaFi::PathArt
         constexpr std::size_t k_followWalkerSwitch{ 0 };
         constexpr std::array k_choices{
             SceneChoice{ .name = L"Theme", .options = k_themes, .optionTooltips = k_themeTooltips,
-                .showOnCanvas = true, .optionIcons = k_themeIcons, .isLocalTheme = true },
+                .showOnCanvas = true, .optionIcons = k_themeIcons, .selectsTheme = true },
             SceneChoice{ .name = L"Sway", .options = k_cameraSwayOptions,
                 .tooltip = L"Adds subtle camera motion. Turn it off if you experience motion sickness.",
                 .checkboxSwitch = k_followWalkerSwitch, .groupName = k_cameraGroupName }
@@ -56,7 +62,6 @@ namespace ClaFi::PathArt
 
         constexpr std::array<std::wstring_view, 1> k_switches{ L"Follow her" };
         constexpr std::wstring_view k_followWalkerNode{ L"FollowWalker" };
-        constexpr std::wstring_view k_themeNode{ L"Theme" };
         constexpr std::wstring_view k_cameraSwayNode{ L"CameraSway" };
         constexpr std::wstring_view k_aimXNode{ L"AimX" };
         constexpr std::wstring_view k_aimYNode{ L"AimY" };
@@ -173,6 +178,82 @@ namespace ClaFi::PathArt
             icon.fillPath(roofs, SolidColor{ night ? 0xFF263049 : 0xFF785458 });
         }
 
+        struct WeatherLayer
+        {
+            float size;
+            float density;
+            float opacity;
+            float parallax;
+            float seed;
+        };
+
+        constexpr WeatherLayer k_streetWeather{ .48f, .4f, .65f, .8f, 10 };
+        constexpr WeatherLayer k_roofWeather{ .78f, .4f, .85f, 1.6f, 20 };
+        constexpr WeatherLayer k_nearWeather{ 1.15f, .2f, .95f, 2.2f, 30 };
+
+        void drawCityWeather(const SceneFrame& frame, const FloatRect& bounds, const FloatPoint travel,
+            const SceneTheme& theme, const float cycle, const WeatherLayer& layer)
+        {
+            if (activeWeatherEffect(theme) == WeatherEffect::None)
+            {
+                return;
+            }
+
+            // Repeat one field across the camera's view so a pan follows the same particles.
+            const FloatPoint center = frame.toCanvas.transform(
+                FloatPoint{ frame.width, frame.height } * .5f + travel * layer.parallax);
+            const float zoom = std::sqrt(frame.toCanvas.a * frame.toCanvas.d);
+            const float scale = bounds.shortSide() * zoom / 1200.0f;
+            const FloatPoint tile = bounds.dimensions() * zoom;
+            const float margin = 180.0f * scale * layer.size;
+            const FloatRect visible = bounds.inflated(margin);
+            const FloatPoint origin = center - tile * .5f;
+            const float left = origin.x + std::floor((visible.left - origin.x) / tile.x) * tile.x;
+            const float top = origin.y + std::floor((visible.top - origin.y) / tile.y) * tile.y;
+            Weather weather = weatherOf(theme);
+            weather.opacity = layer.opacity;
+            weather.density = layer.density;
+            weather.fallPace = layer.size;
+            weather.windPace = layer.size;
+            weather.seed = layer.seed;
+            Fireflies fireflies = firefliesOf(theme);
+            fireflies.count = static_cast<int>(std::round(fireflies.count * layer.density));
+            fireflies.opacity *= layer.opacity;
+            fireflies.seed = layer.seed;
+            fireflies.area = FloatRect::FromSize(tile / scale);
+            for (float y = top; y < visible.bottom; y += tile.y)
+            {
+                for (float x = left; x < visible.right; x += tile.x)
+                {
+                    const SceneFrame field = {
+                        frame.canvas,
+                        tile.x / scale,
+                        tile.y / scale,
+                        2.0f * layer.size,
+                        Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale)
+                    };
+                    drawWeather(field, cycle, weather);
+                    drawFireflies(field, cycle, fireflies);
+                }
+            }
+        }
+
+        void drawCityLightning(const Avenue& street, const FloatRect& bounds, const SceneTheme& theme,
+            const float cycle)
+        {
+            if (theme.hasLightning <= 0.0f)
+            {
+                return;
+            }
+            const float horizon = street.frame.toCanvas.transform({ 0.0f, street.horizon }).y;
+            const FloatRect sky = { bounds.left, bounds.top, bounds.right, std::min(horizon, bounds.bottom) };
+            if (!sky.empty())
+            {
+                drawLightning(SceneFrame::FromBounds(street.frame.canvas, sky), cycle,
+                    Lightning{ .strength = theme.hasLightning, .color = theme.sunDisk });
+            }
+        }
+
         template<std::size_t layer>
         void drawBuildings(const Avenue& avenue)
         {
@@ -232,6 +313,13 @@ namespace ClaFi::PathArt
         }
     }
 
+    HighWireScene::HighWireScene()
+        :
+        ThemedScene{ Themes::highWire }
+    {
+        wearTheme(themes().defaultIndex);
+    }
+
     void HighWireScene::CameraFraming::store(Dom::Section& view) const
     {
         (view / k_aimXNode).set(aim.x);
@@ -280,6 +368,7 @@ namespace ClaFi::PathArt
 
     HighWireScene::CityLayers::CityLayers(const HighWireTheme theme)
         :
+        lighting{ theme },
         sky{ cityLayer<drawSky>(theme, 0.5f) },
         buildings{
             cityLayer<drawBuildings<0>>(theme), cityLayer<drawBuildings<1>>(theme),
@@ -311,7 +400,7 @@ namespace ClaFi::PathArt
         // The crossing crowd, the train and its street shadow, and moving traffic late in the signal cycle.
         static constexpr std::array moments{ 10.5, 21.2, 41.2 };
         auto player = std::make_unique<HighWireScene>();
-        player->setCityTheme(m_theme);
+        m_themes.copyAppearanceTo(player->m_themes);
         player->m_cameraSway = m_cameraSway;
         player->m_framing = m_framing;
         player->m_followWalker = m_followWalker;
@@ -331,18 +420,7 @@ namespace ClaFi::PathArt
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        return m_theme == HighWireTheme::Night ? k_nightColors : k_sunsetColors;
-    }
-
-    bool HighWireScene::wearLocalTheme(const std::wstring_view name)
-    {
-        const auto theme = enumValue<HighWireTheme>(k_themes, name);
-        if (!theme)
-        {
-            return false;
-        }
-        setCityTheme(*theme);
-        return true;
+        return m_themes.picked().nightLighting > 0.0f ? k_nightColors : k_sunsetColors;
     }
 
     void HighWireScene::prepare(const SceneParams& params)
@@ -353,20 +431,30 @@ namespace ClaFi::PathArt
         }
         SceneParams cityParams = params;
         cityParams.bounds = cameraBounds(wideCameraBounds(params.bounds), k_turnSideMargin);
-        if (params.backend == BackendType::Direct2D)
+        const float night = m_themes.worn().nightLighting;
+        for (const HighWireTheme lighting : { HighWireTheme::Sunset, HighWireTheme::Night })
         {
-            if (!m_city.gpuPavement)
+            if (lighting == HighWireTheme::Night ? night <= 0.0f : night >= 1.0f)
             {
-                m_city.gpuPavement.emplace(cityLayer<drawPavement>(m_theme, 0.5f));
+                m_cities[static_cast<std::size_t>(lighting)].reset();
+                continue;
             }
+            CityLayers& city = cityLayers(lighting);
+            if (params.backend == BackendType::Direct2D)
+            {
+                if (!city.gpuPavement)
+                {
+                    city.gpuPavement.emplace(cityLayer<drawPavement>(lighting, 0.5f));
+                }
+            }
+            else
+            {
+                city.gpuPavement.reset();
+            }
+            city.forEachLayer([&](ProgressiveSceneLayer& layer) {
+                layer.prepare(cityParams);
+            });
         }
-        else
-        {
-            m_city.gpuPavement.reset();
-        }
-        m_city.forEachLayer([&](ProgressiveSceneLayer& layer) {
-            layer.prepare(cityParams);
-        });
     }
 
     void HighWireScene::draw(Canvas& canvas, const FloatRect& bounds, const SceneTime time)
@@ -424,7 +512,6 @@ namespace ClaFi::PathArt
 
     void HighWireScene::drawCity(Canvas& canvas, const FloatRect& bounds, const AnimationFrame& animation)
     {
-        const float cycle = animation.cycle;
         const FloatRect wide = wideCameraBounds(bounds);
         const SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(wide, k_turnSideMargin));
         const CameraPose& camera = m_swayPhase.pose;
@@ -444,7 +531,8 @@ namespace ClaFi::PathArt
         const Matrix3x2 turn = cameraTurn(m_framing.aim, bounds);
         const Matrix3x2 pose = turn * Matrix3x2::Translation(camera.aim);
         const float margin = 2.0f * maxCameraTravel(bounds.dimensions()) + 1.0f;
-        const Avenue layout = avenueIn(view, m_theme, k_wideCameraCoverage, k_turnSideMargin);
+        const auto lighting = static_cast<HighWireTheme>(m_themes.pickedIndex());
+        const Avenue layout = avenueIn(view, lighting, k_wideCameraCoverage, k_turnSideMargin);
         const float wireHalfWidth = layout.halfWidth * layout.scale;
         float zoom = m_framing.zoom;
         if (m_followWalker && wireHalfWidth > margin)
@@ -484,24 +572,44 @@ namespace ClaFi::PathArt
         }
         applyZoomPan(frame, panSize, bounds, followShiftX, margin, animation);
         const float walkCenter = -m_stoppedCamera.zoomPan.x * panSize.x - m_stoppedCamera.aim.x * bounds.width();
-        const FloatPoint citySway = camera.travel * .5f;
-        const Avenue street = avenueIn(frame, m_theme, k_wideCameraCoverage, k_turnSideMargin);
-        if (m_theme == HighWireTheme::Night)
-        {
-            drawNightSky(street, cycle);
-        }
         LayerView viewDetail = {
             .pane = bounds,
             .sampledAt = animation.drawnAt,
             .interacting = m_isViewHeld || animation.drawnAt < m_wheelSettlesAt
         };
-        m_city.sky.draw(frame, {}, viewDetail);
-        m_city.buildings.front().draw(frame, citySway * k_horizonParallax, viewDetail);
-        const SceneFrame ground = roadFrame(street, citySway);
-        const SceneFrame streetLayer = streetLayerFrame(ground, m_theme, k_wideCameraCoverage, k_turnSideMargin);
-        if (m_city.gpuPavement && canvas.backend()->type() == BackendType::Direct2D)
+        const float night = m_themes.worn().nightLighting;
+        if (night < 1.0f)
         {
-            m_city.gpuPavement->draw(streetLayer, {}, viewDetail);
+            drawCityLayers(cityLayers(HighWireTheme::Sunset), frame, bounds, walkCenter, animation, viewDetail);
+        }
+        if (night > 0.0f)
+        {
+            const ScopedCanvasOpacity opacity{ canvas, night };
+            drawCityLayers(cityLayers(HighWireTheme::Night), frame, bounds, walkCenter, animation, viewDetail);
+        }
+        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), animation.cycle, k_nearWeather);
+        m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable;
+    }
+
+    void HighWireScene::drawCityLayers(CityLayers& city, const SceneFrame& frame, const FloatRect& bounds,
+        const float walkCenter, const AnimationFrame& animation, LayerView& viewDetail)
+    {
+        const float cycle = animation.cycle;
+        const CameraPose& camera = m_swayPhase.pose;
+        const FloatPoint citySway = camera.travel * .5f;
+        const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
+        if (city.lighting == HighWireTheme::Night)
+        {
+            drawNightSky(street, cycle);
+        }
+        city.sky.draw(frame, {}, viewDetail);
+        drawCityLightning(street, bounds, m_themes.worn(), cycle);
+        city.buildings.front().draw(frame, citySway * k_horizonParallax, viewDetail);
+        const SceneFrame ground = roadFrame(street, citySway);
+        const SceneFrame streetLayer = streetLayerFrame(ground, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
+        if (city.gpuPavement && frame.canvas.backend()->type() == BackendType::Direct2D)
+        {
+            city.gpuPavement->draw(streetLayer, {}, viewDetail);
         }
         else
         {
@@ -514,7 +622,7 @@ namespace ClaFi::PathArt
         const Traffic traffic = trafficAt(street, signalPhase, crowd.vehicleGreenStart);
         drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
-        drawTraffic(street, ground, m_city.windowReflections, traffic,
+        drawTraffic(street, ground, city.windowReflections, traffic,
             street.tunnelBackDepth(), k_signalDepth, &distantLamps);
         std::span<const Pedestrian> remainingPeople = crowd.people;
         drawPedestrians(street, ground, remainingPeople, k_tunnelDepth);
@@ -533,7 +641,8 @@ namespace ClaFi::PathArt
             lamps.draw();
         }
         drawRailwayBridge(street, bridge, trainX);
-        m_city.bridgeFacades.draw(streetLayer, {}, viewDetail);
+        city.bridgeFacades.draw(streetLayer, {}, viewDetail);
+        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_streetWeather);
         struct Dormer
         {
             int buildingIndex;
@@ -561,17 +670,17 @@ namespace ClaFi::PathArt
                 }
             }
         });
-        for (std::size_t layer = 1; layer < m_city.buildings.size(); ++layer)
+        for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
-            if (layer + 1 == m_city.buildings.size())
+            if (layer + 1 == city.buildings.size())
             {
                 // The side street disappears behind the nearest block.
                 std::span<const Pedestrian> shoppers = crowd.sideStreet;
                 drawPedestrians(street, ground, shoppers, std::numeric_limits<float>::infinity());
             }
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
-            m_city.buildings[layer].draw(frame, layerShift, viewDetail);
-            if (layer + 1 == m_city.buildings.size())
+            city.buildings[layer].draw(frame, layerShift, viewDetail);
+            if (layer + 1 == city.buildings.size())
             {
                 for (const Dormer& dormer : dormers)
                 {
@@ -589,7 +698,7 @@ namespace ClaFi::PathArt
                 drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, k_signalDepth);
                 const GantryLights lights = drawCrosswalkGantry(street, ground, signalPhase, crowd.vehicleGreenStart);
                 drawPedestriansAndLamps(street, ground, remainingPeople, k_signalDepth, nearDepth);
-                drawTraffic(street, ground, m_city.windowReflections, traffic,
+                drawTraffic(street, ground, city.windowReflections, traffic,
                     k_signalDepth, std::numeric_limits<float>::infinity());
                 // A bus roof can still be under the lights after its near bumper passes the gantry.
                 lights.draw();
@@ -599,11 +708,21 @@ namespace ClaFi::PathArt
                 drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, nearDepth);
             }
         }
-        m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable;
+        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_roofWeather);
         const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)),
-            m_theme, k_wideCameraCoverage, k_turnSideMargin);
+            city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         drawWireWalk(m_wireWalk, { avenue, m_followWalker, walkCenter / avenue.scale, m_stoppedCamera.zoom },
             animation.time, cycle);
+    }
+
+    HighWireScene::CityLayers& HighWireScene::cityLayers(const HighWireTheme lighting)
+    {
+        std::unique_ptr<CityLayers>& layers = m_cities[static_cast<std::size_t>(lighting)];
+        if (!layers)
+        {
+            layers = std::make_unique<CityLayers>(lighting);
+        }
+        return *layers;
     }
 
     std::span<const SceneChoice> HighWireScene::choices() const
@@ -619,7 +738,7 @@ namespace ClaFi::PathArt
         }
         if (choiceIndex == k_themeChoice)
         {
-            return static_cast<std::size_t>(m_theme);
+            return m_themes.pickedIndex();
         }
         return static_cast<std::size_t>(m_cameraSway);
     }
@@ -632,21 +751,10 @@ namespace ClaFi::PathArt
         }
         if (choiceIndex == k_themeChoice)
         {
-            m_savedTheme = static_cast<HighWireTheme>(option);
-            setCityTheme(m_savedTheme);
+            setTheme(option);
             return;
         }
         m_cameraSway = static_cast<CameraSway>(option);
-    }
-
-    void HighWireScene::setCityTheme(const HighWireTheme theme)
-    {
-        if (m_theme != theme)
-        {
-            m_theme = theme;
-            m_city = CityLayers{ theme };
-            m_visibleLayersReady = false;
-        }
     }
 
     float HighWireScene::followTargetX(const Avenue& rooftops, const AnimationFrame& animation, const float leadDistance)
@@ -731,7 +839,8 @@ namespace ClaFi::PathArt
             {
                 const SceneFrame pannedFrame = frame.within(Matrix3x2::Translation(pan * panSize)
                     * Matrix3x2::Translation(m_swayPhase.pose.travel * 1.85f));
-                const Avenue walkerView = avenueIn(pannedFrame, m_theme, k_wideCameraCoverage, k_turnSideMargin);
+                const auto lighting = static_cast<HighWireTheme>(m_themes.pickedIndex());
+                const Avenue walkerView = avenueIn(pannedFrame, lighting, k_wideCameraCoverage, k_turnSideMargin);
                 const float correction = followPanY(walkerView, animation, bounds) / cityToCanvas.d;
                 const float correctedPan = std::clamp(pan.y + correction, allowedPan.top, allowedPan.bottom);
                 m_followPanY += correctedPan - pan.y;
@@ -977,7 +1086,6 @@ namespace ClaFi::PathArt
 
     void HighWireScene::storeView(Dom::Section& view) const
     {
-        (view / k_themeNode).set(m_savedTheme);
         Dom::Section& camera = view.childSection(k_cameraGroupName);
         (camera / k_cameraSwayNode).set(m_cameraSway);
         (camera / k_followWalkerNode).set(m_followAfterDrag.value_or(m_followWalker));
@@ -986,8 +1094,6 @@ namespace ClaFi::PathArt
 
     void HighWireScene::restoreView(const Dom::Section& view)
     {
-        m_savedTheme = (view / k_themeNode).get<HighWireTheme>();
-        setCityTheme(m_savedTheme);
         const Dom::Section& camera = view.childSection(k_cameraGroupName);
         m_cameraSway = (camera / k_cameraSwayNode).get<CameraSway>();
         m_isViewHeld = false;
@@ -1017,7 +1123,6 @@ namespace ClaFi::PathArt
         return Dom::Dt::Section{
             k_name,
             playbackSchema(),
-            Dom::Dt::Value{ k_themeNode, k_defaultTheme },
             Dom::Dt::Section{
                 k_cameraGroupName,
                 Dom::Dt::Value{ k_cameraSwayNode, k_defaultCameraSway },

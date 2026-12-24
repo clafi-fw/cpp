@@ -87,17 +87,11 @@ namespace MillScene_App
     constexpr float k_mutedInkOpacity{ 0.67f };
     // A scene taken up fades in over the one before it, as long as a theme's crossfade.
     constexpr float k_sceneFadeSeconds{ 0.555f };
-    // A theme is worn through a crossfade timed on the clock, so a render waits this long and
-    // lands its last step rather than writing a half-worn blend.
-    constexpr std::chrono::milliseconds k_themeCrossfade{ 600 };
     constexpr int k_outgoingSceneImage{ 0 }; // the kept image the scene being left fades out of
     constexpr int k_pausedFrameImageId{ 1 };
 
     constexpr std::wstring_view k_linkScheme{ L"millscene" };
 
-    // **What the picked scene theme is kept under**, and it is kept by name: an index moves the
-    // moment the list gains a theme, and a name is what a config file read by hand should show.
-    export constexpr std::wstring_view k_sceneThemeNodeName{ L"SceneTheme" };
     constexpr std::wstring_view k_weatherEffectNodeName{ L"WeatherEffect" };
     constexpr std::wstring_view k_lightningNodeName{ L"Lightning" };
     // What the picked scene is kept under, by name for the same reasons as the theme.
@@ -157,10 +151,8 @@ namespace MillScene_App
         // The readout's colors and the chart's, as the shown scene states them.
         void applySceneColors();
         [[nodiscard]] Color mutedReadoutInk() const;
-        void applyThemeToScenes(std::size_t themeIndex);
-        void previewSceneTheme(std::size_t index);
-        // One pick for every scene that offers themes, which every theme picker shows.
-        void pickSceneTheme(std::size_t index);
+        void previewSceneTheme(PathArt::ThemeSet themes, std::size_t index);
+        void pickSceneTheme(PathArt::ThemeSet themes, std::size_t index);
         void applyWeather(const PathArt::SceneWeather&);
         void pickWeather(const PathArt::SceneWeather&);
         // The scene the look picker serves: the first that offers looks, none where none does.
@@ -181,7 +173,6 @@ namespace MillScene_App
             bool closesOnDoubleClick);
         void storeScene();
         void restoreSceneTheme();
-        void storeSceneTheme();
         void storeWeather();
         void restoreLook();
         // Each scene that keeps its view takes it back from its section of SceneViews.
@@ -217,7 +208,7 @@ namespace MillScene_App
         std::size_t m_requestedSceneIndex{ m_selectedSceneIndex };
         std::size_t m_displayedSceneIndex{ m_selectedSceneIndex };
         PathArt::SceneReadoutColors m_readoutColors{};
-        std::size_t m_selectedSceneThemeIndex{ 0 };
+        std::map<std::wstring_view, std::size_t> m_selectedThemeIndices{};
         PathArt::SceneWeather m_weather{};
         // Closing during a preview saves the last accepted look.
         PathArt::SceneLook m_selectedLook{ PathArt::SceneLook::Realistic };
@@ -769,18 +760,11 @@ Color MillSceneForm::mutedReadoutInk() const
     return m_readoutColors.ink.withOpacity(k_mutedInkOpacity);
 }
 
-void MillSceneForm::previewSceneTheme(const std::size_t index)
+void MillSceneForm::pickSceneTheme(const PathArt::ThemeSet themes, const std::size_t index)
 {
-    applyThemeToScenes(index);
-    m_fpsBenchmark.reset();
-    applySceneColors();
-}
-
-void MillSceneForm::pickSceneTheme(const std::size_t index)
-{
-    m_selectedSceneThemeIndex = index;
-    previewSceneTheme(index);
-    storeSceneTheme();
+    m_selectedThemeIndices[themes.key] = index;
+    previewSceneTheme(themes, index);
+    (appContext().config() / themes.key).set(std::wstring{ themes.palettes[index].name });
 }
 
 void MillSceneForm::applyWeather(const PathArt::SceneWeather& weather)
@@ -846,6 +830,11 @@ void MillSceneForm::selectSceneOption(const std::size_t sceneIndex, const std::s
     const std::size_t option)
 {
     PathArt::Scene& scene = sceneAt(sceneIndex);
+    if (scene.choices()[choiceIndex].selectsTheme)
+    {
+        pickSceneTheme(scene.themes(), option);
+        return;
+    }
     scene.chooseOption(choiceIndex, option);
     if (sceneIndex == m_displayedSceneIndex)
     {
@@ -891,23 +880,22 @@ void MillSceneForm::restoreSceneTheme()
     const std::wstring lightning = (appContext().config() / k_lightningNodeName).get<std::wstring>();
     m_weather.readNames(effect, lightning);
 
-    const bool localTheme = !m_launchOptions.themeName.empty() &&
-        sceneAt(m_displayedSceneIndex).wearLocalTheme(m_launchOptions.themeName);
-    const std::wstring name = m_launchOptions.themeName.empty() || localTheme
-        ? (appContext().config() / k_sceneThemeNodeName).get<std::wstring>()
-        : m_launchOptions.themeName;
-    if (const std::optional<std::size_t> theme = PathArt::Themes::themeNamed(name))
+    const PathArt::ThemeSet initialThemes = sceneAt(m_displayedSceneIndex).themes();
+    for (std::size_t index = 0; index != sceneCount(); ++index)
     {
-        m_selectedSceneThemeIndex = *theme;
+        PathArt::Scene& scene = sceneAt(index);
+        if (!scene.offersThemes())
+        {
+            continue;
+        }
+        const PathArt::ThemeSet themes = scene.themes();
+        const std::wstring name = themes.key == initialThemes.key && !m_launchOptions.themeName.empty()
+            ? m_launchOptions.themeName : (appContext().config() / themes.key).get<std::wstring>();
+        const std::size_t selection = themes.indexNamed(name).value_or(themes.defaultIndex);
+        m_selectedThemeIndices[themes.key] = selection;
+        scene.setWeather(m_weather);
+        scene.wearTheme(selection);
     }
-    applyThemeToScenes(m_selectedSceneThemeIndex);
-    applyWeather(m_weather);
-}
-
-void MillSceneForm::storeSceneTheme()
-{
-    (appContext().config() / k_sceneThemeNodeName).set(
-        std::wstring{ PathArt::Themes::allThemes[m_selectedSceneThemeIndex].name });
 }
 
 void MillSceneForm::storeWeather()
@@ -1098,12 +1086,16 @@ void MillSceneForm::populateSceneOptionsMenu(Menu& options, const std::size_t sc
     PathArt::Scene& scene = sceneAt(sceneIndex);
     options.setPadding(8.0f);
     SceneOptions& panel = options.addControl<SceneOptions>(scene, SceneOptionBindings{
-        .selectedThemeIndex = m_selectedSceneThemeIndex, .weather = m_weather,
-        .setTheme = [this](std::size_t index, SceneOptionEdit edit) {
+        .selectedThemeIndex = m_selectedThemeIndices[scene.themes().key], .weather = m_weather,
+        .setTheme = [this, themes = scene.themes()](std::size_t index, SceneOptionEdit edit) {
             if (edit == SceneOptionEdit::Pick)
-                pickSceneTheme(index);
+            {
+                pickSceneTheme(themes, index);
+            }
             else
-                previewSceneTheme(index);
+            {
+                previewSceneTheme(themes, index);
+            }
         },
         .setWeather = [this](const PathArt::SceneWeather& weather, SceneOptionEdit edit) {
             if (edit == SceneOptionEdit::Pick)
@@ -1199,7 +1191,8 @@ void MillSceneForm::showSceneContextMenu(ContextPopupEvent& event, Action& fulls
     {
         return Dom::Dt::Section{
             Dom::Dt::Value{ k_sceneNodeName, L"" },
-            Dom::Dt::Value{ k_sceneThemeNodeName, L"" },
+            Dom::Dt::Value{ PathArt::Themes::countryside.key, L"" },
+            Dom::Dt::Value{ PathArt::Themes::highWire.key, L"" },
             Dom::Dt::Value{ k_weatherEffectNodeName, L"" },
             Dom::Dt::Value{ k_lightningNodeName, L"" },
             Dom::Dt::Section{ k_sceneViewsNodeName, PathArt::createSceneViewsSchema() }

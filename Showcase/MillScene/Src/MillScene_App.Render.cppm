@@ -68,28 +68,21 @@ namespace MillScene_App
             return ExitCode::Failed;
         }
         PathArt::Scene* scene = scenes[*index].get();
-        if (scene->offersThemes())
+        const PathArt::ThemeSet themes = scene->themes();
+        if (!options.themeName.empty())
         {
-            std::size_t themeIndex = 0;
-            if (!options.themeName.empty())
+            const std::optional<std::size_t> themeIndex = themes.indexNamed(options.themeName);
+            if (!themeIndex)
             {
-                const std::optional<std::size_t> theme =
-                    PathArt::Themes::themeNamed(options.themeName);
-                if (!theme)
-                {
-                    reportRenderFailure(options, L"no theme is offered under " + options.themeName);
-                    return ExitCode::Failed;
-                }
-                themeIndex = *theme;
+                reportRenderFailure(options,
+                    std::wstring{ scene->name() } + L" offers no theme named " + options.themeName);
+                return ExitCode::Failed;
             }
-            // A render has no timer to land a crossfade with, so the theme is worn at once.
-            scene->wearTheme(themeIndex);
+            scene->wearTheme(*themeIndex);
         }
-        else if (!options.themeName.empty() && !scene->wearLocalTheme(options.themeName))
+        else if (scene->offersThemes())
         {
-            reportRenderFailure(options,
-                std::wstring{ scene->name() } + L" offers no theme named " + options.themeName);
-            return ExitCode::Failed;
+            scene->wearTheme(themes.defaultIndex);
         }
 
         Graphics::Canvas canvas{

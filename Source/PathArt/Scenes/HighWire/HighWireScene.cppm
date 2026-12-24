@@ -3,6 +3,7 @@ export module ClaFi.PathArt.HighWireScene;
 import ClaFi.PathArt.HighWire.Walker;
 import ClaFi.PathArt.HighWire.Traffic;
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.ThemeBlend;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.Scene;
@@ -16,8 +17,10 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
-    export class HighWireScene : public Scene
+    export class HighWireScene : public ThemedScene
     {
+    public:
+        HighWireScene();
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
         [[nodiscard]] bool offersPlaybackResume() const override { return true; }
@@ -25,7 +28,6 @@ namespace ClaFi::PathArt
         [[nodiscard]] bool benchmarkReady() const override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
-        [[nodiscard]] bool wearLocalTheme(std::wstring_view name) override;
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         [[nodiscard]] std::span<const SceneChoice> choices() const override;
@@ -100,6 +102,7 @@ namespace ClaFi::PathArt
         {
             explicit CityLayers(HighWire::HighWireTheme);
 
+            HighWire::HighWireTheme lighting;
             ProgressiveSceneLayer sky;
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;
@@ -111,7 +114,9 @@ namespace ClaFi::PathArt
         };
     private:
         void drawCity(Graphics::Canvas&, const FloatRect& bounds, const AnimationFrame&);
-        void setCityTheme(HighWire::HighWireTheme);
+        void drawCityLayers(CityLayers&, const SceneFrame&, const FloatRect& bounds,
+            float walkCenter, const AnimationFrame&, LayerView&);
+        [[nodiscard]] CityLayers& cityLayers(HighWire::HighWireTheme);
         [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
         void applyZoomPan(SceneFrame& frame, FloatPoint panSize, const FloatRect& bounds,
             std::optional<float> followShiftX, float margin, const AnimationFrame&);
@@ -121,13 +126,10 @@ namespace ClaFi::PathArt
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
-        static constexpr HighWire::HighWireTheme k_defaultTheme{ HighWire::HighWireTheme::Night };
         static constexpr bool k_defaultFollowWalker{ true };
         static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = .9f, .zoomPan = {} };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
-        HighWire::HighWireTheme m_theme{ k_defaultTheme };
-        HighWire::HighWireTheme m_savedTheme{ k_defaultTheme };
-        CityLayers m_city{ m_theme };
+        std::array<std::unique_ptr<CityLayers>, 2> m_cities{};
         bool m_followWalker{ k_defaultFollowWalker };
         std::optional<bool> m_followAfterDrag{};
         CameraFraming m_framing{ k_defaultFraming };

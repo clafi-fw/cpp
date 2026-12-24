@@ -1,5 +1,6 @@
 export module ClaFi.PathArt.Scene;
 
+import ClaFi.PathArt.Themes;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
@@ -85,7 +86,7 @@ namespace ClaFi::PathArt
         std::span<const std::wstring_view> optionTooltips{};
         bool showOnCanvas{};
         std::span<const DrawIcon> optionIcons{};
-        bool isLocalTheme{}; // The options name the themes this scene accepts in wearLocalTheme().
+        bool selectsTheme{}; // canvas shortcut for the scene's theme picker
         std::optional<std::size_t> checkboxSwitch{}; // index in the scene's switches()
         std::wstring_view groupName{}; // heading shared by consecutive text choices
 
@@ -160,15 +161,13 @@ namespace ClaFi::PathArt
         // The look the scene is drawn in, where it offers looks. See PathArt#scenelook
         [[nodiscard]] SceneLook look() const { return m_look; }
         void setLook(SceneLook look) { m_look = look; }
-        // Whether the scene is drawn in the themes of Themes::allThemes. See PathArt
-        [[nodiscard]] virtual bool offersThemes() const { return false; }
-        // Crossfades to the theme at an index of Themes::allThemes, where the scene offers themes.
+        [[nodiscard]] virtual ThemeSet themes() const { return {}; }
+        [[nodiscard]] bool offersThemes() const { return !themes().palettes.empty(); }
+        // Crossfades to a palette in themes(). See PathArt#scene-offersthemes
         virtual void setTheme(std::size_t) {}
-        // Wears the theme at an index at once, where the scene offers themes: no crossfade, no timer.
+        // Applies the palette and weather immediately for a still render.
         virtual void wearTheme(std::size_t) {}
-        // Applies a scene-specific theme for this session. Returns false if the name is unknown.
-        [[nodiscard]] virtual bool wearLocalTheme(std::wstring_view) { return false; }
-        // Sets weather overrides for a scene that offers themes. See PathArt#scene-setweather
+        // Sets the particle and lightning overrides. See PathArt#scene-setweather
         virtual void setWeather(const SceneWeather&) {}
         // Moves a crossfade on between the timer's ticks, where the scene runs one.
         virtual void animationTick() {}

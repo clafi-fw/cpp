@@ -158,7 +158,7 @@ namespace ClaFi::PathArt
         float cowLimbInkShare = 0.0f; // the share of cowSpots in the far legs, tail shaft and tips
         float celestialGlowStrength = 1.0f;
         float hasLightning = false;
-        // make sure to update effectsNum() when adding new effects
+        float nightLighting{};
     public:
         Color* asArray() { return &skyTop; }
         const Color* asArray() const { return &skyTop; }
@@ -169,7 +169,10 @@ namespace ClaFi::PathArt
         }
         float* effectsArray() { return &hasRain; }
         const float* effectsArray() const { return &hasRain; }
-        static constexpr std::size_t effectsNum() { return 12; }
+        static constexpr std::size_t effectsNum()
+        {
+            return (offsetof(SceneTheme, nightLighting) - offsetof(SceneTheme, hasRain)) / sizeof(float) + 1;
+        }
         void drawIcon(Canvas& canvas, const FloatRect& bounds, float cornersRadius, Opacity opacity) const;
         // A far layer, seen through the theme's air. See PathArt
         [[nodiscard]] Color hazed(Color clear, float parallax, float aboveGround = 0.0f) const;
