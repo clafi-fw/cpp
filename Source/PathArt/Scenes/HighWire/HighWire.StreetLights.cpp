@@ -228,7 +228,7 @@ namespace ClaFi::PathArt::HighWire
     {
         constexpr float k_halfSpan = 1.08f * k_roadHalfWidth;
         constexpr float k_top{ -46 };
-        constexpr float k_bottom = -k_crosswalkLampHeight - 1.5f;
+        constexpr float k_bottom{ -40.5f };
         constexpr int k_braceCount{ 24 };
         const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
         const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
@@ -272,12 +272,12 @@ namespace ClaFi::PathArt::HighWire
         {
             const float signalX = side * .65f * k_roadHalfWidth;
             const float signX = side * .86f * k_roadHalfWidth;
-            const FloatPoint lamp = { side * k_crosswalkLampOffset * k_roadHalfWidth, -k_crosswalkLampHeight };
+            const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
             gantry.drawLine({ signalX, k_bottom }, { signalX, k_bottom + 2.5f }, steel, 1.05f);
             const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_bottom + 2.5f) * Matrix3x2::Scale(.4f));
             drawVehicleSignal(head, phase, greenStart, haze);
             drawCrosswalkSign(gantry.within(Matrix3x2::Translation(signX, std::midpoint(k_top, k_bottom))), haze);
-            drawLuminaire(gantry.within(Matrix3x2::Translation(lamp)), 3.7f, k_crosswalkLight, haze);
+            drawLuminaire(gantry.within(Matrix3x2::Translation(lampX, k_bottom + 1.5f)), 3.7f, k_crosswalkLight, haze);
         }
     }
 }

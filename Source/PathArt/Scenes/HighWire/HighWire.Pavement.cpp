@@ -239,33 +239,8 @@ namespace ClaFi::PathArt::HighWire
         drawPavementLights(avenue, ground);
     }
 
-    void drawLampReflections(const Avenue& avenue, const SceneFrame& ground)
-    {
-        const float reflectance = avenue.theme == HighWireTheme::Night ? .09f : .065f;
-        const auto reflectPair = [&](const float depth, const float x, const float height, const Color light) {
-            const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
-            const float y = std::lerp(avenue.horizon, avenue.height, depth);
-            const SceneFrame road = avenue.uprightAt(ground, { 0, y }, scale);
-            const AvenueHaze haze = avenue.streetHaze(depth);
-            const Color tint = haze.glowing(light).withOpacity(reflectance * (1 - haze.amount));
-            // Lamp heights are measured from the curb. The asphalt lies one curb height lower.
-            const float drop = height + k_curbHeightFraction * k_roadHalfWidth;
-            for (const int side : { -1, 1 })
-            {
-                road.drawGlow({ side * x, drop }, 1.5f * drop, tint, 6.5f);
-            }
-        };
-        constexpr float k_lampX = k_streetPostOffset * k_roadHalfWidth - k_streetLampReach;
-        for (const float depth : k_streetLampDepths)
-        {
-            reflectPair(depth, k_lampX, k_streetLampHeight, k_streetLampLight);
-        }
-        reflectPair(k_signalDepth, k_crosswalkLampOffset * k_roadHalfWidth, k_crosswalkLampHeight, k_crosswalkLight);
-    }
-
     void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
     {
-        drawLampReflections(avenue, ground);
         drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
         drawShopLights(avenue, ground);
