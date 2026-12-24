@@ -678,6 +678,11 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 in MSBuild or <code>-DCLAFI_DIAGNOSTIC=ON</code> in CMake. This selects
                 <code>FpsChart</code> and <code>Grids</code>. The chart alone needs only
                 <code>FpsChart</code>.</p>
+            <p>The <a href="events.html#dispatcher">event dispatcher</a> uses compact handler storage
+                by default. To use <code>std::function</code> for storage, build with
+                <code>-p:ClaFiCompactEvents=false</code> in MSBuild or configure CMake with
+                <code>-DCLAFI_COMPACT_EVENTS=OFF</code>. Use the same setting for the framework
+                and the application.</p>
             <p>MSBuild places the libraries under <code>build</code> in the clone and the application
                 under <code>build</code> in the project folder. Use <code>-p:ClaFiBuildRoot=...</code>
                 to put both under a separate build directory. Use the same CMake build directory

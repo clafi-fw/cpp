@@ -103,6 +103,7 @@ if(DEFINED CLAFI_LINUX_PLATFORM)
                         "Use -DCLAFI_PLATFORM=wayland, or none.")
 endif()
 
+option(CLAFI_COMPACT_EVENTS "Use compact storage for event handlers" ON)
 option(CLAFI_DIAGNOSTIC "Build the diagnostic window and its FPS page" OFF)
 option(CLAFI_NO_DIAGNOSTIC "Force diagnostics off for a release" OFF)
 include(Source/Bricks.cmake)

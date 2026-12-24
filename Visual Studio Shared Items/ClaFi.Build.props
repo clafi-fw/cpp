@@ -8,6 +8,7 @@
         <ClaFiOptimization>normal</ClaFiOptimization>
         <ClaFiOptimization Condition="'$(WholeProgramOptimization)' == 'true'">ltcg</ClaFiOptimization>
         <ClaFiVariant>$(PlatformToolset)-$(VCToolsVersion)\$(WindowsTargetPlatformVersion)\$(Platform)\$(Configuration)\diag$(ClaFiDiagnosticEnabled)-$(ClaFiOptimization)</ClaFiVariant>
+        <ClaFiVariant Condition="'$(ClaFiCompactEvents)' == 'false'">$(ClaFiVariant)-std</ClaFiVariant>
         <ClaFiBuildDir>$(ClaFiBuildRoot)\$(ClaFiVariant)\$(MSBuildProjectName)\</ClaFiBuildDir>
         <OutDir>$(ClaFiBuildDir)</OutDir>
         <IntDir>$(ClaFiBuildDir)obj\</IntDir>
@@ -17,6 +18,7 @@
             <RuntimeTypeInfo>false</RuntimeTypeInfo>
             <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
             <RuntimeLibrary Condition="'$(Configuration)' == 'Release'">MultiThreaded</RuntimeLibrary>
+            <PreprocessorDefinitions Condition="'$(ClaFiCompactEvents)' == 'false'">CLAFI_COMPACT_EVENTS=0;%(PreprocessorDefinitions)</PreprocessorDefinitions>
             <PreprocessorDefinitions Condition="'$(ClaFiDiagnosticEnabled)' == '1'">CLAFI_DIAGNOSTIC=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
             <PreprocessorDefinitions Condition="'$(Configuration)' == 'Release'">NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
             <PreprocessorDefinitions Condition="'$(Configuration)' == 'Debug'">_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>

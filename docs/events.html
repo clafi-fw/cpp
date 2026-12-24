@@ -691,6 +691,12 @@ form-&gt;<span class="fn">onClose</span>([](<span class="tp">FormCloseEvent</spa
             connects a handler, or emits it; all of those calls use the one dispatcher the object owns. A base class
             constructor can therefore connect a handler for an event only a derived class will raise.</p>
 
+            <p>By default the dispatcher stores each handler in a 40-byte buffer if it fits,
+                needs at most pointer alignment and has a nonthrowing move constructor.
+                It allocates other handlers separately. Copying a dispatcher copies its handlers.
+                The <a href="quickstart.html#builds">build setting</a> for handler storage also lets you
+                select <code>std::function</code>. Both settings use the same event API.</p>
+
             <p><code>FormBase</code> forwards <code>connectEvent</code> and <code>emitEvent</code> to
             its root control. Both use the same dispatcher. Connect a callback or an object and method
             directly on the form. Use <code>form.emitEvent&lt;TEvent&gt;(args...)</code> to construct

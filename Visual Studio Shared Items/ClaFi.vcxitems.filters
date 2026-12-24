@@ -1702,6 +1702,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Dt.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Events.cpp">
+      <Filter>Y_Core\System</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Y-Core\System\System.Events.cppm">
       <Filter>Y_Core\System</Filter>
     </ClCompile>

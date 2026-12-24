@@ -1,3 +1,6 @@
+module;
+#include "Switches.h"
+
 export module ClaFi.Core.System.Events;
 
 import ClaFi.StdLib;
@@ -220,7 +223,54 @@ namespace ClaFi
         [[nodiscard]] bool hasListeners() const;
 
     private:
-        using InternalEntry = std::pair<EventConnectionId, std::function<void(Event&)>>;
+#if CLAFI_COMPACT_EVENTS
+        class StoredCallback
+        {
+        public:
+            template<typename Handler>
+            explicit StoredCallback(Handler&& handler)
+                requires (!std::same_as<std::decay_t<Handler>, StoredCallback>);
+            StoredCallback(const StoredCallback& other);
+            StoredCallback(StoredCallback&& other) noexcept;
+            ~StoredCallback();
+            StoredCallback& operator=(const StoredCallback& other);
+            StoredCallback& operator=(StoredCallback&& other) noexcept;
+
+        public:
+            void operator()(Event& event) const { m_invoke(m_data, event); }
+
+        private:
+            template<typename Handler>
+            struct HeapHandler
+            {
+                explicit HeapHandler(Handler&& source);
+                HeapHandler(const HeapHandler& other);
+                HeapHandler(HeapHandler&&) noexcept = default;
+
+                std::unique_ptr<Handler> handler;
+
+                void operator()(Event& event) { (*handler)(event); }
+            };
+
+            struct Operations
+            {
+                void (*copy)(void*, const void*);
+                void (*move)(void*, void*) noexcept;
+                void (*destroy)(void*) noexcept;
+            };
+
+        private:
+            static constexpr std::size_t k_inlineBytes{ 40 };
+
+            // A mutable handler can update its captures even when the dispatcher is const.
+            alignas(void*) mutable std::byte m_data[k_inlineBytes]{};
+            void (*m_invoke)(void*, Event&);
+            const Operations* m_operations{}; // null for handlers that can be copied byte for byte
+        };
+#else
+        using StoredCallback = std::function<void(Event&)>;
+#endif
+        using InternalEntry = std::pair<EventConnectionId, StoredCallback>;
 
     private:
         void track(EventConnection&);
@@ -411,6 +461,53 @@ namespace ClaFi
             m_dispatcher->untrack(*this);
         m_dispatcher = nullptr;
     }
+
+#if CLAFI_COMPACT_EVENTS
+    template<typename Handler>
+    EventDispatcher::StoredCallback::StoredCallback(Handler&& handler)
+        requires (!std::same_as<std::decay_t<Handler>, StoredCallback>)
+    {
+        using Type = std::decay_t<Handler>;
+        constexpr bool canStoreInline = sizeof(Type) <= k_inlineBytes
+            && alignof(Type) <= alignof(void*) && std::is_nothrow_move_constructible_v<Type>;
+        using Stored = std::conditional_t<canStoreInline, Type, HeapHandler<Type>>;
+
+        std::construct_at(static_cast<Stored*>(static_cast<void*>(m_data)), std::forward<Handler>(handler));
+        m_invoke = [](void* data, Event& event) {
+            (*std::launder(static_cast<Stored*>(data)))(event);
+        };
+
+        if constexpr (!(std::is_trivially_copyable_v<Stored> && std::is_trivially_copy_constructible_v<Stored>))
+        {
+            static constexpr Operations operations{
+                [](void* to, const void* from) {
+                    std::construct_at(static_cast<Stored*>(to), *std::launder(static_cast<const Stored*>(from)));
+                },
+                [](void* to, void* from) noexcept {
+                    std::construct_at(static_cast<Stored*>(to), std::move(*std::launder(static_cast<Stored*>(from))));
+                },
+                [](void* data) noexcept {
+                    std::destroy_at(std::launder(static_cast<Stored*>(data)));
+                }
+            };
+            m_operations = &operations;
+        }
+    }
+
+    template<typename Handler>
+    EventDispatcher::StoredCallback::HeapHandler<Handler>::HeapHandler(Handler&& source)
+        :
+        handler{ std::make_unique<Handler>(std::move(source)) }
+    {
+    }
+
+    template<typename Handler>
+    EventDispatcher::StoredCallback::HeapHandler<Handler>::HeapHandler(const HeapHandler& other)
+        :
+        handler{ other.handler ? std::make_unique<Handler>(*other.handler) : nullptr }
+    {
+    }
+#endif
 
     // EventDispatcher
 
