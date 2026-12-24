@@ -6,8 +6,6 @@ export import ClaFi.Controls.Base.PanelBase;
 export import ClaFi.Controls.Base.SliderBase;
 export import ClaFi.Controls.Base.DropdownControlBase;
 
-export import ClaFi.Controls.AppButton;
-
 export import ClaFi.Controls.Button;
 export import ClaFi.Controls.Callout;
 export import ClaFi.Controls.CheckBox;

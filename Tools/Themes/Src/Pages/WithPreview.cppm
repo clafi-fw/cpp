@@ -11,6 +11,7 @@ import ClaFi.Documents.BasePage;
 import ClaFi.Browser.Control;
 import ClaFi.Browser.Settings;
 
+import ClaFi.Controls.AppButton;
 import ClaFi.Controls.Button;
 import ClaFi.Controls.Panel;
 import ClaFi.Controls.Stack;

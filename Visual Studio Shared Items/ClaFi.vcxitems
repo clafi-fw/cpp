@@ -23,9 +23,8 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ConsoleApplication.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ConsoleApplication.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.WindowApplication.cppm" />
-    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Information.cpp">
-      <PreprocessorDefinitions>CLAFI_FRAMEWORK_VERSION=L"$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\version.txt').Trim())";%(PreprocessorDefinitions)</PreprocessorDefinitions>
-    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.WindowBricks.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Information.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Information.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Settings.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Settings.cppm" />
@@ -62,6 +61,7 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.ToolBarBox.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Tree.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Containers\Controls.Tree.cppm" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.AppButton.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.AppButton.cppm" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Actions.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Browser\Browser.Actions.cppm" />

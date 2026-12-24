@@ -7,6 +7,7 @@ import ClaFi.Application.ThemesManager;
 import ClaFi.Diagnostic.Log;
 import ClaFi.Diagnostic.Options;
 
+import ClaFi.Controls.AppButton;
 import ClaFi.Controls.TabbedBox;
 // PageSizing is named here, and TabbedBox does not export the module that declares it.
 import ClaFi.Controls.PageControl;

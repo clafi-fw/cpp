@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" TreatAsLocalProperty="IntDir;OutDir;TargetName;TargetExt" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+    <PropertyGroup Label="Globals">
+        <ProjectGuid>{2F58868E-0BA8-410E-9977-CB6EED2410E2}</ProjectGuid>
+        <ClaFiLibrary>AppMenu</ClaFiLibrary>
+    </PropertyGroup>
+    <Import Project="ClaFi.Library.props" />
+    <ItemDefinitionGroup>
+        <ClCompile>
+            <PreprocessorDefinitions>CLAFI_FRAMEWORK_VERSION=L"$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\version.txt').Trim())";%(PreprocessorDefinitions)</PreprocessorDefinitions>
+        </ClCompile>
+    </ItemDefinitionGroup>
+    <Import Project="ClaFi.Bricks.targets" />
+    <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

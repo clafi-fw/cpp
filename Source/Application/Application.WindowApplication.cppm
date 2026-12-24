@@ -4,7 +4,6 @@ export import ClaFi.Dom;
 export import ClaFi.App.ApplicationProperties;
 export import ClaFi.App.CommandLine;
 
-import ClaFi.App.AppMenu;
 import ClaFi.App.Notices;
 import ClaFi.Application.ThemesManager;
 import ClaFi.Application.ThemesManager_Elements;
@@ -87,6 +86,8 @@ namespace ClaFi
         // ~WindowApplication then finds it done.
         void finalize();
     private:
+        [[nodiscard]] static Dom::Dt::Section appMenuConfig();
+        void connectWindowBricks(const ApplicationProperties&);
         std::filesystem::path& initializeConfigPath(const ApplicationProperties&);
         // Tells of a newer release at start, where Check automatically is on.
         void connectUpdateNotice();
@@ -193,7 +194,7 @@ namespace ClaFi
                         k_diagnosticFormName
                     })
                 },
-                createAppMenuConfigSchema(),
+                appMenuConfig(),
                 createDiagnosticLogConfigSchema(),
                 std::forward<Section>(schema)
             }
@@ -236,9 +237,7 @@ namespace ClaFi
         // rather than at static initialization: a static library drops a translation unit nothing
         // references, and the tables would be filled in some builds and empty in others.
         StdActions::registerTransferFormats(m_context.platform().clipboard());
-        // The application menu under every AppButton.
-        m_appMenuConnection = connectAppMenu(
-            m_context, m_themesManager, properties.linkScheme, properties.linkHandler);
+        connectWindowBricks(properties);
         // The notices over the main window, from the moment it takes the root loop.
         connectNotices(m_context);
         // Built before the config is read, so a line logged while reading it has somewhere to

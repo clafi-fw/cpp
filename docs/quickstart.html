@@ -524,7 +524,7 @@
                     <td>Application</td>
                     <td><code>WindowApplication&lt;PlatformType[, GpuBackend]&gt;</code>, or the aliases
                         <code>Win32Application</code> and <code>WaylandApplication</code>. Owns the
-                        platform, the settings file, the theme list and the application menu.</td>
+                        platform, the settings file and the theme list.</td>
                     <td>The platform type parameter in the entry point.</td>
                 </tr>
                 <tr>
@@ -551,23 +551,25 @@
             returns an exit code. Its module is the same on both platforms.</p>
 
             <h2 id="form-gives">What the framework provides</h2>
-            <p>The framework provides the following in a windowed application:</p>
-            <p><strong>The application menu.</strong> The button at the left of the title bar opens it. It
-            contains the Settings page, the Information page and the theme picker on the Settings page.
-            Commands can be added with <code>connectAppCommand</code>.</p>
-            <p><strong>The settings file.</strong> It is stored in the user's application data folder under
-            the publisher and application names. It contains the window placement, the selected theme and
-            the menu settings. Before creating the folder, the Settings page asks the user for
-            permission.</p>
-            <p><strong>Themes.</strong> The application declares its default theme. The Settings page
-            lists the available themes and stores the selection. The generated windowed application
+            <p><strong>The application menu is optional.</strong> List <code>AppMenu</code> in
+            <code>&lt;target&gt;.bricks.txt</code> and import <code>ClaFi.Controls.AppButton</code>
+            to add the button to a title bar. The menu includes Settings, the theme picker and
+            Information. Import <code>ClaFi.App.AppMenu</code> to add commands with
+            <code>connectAppCommand</code>. Browser and DocumentPages select AppMenu automatically.</p>
+            <p><strong>The settings file.</strong> At exit, the application saves window placement
+            and the selected theme if its settings folder exists. With AppMenu, it also saves the
+            last menu page. The Settings page asks permission to create the folder under the
+            publisher and application names in the user's application data folder. Without AppMenu,
+            call <code>ensureConfigFolderExists()</code> when the user chooses to save settings.</p>
+            <p><strong>Themes.</strong> The application declares its default theme. The generated windowed application
             uses the starter theme from the showcase source. See <a href="color.html#application-themes">Application Themes</a>.</p>
             <p><strong>The window frame.</strong> The framework draws the title bar, the sizing buttons and
             the frame, and applies display scaling. On desktops that support it, the window placement is
             restored when the application starts.</p>
-            <p><strong>Custom settings.</strong> An application adds groups of its own to the Settings page
-            with <code>connectAppSettings</code>. The generated example keeps one check box in the
-            application's config, under a section named after the application.</p>
+            <p><strong>Custom settings.</strong> With AppMenu, import <code>ClaFi.App.Settings</code>
+            and add groups to the Settings page with <code>connectAppSettings</code>. The generated
+            example keeps one check box in the application's config, under a section named after
+            the application.</p>
 
             <h3>Adding a control</h3>
             <p>In a windowed application, each control is a reference member of <code>MainForm</code> and
@@ -636,6 +638,8 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 includes <code>Syntax</code> automatically.</p>
             <table>
                 <tr><th>Brick</th><th>Example import</th><th>Libraries</th></tr>
+                <tr><td>AppMenu</td><td><code>ClaFi.Controls.AppButton</code> or
+                    <code>ClaFi.App.AppMenu</code></td><td>ClaFiAppMenu</td></tr>
                 <tr><td>Syntax</td><td><code>ClaFi.Core.Syntax.Lexer</code></td><td>ClaFiSyntax</td></tr>
                 <tr><td>CodeEditor</td><td><code>ClaFi.Controls.CodeBox</code> or
                     <code>ClaFi.Controls.CodeBlock</code></td><td>ClaFiCodeEditor, ClaFiSyntax</td></tr>
@@ -643,9 +647,9 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                     <td>Compiled into the application</td></tr>
                 <tr><td>HexView</td><td><code>ClaFi.Controls.HexView</code></td><td>ClaFiHexView</td></tr>
                 <tr><td>Grids</td><td><code>ClaFi.Controls.Grids</code></td><td>ClaFiGrids</td></tr>
-                <tr><td>Browser</td><td><code>ClaFi.Browser</code></td><td>ClaFiBrowser</td></tr>
+                <tr><td>Browser</td><td><code>ClaFi.Browser</code></td><td>ClaFiBrowser, ClaFiAppMenu</td></tr>
                 <tr><td>DocumentPages</td><td><code>ClaFi.Documents</code></td>
-                    <td>ClaFiDocumentPages, ClaFiBrowser</td></tr>
+                    <td>ClaFiDocumentPages, ClaFiBrowser, ClaFiAppMenu</td></tr>
                 <tr><td>PathArt</td><td><code>ClaFi.PathArt.Scenes</code></td><td>ClaFiPathArt</td></tr>
                 <tr><td>PathArtControls</td><td><code>ClaFi.PathArt.Controls.SceneOptions</code></td>
                     <td>ClaFiPathArt</td></tr>
@@ -666,8 +670,9 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 <strong>Required elements</strong> and click <strong>Paste</strong>.</p>
             <p>In Visual Studio, add the listed library projects alongside <code>ClaFi.vcxproj</code>.
                 Under <em>Project Dependencies</em>, set the application to depend on those libraries.
-                Set ClaFiCodeEditor to depend on ClaFiSyntax and ClaFiDocumentPages to depend on
-                ClaFiBrowser when using those projects. Command-line MSBuild and CMake resolve
+                Set ClaFiCodeEditor to depend on ClaFiSyntax, ClaFiBrowser on ClaFiAppMenu,
+                and ClaFiDocumentPages on both ClaFiBrowser and ClaFiAppMenu.
+                Command-line MSBuild and CMake resolve
                 these dependencies from the brick declarations.</p>
             <p>Enable the diagnostic window and its FPS page with <code>-p:ClaFiDiagnostic=true</code>
                 in MSBuild or <code>-DCLAFI_DIAGNOSTIC=ON</code> in CMake. This selects
@@ -1415,12 +1420,13 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
 
         function fileList() {
             var files = [];
-            if (isConsole()) {
+            if (isConsole() || has('menu')) {
                 files.push({
                     name: state.name + '.bricks.txt',
-                    code: 'Console',
+                    code: isConsole() ? 'Console' : 'AppMenu',
                     lang: 'text',
-                    note: 'The console program uses no window styles.'
+                    note: isConsole() ? 'The console program uses no window styles.'
+                        : 'AppMenu connects the title bar button to Settings and Information.'
                 });
             }
             files.push({
@@ -1590,7 +1596,7 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 : 'Create a folder for the application.';
             html.push('<p>' + folderLine + ' In this example the clone and the application are siblings.</p>');
             html.push(shellBlock(tree.join('\n')));
-            if (isConsole()) {
+            if (isConsole() || has('menu')) {
                 html.push('<p>Save the brick selection beside the application module.</p>');
                 html.push(codeCard(files[0]));
             }
@@ -1610,6 +1616,9 @@ m_reloadButton.onClick([](<span class="tp">ClickEvent</span>&amp; event) {
                 html.push('<li><strong>Add the module.</strong> In <em>Solution Explorer</em>, right-click the project, choose <em>Add</em> &gt; <em>New Item...</em> &gt; <em>C++ Module Interface Unit</em>, name it <code>' + escapeHtml(state.name) + '_Main.cppm</code>, and click Add. Replace its contents with this:' + codeCard(moduleFile) + '</li>');
                 html.push('<li><strong>Add the entry point.</strong> In <em>Solution Explorer</em>, right-click the project, choose <em>Add</em> &gt; <em>New Item...</em> &gt; <em>C++ File (.cpp)</em>, name it <code>' + escapeHtml(state.name) + '_Win32.cpp</code>, and click Add. Replace its contents with this:' + codeCard(winEntryFile) + '</li>');
                 html.push('<li><strong>Add the library project.</strong> In <em>Solution Explorer</em>, right-click the solution, choose <em>Add</em> &gt; <em>Existing Project...</em>, and select <code>Visual Studio Shared Items\\ClaFi.vcxproj</code> in the clone.</li>');
+                if (!isConsole() && has('menu')) {
+                    html.push('<li><strong>Add the menu library.</strong> Add <code>ClaFiAppMenu.vcxproj</code> from the same folder. Under <em>Project Dependencies</em>, set the application to depend on ClaFiAppMenu.</li>');
+                }
                 if (!isConsole()) {
                     html.push('<li><strong>Add the starter theme.</strong> In the application project, choose <em>Add</em> &gt; <em>Existing Item...</em> and add <code>StarterTheme.cppm</code> and <code>StarterTheme.cpp</code> from the clone&#39;s <code>Showcase/Shared</code> folder.</li>');
                 }

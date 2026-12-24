@@ -133,6 +133,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.WindowApplication.cppm">
       <Filter>Application</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.WindowBricks.cpp">
+      <Filter>Application</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.Information.cpp">
       <Filter>Application</Filter>
     </ClCompile>
@@ -165,6 +168,9 @@
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Application\Application.ThemesManager_Serializers.cppm">
       <Filter>Application</Filter>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.AppButton.cpp">
+      <Filter>Controls</Filter>
     </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\Controls\Controls.AppButton.cppm">
       <Filter>Controls</Filter>

@@ -380,13 +380,6 @@ The history drop-down opens on the editor so it can read the same steps the butt
 The framework's own commands are declared above Core, in ClaFi.StdActions, because an action
 carries an icon and Icons sits above Core.
 
-## appMenuAction
-
-It is declared here rather than in StdActions because it carries no icon - the button paints the
-application's own mark - and because a control in Controls has to reach it, which is below
-StdActions. It is built on first use, so nothing depends on the order the statics of a translation
-unit are initialized in.
-
 ## Form
 
 Bases initialize in declaration order, so FormBase is complete - window, canvas, context - before

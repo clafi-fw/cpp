@@ -999,12 +999,13 @@ continues.</td></tr>
 <code>https</code> and <code>mailto</code> to open in the system's browser or mail client.</p>
 
 <p>An application declares its own scheme through <code>ApplicationProperties::linkScheme</code>.
-ClaFi reserves <code>://settings</code> on that scheme and opens the current application's
-Settings. A fragment focuses the named control, opening its containing sections and scrolling
+With the <code>AppMenu</code> brick, <code>://settings</code> on that scheme opens Settings.
+A fragment focuses the named control, opening its containing sections and scrolling
 it into view. For example, <code>seedocs://settings#external-editor-cpp</code> focuses the C++
 editor command field in SeeDocs. Applications name a Settings control through
 <code>AppMenuPage::anchorOption</code>. The optional
-<code>ApplicationProperties::linkHandler</code> receives the other destinations on the scheme.</p>
+<code>ApplicationProperties::linkHandler</code> receives the other destinations on the scheme.
+Without <code>AppMenu</code>, the handler receives all destinations on that scheme.</p>
 
 <pre><code>context.<span class="fn">registerLinkHandler</span>(<span class="st">L"guide"</span>, [&amp;](
     <span class="kw">const</span> <span class="tp">Url</span>&amp; url, <span class="tp">IForm</span>* source, <span class="tp">InputStamp</span> stamp) {

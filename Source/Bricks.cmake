@@ -34,6 +34,7 @@ macro(clafi_brick name)
 endmacro()
 
 clafi_brick(Windows COMMON
+    SOURCES Application/Application.WindowBricks.cpp
     PROVIDES Dialog DialogTitle Menu Tooltip:TooltipPadding Dropdown)
 
 clafi_brick(Containers COMMON
@@ -50,6 +51,14 @@ clafi_brick(Sliders COMMON
 
 clafi_brick(Callouts COMMON
     PROVIDES InfoCallout QuestionCallout WarningCallout ErrorCallout OkCallout)
+
+clafi_brick(AppMenu LIBRARY
+    SOURCES Application/Application.AppMenu.cppm Application/Application.AppMenu.cpp
+            Application/Application.Information.cppm Application/Application.Information.cpp
+            Application/Application.Settings.cppm Application/Application.Settings.cpp
+            Application/Application.ThemePicker.cppm Application/Application.ThemePicker.cpp
+            Controls/Controls.AppButton.cppm Controls/Controls.AppButton.cpp
+    REQUIRES Dialog Menu Page Tab Button ToolButton Section TextBox Slider)
 
 clafi_brick(Grids LIBRARY
     SOURCES Controls/Grids/*.cppm Controls/Grids/*.cpp
@@ -80,6 +89,7 @@ clafi_brick(HexView LIBRARY
 
 clafi_brick(Browser LIBRARY
     SOURCES Controls/Browser/*.cppm Controls/Browser/*.cpp
+    DEPENDS AppMenu
     REQUIRES ToolButton Button Page ToolBar)
 
 clafi_brick(DocumentPages LIBRARY
@@ -90,7 +100,7 @@ clafi_brick(DocumentPages LIBRARY
             Controls/Documents/Documents.Page.cppm Controls/Documents/Documents.Page.cpp
             Controls/Documents/Documents.Utils.cppm Controls/Documents/Documents.Utils.cpp
             Controls/Documents/Documents_Facade.cppm
-    DEPENDS Browser
+    DEPENDS Browser AppMenu
     REQUIRES Dialog ToolBar Page Section Menu Button)
 
 clafi_brick(PathArt LIBRARY
@@ -191,6 +201,10 @@ function(clafi_resolve selection)
         endif()
     endforeach()
 
+    if("AppMenu" IN_LIST selected AND NOT "Windows" IN_LIST selected)
+        message(FATAL_ERROR "AppMenu requires a window application")
+    endif()
+
     if("Diagnostic" IN_LIST selected AND NOT CLAFI_DIAGNOSTIC)
         message(FATAL_ERROR "The diagnostic window requires CLAFI_DIAGNOSTIC to be enabled for the build")
     endif()
@@ -225,6 +239,14 @@ function(clafi_select selection output)
             list(APPEND sources ${${brick}_units})
         endif()
     endforeach()
+    if("Windows" IN_LIST selected)
+        set(CLAFI_APP_MENU OFF)
+        if("AppMenu" IN_LIST selected)
+            set(CLAFI_APP_MENU ON)
+        endif()
+        file(CONFIGURE OUTPUT "${output}/ClaFi.WindowBricks.h"
+            CONTENT "#cmakedefine01 CLAFI_APP_MENU\n" @ONLY)
+    endif()
     clafi_declarations(elements ${selected})
     file(CONFIGURE OUTPUT "${output}/ClaFi.BrickElements.h" CONTENT "${elements}" @ONLY)
     set(clafi_selected_libraries "${libraries}" PARENT_SCOPE)

@@ -116,6 +116,16 @@ removes the folder and everything under it. Under `Share` no application name re
 
 ## AppMenu
 
+The Windows brick compiles `Application.WindowBricks.cpp` once per window application on both
+platforms. The resolver writes `ClaFi.WindowBricks.h` from the full dependency list. This keeps
+the selection out of the shared WindowApplication module and its compiled interface.
+
+AppMenu builds AppButton, the popup, Settings, Information and the theme picker in ClaFiAppMenu.
+Browser needs the button. DocumentPages also calls `allowSettingsStorage` from Settings.
+Without AppMenu the window contributes an empty anonymous config section. Application links
+go straight to the handler in ApplicationProperties. With AppMenu, the menu handles Settings
+links and forwards the remaining links to that handler.
+
 **A command runs in the click that chose it**, inside the menu's loop. The menu's Form is a local of
 openAppMenu, so it outlives the click whatever the handler closes. Exit closes the menu before it
 asks the root form to close, so no popup stands on a window that has gone.

@@ -1467,10 +1467,11 @@ answer as <code>RenderScale</code>. A new config starts on the application's
 <code>ApplicationProperties::defaults</code>, 100 percent where it states none. On the GPU,
 the row is disabled and shows 100 percent. Switching back to the CPU restores the saved scale.</p>
 
-<p>Call <code>GraphicsSettings::available(appContext)</code> to decide whether to offer
-the default graphics group. It is available when the application supports a GPU backend
-or exposes a render scale or frame limit setting.</p>
-<p><code>GraphicsSettings</code> from <code>ClaFi.App.Settings</code> provides the Backend,
+<p>To use the default graphics group, select the <code>AppMenu</code> brick and import
+<code>ClaFi.App.Settings</code>. Call <code>GraphicsSettings::available(appContext)</code>
+to decide whether to offer the group. It is available when the application supports a GPU
+backend or exposes a render scale or frame limit setting.</p>
+<p><code>GraphicsSettings</code> provides the Backend,
 Render scale and Max frame rate rows for a settings page or menu. The backend and scale rows
 highlight the active tool button. Clearing the FPS field selects Auto and follows the playback
 display's refresh rate. Enter a value from 1 to 2000 FPS to set an explicit cap.

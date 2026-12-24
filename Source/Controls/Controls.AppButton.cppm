@@ -6,6 +6,12 @@ import ClaFi.Core.Foundation;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.StdLib;
 
+namespace ClaFi
+{
+    // Every AppButton presents this action to open the application menu. See Controls
+    export [[nodiscard]] Action& appMenuAction();
+}
+
 namespace ClaFi::Controls
 {
     export constexpr float k_appIconSize{ 28.0f };
@@ -25,8 +31,6 @@ namespace ClaFi::Controls
 
 namespace ClaFi::Controls
 {
-    // **Presents** appMenuAction, so every application has its menu under this button with nothing
-    // written: WindowApplicationBase connects the action to the menu once, and a click here runs it.
     template <typename... Args>
     AppButton::AppButton(const CreateParams& params, Args&&... args)
         :

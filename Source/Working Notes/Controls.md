@@ -2,6 +2,11 @@
 
 The author's side of the footnote of the same name.
 
+## appMenuAction
+
+The AppMenu brick owns the action and AppButton. The button draws the application's icon.
+The action is created on first use so the menu can connect it before any button exists.
+
 ## ComboBox measureText
 
 Every pass that measures the face measures every item, answered by the text cache after the

@@ -5,6 +5,7 @@ VisualStudioVersion = 18.1.11312.151
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MillScene", "MillScene.vcxproj", "{2F6A1D8B-4C93-4E17-9B5A-7D0C3E81A462}"
 	ProjectSection(ProjectDependencies) = postProject
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2} = {2F58868E-0BA8-410E-9977-CB6EED2410E2}
 		{EC22489F-0944-484E-AA8E-23CB5953EB66} = {EC22489F-0944-484E-AA8E-23CB5953EB66}
 	EndProjectSection
 EndProject
@@ -14,6 +15,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MillSceneCli", "MillSceneCl
 	EndProjectSection
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFi", "..\..\Visual Studio Shared Items\ClaFi.vcxproj", "{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiAppMenu", "..\..\Visual Studio Shared Items\ClaFiAppMenu.vcxproj", "{2F58868E-0BA8-410E-9977-CB6EED2410E2}"
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ClaFiPathArt", "..\..\Visual Studio Shared Items\ClaFiPathArt.vcxproj", "{EC22489F-0944-484E-AA8E-23CB5953EB66}"
 EndProject
@@ -51,6 +54,14 @@ Global
 		{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x64.Build.0 = Release|x64
 		{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.ActiveCfg = Release|Win32
 		{26ABC2F4-761C-46AE-BBF3-F546C19E5D45}.Release|x86.Build.0 = Release|Win32
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Debug|x64.ActiveCfg = Debug|x64
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Debug|x64.Build.0 = Debug|x64
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Debug|x86.ActiveCfg = Debug|Win32
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Debug|x86.Build.0 = Debug|Win32
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Release|x64.ActiveCfg = Release|x64
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Release|x64.Build.0 = Release|x64
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Release|x86.ActiveCfg = Release|Win32
+		{2F58868E-0BA8-410E-9977-CB6EED2410E2}.Release|x86.Build.0 = Release|Win32
 		{EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x64.ActiveCfg = Debug|x64
 		{EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x64.Build.0 = Debug|x64
 		{EC22489F-0944-484E-AA8E-23CB5953EB66}.Debug|x86.ActiveCfg = Debug|Win32

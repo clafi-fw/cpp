@@ -302,9 +302,6 @@ namespace ClaFi
         AppActions() = default;
     };
 
-    // The command every AppButton presents: opening the application's menu. See Control-Foundation
-    export [[nodiscard]] Action& appMenuAction();
-
 
     //-------------------------------------------------------------------------
 
