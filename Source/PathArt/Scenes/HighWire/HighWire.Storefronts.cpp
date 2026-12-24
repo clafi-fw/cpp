@@ -222,6 +222,43 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void drawIceCreamCone(const SceneFrame& display, const DisplayPaint& paint)
+    {
+        const SolidColor ink{ paint.haze(paint.ink) };
+        const SolidColor berry{ paint.haze(Color::between(paint.accent, 0xFFBD496C, .70f)) };
+        const SolidColor wafer{ paint.haze(0xFFE5A560) };
+        const SolidColor ivory{ paint.haze.glowing(paint.ivory) };
+
+        display.fillEllipse({}, 3.8f, .52f, ink);
+        display.fillRectangle({ -.48f, -3.8f, .48f, 0 }, ink);
+        PixelPath cone;
+        cone.moveTo(-4.4f, -12);
+        cone.lineTo(0, -1.6f);
+        cone.lineTo(4.4f, -12);
+        cone.close();
+        display.fillPath(cone, wafer);
+        PixelPath waffle;
+        for (const float side : { -1.0f, 1.0f })
+        {
+            waffle.moveTo(side * 3.6f, -11);
+            waffle.lineTo(-side * 1.6f, -5.8f);
+            waffle.moveTo(side * .4f, -11);
+            waffle.lineTo(-side * 2.6f, -8);
+        }
+        display.drawPath(waffle, SolidColor{ paint.haze(0xFFB97448) }, .46f);
+        display.fillRoundedRectangle({ -2.4f, -4.8f, 2.4f, -3.9f }, .44f, ink);
+        display.fillRoundedRectangle({ -4.6f, -12, 4.6f, -10.6f }, .55f, wafer);
+
+        display.fillCircle({ -2.15f, -13.6f }, 3.25f, berry);
+        display.fillCircle({ 2.15f, -13.6f }, 3.25f, ink);
+        display.fillCircle({ 0, -17.5f }, 3.6f, ivory);
+        PixelPath stem;
+        stem.moveTo(0, -21);
+        stem.quadTo({ .2f, -22.6f }, { 1.7f, -23.2f });
+        display.drawPath(stem, ink, .42f);
+        display.fillCircle({ 0, -21 }, 1.15f, berry);
+    }
+
     void drawCounterDisplay(const SceneFrame& counter, const ShopKind kind, const DisplayPaint& paint)
     {
         const SolidColor ink{ paint.haze(paint.ink) };
@@ -356,6 +393,13 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_transom = k_archCrown - .34f;
         constexpr float k_transomTop = k_transom + .028f;
         constexpr float k_transomCenter = std::midpoint(k_transom, k_transomTop);
+        const auto forEachWindow = [](const bool cornerDisplay, const auto& visit) {
+            forEachDisplayBay(visit);
+            if (cornerDisplay)
+            {
+                visit(k_shopDoorStart, k_shopDoorEnd);
+            }
+        };
         const auto drawFace = [&](const auto& atHeight, const auto& canopyEdge, const Color paint, const bool cornerDisplay) {
             if (frame.canvas.backend()->type() == BackendType::Cpu)
             {
@@ -399,12 +443,19 @@ namespace ClaFi::PathArt::HighWire
             const float windowSill = cornerDisplay ? .045f : k_shopWindowSill;
             fillPanel(.035f, .37f, windowSill - .04f, windowSill, joinery);
             fillPanel(.56f, .965f, windowSill - .04f, windowSill, joinery);
+            if (cornerDisplay)
+            {
+                fillPanel(k_shopDoorStart, k_shopDoorEnd, windowSill - .04f, windowSill, joinery);
+            }
 
             PixelPath displayWindows;
-            forEachDisplayBay([&](const float start, const float end) {
+            forEachWindow(cornerDisplay, [&](const float start, const float end) {
                 addArchedWindow(displayWindows, atHeight, start, end, windowSill, k_transomTop, k_archCrown);
             });
-            addArchedWindow(displayWindows, atHeight, k_shopDoorStart, k_shopDoorEnd, .78f, k_transomTop, k_archCrown);
+            if (!cornerDisplay)
+            {
+                addArchedWindow(displayWindows, atHeight, k_shopDoorStart, k_shopDoorEnd, .78f, k_transomTop, k_archCrown);
+            }
 
             const FloatPoint top = atHeight(.5f, k_archCrown);
             const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
@@ -414,16 +465,19 @@ namespace ClaFi::PathArt::HighWire
                 { 1, haze.glowing(Color::between(shop.windowLight, accent, .58f)) }
             } });
 
-            constexpr float k_doorGlassHead{ k_doorHeight - .035f };
-            fillPanel(k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight,
-                SolidColor{ haze(Color::between(paint, endGlass, .5f)) });
-            const float doorSill = cornerDisplay ? windowSill : .16f;
-            const Color doorLight = haze.glowing(Color::between(shop.windowLight, paint, .38f));
-            fillPanel(k_shopDoorStart, k_shopDoorEnd, doorSill, k_doorGlassHead, LinearGradient{
-                atHeight(k_shopDoorCenter, k_doorGlassHead), atHeight(k_shopDoorCenter, doorSill), {
-                    { 0, Color::between(doorLight, haze(ink), .65f) }, { .26f, doorLight },
-                    { 1, haze(cornerDisplay ? accent : ink) }
-                } });
+            if (!cornerDisplay)
+            {
+                constexpr float k_doorGlassHead{ k_doorHeight - .035f };
+                fillPanel(k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight,
+                    SolidColor{ haze(Color::between(paint, endGlass, .5f)) });
+                constexpr float k_doorSill{ .16f };
+                const Color doorLight = haze.glowing(Color::between(shop.windowLight, paint, .38f));
+                fillPanel(k_shopDoorStart, k_shopDoorEnd, k_doorSill, k_doorGlassHead, LinearGradient{
+                    atHeight(k_shopDoorCenter, k_doorGlassHead), atHeight(k_shopDoorCenter, k_doorSill), {
+                        { 0, Color::between(doorLight, haze(ink), .65f) }, { .26f, doorLight },
+                        { 1, haze(ink) }
+                    } });
+            }
 
             const float counterHeight = cornerDisplay ? .46f : .25f;
             const FloatPoint farCounter = atHeight(.57f, counterHeight);
@@ -488,9 +542,16 @@ namespace ClaFi::PathArt::HighWire
                 const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
                     .e = counterCenter.x, .f = counterCenter.y });
                 drawCounterDisplay(counter, shop.kind, display);
+                if (cornerDisplay)
+                {
+                    const FloatPoint base = atHeight(k_shopDoorCenter, counterHeight);
+                    const float width = std::abs(across.x) * (k_shopDoorEnd - k_shopDoorStart);
+                    const float scale = std::min(width / 15, (base.y - atHeight(k_shopDoorCenter, k_transom).y) / 26);
+                    drawIceCreamCone(frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale)), display);
+                }
             }
 
-            forEachDisplayBay([&](const float start, const float end) {
+            forEachWindow(cornerDisplay, [&](const float start, const float end) {
                 if (cornerDisplay)
                 {
                     fillPanel(start, end, windowSill, counterHeight, SolidColor{ haze(ink).withOpacity(.22f) });
@@ -506,11 +567,14 @@ namespace ClaFi::PathArt::HighWire
                 k_displayGlowShare * std::abs(top.y - bottom.y), StrokeCap::Round, GlowFalloff::Smooth) });
 
             frame.fillPath(brass, SolidColor{ haze.glowing(ivory) });
-            drawDoorCanopy(frame, atHeight, canopyEdge, display);
+            if (!cornerDisplay)
+            {
+                drawDoorCanopy(frame, atHeight, canopyEdge, display);
+            }
         };
         if (building.facesSideStreet())
         {
-            forEachDisplayBay([&](const float start, const float end) {
+            forEachWindow(true, [&](const float start, const float end) {
                 const float center = building.faceWidth * std::midpoint(start, end);
                 const FloatPoint base = building.wallPoint(avenue, building.front, ground, center);
                 const float spread = .77f * story;

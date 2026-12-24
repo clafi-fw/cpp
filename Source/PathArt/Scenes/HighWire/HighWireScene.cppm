@@ -1,6 +1,7 @@
 export module ClaFi.PathArt.HighWireScene;
 
 import ClaFi.PathArt.HighWire.Walker;
+import ClaFi.PathArt.HighWire.Pedestrians;
 import ClaFi.PathArt.HighWire.Traffic;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.ThemeBlend;
@@ -150,6 +151,7 @@ namespace ClaFi::PathArt
         std::chrono::steady_clock::time_point m_wheelSettlesAt{};
         bool m_visibleLayersReady{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
+        HighWire::PedestrianFlow m_pedestrians{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
 }

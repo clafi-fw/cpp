@@ -250,7 +250,7 @@ namespace ClaFi::PathArt::HighWire
     GantryLights drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase,
         const float greenStart)
     {
-        constexpr float k_halfSpan = 1.08f * k_roadHalfWidth;
+        constexpr float k_halfSpan = k_signalPostOffset * k_roadHalfWidth;
         constexpr float k_top{ -46 };
         constexpr float k_signY = std::midpoint(k_top, k_lowerRailY);
         constexpr int k_braceCount{ 24 };
@@ -292,7 +292,7 @@ namespace ClaFi::PathArt::HighWire
             }
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(0x423E3339) });
             const StreetPole pole = streetPole(post, 1.1f, side, haze);
-            const StreetPole base = streetPole(post, 1.7f, side, haze);
+            const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze);
             post.fillRectangle({ -pole.halfWidth, k_top, pole.halfWidth, 0 }, pole.brush);
             post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
             drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight, phase, haze);

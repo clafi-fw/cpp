@@ -47,6 +47,9 @@ namespace ClaFi::PathArt::HighWire
         return depths;
     }();
 
+    export inline constexpr float k_signalPostOffset{ 1.08f }; // in road half-widths
+    export inline constexpr float k_signalBaseHalfWidth{ 1.7f };
+    export inline constexpr float k_streetLampBaseHalfWidth{ 1.12f };
     export inline constexpr float k_streetLampPostOffset{ 1.035f }; // in road half-widths
     export inline constexpr float k_streetLampReach{ 13 };
     export inline constexpr float k_streetLampHeight{ 35 };

@@ -4,6 +4,7 @@ import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
 
@@ -29,7 +30,26 @@ namespace ClaFi::PathArt::HighWire
 
     export SceneTime streetTimeAt(SceneTime time, int cycleSeconds);
 
-    export StreetCrowd streetCrowd(const Avenue&, SceneTime signal, float sidewalkCycle);
+    export class PedestrianFlow
+    {
+    public:
+        [[nodiscard]] StreetCrowd crowdAt(const Avenue&, SceneTime);
+    private:
+        struct Step
+        {
+            FloatPoint target{};
+            FloatPoint position{};
+            FloatPoint previous{};
+            int tick{ -1 };
+        };
+    private:
+        void advance(const Avenue&, int tick);
+    private:
+        std::vector<Step> m_steps{};
+        int m_tick{ -1 };
+        float m_depthScale{};
+        float m_roadHalfWidth{};
+    };
 
     export void drawPedestrians(const Avenue&, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
         float nearDepth);

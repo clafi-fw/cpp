@@ -432,6 +432,16 @@ scene.wearTheme(themeIndex);</code></pre>
             pass the same <code>horizontalCoverage</code> and <code>sideMargin</code> to
             <code>avenueIn()</code> and <code>streetLayerFrame()</code>. The side margin is a fraction
             of the viewport width. Use it on both sides by passing it to <code>cameraBounds()</code>.</p>
+            <p>For a custom High Wire street, keep one <code>HighWire::PedestrianFlow</code> per scene.
+            Call <code>crowdAt(avenue, time)</code> with the scene time. Walkers leave room for one
+            another and steer around lamp posts and signal posts. The returned <code>StreetCrowd</code>
+            lists the pedestrians on the avenue and the side street separately, from far to near.
+            Walkers keep their <code>index</code> as they move between <code>people</code> and
+            <code>sideStreet</code> at the ice cream shop. Pass <code>vehicleGreenStart</code> to
+            <code>trafficAt()</code> to let the last walker clear the road.</p>
+            <p>The crowd advances in fixed steps between frames. After a seek or a change in street
+            dimensions, it reconstructs a short stretch of motion. Passing positions can differ slightly
+            from uninterrupted playback.</p>
             <p>Implement <code>dragView()</code> to move the scene during a drag and
             <code>scrollView()</code> to handle wheel notches. For zoom at the pointer, override
             <code>scrollViewAt(notches, point)</code>. MillScene passes the pointer position in scene
