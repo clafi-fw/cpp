@@ -24,6 +24,7 @@ namespace ClaFi::PathArt::HighWire
         float presence{ 1.0f };
         std::vector<Graphics::PixelPath> clips;
         int turnSignal{};
+        float headlightFlash{};
 
         void draw() const;
     };
@@ -60,6 +61,7 @@ namespace ClaFi::PathArt::HighWire
         bool hasVisibleBrakeLights;
         float steeringOffset;
         int turnSignal;
+        float headlightFlash;
 
         [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
         [[nodiscard]] constexpr float lampOffset() const { return halfWidth() - 1.8f; }
@@ -92,6 +94,8 @@ namespace ClaFi::PathArt::HighWire
             float rollAcceleration{};
             bool isBraking{};
             bool canPass{};
+            bool canFlash{};
+            int heldTicks{};
         };
 
         struct LaneChange
@@ -126,16 +130,18 @@ namespace ClaFi::PathArt::HighWire
         void fill(const Avenue&, SceneTime signal);
         void admit(Lane&, int laneIndex, bool isFilling);
         [[nodiscard]] float followingLimit(const Driver& leader, const Driver& follower, float direction) const;
-        [[nodiscard]] bool hasPassingRoom(const Driver& car, const Driver& leader, const Lane& target,
+        [[nodiscard]] float passingRoom(const Driver& car, const Driver& leader, const Lane& target,
             float duration) const;
-        [[nodiscard]] LaneChange findPass(int firstLane) const;
+        [[nodiscard]] LaneChange findPass(int firstLane, int greenTicks) const;
         void changeLanes(int firstLane, int tick, float greenStart);
-        void advance(Lane&, int tick, float greenStart, float leadStart) const;
+        void advance(Lane&, int tick, float greenStart, float leadStart);
     private:
         std::array<Lane, 6> m_lanes{};
         std::array<LaneChange, 2> m_changes{};
         std::int64_t m_cycle{};
         int m_tick{ -1 };
+        int m_flashingDriver{ -1 };
+        int m_flashAge{};
         float m_bodyScale{};
     };
 
