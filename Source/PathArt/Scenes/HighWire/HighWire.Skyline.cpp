@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Skyline;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.StarsEffect;
 import ClaFi.PathArt.Types;
@@ -201,7 +202,8 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_bayWidth = k_width / (k_bays + 1);
         constexpr float k_sideWidth = (k_sideBays + 1) * k_bayWidth;
         const float lift = distantRoofLift(k_skylineTowerLayer, k_skylineTowerLot);
-        const float top = avenue.horizon + 6 * k_skylineTowerLayer - lift;
+        const float roofBase = avenue.horizon - 3 * k_storyHeight;
+        const float top = roofBase + 6 * k_skylineTowerLayer - lift;
         const int towerFloors = static_cast<int>(std::round((trackY - top) / k_storyHeight));
         const float story = (trackY - top) / towerFloors;
         // Extend the walls under the cross street so camera sway cannot open a gap at the curb.
@@ -213,18 +215,20 @@ namespace ClaFi::PathArt::HighWire
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
         PixelPath silhouette;
-        addDistantRoof(silhouette, k_skylineTowerLayer, k_skylineTowerLot, avenue.horizon, base);
+        addDistantRoof(silhouette, k_skylineTowerLayer, k_skylineTowerLot, roofBase, base);
         block.fillPath(silhouette, stone(k_nearSkylineStone));
         const SolidColor unlit = stone(0xFF423545);
         PixelPath amber;
         PixelPath gold;
         constexpr float k_paneHeightShare{ .45f };
-        const float lastHead = trackY - (.26f + k_paneHeightShare) * story;
+        const float shopTop = trackY - k_shopFacadeFloors * story;
+        const float lastHead = shopTop - (.60f + k_paneHeightShare) * story;
         const auto windows = [&](const float left, const int floors, const int bays, const int seed) {
             const float firstHead = trackY - (floors - .60f) * story;
-            for (int floor = 0; floor < floors; ++floor)
+            const int upperFloors = floors - k_shopFacadeFloors;
+            for (int floor = 0; floor < upperFloors; ++floor)
             {
-                const float head = std::lerp(firstHead, lastHead, static_cast<float>(floor) / (floors - 1));
+                const float head = std::lerp(firstHead, lastHead, static_cast<float>(floor) / (upperFloors - 1));
                 for (int bay = 0; bay < bays; ++bay)
                 {
                     const float center = left + (bay + 1) * k_bayWidth;
@@ -247,8 +251,8 @@ namespace ClaFi::PathArt::HighWire
             block.fillRectangle({ left, trackY - floors * story, left + k_sideWidth, base }, stone(wall));
             windows(left, floors, k_sideBays, seed);
         };
-        neighbor(k_left - k_sideWidth, towerFloors - 2, 0xFF674D54, 100);
-        neighbor(k_left + k_width, towerFloors - 3, 0xFF8F6557, 200);
+        neighbor(k_left - k_sideWidth, towerFloors - 3, 0xFF674D54, 100);
+        neighbor(k_left + k_width, towerFloors - 4, 0xFF8F6557, 200);
         windows(k_left, towerFloors, k_bays, 0);
         for (int bay = -1; bay <= 1; ++bay)
         {
@@ -265,6 +269,15 @@ namespace ClaFi::PathArt::HighWire
         };
         drawSkylineWindows(amber, haze.glowing(k_skylineAmberWindow));
         drawSkylineWindows(gold, haze.glowing(k_skylineGoldWindow));
+
+        const auto storefront = [&](const float left, const float width, const Shop& shop) {
+            const Color paint = ambientColor(avenue.theme, shop.lacquer);
+            drawDistantStorefront(block, { left, shopTop, left + width, trackY }, shop, paint, haze);
+        };
+        storefront(k_left - k_sideWidth, k_sideWidth, k_shops[0]);
+        storefront(k_left, k_width * .5f, k_shops[2]);
+        storefront(k_left + k_width * .5f, k_width * .5f, k_shops[3]);
+        storefront(k_left + k_width, k_sideWidth, k_shops[1]);
     }
 
     void drawWestSkyline(const SceneFrame& skyline, const Avenue& avenue)
