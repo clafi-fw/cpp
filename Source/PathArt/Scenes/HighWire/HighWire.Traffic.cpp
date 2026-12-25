@@ -28,6 +28,72 @@ namespace ClaFi::PathArt::HighWire
         return (bus ? 12.0f : 5.5f) + (bus ? 23.0f : 13.0f) * std::min(depth, 1.15f);
     }
 
+    enum class CarModel
+    {
+        Sedan,
+        Hatchback,
+        Coupe,
+        Wagon,
+        Pickup
+    };
+
+    // Measure both window sills and the ends of the roof from the front bumper.
+    struct CarProfile
+    {
+        CarModel model{ CarModel::Sedan };
+        float lengthShare{ 1 };
+        float frontSill{ .25f };
+        float roofFront{ .42f };
+        float roofRear{ .73f };
+        float rearSill{ .87f };
+        float roofHeight{ 7.2f };
+        float roofHalfWidth{ 4.55f };
+        FloatPoint headlights{ 1, 1 };
+        FloatPoint taillights{ 1, 1 };
+    };
+
+    CarProfile carProfile(const int index)
+    {
+        const float choice = pseudoRandom(index, 71);
+        if (choice < .24f)
+        {
+            return {
+                .model = CarModel::Hatchback, .lengthShare = .76f,
+                .frontSill = .17f, .roofFront = .36f, .roofRear = .82f, .rearSill = .96f,
+                .roofHeight = 7.7f, .roofHalfWidth = 4.38f,
+                .headlights = { .73f, 1.46f }, .taillights = { .65f, 1.3f }
+            };
+        }
+        if (choice < .42f)
+        {
+            return {
+                .model = CarModel::Coupe, .lengthShare = .94f,
+                .frontSill = .32f, .roofFront = .53f, .roofRear = .69f, .rearSill = .93f,
+                .roofHeight = 6.1f, .roofHalfWidth = 4.03f,
+                .headlights = { 1.12f, .62f }, .taillights = { 1.15f, .58f }
+            };
+        }
+        if (choice < .62f)
+        {
+            return {
+                .model = CarModel::Wagon,
+                .frontSill = .20f, .roofFront = .34f, .roofRear = .91f, .rearSill = .97f,
+                .roofHeight = 8.3f, .roofHalfWidth = 4.91f,
+                .headlights = { 1.04f, .86f }, .taillights = { .51f, 1.8f }
+            };
+        }
+        if (choice < .74f)
+        {
+            return {
+                .model = CarModel::Pickup,
+                .frontSill = .21f, .roofFront = .33f, .roofRear = .52f, .rearSill = .56f,
+                .roofHeight = 8, .roofHalfWidth = 4.83f,
+                .headlights = { .88f, 1.21f }, .taillights = { .66f, 1.54f }
+            };
+        }
+        return {};
+    }
+
     constexpr float k_lensY{ -1.875f };
     constexpr Color k_headlightColor{ 0xFFFFF8E5 };
     constexpr Color k_tailLightColor{ 0xFFD52B28 };
@@ -64,6 +130,8 @@ namespace ClaFi::PathArt::HighWire
             lensHalfWidth(distance) * car.toCanvas.a,
             (.575f + .28f * distance) * car.toCanvas.d
         } * (1 + .18f * headlightFlash);
+        const FloatPoint lens = { extent.x * lensScale.x, extent.y * lensScale.y };
+        const float cornerRadius = std::min(lens.x, lens.y);
         SceneFrame haloFrame = car;
         haloFrame.toCanvas = Matrix3x2::Identity();
         const float intensity = isApproaching ? .48f + .36f * headlightFlash : .43f;
@@ -76,14 +144,14 @@ namespace ClaFi::PathArt::HighWire
         {
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
             haloFrame.drawGlow(center, haloRadius, haloColor);
-            car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, extent), extent.y, extent.y, light);
+            car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, lens), cornerRadius, cornerRadius, light);
             if (x * turnSignal > 0)
             {
                 const FloatPoint corner = car.toCanvas.transform({ x + k_turnSignalOffset * turnSignal, k_lensY });
                 const float radius = extent.x * k_turnSignalHalo;
                 haloFrame.drawGlow(corner, radius, k_turnSignalColor.withOpacity(.43f * presence));
-                const FloatPoint lens = { .62f * extent.x, .95f * extent.y };
-                car.canvas.fillRoundedRectangle(FloatRect::FromCenter(corner, lens), lens.y, lens.y,
+                const FloatPoint indicator = { .62f * extent.x, .95f * extent.y };
+                car.canvas.fillRoundedRectangle(FloatRect::FromCenter(corner, indicator), indicator.y, indicator.y,
                     Color{ 0xFFFFB31C }.withOpacity(presence));
             }
         }
@@ -101,6 +169,7 @@ namespace ClaFi::PathArt::HighWire
         float pixelsPerUnit;
         int lane;
         float depth;
+        CarProfile profile;
     };
 
     void addWheels(PixelPath& path, const Vehicle& vehicle, const VehicleView& view, const auto& point,
@@ -152,7 +221,6 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_carSideSillOffset{ 5.32f };
-    constexpr float k_carSideHeadOffset{ 4.65f };
     constexpr float k_busWindowTop{ 12.1f };
     constexpr float k_busSideSill{ 6.0f };
     constexpr FloatSize k_reflectionSize{ 384, 512 };
@@ -874,6 +942,93 @@ namespace ClaFi::PathArt::HighWire
         path.clear();
     }
 
+    void drawPickupBed(const SceneFrame& car, PixelPath& path, const auto& point, const auto& scaleAt,
+        const float start, const float end, const Color shadow, const Color paint, const float trim)
+    {
+        const auto bed = [&](const float across, const float along) {
+            return point(across, std::lerp(start, end, along), 3.65f);
+        };
+        const auto inset = [&](const float front, const float back, const float width, const Color color) {
+            const float nearScale = scaleAt(std::lerp(start, end, front));
+            const float farScale = scaleAt(std::lerp(start, end, back));
+            addCurvedPanel(path, bed(0, front), bed(0, back), width * nearScale, width * farScale, .12f);
+            car.fillPath(path, SolidColor{ color });
+            path.clear();
+        };
+        inset(.07f, .93f, 4.92f, shadow);
+        if (trim > 0)
+        {
+            inset(.11f, .74f, 4.32f, Color::between(shadow, paint, .23f * trim));
+            const SolidColor rib = { paint.withOpacity(.32f * trim) };
+            for (int i = -3; i <= 3; ++i)
+            {
+                const float across = static_cast<float>(i);
+                car.drawLine(bed(across, .16f), bed(across, .69f), rib, .2f);
+            }
+            for (const float side : { -1.0f, 1.0f })
+            {
+                car.drawLine(bed(side * 4.32f, .74f), bed(side * 4.84f, .90f), rib, .16f);
+            }
+        }
+    }
+
+    void drawRoofRails(const SceneFrame& car, const auto& point, const float start, const float end,
+        const float height, const Color shadow, const Color highlight)
+    {
+        for (const float side : { -1.0f, 1.0f })
+        {
+            const float across = side * 3.65f;
+            car.drawLine(point(across, start, height), point(across, end, height), SolidColor{ shadow }, .5f);
+            car.drawLine(point(across, start + .025f, height + .21f), point(across, end - .025f, height + .21f),
+                SolidColor{ highlight }, .25f);
+        }
+    }
+
+    void addCarSideWindows(PixelPath& path, const auto& point, const VehicleView& view,
+        const float sill, const float farSill, const float roofStart, const float roofEnd)
+    {
+        const CarProfile& profile = view.profile;
+        const auto base = [&](const float along) {
+            return point(k_carSideSillOffset, along, 3.85f);
+        };
+        const auto top = [&](const float along) {
+            return point(profile.roofHalfWidth + .1f, along, profile.roofHeight - .5f);
+        };
+        const auto corner = [&](const float divider, const float end, const float head) {
+            path.lineTo(base(end));
+            path.cubicTo(point(5.2f, end, 4.7f), top(head), top(std::midpoint(divider, head)));
+        };
+        const float middle = std::midpoint(roofStart, roofEnd);
+        if (profile.model == CarModel::Coupe || profile.model == CarModel::Pickup)
+        {
+            path.moveTo(base(sill + .05f));
+            corner(middle, farSill - .05f, roofEnd);
+            path.cubicTo(top(roofStart), point(5.2f, sill + .05f, 4.7f), base(sill + .05f));
+            path.close();
+            return;
+        }
+        float nearPillar = middle;
+        float farPillar = middle;
+        if (profile.model == CarModel::Wagon)
+        {
+            nearPillar = view.isApproaching ? .53f : .23f;
+            farPillar = view.isApproaching ? .77f : .47f;
+            path.moveTo(base(nearPillar + .014f));
+            path.lineTo(base(farPillar - .014f));
+            path.lineTo(top(farPillar - .014f));
+            path.lineTo(top(nearPillar + .014f));
+            path.close();
+        }
+        const auto pane = [&](const float divider, const float end, const float head) {
+            path.moveTo(base(divider));
+            corner(divider, end, head);
+            path.lineTo(top(divider));
+            path.close();
+        };
+        pane(nearPillar - .014f, sill + .065f, roofStart + .018f);
+        pane(farPillar + .014f, farSill - .065f, roofEnd - .018f);
+    }
+
     void drawBusMirrors(const SceneFrame& car, PixelPath& path, const auto& point, const VehicleView& view,
         const Color shadow, const Color highlight)
     {
@@ -1052,14 +1207,17 @@ namespace ClaFi::PathArt::HighWire
         const FloatRect panel = endPanel(vehicle);
         const float shoulder = -panel.top;
         const float bottom = std::lerp(-panel.bottom, .13f, detail);
-        const float sill = view.isApproaching ? .25f : .13f;
-        const float farSill = view.isApproaching ? .87f : .75f;
-        const float roofStart = view.isApproaching ? .42f : .27f;
-        const float roofEnd = view.isApproaching ? .73f : .58f;
-        const float mirrorPosition = view.isApproaching ? .32f : .68f;
+        const CarProfile& profile = view.profile;
+        const bool hasHatch = profile.model == CarModel::Hatchback || profile.model == CarModel::Wagon;
+        const float sill = view.isApproaching ? profile.frontSill : 1 - profile.rearSill;
+        const float farSill = view.isApproaching ? profile.rearSill : 1 - profile.frontSill;
+        const float roofStart = view.isApproaching ? profile.roofFront : 1 - profile.roofRear;
+        const float roofEnd = view.isApproaching ? profile.roofRear : 1 - profile.roofFront;
+        const float roofHeight = profile.roofHeight;
+        const float roofHalfWidth = profile.roofHalfWidth;
+        const float mirrorPosition = view.isApproaching ? sill + .07f : farSill - .07f;
         const Color distantGlass = haze(glass);
         const Color highlight = haze(Color::between(body, sky, .36f)).withOpacity(trim);
-        constexpr float k_roofHeight{ 7.2f };
         if (trim > 0)
         {
             const float shadowHalfWidth = halfWidth + .28f;
@@ -1085,12 +1243,12 @@ namespace ClaFi::PathArt::HighWire
             outline.moveTo(point(0, sill, 3.2f));
             outline.cubicTo(point(4.7f, sill, 3.2f), point(5.5f, sill, 3.5f), point(5.5f, sill + .10f, 3.5f));
             outline.lineTo(point(5.5f, farSill - .12f, 3.5f));
-            outline.cubicTo(point(5.5f, farSill, 3.5f), point(5.1f, roofEnd, k_roofHeight),
-                point(2.6f, roofEnd, k_roofHeight));
-            outline.lineTo(point(0, roofEnd, k_roofHeight));
-            outline.cubicTo(point(-4.1f, roofEnd, k_roofHeight), point(-4.55f, roofEnd, k_roofHeight),
-                point(-4.7f, roofEnd - .12f, k_roofHeight));
-            outline.cubicTo(point(-4.9f, roofStart, k_roofHeight), point(-5.45f, sill, 5),
+            outline.cubicTo(point(5.5f, farSill, 3.5f), point(roofHalfWidth + .55f, roofEnd, roofHeight),
+                point(2.6f, roofEnd, roofHeight));
+            outline.lineTo(point(0, roofEnd, roofHeight));
+            outline.cubicTo(point(.45f - roofHalfWidth, roofEnd, roofHeight), point(-roofHalfWidth, roofEnd, roofHeight),
+                point(-roofHalfWidth - .15f, roofEnd - .12f, roofHeight));
+            outline.cubicTo(point(-roofHalfWidth - .35f, roofStart, roofHeight), point(-5.45f, sill, 5),
                 point(-5.45f, sill, 4));
             outline.quadTo(point(-5.45f, sill, 3.2f), point(0, sill, 3.2f));
             outline.close();
@@ -1099,7 +1257,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const float bodyTop = car.toCanvas.transform(point(0, 1, shoulder)).y;
             const float cabinTop = isBus ? std::numeric_limits<float>::infinity()
-                : car.toCanvas.transform(point(0, roofEnd, k_roofHeight)).y;
+                : car.toCanvas.transform(point(0, roofEnd, roofHeight)).y;
             clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
         }
         const float reflectionPresence = smoothStep(10, 28, pixelWidth);
@@ -1118,7 +1276,8 @@ namespace ClaFi::PathArt::HighWire
                 }
             };
         }
-        const auto drawDeck = [&](const DeckEdge nearEdge, const DeckEdge farEdge, const float tilt) {
+        const auto drawDeck = [&](const DeckEdge nearEdge, const DeckEdge farEdge, const float tilt,
+            const Color accent = Color{ 0 }) {
             const FloatPoint nearCenter = point(0, nearEdge.along, nearEdge.height);
             const FloatPoint farCenter = point(0, farEdge.along, farEdge.height);
             const float nearHalfWidth = nearEdge.halfWidth * scaleAt(nearEdge.along);
@@ -1151,6 +1310,10 @@ namespace ClaFi::PathArt::HighWire
                 gradient->endPoint = center + radius;
             }
             car.fillPath(path, deckFinish);
+            if (!accent.isTransparent())
+            {
+                car.fillPath(path, SolidColor{ accent });
+            }
             path.clear();
         };
 
@@ -1188,7 +1351,14 @@ namespace ClaFi::PathArt::HighWire
             // The cabin hides the near edge of the far hood or trunk.
             car.fillPath(path, sideFinish);
             path.clear();
-            drawDeck({ 5.45f, farSill - .12f, shoulder }, { 5.4f, .99f, shoulder }, .69f);
+            if (!view.isApproaching || !hasHatch)
+            {
+                drawDeck({ 5.45f, farSill - .12f, shoulder }, { 5.4f, .99f, shoulder }, .69f);
+            }
+            if (view.isApproaching && profile.model == CarModel::Pickup)
+            {
+                drawPickupBed(car, path, point, scaleAt, farSill, 1, distantGlass, haze(roof), trim);
+            }
             addCabin(path);
         }
         car.fillPath(path, sideFinish);
@@ -1233,13 +1403,56 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            drawDeck({ 4.55f, roofStart - .055f, 6.9f }, { 4.36f, roofEnd - .01f, k_roofHeight }, .82f);
+            const float headerHeight = roofHeight - .3f;
+            Color accent = 0x00000000;
+            if (profile.model == CarModel::Hatchback)
+            {
+                const Color cap = paint.luminance() > .38f ? glass
+                    : Color::between(ambientColor(theme, k_cityShadow), 0xFFFFF1D9, paintLight);
+                accent = haze(cap).withOpacity(.59f * detail);
+            }
+            if (profile.model == CarModel::Coupe)
+            {
+                // The sloped pane beyond the roof comes into view as the car passes below.
+                const FloatPoint base = point(0, farSill - .015f, 3.65f);
+                const FloatPoint top = point(0, roofEnd - .025f, headerHeight);
+                if (base.y < top.y)
+                {
+                    addCurvedPanel(path, top, base, roofHalfWidth * scaleAt(roofEnd), 4.8f * scaleAt(farSill));
+                    const Color gleam = haze(Color::between(glass, sky, .24f));
+                    car.fillPath(path, LinearGradient::Simple(top, base, distantGlass, gleam));
+                    path.clear();
+                }
+            }
+            drawDeck({ roofHalfWidth, roofStart - .055f, headerHeight },
+                { roofHalfWidth - .19f, roofEnd - .01f, roofHeight }, .82f, accent);
+            if (profile.model == CarModel::Wagon && detail > 0)
+            {
+                drawRoofRails(car, point, roofStart + .05f, roofEnd - .075f, roofHeight,
+                    distantGlass.withOpacity(detail), highlight);
+            }
             drawDeck({ 5.6f, .015f, view.isApproaching ? 2.78f : 3.15f }, { 5.42f, sill + .06f, 4.3f }, 1.02f);
+            if (!view.isApproaching && profile.model == CarModel::Pickup)
+            {
+                drawPickupBed(car, path, point, scaleAt, 0, sill, distantGlass, haze(roof), trim);
+            }
+            if (view.isApproaching && profile.model == CarModel::Coupe && trim > 0)
+            {
+                for (const float side : { -1.0f, 1.0f })
+                {
+                    path.moveTo(point(side * 2.2f, .04f, 3));
+                    path.quadTo(point(side * 2.6f, .16f, 3.5f), point(side * 3.7f, sill, 3.65f));
+                    path.quadTo(point(side * 2.2f, .16f, 3.5f), point(side * 2.2f, .04f, 3));
+                    path.close();
+                }
+                car.fillPath(path, SolidColor{ highlight });
+                path.clear();
+            }
             const float header = roofStart + .02f;
             const FloatPoint glassBase = point(0, sill, 3.65f);
-            const FloatPoint glassTop = point(0, header, 6.9f);
+            const FloatPoint glassTop = point(0, header, headerHeight);
             const float glassHalfWidth = 4.98f * scaleAt(sill);
-            const float glassTopHalfWidth = 4.1f * scaleAt(header);
+            const float glassTopHalfWidth = (roofHalfWidth - .45f) * scaleAt(header);
             addEndWindow(glassBase, glassTop, glassHalfWidth, glassTopHalfWidth);
             const ReflectionPatch patch = {
                 .center = {
@@ -1252,30 +1465,37 @@ namespace ClaFi::PathArt::HighWire
             const SceneFrame windshield = streetReflection(car, glassTop, glassBase, glassHalfWidth, patch);
             drawWindows(car, path, layers.end, windshield, tint,
                 { glassTop.y, glassBase.y, windowTint(.80f * reflectionPresence) });
-            const float pillar = std::midpoint(roofStart, roofEnd);
-            const auto addSideWindow = [&](const float divider, const float end, const float head) {
-                path.moveTo(point(k_carSideSillOffset, divider, 3.85f));
-                path.lineTo(point(k_carSideSillOffset, end, 3.85f));
-                path.cubicTo(point(5.2f, end, 4.7f), point(k_carSideHeadOffset, head, 6.7f),
-                    point(k_carSideHeadOffset, std::midpoint(divider, head), 6.7f));
-                path.lineTo(point(k_carSideHeadOffset, divider, 6.7f));
-                path.close();
-            };
-            addSideWindow(pillar - .014f, sill + .065f, roofStart + .018f);
-            addSideWindow(pillar + .014f, farSill - .065f, roofEnd - .018f);
+            addCarSideWindows(path, point, view, sill, farSill, roofStart, roofEnd);
         }
         drawWindows(car, path, layers.side, sideGlass, tint);
         if (isBus)
         {
             addCurvedPanel(path, { 0, -12.48f }, { 0, -14.02f }, 5.1f, 4.95f);
         }
-        const float recessHalfWidth = isBus ? 2.65f : view.isApproaching ? 2.7f : 1.85f;
-        addCurvedPanel(path, { 0, -1.18f }, { 0, -2.5f }, recessHalfWidth - .35f, recessHalfWidth);
+        if (profile.model == CarModel::Coupe)
+        {
+            addCurvedPanel(path, { 0, -1.25f }, { 0, -2.42f }, 5.12f, 5.56f);
+        }
+        else if (profile.model == CarModel::Hatchback)
+        {
+            addCurvedPanel(path, { 0, -1.03f }, { 0, -2.34f }, 1.74f, view.isApproaching ? 2.65f : 1.58f);
+        }
+        else if (profile.model == CarModel::Pickup && view.isApproaching)
+        {
+            addCurvedPanel(path, { 0, -.99f }, { 0, -2.83f }, 2.54f, 2.86f, .15f);
+        }
+        else
+        {
+            const float recessHalfWidth = isBus ? 2.65f : view.isApproaching ? 2.7f : 1.85f;
+            addCurvedPanel(path, { 0, -1.18f }, { 0, -2.5f }, recessHalfWidth - .35f, recessHalfWidth);
+        }
         addWheels(path, vehicle, view, point);
         fill(glass);
         if (vehicle.hasVisibleBrakeLights && pixelWidth > 7)
         {
-            const FloatPoint center = isBus ? point(0, 0, busSill - .8f) : point(0, sill + .016f, 4.1f);
+            const bool hasHighBrakeLight = hasHatch || profile.model == CarModel::Pickup;
+            const FloatPoint center = isBus ? point(0, 0, busSill - .8f) :
+                hasHighBrakeLight ? point(0, roofStart, roofHeight - .8f) : point(0, sill + .016f, 4.1f);
             const float presence = smoothStep(7, 16, pixelWidth);
             const Color light = haze.glowing(k_brakeLightColor);
             car.drawGlow(center, 2.4f, light.withOpacity(.64f * presence), .55f);
@@ -1326,6 +1546,14 @@ namespace ClaFi::PathArt::HighWire
                 car.fillPath(path, SolidColor{ highlight });
                 path.clear();
                 drawCarMirror(car, path, point, 1, mirrorPosition, distantGlass.withOpacity(trim), highlight);
+                if (profile.model == CarModel::Pickup)
+                {
+                    car.fillRoundedRectangle({ -4.85f, -1, 4.85f, -.44f }, .28f, SolidColor{ highlight });
+                    if (view.isApproaching)
+                    {
+                        car.drawLine({ -2.5f, -1.88f }, { 2.5f, -1.88f }, SolidColor{ highlight }, .23f);
+                    }
+                }
             }
             fillPanel(plate, haze(Color::between(glass, sky, .23f)).withOpacity(detail));
         }
@@ -1440,7 +1668,9 @@ namespace ClaFi::PathArt::HighWire
                 if (distance >= 0 && distance < 1)
                 {
                     const float depth = roadDepthAtDistance(distance);
-                    const float farBumper = depth * (1 - carLength(car.isBus, depth) * m_bodyScale);
+                    // Reserve the same following distance for all cars, but light each at its own bumper.
+                    const float lengthShare = car.isBus ? 1 : carProfile(car.index).lengthShare;
+                    const float farBumper = depth * (1 - carLength(car.isBus, depth) * lengthShare * m_bodyScale);
                     float lateral = laneX + car.lateralOffset;
                     float steering = 0;
                     const int turnSignal = car.signalTicks % k_blinkTicks >= k_blinkTicks / 2
@@ -2146,7 +2376,8 @@ namespace ClaFi::PathArt::HighWire
                     ? smoothStep(farDepth,
                         farDepth + (k_tunnelDepth - farDepth) * k_tunnelShadeSolidShare, depth)
                     : 1.0f;
-                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth };
+                const CarProfile profile = bus ? CarProfile{} : carProfile(index);
+                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth, profile };
                 const std::span<CarLamps> lampsBehind = deferredLamps
                     ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
                 const AvenueHaze haze = avenue.streetHaze(depth);
@@ -2174,8 +2405,8 @@ namespace ClaFi::PathArt::HighWire
                     car.drawGlow(corner, 3.8f * farScale, k_turnSignalColor.withOpacity(.48f * lampPresence));
                 }
                 const float laneOffset = (lateral - laneX) * slopeScale;
-                constexpr float k_paneOffset{ std::midpoint(k_carSideSillOffset, k_carSideHeadOffset) };
-                const float paneX = lateral + (approaching ? k_paneOffset : -k_paneOffset) * roadScale;
+                const float paneOffset = std::midpoint(k_carSideSillOffset, profile.roofHalfWidth + .1f);
+                const float paneX = lateral + (approaching ? paneOffset : -paneOffset) * roadScale;
                 const SceneFrame sideGlass = bus
                     ? reflection.within(Matrix3x2::Translation(busSideOffset(view, laneOffset, cameraHeight), 0))
                     : carSideReflection(reflection, paneX * slopeScale, approaching);
@@ -2204,7 +2435,8 @@ namespace ClaFi::PathArt::HighWire
                     continue;
                 }
                 const CarLamps lamps = {
-                    car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal, flash
+                    car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal, flash,
+                    approaching ? profile.headlights : profile.taillights
                 };
                 // Only lights under the bridge shadow need a second pass.
                 if (deferredLamps && bumper.y + (k_lensY - reach) * scale <= shadowEdge)

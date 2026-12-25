@@ -25,6 +25,7 @@ namespace ClaFi::PathArt::HighWire
         std::vector<Graphics::PixelPath> clips;
         int turnSignal{};
         float headlightFlash{};
+        FloatPoint lensScale{ 1, 1 };
 
         void draw() const;
     };
