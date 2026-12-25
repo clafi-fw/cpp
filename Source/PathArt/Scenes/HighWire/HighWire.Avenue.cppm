@@ -196,6 +196,9 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] float depthFractionPerRoadUnit() const;
         [[nodiscard]] constexpr float roadCenterX(float depth) const;
         [[nodiscard]] constexpr FloatPoint roadPoint(float depth, float offset, float elevation = 0) const;
+        [[nodiscard]] float laneScale(float depth) const;
+        [[nodiscard]] FloatPoint lanePoint(float depth, float offset) const;
+        void addLaneMark(PixelPath& path, float start, float end, float offset, float width) const;
         void addRoadStrip(PixelPath& path, float start, float end, FloatPoint inner, FloatPoint outer) const;
         [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;

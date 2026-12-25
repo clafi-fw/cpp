@@ -440,9 +440,13 @@ scene.wearTheme(themeIndex);</code></pre>
             Elevation defaults to 0.</p>
             <p><code>avenue.addRoadStrip(path, start, end, inner, outer)</code> appends a closed strip
             between two depths. Each edge takes a pair of coordinates, the offset and elevation.
-            For a lane marking, set both elevations to 0. For a curb face, use the same offset
-            at two elevations. Use <code>building.wallPoint()</code> for a point on a straight
-            facade between two street corners.</p>
+            For a curb face, use the same offset at two elevations. Use <code>building.wallPoint()</code>
+            for a point on a straight facade between two street corners.</p>
+            <p>The traffic lanes converge more sharply than the curbs toward the tunnel.
+            Use <code>avenue.lanePoint(depth, offset)</code> to place a vehicle and multiply its
+            usual projected size by <code>avenue.laneScale(depth)</code>.
+            <code>avenue.addLaneMark(path, start, end, offset, width)</code> follows the same curve.
+            Measure the marking's center offset and width at depth 1.</p>
             <p>For a custom High Wire street, keep one <code>HighWire::PedestrianFlow</code> per scene.
             Call <code>crowdAt(avenue, time)</code> with the scene time. Walkers leave room for one
             another and steer around lamp posts and signal posts. The returned <code>StreetCrowd</code>

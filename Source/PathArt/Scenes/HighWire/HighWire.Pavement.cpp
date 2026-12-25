@@ -57,7 +57,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath line;
         const auto drawLine = [&](const float x, const float start, const float end, const Brush& paint, const float width) {
             line.clear();
-            avenue.addRoadStrip(line, start, end, { x - .5f * width, 0 }, { x + .5f * width, 0 });
+            avenue.addLaneMark(line, start, end, x, width);
             ground.fillPath(line, paint);
         };
 

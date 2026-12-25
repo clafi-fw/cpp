@@ -1887,7 +1887,7 @@ namespace ClaFi::PathArt::HighWire
             const auto roadLight = [&](const float across, const float panelDepth) {
                 const float distance = panelDepth / k_reflectionDepth;
                 const float offset = lane + (view.isApproaching ? across : -across) / k_roadHalfWidth;
-                const float x = avenue.roadPoint(panelDepth, offset * avenue.roadHalfWidth).x
+                const float x = avenue.lanePoint(panelDepth, offset * avenue.roadHalfWidth).x
                     / (avenue.roadHalfWidth * k_reflectionDepth);
                 return streetSample(road, (.5f + .5f * x) * road.width(), distance * road.height());
             };
@@ -2275,7 +2275,8 @@ namespace ClaFi::PathArt::HighWire
                     // Reserve the same following distance for all cars, but light each at its own bumper.
                     const float lengthShare = car.isBus ? busProfile(car.index).lengthShare
                         : carProfile(car.index).lengthShare;
-                    const float farBumper = depth * (1 - carLength(car.isBus, depth) * lengthShare * m_bodyScale);
+                    const float length = carLength(car.isBus, depth) * lengthShare * m_bodyScale;
+                    const float farBumper = depth * (1 - length * avenue.laneScale(depth));
                     float lateral = laneX + car.lateralOffset;
                     float steering = 0;
                     const int turnSignal = car.signalTicks % k_blinkTicks >= k_blinkTicks / 2
@@ -2314,7 +2315,8 @@ namespace ClaFi::PathArt::HighWire
                     continue;
                 }
                 const float depth = roadDepthAtDistance(distance);
-                const float farBumper = depth * (1 - carLength(false, depth) * k_bikeLengthShare * m_bodyScale);
+                const float length = carLength(false, depth) * k_bikeLengthShare * m_bodyScale;
+                const float farBumper = depth * (1 - length * avenue.laneScale(depth));
                 const RiderPath& path = rider.path;
                 const float offset = std::lerp(path.previous, path.x, fraction);
                 const float steering = std::clamp(path.velocity * .084f, -4.5f, 4.5f) * roadScale;
@@ -3342,8 +3344,8 @@ namespace ClaFi::PathArt::HighWire
                 const float halfLength = (nearDepth - farDepth) * .5f;
                 const float front = vehicle.lateral + vehicle.steeringOffset;
                 // Light can enter the frame before the vehicle does.
-                const FloatPoint farPoint = avenue.roadPoint(farDepth, front);
-                const FloatPoint nearPoint = avenue.roadPoint(nearDepth, front);
+                const FloatPoint farPoint = avenue.lanePoint(farDepth, front);
+                const FloatPoint nearPoint = avenue.lanePoint(nearDepth, front);
                 const FloatPoint tip = ground.toCanvas.transform(farPoint);
                 const FloatPoint bumper = ground.toCanvas.transform(nearPoint);
                 if (tip.y >= clip.bottom || bumper.y <= clip.top || bumper.y - tip.y < 1)
@@ -3351,7 +3353,10 @@ namespace ClaFi::PathArt::HighWire
                     continue;
                 }
                 const float middle = std::midpoint(nearDepth, farDepth);
-                const float halfWidth = 10 * roadScale * middle;
+                const float nearScale = nearDepth * avenue.laneScale(nearDepth);
+                const float farScale = farDepth * avenue.laneScale(farDepth);
+                const float middleScale = std::midpoint(nearScale, farScale);
+                const float halfWidth = 10 * roadScale * middleScale;
                 const float intensity = .65f * beams.strength;
                 const Color light = avenue.streetHaze(nearDepth).glowing(k_headlightColor);
                 const RadialGradient beam{
@@ -3362,8 +3367,10 @@ namespace ClaFi::PathArt::HighWire
                 const float offset = vehicle.lampOffset() * roadScale;
                 forEachLamp(offset, [&](const float x) {
                     const SceneFrame pool = ground.within({ .a = halfWidth,
-                        .c = .5f * (nearPoint.x - farPoint.x) + x * halfLength, .d = height * halfLength,
-                        .e = std::midpoint(nearPoint.x, farPoint.x) + x * middle, .f = avenue.horizon + height * middle });
+                        .c = .5f * (nearPoint.x - farPoint.x) + x * (.5f * (nearScale - farScale)),
+                        .d = height * halfLength,
+                        .e = std::midpoint(nearPoint.x, farPoint.x) + x * middleScale,
+                        .f = avenue.horizon + height * middle });
                     if (!useRows)
                     {
                         pool.fillRectangle({ -1, -1, 1, 1 }, beam);
@@ -3453,17 +3460,19 @@ namespace ClaFi::PathArt::HighWire
                     continue;
                 }
                 // The two projected bumpers set both the direction and the change of scale along the body.
-                const float taper = 1 - farBumper / depth;
-                if (taper <= 0)
+                if (farBumper >= depth)
                 {
                     continue;
                 }
-                const float scale = depth * roadScale;
-                const FloatPoint bumper = avenue.roadPoint(depth, lateral);
-                const FloatPoint farBumperPoint = avenue.roadPoint(farBumper, lateral + steering);
+                const float nearScale = depth * avenue.laneScale(depth);
+                const float farScale = farBumper * avenue.laneScale(farBumper);
+                const float taper = 1 - farScale / nearScale;
+                const float scale = nearScale * roadScale;
+                const FloatPoint bumper = avenue.lanePoint(depth, lateral);
+                const FloatPoint farBumperPoint = avenue.lanePoint(farBumper, lateral + steering);
                 // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
                 FloatPoint farOffset = (farBumperPoint - bumper) * (1 / scale);
-                farOffset.x -= roadShiftX * taper / roadScale;
+                farOffset.x -= roadShiftX * (depth - farBumper) / scale;
                 SceneFrame car = ground.within(Matrix3x2::Translation(bumper) * Matrix3x2::Scale(scale));
                 car.toCanvas.c = 0;
                 const float pixelsPerUnit = scale * groundScale;
@@ -3674,10 +3683,11 @@ namespace ClaFi::PathArt::HighWire
                 }
                 else
                 {
-                    const float projectedLane = lateral + avenue.roadCenterX(depth) / depth;
+                    const float laneScale = avenue.laneScale(depth);
+                    const float projectedLane = lateral * laneScale + avenue.roadCenterX(depth) / depth;
                     const float laneOffset = (projectedLane - laneX) * slopeScale;
                     const float paneOffset = std::midpoint(k_carSideSillOffset, profile.roofHalfWidth + .1f);
-                    const float paneX = projectedLane + (approaching ? paneOffset : -paneOffset) * roadScale;
+                    const float paneX = projectedLane + (approaching ? paneOffset : -paneOffset) * roadScale * laneScale;
                     const SceneFrame sideGlass = bus
                         ? reflection.within(Matrix3x2::Translation(busSideOffset(view, laneOffset, cameraHeight), 0))
                         : carSideReflection(reflection, paneX * slopeScale, approaching);

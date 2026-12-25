@@ -74,17 +74,31 @@ namespace ClaFi::PathArt::HighWire
         return roadHalfWidth / (k_roadHalfWidth * (height - horizon));
     }
 
-    void Avenue::addRoadStrip(PixelPath& path, const float start, const float end,
-        const FloatPoint inner, const FloatPoint outer) const
+    float Avenue::laneScale(const float depth) const
+    {
+        if (depth >= k_bendStartDepth)
+        {
+            return 1;
+        }
+        // Bring the lanes together along the bend while the curbs keep their original projection.
+        const float back = tunnelBackDepth();
+        const float turn = (k_bendStartDepth - std::max(depth, back)) / (k_bendStartDepth - back);
+        return 1 - .375f * turn * turn * back / std::max(depth, back);
+    }
+
+    FloatPoint Avenue::lanePoint(const float depth, const float offset) const
+    {
+        return roadPoint(depth, offset * laneScale(depth));
+    }
+
+    void addProjectedStrip(PixelPath& path, const float start, const float end,
+        const auto inner, const auto outer, const auto& point)
     {
         const float back = std::min(start, end);
         const float front = std::max(start, end);
         const float join = std::clamp(k_bendStartDepth, back, front);
-        const auto point = [&](const FloatPoint offset, const float depth) {
-            return roadPoint(depth, offset.x, offset.y);
-        };
         // The middle of a quadratic Bezier lies halfway between the chord and its control point.
-        const auto control = [&](const FloatPoint offset) {
+        const auto control = [&](const auto offset) {
             const FloatPoint middle = point(offset, std::midpoint(back, join));
             return middle * 2 - (point(offset, back) + point(offset, join)) * .5f;
         };
@@ -102,6 +116,21 @@ namespace ClaFi::PathArt::HighWire
             path.quadTo(control(inner), point(inner, join));
         }
         path.close();
+    }
+
+    void Avenue::addLaneMark(PixelPath& path, const float start, const float end,
+        const float offset, const float width) const
+    {
+        addProjectedStrip(path, start, end, offset - .5f * width, offset + .5f * width,
+            [&](const float x, const float depth) { return lanePoint(depth, x); });
+    }
+
+    void Avenue::addRoadStrip(PixelPath& path, const float start, const float end,
+        const FloatPoint inner, const FloatPoint outer) const
+    {
+        addProjectedStrip(path, start, end, inner, outer, [&](const FloatPoint offset, const float depth) {
+            return roadPoint(depth, offset.x, offset.y);
+        });
     }
 
     LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
