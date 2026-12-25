@@ -96,6 +96,9 @@ namespace ClaFi::PathArt::HighWire
             bool canPass{};
             bool canFlash{};
             int heldTicks{};
+            int flashTicks{};
+            int signalDirection{};
+            int signalTicks{};
         };
 
         struct LaneChange
@@ -134,14 +137,12 @@ namespace ClaFi::PathArt::HighWire
             float duration) const;
         [[nodiscard]] LaneChange findPass(int firstLane, int greenTicks) const;
         void changeLanes(int firstLane, int tick, float greenStart);
-        void advance(Lane&, int tick, float greenStart, float leadStart);
+        void advance(Lane&, int tick, float greenStart, float leadStart) const;
     private:
         std::array<Lane, 6> m_lanes{};
         std::array<LaneChange, 2> m_changes{};
         std::int64_t m_cycle{};
         int m_tick{ -1 };
-        int m_flashingDriver{ -1 };
-        int m_flashAge{};
         float m_bodyScale{};
     };
 

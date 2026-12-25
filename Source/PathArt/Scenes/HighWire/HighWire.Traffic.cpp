@@ -1189,11 +1189,6 @@ namespace ClaFi::PathArt::HighWire
         for (int step = steps - 1; step >= 0; --step)
         {
             const int phase = (tick - step + k_trafficCycle) % k_trafficCycle;
-            // Leave a quiet interval across the whole avenue after each flash.
-            if (m_flashingDriver >= 0 && ++m_flashAge >= 25 * k_trafficSteps)
-            {
-                m_flashingDriver = -1;
-            }
             changeLanes(0, phase, greenStart);
             changeLanes(3, phase, greenStart);
             for (int i = 0; i < std::ssize(m_lanes); ++i)
@@ -1222,14 +1217,11 @@ namespace ClaFi::PathArt::HighWire
                     const float farBumper = depth * (1 - carLength(car.isBus, depth) * m_bodyScale);
                     float lateral = laneX + car.lateralOffset;
                     float steering = 0;
-                    int turnSignal = 0;
+                    const int turnSignal = car.signalTicks % k_blinkTicks >= k_blinkTicks / 2
+                        ? car.signalDirection : 0;
                     float flash = 0;
                     if (car.index == change.driver)
                     {
-                        if (change.elapsed % k_blinkTicks < k_blinkTicks / 2)
-                        {
-                            turnSignal = change.to - change.from;
-                        }
                         // The first flash and its dark interval precede the turn.
                         const float progress = std::max(0.0f, change.elapsed + fraction - k_blinkTicks)
                             / (change.duration - k_blinkTicks);
@@ -1238,9 +1230,9 @@ namespace ClaFi::PathArt::HighWire
                         steering = lane.direction * shift * .08f * turn * turn;
                         lateral += shift * smoothStep(0, 1, progress) - .5f * steering;
                     }
-                    else if (car.index == m_flashingDriver && m_flashAge < k_flashTicks)
+                    else if (car.flashTicks > 0)
                     {
-                        const float progress = (m_flashAge + fraction) / k_flashTicks;
+                        const float progress = (k_flashTicks - car.flashTicks + fraction) / k_flashTicks;
                         flash = smoothStep(0, .15f, progress) * (1 - smoothStep(.55f, 1, progress));
                     }
                     vehicles.push_back({ car.index, car.isBus, depth, farBumper, lateral,
@@ -1259,7 +1251,6 @@ namespace ClaFi::PathArt::HighWire
     void TrafficFlow::fill(const Avenue& avenue, const SceneTime signal)
     {
         m_changes = {};
-        m_flashingDriver = -1;
         m_bodyScale = avenue.depthFractionPerRoadUnit();
         // Leave room above the walkers' heads in the lower camera's view.
         const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
@@ -1347,7 +1338,7 @@ namespace ClaFi::PathArt::HighWire
             .rollAcceleration = acceleration,
             .isBraking = speed == 0,
             .canPass = !isBus && pseudoRandom(index, 41) < .65f,
-            .canFlash = !isBus && pseudoRandom(index, 43) < .04f
+            .canFlash = !isBus && pseudoRandom(index, 43) < .10f
         });
         // The next arrival waits for space, then for its own interval.
         lane.entryDelay = std::lerp(.10f, .60f, draw());
@@ -1493,7 +1484,14 @@ namespace ClaFi::PathArt::HighWire
         Lane& source = m_lanes[change.from];
         Lane& target = m_lanes[change.to];
         const auto car = std::ranges::find(source.drivers, change.driver, &Driver::index);
-        if (change.elapsed == k_blinkTicks)
+        if (change.elapsed == 0)
+        {
+            // Keep the blink rhythm through the merge and give one more full blink in the new lane.
+            const int cycles = (change.duration + k_blinkTicks - 1) / k_blinkTicks;
+            car->signalDirection = change.to - change.from;
+            car->signalTicks = (cycles + 1) * k_blinkTicks;
+        }
+        else if (change.elapsed == k_blinkTicks)
         {
             // Recheck the crossing and the room to react before steering.
             const float remaining = static_cast<float>(change.duration - change.elapsed) / k_trafficSteps;
@@ -1502,6 +1500,7 @@ namespace ClaFi::PathArt::HighWire
             if (car == source.drivers.begin() || (car->position < clear && finish >= source.stopLine)
                 || passingRoom(*car, *std::prev(car), target, car->reaction) <= 0)
             {
+                car->signalTicks = 0;
                 change = {};
                 return;
             }
@@ -1532,7 +1531,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void TrafficFlow::advance(Lane& lane, const int tick, const float greenStart, const float leadStart)
+    void TrafficFlow::advance(Lane& lane, const int tick, const float greenStart, const float leadStart) const
     {
         constexpr float k_step = 1.0f / k_trafficSteps;
         const float seconds = tick * k_step;
@@ -1568,10 +1567,12 @@ namespace ClaFi::PathArt::HighWire
             }
         }
 
-        const bool canFlash = greenStart == 0 || (seconds >= green && tick + k_flashTicks < k_trafficAmberTick);
+        const bool canFlashOnGreen = greenStart == 0
+            || (seconds >= green && tick + k_flashTicks < k_trafficAmberTick);
+        const bool canFlashOnRed = tick + k_flashTicks < greenStart * k_trafficCycle;
         const LaneChange& change = m_changes[lane.direction < 0 ? 0 : 1];
         bool isClearing = lane.waitingIndex >= 0 && tick >= k_trafficAmberTick;
-        bool isQueuing = false;
+        int queuedAhead = 0;
         const Driver* leader = nullptr;
         for (Driver& car : lane.drivers)
         {
@@ -1584,7 +1585,11 @@ namespace ClaFi::PathArt::HighWire
                 const bool isNearerBus = lane.direction < 0 ? leader->isBus : car.isBus;
                 spacing = bumperSpacing(lane.direction * leader->position, lane.direction, isNearerBus, k_bumperGap,
                     m_bodyScale);
-                if (isQueuing && leader->isBraking && leader->speed < .6f * leader->cruise)
+                if (queuedAhead > 0 || leader->index == lane.waitingIndex)
+                {
+                    ++queuedAhead;
+                }
+                if (queuedAhead > 0 && leader->isBraking && leader->speed < .6f * leader->cruise)
                 {
                     // Hold the same clearance for this stop, with occasional larger gaps.
                     const float choice = pseudoRandom(car.index, static_cast<float>(lane.waitingIndex));
@@ -1612,7 +1617,6 @@ namespace ClaFi::PathArt::HighWire
             if (car.index == lane.waitingIndex)
             {
                 isClearing = false;
-                isQueuing = true;
                 limit = std::min(limit, stopLine(car));
                 limitSpeed = 0;
             }
@@ -1659,23 +1663,34 @@ namespace ClaFi::PathArt::HighWire
             // Ignore small corrections in speed to keep the brake lights from flickering.
             const bool isSlowing = previousSpeed - car.speed > .25f * car.acceleration * k_step;
             car.isBraking = car.speed == 0 || isSlowing;
-            if (car.canFlash)
+            if (car.signalTicks > 0)
+            {
+                --car.signalTicks;
+            }
+            if (car.flashTicks > 0)
+            {
+                --car.flashTicks;
+            }
+            else if (car.canFlash)
             {
                 const float depth = roadDepthAtDistance(lane.direction * car.position);
-                const bool isFollowing = canFlash && leader && car.index != change.driver
+                const bool isFollowing = leader && car.index != change.driver
                     && car.index != lane.merge.follower && leader->index != change.driver;
-                const bool isWaiting = isFollowing && leader->index == lane.waitingIndex;
-                const bool isHeldBack = isFollowing && depth > .24f && leader->speed >= .7f * leader->cruise
-                    && car.speed >= .9f * leader->speed && car.speed < .8f * car.cruise && gap < .65f * car.speed;
-                car.heldTicks = isWaiting || isHeldBack ? car.heldTicks + 1 : 0;
-                const float patience = (isWaiting ? 3.5f : 5.0f) * car.reaction;
+                // Only the first three followers can lose patience at a red light.
+                const bool isStopped = canFlashOnRed && isFollowing && queuedAhead > 0 && queuedAhead <= 3
+                    && depth < 1.15f && car.speed == 0 && leader->speed == 0;
+                const bool isFollowingOnGreen = canFlashOnGreen && isFollowing && depth < .88f;
+                const bool isWaiting = isFollowingOnGreen && leader->index == lane.waitingIndex;
+                const bool isHeldBack = isFollowingOnGreen && depth > .24f
+                    && leader->speed >= .7f * leader->cruise && car.speed >= .9f * leader->speed
+                    && car.speed < .8f * car.cruise && gap < .65f * car.speed;
+                car.heldTicks = isStopped || isWaiting || isHeldBack ? car.heldTicks + 1 : 0;
+                // Some drivers will wait through the whole red and flash only if the queue stalls on green.
+                const float patience = isStopped ? std::lerp(6.0f, 40.0f, pseudoRandom(car.index, 47))
+                    : (isWaiting ? 3.5f : 5.0f) * car.reaction;
                 if (car.heldTicks >= patience * k_trafficSteps)
                 {
-                    if (m_flashingDriver < 0 && depth < .88f)
-                    {
-                        m_flashingDriver = car.index;
-                        m_flashAge = 0;
-                    }
+                    car.flashTicks = k_flashTicks;
                     car.canFlash = false;
                 }
             }

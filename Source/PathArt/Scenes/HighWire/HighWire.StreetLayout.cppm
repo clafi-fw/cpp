@@ -17,7 +17,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr int k_sidewalkCycleSeconds{ 2 * k_sceneSeconds };
     export inline constexpr float k_walkStart{ 1.0f / k_signalCycleSeconds };
     export inline constexpr float k_walkHurryStart{ 10.0f / k_signalCycleSeconds };
-    export inline constexpr float k_walkEnd{ 24.0f / k_signalCycleSeconds };
+    export inline constexpr float k_walkEnd{ 19.0f / k_signalCycleSeconds };
     export inline constexpr float k_earliestVehicleGreen{ k_walkEnd + 2.0f / k_signalCycleSeconds };
     export inline constexpr float k_amberStart{ 1 - 4.0f / k_signalCycleSeconds };
 
