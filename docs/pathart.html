@@ -432,6 +432,17 @@ scene.wearTheme(themeIndex);</code></pre>
             pass the same <code>horizontalCoverage</code> and <code>sideMargin</code> to
             <code>avenueIn()</code> and <code>streetLayerFrame()</code>. The side margin is a fraction
             of the viewport width. Use it on both sides by passing it to <code>cameraBounds()</code>.</p>
+            <p>The avenue bends left between the crosswalk and the railway bridge.
+            <code>avenue.roadCenterX(depth)</code> gives the projected center of the road.
+            Use <code>avenue.roadPoint(depth, offset, elevation)</code> to place an object on the bend.
+            Depth runs from 0 at the horizon to 1 at the base of the layout. Measure the offset
+            from the center, positive to the right, and the elevation above the road, both at depth 1.
+            Elevation defaults to 0.</p>
+            <p><code>avenue.addRoadStrip(path, start, end, inner, outer)</code> appends a closed strip
+            between two depths. Each edge takes a pair of coordinates, the offset and elevation.
+            For a lane marking, set both elevations to 0. For a curb face, use the same offset
+            at two elevations. Use <code>building.wallPoint()</code> for a point on a straight
+            facade between two street corners.</p>
             <p>For a custom High Wire street, keep one <code>HighWire::PedestrianFlow</code> per scene.
             Call <code>crowdAt(avenue, time)</code> with the scene time. Walkers leave room for one
             another and steer around lamp posts and signal posts. The returned <code>StreetCrowd</code>

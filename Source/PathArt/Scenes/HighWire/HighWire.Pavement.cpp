@@ -37,8 +37,6 @@ namespace ClaFi::PathArt::HighWire
 
     [[nodiscard]] PixelPath drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
     {
-        const float base = avenue.horizon;
-        const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
         const float backDepth = avenue.tunnelBackDepth();
         const Color crossingPaint = isMoonlit(avenue.theme) ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
@@ -52,12 +50,6 @@ namespace ClaFi::PathArt::HighWire
         };
         const Brush lanePaint = linePaint(farPaint, nearPaint);
         const Brush centerPaint = linePaint(Color::between(farPaint, yellow, .65f), yellow);
-        const auto addMark = [&](PixelPath& path, const float left, const float right, const float start, const float end) {
-            const float firstY = std::lerp(base, height, start);
-            const float lastY = std::lerp(base, height, end);
-            addQuad(path, { left * start, firstY }, { right * start, firstY },
-                { right * end, lastY }, { left * end, lastY });
-        };
         const float lineWidth = road * .009f;
         const float centerStripeWidth = .85f * lineWidth;
         const float centerStripeGap = .2506913f * lineWidth;
@@ -65,7 +57,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath line;
         const auto drawLine = [&](const float x, const float start, const float end, const Brush& paint, const float width) {
             line.clear();
-            addMark(line, x - .5f * width, x + .5f * width, start, end);
+            avenue.addRoadStrip(line, start, end, { x - .5f * width, 0 }, { x + .5f * width, 0 });
             ground.fillPath(line, paint);
         };
 
@@ -111,7 +103,8 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
             line.clear();
-            addMark(line, side * 2.5f * lineWidth, side * (road - lineWidth), innerEdge, outerEdge);
+            avenue.addRoadStrip(line, innerEdge, outerEdge,
+                { side * 2.5f * lineWidth, 0 }, { side * (road - lineWidth), 0 });
             ground.fillPath(line, lanePaint);
         }
 
@@ -121,8 +114,8 @@ namespace ClaFi::PathArt::HighWire
         for (int stripe = -8; stripe < 8; ++stripe)
         {
             const float center = road * (stripe + .5f) / 8;
-            addMark(stripes, center - .5f * stripeWidth, center + .5f * stripeWidth,
-                k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension);
+            avenue.addRoadStrip(stripes, k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension,
+                { center - .5f * stripeWidth, 0 }, { center + .5f * stripeWidth, 0 });
         }
         ground.fillPath(stripes, lanePaint);
         return stripes;
@@ -143,28 +136,20 @@ namespace ClaFi::PathArt::HighWire
         {
             constexpr float k_jointSpacing{ .24f };
             const float nearDistance = side > 0 ? 1 - 2 * k_jointSpacing : 1;
-            const auto point = [&](const float depth, const float offset, const float elevation) {
-                return FloatPoint{ side * offset * depth,
-                    avenue.horizon + (avenue.height - avenue.horizon - elevation) * depth };
-            };
-            const auto addStrip = [&](PixelPath& path, const float innerOffset, const float innerHeight,
-                const float outerOffset, const float outerHeight) {
-                addQuad(path, point(k_tunnelDepth, innerOffset, innerHeight), point(1 / nearDistance, innerOffset, innerHeight),
-                    point(1 / nearDistance, outerOffset, outerHeight), point(k_tunnelDepth, outerOffset, outerHeight));
-            };
+            const FloatPoint rim = { side * road, curbHeight };
+            const FloatPoint walk = { side * sidewalkBack, curbHeight };
             PixelPath sidewalk;
             PixelPath face;
             PixelPath cap;
             PixelPath joints;
-            addStrip(sidewalk, road, curbHeight, sidewalkBack, curbHeight);
-            addStrip(face, road, 0, road, curbHeight);
-            addStrip(cap, road, curbHeight, curbBack, curbHeight);
+            avenue.addRoadStrip(sidewalk, k_tunnelDepth, 1 / nearDistance, rim, walk);
+            avenue.addRoadStrip(face, k_tunnelDepth, 1 / nearDistance, { side * road, 0 }, rim);
+            avenue.addRoadStrip(cap, k_tunnelDepth, 1 / nearDistance, rim, { side * curbBack, curbHeight });
             for (float distance = nearDistance; distance < 1 / k_tunnelDepth; distance += k_jointSpacing)
             {
                 const float depth = 1 / distance;
                 const float farEdge = 1 / (distance + .008f);
-                addQuad(joints, point(farEdge, road, curbHeight), point(depth, road, curbHeight),
-                    point(depth, sidewalkBack, curbHeight), point(farEdge, sidewalkBack, curbHeight));
+                avenue.addRoadStrip(joints, farEdge, depth, rim, walk);
             }
             ground.fillPath(sidewalk, sidewalkPaint);
             ground.fillPath(face, facePaint);
@@ -194,7 +179,9 @@ namespace ClaFi::PathArt::HighWire
                     return;
                 }
                 const FloatPoint center = back + along * .5f;
-                const SceneFrame pool = ground.within({ .a = .25f * center.x, .c = along.x, .d = along.y,
+                const float width = .25f * building.side * building.curb * std::lerp(building.back, building.front,
+                    std::midpoint(start, end));
+                const SceneFrame pool = ground.within({ .a = width, .c = along.x, .d = along.y,
                     .e = center.x, .f = center.y });
                 pool.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
                     .radiusX = 1, .radiusY = 1,
@@ -217,10 +204,9 @@ namespace ClaFi::PathArt::HighWire
             const float radiusX = width * road * depth;
             const float radiusY = length * (height - base) * depth;
             const FloatPoint extent = ground.toCanvas.transformExtent({ radiusX, radiusY });
-            const float y = std::lerp(base, height, depth);
             for (const int side : { -1, 1 })
             {
-                const FloatPoint center = ground.toCanvas.transform({ side * offset * road * depth, y });
+                const FloatPoint center = ground.toCanvas.transform(avenue.roadPoint(depth, side * offset * road));
                 pixels.drawGlow(center, extent.y, glow, extent.y / extent.x);
             }
         };
@@ -229,9 +215,9 @@ namespace ClaFi::PathArt::HighWire
             lightPavement(depth, .90f, .42f, .075f, k_streetLampLight.withOpacity(.29f));
         }
 
-        const float crossingY = std::lerp(base, height, k_crosswalkMiddle);
+        const FloatPoint crossing = avenue.roadPoint(k_crosswalkMiddle, 0);
         const float radiusY = k_crosswalkLightHalfDepth * (height - base) * k_crosswalkMiddle;
-        const FloatRect litArea = FloatRect::FromCenter({ 0, crossingY }, { road, radiusY });
+        const FloatRect litArea = FloatRect::FromCenter(crossing, { road, radiusY });
         if (!isVisible(ground, litArea))
         {
             return;

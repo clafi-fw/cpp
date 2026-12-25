@@ -532,7 +532,7 @@ namespace ClaFi::PathArt::HighWire
                 FloatPoint counterAxis{ counterWidth / 23, 0 };
                 if (isAvenueFace || cafe)
                 {
-                    const FloatPoint alongStreet = counterCenter - FloatPoint{ 0, avenue.horizon };
+                    const FloatPoint alongStreet = counterCenter - FloatPoint{ building.vanishingX, avenue.horizon };
                     counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
                 }
                 else if (shop.kind == ShopKind::Records)

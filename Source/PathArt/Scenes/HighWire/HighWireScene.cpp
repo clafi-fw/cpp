@@ -321,8 +321,8 @@ namespace ClaFi::PathArt
         void drawBridgeFacades(const Avenue& avenue)
         {
             const BridgeShadow projection{ avenue };
-            const float base = std::lerp(avenue.horizon, avenue.height, k_tunnelDepth);
-            const SceneFrame bridge = avenue.frame.within(Matrix3x2::Translation(0, base)
+            const FloatPoint base = avenue.roadPoint(k_tunnelDepth, 0);
+            const SceneFrame bridge = avenue.frame.within(Matrix3x2::Translation(base)
                 * Matrix3x2::Scale(projection.scale));
             forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
                 if (projection.reachesBuilding(building.back))
@@ -715,10 +715,10 @@ namespace ClaFi::PathArt
         PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths };
         people.draw(k_tunnelDepth);
         const BridgeShadow projection{ street };
-        const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
-        const SceneFrame shadow = ground.within(Matrix3x2::Translation(0, bridgeBase)
+        const FloatPoint bridgeBase = street.roadPoint(k_tunnelDepth, 0);
+        const SceneFrame shadow = ground.within(Matrix3x2::Translation(bridgeBase)
             * Matrix3x2::Scale(projection.scale));
-        const SceneFrame bridge = street.uprightAt(ground, { 0, bridgeBase }, projection.scale);
+        const SceneFrame bridge = street.uprightAt(ground, bridgeBase, projection.scale);
         const float trainX = std::lerp(-k_bridgeHalfSpan - k_coachCount * k_coachSpacing, k_bridgeHalfSpan,
             fractionalPart(2 * cycle + .44f));
         drawRoadShadow(street, shadow, projection, trainX);

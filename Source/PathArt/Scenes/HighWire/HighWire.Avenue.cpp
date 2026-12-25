@@ -74,6 +74,36 @@ namespace ClaFi::PathArt::HighWire
         return roadHalfWidth / (k_roadHalfWidth * (height - horizon));
     }
 
+    void Avenue::addRoadStrip(PixelPath& path, const float start, const float end,
+        const FloatPoint inner, const FloatPoint outer) const
+    {
+        const float back = std::min(start, end);
+        const float front = std::max(start, end);
+        const float join = std::clamp(k_bendStartDepth, back, front);
+        const auto point = [&](const FloatPoint offset, const float depth) {
+            return roadPoint(depth, offset.x, offset.y);
+        };
+        // The middle of a quadratic Bezier lies halfway between the chord and its control point.
+        const auto control = [&](const FloatPoint offset) {
+            const FloatPoint middle = point(offset, std::midpoint(back, join));
+            return middle * 2 - (point(offset, back) + point(offset, join)) * .5f;
+        };
+        path.moveTo(point(inner, join));
+        if (join < front)
+        {
+            path.lineTo(point(inner, front));
+            path.lineTo(point(outer, front));
+        }
+        path.lineTo(point(outer, join));
+        if (back < join)
+        {
+            path.quadTo(control(outer), point(outer, back));
+            path.lineTo(point(inner, back));
+            path.quadTo(control(inner), point(inner, join));
+        }
+        path.close();
+    }
+
     LinearGradient Avenue::pavementGradient(const Color farColor, const Color nearColor) const
     {
         const Color far = ambientColor(theme, farColor);
@@ -193,6 +223,8 @@ namespace ClaFi::PathArt::HighWire
                 .back = back,
                 .front = front,
                 .curb = 0,
+                .vanishingX = 0,
+                .centerSlope = 0,
                 .roof = roof,
                 .floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25)),
                 .faceWidth = 125 + 80 * pseudoRandom(index, 11),

@@ -1461,10 +1461,9 @@ namespace ClaFi::PathArt::HighWire
             const float onCurb = std::clamp((std::abs(person.roadOffset) - 1) * 40, 0.0f, 1.0f);
             const float curbHeight = onCurb * k_curbHeightFraction * avenue.roadHalfWidth;
             const float depth = person.depth;
-            const float x = person.roadOffset * avenue.roadHalfWidth * depth;
-            const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
+            const FloatPoint base = avenue.roadPoint(depth, person.roadOffset * avenue.roadHalfWidth, curbHeight);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth * pedestrianSize(person.index);
-            const SceneFrame figure = avenue.uprightAt(ground, { x, y }, scale);
+            const SceneFrame figure = avenue.uprightAt(ground, base, scale);
             if (isVisible(figure, footprint))
             {
                 visit(person, figure, footprint);
@@ -1584,11 +1583,11 @@ namespace ClaFi::PathArt::HighWire
             draw(depth);
             const AvenueHaze haze = avenue.streetHaze(depth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
-            const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
+            const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
             for (const int side : { -1, 1 })
             {
-                const float x = side * k_streetLampPostOffset * avenue.roadHalfWidth * depth;
-                const SceneFrame post = avenue.uprightAt(ground, { x, y }, scale);
+                const float offset = side * k_streetLampPostOffset * avenue.roadHalfWidth;
+                const SceneFrame post = avenue.uprightAt(ground, avenue.roadPoint(depth, offset, curbHeight), scale);
                 if (!isVisible(post, { -24, -45, 24, 2 }))
                 {
                     continue;

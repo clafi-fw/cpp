@@ -732,8 +732,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 return;
             }
-            // Keep the source's reading direction until both signs are in their virtual positions.
+            // The reflection frame supplies the angle and vanishing point of the glass.
             source.curb = curb;
+            source.vanishingX = 0;
+            source.centerSlope = 0;
             if (hasRooftopNeon(source.index))
             {
                 const RooftopNeonFace face = rooftopNeonFace(avenue, source);
@@ -851,7 +853,11 @@ namespace ClaFi::PathArt::HighWire
             building.front / distance, [&](PixelPath& path, const WindowLight light) {
                 surfaces.push_back({ std::move(path), light });
             });
-        const SceneFrame reflection = frame.within(Matrix3x2{ .b = slope });
+        const SceneFrame reflection = frame.within(Matrix3x2{
+            .a = 1 + building.side * building.centerSlope / building.curb,
+            .b = slope,
+            .e = building.vanishingX
+        });
         const SceneFrame mirror = reflection.within(Matrix3x2::Translation(0, avenue.horizon));
         const auto neon = reflectedNeon(avenue, -building.side, curb, building.curb * building.back,
             building.curb * building.front, [](FloatPoint) { return Matrix3x2::Scale(-1, 1); });
@@ -928,7 +934,8 @@ namespace ClaFi::PathArt::HighWire
 
     void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
     {
-        const auto& [side, index, back, front, curb, roof, floors, faceWidth, hasCellTower, hasTvAntenna] = building;
+        const auto& [side, index, back, front, curb, vanishingX, centerSlope, roof, floors, faceWidth,
+            hasCellTower, hasTvAntenna] = building;
         const float ground = avenue.height - avenue.horizon;
         const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
             return building.wallPoint(avenue, depth, elevation, setback);
@@ -958,8 +965,8 @@ namespace ClaFi::PathArt::HighWire
         const auto shadedMaterial = [&](const Color color) {
             return ambientColor(avenue.theme, Color::between(color, k_cityShadow, materialShade));
         };
-        // The sun straddles the vanishing point. Each street wall catches the part of the disc across from it.
-        const float sunAcrossStreet = std::clamp(sunPosition(avenue).x / k_sunRadius, -1.0f, 1.0f);
+        // Each street wall catches the part of the sun's disc across from its vanishing point.
+        const float sunAcrossStreet = std::clamp((sunPosition(avenue).x - vanishingX) / k_sunRadius, -1.0f, 1.0f);
         const float streetShade = .29f + .25f * side * sunAcrossStreet;
         constexpr float k_endShade{ .77f };
         const Color shadow = shadedMaterial(k_wallShadow);

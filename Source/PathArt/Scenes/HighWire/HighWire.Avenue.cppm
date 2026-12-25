@@ -77,6 +77,8 @@ namespace ClaFi::PathArt::HighWire
 
     export inline constexpr float k_horizonParallax{ 0.36f };
     export inline constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
+    inline constexpr float k_bendStartDepth{ .52f };
+    inline constexpr float k_tunnelOffset{ -.15f }; // in road half-widths
 
     export inline constexpr float k_buildingOffset{ 1.30f }; // in road half-widths
     export inline constexpr float k_shopDoorStart{ .39f };
@@ -192,6 +194,9 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] SceneFrame uprightAt(const SceneFrame& ground, FloatPoint base, float size) const;
         [[nodiscard]] float tunnelBackDepth() const;
         [[nodiscard]] float depthFractionPerRoadUnit() const;
+        [[nodiscard]] constexpr float roadCenterX(float depth) const;
+        [[nodiscard]] constexpr FloatPoint roadPoint(float depth, float offset, float elevation = 0) const;
+        void addRoadStrip(PixelPath& path, float start, float end, FloatPoint inner, FloatPoint outer) const;
         [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
@@ -223,6 +228,8 @@ namespace ClaFi::PathArt::HighWire
         float back;
         float front;
         float curb;
+        float vanishingX;
+        float centerSlope;
         float roof;
         int floors;
         float faceWidth;
@@ -281,6 +288,20 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr float Avenue::roadCenterX(const float depth) const
+    {
+        const float turn = std::max(0.0f, k_bendStartDepth - depth) / (k_bendStartDepth - k_tunnelDepth);
+        return roadHalfWidth * k_tunnelOffset * turn * turn;
+    }
+
+    constexpr FloatPoint Avenue::roadPoint(const float depth, const float offset, const float elevation) const
+    {
+        return {
+            roadCenterX(depth) + offset * depth,
+            std::lerp(horizon, height - elevation, depth)
+        };
+    }
+
     // At a given distance the same share of every surface color gives way to the air.
     constexpr AvenueHaze Avenue::streetHaze(const float depth) const
     {
@@ -316,7 +337,10 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr FloatPoint Building::wallPoint(const Avenue& avenue, const float depth, const float elevation, const float setback) const
     {
-        return { side * (curb + setback) * depth, avenue.horizon + elevation * depth };
+        return {
+            vanishingX + (centerSlope + side * (curb + setback)) * depth,
+            avenue.horizon + elevation * depth
+        };
     }
 
     export void forEachBuilding(const Avenue& avenue, const float farDepth, const float nearDepth,
@@ -334,7 +358,8 @@ namespace ClaFi::PathArt::HighWire
                 const int index = lot.index;
                 const float wallBack = lot.front <= railwayBack ? lot.back : std::max(lot.back, k_railwayFront);
                 const float depth = std::midpoint(wallBack, lot.front);
-                if (depth >= nearDepth || lot.back * avenue.roadHalfWidth >= rowLimit)
+                const float backX = avenue.roadCenterX(wallBack);
+                if (depth >= nearDepth || wallBack * avenue.roadHalfWidth + side * backX >= rowLimit)
                 {
                     break;
                 }
@@ -347,12 +372,15 @@ namespace ClaFi::PathArt::HighWire
                         ? std::max(fixtureHeight, k_rooftopSignHeight) : fixtureHeight;
                     const float overhang = std::max(k_shopSignProjection + 12,
                         lot.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
-                    if (wallBack * (curb - overhang) <= rowLimit
+                    if (wallBack * (curb - overhang) + side * backX <= rowLimit
                         && avenue.horizon + wallBack * (lot.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                     {
                         Building building = lot;
                         building.back = wallBack;
                         building.curb = curb;
+                        // The corners follow the curb. Each wall spans the straight line between them.
+                        building.centerSlope = (avenue.roadCenterX(lot.front) - backX) / (lot.front - wallBack);
+                        building.vanishingX = backX - building.centerSlope * wallBack;
                         visit(std::as_const(building));
                     }
                 }

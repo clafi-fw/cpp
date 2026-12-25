@@ -33,7 +33,7 @@ namespace ClaFi::PathArt::HighWire
         :
         scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
         distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale },
-        sideways{ shadowRay(avenue, 0, {}).sideways },
+        sideways{ shadowRay(avenue, avenue.roadCenterX(k_tunnelDepth), {}).sideways },
         reachPerHeight{ k_shadowDepthPerHeight * distanceToHorizon }
     {
     }
@@ -65,13 +65,15 @@ namespace ClaFi::PathArt::HighWire
 
     void drawRoadShadow(const Avenue& avenue, const SceneFrame& bridge, const BridgeShadow& projection, const float trainX)
     {
-        const float backScale = avenue.tunnelBackDepth() / k_tunnelDepth;
+        const float back = avenue.tunnelBackDepth();
+        const float backScale = back / k_tunnelDepth;
+        const float backX = (avenue.roadCenterX(back) - avenue.roadCenterX(k_tunnelDepth)) / projection.scale;
         const auto cast = [&](const float x, const float height) {
             const float reach = height * projection.reachPerHeight;
             return FloatPoint{ projection.castX(x, reach), reach };
         };
         PixelPath shadow;
-        shadow.moveTo(-k_bridgeHalfSpan * backScale, k_tunnelDarkY);
+        shadow.moveTo(backX - k_bridgeHalfSpan * backScale, k_tunnelDarkY);
         shadow.lineTo(-k_bridgeHalfSpan, 0);
         shadow.lineTo(cast(-k_bridgeHalfSpan, k_railHeight));
         forEachCoachOnBridge(trainX, [&](const float left, const float right) {
@@ -82,7 +84,7 @@ namespace ClaFi::PathArt::HighWire
         });
         shadow.lineTo(cast(k_bridgeHalfSpan, k_railHeight));
         shadow.lineTo(k_bridgeHalfSpan, 0);
-        shadow.lineTo(k_bridgeHalfSpan * backScale, k_tunnelDarkY);
+        shadow.lineTo(backX + k_bridgeHalfSpan * backScale, k_tunnelDarkY);
         shadow.close();
         // The moving shadow falls on cached pavement. With identical haze at every stop,
         // blending the two layers gives the same color as shading the pavement in clear air.
@@ -124,8 +126,10 @@ namespace ClaFi::PathArt::HighWire
         const Building& building)
     {
         const auto foot = [&](const float depth, const float setback) {
-            return FloatPoint{ building.side * (building.curb + setback) * depth / projection.scale,
-                (depth / k_tunnelDepth - 1) * projection.distanceToHorizon };
+            return FloatPoint{
+                (building.wallPoint(avenue, depth, 0, setback).x - avenue.roadCenterX(k_tunnelDepth)) / projection.scale,
+                (depth / k_tunnelDepth - 1) * projection.distanceToHorizon
+            };
         };
         const float wallHeight = (avenue.height - avenue.horizon - building.roof) / projection.scale;
         const FloatPoint back = foot(building.back, 0);

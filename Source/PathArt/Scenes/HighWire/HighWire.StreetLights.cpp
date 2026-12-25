@@ -257,8 +257,7 @@ namespace ClaFi::PathArt::HighWire
         const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
         const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
-        const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, k_signalDepth);
-        const SceneFrame gantry = avenue.uprightAt(ground, { 0, y }, scale);
+        const SceneFrame gantry = avenue.uprightAt(ground, avenue.roadPoint(k_signalDepth, 0, curbHeight), scale);
         if (!isVisible(gantry, { -k_halfSpan - 14, k_top - 6, k_halfSpan + 14, 2 }))
         {
             return { gantry, haze, phase, greenStart };
