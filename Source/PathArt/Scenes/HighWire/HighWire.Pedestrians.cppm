@@ -4,6 +4,7 @@ import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -55,9 +56,26 @@ namespace ClaFi::PathArt::HighWire
         float m_roadHalfWidth{};
     };
 
-    export void drawPedestrians(const Avenue&, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
-        float nearDepth);
-
-    export void drawPedestriansAndLamps(const Avenue&, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
-        float farDepth, float nearDepth);
+    export class PedestrianDrawing
+    {
+    public:
+        PedestrianDrawing(const Avenue&, const SceneFrame& ground, std::span<const Pedestrian> people,
+            std::span<const float> sidewalkDepths = {});
+        // Draw successive depth ranges from the tunnel toward the camera.
+        void draw(float nearDepth);
+        void drawWithLamps(float farDepth, float nearDepth);
+    private:
+        struct Strip
+        {
+            float nearDepth;
+            FloatPoint origin;
+            Graphics::Bitmap pixels;
+        };
+    private:
+        const Avenue& m_avenue;
+        const SceneFrame& m_ground;
+        std::span<const Pedestrian> m_people;
+        std::vector<Strip> m_strips{};
+        std::size_t m_next{};
+    };
 }

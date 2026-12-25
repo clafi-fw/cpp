@@ -3307,10 +3307,13 @@ namespace ClaFi::PathArt::HighWire
         const float shadowEdge = avenue.horizon + groundHeight * nearestBridgeShadowDepth();
         const IntRect screen = IntRect::FromSize(ground.canvas.size());
         std::vector<TrafficBatch> batches;
+        std::vector<std::pair<ProjectedVehicle, IntRect>> visible;
         for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
         {
             const bool approaching = lane < 3;
-            bool keepTogether = false;
+            visible.clear();
+            int lampBottom = 0;
+            std::size_t maskedCount = 0;
             const std::vector<Vehicle>& vehicles = traffic.lanes[lane];
             for (std::size_t i = 0; i < vehicles.size(); ++i)
             {
@@ -3361,16 +3364,39 @@ namespace ClaFi::PathArt::HighWire
                     }
                 }
                 const bool deferLamps = canDefer && bumper.y + (k_lensY - reach) * scale <= shadowEdge;
-                if (!keepTogether)
+                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth,
+                    bus || isMotorcycle ? CarProfile{} : carProfile(index), bus ? busProfile(index) : BusProfile{} };
+                visible.emplace_back(ProjectedVehicle{ i, car.toCanvas, view, proximity, radius, reach, deferLamps },
+                    bounds);
+                // A tall bus can still mask a deferred lamp after a shorter car has cleared it.
+                if (deferLamps)
+                {
+                    lampBottom = std::max(lampBottom, bounds.bottom);
+                }
+                if (!useBatches || bounds.top < lampBottom)
+                {
+                    maskedCount = visible.size();
+                }
+            }
+            // Keep the lane together through the last body that can mask a lamp. Beyond it,
+            // combine small neighbors so distant traffic needs fewer workers and uploads.
+            constexpr int k_distantBatchPixels = 24000;
+            for (std::size_t i = 0; i < visible.size(); ++i)
+            {
+                const auto& [vehicle, bounds] = visible[i];
+                bool startBatch = i == 0;
+                if (i > 0 && i >= maskedCount)
+                {
+                    IntRect combined = batches.back().bounds;
+                    combined.unionWith(bounds);
+                    startBatch = !canDefer || combined.width() * combined.height() > k_distantBatchPixels;
+                }
+                if (startBatch)
                 {
                     batches.push_back({ lane });
                 }
-                // Each nearer body in this lane must mask the lamps waiting for the shadow pass.
-                keepTogether = !useBatches || keepTogether || deferLamps;
                 TrafficBatch& batch = batches.back();
-                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth,
-                    bus || isMotorcycle ? CarProfile{} : carProfile(index), bus ? busProfile(index) : BusProfile{} };
-                batch.vehicles.push_back({ i, car.toCanvas, view, proximity, radius, reach, deferLamps });
+                batch.vehicles.push_back(vehicle);
                 batch.bounds.unionWith(bounds);
             }
         }

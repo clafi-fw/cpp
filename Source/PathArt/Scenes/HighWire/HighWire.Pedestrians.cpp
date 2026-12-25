@@ -1421,6 +1421,7 @@ namespace ClaFi::PathArt::HighWire
 
     struct CrowdStrip
     {
+        float nearDepth{};
         IntRect bounds{};
         std::vector<ProjectedPedestrian> people{};
         Bitmap pixels{};
@@ -1444,17 +1445,11 @@ namespace ClaFi::PathArt::HighWire
         strip.pixels = std::move(*pixels);
     }
 
-    void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
-        const float nearDepth)
+    void projectPeople(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
+        const float nearDepth, const auto& visit)
     {
-        // Direct2D spends more time submitting thousands of small strokes than drawing the crowd.
-        // Rasterize disjoint columns at device resolution and composite each in one draw.
-        constexpr int k_stripWidth = 160;
-        Canvas& canvas = avenue.frame.canvas;
-        const bool useStrips = canvas.backend()->type() == BackendType::Direct2D
-            && canvas.transform() == Matrix3x2::Identity();
-        const IntRect screen = IntRect::FromSize(canvas.size());
-        std::vector<CrowdStrip> strips;
+        // The runner's stride and the shadow at a display both extend beyond the coat.
+        const FloatRect footprint = { -5, -11, 5, 3 };
         while (!remainingPeople.empty() && remainingPeople.front().depth < nearDepth)
         {
             const Pedestrian& person = remainingPeople.front();
@@ -1470,39 +1465,69 @@ namespace ClaFi::PathArt::HighWire
             const float y = std::lerp(avenue.horizon, avenue.height - curbHeight, depth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth * pedestrianSize(person.index);
             const SceneFrame figure = avenue.uprightAt(ground, { x, y }, scale);
-            // The runner's stride and the shadow at a display both extend beyond the coat.
-            const FloatRect footprint = { -5, -11, 5, 3 };
-            if (!isVisible(figure, footprint))
+            if (isVisible(figure, footprint))
             {
-                continue;
+                visit(person, figure, footprint);
             }
-            if (!useStrips)
-            {
-                drawPedestrian(figure, person, avenue.theme, avenue.streetHaze(depth));
-                continue;
-            }
-            IntRect area = figure.toCanvas.mapRect(footprint).inflated(1).roundedOut();
-            if (!area.intersectWith(screen))
-            {
-                continue;
-            }
-            if (strips.empty())
-            {
-                strips.resize((canvas.width() + k_stripWidth - 1) / k_stripWidth);
-            }
-            // Keep the same depth order on both sides of a boundary. Each pixel belongs to one strip.
-            for (int i = area.left / k_stripWidth; i * k_stripWidth < area.right; ++i)
-            {
-                CrowdStrip& strip = strips[i];
-                const int left = i * k_stripWidth;
-                strip.bounds.unionWith({
-                    std::max(area.left, left),
-                    area.top,
-                    std::min(area.right, left + k_stripWidth),
-                    area.bottom
-                });
-                strip.people.push_back({ person, figure.toCanvas });
-            }
+        }
+    }
+
+    PedestrianDrawing::PedestrianDrawing(const Avenue& avenue, const SceneFrame& ground,
+        const std::span<const Pedestrian> people, const std::span<const float> sidewalkDepths)
+        :
+        m_avenue{ avenue },
+        m_ground{ ground },
+        m_people{ people }
+    {
+        Canvas& canvas = avenue.frame.canvas;
+        if (canvas.backend()->type() != BackendType::Direct2D || canvas.transform() != Matrix3x2::Identity())
+        {
+            return;
+        }
+        constexpr int k_stripWidth = 160;
+        const int columns = (canvas.width() + k_stripWidth - 1) / k_stripWidth;
+        const IntRect screen = IntRect::FromSize(canvas.size());
+        std::vector<float> depths{ std::numeric_limits<float>::infinity() };
+        if (!sidewalkDepths.empty())
+        {
+            depths.push_back(k_tunnelDepth);
+            depths.push_back(k_signalDepth);
+            depths.insert(depths.end(), sidewalkDepths.begin(), sidewalkDepths.end());
+            depths.insert(depths.end(), k_streetLampDepths.begin(), k_streetLampDepths.end());
+            std::ranges::sort(depths);
+        }
+        std::vector<CrowdStrip> strips;
+        // Keep the original breaks at facades, lights and the tunnel. All layers can be painted
+        // in parallel before the first one is needed.
+        for (const float nearDepth : depths)
+        {
+            const std::size_t first = strips.size();
+            projectPeople(avenue, ground, m_people, nearDepth, [&](const Pedestrian& person, const SceneFrame& figure,
+                const FloatRect footprint) {
+                IntRect area = figure.toCanvas.mapRect(footprint).inflated(1).roundedOut();
+                if (!area.intersectWith(screen))
+                {
+                    return;
+                }
+                if (strips.size() == first)
+                {
+                    strips.resize(first + columns);
+                }
+                // Keep the same depth order on both sides of a boundary. Each pixel belongs to one strip.
+                for (int i = area.left / k_stripWidth; i * k_stripWidth < area.right; ++i)
+                {
+                    CrowdStrip& strip = strips[first + i];
+                    strip.nearDepth = nearDepth;
+                    const int left = i * k_stripWidth;
+                    strip.bounds.unionWith({
+                        std::max(area.left, left),
+                        area.top,
+                        std::min(area.right, left + k_stripWidth),
+                        area.bottom
+                    });
+                    strip.people.push_back({ person, figure.toCanvas });
+                }
+            });
         }
         std::erase_if(strips, [](const CrowdStrip& strip) {
             return strip.people.empty();
@@ -1511,25 +1536,51 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        spreadOverCores(static_cast<int>(strips.size()), [&](const int i) {
-            paintCrowdStrip(strips[i], avenue);
-        });
+        // Start the busiest strips first without changing the order in which they are drawn.
+        std::vector<CrowdStrip*> order;
+        order.reserve(strips.size());
         for (CrowdStrip& strip : strips)
         {
-            canvas.drawPixelView(strip.pixels.pixelView(strip.bounds.topLeft().toFloat()));
+            order.push_back(&strip);
+        }
+        std::ranges::sort(order, std::greater{}, [](const CrowdStrip* strip) {
+            return strip->people.size();
+        });
+        spreadOverCores(static_cast<int>(order.size()), [&](const int i) {
+            paintCrowdStrip(*order[i], avenue);
+        });
+        m_strips.reserve(strips.size());
+        for (CrowdStrip& strip : strips)
+        {
+            m_strips.push_back({ strip.nearDepth, strip.bounds.topLeft().toFloat(), std::move(strip.pixels) });
         }
     }
 
-    void drawPedestriansAndLamps(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,
-        const float farDepth, const float nearDepth)
+    void PedestrianDrawing::draw(const float nearDepth)
     {
+        while (m_next < m_strips.size() && m_strips[m_next].nearDepth <= nearDepth)
+        {
+            Strip& strip = m_strips[m_next++];
+            m_avenue.frame.canvas.drawPixelView(strip.pixels.pixelView(strip.origin));
+        }
+        // On a CPU canvas the people are still drawn directly into each layer.
+        projectPeople(m_avenue, m_ground, m_people, nearDepth, [&](const Pedestrian& person, const SceneFrame& figure,
+            const FloatRect) {
+            drawPedestrian(figure, person, m_avenue.theme, m_avenue.streetHaze(person.depth));
+        });
+    }
+
+    void PedestrianDrawing::drawWithLamps(const float farDepth, const float nearDepth)
+    {
+        const Avenue& avenue = m_avenue;
+        const SceneFrame& ground = m_ground;
         for (const float depth : k_streetLampDepths)
         {
             if (depth < farDepth || depth >= nearDepth)
             {
                 continue;
             }
-            drawPedestrians(avenue, ground, remainingPeople, depth);
+            draw(depth);
             const AvenueHaze haze = avenue.streetHaze(depth);
             const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
             const float y = std::lerp(avenue.horizon, avenue.height - k_curbHeightFraction * avenue.roadHalfWidth, depth);
@@ -1554,6 +1605,6 @@ namespace ClaFi::PathArt::HighWire
                 drawLuminaire(fixture, k_streetLampHalfWidth, k_streetLampLight, haze);
             }
         }
-        drawPedestrians(avenue, ground, remainingPeople, nearDepth);
+        draw(nearDepth);
     }
 }

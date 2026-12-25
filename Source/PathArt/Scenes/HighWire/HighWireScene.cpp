@@ -648,25 +648,6 @@ namespace ClaFi::PathArt
         std::vector<CarLamps> distantLamps;
         drawTraffic(street, ground, city.windowReflections, traffic,
             street.tunnelBackDepth(), k_signalDepth, &distantLamps);
-        std::span<const Pedestrian> remainingPeople = crowd.people;
-        drawPedestrians(street, ground, remainingPeople, k_tunnelDepth);
-        const BridgeShadow projection{ street };
-        const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
-        const SceneFrame shadow = ground.within(Matrix3x2::Translation(0, bridgeBase)
-            * Matrix3x2::Scale(projection.scale));
-        const SceneFrame bridge = street.uprightAt(ground, { 0, bridgeBase }, projection.scale);
-        const float trainX = std::lerp(-k_bridgeHalfSpan - k_coachCount * k_coachSpacing, k_bridgeHalfSpan,
-            fractionalPart(2 * cycle + .44f));
-        drawRoadShadow(street, shadow, projection, trainX);
-        drawTunnelShade(street, bridge);
-        // The deck and tunnel shade the traffic. Their masonry still occludes its emitted light.
-        for (const CarLamps& lamps : distantLamps)
-        {
-            lamps.draw();
-        }
-        drawRailwayBridge(street, bridge, trainX);
-        city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_streetWeather);
         struct Dormer
         {
             int buildingIndex;
@@ -694,13 +675,32 @@ namespace ClaFi::PathArt
                 }
             }
         });
+        PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths };
+        people.draw(k_tunnelDepth);
+        const BridgeShadow projection{ street };
+        const float bridgeBase = std::lerp(street.horizon, street.height, k_tunnelDepth);
+        const SceneFrame shadow = ground.within(Matrix3x2::Translation(0, bridgeBase)
+            * Matrix3x2::Scale(projection.scale));
+        const SceneFrame bridge = street.uprightAt(ground, { 0, bridgeBase }, projection.scale);
+        const float trainX = std::lerp(-k_bridgeHalfSpan - k_coachCount * k_coachSpacing, k_bridgeHalfSpan,
+            fractionalPart(2 * cycle + .44f));
+        drawRoadShadow(street, shadow, projection, trainX);
+        drawTunnelShade(street, bridge);
+        // The deck and tunnel shade the traffic. Their masonry still occludes its emitted light.
+        for (const CarLamps& lamps : distantLamps)
+        {
+            lamps.draw();
+        }
+        drawRailwayBridge(street, bridge, trainX);
+        city.bridgeFacades.draw(streetLayer, {}, viewDetail);
+        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_streetWeather);
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
             if (layer + 1 == city.buildings.size())
             {
                 // The side street disappears behind the nearest block.
-                std::span<const Pedestrian> shoppers = crowd.sideStreet;
-                drawPedestrians(street, ground, shoppers, std::numeric_limits<float>::infinity());
+                PedestrianDrawing shoppers{ street, ground, crowd.sideStreet };
+                shoppers.draw(std::numeric_limits<float>::infinity());
             }
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
             city.buildings[layer].draw(frame, layerShift, viewDetail);
@@ -719,9 +719,9 @@ namespace ClaFi::PathArt
             const float nearDepth = sidewalkDepths[layer + 1];
             if (farDepth <= k_signalDepth && k_signalDepth < nearDepth)
             {
-                drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, k_signalDepth);
+                people.drawWithLamps(farDepth, k_signalDepth);
                 const GantryLights lights = drawCrosswalkGantry(street, ground, signalPhase, crowd.crosswalk.greenStart);
-                drawPedestriansAndLamps(street, ground, remainingPeople, k_signalDepth, nearDepth);
+                people.drawWithLamps(k_signalDepth, nearDepth);
                 drawTraffic(street, ground, city.windowReflections, traffic,
                     k_signalDepth, std::numeric_limits<float>::infinity());
                 // A bus roof can still be under the lights after its near bumper passes the gantry.
@@ -729,7 +729,7 @@ namespace ClaFi::PathArt
             }
             else
             {
-                drawPedestriansAndLamps(street, ground, remainingPeople, farDepth, nearDepth);
+                people.drawWithLamps(farDepth, nearDepth);
             }
         }
         drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_roofWeather);
