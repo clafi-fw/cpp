@@ -45,8 +45,14 @@ namespace ClaFi::PathArt::HighWire
             Glass buses;
         };
 
-        Direction approaching;
-        Direction receding;
+        struct Set
+        {
+            Direction approaching;
+            Direction receding;
+        };
+
+        Set cpu;
+        Set device;
     };
 
     export [[nodiscard]] WindowReflections makeWindowReflections(HighWireTheme);

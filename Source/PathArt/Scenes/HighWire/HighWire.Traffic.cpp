@@ -356,6 +356,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_carSideSillOffset{ 5.32f };
+    constexpr float k_reflectionStartWidth{ 10 };
     constexpr FloatSize k_reflectionSize{ 384, 512 };
     constexpr FloatSize k_carGlassSize{
         k_reflectionSize.x,
@@ -922,7 +923,10 @@ namespace ClaFi::PathArt::HighWire
     template<HighWireTheme theme>
     WindowReflections reflectionsFor()
     {
-        return { directionReflections<theme, -1>(), directionReflections<theme, 1>() };
+        const auto layers = [] {
+            return WindowReflections::Set{ directionReflections<theme, -1>(), directionReflections<theme, 1>() };
+        };
+        return { layers(), layers() };
     }
 
     WindowReflections makeWindowReflections(const HighWireTheme theme)
@@ -987,16 +991,31 @@ namespace ClaFi::PathArt::HighWire
         Color sillTint;
     };
 
-    void drawReflection(const SceneFrame& car, SceneLayer& layer, const SceneFrame& reflection, const PixelPath& outline)
+    void prepareReflections(WindowReflections::Direction& layers, const BackendType backend, const bool isBus)
     {
-        const FloatSize size = { reflection.width, reflection.height };
-        layer.prepare({ .bounds = FloatRect::FromSize(size), .backend = car.canvas.backend()->type() });
+        // Both kinds of roof reflect the street from the car windshield layer.
+        layers.cars.end.prepare({ .bounds = FloatRect::FromSize(k_carLayerSize), .backend = backend });
+        const SceneParams road = { .bounds = FloatRect::FromSize(k_reflectionSize), .backend = backend };
+        if (isBus)
+        {
+            layers.buses.end.prepare(road);
+            layers.buses.side.prepare(road);
+        }
+        else
+        {
+            layers.cars.side.prepare(road);
+        }
+    }
+
+    void drawReflection(const SceneFrame& car, const SceneLayer& layer, const SceneFrame& reflection,
+        const PixelPath& outline)
+    {
         const ScopedCanvasClip clip{ car.canvas, outline, &car.toCanvas };
         const ScopedCanvasTransform devicePixels{ car.canvas };
         layer.draw(reflection, {}, SceneLayer::ZoomDetail::Prepared);
     }
 
-    void drawWindows(const SceneFrame& car, PixelPath& windows, SceneLayer& layer, const SceneFrame& reflection,
+    void drawWindows(const SceneFrame& car, PixelPath& windows, const SceneLayer& layer, const SceneFrame& reflection,
         const Color tint, const GlassFade fade = {})
     {
         // Distant windows stay in the solid fill with the wheels.
@@ -1704,13 +1723,13 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
-        WindowReflections::Direction& reflections, const SceneFrame& endGlass, const SceneFrame& sideGlass,
+        const WindowReflections::Direction& reflections, const SceneFrame& endGlass, const SceneFrame& sideGlass,
         const Color paint, const Avenue& avenue, const AvenueHaze& haze, PixelPath& path,
         const std::span<CarLamps> lampsBehind)
     {
         const bool isBus = vehicle.isBus;
         const HighWireTheme theme = avenue.theme;
-        WindowReflections::Glass& layers = isBus ? reflections.buses : reflections.cars;
+        const WindowReflections::Glass& layers = isBus ? reflections.buses : reflections.cars;
         const float depth = vehicle.depth;
         const float halfWidth = vehicle.halfWidth();
         const float pixelWidth = 2 * halfWidth * view.pixelsPerUnit;
@@ -1802,7 +1821,7 @@ namespace ClaFi::PathArt::HighWire
                 : car.toCanvas.transform(point(0, roofEnd, roofHeight)).y;
             clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
         }
-        const float reflectionPresence = smoothStep(10, 28, pixelWidth);
+        const float reflectionPresence = smoothStep(k_reflectionStartWidth, 28, pixelWidth);
         const float gloss = reflectionPresence * (isBus ? .24f : .36f) * (1 - haze.amount);
         const float axis = (view.lane % 3 + .5f) * k_laneWidth;
         const float row = depth * k_carGlassSize.y / k_reflectionDepth;
@@ -3246,39 +3265,52 @@ namespace ClaFi::PathArt::HighWire
         return Hsl{ hue, .82f, lightness }.toColor();
     }
 
-    void drawTraffic(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
-        const Traffic& traffic, const float farDepth, const float nearDepth,
-        std::vector<CarLamps>* deferredLamps)
+    struct ProjectedVehicle
     {
-        static const std::array<Color, 10> s_carPaint{
-            vehiclePaint(k_shops[0], .26f), vehiclePaint(k_shops[1], .64f), 0xFF000000,
-            vehiclePaint(k_shops[2], .69f), vehiclePaint(k_shops[3], .52f), vehiclePaint(k_shops[1], .30f),
-            vehiclePaint(k_shops[0], .58f), vehiclePaint(k_shops[3], .24f), vehiclePaint(k_shops[2], .31f), 0xFFFFFFFF
-        };
-        static const std::array<Color, 4> s_busPaint{
-            vehiclePaint(k_shops[1], .54f), vehiclePaint(k_shops[2], .62f),
-            vehiclePaint(k_shops[3], .48f), vehiclePaint(k_shops[0], .57f)
-        };
+        std::size_t position;
+        Matrix3x2 transform;
+        VehicleView view;
+        float proximity;
+        float radius;
+        float reach;
+        bool deferLamps;
+    };
+
+    struct TrafficBatch
+    {
+        int lane;
+        std::vector<ProjectedVehicle> vehicles{};
+        IntRect bounds{};
+        Bitmap pixels{};
+        std::vector<CarLamps> lamps{};
+    };
+
+    IntRect vehicleBounds(const Vehicle& vehicle, FloatRect footprint, const float unit, const float reach)
+    {
+        // Include the double-decker roof, the leaning rider and the reflected lights on the road.
+        const float side = vehicle.isMotorcycle ? 13 : std::max(10.0f, vehicle.lampOffset() + reach);
+        footprint.left -= side * unit;
+        footprint.right += side * unit;
+        footprint.top -= (vehicle.isBus ? 23 : vehicle.isMotorcycle ? 17 : 13) * unit;
+        footprint.bottom += (vehicle.isMotorcycle ? 11 : 9) * unit;
+        return footprint.inflated(2).roundedOut();
+    }
+
+    std::vector<TrafficBatch> projectTraffic(const Avenue& avenue, const SceneFrame& ground,
+        const Traffic& traffic, const float farDepth, const float nearDepth, const bool canDefer, const bool useBatches)
+    {
         const float groundHeight = avenue.height - avenue.horizon;
         const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
-        const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
-        const float cameraHeight = groundHeight / roadScale;
         const FloatRect clip = ground.canvas.clipBox();
         const float groundScale = ground.toCanvas.getScaleFactor();
         const float shadowEdge = avenue.horizon + groundHeight * nearestBridgeShadowDepth();
-        PixelPath path;
+        const IntRect screen = IntRect::FromSize(ground.canvas.size());
+        std::vector<TrafficBatch> batches;
         for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
         {
             const bool approaching = lane < 3;
-            WindowReflections::Direction& layers = approaching ? windowReflections.approaching : windowReflections.receding;
-            const FloatRect road = reflectionBounds(avenue, approaching ? -1 : 1);
-            const SceneFrame reflection = {
-                ground.canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
-                ground.canvas.transform() * ground.toCanvas * Matrix3x2::FromExtent({}, k_reflectionSize, road)
-            };
-            const float laneX = laneCenter(avenue, lane);
-            const std::size_t laneStart = deferredLamps ? deferredLamps->size() : 0;
+            bool keepTogether = false;
             const std::vector<Vehicle>& vehicles = traffic.lanes[lane];
             for (std::size_t i = 0; i < vehicles.size(); ++i)
             {
@@ -3313,19 +3345,133 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
+                const float proximity = smoothStep(.06f, .45f, depth);
+                const float lens = lensHalfWidth(1 - proximity);
+                const float rearRadius = hasVisibleBrakeLights ? 5.4f : 3.2f;
+                const float radius = (approaching ? 4.2f + 2.6f * headlightFlash : rearRadius) * lens;
+                const float reach = turnSignal == 0 ? radius
+                    : std::max(radius, k_turnSignalHalo * lens + k_turnSignalOffset);
+                IntRect bounds{};
+                if (useBatches)
+                {
+                    bounds = vehicleBounds(vehicle, footprint, pixelsPerUnit, reach);
+                    if (!bounds.intersectWith(screen))
+                    {
+                        continue;
+                    }
+                }
+                const bool deferLamps = canDefer && bumper.y + (k_lensY - reach) * scale <= shadowEdge;
+                if (!keepTogether)
+                {
+                    batches.push_back({ lane });
+                }
+                // Each nearer body in this lane must mask the lamps waiting for the shadow pass.
+                keepTogether = !useBatches || keepTogether || deferLamps;
+                TrafficBatch& batch = batches.back();
+                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth,
+                    bus || isMotorcycle ? CarProfile{} : carProfile(index), bus ? busProfile(index) : BusProfile{} };
+                batch.vehicles.push_back({ i, car.toCanvas, view, proximity, radius, reach, deferLamps });
+                batch.bounds.unionWith(bounds);
+            }
+        }
+        return batches;
+    }
+
+    void paintTrafficBatch(TrafficBatch& batch, const auto& draw)
+    {
+        const IntRect whole = IntRect::FromSize(batch.bounds.dimensions());
+        const FloatPoint origin = batch.bounds.topLeft().toFloat();
+        const Cpu::HeldRasterClip heldClip{};
+        Canvas canvas{ std::make_unique<Cpu::CpuBackend>(whole.dimensions()) };
+        canvas.beginPaint(nullptr, whole);
+        // Keep lamp masks in screen coordinates for the pass after the bridge shadow.
+        canvas.setTransform(Matrix3x2::Translation(-origin.x, -origin.y));
+        draw(batch, canvas);
+        Bitmap* pixels = nullptr;
+        canvas.endPaint(nullptr, whole, pixels);
+        batch.pixels = std::move(*pixels);
+    }
+
+    void drawTraffic(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
+        const Traffic& traffic, const float farDepth, const float nearDepth,
+        std::vector<CarLamps>* deferredLamps)
+    {
+        static const std::array<Color, 10> s_carPaint{
+            vehiclePaint(k_shops[0], .26f), vehiclePaint(k_shops[1], .64f), 0xFF000000,
+            vehiclePaint(k_shops[2], .69f), vehiclePaint(k_shops[3], .52f), vehiclePaint(k_shops[1], .30f),
+            vehiclePaint(k_shops[0], .58f), vehiclePaint(k_shops[3], .24f), vehiclePaint(k_shops[2], .31f), 0xFFFFFFFF
+        };
+        static const std::array<Color, 4> s_busPaint{
+            vehiclePaint(k_shops[1], .54f), vehiclePaint(k_shops[2], .62f),
+            vehiclePaint(k_shops[3], .48f), vehiclePaint(k_shops[0], .57f)
+        };
+        const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
+        const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
+        const float cameraHeight = (avenue.height - avenue.horizon) / roadScale;
+        Canvas& surface = ground.canvas;
+        const FloatRect clip = surface.clipBox();
+        const BackendType backend = surface.backend()->type();
+        const bool useBatches = backend == BackendType::Direct2D && surface.transform() == Matrix3x2::Identity();
+        std::vector<TrafficBatch> batches = projectTraffic(avenue, ground, traffic, farDepth, nearDepth,
+            deferredLamps != nullptr, useBatches);
+
+        // A large close-up costs more to rasterize and transfer than to draw directly on the device.
+        constexpr int k_vehiclePixelLimit = 128000;
+        constexpr int k_lanePixelLimit = 256000;
+        std::vector<TrafficBatch*> toPaint;
+        for (TrafficBatch& batch : batches)
+        {
+            const IntSize size = batch.bounds.dimensions();
+            const int limit = batch.vehicles.size() == 1 ? k_vehiclePixelLimit : k_lanePixelLimit;
+            const bool useWorker = useBatches && size.x * size.y <= limit;
+            if (useWorker)
+            {
+                toPaint.push_back(&batch);
+            }
+            // Prepare each reflection on the calling thread. Workers only read the CPU layers.
+            const BackendType target = useWorker ? BackendType::Cpu : backend;
+            WindowReflections::Set& layers = target == BackendType::Cpu
+                ? windowReflections.cpu : windowReflections.device;
+            for (const ProjectedVehicle& item : batch.vehicles)
+            {
+                const Vehicle& vehicle = traffic.lanes[batch.lane][item.position];
+                const float width = 2 * vehicle.halfWidth() * item.view.pixelsPerUnit;
+                if (!vehicle.isMotorcycle && width > k_reflectionStartWidth)
+                {
+                    prepareReflections(batch.lane < 3 ? layers.approaching : layers.receding, target, vehicle.isBus);
+                }
+            }
+        }
+
+        const auto drawBatch = [&](TrafficBatch& batch, Canvas& canvas) {
+            PixelPath path;
+            const int lane = batch.lane;
+            const bool approaching = lane < 3;
+            const WindowReflections::Set& set = canvas.backend()->type() == BackendType::Cpu
+                ? windowReflections.cpu : windowReflections.device;
+            const WindowReflections::Direction& layers = approaching ? set.approaching : set.receding;
+            const FloatRect road = reflectionBounds(avenue, approaching ? -1 : 1);
+            const SceneFrame reflection = {
+                canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
+                canvas.transform() * ground.toCanvas * Matrix3x2::FromExtent({}, k_reflectionSize, road)
+            };
+            const float laneX = laneCenter(avenue, lane);
+            const std::vector<Vehicle>& vehicles = traffic.lanes[lane];
+            for (const auto& [i, transform, view, proximity, radius, reach, deferLamps] : batch.vehicles)
+            {
+                const Vehicle& vehicle = vehicles[i];
+                const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights, steering, turnSignal,
+                    headlightFlash, isMotorcycle, footDown] = vehicle;
+                SceneFrame car = { canvas, ground.width, ground.height, ground.unit, transform };
                 // Lamps drawn after the tunnel's shade fade in across its solid share.
                 const float lampPresence = deferredLamps
                     ? smoothStep(farDepth,
                         farDepth + (k_tunnelDepth - farDepth) * k_tunnelShadeSolidShare, depth)
                     : 1.0f;
-                const CarProfile profile = bus || isMotorcycle ? CarProfile{} : carProfile(index);
-                const VehicleView view = { farOffset, taper, approaching, pixelsPerUnit, lane, depth, profile,
-                    bus ? busProfile(index) : BusProfile{} };
-                const std::span<CarLamps> lampsBehind = deferredLamps
-                    ? std::span{ *deferredLamps }.subspan(laneStart) : std::span<CarLamps>{};
+                const CarProfile& profile = view.profile;
+                const std::span<CarLamps> lampsBehind = batch.lamps;
                 const AvenueHaze haze = avenue.streetHaze(depth);
                 const float offset = vehicle.lampOffset();
-                const float proximity = smoothStep(.06f, .45f, depth);
                 const Color rearLight = hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
                 const Color emission = haze.glowing(approaching ? Color{ 0xFFFFFBF1 } : rearLight);
                 // Mirror each lamp across the road before the body covers the top of its reflection.
@@ -3345,8 +3491,8 @@ namespace ClaFi::PathArt::HighWire
                     const Color amber = k_turnSignalColor.withOpacity(reflectance * proximity * lampPresence);
                     car.drawGlow({ x, -k_lensY }, 3.8f, amber, 2.4f);
                     // The body hides the far indicator and leaves its glow around the corner.
-                    const float farScale = 1 - taper;
-                    const FloatPoint corner = farOffset + FloatPoint{ x, k_lensY } * farScale;
+                    const float farScale = 1 - view.taper;
+                    const FloatPoint corner = view.farOffset + FloatPoint{ x, k_lensY } * farScale;
                     car.drawGlow(corner, 3.8f * farScale, k_turnSignalColor.withOpacity(.48f * lampPresence));
                 }
                 // The seed identifies the entry lane even after a lane change.
@@ -3398,11 +3544,7 @@ namespace ClaFi::PathArt::HighWire
                     }
                 }
                 const float distance = 1 - proximity;
-                const float rearRadius = hasVisibleBrakeLights ? 5.4f : 3.2f;
-                const float radius = (approaching ? 4.2f + 2.6f * flash : rearRadius) * lensHalfWidth(distance);
                 const float haloRadius = radius * lampScale;
-                const float reach = turnSignal == 0 ? radius
-                    : std::max(radius, k_turnSignalHalo * lensHalfWidth(distance) + k_turnSignalOffset);
                 const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
                     car.toCanvas.transform({ offset, k_lensY })).inflated(reach * lampScale);
                 if (!clip.intersects(bounds))
@@ -3410,17 +3552,43 @@ namespace ClaFi::PathArt::HighWire
                     continue;
                 }
                 const CarLamps lamps = {
-                    car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal, flash,
+                    { deferLamps ? surface : canvas, car.width, car.height, car.unit, car.toCanvas },
+                    offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal, flash,
                     lensScale
                 };
                 // Only lights under the bridge shadow need a second pass.
-                if (deferredLamps && bumper.y + (k_lensY - reach) * scale <= shadowEdge)
+                if (deferLamps)
                 {
-                    deferredLamps->push_back(lamps);
+                    batch.lamps.push_back(lamps);
                 }
                 else
                 {
                     lamps.draw();
+                }
+            }
+        };
+        if (!toPaint.empty())
+        {
+            spreadOverCores(static_cast<int>(toPaint.size()), [&](const int i) {
+                paintTrafficBatch(*toPaint[i], drawBatch);
+            });
+        }
+        // Composite in lane and depth order, including riders passing between lanes.
+        for (TrafficBatch& batch : batches)
+        {
+            if (batch.pixels.empty())
+            {
+                drawBatch(batch, surface);
+            }
+            else
+            {
+                surface.drawPixelView(batch.pixels.pixelView(batch.bounds.topLeft().toFloat()));
+            }
+            if (deferredLamps)
+            {
+                for (CarLamps& lamps : batch.lamps)
+                {
+                    deferredLamps->push_back(std::move(lamps));
                 }
             }
         }
