@@ -42,6 +42,10 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
+    constexpr float k_gantryHalfSpan = k_signalPostOffset * k_roadHalfWidth;
+    constexpr float k_walkSignalScale{ .70f };
+    constexpr float k_walkLensInset{ 4.2f };
+    constexpr float k_walkSignalOffset = k_gantryHalfSpan - k_walkLensInset * k_walkSignalScale;
     constexpr float k_lowerRailY{ -k_crosswalkLampHeight - 1.5f };
     constexpr float k_signalOffset = .65f * k_roadHalfWidth;
     constexpr float k_signalY = k_lowerRailY + 2.5f;
@@ -62,14 +66,14 @@ namespace ClaFi::PathArt::HighWire
 
     void drawCrosswalkReflections(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
     {
+        // Keep each reflection directly below its light as the camera sways.
+        SceneFrame reflection = gantryFrame(avenue, ground);
         constexpr float k_walkDepth = 1.20f * k_crosswalkMiddle;
-        const FloatPoint walk = avenue.roadPoint(k_walkDepth, -.76f * avenue.roadHalfWidth);
-        drawSignalReflection(ground, walk, k_walkDepth * avenue.roadHalfWidth / k_roadHalfWidth,
+        reflection.toCanvas.f = ground.toCanvas.transform(avenue.roadPoint(k_walkDepth, 0)).y;
+        drawSignalReflection(reflection, { -k_walkSignalOffset, 0 }, k_walkDepth / k_signalDepth,
             avenue.streetHaze(k_walkDepth).glowing(pedestrianSignalLight(phase)));
 
-        // Keep both reflections directly below their lights as the camera sways.
         constexpr float k_vehicleDepth = 1.15f * k_crosswalkMiddle;
-        SceneFrame reflection = gantryFrame(avenue, ground);
         reflection.toCanvas.f = ground.toCanvas.transform(avenue.roadPoint(k_vehicleDepth, 0)).y;
         for (const SignalLamp& lamp : vehicleSignalLamps(phase, greenStart))
         {
@@ -134,7 +138,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_bodyHalfWidth{ 4.25f };
         constexpr float k_bodyHalfHeight{ 4.75f };
         constexpr float k_figureScale{ .92f };
-        const FloatPoint center = { -4.2f * side, -32 };
+        const FloatPoint center = { -k_walkLensInset * side, -32 };
         const SceneFrame face = pole.within(Matrix3x2{
             .a = .78f * side, .b = .16f, .d = 1, .e = center.x, .f = center.y
         });
@@ -296,13 +300,12 @@ namespace ClaFi::PathArt::HighWire
     GantryLights drawCrosswalkGantry(const Avenue& avenue, const SceneFrame& ground, const float phase,
         const float greenStart)
     {
-        constexpr float k_halfSpan = k_signalPostOffset * k_roadHalfWidth;
         constexpr float k_top{ -46 };
         constexpr float k_signY = std::midpoint(k_top, k_lowerRailY);
         constexpr int k_braceCount{ 24 };
         const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
         const SceneFrame gantry = gantryFrame(avenue, ground);
-        if (!isVisible(gantry, { -k_halfSpan - 14, k_top - 6, k_halfSpan + 14, 2 }))
+        if (!isVisible(gantry, { -k_gantryHalfSpan - 14, k_top - 6, k_gantryHalfSpan + 14, 2 }))
         {
             return { gantry, haze, phase, greenStart };
         }
@@ -312,22 +315,22 @@ namespace ClaFi::PathArt::HighWire
         // Draw the braces before the posts so each pole hides where they meet it.
         for (const int side : { -1, 1 })
         {
-            const float postX = side * k_halfSpan;
+            const float postX = side * k_gantryHalfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
             post.drawLine({ 0, k_lowerRailY + 6 }, { -7.5f * side, k_lowerRailY }, steel, 1.15f);
         }
         PixelPath braces;
-        braces.moveTo(-k_halfSpan, k_lowerRailY);
+        braces.moveTo(-k_gantryHalfSpan, k_lowerRailY);
         for (int brace = 1; brace <= k_braceCount; ++brace)
         {
-            const float x = std::lerp(-k_halfSpan, k_halfSpan, static_cast<float>(brace) / k_braceCount);
+            const float x = std::lerp(-k_gantryHalfSpan, k_gantryHalfSpan, static_cast<float>(brace) / k_braceCount);
             braces.lineTo(x, brace % 2 == 0 ? k_lowerRailY : k_top);
         }
         gantry.drawPath(braces, steel, .83f);
-        gantry.drawLine({ -k_halfSpan, k_lowerRailY }, { k_halfSpan, k_lowerRailY }, steel, 1.65f);
+        gantry.drawLine({ -k_gantryHalfSpan, k_lowerRailY }, { k_gantryHalfSpan, k_lowerRailY }, steel, 1.65f);
         for (const int side : { -1, 1 })
         {
-            const float postX = side * k_halfSpan;
+            const float postX = side * k_gantryHalfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
             if (!isVisible(post, { -14, k_top - 1, 14, 2 }))
             {
@@ -338,10 +341,10 @@ namespace ClaFi::PathArt::HighWire
             const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze);
             post.fillRectangle({ -pole.halfWidth, k_top, pole.halfWidth, 0 }, pole.brush);
             post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
-            drawPedestrianSignal(post.within(Matrix3x2::Scale(.70f)), side, pedestrianLight, phase, haze);
+            drawPedestrianSignal(post.within(Matrix3x2::Scale(k_walkSignalScale)), side, pedestrianLight, phase, haze);
         }
         // The top rail draws over the posts; the rest of the frame sits behind them.
-        gantry.drawLine({ -k_halfSpan, k_top }, { k_halfSpan, k_top }, rim, 1.45f);
+        gantry.drawLine({ -k_gantryHalfSpan, k_top }, { k_gantryHalfSpan, k_top }, rim, 1.45f);
         const SceneFrame sign = gantry.within(Matrix3x2::Translation(0, k_signY));
         if (isVisible(sign, { -6, -6, 6, 6 }))
         {
