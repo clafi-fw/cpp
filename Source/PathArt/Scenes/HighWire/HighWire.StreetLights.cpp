@@ -180,6 +180,12 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr Color k_nightSteel{ 0xFF0B0D18 };
 
+    struct StreetPole
+    {
+        float halfWidth;
+        Brush brush;
+    };
+
     StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AvenueHaze& haze,
         const Color windowLight)
     {
@@ -209,6 +215,69 @@ namespace ClaFi::PathArt::HighWire
             stop.color = haze(Color::between(flatColor, stop.color, shading));
         }
         return { halfWidth, std::move(gradient) };
+    }
+
+    LinearGradient poleShade(const float top, const Color metal)
+    {
+        return { { 0, top }, { 0, 0 }, {
+            { 0, metal.withOpacity(.86f) }, { .66f, metal.withOpacity(0) }, { 1, metal.withOpacity(.22f) }
+        } };
+    }
+
+    void drawStreetLamps(const Avenue& avenue, const SceneFrame& ground, const float depth)
+    {
+        const AvenueHaze haze = avenue.streetHaze(depth);
+        const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
+        const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
+        const Color light = haze.glowing(k_streetLampLight);
+        const bool isNearestAtNight = avenue.theme == HighWireTheme::Night && depth == k_streetLampDepths.back();
+        for (const int side : { -1, 1 })
+        {
+            const float offset = side * k_streetLampPostOffset * avenue.roadHalfWidth;
+            const SceneFrame post = avenue.uprightAt(ground, avenue.roadPoint(depth, offset, curbHeight), scale);
+            if (!isVisible(post, { -24, -45, 24, 2 }))
+            {
+                continue;
+            }
+            const Color shopLight = side < 0 ? k_iceCreamWindowLight : k_opticianWindowLight;
+            const Color windowLight = isNearestAtNight ? shopLight : Color{};
+            const StreetPole pole = streetPole(post, .575f, side, haze, windowLight);
+            const StreetPole base = streetPole(post, k_streetLampBaseHalfWidth, side, haze, windowLight);
+            const FloatPoint lamp{ -k_streetLampReach * side, -k_streetLampHeight };
+            PixelPath mast;
+            mast.moveTo(0, -1.5f);
+            mast.lineTo(0, -28);
+            mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
+            mast.lineTo(lamp.x, lamp.y - .5f);
+            post.drawPath(mast, pole.brush, 2 * pole.halfWidth);
+            if (isNearestAtNight)
+            {
+                post.drawPath(mast, poleShade(lamp.y, haze(k_nightSteel)), 2 * pole.halfWidth);
+                const auto spill = [&](const float opacity) {
+                    return RadialGradient{
+                        .center = lamp, .radiusX = .8f * k_streetLampHeight, .radiusY = 1.4f * k_streetLampHeight,
+                        .stops = { { 0, light.withOpacity(opacity) }, { 1, light.withOpacity(0) } }
+                    };
+                };
+                post.drawPath(mast, spill(.24f), 2 * pole.halfWidth);
+                // The lamp catches the underside of the bend and the street side of the shaft.
+                const float inset = .48f * pole.halfWidth;
+                post.drawPath(mast, spill(.64f), .58f * pole.halfWidth, StrokeCap::Round,
+                    Matrix3x2::Translation(-side * inset, inset));
+            }
+            const FloatRect footing{ -base.halfWidth, -3.4f, base.halfWidth, 0 };
+            post.fillRoundedRectangle(footing, .4f, base.brush);
+            if (isNearestAtNight)
+            {
+                post.fillRoundedRectangle(footing, .4f, RadialGradient{
+                    .center = { -.56f * side * base.halfWidth, footing.top },
+                    .radiusX = base.halfWidth, .radiusY = 1.6f * footing.height(),
+                    .stops = { { 0, light.withOpacity(.58f) }, { 1, light.withOpacity(0) } }
+                });
+            }
+            const SceneFrame fixture = post.within(Matrix3x2::Translation(lamp));
+            drawLuminaire(fixture, k_streetLampHalfWidth, k_streetLampLight, haze);
+        }
     }
 
     void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart, const AvenueHaze& haze)
@@ -354,9 +423,7 @@ namespace ClaFi::PathArt::HighWire
             post.fillRectangle(shaft, pole.brush);
             if (night)
             {
-                post.fillRectangle(shaft, LinearGradient{ { 0, k_top }, { 0, 0 }, {
-                    { 0, metal.withOpacity(.86f) }, { .66f, metal.withOpacity(0) }, { 1, metal.withOpacity(.22f) }
-                } });
+                post.fillRectangle(shaft, poleShade(k_top, metal));
             }
             post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
             drawPedestrianSignal(post.within(Matrix3x2::Scale(k_walkSignalScale)), side, pedestrianLight, phase, haze);

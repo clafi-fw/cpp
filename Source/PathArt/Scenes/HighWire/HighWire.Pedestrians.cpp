@@ -1594,8 +1594,6 @@ namespace ClaFi::PathArt::HighWire
 
     void PedestrianDrawing::drawWithLamps(const float farDepth, const float nearDepth)
     {
-        const Avenue& avenue = m_avenue;
-        const SceneFrame& ground = m_ground;
         for (const float depth : k_streetLampDepths)
         {
             if (depth < farDepth || depth >= nearDepth)
@@ -1603,29 +1601,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             draw(depth);
-            const AvenueHaze haze = avenue.streetHaze(depth);
-            const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
-            const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
-            for (const int side : { -1, 1 })
-            {
-                const float offset = side * k_streetLampPostOffset * avenue.roadHalfWidth;
-                const SceneFrame post = avenue.uprightAt(ground, avenue.roadPoint(depth, offset, curbHeight), scale);
-                if (!isVisible(post, { -24, -45, 24, 2 }))
-                {
-                    continue;
-                }
-                const StreetPole pole = streetPole(post, .575f, side, haze);
-                const StreetPole base = streetPole(post, k_streetLampBaseHalfWidth, side, haze);
-                PixelPath mast;
-                mast.moveTo(0, -1.5f);
-                mast.lineTo(0, -28);
-                mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
-                mast.lineTo(-k_streetLampReach * side, -k_streetLampHeight - .5f);
-                post.drawPath(mast, pole.brush, 2 * pole.halfWidth);
-                post.fillRoundedRectangle({ -base.halfWidth, -3.4f, base.halfWidth, 0 }, .4f, base.brush);
-                const SceneFrame fixture = post.within(Matrix3x2::Translation(-k_streetLampReach * side, -k_streetLampHeight));
-                drawLuminaire(fixture, k_streetLampHalfWidth, k_streetLampLight, haze);
-            }
+            drawStreetLamps(m_avenue, m_ground, depth);
         }
         draw(nearDepth);
     }
