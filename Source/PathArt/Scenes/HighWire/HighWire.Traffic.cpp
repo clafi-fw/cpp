@@ -1162,12 +1162,28 @@ namespace ClaFi::PathArt::HighWire
     constexpr int k_blinkTicks = 7 * k_trafficSteps / 10;
     constexpr float k_blinkSeconds = static_cast<float>(k_blinkTicks) / k_trafficSteps;
     constexpr float k_crossingClearance{ .03f };
-    constexpr int k_flashTicks = k_trafficSteps / 3;
+    constexpr int k_shortFlashTicks = k_trafficSteps / 6;
+    constexpr int k_flashPairTicks = 4 * k_shortFlashTicks;
     constexpr int k_trafficCycle = k_signalCycleSeconds * k_trafficSteps;
     constexpr int k_trafficAmberTick = static_cast<int>(k_amberStart * k_trafficCycle);
 
     // The paint and driver traits repeat. Admission depends only on the space at the entrance.
     constexpr int k_driverSeedCount = k_busInterval * 4096;
+
+    float headlightFlash(const int index, const float elapsedTicks)
+    {
+        // The pause lasts as long as the first flash. Some drivers hold the second one twice as long.
+        float progress = elapsedTicks / k_shortFlashTicks;
+        if (progress >= 2)
+        {
+            progress -= 2;
+            if (pseudoRandom(index, 53) < .5f)
+            {
+                progress *= .5f;
+            }
+        }
+        return smoothStep(0, .15f, progress) * (1 - smoothStep(.65f, 1, progress));
+    }
 
     Traffic TrafficFlow::trafficAt(const Avenue& avenue, const SceneTime signal, const float greenStart,
         const std::array<float, 6>& leadStarts)
@@ -1219,7 +1235,6 @@ namespace ClaFi::PathArt::HighWire
                     float steering = 0;
                     const int turnSignal = car.signalTicks % k_blinkTicks >= k_blinkTicks / 2
                         ? car.signalDirection : 0;
-                    float flash = 0;
                     if (car.index == change.driver)
                     {
                         // The first flash and its dark interval precede the turn.
@@ -1230,11 +1245,8 @@ namespace ClaFi::PathArt::HighWire
                         steering = lane.direction * shift * .08f * turn * turn;
                         lateral += shift * smoothStep(0, 1, progress) - .5f * steering;
                     }
-                    else if (car.flashTicks > 0)
-                    {
-                        const float progress = (k_flashTicks - car.flashTicks + fraction) / k_flashTicks;
-                        flash = smoothStep(0, .15f, progress) * (1 - smoothStep(.55f, 1, progress));
-                    }
+                    const float flash = car.flashTicks > 0
+                        ? headlightFlash(car.index, k_flashPairTicks - car.flashTicks + fraction) : 0;
                     vehicles.push_back({ car.index, car.isBus, depth, farBumper, lateral,
                         lane.direction > 0 && car.isBraking, steering, turnSignal, flash });
                 }
@@ -1568,8 +1580,8 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const bool canFlashOnGreen = greenStart == 0
-            || (seconds >= green && tick + k_flashTicks < k_trafficAmberTick);
-        const bool canFlashOnRed = tick + k_flashTicks < greenStart * k_trafficCycle;
+            || (seconds >= green && tick + k_flashPairTicks < k_trafficAmberTick);
+        const bool canFlashOnRed = tick + k_flashPairTicks < greenStart * k_trafficCycle;
         const LaneChange& change = m_changes[lane.direction < 0 ? 0 : 1];
         bool isClearing = lane.waitingIndex >= 0 && tick >= k_trafficAmberTick;
         int queuedAhead = 0;
@@ -1690,7 +1702,7 @@ namespace ClaFi::PathArt::HighWire
                     : (isWaiting ? 3.5f : 5.0f) * car.reaction;
                 if (car.heldTicks >= patience * k_trafficSteps)
                 {
-                    car.flashTicks = k_flashTicks;
+                    car.flashTicks = k_flashPairTicks;
                     car.canFlash = false;
                 }
             }

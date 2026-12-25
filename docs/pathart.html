@@ -468,12 +468,14 @@ scene.wearTheme(themeIndex);</code></pre>
             for the signals.</p>
             <p>For a street without signals or crossing pedestrians, call
             <code>trafficAt(avenue, signal, 0, {})</code> with the same clock.</p>
-            <p>Some drivers briefly flash their headlights when the vehicle ahead hesitates
+            <p>Some drivers flash their headlights twice when the vehicle ahead hesitates
             on green or holds them below their cruising speed. On red, any of the first three
-            drivers behind the lead vehicle may flash after both their car and the vehicle
-            ahead have stood still for several seconds. Each driver can flash once, independently
-            of other drivers. During a flash, <code>headlightFlash</code> rises from 0 to 1
-            and fades back to 0.</p>
+            drivers behind the lead vehicle may do this after both their car and the vehicle
+            ahead have stood still for several seconds. Each driver can give one pair of
+            flashes, independently of other drivers. The first flash and the pause each last
+            one sixth of a second. The second flash lasts as long as the first or twice as
+            long. For each flash, <code>headlightFlash</code> rises from 0 to 1 and fades
+            back to 0.</p>
             <p>As a car or bus slows to a stop, its taillights brighten and the center brake light
             comes on. When it pulls away, the center light goes out and the taillights dim.</p>
             <p>The crowd and traffic advance in fixed steps between frames. After a seek or a
