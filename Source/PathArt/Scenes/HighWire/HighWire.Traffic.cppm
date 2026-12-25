@@ -23,6 +23,7 @@ namespace ClaFi::PathArt::HighWire
         // How much of a lamp shows where the tunnel's shade hides the car.
         float presence{ 1.0f };
         std::vector<Graphics::PixelPath> clips;
+        int turnSignal{};
 
         void draw() const;
     };
@@ -57,6 +58,8 @@ namespace ClaFi::PathArt::HighWire
         float farBumper;
         float lateral;
         bool hasVisibleBrakeLights;
+        float steeringOffset;
+        int turnSignal;
 
         [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
         [[nodiscard]] constexpr float lampOffset() const { return halfWidth() - 1.8f; }
@@ -88,6 +91,23 @@ namespace ClaFi::PathArt::HighWire
             float startDelay{};
             float rollAcceleration{};
             bool isBraking{};
+            bool canPass{};
+        };
+
+        struct LaneChange
+        {
+            int driver{ -1 };
+            int from{};
+            int to{};
+            int elapsed{};
+            int duration{};
+        };
+
+        struct MergeLimit
+        {
+            int follower{ -1 };
+            float position{};
+            float speed{};
         };
 
         struct Lane
@@ -100,13 +120,20 @@ namespace ClaFi::PathArt::HighWire
             float direction{};
             float stopLine{};
             float busStopLine{};
+            MergeLimit merge{};
         };
     private:
         void fill(const Avenue&, SceneTime signal);
         void admit(Lane&, int laneIndex, bool isFilling);
+        [[nodiscard]] float followingLimit(const Driver& leader, const Driver& follower, float direction) const;
+        [[nodiscard]] bool hasPassingRoom(const Driver& car, const Driver& leader, const Lane& target,
+            float duration) const;
+        [[nodiscard]] LaneChange findPass(int firstLane) const;
+        void changeLanes(int firstLane, int tick, float greenStart);
         void advance(Lane&, int tick, float greenStart, float leadStart) const;
     private:
         std::array<Lane, 6> m_lanes{};
+        std::array<LaneChange, 2> m_changes{};
         std::int64_t m_cycle{};
         int m_tick{ -1 };
         float m_bodyScale{};

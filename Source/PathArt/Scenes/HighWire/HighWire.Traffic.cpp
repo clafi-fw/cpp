@@ -32,6 +32,9 @@ namespace ClaFi::PathArt::HighWire
     constexpr Color k_headlightColor{ 0xFFFFF8E5 };
     constexpr Color k_tailLightColor{ 0xFFD52B28 };
     constexpr Color k_brakeLightColor{ 0xFFFF503B };
+    constexpr Color k_turnSignalColor{ 0xFFFF970C };
+    constexpr float k_turnSignalOffset{ .8f };
+    constexpr float k_turnSignalHalo{ 3.2f };
 
     struct HeadlightBeams
     {
@@ -72,6 +75,15 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
             haloFrame.drawGlow(center, haloRadius, haloColor);
             car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, extent), extent.y, extent.y, light);
+            if (x * turnSignal > 0)
+            {
+                const FloatPoint corner = car.toCanvas.transform({ x + k_turnSignalOffset * turnSignal, k_lensY });
+                const float radius = extent.x * k_turnSignalHalo;
+                haloFrame.drawGlow(corner, radius, k_turnSignalColor.withOpacity(.43f * presence));
+                const FloatPoint lens = { .62f * extent.x, .95f * extent.y };
+                car.canvas.fillRoundedRectangle(FloatRect::FromCenter(corner, lens), lens.y, lens.y,
+                    Color{ 0xFFFFB31C }.withOpacity(presence));
+            }
         }
         for (std::size_t i = 0; i < clips.size(); ++i)
         {
@@ -840,7 +852,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         // Project both lamps into the leading vehicle's coordinates, including each driver's lane offset.
-        const float center = (follower.lateral - vehicle.lateral) / roadScale;
+        const float center = (follower.lateral + follower.steeringOffset - vehicle.lateral) / roadScale;
         const float offset = follower.lampOffset();
         const Color light = haze(k_headlightColor);
         for (const float x : { center - offset, center + offset })
@@ -1144,6 +1156,9 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_bumperGap{ 5.3f };
     constexpr int k_trafficSteps{ 60 };
+    constexpr int k_blinkTicks = 7 * k_trafficSteps / 10;
+    constexpr float k_blinkSeconds = static_cast<float>(k_blinkTicks) / k_trafficSteps;
+    constexpr float k_crossingClearance{ .03f };
     constexpr int k_trafficCycle = k_signalCycleSeconds * k_trafficSteps;
     constexpr int k_trafficAmberTick = static_cast<int>(k_amberStart * k_trafficCycle);
 
@@ -1170,6 +1185,8 @@ namespace ClaFi::PathArt::HighWire
         for (int step = steps - 1; step >= 0; --step)
         {
             const int phase = (tick - step + k_trafficCycle) % k_trafficCycle;
+            changeLanes(0, phase, greenStart);
+            changeLanes(3, phase, greenStart);
             for (int i = 0; i < std::ssize(m_lanes); ++i)
             {
                 advance(m_lanes[i], phase, greenStart, leadStarts[i]);
@@ -1186,6 +1203,7 @@ namespace ClaFi::PathArt::HighWire
             std::vector<Vehicle>& vehicles = traffic.lanes[i];
             vehicles.reserve(lane.drivers.size());
             const float laneX = laneCenter(avenue, i);
+            const LaneChange& change = m_changes[i / 3];
             for (const Driver& car : lane.drivers)
             {
                 const float distance = lane.direction * std::lerp(car.previous, car.position, fraction);
@@ -1193,8 +1211,25 @@ namespace ClaFi::PathArt::HighWire
                 {
                     const float depth = roadDepthAtDistance(distance);
                     const float farBumper = depth * (1 - carLength(car.isBus, depth) * m_bodyScale);
-                    vehicles.push_back({ car.index, car.isBus, depth, farBumper, laneX + car.lateralOffset,
-                        lane.direction > 0 && car.isBraking });
+                    float lateral = laneX + car.lateralOffset;
+                    float steering = 0;
+                    int turnSignal = 0;
+                    if (car.index == change.driver)
+                    {
+                        if (change.elapsed % k_blinkTicks < k_blinkTicks / 2)
+                        {
+                            turnSignal = change.to - change.from;
+                        }
+                        // The first flash and its dark interval precede the turn.
+                        const float progress = std::max(0.0f, change.elapsed + fraction - k_blinkTicks)
+                            / (change.duration - k_blinkTicks);
+                        const float shift = laneCenter(avenue, change.to) - laneX;
+                        const float turn = 4 * progress * (1 - progress);
+                        steering = lane.direction * shift * .08f * turn * turn;
+                        lateral += shift * smoothStep(0, 1, progress) - .5f * steering;
+                    }
+                    vehicles.push_back({ car.index, car.isBus, depth, farBumper, lateral,
+                        lane.direction > 0 && car.isBraking, steering, turnSignal });
                 }
             }
             // Draw both queues from far to near so a roof can hide the next bumper.
@@ -1208,6 +1243,7 @@ namespace ClaFi::PathArt::HighWire
 
     void TrafficFlow::fill(const Avenue& avenue, const SceneTime signal)
     {
+        m_changes = {};
         m_bodyScale = avenue.depthFractionPerRoadUnit();
         // Leave room above the walkers' heads in the lower camera's view.
         const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
@@ -1294,12 +1330,171 @@ namespace ClaFi::PathArt::HighWire
             .speed = speed,
             .startDelay = reaction,
             .rollAcceleration = acceleration,
-            .isBraking = speed == 0
+            .isBraking = speed == 0,
+            .canPass = !isBus && pseudoRandom(index, 41) < .65f
         });
         // The next arrival waits for space, then for its own interval.
         lane.entryDelay = std::lerp(.10f, .60f, draw());
         // Keep driver seeds small enough for pseudoRandom to distinguish neighbors.
         lane.nextIndex = laneIndex * k_driverSeedCount + (index + 1) % k_driverSeedCount;
+    }
+
+    float TrafficFlow::followingLimit(const Driver& leader, const Driver& follower, const float direction) const
+    {
+        const bool isNearerBus = direction < 0 ? leader.isBus : follower.isBus;
+        return leader.position - bumperSpacing(direction * leader.position, direction, isNearerBus,
+            k_bumperGap, m_bodyScale);
+    }
+
+    bool TrafficFlow::hasPassingRoom(const Driver& car, const Driver& leader, const Lane& target,
+        const float duration) const
+    {
+        const float direction = target.direction;
+        const auto& adjacent = target.drivers;
+        const auto rear = std::ranges::lower_bound(adjacent, car.position, std::greater{}, &Driver::position);
+        if (rear != adjacent.begin())
+        {
+            const Driver& front = *std::prev(rear);
+            const float gap = followingLimit(front, car, direction) - car.position;
+            const float closing = std::max(0.0f, car.speed - front.speed);
+            const float room = gap - closing * duration;
+            if (room < car.reaction * car.speed || (front.speed < 1.08f * leader.speed && room < car.cruise))
+            {
+                return false;
+            }
+        }
+        if (rear == adjacent.end())
+        {
+            // Allow for the next arrival, including a bus, when the gap extends to the entrance.
+            const Driver arrival = { .isBus = true, .position = direction < 0 ? -1.0f : 0.0f };
+            if (followingLimit(car, arrival, direction) - arrival.position < car.cruise * duration)
+            {
+                return false;
+            }
+        }
+        else
+        {
+            const float gap = followingLimit(car, *rear, direction) - rear->position;
+            const float closing = std::max(0.0f, rear->speed - std::min(car.speed, leader.speed));
+            if (gap < rear->reaction * rear->speed + closing * duration)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    TrafficFlow::LaneChange TrafficFlow::findPass(const int firstLane) const
+    {
+        const float direction = m_lanes[firstLane].direction;
+        const float crossing = direction * k_signalCrossingDistance;
+        const float exit = direction < 0 ? 0.0f : 1.0f;
+        for (int from = firstLane; from < firstLane + 3; ++from)
+        {
+            const Lane& lane = m_lanes[from];
+            for (std::size_t i = 1; i < lane.drivers.size(); ++i)
+            {
+                const Driver& car = lane.drivers[i];
+                const Driver& leader = lane.drivers[i - 1];
+                const float closing = std::max(0.0f, car.speed - leader.speed);
+                if (!car.canPass || car.cruise < 1.15f * leader.speed || leader.speed < .55f * leader.cruise
+                    || car.speed < .95f * leader.speed
+                    || followingLimit(leader, car, direction) - car.position > car.speed + closing * k_blinkSeconds)
+                {
+                    continue;
+                }
+                // Complete the change on the open road, clear of the tunnel and crossing.
+                const int steeringTicks = static_cast<int>((.8f + 2 * car.reaction) * k_trafficSteps);
+                const float steeringTime = static_cast<float>(steeringTicks) / k_trafficSteps;
+                const float start = car.position + car.speed * k_blinkSeconds;
+                const float finish = car.position + car.cruise * (k_blinkSeconds + steeringTime);
+                const float farthest = direction < 0 ? -car.position : finish;
+                if (finish >= exit || roadDepthAtDistance(farthest) < k_tunnelDepth
+                    || (start < crossing + k_crossingClearance && finish >= lane.stopLine))
+                {
+                    continue;
+                }
+                for (const int to : { from - 1, from + 1 })
+                {
+                    if (to < firstLane || to >= firstLane + 3)
+                    {
+                        continue;
+                    }
+                    if (!hasPassingRoom(car, leader, m_lanes[to], steeringTime))
+                    {
+                        continue;
+                    }
+                    return {
+                        .driver = car.index,
+                        .from = from,
+                        .to = to,
+                        .duration = k_blinkTicks + steeringTicks
+                    };
+                }
+            }
+        }
+        return {};
+    }
+
+    void TrafficFlow::changeLanes(const int firstLane, const int tick, const float greenStart)
+    {
+        // Every change uses the middle lane. Reserve one gap at a time in each direction.
+        LaneChange& change = m_changes[firstLane / 3];
+        if (change.driver < 0)
+        {
+            const bool isGreen = greenStart == 0 || (tick >= greenStart * k_trafficCycle && tick < k_trafficAmberTick);
+            if (!isGreen || tick % (k_trafficSteps / 10) != 0)
+            {
+                return;
+            }
+            const LaneChange next = findPass(firstLane);
+            if (next.driver < 0 || (greenStart > 0 && tick + next.duration >= k_trafficAmberTick))
+            {
+                return;
+            }
+            change = next;
+        }
+        else
+        {
+            ++change.elapsed;
+        }
+
+        Lane& source = m_lanes[change.from];
+        Lane& target = m_lanes[change.to];
+        const auto car = std::ranges::find(source.drivers, change.driver, &Driver::index);
+        if (change.elapsed == k_blinkTicks)
+        {
+            // Recheck the crossing and the room to react before steering.
+            const float remaining = static_cast<float>(change.duration - change.elapsed) / k_trafficSteps;
+            const float clear = source.direction * k_signalCrossingDistance + k_crossingClearance;
+            const float finish = car->position + car->cruise * remaining;
+            if (car == source.drivers.begin() || (car->position < clear && finish >= source.stopLine)
+                || !hasPassingRoom(*car, *std::prev(car), target, car->reaction))
+            {
+                change = {};
+                return;
+            }
+        }
+        const auto rear = std::ranges::lower_bound(target.drivers, car->position, std::greater{}, &Driver::position);
+        if (change.elapsed == change.duration)
+        {
+            car->canPass = false;
+            target.drivers.insert(rear, *car);
+            source.drivers.erase(car);
+            change = {};
+            return;
+        }
+
+        // Both lanes allow room from the first flash until the car clears its old lane.
+        if (rear != target.drivers.begin())
+        {
+            const Driver& front = *std::prev(rear);
+            source.merge = { car->index, followingLimit(front, *car, source.direction), front.speed };
+        }
+        if (rear != target.drivers.end())
+        {
+            target.merge = { rear->index, followingLimit(*car, *rear, target.direction), car->speed };
+        }
     }
 
     void TrafficFlow::advance(Lane& lane, const int tick, const float greenStart, const float leadStart) const
@@ -1372,6 +1567,11 @@ namespace ClaFi::PathArt::HighWire
                 limit = leader->position - spacing;
                 limitSpeed = leader->speed;
             }
+            if (car.index == lane.merge.follower && lane.merge.position < limit)
+            {
+                limit = lane.merge.position;
+                limitSpeed = lane.merge.speed;
+            }
             if (car.index == lane.waitingIndex)
             {
                 isClearing = false;
@@ -1424,6 +1624,7 @@ namespace ClaFi::PathArt::HighWire
             car.isBraking = car.speed == 0 || isSlowing;
             leader = &car;
         }
+        lane.merge = {};
         const float exit = lane.direction < 0 ? 0.0f : 1.0f;
         if (!lane.drivers.empty() && lane.drivers.front().previous >= exit)
         {
@@ -1445,9 +1646,10 @@ namespace ClaFi::PathArt::HighWire
                 // The vehicles drawn over the pavement mask the beams and leave the spill beside them visible.
                 const float farDepth = std::max(k_tunnelDepth, nearDepth - beams.reach);
                 const float halfLength = (nearDepth - farDepth) * .5f;
+                const float front = vehicle.lateral + vehicle.steeringOffset;
                 // Light can enter the frame before the vehicle does.
                 const auto onRoad = [&](const float depth) {
-                    return ground.toCanvas.transform({ vehicle.lateral * depth, avenue.horizon + height * depth });
+                    return ground.toCanvas.transform({ front * depth, avenue.horizon + height * depth });
                 };
                 const FloatPoint tip = onRoad(farDepth);
                 const FloatPoint bumper = onRoad(nearDepth);
@@ -1465,7 +1667,7 @@ namespace ClaFi::PathArt::HighWire
                         { .62f, light.withOpacity(.18f * intensity) }, { 1, light.withOpacity(0) } }
                 };
                 const float offset = vehicle.lampOffset() * roadScale;
-                for (const float x : { vehicle.lateral - offset, vehicle.lateral + offset })
+                for (const float x : { front - offset, front + offset })
                 {
                     // The axis from each headlamp points toward the vanishing point.
                     const SceneFrame pool = ground.within({ .a = halfWidth,
@@ -1520,7 +1722,7 @@ namespace ClaFi::PathArt::HighWire
             for (std::size_t i = 0; i < vehicles.size(); ++i)
             {
                 const Vehicle& vehicle = vehicles[i];
-                const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights] = vehicle;
+                const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights, steering, turnSignal] = vehicle;
                 if (depth < farDepth || depth >= nearDepth)
                 {
                     continue;
@@ -1537,7 +1739,8 @@ namespace ClaFi::PathArt::HighWire
                     avenue.horizon + groundHeight * depth
                 };
                 // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
-                const FloatPoint farOffset = FloatPoint{ lateral + roadShiftX, groundHeight } * (-taper / roadScale);
+                FloatPoint farOffset = FloatPoint{ lateral + roadShiftX, groundHeight } * (-taper / roadScale);
+                farOffset.x += steering * (1 - taper) / roadScale;
                 SceneFrame car = ground.within(Matrix3x2::Translation(bumper) * Matrix3x2::Scale(scale));
                 car.toCanvas.c = 0;
                 const float pixelsPerUnit = scale * groundScale;
@@ -1569,6 +1772,16 @@ namespace ClaFi::PathArt::HighWire
                 {
                     car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
                 }
+                if (turnSignal != 0)
+                {
+                    const float x = turnSignal * (offset + k_turnSignalOffset);
+                    const Color amber = k_turnSignalColor.withOpacity(reflectance * proximity * lampPresence);
+                    car.drawGlow({ x, -k_lensY }, 3.8f, amber, 2.4f);
+                    // The body hides the far indicator and leaves its glow around the corner.
+                    const float farScale = 1 - taper;
+                    const FloatPoint corner = farOffset + FloatPoint{ x, k_lensY } * farScale;
+                    car.drawGlow(corner, 3.8f * farScale, k_turnSignalColor.withOpacity(.48f * lampPresence));
+                }
                 const float laneOffset = (lateral - laneX) * slopeScale;
                 constexpr float k_paneOffset{ std::midpoint(k_carSideSillOffset, k_carSideHeadOffset) };
                 const float paneX = lateral + (approaching ? k_paneOffset : -k_paneOffset) * roadScale;
@@ -1578,9 +1791,10 @@ namespace ClaFi::PathArt::HighWire
                 const SceneFrame endGlass = bus
                     ? reflection.within(Matrix3x2::Translation(busEndOffset(view, laneOffset, cameraHeight)))
                     : reflection;
-                // Stagger the paint sequence across lanes so matching cars seldom queue side by side.
+                // The seed identifies the entry lane even after a lane change.
+                const int entryLane = index / k_driverSeedCount;
                 const Color paint = bus ? s_busPaint[(index / k_busInterval) % s_busPaint.size()]
-                    : s_carPaint[(index + 2 * lane) % s_carPaint.size()];
+                    : s_carPaint[(index + 2 * entryLane) % s_carPaint.size()];
                 drawVehicle(car, vehicle, view, layers, endGlass, sideGlass, paint, avenue, haze, path, lampsBehind);
                 if (!approaching && i + 1 < vehicles.size())
                 {
@@ -1590,15 +1804,19 @@ namespace ClaFi::PathArt::HighWire
                 const float rearRadius = hasVisibleBrakeLights ? 5.4f : 3.2f;
                 const float radius = (approaching ? 4.2f : rearRadius) * lensHalfWidth(distance);
                 const float haloRadius = radius * car.toCanvas.a;
+                const float reach = turnSignal == 0 ? radius
+                    : std::max(radius, k_turnSignalHalo * lensHalfWidth(distance) + k_turnSignalOffset);
                 const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
-                    car.toCanvas.transform({ offset, k_lensY })).inflated(haloRadius);
+                    car.toCanvas.transform({ offset, k_lensY })).inflated(reach * car.toCanvas.a);
                 if (!clip.intersects(bounds))
                 {
                     continue;
                 }
-                const CarLamps lamps = { car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {} };
+                const CarLamps lamps = {
+                    car, offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal
+                };
                 // Only lights under the bridge shadow need a second pass.
-                if (deferredLamps && bumper.y + (k_lensY - radius) * scale <= shadowEdge)
+                if (deferredLamps && bumper.y + (k_lensY - reach) * scale <= shadowEdge)
                 {
                     deferredLamps->push_back(lamps);
                 }

@@ -444,6 +444,17 @@ scene.wearTheme(themeIndex);</code></pre>
             Once space opens behind the last vehicle, the lane waits a random interval before
             admitting the next one. Each arrival gets a cruising speed. Drivers adjust their speed
             to the gap and the speed of the vehicle ahead.</p>
+            <p>Some drivers change lanes to pass a slower vehicle. They check the gaps and
+            speeds ahead and behind in the next lane. An amber indicator flashes on the side
+            facing the next lane. Drivers in both lanes allow room from the first flash.
+            After one blink cycle (0.7 seconds), the driver checks the gap again. If it has
+            closed, the driver cancels the signal. Otherwise the indicator keeps flashing
+            until the car finishes changing lanes.</p>
+            <p>While lit, <code>turnSignal</code> is -1 for a move toward a lower lane index
+            and 1 for a higher one. It is 0 when dark. The car stays in its original
+            <code>Traffic::lanes</code> list until the turn ends.
+            Its <code>lateral</code> value gives the position of the near
+            bumper across the road. Add <code>steeringOffset</code> for the far bumper.</p>
             <p>One lead car in each direction starts as soon as the last pedestrian clears its lane.
             The cars behind it roll forward one at a time as the space ahead opens up.
             When the light turns green, the first follower accelerates into the crossing.
