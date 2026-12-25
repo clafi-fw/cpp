@@ -51,6 +51,8 @@ namespace ClaFi::PathArt::HighWire
     export [[nodiscard]] WindowReflections makeWindowReflections(HighWireTheme);
 
     inline constexpr float k_busHalfWidth{ 7.2f };
+    inline constexpr float k_carHalfWidth{ 5.9f };
+    inline constexpr float k_motorcycleHalfWidth{ 3.0f };
 
     struct Vehicle
     {
@@ -63,9 +65,15 @@ namespace ClaFi::PathArt::HighWire
         float steeringOffset;
         int turnSignal;
         float headlightFlash;
+        bool isMotorcycle{};
+        float footDown{};
 
-        [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
-        [[nodiscard]] constexpr float lampOffset() const { return halfWidth() - 1.8f; }
+        [[nodiscard]] constexpr float halfWidth() const
+        {
+            return isMotorcycle ? k_motorcycleHalfWidth : isBus ? k_busHalfWidth : k_carHalfWidth;
+        }
+
+        [[nodiscard]] constexpr float lampOffset() const { return isMotorcycle ? 0 : halfWidth() - 1.8f; }
     };
 
     export struct Traffic
@@ -83,9 +91,13 @@ namespace ClaFi::PathArt::HighWire
         {
             int index{};
             bool isBus{};
+            // Cars use scene units. Riders measure their shift as a fraction of half a lane.
             float lateralOffset{};
+            float previousOffset{};
+            float lateralSpeed{};
             float reaction{};
             float cruise{};
+            float speedLimit{ std::numeric_limits<float>::max() };
             float acceleration{};
             float position{};
             float previous{};
@@ -137,6 +149,8 @@ namespace ClaFi::PathArt::HighWire
     private:
         void fill(const Avenue&, SceneTime signal);
         void admit(Lane&, int laneIndex, bool isFilling);
+        void filterTraffic(int gap, int tick, float greenStart, float roadScale);
+        [[nodiscard]] bool riderInWay(int from, int to, const Driver&, float duration) const;
         [[nodiscard]] float followingLimit(const Driver& leader, const Driver& follower, float direction) const;
         [[nodiscard]] float passingRoom(const Driver& car, const Driver* leader, const Lane& target,
             float duration) const;
@@ -145,6 +159,7 @@ namespace ClaFi::PathArt::HighWire
         void advance(Lane&, int tick, float greenStart, float leadStart) const;
     private:
         std::array<Lane, 6> m_lanes{};
+        std::array<Lane, 4> m_riders{};
         std::array<LaneChange, 2> m_changes{};
         std::int64_t m_cycle{};
         int m_tick{ -1 };
