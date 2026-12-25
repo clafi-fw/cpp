@@ -178,11 +178,17 @@ namespace ClaFi::PathArt::HighWire
         fixture.fillEllipse({ 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
     }
 
-    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AvenueHaze& haze)
+    constexpr Color k_nightSteel{ 0xFF0B0D18 };
+
+    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AvenueHaze& haze,
+        const Color windowLight)
     {
         constexpr float k_minWidthPixels = 1.5f;
         constexpr float k_shadedWidthPixels = 4.0f;
-        constexpr Color k_flatColor = 0xFF6E5F66;
+        const auto finish = [&](const Color paint, const float exposure) {
+            return windowLight.isTransparent() ? paint : Color::between(k_nightSteel, windowLight, exposure);
+        };
+        const Color flatColor = finish(0xFF6E5F66, .36f);
         const Matrix3x2 toPixels = post.canvas.transform() * post.toCanvas;
         const float pixelsPerUnit = toPixels.transformVector({ 1, 0 }).length();
         const float widthPixels = 2 * halfWidth * pixelsPerUnit;
@@ -190,16 +196,17 @@ namespace ClaFi::PathArt::HighWire
         if (widthPixels <= k_minWidthPixels)
         {
             const float visibleHalfWidth = pixelsPerUnit > 0 ? .5f * k_minWidthPixels / pixelsPerUnit : halfWidth;
-            return { visibleHalfWidth, SolidColor{ haze(k_flatColor) } };
+            return { visibleHalfWidth, SolidColor{ haze(flatColor) } };
         }
         const float curbEdge = side * halfWidth;
         LinearGradient gradient = { { -curbEdge, 0 }, { curbEdge, 0 }, {
-            { 0, 0xFF38323D }, { .34f, 0xFF5C5359 }, { .70f, 0xFFA89283 }, { 1, 0xFF564A4E }
+            { 0, finish(0xFF38323D, 0) }, { .34f, finish(0xFF5C5359, .10f) },
+            { .70f, finish(0xFFA89283, .96f) }, { 1, finish(0xFF564A4E, .38f) }
         } };
         const float shading = smoothStep(k_minWidthPixels, k_shadedWidthPixels, widthPixels);
         for (GradientStop& stop : gradient.stops)
         {
-            stop.color = haze(Color::between(k_flatColor, stop.color, shading));
+            stop.color = haze(Color::between(flatColor, stop.color, shading));
         }
         return { halfWidth, std::move(gradient) };
     }
@@ -309,8 +316,10 @@ namespace ClaFi::PathArt::HighWire
         {
             return { gantry, haze, phase, greenStart };
         }
-        const SolidColor steel{ haze(0xFF544B50) };
-        const SolidColor rim{ haze(0xFF827270) };
+        const bool night = avenue.theme == HighWireTheme::Night;
+        const Color metal = haze(night ? k_nightSteel : Color{ 0xFF544B50 });
+        const SolidColor steel{ metal };
+        const SolidColor rim{ haze(night ? Color{ 0xFF252A39 } : Color{ 0xFF827270 }) };
         const Color pedestrianLight = haze.glowing(pedestrianSignalLight(phase));
         // Draw the braces before the posts so each pole hides where they meet it.
         for (const int side : { -1, 1 })
@@ -337,9 +346,18 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(0x423E3339) });
-            const StreetPole pole = streetPole(post, 1.1f, side, haze);
-            const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze);
-            post.fillRectangle({ -pole.halfWidth, k_top, pole.halfWidth, 0 }, pole.brush);
+            const Color shopLight = side < 0 ? k_recordShopWindowLight : k_iceCreamWindowLight;
+            const Color windowLight = night ? shopLight : Color{};
+            const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight);
+            const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight);
+            const FloatRect shaft{ -pole.halfWidth, k_top, pole.halfWidth, 0 };
+            post.fillRectangle(shaft, pole.brush);
+            if (night)
+            {
+                post.fillRectangle(shaft, LinearGradient{ { 0, k_top }, { 0, 0 }, {
+                    { 0, metal.withOpacity(.86f) }, { .66f, metal.withOpacity(0) }, { 1, metal.withOpacity(.22f) }
+                } });
+            }
             post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
             drawPedestrianSignal(post.within(Matrix3x2::Scale(k_walkSignalScale)), side, pedestrianLight, phase, haze);
         }

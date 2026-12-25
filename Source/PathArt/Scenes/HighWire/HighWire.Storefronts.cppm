@@ -43,8 +43,8 @@ namespace ClaFi::PathArt::HighWire
 
     export inline constexpr std::array k_shops{
         Shop{ ShopKind::Coffee, 0xFF695538, 0xFFE1A299, 0xFFE8B870 },
-        Shop{ ShopKind::Records, 0xFF475F56, 0xFFABCDBF, k_vinylNeon },
-        Shop{ ShopKind::IceCream, 0xFF6F4D5B, 0xFFE6B4C8, 0xFFF6A4C8 },
+        Shop{ ShopKind::Records, 0xFF475F56, k_recordShopWindowLight, k_vinylNeon },
+        Shop{ ShopKind::IceCream, 0xFF6F4D5B, k_iceCreamWindowLight, 0xFFF6A4C8 },
         Shop{ ShopKind::Glasses, 0xFF4C5A6A, 0xFFB1C6DF, 0xFFA1C4E9 }
     };
 

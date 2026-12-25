@@ -85,6 +85,8 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
     export inline constexpr float k_shopSignProjection{ 13 };
+    export inline constexpr Color k_recordShopWindowLight{ 0xFFABCDBF };
+    export inline constexpr Color k_iceCreamWindowLight{ 0xFFE6B4C8 };
 
     // A lit window's halo, as a share of the window's shorter side.
     export inline constexpr float k_windowGlowShare{ .26f };
