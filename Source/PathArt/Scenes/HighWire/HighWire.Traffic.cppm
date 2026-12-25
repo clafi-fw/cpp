@@ -119,7 +119,6 @@ namespace ClaFi::PathArt::HighWire
             RiderPath path{};
             float reaction{};
             float cruise{};
-            float speedLimit{ std::numeric_limits<float>::max() };
             float acceleration{};
             float position{};
             float previous{};
@@ -129,7 +128,7 @@ namespace ClaFi::PathArt::HighWire
             float startDelay{};
             float rollAcceleration{};
             bool isBraking{};
-            bool canPass{};
+            bool canChangeLanes{};
             int returnLane{ -1 };
             int passedDriver{ -1 };
             bool canFlash{};
@@ -140,13 +139,27 @@ namespace ClaFi::PathArt::HighWire
             int signalTicks{};
         };
 
+        struct PassingRoom
+        {
+            float ahead{};
+            bool canOvertake{};
+            int yieldingDriver{ -1 };
+            float yieldSpeed{};
+
+            [[nodiscard]] bool isClear() const { return ahead > 0 && yieldingDriver < 0; }
+        };
+
         struct LaneChange
         {
             int driver{ -1 };
             int from{};
             int to{};
             int elapsed{};
+            int steeringStart{};
             int duration{};
+            int yieldingDriver{ -1 };
+            float yieldSpeed{};
+            bool isOvertaking{};
         };
 
         struct MergeLimit
@@ -176,11 +189,11 @@ namespace ClaFi::PathArt::HighWire
         void advanceCars(Lane&, int tick, float greenStart, float leadStart) const;
         void filterTraffic(int side, float seconds, const std::vector<PedestrianCrossing>&, float roadScale);
         [[nodiscard]] bool canCrossCenter(int side, const Driver&, float seconds, float roadScale) const;
-        [[nodiscard]] bool riderInWay(int from, const Driver&, float duration) const;
+        [[nodiscard]] bool riderInWay(int from, const Driver&, float duration, float wait = 0) const;
         [[nodiscard]] float followingLimit(const Driver& leader, const Driver& follower, float direction) const;
-        [[nodiscard]] float passingRoom(const Driver& car, const Driver* leader, const Lane& target,
+        [[nodiscard]] PassingRoom passingRoom(const Driver& car, const Driver* leader, const Lane& target,
             float duration) const;
-        [[nodiscard]] LaneChange findPass(int firstLane, int greenTicks) const;
+        [[nodiscard]] LaneChange findLaneChange(int firstLane, int greenTicks) const;
         void changeLanes(int firstLane, int tick, float greenStart);
         void advance(Lane&, int tick = 0, float greenStart = 0, bool hasEarlyStart = false) const;
     private:
