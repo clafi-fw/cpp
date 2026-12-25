@@ -453,6 +453,10 @@ scene.wearTheme(themeIndex);</code></pre>
             lists the pedestrians on the avenue and the side street separately, from far to near.
             Walkers keep their <code>index</code> as they move between <code>people</code> and
             <code>sideStreet</code> at the ice cream shop.</p>
+            <p>Each pedestrian's <code>feet</code> follow the distance the walker travels, including
+            turns and detours. For each foot, add <code>offset</code> to its standing position and
+            subtract <code>lift</code> from the resulting y coordinate. Both values use the figure's
+            local coordinates. The signed <code>stride</code> sets the arm swing and body motion.</p>
             <p>Keep one <code>HighWire::TrafficFlow</code> per scene. Get the signal clock with
             <code>streetTimeAt(time, k_signalCycleSeconds)</code> and pass it to
             <code>trafficAt(avenue, signal, crowd.crosswalk)</code>.

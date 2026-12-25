@@ -18,17 +18,6 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    constexpr float sidewalkCadence(const int index)
-    {
-        return (43.0f + index % 9) / k_sidewalkCycleSeconds;
-    }
-
-    float pedestrianStride(const int index, const float cycle, const float phase, const float extraStrides = 0)
-    {
-        const float strides = cycle * k_sidewalkCycleSeconds * sidewalkCadence(index) + extraStrides;
-        return std::sin(k_2Pi * (strides + phase));
-    }
-
     constexpr int k_passersPerSide{ 120 };
     constexpr int k_everyNthPasser{ 3 };
     constexpr int k_runnerRoadSeconds{ 3 };
@@ -52,7 +41,6 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_sidewalkDepthRate{ .048f };
     constexpr float k_sidewalkClearance{ .04f };
     constexpr float k_turnSeconds{ 1.25f };
-    constexpr float k_displayStepLength{ 4.5f };
 
     float outerWalkingLimit(const WalkEndpoint& door)
     {
@@ -81,7 +69,7 @@ namespace ClaFi::PathArt::HighWire
         return std::max(across / (k_doorwayPart * speed), along / ((1 - k_doorwayPart) * k_sidewalkDepthRate));
     }
 
-    Pedestrian walkFromDoor(const int index, const float stride, const WalkEndpoint& door,
+    Pedestrian walkFromDoor(const int index, const WalkEndpoint& door,
         const float sidewalkOffset, const float targetDepth, const float progress, const bool fromShop,
         const float doorwayPart = k_doorwayPart)
     {
@@ -98,7 +86,6 @@ namespace ClaFi::PathArt::HighWire
             .index = index,
             .roadOffset = offset,
             .depth = 1 / std::lerp(1 / startDepth, 1 / targetDepth, along),
-            .stride = stride,
             .opacity = fade,
             .isWalkingAway = fromShop ? targetDepth < door.depth : targetDepth > door.depth
         };
@@ -114,35 +101,23 @@ namespace ClaFi::PathArt::HighWire
         return 2.25f * pedestrianSize(index) + .18f;
     }
 
-    float stepsByDisplay(const Pedestrian& person)
-    {
-        const float distance = person.crossingDirection * person.roadOffset * k_roadHalfWidth / pedestrianSize(person.index);
-        return distance / k_displayStepLength + pseudoRandom(person.index, 17);
-    }
-
-    void placeFeetByDisplay(Pedestrian& person)
-    {
-        // Measure the step along the window so the planted foot stays on the pavement.
-        person.stride = 1 - 2 * fractionalPart(stepsByDisplay(person));
-    }
-
     void walkPastDisplay(Pedestrian& person, const WalkEndpoint& door, const bool fromShop)
     {
         person.walkingPastDisplay = true;
         person.crossingDirection = (person.roadOffset > door.threshold()) == fromShop ? 1 : -1;
     }
 
-    Pedestrian walkAlongSidewalk(const int index, const float stride, const WalkEndpoint& door, const float offset,
+    Pedestrian walkAlongSidewalk(const int index, const WalkEndpoint& door, const float offset,
         const float depth, const float progress, const float duration, const float speed, const bool fromShop)
     {
         if (!door.atStreetEnd && door.depth < k_crosswalkMiddle)
         {
-            return walkFromDoor(index, stride, door, offset, depth, progress, fromShop);
+            return walkFromDoor(index, door, offset, depth, progress, fromShop);
         }
         const float across = std::abs(door.threshold() - offset);
         // Allow enough time to walk the full length of the shop before turning the corner.
         const float doorwayPart = std::min(door.atStreetEnd ? 1.0f : k_doorwayPart, across / (speed * duration));
-        Pedestrian person = walkFromDoor(index, stride, door, offset, depth, progress, fromShop, doorwayPart);
+        Pedestrian person = walkFromDoor(index, door, offset, depth, progress, fromShop, doorwayPart);
         if (progress < doorwayPart)
         {
             walkPastDisplay(person, door, fromShop);
@@ -170,7 +145,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             const WalkEndpoint& door = ((progress < .5f) == towardTunnel) ? nearDoor : farDoor;
-            crowd.push_back(walkAlongSidewalk(index, pedestrianStride(index, cycle, pseudoRandom(index, 17)), door,
+            crowd.push_back(walkAlongSidewalk(index, door,
                 std::copysign(offset, door.roadOffset), midDepth, 1 - std::abs(2 * progress - 1),
                 halfTrip, speed, progress < .5f));
         }
@@ -188,7 +163,6 @@ namespace ClaFi::PathArt::HighWire
         float stripeOffset{};
         float approachSeconds{};
         float returnSeconds{};
-        float stridePhase{};
     };
 
     const WalkEndpoint& passerEndpoint(const CornerEndpoints& doors, const int slot, const Passer& passer)
@@ -202,25 +176,25 @@ namespace ClaFi::PathArt::HighWire
         return std::min(outerWalkingLimit(doors[1]), outerWalkingLimit(doors[2]));
     }
 
-    Pedestrian walkByCrosswalk(const int index, const float stride, const WalkEndpoint& door, const float walkingOffset,
+    Pedestrian walkByCrosswalk(const int index, const WalkEndpoint& door, const float walkingOffset,
         const float cornerOffset, const float cornerDepth, const float secondsFromCorner, const float duration,
         const float speed, const bool fromShop)
     {
         const float progress = 1 - secondsFromCorner / duration;
         const float offset = std::copysign(walkingOffset, door.roadOffset);
-        Pedestrian person = walkAlongSidewalk(index, stride, door, offset, cornerDepth, progress, duration, speed, fromShop);
+        Pedestrian person = walkAlongSidewalk(index, door, offset, cornerDepth, progress, duration, speed, fromShop);
         const float turn = std::max(3.0f, 1.5f * std::abs(walkingOffset - cornerOffset) / speed);
         person.roadOffset = std::lerp(std::copysign(cornerOffset, door.roadOffset), person.roadOffset,
             smoothStep(0, turn, secondsFromCorner));
         return person;
     }
 
-    Pedestrian leaveCrosswalk(const int index, const float stride, const WalkEndpoint& door, const float offset,
+    Pedestrian leaveCrosswalk(const int index, const WalkEndpoint& door, const float offset,
         const float depth, const float seconds, const float duration, const float speed)
     {
         // Start turning toward the shop as soon as the walker reaches the far curb.
         const float lane = std::copysign(offset, door.roadOffset);
-        Pedestrian person = walkAlongSidewalk(index, stride, door, lane, depth, 1 - seconds / duration, duration, speed, false);
+        Pedestrian person = walkAlongSidewalk(index, door, lane, depth, 1 - seconds / duration, duration, speed, false);
         const float turnSeconds = 2 * (offset - 1) / speed;
         if (seconds < turnSeconds)
         {
@@ -292,7 +266,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     float addCrosswalkPassers(std::vector<Pedestrian>& crowd, const std::array<CornerEndpoints, 2>& doors,
-        const int bank, const int trip, const float cycle, const float seconds, const float stopGapFraction,
+        const int bank, const int trip, const float seconds, const float stopGapFraction,
         std::vector<PedestrianCrossing>* crossings = nullptr)
     {
         constexpr float k_waiters = k_passersPerSide * k_pedestrianRedSeconds / (k_signalCycleSeconds * k_everyNthPasser);
@@ -311,8 +285,7 @@ namespace ClaFi::PathArt::HighWire
                     .speed = sidewalkSpeed(index),
                     .stripeOffset = std::lerp(.035f, .46f, pseudoRandom(index, 8)),
                     .approachSeconds = 13 + 4 * pseudoRandom(index, 9),
-                    .returnSeconds = 13 + 4 * pseudoRandom(index, 3),
-                    .stridePhase = pseudoRandom(index, 17)
+                    .returnSeconds = 13 + 4 * pseudoRandom(index, 3)
                 };
             }
             return passers;
@@ -373,8 +346,7 @@ namespace ClaFi::PathArt::HighWire
             }
             if (seconds < arrival)
             {
-                const float stride = pedestrianStride(index, cycle, person.stridePhase);
-                crowd.push_back(walkByCrosswalk(index, stride, origin, alongSidewalk, atCurb, waitingDepth,
+                crowd.push_back(walkByCrosswalk(index, origin, alongSidewalk, atCurb, waitingDepth,
                     arrival - seconds, approach, speed, true));
                 continue;
             }
@@ -389,8 +361,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 if (seconds < arrival + toShop)
                 {
-                    const float stride = pedestrianStride(index, cycle, person.stridePhase);
-                    crowd.push_back(walkByCrosswalk(index, stride, destination, leavingOffset, atCurb, waitingDepth,
+                    crowd.push_back(walkByCrosswalk(index, destination, leavingOffset, atCurb, waitingDepth,
                         seconds - arrival, toShop, speed, false));
                 }
                 continue;
@@ -448,10 +419,6 @@ namespace ClaFi::PathArt::HighWire
             }
             const float timeOnRoad = std::clamp(sinceEntry, 0.0f, roadSeconds);
             const float walkingProgress = (timeOnRoad + std::max(0.0f, timeOnRoad - usualSeconds) * (briskPace - 1)) / usualRoadSeconds;
-            const float cadence = sidewalkCadence(index);
-            const float crossingStrides = runner ? 1.24f * usualRoadSeconds + 2.2f : cadence * roadLength / speed;
-            const float movingStride = pedestrianStride(index, cycle, person.stridePhase,
-                walkingProgress * crossingStrides - timeOnRoad * cadence);
             if (sinceEntry < roadSeconds)
             {
                 const float fromCurb = std::max(0.0f, -sinceEntry);
@@ -459,19 +426,17 @@ namespace ClaFi::PathArt::HighWire
                 const FloatPoint roadPosition = route.position(walkingProgress, side);
                 const float depth = std::lerp(roadPosition.y, waitingDepth, smoothStep(0, curbSeconds, fromCurb));
                 const int direction = fromCurb < lateralSeconds ? -side : 0;
-                const float sprint = runner ? smoothStep(0, .12f, std::min(sinceEntry, roadSeconds - sinceEntry)) : 0;
                 crowd.push_back({
                     .index = index,
                     .roadOffset = roadPosition.x * offset,
                     .depth = depth,
-                    .stride = movingStride * (1 + .4f * sprint),
                     .crossingDirection = direction,
                     .isWalkingAway = direction == 0 && route.entryDepth < waitingDepth
                 });
             }
             else
             {
-                crowd.push_back(leaveCrosswalk(index, movingStride, destination, leavingOffset, leavingDepth,
+                crowd.push_back(leaveCrosswalk(index, destination, leavingOffset, leavingDepth,
                     sinceEntry - roadSeconds, toShop, speed));
             }
         }
@@ -553,7 +518,7 @@ namespace ClaFi::PathArt::HighWire
             crossings->clear();
             for (int bank = 0; bank < 2; ++bank)
             {
-                addCrosswalkPassers(crowd.people, corners, bank, trip, sidewalkCycle, k_signalCycleSeconds,
+                addCrosswalkPassers(crowd.people, corners, bank, trip, k_signalCycleSeconds,
                     stopGapFraction, crossings);
             }
         }
@@ -563,7 +528,7 @@ namespace ClaFi::PathArt::HighWire
             const int trip = wrappedIndex(currentTrip - previous, k_trips);
             for (int bank = 0; bank < 2; ++bank)
             {
-                const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, sidewalkCycle, seconds,
+                const float lastCurbArrival = addCrosswalkPassers(crowd.people, corners, bank, trip, seconds,
                     stopGapFraction);
                 if (previous == 1)
                 {
@@ -860,6 +825,102 @@ namespace ClaFi::PathArt::HighWire
         return bounds;
     }
 
+    FloatPoint pedestrianBase(const Avenue& avenue, const float roadOffset, const float depth)
+    {
+        const float onCurb = std::clamp((std::abs(roadOffset) - 1) * 40, 0.0f, 1.0f);
+        const float curbHeight = onCurb * k_curbHeightFraction * avenue.roadHalfWidth;
+        return avenue.roadPoint(depth, roadOffset * avenue.roadHalfWidth, curbHeight);
+    }
+
+    float pedestrianScale(const Avenue& avenue, const int index, const float depth)
+    {
+        return depth * avenue.roadHalfWidth / k_roadHalfWidth * pedestrianSize(index);
+    }
+
+    void PedestrianFlow::Step::advanceFeet(const Avenue& avenue, const int index, const float depth)
+    {
+        const FloatPoint base = pedestrianBase(avenue, position.x / k_roadHalfWidth, depth);
+        if (tick < 0)
+        {
+            groundPoint = base;
+            stepPhase = 2 * pseudoRandom(index, 17);
+            for (FootMotion& foot : feet)
+            {
+                foot.landingPoint = base;
+            }
+            return;
+        }
+
+        // A step along the avenue appears shorter than one across the road.
+        constexpr FloatPoint k_stepSpan{ 4.5f, 2.4f };
+        const float scale = pedestrianScale(avenue, index, depth);
+        const FloatPoint travel = (base - groundPoint) / scale;
+        groundPoint = base;
+        const FloatPoint steps = travel / k_stepSpan;
+        stepVelocity = FloatPoint::between(stepVelocity, steps * k_stepsPerSecond, .35f);
+        const float speed = std::sqrt(stepVelocity.lengthSquared());
+
+        constexpr float k_slowPace{ 1.65f };
+        constexpr float k_briskPace{ 3.35f };
+        const float reach = std::min(1.0f, speed / k_slowPace);
+        const FloatPoint span = stepVelocity / std::max(speed, k_slowPace) * k_stepSpan;
+
+        // A runner covers the rest of the step in the air once the leg reaches full extension.
+        const float maxCadence = std::min(5.2f, k_briskPace + .16f * std::max(0.0f, speed - k_briskPace));
+        const float contact = maxCadence / std::max(maxCadence, speed);
+        const float distance = std::sqrt(steps.lengthSquared());
+        const float progress = std::min(distance / std::max(.4f, reach), maxCadence / k_stepsPerSecond);
+        stepPhase = 2 * fractionalPart(.5f * (stepPhase + progress));
+        previousStride = stride;
+        stride = reach * (1 + .4f * (1 - contact)) * std::sin(std::numbers::pi_v<float> * (stepPhase - .5f * contact));
+
+        for (int i = 0; i < 2; ++i)
+        {
+            FootMotion& foot = feet[i];
+            foot.previous = foot.current;
+            const float elapsed = 2 * fractionalPart(.5f * (stepPhase + i));
+            if (elapsed < progress)
+            {
+                foot.contactDuration = contact;
+                foot.landingPoint = base + span * ((.5f - elapsed / contact) * scale);
+            }
+
+            // A turn can bring the leg to full extension before the scheduled lift.
+            constexpr float k_maxReach{ .55f };
+            const FloatPoint planted = (foot.landingPoint - base) / scale;
+            if (elapsed < foot.contactDuration && (planted / k_stepSpan).lengthSquared() <= k_maxReach * k_maxReach)
+            {
+                foot.current = { planted, 0 };
+            }
+            else
+            {
+                const float previousElapsed = elapsed - progress;
+                if (elapsed < foot.contactDuration)
+                {
+                    foot.contactDuration = previousElapsed;
+                    foot.takeoffOffset = foot.previous.offset;
+                }
+                else if (previousElapsed < foot.contactDuration)
+                {
+                    const float airborne = (elapsed - foot.contactDuration) / progress;
+                    foot.takeoffOffset = planted + travel * airborne;
+                }
+                const float swing = (elapsed - foot.contactDuration) / (2 - foot.contactDuration);
+                const float lift = 4 * swing * (1 - swing) * reach;
+                foot.current = {
+                    .offset = FloatPoint::between(foot.takeoffOffset, span * .5f, smoothStep(0, 1, swing)),
+                    .lift = lift * (.78f + .8f * (1 - foot.contactDuration))
+                };
+            }
+            const float limit = k_maxReach * reach;
+            const float extensionSquared = (foot.current.offset / k_stepSpan).lengthSquared();
+            if (extensionSquared > limit * limit)
+            {
+                foot.current.offset *= limit / std::sqrt(extensionSquared);
+            }
+        }
+    }
+
     void PedestrianFlow::advance(const Avenue& avenue, const int tick)
     {
         const int previous = wrappedIndex(tick - 1, k_routeTicks);
@@ -939,9 +1000,14 @@ namespace ClaFi::PathArt::HighWire
             if (walker.index >= 0)
             {
                 Step& step = m_steps[walker.index];
-                step.previous = step.tick == previous ? walker.previous : walker.position;
+                if (step.tick != previous)
+                {
+                    step = {};
+                }
+                step.previous = step.tick < 0 ? walker.position : walker.previous;
                 step.position = walker.position;
                 step.target = walker.target;
+                step.advanceFeet(avenue, walker.index, k_crosswalkMiddle * std::exp(step.position.y / m_depthScale));
                 step.tick = tick;
             }
         }
@@ -1049,13 +1115,19 @@ namespace ClaFi::PathArt::HighWire
             {
                 continue;
             }
+            const float share = step.tick == upper ? fraction : 1;
             const FloatPoint point = step.tick == upper
                 ? step.previous + (step.position - step.previous) * fraction : step.position;
             person.roadOffset = point.x / k_roadHalfWidth;
             person.depth = k_crosswalkMiddle * std::exp(point.y / m_depthScale);
-            if (person.walkingPastDisplay)
+            person.stride = std::lerp(step.previousStride, step.stride, share);
+            for (std::size_t i = 0; i < person.feet.size(); ++i)
             {
-                placeFeetByDisplay(person);
+                const FootMotion& foot = step.feet[i];
+                person.feet[i] = {
+                    .offset = FloatPoint::between(foot.previous.offset, foot.current.offset, share),
+                    .lift = std::lerp(foot.previous.lift, foot.current.lift, share)
+                };
             }
         }
         // Past the corner, the nearest block can hide a walker on the side street.
@@ -1162,38 +1234,24 @@ namespace ClaFi::PathArt::HighWire
     {
         const float direction = static_cast<float>(person.crossingDirection);
         const bool isInProfile = person.crossingDirection != 0;
-        const auto drawShoe = [&](const FloatPoint foot) {
-            if (isDetailed)
-            {
-                const float center = foot.x + .28f * direction;
-                const float width = isInProfile ? .43f : .15f;
-                figure.drawLine({ center - width, foot.y + .15f }, { center + width, foot.y + .15f }, shoes, .71f);
-            }
-        };
-        if (person.walkingPastDisplay)
+        const float spread = isInProfile ? .12f : .65f;
+        for (int i = 0; i < 2; ++i)
         {
-            const float planted = direction * .5f * k_displayStepLength * person.stride;
-            const float lift = 1 - person.stride * person.stride;
-            const FloatPoint knee = { -.5f * planted + direction * lift, .5f * style.hip };
-            const FloatPoint foot = { -planted - direction * .65f * lift, -.78f * lift };
-            figure.drawLine({ 0, style.hip }, { planted, 0 }, trousers, style.legWidth);
-            figure.drawLine({ 0, style.hip }, knee, trousers, style.legWidth);
-            figure.drawLine(knee, foot, trousers, style.legWidth);
-            drawShoe({ planted, 0 });
-            drawShoe(foot);
-            return;
-        }
-        const float spread = isInProfile ? .28f : .65f;
-        const float step = isInProfile ? -style.hip * .46f * std::abs(person.stride) : .21f * person.stride;
-        for (const int side : { -1, 1 })
-        {
-            const FloatPoint hip = { side * spread, style.hip };
-            const bool isTrailing = side == -person.crossingDirection;
-            const float lift = isInProfile ? (isTrailing ? .18f * step : 0) : -.77f * side * person.stride;
-            const FloatPoint foot = { hip.x + side * step, -lift };
-            if (isTrailing && isDetailed)
+            const Pedestrian::Foot& pose = person.feet[i];
+            const FloatPoint hip = {
+                (2 * i - 1) * spread,
+                style.hip
+            };
+            const FloatPoint foot = {
+                hip.x + pose.offset.x,
+                pose.offset.y - pose.lift
+            };
+            if (isInProfile && pose.lift > 0 && isDetailed)
             {
-                const FloatPoint knee = { hip.x + .2f * side * step, .5f * style.hip - lift };
+                const FloatPoint knee = {
+                    std::midpoint(hip.x, foot.x) + direction * pose.lift,
+                    std::midpoint(hip.y, foot.y)
+                };
                 figure.drawLine(hip, knee, trousers, style.legWidth);
                 figure.drawLine(knee, foot, trousers, style.legWidth);
             }
@@ -1201,7 +1259,12 @@ namespace ClaFi::PathArt::HighWire
             {
                 figure.drawLine(hip, foot, trousers, style.legWidth);
             }
-            drawShoe(foot);
+            if (isDetailed)
+            {
+                const float center = foot.x + .28f * direction;
+                const float width = isInProfile ? .43f : .15f;
+                figure.drawLine({ center - width, foot.y + .15f }, { center + width, foot.y + .15f }, shoes, .71f);
+            }
         }
     }
 
@@ -1313,7 +1376,8 @@ namespace ClaFi::PathArt::HighWire
         const bool hasPack = style.outfit == Outfit::Hoodie || (style.outfit == Outfit::Pullover && index % 4 == 0);
         const bool hasBriefcase = style.outfit == Outfit::Jacket && index % 4 >= 2;
         const bool hasShoppingBag = !hasPack && index % 8 == 1;
-        const float bob = style.bounce * std::abs(person.stride);
+        const float airborne = std::min(person.feet[0].lift, person.feet[1].lift);
+        const float bob = style.bounce * std::abs(person.stride) - .6f * airborne;
         const float top = style.hip - 3.17f + bob;
         const float shoulder = style.shoulder * (isInProfile ? .76f : 1);
         const float bottom = style.hip + bob + (hasCoat ? 1.99f : hasSkirt ? .12f : .65f);
@@ -1331,8 +1395,7 @@ namespace ClaFi::PathArt::HighWire
         const SolidColor skin = { surfaceColor(k_skin[(index + index / 7) % k_skin.size()], .38f) };
         const SolidColor hair = { surfaceColor(k_hair[(index + index / 8) % k_hair.size()], .19f) };
 
-        // At a shop the planted foot changes each step. An arm takes two steps to return.
-        const float swing = isByShop ? std::cos(std::numbers::pi_v<float> * stepsByDisplay(person)) : person.stride;
+        const float swing = person.stride * (isInProfile ? direction : person.isWalkingAway ? 1 : -1);
         const float lean = direction * (hasPack ? .27f : .13f) * std::abs(swing);
         const auto drawArm = [&](const int side) {
             const bool isCarrying = (hasBriefcase || hasShoppingBag) && side == 1;
@@ -1479,11 +1542,8 @@ namespace ClaFi::PathArt::HighWire
             {
                 continue;
             }
-            const float onCurb = std::clamp((std::abs(person.roadOffset) - 1) * 40, 0.0f, 1.0f);
-            const float curbHeight = onCurb * k_curbHeightFraction * avenue.roadHalfWidth;
-            const float depth = person.depth;
-            const FloatPoint base = avenue.roadPoint(depth, person.roadOffset * avenue.roadHalfWidth, curbHeight);
-            const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth * pedestrianSize(person.index);
+            const FloatPoint base = pedestrianBase(avenue, person.roadOffset, person.depth);
+            const float scale = pedestrianScale(avenue, person.index, person.depth);
             const SceneFrame figure = avenue.uprightAt(ground, base, scale);
             if (isVisible(figure, footprint))
             {

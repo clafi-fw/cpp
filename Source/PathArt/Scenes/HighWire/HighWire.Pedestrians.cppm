@@ -13,6 +13,12 @@ namespace ClaFi::PathArt::HighWire
 {
     export struct Pedestrian
     {
+        struct Foot
+        {
+            FloatPoint offset{};
+            float lift{};
+        };
+
         int index{};
         float roadOffset{}; // in road half-widths from the center line
         float depth{};
@@ -21,6 +27,7 @@ namespace ClaFi::PathArt::HighWire
         float opacity{ 1 };
         bool walkingPastDisplay{};
         bool isWalkingAway{};
+        std::array<Foot, 2> feet{};
     };
 
     export struct StreetCrowd
@@ -37,12 +44,29 @@ namespace ClaFi::PathArt::HighWire
     public:
         [[nodiscard]] StreetCrowd crowdAt(const Avenue&, SceneTime);
     private:
+        struct FootMotion
+        {
+            Pedestrian::Foot previous{};
+            Pedestrian::Foot current{};
+            FloatPoint landingPoint{};
+            FloatPoint takeoffOffset{};
+            float contactDuration{ 1 };
+        };
+
         struct Step
         {
             FloatPoint target{};
             FloatPoint position{};
             FloatPoint previous{};
             int tick{ -1 };
+            FloatPoint groundPoint{};
+            FloatPoint stepVelocity{};
+            float stepPhase{}; // two steps per cycle
+            float previousStride{};
+            float stride{};
+            std::array<FootMotion, 2> feet{};
+
+            void advanceFeet(const Avenue&, int index, float depth);
         };
     private:
         void advance(const Avenue&, int tick);
