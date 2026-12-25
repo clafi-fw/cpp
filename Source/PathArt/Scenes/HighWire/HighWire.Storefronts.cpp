@@ -19,7 +19,7 @@ namespace ClaFi::PathArt::HighWire
     {
         NeonTubes tubes(2);
         tubes.front().emission = shop.neon;
-        tubes.back().emission = 0xFFFFCA7B;
+        tubes.back().emission = k_shopNeonAccent;
         PixelPath& tube = tubes.front().path;
         PixelPath& accent = tubes.back().path;
         switch (shop.kind)

@@ -14,19 +14,79 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    namespace
+    bool isWalkPhase(const float phase)
     {
-        [[nodiscard]] bool isWalkPhase(const float phase)
-        {
-            return phase >= k_walkStart && phase < k_walkEnd;
-        }
+        return phase >= k_walkStart && phase < k_walkEnd;
     }
 
     Color pedestrianSignalLight(const float phase)
     {
-        return isWalkPhase(phase)
-            ? Color{ 0xFF79DCAC }
-            : Color{ 0xFFF56853 };
+        return isWalkPhase(phase) ? k_walkSignalGreen : Color{ 0xFFF56853 };
+    }
+
+    struct SignalLamp
+    {
+        float y;
+        Color color;
+        bool isLit;
+    };
+
+    using SignalLamps = std::array<SignalLamp, 3>;
+
+    SignalLamps vehicleSignalLamps(const float phase, const float greenStart)
+    {
+        return {
+            SignalLamp{ 4, 0xFFFF5543, phase < greenStart },
+            SignalLamp{ 12.6f, 0xFFFFBF43, phase >= k_amberStart },
+            SignalLamp{ 21.2f, 0xFF67D6A3, phase >= greenStart && phase < k_amberStart }
+        };
+    }
+
+    constexpr float k_lowerRailY{ -k_crosswalkLampHeight - 1.5f };
+    constexpr float k_signalOffset = .65f * k_roadHalfWidth;
+    constexpr float k_signalY = k_lowerRailY + 2.5f;
+    constexpr float k_gantryLampOffset = k_crosswalkLampOffset * k_roadHalfWidth;
+
+    SceneFrame gantryFrame(const Avenue& avenue, const SceneFrame& ground)
+    {
+        const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
+        const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
+        return avenue.uprightAt(ground, avenue.roadPoint(k_signalDepth, 0, curbHeight), scale);
+    }
+
+    void drawSignalReflection(const SceneFrame& surface, const FloatPoint center, const float scale, const Color light)
+    {
+        surface.drawGlow(center, 17 * scale, light.withOpacity(.19f), 2.5f);
+        surface.drawGlow(center, 7 * scale, light.withOpacity(.10f), 2.8f);
+    }
+
+    void drawCrosswalkReflections(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
+    {
+        constexpr float k_walkDepth = 1.20f * k_crosswalkMiddle;
+        const FloatPoint walk = avenue.roadPoint(k_walkDepth, -.76f * avenue.roadHalfWidth);
+        drawSignalReflection(ground, walk, k_walkDepth * avenue.roadHalfWidth / k_roadHalfWidth,
+            avenue.streetHaze(k_walkDepth).glowing(pedestrianSignalLight(phase)));
+
+        // Keep both reflections directly below their lights as the camera sways.
+        constexpr float k_vehicleDepth = 1.15f * k_crosswalkMiddle;
+        SceneFrame reflection = gantryFrame(avenue, ground);
+        reflection.toCanvas.f = ground.toCanvas.transform(avenue.roadPoint(k_vehicleDepth, 0)).y;
+        for (const SignalLamp& lamp : vehicleSignalLamps(phase, greenStart))
+        {
+            if (lamp.isLit)
+            {
+                drawSignalReflection(reflection, { -k_signalOffset, 0 }, k_vehicleDepth / k_signalDepth,
+                    avenue.streetHaze(k_vehicleDepth).glowing(lamp.color));
+            }
+        }
+
+        constexpr float k_lampDepth = 1.12f * k_crosswalkMiddle;
+        constexpr float k_lampScale = k_lampDepth / k_signalDepth;
+        constexpr FloatPoint k_lampCenter{ -k_gantryLampOffset, 0 };
+        reflection.toCanvas.f = ground.toCanvas.transform(avenue.roadPoint(k_lampDepth, 0)).y;
+        const Color light = avenue.streetHaze(k_lampDepth).glowing(k_crosswalkLight);
+        reflection.drawGlow(k_lampCenter, 15 * k_lampScale, light.withOpacity(.12f), 2.0f);
+        reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.06f), 1.8f);
     }
 
     void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color light)
@@ -142,33 +202,23 @@ namespace ClaFi::PathArt::HighWire
 
     void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart, const AvenueHaze& haze)
     {
-        struct Lamp
-        {
-            float y;
-            Color color;
-            bool lit;
-        };
         constexpr float k_lensRadius{ 3.4f };
-        const Lamp lamps[] = {
-            { 4, 0xFFFF5543, phase < greenStart },
-            { 12.6f, 0xFFFFBF43, phase >= k_amberStart },
-            { 21.2f, 0xFF67D6A3, phase >= greenStart && phase < k_amberStart }
-        };
+        const SignalLamps lamps = vehicleSignalLamps(phase, greenStart);
         head.fillRoundedRectangle({ -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ haze(0xFF755C4B) });
         head.fillRoundedRectangle({ -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ haze(0xFF292631) });
-        for (const Lamp& lamp : lamps)
+        for (const SignalLamp& lamp : lamps)
         {
-            if (lamp.lit)
+            if (lamp.isLit)
             {
                 drawSignalHalo(head, { 0, lamp.y }, k_lensRadius, haze.glowing(lamp.color));
             }
         }
-        for (const Lamp& lamp : lamps)
+        for (const SignalLamp& lamp : lamps)
         {
             head.fillEllipse({ 0, lamp.y - .8f }, 4.3f, k_lensRadius, SolidColor{ haze(0xFF25232E) });
             head.fillCircle({ 0, lamp.y }, k_lensRadius,
-                SolidColor{ lamp.lit ? haze.glowing(lamp.color) : haze(Color::between(0xFF25232E, lamp.color, .16f)) });
-            if (lamp.lit)
+                SolidColor{ lamp.isLit ? haze.glowing(lamp.color) : haze(Color::between(0xFF25232E, lamp.color, .16f)) });
+            if (lamp.isLit)
             {
                 head.fillCircle({ -.6f, lamp.y - .6f }, 1.5f,
                     SolidColor{ haze.glowing(Color::between(lamp.color, 0xFFFFE9BD, .55f)) });
@@ -224,16 +274,12 @@ namespace ClaFi::PathArt::HighWire
         sign.fillPath(arrow, ink, Matrix3x2::Scale(-1));
     }
 
-    constexpr float k_lowerRailY{ -k_crosswalkLampHeight - 1.5f };
-    constexpr float k_signalOffset = .65f * k_roadHalfWidth;
-    constexpr float k_signalY = k_lowerRailY + 2.5f;
-
     void GantryLights::draw() const
     {
         for (const int side : { -1, 1 })
         {
             const float signalX = side * k_signalOffset;
-            const float lampX = side * k_crosswalkLampOffset * k_roadHalfWidth;
+            const float lampX = side * k_gantryLampOffset;
             const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_signalY) * Matrix3x2::Scale(.4f));
             if (isVisible(head, { -14, -10, 14, 35 }))
             {
@@ -255,9 +301,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_signY = std::midpoint(k_top, k_lowerRailY);
         constexpr int k_braceCount{ 24 };
         const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
-        const float scale = k_signalDepth * avenue.roadHalfWidth / k_roadHalfWidth;
-        const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
-        const SceneFrame gantry = avenue.uprightAt(ground, avenue.roadPoint(k_signalDepth, 0, curbHeight), scale);
+        const SceneFrame gantry = gantryFrame(avenue, ground);
         if (!isVisible(gantry, { -k_halfSpan - 14, k_top - 6, k_halfSpan + 14, 2 }))
         {
             return { gantry, haze, phase, greenStart };

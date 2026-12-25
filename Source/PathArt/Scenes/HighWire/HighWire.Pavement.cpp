@@ -35,20 +35,44 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
 
+    void drawVinylReflection(const Avenue& avenue, const SceneFrame& ground)
+    {
+        if (avenue.theme != HighWireTheme::Night)
+        {
+            return;
+        }
+        constexpr float k_depth = 1.25f * k_crosswalkMiddle;
+        const FloatPoint center = avenue.roadPoint(k_depth, -.89f * avenue.roadHalfWidth);
+        const float scale = k_depth * avenue.roadHalfWidth / k_roadHalfWidth;
+        const AvenueHaze haze = avenue.streetHaze(k_depth);
+        const Color rim = haze.glowing(k_vinylNeon);
+        ground.drawGlow(center, 16 * scale, rim.withOpacity(.11f), 1.9f);
+        for (const int side : { -1, 1 })
+        {
+            const FloatPoint edge{ center.x + side * 2.2f * scale, center.y };
+            ground.drawGlow(edge, 12 * scale, rim.withOpacity(.07f), 3.3f);
+        }
+        ground.drawGlow(center, 6 * scale, haze.glowing(k_shopNeonAccent).withOpacity(.10f), 2.4f);
+    }
+
     [[nodiscard]] PixelPath drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
     {
         const float road = avenue.roadHalfWidth;
         const float backDepth = avenue.tunnelBackDepth();
-        const Color crossingPaint = isMoonlit(avenue.theme) ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
-        const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFCEA88C), crossingPaint, .25f);
-        const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), crossingPaint, .25f);
-        const Color yellow = isMoonlit(avenue.theme) ? Color{ 0xFF7C7046 } : Color{ 0xFFB9A463 };
+        const bool isNight = avenue.theme == HighWireTheme::Night;
+        const Color white = isMoonlit(avenue.theme) ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
+        const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFF9D7B5), white, .50f);
+        const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), white, .65f);
+        const Color moonlitYellow = isNight ? Color{ 0xFFD8BC60 } : Color{ 0xFFB09B58 };
+        const Color yellow = isMoonlit(avenue.theme) ? moonlitYellow : Color{ 0xFFE7CB72 };
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 return avenue.streetHaze(depth).glowing(Color::between(farColor, nearColor, position));
             });
         };
-        const Brush lanePaint = linePaint(farPaint, nearPaint);
+        const float lightShare = isNight ? .56f : 0.0f;
+        const Brush whitePaint = linePaint(Color::between(farPaint, k_crosswalkLight, lightShare),
+            Color::between(nearPaint, k_crosswalkLight, lightShare));
         const Brush centerPaint = linePaint(Color::between(farPaint, yellow, .65f), yellow);
         const float lineWidth = road * .009f;
         const float centerStripeWidth = .85f * lineWidth;
@@ -95,17 +119,17 @@ namespace ClaFi::PathArt::HighWire
                 for (int lane = 1; lane < 3; ++lane)
                 {
                     const float x = side * road * lane / 3;
-                    drawLine(-x, start, end, lanePaint, lineWidth);
+                    drawLine(-x, start, end, whitePaint, lineWidth);
                     if (dash >= k_solidLengthInDashes)
                     {
-                        drawLine(x, dash == k_solidLengthInDashes ? stop : start, end, lanePaint, lineWidth);
+                        drawLine(x, dash == k_solidLengthInDashes ? stop : start, end, whitePaint, lineWidth);
                     }
                 }
             }
             line.clear();
             avenue.addRoadStrip(line, innerEdge, outerEdge,
                 { side * 2.5f * lineWidth, 0 }, { side * (road - lineWidth), 0 });
-            ground.fillPath(line, lanePaint);
+            ground.fillPath(line, whitePaint);
         }
 
         PixelPath stripes;
@@ -117,7 +141,7 @@ namespace ClaFi::PathArt::HighWire
             avenue.addRoadStrip(stripes, k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension,
                 { center - .5f * stripeWidth, 0 }, { center + .5f * stripeWidth, 0 });
         }
-        ground.fillPath(stripes, lanePaint);
+        ground.fillPath(stripes, whitePaint);
         return stripes;
     }
 
@@ -170,6 +194,19 @@ namespace ClaFi::PathArt::HighWire
             const auto base = [&](const float position) {
                 return building.wallPoint(avenue, std::lerp(building.back, building.front, position), elevation);
             };
+            if (avenue.theme == HighWireTheme::Night && building.side < 0 && shop.kind == ShopKind::IceCream)
+            {
+                const FloatPoint center = base(.36f);
+                const FloatPoint along = (base(1) - base(0)) * .60f;
+                const float reach = .76f * building.curb * std::lerp(building.back, building.front, .36f);
+                const SceneFrame spill = ground.within({ .a = reach, .c = along.x, .d = along.y,
+                    .e = center.x, .f = center.y });
+                spill.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
+                    .radiusX = 1, .radiusY = 1,
+                    .stops = { { 0, shop.neon.withOpacity(.23f) }, { .55f, shop.neon.withOpacity(.10f) },
+                        { 1, shop.neon.withOpacity(0) } }
+                });
+            }
             // Each pool of light follows the pavement along the display glass.
             forEachDisplayBay([&](const float start, const float end) {
                 const FloatPoint back = base(start);
@@ -237,12 +274,14 @@ namespace ClaFi::PathArt::HighWire
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)
     {
         ground.fillRectangle(bounds, avenue.asphaltGradient());
+        drawVinylReflection(avenue, ground);
         const PixelPath stripes = drawRoadMarks(avenue, ground);
         drawPavementLights(avenue, ground, stripes);
     }
 
     void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
     {
+        drawVinylReflection(avenue, ground);
         const PixelPath stripes = drawRoadMarks(avenue, ground);
         drawCurbs(avenue, ground);
         drawShopLights(avenue, ground);

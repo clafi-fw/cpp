@@ -1085,6 +1085,18 @@ namespace ClaFi::PathArt::HighWire
         return std::min(1.0f, lightFrom(-k_crosswalkLampOffset) + lightFrom(k_crosswalkLampOffset));
     }
 
+    float walkSignalIllumination(const Pedestrian& person)
+    {
+        const float offset = person.roadOffset;
+        if (offset <= 0 || offset >= k_signalPostOffset)
+        {
+            return 0;
+        }
+        const float depth = person.depth / k_crosswalkMiddle;
+        const float across = smoothStep(0, .35f, offset) * smoothStep(k_signalPostOffset, .94f, offset);
+        return across * smoothStep(.65f, .78f, depth) * smoothStep(1, .87f, depth);
+    }
+
     enum class Outfit
     {
         Jacket,
@@ -1253,7 +1265,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const HighWireTheme theme, const AvenueHaze& haze)
+    void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const Avenue& avenue, const bool hasWalkLight)
     {
         constexpr std::array<Color, 12> k_coats{ 0xFF315962, 0xFF98483C, 0xFF4E435F, 0xFFBA8353,
             0xFF465D7B, 0xFF79384A, 0xFF535D48, 0xFFB5947B, 0xFF353D54, 0xFF507B78, 0xFFA96560, 0xFF766488 };
@@ -1262,12 +1274,20 @@ namespace ClaFi::PathArt::HighWire
         constexpr std::array<Color, 5> k_skin{ 0xFFB97652, 0xFF835040, 0xFFE0A17A, 0xFF975C48, 0xFFD59069 };
         const float windowLight = smoothStep(k_crosswalkMiddle, k_streetLampDepths.back(), person.depth)
             * .48f * smoothStep(.83f, 1.30f, person.roadOffset);
-        const float illumination = std::max(crosswalkIllumination(person), windowLight);
+        const float whiteLight = std::max(crosswalkIllumination(person), windowLight);
+        const float signalLight = hasWalkLight ? .63f * walkSignalIllumination(person) : 0;
+        const float illumination = std::max(whiteLight, .45f * signalLight);
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
+        const AvenueHaze haze = avenue.streetHaze(person.depth);
         const auto surfaceColor = [&](const Color color, const float exposure) {
             const Color shaded = Color::between(color, k_cityShadow, shade);
-            const Color lit = Color::between(ambientColor(theme, shaded), shaded, illumination);
-            return haze(Color::between(lit, k_crosswalkLight, exposure * illumination)).withOpacity(person.opacity);
+            const Color lit = Color::between(ambientColor(avenue.theme, shaded), shaded, illumination);
+            Color surface = Color::between(lit, k_crosswalkLight, exposure * whiteLight);
+            if (signalLight > 0)
+            {
+                surface.blend(k_walkSignalGreen, signalLight * exposure);
+            }
+            return haze(surface).withOpacity(person.opacity);
         };
         const int index = person.index;
         WalkingStyle style = walkingStyle(index);
@@ -1302,7 +1322,8 @@ namespace ClaFi::PathArt::HighWire
         Brush coatBrush = SolidColor{ hem };
         if (illumination > 0)
         {
-            coatBrush = LinearGradient::Simple({ 0, top }, { 0, bottom }, surfaceColor(coat, .48f), hem);
+            const float highlight = signalLight * shoulder;
+            coatBrush = LinearGradient::Simple({ highlight, top }, { -highlight, bottom }, surfaceColor(coat, .48f), hem);
         }
         const SolidColor sleeves = { surfaceColor(Color::between(coat, 0xFF2A2330, .3f), .22f) };
         const SolidColor accent = { surfaceColor(k_coats[(index / 4 + 3) % k_coats.size()], .26f) };
@@ -1427,7 +1448,7 @@ namespace ClaFi::PathArt::HighWire
         Bitmap pixels{};
     };
 
-    void paintCrowdStrip(CrowdStrip& strip, const Avenue& avenue)
+    void paintCrowdStrip(CrowdStrip& strip, const Avenue& avenue, const bool hasWalkLight)
     {
         const IntRect whole = IntRect::FromSize(strip.bounds.dimensions());
         const FloatPoint origin = strip.bounds.topLeft().toFloat();
@@ -1438,7 +1459,7 @@ namespace ClaFi::PathArt::HighWire
             Matrix3x2::Translation(-origin.x, -origin.y));
         for (const auto& [person, transform] : strip.people)
         {
-            drawPedestrian(frame.within(transform), person, avenue.theme, avenue.streetHaze(person.depth));
+            drawPedestrian(frame.within(transform), person, avenue, hasWalkLight);
         }
         Bitmap* pixels = nullptr;
         canvas.endPaint(nullptr, whole, pixels);
@@ -1472,11 +1493,12 @@ namespace ClaFi::PathArt::HighWire
     }
 
     PedestrianDrawing::PedestrianDrawing(const Avenue& avenue, const SceneFrame& ground,
-        const std::span<const Pedestrian> people, const std::span<const float> sidewalkDepths)
+        const std::span<const Pedestrian> people, const std::span<const float> sidewalkDepths, const bool hasWalkLight)
         :
         m_avenue{ avenue },
         m_ground{ ground },
-        m_people{ people }
+        m_people{ people },
+        m_hasWalkLight{ hasWalkLight }
     {
         Canvas& canvas = avenue.frame.canvas;
         if (canvas.transform() != Matrix3x2::Identity()
@@ -1547,7 +1569,7 @@ namespace ClaFi::PathArt::HighWire
             return strip->people.size();
         });
         spreadOverCores(static_cast<int>(order.size()), [&](const int i) {
-            paintCrowdStrip(*order[i], avenue);
+            paintCrowdStrip(*order[i], avenue, m_hasWalkLight);
         });
         m_strips.reserve(strips.size());
         for (CrowdStrip& strip : strips)
@@ -1566,7 +1588,7 @@ namespace ClaFi::PathArt::HighWire
         // Draw directly when a transform or path clip prevents a pixel-for-pixel copy.
         projectPeople(m_avenue, m_ground, m_people, nearDepth, [&](const Pedestrian& person, const SceneFrame& figure,
             const FloatRect) {
-            drawPedestrian(figure, person, m_avenue.theme, m_avenue.streetHaze(person.depth));
+            drawPedestrian(figure, person, m_avenue, m_hasWalkLight);
         });
     }
 

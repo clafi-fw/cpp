@@ -671,6 +671,14 @@ namespace ClaFi::PathArt
         drawCityLightning(street, bounds, m_themes.worn(), cycle);
         city.buildings.front().draw(frame, distantShift, viewDetail);
         const SceneFrame ground = roadFrame(street, citySway);
+        const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
+        const float signalPhase = signal.cycleTime;
+        const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
+        const bool isNight = street.theme == HighWireTheme::Night;
+        if (isNight)
+        {
+            drawCrosswalkReflections(street, ground, signalPhase, crowd.crosswalk.greenStart);
+        }
         const SceneFrame streetLayer = streetLayerFrame(ground, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         if (city.pavement && city.pavementBackend == frame.canvas.backend()->type())
         {
@@ -680,9 +688,6 @@ namespace ClaFi::PathArt
         {
             drawStreetDetails(street, ground);
         }
-        const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
-        const float signalPhase = signal.cycleTime;
-        const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
         const Traffic traffic = m_traffic.trafficAt(street, signal, crowd.crosswalk);
         drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
@@ -715,7 +720,8 @@ namespace ClaFi::PathArt
                 }
             }
         });
-        PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths };
+        const bool hasWalkLight = isNight && isWalkPhase(signalPhase);
+        PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths, hasWalkLight };
         people.draw(k_tunnelDepth);
         const BridgeShadow projection{ street };
         const FloatPoint bridgeBase = street.roadPoint(k_tunnelDepth, 0);
