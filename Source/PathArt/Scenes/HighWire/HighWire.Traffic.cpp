@@ -1280,9 +1280,9 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    FloatPoint drawMotorcycle(const SceneFrame& bike, const VehicleView& view, const float steering,
-        const float footDown, const Color paint, const Color helmet, const HighWireTheme theme,
-        const AvenueHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
+    FloatPoint drawMotorcycle(const SceneFrame& road, const VehicleView& view, const float turn,
+        const float footDown, const Color paint, const Color helmet, const Color reflectedLight,
+        const HighWireTheme theme, const AvenueHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
         const float detail = smoothStep(.9f, 3.8f, view.pixelsPerUnit);
         const float shade = avenueShadeAtDepth(view.depth);
@@ -1295,13 +1295,16 @@ namespace ClaFi::PathArt::HighWire
         const Color rim = Color::between(enamel, sky, .5f);
         const Color steel = Color::between(dark, sky, .38f);
         const Color leather = Color::between(dark, sky, .13f);
-        // Measure from the front wheel in both directions. The rider leans with the fork.
-        const float turn = steering * (view.isApproaching ? -1 : 1);
-        const float lean = std::clamp(turn * .09f, -.55f, .55f) - .32f * footDown;
+        const float turnLean = std::copysign(.39f * smoothStep(0, 4.1f, std::abs(turn)), turn);
+        const float lean = std::lerp(turnLean, view.isApproaching ? -.036f : .036f, footDown);
+        const Matrix3x2 bank = Matrix3x2::Rotation(lean);
+        const SceneFrame bike = road.within(bank);
+        // Keep both tire contacts on the road as the bike banks around the wheelbase.
+        const FloatPoint farOffset = bank.inverseAxes().transformVector(view.farOffset);
         const auto point = [&](const float across, const float fromFront, const float height) {
             const float along = view.isApproaching ? fromFront : 1 - fromFront;
-            const float x = (view.isApproaching ? across : -across) + lean * height / 9;
-            return view.farOffset * along + FloatPoint{ x, -height } * (1 - view.taper * along);
+            const float x = view.isApproaching ? across : -across;
+            return farOffset * along + FloatPoint{ x, -height } * (1 - view.taper * along);
         };
         const auto oval = [&](const FloatPoint center, const float width, const float height, const Color color) {
             bike.fillEllipse(center, width, height, SolidColor{ haze(color) });
@@ -1313,25 +1316,31 @@ namespace ClaFi::PathArt::HighWire
             bike.fillPath(path, SolidColor{ haze(color) });
             path.clear();
         };
-        const FloatPoint head = point(0, .47f, 8.6f);
+        const FloatPoint riderShift = { 1.6f * bank.b * (1 - footDown), 0 };
+        const FloatPoint head = point(0, .47f, 8.6f) + riderShift;
         if (!lampsBehind.empty())
         {
-            addCurvedPanel(path, {}, view.farOffset + FloatPoint{ 0, -3 }, .9f, 1.1f);
+            addCurvedPanel(path, {}, farOffset + FloatPoint{ 0, -3 }, .9f, 1.1f);
             const auto upperBody = [&](PixelPath& outline) {
                 addCurvedPanel(outline, point(0, .52f, 2.8f), head - FloatPoint{ 0, 1.45f }, 2, 1.6f);
             };
-            const float bodyTop = bike.toCanvas.transform(view.farOffset + FloatPoint{ 0, -3 }).y;
+            const float bodyTop = bike.toCanvas.transform(farOffset + FloatPoint{ 0, -3 }).y;
             const float headTop = bike.toCanvas.transform(head - FloatPoint{ 0, 1.45f }).y;
             clipLampsBehind(lampsBehind, bike.toCanvas, path, bodyTop, headTop, upperBody);
             path.clear();
         }
+        constexpr float k_lampInset = .09f;
+        const FloatPoint lamp = view.isApproaching ? point(0, k_lampInset, 3.68f) : point(0, 1 - k_lampInset, 3.32f);
+        const FloatPoint lens = bank.transformVector(lamp);
+        const float roadY = k_lampInset * view.farOffset.y;
+        road.drawGlow({ lens.x, 2 * roadY - lens.y }, 5.0f, reflectedLight, 2.4f);
         if (detail > 0)
         {
             addCurvedPanel(path, { 0, .3f }, view.farOffset, 1.42f, 1.3f);
-            bike.fillPath(path, SolidColor{ dark.withOpacity(.35f * detail * (1 - haze.amount)) });
+            road.fillPath(path, SolidColor{ dark.withOpacity(.35f * detail * (1 - haze.amount)) });
             path.clear();
         }
-        const float angle = std::atan2(view.farOffset.x, -view.farOffset.y) * .55f;
+        const float angle = std::atan2(farOffset.x, -farOffset.y) * .55f;
         for (const float axle : { .12f, .88f })
         {
             const FloatPoint hub = point(0, axle, 1.4f);
@@ -1359,8 +1368,8 @@ namespace ClaFi::PathArt::HighWire
             line(knee, boot, .76f, leather);
             oval(boot, .49f, .65f, dark);
             const FloatPoint grip = point(side * 1.94f, .2f, 4.94f);
-            const FloatPoint elbow = point(side * 2.06f, .42f, 5.57f);
-            line(point(side * 1.05f, .50f, 6.62f), elbow, 1.1f, coat);
+            const FloatPoint elbow = point(side * 2.06f, .42f, 5.57f) + riderShift * .4f;
+            line(point(side * 1.05f, .50f, 6.62f) + riderShift * .8f, elbow, 1.1f, coat);
             oval(elbow, .55f, .55f, coat);
             line(elbow, grip, .86f, coat);
             oval(grip, .47f, .47f, dark);
@@ -1371,13 +1380,13 @@ namespace ClaFi::PathArt::HighWire
                 oval(mirror, .42f, .29f, steel);
             }
         }
-        const FloatPoint shoulders = point(0, .5f, 7.12f);
+        const FloatPoint shoulders = point(0, .5f, 7.12f) + riderShift * .8f;
         line(shoulders, head, 1.6f, dark);
         addCurvedPanel(path, seat, shoulders, 1.25f, 1.86f, .36f);
         fill(coat);
         if (detail > 0)
         {
-            const FloatPoint stripe = point(0, .52f, 5.85f);
+            const FloatPoint stripe = point(0, .52f, 5.85f) + riderShift * .5f;
             path.moveTo(stripe - FloatPoint{ 1.35f, .27f });
             path.quadTo(stripe + FloatPoint{ 0, .12f }, stripe + FloatPoint{ 1.35f, -.27f });
             path.lineTo(stripe + FloatPoint{ 1.35f, .1f });
@@ -1389,24 +1398,25 @@ namespace ClaFi::PathArt::HighWire
                 line(seat, shoulders, .16f, leather);
             }
         }
-        oval(head, 1.46f, 1.51f, dark);
-        oval(head - FloatPoint{ 0, .14f }, 1.37f, 1.32f, shell);
+        const SceneFrame headFrame = bike.within(Matrix3x2::Translation(head) * Matrix3x2::Rotation(-.55f * lean));
+        const auto helmetOval = [&](const FloatPoint center, const float width, const float height, const Color color) {
+            headFrame.fillEllipse(center, width, height, SolidColor{ haze(color) });
+        };
+        helmetOval({}, 1.46f, 1.51f, dark);
+        helmetOval({ 0, -.14f }, 1.37f, 1.32f, shell);
         if (view.isApproaching)
         {
-            const FloatPoint visor = head + FloatPoint{ 0, .55f };
-            oval(visor, 1.29f, .65f, dark);
-            oval(visor - FloatPoint{ .18f, .17f }, .86f, .27f, steel);
+            helmetOval({ 0, .55f }, 1.29f, .65f, dark);
+            helmetOval({ -.18f, .38f }, .86f, .27f, steel);
         }
         else if (detail > 0)
         {
-            const FloatPoint vent = head + FloatPoint{ 0, .75f };
-            line(vent - FloatPoint{ .64f, 0 }, vent + FloatPoint{ .64f, 0 }, .23f, leather);
+            headFrame.drawLine({ -.64f, .75f }, { .64f, .75f }, SolidColor{ haze(leather) }, .23f);
         }
         if (detail > 0)
         {
-            oval(head - FloatPoint{ .38f, .85f }, .59f, .24f, Color::between(shell, sky, .59f));
+            helmetOval({ -.38f, -.85f }, .59f, .24f, Color::between(shell, sky, .59f));
         }
-        const FloatPoint lamp = view.isApproaching ? point(0, .09f, 3.68f) : point(0, .91f, 3.32f);
         if (detail > 0)
         {
             const float axle = view.isApproaching ? .12f : .88f;
@@ -1428,7 +1438,7 @@ namespace ClaFi::PathArt::HighWire
         }
         oval(lamp, 1.22f, 1.11f, enamel);
         oval(lamp, .97f, .95f, dark);
-        return lamp;
+        return lens;
     }
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
@@ -3031,9 +3041,12 @@ namespace ClaFi::PathArt::HighWire
                 const float flash = approaching ? headlightFlash : 0.0f;
                 const float intensity = hasVisibleBrakeLights ? 2.2f : 1 + 1.6f * flash;
                 const Color reflectedLight = emission.withOpacity(reflectance * intensity * proximity * lampPresence);
-                forEachLamp(offset, [&](const float x) {
-                    car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
-                });
+                if (!isMotorcycle)
+                {
+                    forEachLamp(offset, [&](const float x) {
+                        car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
+                    });
+                }
                 if (turnSignal != 0)
                 {
                     const float x = turnSignal * (offset + k_turnSignalOffset);
@@ -3055,8 +3068,9 @@ namespace ClaFi::PathArt::HighWire
                         0xFFFFEAD5, 0xFFEB7555, 0xFF648BBF, 0xFFEAC353, 0xFF393545
                     };
                     const Color helmet = k_helmets[(index / 3) % k_helmets.size()];
-                    const FloatPoint lamp = drawMotorcycle(car, view, steering, footDown, paint, helmet,
-                        avenue.theme, haze, path, lampsBehind);
+                    const float turn = (approaching ? -steering : steering) / roadScale;
+                    const FloatPoint lamp = drawMotorcycle(car, view, turn, footDown, paint, helmet,
+                        reflectedLight, avenue.theme, haze, path, lampsBehind);
                     car.toCanvas = car.toCanvas * Matrix3x2::Translation(lamp - FloatPoint{ 0, k_lensY });
                     lensScale = approaching ? FloatPoint{ .7f, 1.4f } : FloatPoint{ .69f, .8f };
                 }
