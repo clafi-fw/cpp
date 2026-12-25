@@ -3,7 +3,6 @@ module ClaFi.PathArt.HighWire.Pedestrians;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.HighWire.StreetLights;
-import ClaFi.PathArt.HighWire.Traffic;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Types;
@@ -392,9 +391,9 @@ namespace ClaFi::PathArt::HighWire
             }
             else if (arrivesOnRed && rank < 5 && pseudoRandom(index, 27) < .20f)
             {
-                // A few walkers step off as the car beside their curb slows for the light.
+                // A few walkers step off in the last second of amber, after the curb lanes clear.
                 constexpr float k_vehicleRedSeconds = (1 - k_walkEnd) * k_signalCycleSeconds;
-                roadEntry = k_vehicleRedSeconds + curbLaneBrakingTime(bank, std::lerp(.35f, .75f, pseudoRandom(index, 28)));
+                roadEntry = k_vehicleRedSeconds - pseudoRandom(index, 28);
             }
             // Each walker takes a moment to notice the quicker walk figure, then holds a brisker pace to the curb.
             constexpr float k_hurryEntrySeconds = (1 - k_walkEnd + k_walkHurryStart) * k_signalCycleSeconds;

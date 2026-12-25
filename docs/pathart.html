@@ -438,14 +438,24 @@ scene.wearTheme(themeIndex);</code></pre>
             lists the pedestrians on the avenue and the side street separately, from far to near.
             Walkers keep their <code>index</code> as they move between <code>people</code> and
             <code>sideStreet</code> at the ice cream shop.</p>
-            <p>Call <code>trafficAt(avenue, signalPhase, crowd.vehicleGreenStart, crowd.leadStarts)</code>.
-            One lead car in each direction starts as soon as the last pedestrian clears its lane.
+            <p>Keep one <code>HighWire::TrafficFlow</code> per scene. Get the signal clock with
+            <code>streetTimeAt(time, k_signalCycleSeconds)</code> and pass it to
+            <code>trafficAt(avenue, signal, crowd.vehicleGreenStart, crowd.leadStarts)</code>.
+            Once space opens behind the last vehicle, the lane waits a random interval before
+            admitting the next one. Each arrival gets a cruising speed. Drivers adjust their speed
+            to the gap and the speed of the vehicle ahead.</p>
+            <p>One lead car in each direction starts as soon as the last pedestrian clears its lane.
             The cars behind it roll forward one at a time as the space ahead opens up.
-            They wait for green before entering the crossing. Pass <code>crowd.vehicleGreenStart</code> to
-            <code>drawCrosswalkGantry()</code> for the lights.</p>
-            <p>The crowd advances in fixed steps between frames. After a seek or a change in street
-            dimensions, it reconstructs a short stretch of motion. Passing positions can differ slightly
-            from uninterrupted playback.</p>
+            When the light turns green, the first follower accelerates into the crossing.
+            Pass <code>crowd.vehicleGreenStart</code> to <code>drawCrosswalkGantry()</code>
+            for the signals.</p>
+            <p>For a street without signals or crossing pedestrians, call
+            <code>trafficAt(avenue, signal, 0, {})</code> with the same clock.</p>
+            <p>As a car or bus slows to a stop, its taillights brighten and the center brake light
+            comes on. When it pulls away, the center light goes out and the taillights dim.</p>
+            <p>The crowd and traffic advance in fixed steps between frames. After a seek or a
+            change in street dimensions, they reconstruct a short stretch of motion. Vehicle and
+            pedestrian positions can differ from uninterrupted playback.</p>
             <p>Implement <code>dragView()</code> to move the scene during a drag and
             <code>scrollView()</code> to handle wheel notches. For zoom at the pointer, override
             <code>scrollViewAt(notches, point)</code>. MillScene passes the pointer position in scene

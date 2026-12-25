@@ -1,6 +1,7 @@
 export module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Types;
@@ -25,8 +26,6 @@ namespace ClaFi::PathArt::HighWire
 
         void draw() const;
     };
-
-    export float curbLaneBrakingTime(int bank, float progress);
 
     export struct WindowReflections
     {
@@ -57,6 +56,7 @@ namespace ClaFi::PathArt::HighWire
         float depth;
         float farBumper;
         float lateral;
+        bool hasVisibleBrakeLights;
 
         [[nodiscard]] constexpr float halfWidth() const { return isBus ? k_busHalfWidth : 5.9f; }
         [[nodiscard]] constexpr float lampOffset() const { return halfWidth() - 1.8f; }
@@ -67,8 +67,50 @@ namespace ClaFi::PathArt::HighWire
         std::array<std::vector<Vehicle>, 6> lanes;
     };
 
-    export [[nodiscard]] Traffic trafficAt(const Avenue&, float cycleTime, float greenStart,
-        const std::array<float, 6>& leadStarts);
+    export class TrafficFlow
+    {
+    public:
+        [[nodiscard]] Traffic trafficAt(const Avenue&, SceneTime signal, float greenStart,
+            const std::array<float, 6>& leadStarts);
+    private:
+        struct Driver
+        {
+            int index{};
+            bool isBus{};
+            float lateralOffset{};
+            float reaction{};
+            float cruise{};
+            float acceleration{};
+            float position{};
+            float previous{};
+            float speed{};
+            float queueOffset{};
+            float startDelay{};
+            float rollAcceleration{};
+            bool isBraking{};
+        };
+
+        struct Lane
+        {
+            std::vector<Driver> drivers{};
+            std::minstd_rand arrivals{};
+            float entryDelay{};
+            int nextIndex{};
+            int waitingIndex{ -1 };
+            float direction{};
+            float stopLine{};
+            float busStopLine{};
+        };
+    private:
+        void fill(const Avenue&, SceneTime signal);
+        void admit(Lane&, int laneIndex, bool isFilling);
+        void advance(Lane&, int tick, float greenStart, float leadStart) const;
+    private:
+        std::array<Lane, 6> m_lanes{};
+        std::int64_t m_cycle{};
+        int m_tick{ -1 };
+        float m_bodyScale{};
+    };
 
     export void drawHeadlightBeams(const Avenue&, const SceneFrame& ground, const Traffic&);
 

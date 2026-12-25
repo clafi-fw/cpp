@@ -30,6 +30,8 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_lensY{ -1.875f };
     constexpr Color k_headlightColor{ 0xFFFFF8E5 };
+    constexpr Color k_tailLightColor{ 0xFFD52B28 };
+    constexpr Color k_brakeLightColor{ 0xFFFF503B };
 
     struct HeadlightBeams
     {
@@ -1064,6 +1066,16 @@ namespace ClaFi::PathArt::HighWire
         addWheels(path, vehicle, view, point);
         fill(glass);
         fillPanel({ -2.65f, -2.48f, 2.65f, -1.27f }, distantGlass);
+        if (vehicle.hasVisibleBrakeLights && pixelWidth > 7)
+        {
+            const FloatPoint center = isBus ? point(0, 0, busSill - .8f) : point(0, sill + .016f, 4.1f);
+            const float presence = smoothStep(7, 16, pixelWidth);
+            const Color light = haze.glowing(k_brakeLightColor);
+            car.drawGlow(center, 2.4f, light.withOpacity(.64f * presence), .55f);
+            const FloatRect lens = FloatRect::FromCenter(center, { 1.65f, .34f });
+            const float radius = .22f * view.pixelsPerUnit;
+            car.canvas.fillRoundedRectangle(car.toCanvas.mapRect(lens), radius, radius, light.withOpacity(presence));
+        }
         if (detail == 0)
         {
             return;
@@ -1096,97 +1108,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    // The integral of a linear speed ramp rounds off both braking and pulling away.
-    float rampedTravelTime(const float time, const float rampTime)
-    {
-        const float ramp = std::clamp(time, 0.0f, rampTime);
-        return .5f * ramp * ramp / rampTime + std::max(0.0f, time - rampTime);
-    }
-
-    struct LaneCar
-    {
-        int index;
-        bool bus;
-        float arrivalSeconds;
-        float releaseSeconds;
-        float rollDelayFromLead;
-        float cruiseSpeed;
-        float rampTime;
-        float bumperGap;
-        float paceFrequency;
-        float pacePhase;
-        float initialPace;
-        float paceSwing;
-        float lateralOffset;
-    };
-
     constexpr int k_busInterval{ 6 };
-    constexpr int k_laneCapacity{ 32 };
-
-    std::vector<LaneCar> makeTrafficLane(const int lane)
-    {
-        struct Lane
-        {
-            int carCount;
-            float speed;
-        };
-        constexpr std::array<Lane, 6> k_lanes{ {
-            { 20, .031f }, { 23, .032f }, { 32, .049f },
-            { 31, .054f }, { 23, .030f }, { 21, .029f }
-        } };
-        static_assert(std::ranges::max(k_lanes, {}, &Lane::carCount).carCount <= k_laneCapacity);
-        const auto [carCount, speed] = k_lanes[lane];
-        const bool busLane = lane == 0 || lane == 5;
-        const bool fastLane = lane == 2 || lane == 3;
-        const float firstArrival = -2.60f + 2.35f * pseudoRandom(lane, 17);
-        // Spread arrivals up to amber. The next lane leader brakes for the upcoming red.
-        const float headway = (k_amberStart * k_signalCycleSeconds - firstArrival) / carCount;
-        float releaseSeconds = k_earliestVehicleGreen * k_signalCycleSeconds;
-        float rollDelayFromLead = 0;
-        std::vector<LaneCar> cars;
-        cars.reserve(carCount);
-        for (int place = 0; place < carCount; ++place)
-        {
-            const int index = lane * k_laneCapacity + place;
-            const bool bus = busLane && place % k_busInterval == (lane == 0 ? 1 : 3);
-            const float clearance = pseudoRandom(index, 7);
-            const float gap = 4.5f + 2.5f * clearance * clearance;
-            const float reaction = pseudoRandom(index, 29);
-            if (place == 0)
-            {
-                releaseSeconds += std::lerp(-.30f, 2.2f, reaction);
-            }
-            else
-            {
-                releaseSeconds += fastLane ? std::lerp(.25f, .85f, reaction) : std::lerp(.35f, 1.25f, reaction);
-                rollDelayFromLead += std::lerp(.25f, .45f, reaction);
-            }
-            const float arrivalOffset = place == 0 ? 0.0f : .32f * (pseudoRandom(index, 3) - .5f);
-            const float arrival = firstArrival + headway * (place + arrivalOffset);
-            const float cruise = speed * (4.0f / 3) * (1.055f + .20f * clearance);
-            const float ramp = (bus ? 1.5f : .75f) + 1.15f * pseudoRandom(index, 13);
-            const float frequency = k_2Pi / (7.0f + 2.0f * pseudoRandom(index, 21));
-            const float phase = k_2Pi * pseudoRandom(index, 24);
-            const float swing = .17f + .14f * pseudoRandom(index, 26);
-            const float lateralOffset = 9 * (pseudoRandom(index, 6) - .5f);
-            cars.push_back({
-                .index = index,
-                .bus = bus,
-                .arrivalSeconds = arrival,
-                .releaseSeconds = releaseSeconds,
-                .rollDelayFromLead = rollDelayFromLead,
-                .cruiseSpeed = cruise,
-                .rampTime = ramp,
-                .bumperGap = gap,
-                .paceFrequency = frequency,
-                .pacePhase = phase,
-                .initialPace = std::sin(phase),
-                .paceSwing = swing,
-                .lateralOffset = lateralOffset
-            });
-        }
-        return cars;
-    }
 
     // Invert the road projection starting at the adjacent bumper.
     float roadDistanceAtDepth(const float depth, float distance)
@@ -1215,141 +1137,298 @@ namespace ClaFi::PathArt::HighWire
         return std::abs(roadDistanceAtDepth(behind, distance) - distance);
     }
 
-    const std::vector<LaneCar>& trafficLane(const int lane)
-    {
-        static const std::array k_lanes{ makeTrafficLane(0), makeTrafficLane(1), makeTrafficLane(2),
-            makeTrafficLane(3), makeTrafficLane(4), makeTrafficLane(5) };
-        return k_lanes[lane];
-    }
-
-    float curbLaneBrakingTime(const int bank, const float progress)
-    {
-        const LaneCar& lead = trafficLane(bank == 0 ? 0 : 5).front();
-        return std::lerp(lead.arrivalSeconds - lead.rampTime, lead.arrivalSeconds, progress);
-    }
-
-    void forEachLaneCar(const int lane, const float phase, const float greenStart, const float leadStart, const float bodyScale,
-        const auto& visit)
-    {
-        const std::vector<LaneCar>& cars = trafficLane(lane);
-        const float direction = lane < 3 ? -1.0f : 1.0f;
-        // Leave room above the walkers' heads in the lower camera's view.
-        const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
-            k_signalCrossingDistance);
-        const float stopLine = direction < 0
-            ? -roadDistanceAtDepth(k_signalCrossingDepth * (1 - k_vehicleStopGap * bodyScale), k_signalCrossingDistance)
-            : nearEdge - bumperSpacing(nearEdge, direction, cars.front().bus, k_vehicleStopGap, bodyScale);
-        // All three signal cycles use the same standing queue.
-        struct QueueStop
-        {
-            float position{};
-            float arrival{};
-            float ramp{};
-        };
-        std::array<QueueStop, k_laneCapacity> queue;
-        float stop = stopLine;
-        for (std::size_t place = 0; place < cars.size(); ++place)
-        {
-            const LaneCar& car = cars[place];
-            if (place > 0)
-            {
-                const bool isNearerBus = direction < 0 ? cars[place - 1].bus : car.bus;
-                stop -= bumperSpacing(direction * stop, direction, isNearerBus, car.bumperGap, bodyScale);
-            }
-            const float arrival = car.arrivalSeconds - (stopLine - stop) / car.cruiseSpeed;
-            queue[place] = {
-                stop,
-                arrival,
-                std::min(car.releaseSeconds - arrival, car.rampTime)
-            };
-        }
-        // Shift the drivers' reactions with the actual green, then ease back onto the timetable by amber.
-        const float shift = 1 - smoothStep(greenStart, k_amberStart, phase);
-        const float signalDelay = (greenStart - k_earliestVehicleGreen) * k_signalCycleSeconds;
-        // Only the lead driver can enter the crossing before green.
-        const float scheduled = cars.front().releaseSeconds;
-        const float leadRelease = leadStart > 0 ? leadStart * k_signalCycleSeconds
-            : std::max(greenStart * k_signalCycleSeconds, scheduled + signalDelay);
-        const float leadDelay = leadRelease - scheduled;
-        float leader = std::numeric_limits<float>::infinity();
-        bool busAhead = cars.back().bus;
-        // The previous green's last car can still be ahead of the next queue.
-        for (const int cycleOffset : { 1, 0, -1 })
-        {
-            const float seconds = (phase + cycleOffset) * k_signalCycleSeconds;
-            for (std::size_t place = 0; place < cars.size(); ++place)
-            {
-                const LaneCar& car = cars[place];
-                const bool nearerBus = direction < 0 ? busAhead : car.bus;
-                const QueueStop& target = queue[place];
-                float travel = seconds - target.arrival;
-                if (target.ramp > 0)
-                {
-                    const float delay = place == 0 ? leadDelay : signalDelay;
-                    const float departureSeconds = seconds - (cycleOffset == 0 ? delay * shift : 0);
-                    travel = rampedTravelTime(departureSeconds - car.releaseSeconds, target.ramp)
-                        - rampedTravelTime(target.arrival - seconds, target.ramp);
-                }
-                // Integrate the change in cruising speed from the driver's own stopping position.
-                const float paceChange = (std::sin(car.pacePhase + car.paceFrequency * travel) - car.initialPace)
-                    / car.paceFrequency;
-                float freePosition = target.position + car.cruiseSpeed * (travel + car.paceSwing * paceChange);
-                const float rollStart = leadRelease + car.rollDelayFromLead;
-                if (cycleOffset == 0 && leadStart > 0 && place > 0 && target.arrival <= rollStart)
-                {
-                    // Each driver takes the space ahead and rejoins the normal schedule over four spaces.
-                    const float space = queue[place - 1].position - target.position;
-                    const float roll = smoothStep(0, 1.6f + .4f * car.rampTime, seconds - rollStart);
-                    const float underway = smoothStep(0, 4 * space, freePosition - target.position);
-                    freePosition += space * roll * (1 - underway);
-                }
-                const float spacing = bumperSpacing(direction * leader, direction, nearerBus, car.bumperGap, bodyScale);
-                const float limit = leader - spacing;
-                // Shrink the easing distance to zero at a stop so the leader cannot pull a waiting driver forward.
-                const float catchupDistance = std::min(.28f * spacing, std::abs(freePosition - target.position));
-                const float blend = std::max(0.0f, catchupDistance - std::abs(limit - freePosition));
-                leader = std::min(freePosition, limit);
-                if (blend > 0)
-                {
-                    leader -= .25f * blend * blend / catchupDistance;
-                }
-                busAhead = car.bus;
-                const float distance = direction * leader;
-                if (distance >= 0 && distance < 1)
-                {
-                    visit(car, roadDepthAtDistance(distance));
-                }
-            }
-        }
-    }
-
     float laneCenter(const Avenue& avenue, const int lane)
     {
         return (lane - 2.5f) * avenue.roadHalfWidth / 3;
     }
 
-    Traffic trafficAt(const Avenue& avenue, const float cycleTime, const float greenStart,
+    constexpr float k_bumperGap{ 5.3f };
+    constexpr int k_trafficSteps{ 60 };
+    constexpr int k_trafficCycle = k_signalCycleSeconds * k_trafficSteps;
+    constexpr int k_trafficAmberTick = static_cast<int>(k_amberStart * k_trafficCycle);
+
+    // The paint and driver traits repeat. Admission depends only on the space at the entrance.
+    constexpr int k_driverSeedCount = k_busInterval * 4096;
+
+    Traffic TrafficFlow::trafficAt(const Avenue& avenue, const SceneTime signal, const float greenStart,
         const std::array<float, 6>& leadStarts)
     {
-        const float bodyScale = avenue.depthFractionPerRoadUnit();
-        Traffic traffic;
-        for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
+        const double time = static_cast<double>(signal.cycleTime) * k_trafficCycle;
+        const int tick = static_cast<int>(time) + 1;
+        const float fraction = static_cast<float>(time - (tick - 1));
+        int steps = tick - m_tick;
+        if (signal.cyclesPassed != m_cycle)
         {
-            std::vector<Vehicle>& vehicles = traffic.lanes[lane];
-            vehicles.reserve(trafficLane(lane).size());
-            const float laneX = laneCenter(avenue, lane);
-            forEachLaneCar(lane, cycleTime, greenStart, leadStarts[lane], bodyScale, [&](const LaneCar& car, const float depth) {
-                const float farBumper = depth * (1 - carLength(car.bus, depth) * bodyScale);
-                const float lateral = laneX + car.lateralOffset;
-                vehicles.push_back({ car.index, car.bus, depth, farBumper, lateral });
-            });
+            steps = m_cycle < signal.cyclesPassed && m_cycle + 1 == signal.cyclesPassed ? steps + k_trafficCycle : -1;
+        }
+        // On a seek or resize, replay from the last amber with a full, moving road.
+        if (m_tick < 0 || steps < 0 || steps > k_trafficCycle || m_bodyScale != avenue.depthFractionPerRoadUnit())
+        {
+            fill(avenue, signal);
+            steps = (tick - k_trafficAmberTick + k_trafficCycle) % k_trafficCycle + 1;
+        }
+        for (int step = steps - 1; step >= 0; --step)
+        {
+            const int phase = (tick - step + k_trafficCycle) % k_trafficCycle;
+            for (int i = 0; i < std::ssize(m_lanes); ++i)
+            {
+                advance(m_lanes[i], phase, greenStart, leadStarts[i]);
+                admit(m_lanes[i], i, false);
+            }
+        }
+        m_tick = tick;
+        m_cycle = signal.cyclesPassed;
+
+        Traffic traffic;
+        for (int i = 0; i < std::ssize(m_lanes); ++i)
+        {
+            const Lane& lane = m_lanes[i];
+            std::vector<Vehicle>& vehicles = traffic.lanes[i];
+            vehicles.reserve(lane.drivers.size());
+            const float laneX = laneCenter(avenue, i);
+            for (const Driver& car : lane.drivers)
+            {
+                const float distance = lane.direction * std::lerp(car.previous, car.position, fraction);
+                if (distance >= 0 && distance < 1)
+                {
+                    const float depth = roadDepthAtDistance(distance);
+                    const float farBumper = depth * (1 - carLength(car.isBus, depth) * m_bodyScale);
+                    vehicles.push_back({ car.index, car.isBus, depth, farBumper, laneX + car.lateralOffset,
+                        lane.direction > 0 && car.isBraking });
+                }
+            }
             // Draw both queues from far to near so a roof can hide the next bumper.
-            if (lane < 3)
+            if (lane.direction < 0)
             {
                 std::ranges::reverse(vehicles);
             }
         }
         return traffic;
+    }
+
+    void TrafficFlow::fill(const Avenue& avenue, const SceneTime signal)
+    {
+        m_bodyScale = avenue.depthFractionPerRoadUnit();
+        // Leave room above the walkers' heads in the lower camera's view.
+        const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
+            k_signalCrossingDistance);
+        const int seed = static_cast<int>(signal.cyclesPassed % k_driverSeedCount);
+        const auto firstLane = static_cast<std::uint32_t>(signal.cyclesPassed) * static_cast<std::uint32_t>(m_lanes.size());
+        const float farStop = -roadDistanceAtDepth(k_signalCrossingDepth * (1 - k_vehicleStopGap * m_bodyScale),
+            k_signalCrossingDistance);
+        const float nearStop = nearEdge - bumperSpacing(nearEdge, 1, false, k_vehicleStopGap, m_bodyScale);
+        const float nearBusStop = nearEdge - bumperSpacing(nearEdge, 1, true, k_vehicleStopGap, m_bodyScale);
+        for (int i = 0; i < std::ssize(m_lanes); ++i)
+        {
+            Lane& lane = m_lanes[i];
+            lane.drivers.clear();
+            lane.arrivals.seed(9871u + 2654435761u * (firstLane + i));
+            lane.nextIndex = i * k_driverSeedCount + (seed + k_driverSeedCount + i) % k_driverSeedCount;
+            lane.waitingIndex = -1;
+            lane.direction = i < 3 ? -1.0f : 1.0f;
+            lane.stopLine = i < 3 ? farStop : nearStop;
+            lane.busStopLine = i < 3 ? farStop : nearBusStop;
+            std::size_t count{};
+            do
+            {
+                count = lane.drivers.size();
+                admit(lane, i, true);
+            }
+            while (count != lane.drivers.size());
+        }
+    }
+
+    void TrafficFlow::admit(Lane& lane, const int laneIndex, const bool isFilling)
+    {
+        constexpr std::array k_speeds{ .031f, .032f, .049f, .054f, .030f, .029f };
+        const float entry = lane.direction < 0 ? -1.0f : 0.0f;
+        const int index = lane.nextIndex;
+        const bool isBus = (laneIndex == 0 || laneIndex == 5) && index % k_busInterval == 0;
+        float position = entry + 1;
+        float room = std::numeric_limits<float>::infinity();
+        float rearSpeed = 0;
+        if (!lane.drivers.empty())
+        {
+            const Driver& rear = lane.drivers.back();
+            const bool isNearerBus = lane.direction < 0 ? rear.isBus : isBus;
+            position = rear.position - bumperSpacing(lane.direction * rear.position, lane.direction,
+                isNearerBus, k_bumperGap, m_bodyScale);
+            rearSpeed = rear.speed;
+            room = position - entry;
+            if (isFilling)
+            {
+                // On a seek, place the cars as if those entry intervals had already elapsed.
+                room = lane.entryDelay * rearSpeed;
+                position -= room;
+            }
+            if (position < entry)
+            {
+                return;
+            }
+            if (!isFilling && lane.entryDelay > 0)
+            {
+                lane.entryDelay -= 1.0f / k_trafficSteps;
+                return;
+            }
+        }
+        const auto draw = [&]() {
+            return static_cast<float>(lane.arrivals()) / static_cast<float>(std::minstd_rand::max());
+        };
+        const float laneSpeed = k_speeds[laneIndex] * (4.0f / 3);
+        const float cruise = laneSpeed * std::lerp(.85f, 1.75f, draw());
+        const float reaction = std::lerp(.25f, .45f, pseudoRandom(index, 29));
+        const float ramp = (isBus ? 1.5f : .75f) + 1.15f * pseudoRandom(index, 13);
+        const float start = isFilling ? position : entry;
+        const float acceleration = cruise / ramp;
+        // A faster arrival needs enough road to brake behind the last car.
+        const float speed = std::min(cruise, std::sqrt(rearSpeed * rearSpeed + 2 * acceleration * room));
+        lane.drivers.push_back({
+            .index = index,
+            .isBus = isBus,
+            .lateralOffset = 9 * (pseudoRandom(index, 6) - .5f),
+            .reaction = reaction,
+            .cruise = cruise,
+            .acceleration = acceleration,
+            .position = start,
+            .previous = start - speed / k_trafficSteps,
+            .speed = speed,
+            .startDelay = reaction,
+            .rollAcceleration = acceleration,
+            .isBraking = speed == 0
+        });
+        // The next arrival waits for space, then for its own interval.
+        lane.entryDelay = std::lerp(.10f, .60f, draw());
+        // Keep driver seeds small enough for pseudoRandom to distinguish neighbors.
+        lane.nextIndex = laneIndex * k_driverSeedCount + (index + 1) % k_driverSeedCount;
+    }
+
+    void TrafficFlow::advance(Lane& lane, const int tick, const float greenStart, const float leadStart) const
+    {
+        constexpr float k_step = 1.0f / k_trafficSteps;
+        const float seconds = tick * k_step;
+        const float green = greenStart * k_signalCycleSeconds;
+        const auto stopLine = [&](const Driver& car) {
+            return car.isBus ? lane.busStopLine : lane.stopLine;
+        };
+        if (greenStart == 0)
+        {
+            lane.waitingIndex = -1;
+        }
+        else if (tick == k_trafficAmberTick)
+        {
+            // If everyone on the road is already committed, stop the next arrival.
+            lane.waitingIndex = lane.nextIndex;
+            for (const Driver& car : lane.drivers)
+            {
+                const float brakingDistance = .5f * car.speed * car.speed / car.acceleration;
+                if (car.position + brakingDistance <= stopLine(car))
+                {
+                    lane.waitingIndex = car.index;
+                    break;
+                }
+            }
+        }
+        if (lane.waitingIndex >= 0 && tick < k_trafficAmberTick)
+        {
+            const float reaction = std::max(0.0f, std::lerp(-.30f, 2.2f, pseudoRandom(lane.waitingIndex, 29)));
+            const float release = leadStart > 0 ? leadStart * k_signalCycleSeconds : green + reaction;
+            if (seconds >= release)
+            {
+                lane.waitingIndex = -1;
+            }
+        }
+
+        bool isClearing = lane.waitingIndex >= 0 && tick >= k_trafficAmberTick;
+        bool isQueuing = false;
+        const Driver* leader = nullptr;
+        for (Driver& car : lane.drivers)
+        {
+            car.previous = car.position;
+            float limit = std::numeric_limits<float>::infinity();
+            float limitSpeed = 0;
+            float spacing = 0;
+            if (leader)
+            {
+                const bool isNearerBus = lane.direction < 0 ? leader->isBus : car.isBus;
+                spacing = bumperSpacing(lane.direction * leader->position, lane.direction, isNearerBus, k_bumperGap,
+                    m_bodyScale);
+                if (isQueuing && leader->isBraking && leader->speed < .6f * leader->cruise)
+                {
+                    // Hold the same clearance for this stop, with occasional larger gaps.
+                    const float choice = pseudoRandom(car.index, static_cast<float>(lane.waitingIndex));
+                    const float clearance = 3.5f + 8.0f * choice * choice;
+                    const float stopped = bumperSpacing(lane.direction * leader->position, lane.direction,
+                        isNearerBus, clearance, m_bodyScale);
+                    const float moving = smoothStep(0, .6f * leader->cruise, leader->speed);
+                    car.queueOffset = (stopped - spacing) * (1 - moving);
+                }
+                else if (car.queueOffset != 0)
+                {
+                    // Recover the moving gap gradually, without moving a waiting car.
+                    const float travel = .5f * (leader->position - leader->previous);
+                    car.queueOffset -= std::clamp(car.queueOffset, -travel, travel);
+                }
+                spacing += car.queueOffset;
+                limit = leader->position - spacing;
+                limitSpeed = leader->speed;
+            }
+            if (car.index == lane.waitingIndex)
+            {
+                isClearing = false;
+                isQueuing = true;
+                limit = std::min(limit, stopLine(car));
+                limitSpeed = 0;
+            }
+
+            const float gap = std::max(0.0f, limit - car.position);
+            const float previousSpeed = car.speed;
+            const bool isRolling = leadStart > 0 && seconds < green && lane.waitingIndex < 0 && leader;
+            if (previousSpeed == 0 && leader && limitSpeed > 0 && car.startDelay > 0)
+            {
+                car.startDelay -= k_step;
+                if (isRolling)
+                {
+                    // Use only half the freed space before green so the follower can keep accelerating.
+                    const float remaining = std::max(k_step, green - seconds);
+                    car.rollAcceleration = std::min(car.acceleration, spacing / (remaining * remaining));
+                }
+            }
+            const float acceleration = isRolling ? car.rollAcceleration : car.acceleration;
+            float targetSpeed = car.cruise;
+            // Drivers committed at amber keep going while their stopping distance allows it.
+            const bool canCoast = !isClearing || car.position > lane.direction * k_signalCrossingDistance + car.cruise;
+            if (limitSpeed > 0 && canCoast)
+            {
+                // Anticipate how much the gap will close while the driver reacts.
+                constexpr float k_followSeconds = .35f;
+                const float closingSpeed = previousSpeed - limitSpeed;
+                const float room = gap - .35f * car.reaction * closingSpeed - k_followSeconds * previousSpeed;
+                const float response = room / (5 * car.reaction * car.reaction);
+                const float adjustedSpeed = std::max(.70f * limitSpeed, previousSpeed + response * k_step);
+                targetSpeed = std::min(car.cruise, adjustedSpeed);
+            }
+            const float safeSpeed = std::sqrt(limitSpeed * limitSpeed + 2 * car.acceleration * gap);
+            float speed = std::min({ targetSpeed, safeSpeed, previousSpeed + acceleration * k_step });
+            if (previousSpeed == 0 && leader && car.startDelay > 0)
+            {
+                speed = 0;
+            }
+            car.position += std::min(gap, speed * k_step);
+            car.speed = car.position == car.previous ? 0.0f : speed;
+            if (car.speed == 0 && limitSpeed == 0)
+            {
+                car.startDelay = car.index == lane.waitingIndex ? 0.0f : car.reaction;
+            }
+            // Ignore small corrections in speed to keep the brake lights from flickering.
+            const bool isSlowing = previousSpeed - car.speed > .25f * car.acceleration * k_step;
+            car.isBraking = car.speed == 0 || isSlowing;
+            leader = &car;
+        }
+        const float exit = lane.direction < 0 ? 0.0f : 1.0f;
+        if (!lane.drivers.empty() && lane.drivers.front().previous >= exit)
+        {
+            lane.drivers.erase(lane.drivers.begin());
+        }
     }
 
     void drawHeadlightBeams(const Avenue& avenue, const SceneFrame& ground, const Traffic& traffic)
@@ -1441,7 +1520,7 @@ namespace ClaFi::PathArt::HighWire
             for (std::size_t i = 0; i < vehicles.size(); ++i)
             {
                 const Vehicle& vehicle = vehicles[i];
-                const auto& [index, bus, depth, farBumper, lateral] = vehicle;
+                const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights] = vehicle;
                 if (depth < farDepth || depth >= nearDepth)
                 {
                     continue;
@@ -1480,10 +1559,12 @@ namespace ClaFi::PathArt::HighWire
                 const AvenueHaze haze = avenue.streetHaze(depth);
                 const float offset = vehicle.lampOffset();
                 const float proximity = smoothStep(.06f, .45f, depth);
-                const Color emission = haze.glowing(approaching ? 0xFFFFFBF1 : 0xFFFF382D);
+                const Color rearLight = hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
+                const Color emission = haze.glowing(approaching ? Color{ 0xFFFFFBF1 } : rearLight);
                 // Mirror each lamp across the road before the body covers the top of its reflection.
                 const float reflectance = isMoonlit(avenue.theme) ? .13f : .085f;
-                const Color reflectedLight = emission.withOpacity(reflectance * proximity * lampPresence);
+                const float intensity = hasVisibleBrakeLights ? 2.2f : 1.0f;
+                const Color reflectedLight = emission.withOpacity(reflectance * intensity * proximity * lampPresence);
                 for (const float x : { -offset, offset })
                 {
                     car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
@@ -1506,7 +1587,8 @@ namespace ClaFi::PathArt::HighWire
                     lightRearPanel(car, vehicle, vehicles[i + 1], avenue.theme, haze, roadScale);
                 }
                 const float distance = 1 - proximity;
-                const float radius = (approaching ? 4.2f : 3.6f) * lensHalfWidth(distance);
+                const float rearRadius = hasVisibleBrakeLights ? 5.4f : 3.2f;
+                const float radius = (approaching ? 4.2f : rearRadius) * lensHalfWidth(distance);
                 const float haloRadius = radius * car.toCanvas.a;
                 const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
                     car.toCanvas.transform({ offset, k_lensY })).inflated(haloRadius);

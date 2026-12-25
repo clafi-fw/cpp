@@ -152,6 +152,7 @@ namespace ClaFi::PathArt
         bool m_visibleLayersReady{};
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
         HighWire::PedestrianFlow m_pedestrians{};
+        HighWire::TrafficFlow m_traffic{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
 }
