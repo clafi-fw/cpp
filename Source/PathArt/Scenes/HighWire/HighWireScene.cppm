@@ -108,7 +108,8 @@ namespace ClaFi::PathArt
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;
             HighWire::WindowReflections windowReflections;
-            std::optional<ProgressiveSceneLayer> gpuPavement{};
+            std::optional<ProgressiveSceneLayer> pavement{};
+            Graphics::BackendType pavementBackend{ Graphics::BackendType::Cpu };
 
             template<typename Visit>
             void forEachLayer(Visit&&);

@@ -17,6 +17,8 @@ namespace ClaFi
 {
     namespace
     {
+        thread_local int g_threadLimit{ std::numeric_limits<int>::max() };
+
         // The device names Windows keeps, which no file takes, with an extension after them or not.
         constexpr std::array<std::wstring_view, 30> k_deviceNames{
             L"con", L"prn", L"aux", L"nul",
@@ -853,6 +855,11 @@ namespace ClaFi
         return result;
     }
 
+    ScopedPushPop<int> limitSpreadOverCores(const int threads)
+    {
+        return { g_threadLimit, std::clamp(threads, 1, g_threadLimit) };
+    }
+
     // The calling thread takes indices as well, so a count of 1 runs on it alone.
     void spreadOverCores(const int count, const std::function<void(int)>& job)
     {
@@ -862,7 +869,7 @@ namespace ClaFi
                 job(index);
         };
         const int cores = static_cast<int>(std::thread::hardware_concurrency());
-        const int helperCount = std::min(count, cores) - 1;
+        const int helperCount = std::min({ count, cores, g_threadLimit }) - 1;
         std::vector<std::future<void>> helpers;
         for (int helper = 0; helper < helperCount; ++helper)
             helpers.push_back(std::async(std::launch::async, work));

@@ -573,6 +573,8 @@ namespace ClaFi
         std::chrono::sys_seconds now);
     // Runs `job` for every index below `count`, spread over the processor's cores. See UI-Types
     export void spreadOverCores(int count, const std::function<void(int)>& job);
+    // Caps the thread count for spreadOverCores in this scope. See UI-Types#spreadovercores
+    export [[nodiscard]] ScopedPushPop<int> limitSpreadOverCores(int threads);
 
     // Append a Unicode scalar, replacing an invalid value with U+FFFD.
     export void appendCodePoint(std::wstring&, char32_t codePoint);

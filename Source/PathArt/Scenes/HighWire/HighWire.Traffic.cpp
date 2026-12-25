@@ -3213,11 +3213,50 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    bool canPaintInRows(const Canvas& canvas)
+    {
+        return canvas.backend()->type() == BackendType::Cpu && canvas.transform() == Matrix3x2::Identity()
+            && !Cpu::g_rasterBuffers.hasActiveClip;
+    }
+
+    struct BeamPool
+    {
+        Matrix3x2 transform;
+        IntRect area;
+        Brush light;
+    };
+
+    void compositeBeams(const PixelView& target, const std::span<const BeamPool> beams)
+    {
+        IntRect bounds{};
+        for (const BeamPool& beam : beams)
+        {
+            bounds.unionWith(beam.area);
+        }
+        // Each worker owns whole rows and applies overlapping beams in their original order.
+        constexpr int k_bandHeight = 64;
+        spreadOverCores((bounds.height() + k_bandHeight - 1) / k_bandHeight, [&](const int i) {
+            const int y = bounds.top + i * k_bandHeight;
+            const IntRect band = { bounds.left, y, bounds.right, y + k_bandHeight };
+            for (const BeamPool& beam : beams)
+            {
+                IntRect area = beam.area;
+                if (area.intersectWith(band))
+                {
+                    const PixelView pixels = target.subView(area.toFloat());
+                    Cpu::g_rasterBuffers.composite(pixels, beam.light, &beam.transform, 1, false);
+                }
+            }
+        });
+    }
+
     void drawHeadlightBeams(const Avenue& avenue, const SceneFrame& ground, const Traffic& traffic)
     {
         const float height = avenue.height - avenue.horizon;
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const FloatRect clip = ground.canvas.clipBox();
+        const bool useRows = canPaintInRows(ground.canvas);
+        std::vector<BeamPool> pools;
         for (int lane = 3; lane < std::ssize(traffic.lanes); ++lane)
         {
             for (const Vehicle& vehicle : traffic.lanes[lane])
@@ -3253,9 +3292,26 @@ namespace ClaFi::PathArt::HighWire
                     const SceneFrame pool = ground.within({ .a = halfWidth,
                         .c = (front + x) * halfLength, .d = height * halfLength,
                         .e = (front + x) * middle, .f = avenue.horizon + height * middle });
-                    pool.fillRectangle({ -1, -1, 1, 1 }, beam);
+                    if (!useRows)
+                    {
+                        pool.fillRectangle({ -1, -1, 1, 1 }, beam);
+                        return;
+                    }
+                    // The gradient fades to zero at the unit circle. Its projected ellipse
+                    // bounds all the light, so the sheared rectangle needs no separate mask.
+                    const Matrix3x2& axes = pool.toCanvas;
+                    const FloatPoint extent = { std::hypot(axes.a, axes.c), std::hypot(axes.b, axes.d) };
+                    IntRect area = FloatRect::FromCenter(axes.transform({}), extent).roundedOut();
+                    if (area.intersectWith(clip.roundedOut()))
+                    {
+                        pools.push_back({ axes, area, beam });
+                    }
                 });
             }
+        }
+        if (!pools.empty())
+        {
+            compositeBeams(ground.canvas.backend()->stagingView(clip), pools);
         }
     }
 
@@ -3437,11 +3493,13 @@ namespace ClaFi::PathArt::HighWire
         Canvas& surface = ground.canvas;
         const FloatRect clip = surface.clipBox();
         const BackendType backend = surface.backend()->type();
-        const bool useBatches = backend == BackendType::Direct2D && surface.transform() == Matrix3x2::Identity();
+        const bool useRows = canPaintInRows(surface);
+        const bool useBatches = useRows
+            || (backend == BackendType::Direct2D && surface.transform() == Matrix3x2::Identity());
         std::vector<TrafficBatch> batches = projectTraffic(avenue, ground, traffic, farDepth, nearDepth,
             deferredLamps != nullptr, useBatches);
 
-        // A large close-up costs more to rasterize and transfer than to draw directly on the device.
+        // Direct2D can draw a large close-up faster than it can be rasterized and uploaded.
         constexpr int k_vehiclePixelLimit = 128000;
         constexpr int k_lanePixelLimit = 256000;
         std::vector<TrafficBatch*> toPaint;
@@ -3449,7 +3507,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const IntSize size = batch.bounds.dimensions();
             const int limit = batch.vehicles.size() == 1 ? k_vehiclePixelLimit : k_lanePixelLimit;
-            const bool useWorker = useBatches && size.x * size.y <= limit;
+            const bool useWorker = useRows || (useBatches && size.x * size.y <= limit);
             if (useWorker)
             {
                 toPaint.push_back(&batch);
@@ -3600,9 +3658,18 @@ namespace ClaFi::PathArt::HighWire
             });
         }
         // Composite in lane and depth order, including riders passing between lanes.
+        std::vector<PixelView> views;
+        if (useRows)
+        {
+            views.reserve(batches.size());
+        }
         for (TrafficBatch& batch : batches)
         {
-            if (batch.pixels.empty())
+            if (useRows)
+            {
+                views.push_back(batch.pixels.pixelView(batch.bounds.topLeft().toFloat()));
+            }
+            else if (batch.pixels.empty())
             {
                 drawBatch(batch, surface);
             }
@@ -3617,6 +3684,10 @@ namespace ClaFi::PathArt::HighWire
                     deferredLamps->push_back(std::move(lamps));
                 }
             }
+        }
+        if (!views.empty())
+        {
+            surface.drawPixelViews(views);
         }
     }
 }

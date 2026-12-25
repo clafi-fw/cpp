@@ -409,9 +409,9 @@ namespace ClaFi::PathArt
             visit(layer);
         }
         visit(bridgeFacades);
-        if (gpuPavement)
+        if (pavement)
         {
-            visit(*gpuPavement);
+            visit(*pavement);
         }
     }
 
@@ -460,16 +460,11 @@ namespace ClaFi::PathArt
             }
             const auto lighting = static_cast<HighWireTheme>(index);
             CityLayers& city = cityLayers(lighting);
-            if (params.backend == BackendType::Direct2D)
+            if (!city.pavement || city.pavementBackend != params.backend)
             {
-                if (!city.gpuPavement)
-                {
-                    city.gpuPavement.emplace(cityLayer<drawPavement>(lighting, 0.5f));
-                }
-            }
-            else
-            {
-                city.gpuPavement.reset();
+                const float resolution = params.backend == BackendType::Cpu ? 1.0f : 0.5f;
+                city.pavement.emplace(cityLayer<drawPavement>(lighting, resolution));
+                city.pavementBackend = params.backend;
             }
             city.forEachLayer([&](ProgressiveSceneLayer& layer) {
                 layer.prepare(cityParams);
@@ -525,7 +520,17 @@ namespace ClaFi::PathArt
             m_swayPhase.pose = cameraPose(bounds, m_swayPhase.cycle, m_cameraSway);
         }
         const ScopedCanvasClip clipScope{ canvas, bounds };
-        drawCity(canvas, bounds, animation);
+        if (canvas.backend()->type() == BackendType::Cpu)
+        {
+            // Limit the cost of starting workers for many short passes over the city layers.
+            constexpr int k_drawingThreads = 8;
+            const auto limit = limitSpreadOverCores(k_drawingThreads);
+            drawCity(canvas, bounds, animation);
+        }
+        else
+        {
+            drawCity(canvas, bounds, animation);
+        }
         m_lastSceneTime = time;
         m_lastCameraFrame = now;
     }
@@ -632,9 +637,9 @@ namespace ClaFi::PathArt
         city.buildings.front().draw(frame, citySway * k_horizonParallax, viewDetail);
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
-        if (city.gpuPavement && frame.canvas.backend()->type() == BackendType::Direct2D)
+        if (city.pavement && city.pavementBackend == frame.canvas.backend()->type())
         {
-            city.gpuPavement->draw(streetLayer, {}, viewDetail);
+            city.pavement->draw(streetLayer, {}, viewDetail);
         }
         else
         {

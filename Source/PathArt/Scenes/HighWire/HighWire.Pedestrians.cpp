@@ -1480,7 +1480,8 @@ namespace ClaFi::PathArt::HighWire
         m_people{ people }
     {
         Canvas& canvas = avenue.frame.canvas;
-        if (canvas.backend()->type() != BackendType::Direct2D || canvas.transform() != Matrix3x2::Identity())
+        if (canvas.transform() != Matrix3x2::Identity()
+            || (canvas.backend()->type() == BackendType::Cpu && Cpu::g_rasterBuffers.hasActiveClip))
         {
             return;
         }
@@ -1563,7 +1564,7 @@ namespace ClaFi::PathArt::HighWire
             Strip& strip = m_strips[m_next++];
             m_avenue.frame.canvas.drawPixelView(strip.pixels.pixelView(strip.origin));
         }
-        // On a CPU canvas the people are still drawn directly into each layer.
+        // Draw directly when a transform or path clip prevents a pixel-for-pixel copy.
         projectPeople(m_avenue, m_ground, m_people, nearDepth, [&](const Pedestrian& person, const SceneFrame& figure,
             const FloatRect) {
             drawPedestrian(figure, person, m_avenue.theme, m_avenue.streetHaze(person.depth));
