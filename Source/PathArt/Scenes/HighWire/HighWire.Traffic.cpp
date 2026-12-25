@@ -145,6 +145,67 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    enum class MotorcycleModel
+    {
+        Roadster,
+        Sport,
+        Scooter,
+        Touring,
+        Courier
+    };
+
+    struct MotorcycleProfile
+    {
+        MotorcycleModel model{ MotorcycleModel::Roadster };
+        float tireHalfWidth{ .78f };
+        float seatHeight{ 3.6f };
+        float gripOffset{ 1.94f };
+        float barHeight{ 4.9f };
+        float tuck{};
+        float headlightHeight{ 3.68f };
+        float taillightHeight{ 3.32f };
+        FloatPoint headlight{ .7f, 1.4f };
+        FloatPoint taillight{ .69f, .8f };
+    };
+
+    MotorcycleProfile motorcycleProfile(const int index)
+    {
+        switch (index % 7)
+        {
+            case 1:
+            case 4:
+                return {
+                    .model = MotorcycleModel::Sport, .tireHalfWidth = .98f, .seatHeight = 3.88f,
+                    .gripOffset = 1.65f, .barHeight = 4.28f, .tuck = 1,
+                    .headlightHeight = 3.58f, .taillightHeight = 3.64f,
+                    .headlight = { 1.02f, .69f }, .taillight = { .83f, .49f }
+                };
+            case 2:
+                return {
+                    .model = MotorcycleModel::Scooter, .tireHalfWidth = .62f, .seatHeight = 3.28f,
+                    .gripOffset = 1.83f, .barHeight = 5.58f, .tuck = -.45f,
+                    .headlightHeight = 5.49f, .taillightHeight = 2.76f,
+                    .headlight = { .62f, 1.19f }, .taillight = { .54f, 1.14f }
+                };
+            case 3:
+                return {
+                    .model = MotorcycleModel::Touring, .tireHalfWidth = .9f, .seatHeight = 3.91f,
+                    .gripOffset = 2.17f, .barHeight = 5.38f, .tuck = -.18f,
+                    .headlightHeight = 4.06f, .taillightHeight = 3.48f,
+                    .headlight = { 1.12f, 1.12f }, .taillight = { .9f, .8f }
+                };
+            case 6:
+                return {
+                    .model = MotorcycleModel::Courier, .tireHalfWidth = .68f, .seatHeight = 3.76f,
+                    .gripOffset = 1.89f, .barHeight = 5.04f, .tuck = .32f,
+                    .headlightHeight = 4.13f, .taillightHeight = 2.84f,
+                    .headlight = { .8f, .94f }, .taillight = { .75f, .63f }
+                };
+            default:
+                return {};
+        }
+    }
+
     constexpr float k_lensY{ -1.875f };
     constexpr Color k_headlightColor{ 0xFFFFF8E5 };
     constexpr Color k_tailLightColor{ 0xFFD52B28 };
@@ -186,10 +247,9 @@ namespace ClaFi::PathArt::HighWire
     void CarLamps::draw() const
     {
         const Color light = emission.withOpacity(presence);
-        const FloatPoint extent = FloatPoint{
-            lensHalfWidth(distance) * car.toCanvas.a,
-            (.575f + .28f * distance) * car.toCanvas.d
-        } * (1 + .18f * headlightFlash);
+        const FloatPoint size = FloatPoint{ lensHalfWidth(distance), .575f + .28f * distance }
+            * (1 + .18f * headlightFlash);
+        const FloatPoint extent = { size.x * car.toCanvas.a, size.y * car.toCanvas.d };
         const FloatPoint lens = { extent.x * lensScale.x, extent.y * lensScale.y };
         const float cornerRadius = std::min(lens.x, lens.y);
         SceneFrame haloFrame = car;
@@ -203,7 +263,17 @@ namespace ClaFi::PathArt::HighWire
         forEachLamp(offset, [&](const float x) {
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
             haloFrame.drawGlow(center, haloRadius, haloColor);
-            car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, lens), cornerRadius, cornerRadius, light);
+            if (car.toCanvas.b != 0)
+            {
+                // Only a banked bike needs its lens drawn in the vehicle frame.
+                const FloatPoint local = { size.x * lensScale.x, size.y * lensScale.y };
+                car.fillRoundedRectangle(FloatRect::FromCenter({ x, k_lensY }, local), std::min(local.x, local.y),
+                    SolidColor{ light });
+            }
+            else
+            {
+                car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, lens), cornerRadius, cornerRadius, light);
+            }
             if (x * turnSignal > 0)
             {
                 const FloatPoint corner = car.toCanvas.transform({ x + k_turnSignalOffset * turnSignal, k_lensY });
@@ -1280,18 +1350,75 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    FloatPoint drawMotorcycle(const SceneFrame& road, const VehicleView& view, const float turn,
-        const float footDown, const Color paint, const Color helmet, const Color reflectedLight,
+    void drawRiderHelmet(const SceneFrame& head, const MotorcycleModel model, const bool approaching,
+        const float detail, const AvenueHaze& haze, const Color shell, const Color dark, const Color sky)
+    {
+        const auto oval = [&](const FloatPoint center, const float width, const float height, const Color color) {
+            head.fillEllipse(center, width, height, SolidColor{ haze(color) });
+        };
+        const Color trim = Color::between(shell, sky, .62f);
+        const Color glass = Color::between(dark, sky, .38f);
+        const bool isSport = model == MotorcycleModel::Sport;
+        const bool isScooter = model == MotorcycleModel::Scooter;
+        const float width = isScooter ? 1.31f : 1.46f;
+        oval({}, width, isSport ? 1.67f : 1.51f, dark);
+        oval({ 0, -.14f }, width - .09f, isSport ? 1.45f : 1.32f, shell);
+        if (detail > 0 && (isSport || isScooter))
+        {
+            head.drawLine({ 0, -1.27f }, { 0, .91f }, SolidColor{ haze(trim) }, isSport ? .52f : .28f);
+        }
+        if (approaching)
+        {
+            const float visorHeight = isSport ? .38f : .55f;
+            oval({ 0, visorHeight }, width - .14f, isScooter ? .85f : .64f, dark);
+            oval({ -.16f, visorHeight - .15f }, width - .56f, .29f, glass);
+            if (model == MotorcycleModel::Courier)
+            {
+                oval({ 0, .02f }, 1.55f, .34f, trim);
+            }
+        }
+        else if (detail > 0 && !isScooter)
+        {
+            head.drawLine({ -.64f, .75f }, { .64f, .75f }, SolidColor{ haze(dark) }, .23f);
+        }
+        if (detail > 0)
+        {
+            oval({ -.52f, -.82f }, .49f, .24f, trim);
+        }
+    }
+
+    // Return the lamp frame so the lens follows the bike even when drawn after the bridge shadow.
+    Matrix3x2 drawMotorcycle(const SceneFrame& road, const VehicleView& view, const MotorcycleProfile& profile,
+        const Vehicle& vehicle, const float turn, const Color paint, const Color reflectedLight,
         const HighWireTheme theme, const AvenueHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
+        constexpr std::array<Color, 6> k_helmets{
+            0xFFFFEAD5, 0xFFEB7555, 0xFF648BBF, 0xFFEAC353, 0xFF393545, 0xFF8FCAA9
+        };
+        constexpr std::array<Color, 8> k_jackets{
+            0xFFBF4E46, 0xFF354255, 0xFF487967, 0xFFCC9148, 0xFFE5DBC5, 0xFF413A4B, 0xFF5379A1, 0xFF955655
+        };
+        const bool isSport = profile.model == MotorcycleModel::Sport;
+        const bool isScooter = profile.model == MotorcycleModel::Scooter;
+        const bool isTouring = profile.model == MotorcycleModel::Touring;
+        const bool isCourier = profile.model == MotorcycleModel::Courier;
+        const int index = vehicle.index;
+        const float footDown = vehicle.footDown;
+        const float build = pseudoRandom(index, 83);
+        const float shoulderWidth = std::lerp(1.59f, 2.03f, build);
+        const float tuck = profile.tuck * (1 - .8f * footDown);
+        const float shoulderHeight = profile.seatHeight + 3.24f + .54f * build - .69f * tuck;
+        const float shoulderPosition = .51f - .09f * tuck;
+        const Color jacket = isCourier ? Color{ 0xFFF2BA42 } : k_jackets[index % k_jackets.size()];
         const float detail = smoothStep(.9f, 3.8f, view.pixelsPerUnit);
         const float shade = avenueShadeAtDepth(view.depth);
         const float light = (isMoonlit(theme) ? .68f : 1.0f) * (1 - .63f * shade);
         const Color sky = reflectedSky(theme).highlight;
         const Color dark = ambientColor(theme, 0xFF171827);
         const Color enamel = Color::between(dark, paint, light);
-        const Color coat = Color::between(dark, enamel, .64f);
-        const Color shell = Color::between(dark, helmet, light);
+        const Color coat = Color::between(dark, jacket, light);
+        const Color shell = Color::between(dark, k_helmets[index % k_helmets.size()], light);
+        const Color trim = Color::between(coat, sky, .76f);
         const Color rim = Color::between(enamel, sky, .5f);
         const Color steel = Color::between(dark, sky, .38f);
         const Color leather = Color::between(dark, sky, .13f);
@@ -1316,13 +1443,16 @@ namespace ClaFi::PathArt::HighWire
             bike.fillPath(path, SolidColor{ haze(color) });
             path.clear();
         };
+        const auto box = [&](const FloatPoint center, const FloatPoint extent, const float radius, const Color color) {
+            bike.fillRoundedRectangle(FloatRect::FromCenter(center, extent), radius, SolidColor{ haze(color) });
+        };
         const FloatPoint riderShift = { 1.6f * bank.b * (1 - footDown), 0 };
-        const FloatPoint head = point(0, .47f, 8.6f) + riderShift;
+        const FloatPoint head = point(0, .47f - .11f * tuck, shoulderHeight + 1.5f) + riderShift;
         if (!lampsBehind.empty())
         {
             addCurvedPanel(path, {}, farOffset + FloatPoint{ 0, -3 }, .9f, 1.1f);
             const auto upperBody = [&](PixelPath& outline) {
-                addCurvedPanel(outline, point(0, .52f, 2.8f), head - FloatPoint{ 0, 1.45f }, 2, 1.6f);
+                addCurvedPanel(outline, point(0, .52f, 2.8f), head - FloatPoint{ 0, 1.45f }, shoulderWidth, 1.5f);
             };
             const float bodyTop = bike.toCanvas.transform(farOffset + FloatPoint{ 0, -3 }).y;
             const float headTop = bike.toCanvas.transform(head - FloatPoint{ 0, 1.45f }).y;
@@ -1330,115 +1460,247 @@ namespace ClaFi::PathArt::HighWire
             path.clear();
         }
         constexpr float k_lampInset = .09f;
-        const FloatPoint lamp = view.isApproaching ? point(0, k_lampInset, 3.68f) : point(0, 1 - k_lampInset, 3.32f);
+        const FloatPoint lamp = view.isApproaching ? point(0, k_lampInset, profile.headlightHeight)
+            : point(0, 1 - k_lampInset, profile.taillightHeight);
         const FloatPoint lens = bank.transformVector(lamp);
         const float roadY = k_lampInset * view.farOffset.y;
         road.drawGlow({ lens.x, 2 * roadY - lens.y }, 5.0f, reflectedLight, 2.4f);
         if (detail > 0)
         {
-            addCurvedPanel(path, { 0, .3f }, view.farOffset, 1.42f, 1.3f);
+            const float rearWidth = isTouring ? 2.45f : isCourier || isScooter ? 1.92f : 1.42f;
+            addCurvedPanel(path, { 0, .3f }, view.farOffset, view.isApproaching ? 1.3f : rearWidth,
+                view.isApproaching ? rearWidth : 1.3f);
             road.fillPath(path, SolidColor{ dark.withOpacity(.35f * detail * (1 - haze.amount)) });
             path.clear();
         }
         const float angle = std::atan2(farOffset.x, -farOffset.y) * .55f;
+        const float radius = isScooter ? 1.1f : 1.4f;
         for (const float axle : { .12f, .88f })
         {
-            const FloatPoint hub = point(0, axle, 1.4f);
-            bike.fillEllipse(hub, .78f, 2.25f, SolidColor{ haze(dark) }, angle);
+            const FloatPoint hub = point(0, axle, radius);
+            bike.fillEllipse(hub, profile.tireHalfWidth, radius * 1.6f, SolidColor{ haze(dark) }, angle);
             if (detail > 0)
             {
-                bike.fillEllipse(hub, .34f, 1.39f, SolidColor{ haze(steel).withOpacity(.65f * detail) }, angle);
+                bike.fillEllipse(hub, .34f, radius, SolidColor{ haze(steel).withOpacity(.65f * detail) }, angle);
             }
         }
         line(point(0, .12f, 1.5f), point(0, .88f, 1.5f), 1.34f, dark);
-        addCurvedPanel(path, point(0, .88f, 3), point(0, .18f, 3.4f), 1.13f, 1.45f);
+        addCurvedPanel(path, point(0, .88f, 3), point(0, .18f, 3.4f), 1.13f, isSport ? 1.78f : 1.45f);
         fill(enamel);
-        const FloatPoint seat = point(0, .59f, 3.6f);
+        const FloatPoint seat = point(0, .59f, profile.seatHeight);
         oval(seat, 1.15f, 1.65f, leather);
-        const FloatPoint tank = point(0, .34f, 4.2f);
-        oval(tank, 1.32f, 1.5f, enamel);
-        const FloatPoint bars = point(0, .2f, 4.9f);
-        line(bars - FloatPoint{ 2.17f, 0 }, bars + FloatPoint{ 2.17f, 0 }, .3f, dark);
+        if (!isScooter)
+        {
+            oval(point(0, .34f, 4.2f), isSport ? 1.6f : 1.32f, 1.5f, enamel);
+        }
+        const FloatPoint bars = point(0, .2f, profile.barHeight);
+        const FloatPoint barEnd = { profile.gripOffset, 0 };
+        line(bars - barEnd, bars + barEnd, .3f, dark);
+        const auto drawFront = [&]() {
+            if (isSport || isTouring)
+            {
+                const float width = isSport ? 1.83f : 2.19f;
+                addCurvedPanel(path, point(0, .07f, 2.48f), point(0, .23f, profile.barHeight), 1, width, .32f);
+                fill(enamel);
+                const FloatPoint screen = point(0, .22f, isSport ? 5.38f : 7.12f);
+                const FloatPoint base = point(0, .13f, profile.headlightHeight + .28f);
+                addCurvedPanel(path, base, screen, width * .73f, isSport ? .87f : 1.65f, .35f);
+                fill(leather);
+                if (detail > 0)
+                {
+                    addCurvedPanel(path, FloatPoint::between(base, screen, .38f), screen + FloatPoint{ 0, .12f },
+                        width * .56f, isSport ? .75f : 1.44f, .37f);
+                    fill(steel);
+                    line(screen + FloatPoint{ -.53f, .54f }, screen + FloatPoint{ .29f, .39f }, .14f, rim);
+                }
+            }
+            else if (isScooter)
+            {
+                const FloatPoint top = point(0, .19f, 5.28f);
+                const FloatPoint bottom = point(0, .17f, 1.1f);
+                addCurvedPanel(path, bottom, top, 2.05f, 1.73f, .39f);
+                fill(rim);
+                addCurvedPanel(path, bottom, top, 1.88f, 1.55f, .39f);
+                fill(enamel);
+                line(top, bottom, .21f, rim);
+                oval(bars, 1.45f, .72f, enamel);
+            }
+            else
+            {
+                oval(bars, 1.12f, .93f, dark);
+                oval(bars - FloatPoint{ 0, .22f }, .86f, .52f, steel);
+            }
+        };
+        const auto drawRear = [&]() {
+            if (isTouring)
+            {
+                for (const float side : { -1.0f, 1.0f })
+                {
+                    const float x = side * 1.92f;
+                    const FloatPoint bag = point(x, view.isApproaching ? .68f : .91f, 2.77f);
+                    const FloatPoint top = point(x, view.isApproaching ? .91f : .68f, 3.78f);
+                    box(bag, { .92f, 1.12f }, .31f, leather);
+                    addCurvedPanel(path, bag, top, .93f, .85f, .19f);
+                    fill(enamel);
+                    if (detail > 0)
+                    {
+                        box(bag + FloatPoint{ 0, .34f }, { .59f, .14f }, .12f, rim);
+                        line(top + FloatPoint{ -.5f, .33f }, top + FloatPoint{ .5f, .33f }, .14f, rim);
+                    }
+                }
+            }
+            else if (isCourier)
+            {
+                const FloatPoint cargo = point(0, view.isApproaching ? .71f : .94f, 5.02f);
+                const FloatPoint lid = point(0, view.isApproaching ? .94f : .71f, 6.17f);
+                box(cargo, { 2.08f, 1.31f }, .26f, leather);
+                box(cargo, { 1.94f, 1.15f }, .19f, coat);
+                const FloatPoint seam = cargo - FloatPoint{ 0, .82f };
+                addCurvedPanel(path, seam, lid, 2.1f, 2.01f, .14f);
+                fill(Color::between(coat, sky, .24f));
+                const FloatPoint end = { 1.94f, 0 };
+                line(seam - end, seam + end, .19f, leather);
+                if (detail > 0)
+                {
+                    box(seam, { .44f, .29f }, .09f, dark);
+                    line(cargo + FloatPoint{ -1.53f, .52f }, cargo + FloatPoint{ 1.53f, .52f }, .27f, trim);
+                    line(lid + FloatPoint{ -1.38f, .32f }, lid + FloatPoint{ 1.38f, .32f }, .15f, trim);
+                }
+            }
+            else if (isScooter)
+            {
+                oval(point(0, .76f, 2.66f), 1.97f, 2.05f, enamel);
+                oval(point(0, .76f, 3.66f), 1.53f, 1.03f, leather);
+                line(point(-1.27f, .89f, 2.53f), point(1.27f, .89f, 2.53f), .22f, rim);
+            }
+            else if (isSport)
+            {
+                addCurvedPanel(path, point(0, .92f, 3.37f), seat, .97f, 1.66f, .31f);
+                fill(enamel);
+                oval(point(0, .71f, 3.96f), 1.07f, 1.23f, leather);
+            }
+        };
+        // Draw the far end first so the rider covers the luggage or the windscreen.
+        if (view.isApproaching)
+        {
+            drawRear();
+        }
+        else
+        {
+            drawFront();
+        }
+        const float peg = isScooter ? .39f : isSport ? .63f : .55f;
+        const Color sleeve = isSport ? enamel : isCourier ? leather : coat;
         for (const float side : { -1.0f, 1.0f })
         {
-            const FloatPoint knee = point(side * 1.32f, .42f, 3.22f);
+            const FloatPoint knee = point(side * (isScooter ? 1.02f : 1.32f), .42f, profile.seatHeight - .38f);
             const float down = side < 0 ? footDown : 0;
-            const FloatPoint boot = point(side * (1.45f + .78f * down), .55f, 1.48f - 1.16f * down);
+            const FloatPoint boot = point(side * (1.45f + .94f * down), std::lerp(peg, .55f, down),
+                1.48f - 1.16f * down);
             line(seat, knee, .94f, dark);
             line(knee, boot, .76f, leather);
             oval(boot, .49f, .65f, dark);
-            const FloatPoint grip = point(side * 1.94f, .2f, 4.94f);
-            const FloatPoint elbow = point(side * 2.06f, .42f, 5.57f) + riderShift * .4f;
-            line(point(side * 1.05f, .50f, 6.62f) + riderShift * .8f, elbow, 1.1f, coat);
-            oval(elbow, .55f, .55f, coat);
-            line(elbow, grip, .86f, coat);
+            const FloatPoint grip = point(side * profile.gripOffset, .2f, profile.barHeight);
+            const FloatPoint elbow = point(side * (shoulderWidth + .27f), .42f, profile.barHeight + .56f)
+                + riderShift * .4f;
+            const FloatPoint shoulder = point(side * shoulderWidth * .65f, shoulderPosition, shoulderHeight - .42f)
+                + riderShift * .8f;
+            line(shoulder, elbow, 1.1f, sleeve);
+            oval(elbow, .55f, .55f, sleeve);
+            line(elbow, grip, .86f, sleeve);
+            if (detail > 0 && (isSport || isCourier))
+            {
+                const FloatPoint cuff = FloatPoint::between(elbow, grip, .59f);
+                line(cuff - FloatPoint{ .29f, 0 }, cuff + FloatPoint{ .29f, 0 }, .27f, trim);
+            }
             oval(grip, .47f, .47f, dark);
             if (detail > 0)
             {
-                const FloatPoint mirror = point(side * 2.59f, .15f, 5.55f);
+                const FloatPoint mirror = point(side * (isSport ? 2.26f : 2.57f), .15f,
+                    profile.barHeight + (isScooter ? 1.36f : .65f));
                 line(grip, mirror, .16f, dark);
-                oval(mirror, .42f, .29f, steel);
+                oval(mirror, .42f, isScooter ? .42f : .29f, steel);
             }
         }
-        const FloatPoint shoulders = point(0, .5f, 7.12f) + riderShift * .8f;
+        const FloatPoint shoulders = point(0, shoulderPosition, shoulderHeight) + riderShift * .8f;
         line(shoulders, head, 1.6f, dark);
-        addCurvedPanel(path, seat, shoulders, 1.25f, 1.86f, .36f);
+        addCurvedPanel(path, seat, shoulders, shoulderWidth * .68f, shoulderWidth, .36f);
         fill(coat);
         if (detail > 0)
         {
-            const FloatPoint stripe = point(0, .52f, 5.85f) + riderShift * .5f;
-            path.moveTo(stripe - FloatPoint{ 1.35f, .27f });
-            path.quadTo(stripe + FloatPoint{ 0, .12f }, stripe + FloatPoint{ 1.35f, -.27f });
-            path.lineTo(stripe + FloatPoint{ 1.35f, .1f });
-            path.quadTo(stripe + FloatPoint{ 0, .53f }, stripe + FloatPoint{ -1.35f, .1f });
-            path.close();
-            fill(rim);
+            const FloatPoint stripe = FloatPoint::between(seat, shoulders, .62f);
+            const bool hasBackpack = (isScooter || profile.model == MotorcycleModel::Roadster) && index % 4 >= 2;
+            if (hasBackpack)
+            {
+                for (const float side : { -1.0f, 1.0f })
+                {
+                    line(shoulders + FloatPoint{ side * .92f, .35f },
+                        stripe + FloatPoint{ side * 1.27f, .79f }, .32f, leather);
+                }
+                if (!view.isApproaching)
+                {
+                    const FloatPoint pack = FloatPoint::between(seat, shoulders, .5f);
+                    box(pack, { 1.26f, 1.52f }, .63f, leather);
+                    box(pack + FloatPoint{ 0, .54f }, { .98f, .66f }, .29f, steel);
+                    line(pack - FloatPoint{ .49f, .48f }, pack + FloatPoint{ .49f, -.48f }, .19f, trim);
+                }
+            }
+            else if (isSport || isTouring)
+            {
+                for (const float side : { -1.0f, 1.0f })
+                {
+                    const FloatPoint edge = { side * shoulderWidth * .65f, isSport ? -.85f : -.25f };
+                    line(stripe, stripe + edge, .42f, trim);
+                }
+            }
+            else if (isCourier || index % 2 == 0)
+            {
+                const FloatPoint edge = { shoulderWidth * .69f, 0 };
+                line(stripe - edge, stripe + edge, .43f, trim);
+            }
             if (view.isApproaching)
             {
                 line(seat, shoulders, .16f, leather);
             }
         }
         const SceneFrame headFrame = bike.within(Matrix3x2::Translation(head) * Matrix3x2::Rotation(-.55f * lean));
-        const auto helmetOval = [&](const FloatPoint center, const float width, const float height, const Color color) {
-            headFrame.fillEllipse(center, width, height, SolidColor{ haze(color) });
-        };
-        helmetOval({}, 1.46f, 1.51f, dark);
-        helmetOval({ 0, -.14f }, 1.37f, 1.32f, shell);
+        drawRiderHelmet(headFrame, profile.model, view.isApproaching, detail, haze, shell, dark, sky);
         if (view.isApproaching)
         {
-            helmetOval({ 0, .55f }, 1.29f, .65f, dark);
-            helmetOval({ -.18f, .38f }, .86f, .27f, steel);
+            drawFront();
         }
-        else if (detail > 0)
+        else
         {
-            headFrame.drawLine({ -.64f, .75f }, { .64f, .75f }, SolidColor{ haze(leather) }, .23f);
-        }
-        if (detail > 0)
-        {
-            helmetOval({ -.38f, -.85f }, .59f, .24f, Color::between(shell, sky, .59f));
+            drawRear();
         }
         if (detail > 0)
         {
             const float axle = view.isApproaching ? .12f : .88f;
-            const FloatPoint fender = point(0, axle, 2.27f);
-            oval(fender, .86f, .81f, enamel);
-            for (const float side : { -1.0f, 1.0f })
+            const FloatPoint fender = point(0, axle, radius + .87f);
+            oval(fender, profile.tireHalfWidth + .12f, .81f, enamel);
+            if (view.isApproaching && !isScooter)
             {
-                line(point(side * .65f, axle, 1.32f), point(side * .84f, axle, 3.34f), .18f, steel);
+                for (const float side : { -1.0f, 1.0f })
+                {
+                    line(point(side * .65f, axle, 1.32f), point(side * .84f, axle, 3.34f), .18f, steel);
+                }
             }
-            if (view.isApproaching)
+            else if (!view.isApproaching)
             {
-                oval(bars, 1.12f, .93f, dark);
-                oval(bars - FloatPoint{ 0, .22f }, .86f, .52f, steel);
-            }
-            else
-            {
-                line(fender - FloatPoint{ .52f, 0 }, fender + FloatPoint{ .52f, 0 }, .53f, steel);
+                box(fender, { .71f, .31f }, .1f, steel);
             }
         }
-        oval(lamp, 1.22f, 1.11f, enamel);
-        oval(lamp, .97f, .95f, dark);
-        return lens;
+        if (isSport || isTouring || isCourier)
+        {
+            const FloatPoint extent = view.isApproaching ? profile.headlight : profile.taillight;
+            box(lamp, { extent.x * 1.16f + .23f, extent.y * .58f + .18f }, .37f, dark);
+        }
+        else
+        {
+            oval(lamp, 1.12f, 1.06f, isScooter ? rim : enamel);
+            oval(lamp, .95f, .93f, dark);
+        }
+        return bike.toCanvas * Matrix3x2::Translation(lamp - FloatPoint{ 0, k_lensY });
     }
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
@@ -3062,17 +3324,14 @@ namespace ClaFi::PathArt::HighWire
                 const Color paint = bus ? s_busPaint[(index / k_busInterval) % s_busPaint.size()]
                     : s_carPaint[(index + 2 * entryLane) % s_carPaint.size()];
                 FloatPoint lensScale = approaching ? profile.headlights : profile.taillights;
+                const float lampScale = car.toCanvas.a;
                 if (isMotorcycle)
                 {
-                    constexpr std::array<Color, 5> k_helmets{
-                        0xFFFFEAD5, 0xFFEB7555, 0xFF648BBF, 0xFFEAC353, 0xFF393545
-                    };
-                    const Color helmet = k_helmets[(index / 3) % k_helmets.size()];
+                    const MotorcycleProfile motorcycle = motorcycleProfile(index + entryLane);
                     const float turn = (approaching ? -steering : steering) / roadScale;
-                    const FloatPoint lamp = drawMotorcycle(car, view, turn, footDown, paint, helmet,
+                    car.toCanvas = drawMotorcycle(car, view, motorcycle, vehicle, turn, paint,
                         reflectedLight, avenue.theme, haze, path, lampsBehind);
-                    car.toCanvas = car.toCanvas * Matrix3x2::Translation(lamp - FloatPoint{ 0, k_lensY });
-                    lensScale = approaching ? FloatPoint{ .7f, 1.4f } : FloatPoint{ .69f, .8f };
+                    lensScale = approaching ? motorcycle.headlight : motorcycle.taillight;
                 }
                 else
                 {
@@ -3111,11 +3370,11 @@ namespace ClaFi::PathArt::HighWire
                 const float distance = 1 - proximity;
                 const float rearRadius = hasVisibleBrakeLights ? 5.4f : 3.2f;
                 const float radius = (approaching ? 4.2f + 2.6f * flash : rearRadius) * lensHalfWidth(distance);
-                const float haloRadius = radius * car.toCanvas.a;
+                const float haloRadius = radius * lampScale;
                 const float reach = turnSignal == 0 ? radius
                     : std::max(radius, k_turnSignalHalo * lensHalfWidth(distance) + k_turnSignalOffset);
                 const FloatRect bounds = FloatRect::FromPoints(car.toCanvas.transform({ -offset, k_lensY }),
-                    car.toCanvas.transform({ offset, k_lensY })).inflated(reach * car.toCanvas.a);
+                    car.toCanvas.transform({ offset, k_lensY })).inflated(reach * lampScale);
                 if (!clip.intersects(bounds))
                 {
                     continue;
