@@ -95,6 +95,8 @@ namespace ClaFi::PathArt::HighWire
             float rollAcceleration{};
             bool isBraking{};
             bool canPass{};
+            int returnLane{ -1 };
+            int passedDriver{ -1 };
             bool canFlash{};
             int brakeLightTicks{};
             int heldTicks{};
@@ -135,7 +137,7 @@ namespace ClaFi::PathArt::HighWire
         void fill(const Avenue&, SceneTime signal);
         void admit(Lane&, int laneIndex, bool isFilling);
         [[nodiscard]] float followingLimit(const Driver& leader, const Driver& follower, float direction) const;
-        [[nodiscard]] float passingRoom(const Driver& car, const Driver& leader, const Lane& target,
+        [[nodiscard]] float passingRoom(const Driver& car, const Driver* leader, const Lane& target,
             float duration) const;
         [[nodiscard]] LaneChange findPass(int firstLane, int greenTicks) const;
         void changeLanes(int firstLane, int tick, float greenStart);

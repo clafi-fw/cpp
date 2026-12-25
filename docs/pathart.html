@@ -441,8 +441,9 @@ scene.wearTheme(themeIndex);</code></pre>
             <p>Keep one <code>HighWire::TrafficFlow</code> per scene. Get the signal clock with
             <code>streetTimeAt(time, k_signalCycleSeconds)</code> and pass it to
             <code>trafficAt(avenue, signal, crowd.vehicleGreenStart, crowd.leadStarts)</code>.
-            Once space opens behind the last vehicle, the lane waits a random interval before
-            admitting the next one. Each arrival gets a cruising speed. Drivers adjust their speed
+            Once space opens behind the last vehicle, the lane waits between 0.1 and 2.4 seconds
+            before admitting the next one. Short waits are more common, so vehicles arrive in groups
+            with occasional gaps. Each arrival gets a cruising speed. Drivers adjust their speed
             to the gap and the speed of the vehicle ahead.</p>
             <p>Some drivers change lanes to pass a slower vehicle. They check the gaps and
             speeds ahead and behind in each adjacent lane traveling in the same direction.
@@ -458,6 +459,10 @@ scene.wearTheme(themeIndex);</code></pre>
             a higher cruising speed as space allows. In the original lane, the next driver
             accelerates to close the gap. Nearby drivers behind that car speed up in turn
             as space opens ahead of them.</p>
+            <p>Some drivers move back into their original lane after passing the slower vehicle.
+            They wait for the first signal to finish and for a gap ahead of the vehicle they passed.
+            They then signal back, ease toward their original cruising speed and check the gap
+            again before steering. If they stop in traffic, they abandon the return.</p>
             <p>While lit, <code>turnSignal</code> is -1 for a move toward a lower lane index
             and 1 for a higher one. It is 0 when dark. The car stays in its original
             <code>Traffic::lanes</code> list until the turn ends.
