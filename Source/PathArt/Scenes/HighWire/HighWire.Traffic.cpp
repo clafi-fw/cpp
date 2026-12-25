@@ -2158,7 +2158,10 @@ namespace ClaFi::PathArt::HighWire
     // The paint and driver traits repeat. Admission depends only on the space at the entrance.
     constexpr int k_driverSeedCount = k_busInterval * 4096;
     constexpr float k_roadLaneWidth{ k_roadHalfWidth / 3 };
+    constexpr float k_maxCarOffset{ 4.5f };
+    constexpr float k_maxRiderOffset{ 5.5f };
     constexpr float k_bikeLengthShare{ .57f };
+    constexpr float k_centerApproach{ 2.4f };
     constexpr float k_centerPass{ -3.8f };
 
     int laneFromCenter(const int side, const int lane)
@@ -2166,9 +2169,17 @@ namespace ClaFi::PathArt::HighWire
         return side == 0 ? 2 - lane : 3 + lane;
     }
 
-    float gapCenter(const int gap)
+    float passingPosition(const int gap, const float offset, const float roadScale)
     {
-        return gap == 0 ? 2.4f : gap * k_roadLaneWidth;
+        const float preference = offset / k_maxRiderOffset;
+        if (gap == 0)
+        {
+            return k_centerApproach - .65f * (1 - preference);
+        }
+        // Hold one line past the whole queue, allowing for the widest vehicle on that side.
+        const float halfWidth = gap == 2 && offset > 0 ? k_busHalfWidth : k_carHalfWidth;
+        const float room = .5f * k_roadLaneWidth - k_maxCarOffset / roadScale - halfWidth - k_motorcycleHalfWidth;
+        return gap * k_roadLaneWidth + preference * .78f * room;
     }
 
     float headlightFlash(const int index, const float elapsedTicks)
@@ -2406,10 +2417,21 @@ namespace ClaFi::PathArt::HighWire
         const float acceleration = cruise / ramp;
         // A faster arrival needs enough road to brake behind the last car.
         const float speed = std::min(cruise, std::sqrt(rearSpeed * rearSpeed + 2 * acceleration * room));
+        const float preference = 2 * pseudoRandom(index, 6) - 1;
+        float offset = k_maxCarOffset * preference;
+        if (isRider)
+        {
+            offset = std::copysign(std::lerp(1.5f, k_maxRiderOffset, std::abs(preference)), preference);
+            // Stagger riders on arrival so the leader's turns never change the offset.
+            if (!lane.drivers.empty() && std::abs(lane.drivers.back().lateralOffset - offset) < k_motorcycleHalfWidth)
+            {
+                offset = -offset;
+            }
+        }
         lane.drivers.push_back({
             .index = index,
             .isBus = isBus,
-            .lateralOffset = 9 * (pseudoRandom(index, 6) - .5f),
+            .lateralOffset = offset,
             .reaction = reaction,
             .cruise = cruise,
             .acceleration = acceleration,
@@ -2427,8 +2449,6 @@ namespace ClaFi::PathArt::HighWire
             RiderPath& path = lane.drivers.back().path;
             path.lane = std::min(2, static_cast<int>(3 * pseudoRandom(index, 23)));
             path.gap = path.lane == 2 ? 2 : 1;
-            path.x = (path.lane + .5f) * k_roadLaneWidth;
-            path.previous = path.x;
         }
         // Short intervals group arrivals together. Occasional longer pauses leave gaps for passing.
         const float interval = draw();
@@ -2490,7 +2510,7 @@ namespace ClaFi::PathArt::HighWire
         for (const Driver& car : m_lanes[laneFromCenter(side, 0)].drivers)
         {
             const float edge = k_roadLaneWidth / 2 + direction * car.lateralOffset / roadScale - k_carHalfWidth;
-            if (std::abs(car.position - rider.position) < .15f && edge < gapCenter(0) + k_motorcycleHalfWidth + 3)
+            if (std::abs(car.position - rider.position) < .15f && edge < k_centerApproach + k_motorcycleHalfWidth + 3)
             {
                 return false;
             }
@@ -2543,6 +2563,8 @@ namespace ClaFi::PathArt::HighWire
     void TrafficFlow::filterTraffic(const int side, const float seconds,
         const std::vector<PedestrianCrossing>& crossings, const float roadScale)
     {
+        constexpr int k_passTicks{ 32 };
+        constexpr float k_halfPassSeconds = .5f * k_passTicks / k_trafficSteps;
         Lane& riders = m_riders[side];
         const float direction = riders.direction;
         const LaneChange& change = m_changes[side];
@@ -2552,12 +2574,16 @@ namespace ClaFi::PathArt::HighWire
         {
             RiderPath& path = rider.path;
             path.previous = path.x;
+            const auto targetPosition = [&]() {
+                return path.isPassing ? passingPosition(path.gap, rider.lateralOffset, roadScale)
+                    : (path.lane + .5f) * k_roadLaneWidth + rider.lateralOffset;
+            };
             const auto beginPass = [&](const int gap) {
                 path.gap = gap;
                 path.isPassing = true;
                 path.start = path.x;
                 path.elapsed = 0;
-                path.duration = 32;
+                path.duration = k_passTicks;
                 path.hasCrossedLine = false;
             };
 
@@ -2578,7 +2604,10 @@ namespace ClaFi::PathArt::HighWire
                     const float distance = direction * std::max(car.position, rider.position);
                     const float body = bumperSpacing(distance, direction, isNearerCar && car.isBus,
                         2, m_bodyScale, isNearerCar ? 1 : k_bikeLengthShare);
-                    const float closing = ahead > 0 ? rider.cruise - car.speed : car.speed - rider.speed;
+                    // A braking car can close the gap before the rider has finished moving across.
+                    const float pace = car.isBraking ? std::max(0.0f, car.speed - car.acceleration * k_halfPassSeconds)
+                        : car.speed;
+                    const float closing = ahead > 0 ? rider.cruise - pace : car.speed - rider.speed;
                     const float margin = std::abs(ahead) - body;
                     const float time = (margin - .003f) / std::max(.006f, closing);
                     room[lane] = std::min(room[lane], time);
@@ -2608,7 +2637,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 path.gap = path.lane == 2 ? 2 : 1;
                 path.isPassing = room[path.lane] < .72f;
-                path.x = path.isPassing ? gapCenter(path.gap) : (path.lane + .5f) * k_roadLaneWidth;
+                path.x = targetPosition();
                 path.previous = path.x;
                 path.isArriving = false;
             }
@@ -2659,7 +2688,7 @@ namespace ClaFi::PathArt::HighWire
                     path.duration = 43;
                 }
             }
-            const float center = path.isPassing ? gapCenter(path.gap) : (path.lane + .5f) * k_roadLaneWidth;
+            const float target = targetPosition();
             if (path.duration > 0)
             {
                 // Steering slows with the wheels and stops when the rider puts a foot down.
@@ -2668,11 +2697,11 @@ namespace ClaFi::PathArt::HighWire
                 if (path.hasCrossedLine && path.isPassing)
                 {
                     path.x = progress < .5f ? std::lerp(path.start, k_centerPass, smoothStep(0, .5f, progress))
-                        : std::lerp(k_centerPass, center, smoothStep(.5f, 1, progress));
+                        : std::lerp(k_centerPass, target, smoothStep(.5f, 1, progress));
                 }
                 else
                 {
-                    path.x = std::lerp(path.start, center, smoothStep(0, 1, progress));
+                    path.x = std::lerp(path.start, target, smoothStep(0, 1, progress));
                 }
                 if (path.elapsed >= path.duration)
                 {
@@ -2701,12 +2730,13 @@ namespace ClaFi::PathArt::HighWire
                 // Walkers can lose time steering around one another or take a diagonal off the stripes.
                 const float arrival = seconds + travelTime(toStop) - .32f;
                 const float departure = seconds + travelTime(riders.crosswalkExit - rider.position) + .45f;
-                if (walkersInPath(crossings, direction * center, arrival, departure))
+                if (walkersInPath(crossings, direction * target, arrival, departure))
                 {
                     const int gap = path.lane == 2 ? 2 : 1;
+                    const float pass = passingPosition(gap, rider.lateralOffset, roadScale);
                     if (!path.isPassing && path.duration == 0 && !isStopped && !isFollowing
                         && arrival - seconds > .3f && arrival - seconds < 1.2f
-                        && !walkersInPath(crossings, direction * gapCenter(gap), arrival, departure))
+                        && !walkersInPath(crossings, direction * pass, arrival, departure))
                     {
                         beginPass(gap);
                         path.isCommitted = true;
