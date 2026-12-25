@@ -286,6 +286,91 @@ namespace ClaFi::PathArt::HighWire
         return tubes;
     }
 
+    void drawNeonTube(const SceneFrame& frame, const NeonTube& tube, const float scale, const AvenueHaze& haze)
+    {
+        const Color glass = haze.glowing(tube.emission);
+        const Color core = haze.glowing(Color::between(tube.emission, 0xFFFFF4DC, .75f));
+        frame.drawPath(tube.path, {
+            PathDrawLayer::OuterGlow(glass.withOpacity(.58f), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
+            PathDrawLayer::Stroke(glass, 1.9f * scale),
+            PathDrawLayer::Stroke(core, .72f * scale)
+        });
+    }
+
+    NeonTube entranceArrow(const FloatPoint entrance)
+    {
+        constexpr FloatPoint k_tip{ 14, -3 };
+        const FloatPoint aim = entrance - k_tip;
+        // The shaft keeps bending clockwise on the way to the entrance.
+        const FloatPoint direction = rotated(aim * (1 / aim.length()), -.14f);
+        const FloatPoint normal{ direction.y, -direction.x };
+        const auto point = [&](const float back, const float across) {
+            return k_tip - direction * back + normal * across;
+        };
+        NeonTube arrow;
+        arrow.emission = 0xFF54FFDC;
+        PixelPath& tube = arrow.path;
+        tube.moveTo(k_tip);
+        tube.lineTo(point(15, -13));
+        tube.lineTo(point(15, -4.6f));
+        tube.cubicTo(point(20, -5.7f), { -9.3f, -18 }, { -17, -19 });
+        tube.lineTo(-10.25f, -35.5f);
+        tube.cubicTo({ -1, -31.5f }, point(24, 5.7f), point(15, 4.6f));
+        tube.lineTo(point(15, 13));
+        tube.close();
+        return arrow;
+    }
+
+    NeonTube rooftop24()
+    {
+        NeonTube digits;
+        digits.emission = 0xFFFF536D;
+        PixelPath& tube = digits.path;
+        tube.moveTo(-20, -25);
+        tube.cubicTo({ -19, -35 }, { -4, -35 }, { -4, -25 });
+        tube.cubicTo({ -4, -20 }, { -9, -17 }, { -13, -14 });
+        tube.lineTo(-20, -8);
+        tube.quadTo({ -22, -6 }, { -19, -6 });
+        tube.lineTo(-4, -6);
+        tube.moveTo(14, -32);
+        tube.lineTo(3, -16);
+        tube.quadTo({ 1, -13 }, { 4, -13 });
+        tube.lineTo(21, -13);
+        tube.moveTo(16, -24);
+        tube.lineTo(16, -6);
+        return digits;
+    }
+
+    void drawSkylineSigns(const SceneFrame& frame, const FloatPoint leftRoof, const FloatPoint rightRoof,
+        const FloatPoint entrance, const float width, const Color metal, const AvenueHaze& haze)
+    {
+        const float scale = width / 44;
+        const float baseY = std::min(leftRoof.y, rightRoof.y) - 1.5f * scale;
+        const auto drawSign = [&](const FloatPoint roof, const float halfWidth, const NeonTube& tube) {
+            const FloatPoint base{ roof.x, baseY };
+            const SceneFrame sign = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale));
+            PixelPath rack;
+            const float post = halfWidth - 5;
+            const float foot = (roof.y - baseY) / scale;
+            for (const float x : { -post, 0.0f, post })
+            {
+                rack.moveTo(x, foot);
+                rack.lineTo(x, -28);
+            }
+            for (const float y : { -8.0f, -28.0f })
+            {
+                rack.moveTo(-halfWidth, y);
+                rack.lineTo(halfWidth, y);
+            }
+            sign.drawPath(rack, SolidColor{ metal }, .85f);
+            sign.drawPath(tube.path, SolidColor{ metal }, 3.4f);
+            drawNeonTube(sign, tube, 1, haze);
+        };
+        const FloatPoint target = (entrance - FloatPoint{ leftRoof.x, baseY }) * (1 / scale);
+        drawSign(leftRoof, 19, entranceArrow(target));
+        drawSign(rightRoof, 22, rooftop24());
+    }
+
     void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex,
         const AvenueHaze& haze)
     {
@@ -324,13 +409,7 @@ namespace ClaFi::PathArt::HighWire
         }
         for (const NeonTube& tube : tubes)
         {
-            const Color glass = haze.glowing(tube.emission);
-            const Color core = haze.glowing(Color::between(tube.emission, 0xFFFFF4DC, .75f));
-            frame.drawPath(tube.path, {
-                PathDrawLayer::OuterGlow(glass.withOpacity(.58f), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
-                PathDrawLayer::Stroke(glass, 1.9f * scale),
-                PathDrawLayer::Stroke(core, .72f * scale)
-            });
+            drawNeonTube(frame, tube, scale, haze);
         }
     }
 }

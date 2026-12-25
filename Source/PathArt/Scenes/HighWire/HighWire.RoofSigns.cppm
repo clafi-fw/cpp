@@ -21,6 +21,9 @@ namespace ClaFi::PathArt::HighWire
 
     export NeonTubes rooftopNeonTubes(const RooftopNeonFace&, int buildingIndex);
 
+    export void drawSkylineSigns(const SceneFrame& frame, FloatPoint leftRoof, FloatPoint rightRoof, FloatPoint entrance,
+        float width, Color metal, const AvenueHaze&);
+
     export void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, Color metal, int buildingIndex,
         const AvenueHaze& haze);
 }

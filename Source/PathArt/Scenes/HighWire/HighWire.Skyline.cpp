@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Skyline;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.RoofSigns;
 import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.StarsEffect;
@@ -159,8 +160,25 @@ namespace ClaFi::PathArt::HighWire
     void addDistantRoof(PixelPath& roofs, const int layer, const int lot, const float horizon, const float bottom,
         const bool allowSpire = true)
     {
-        if (layer == 0 && (lot == 7 || lot == 9))
+        if (layer == 0 && ((lot >= 1 && lot <= 3) || lot == 7 || lot == 9))
         {
+            return;
+        }
+        if (layer == 0 && lot == 0)
+        {
+            // Draw the four lots behind the optician as one silhouette to avoid seams at the setbacks.
+            constexpr FloatPoint k_roofline[] = {
+                { 0, -12 }, { 6, -12 }, { 6, -20.5f }, { 8.5f, -20.5f }, { 8.5f, -24.5f },
+                { 16, -24.5f }, { 16, -20.5f }, { 20, -20.5f }, { 20, -16.5f }, { 25.5f, -16.5f },
+                { 25.5f, -12 }, { 33, -12 }, { 33, -18 }, { 44, -18 }
+            };
+            roofs.moveTo(0, bottom);
+            for (const FloatPoint corner : k_roofline)
+            {
+                roofs.lineTo(corner.x, horizon + corner.y);
+            }
+            roofs.lineTo(4 * k_skylineSpacing[0], bottom);
+            roofs.close();
             return;
         }
         constexpr int k_westLot{ -5 };
@@ -248,11 +266,15 @@ namespace ClaFi::PathArt::HighWire
             }
         };
         const auto neighbor = [&](const float left, const int floors, const Color wall, const int seed) {
-            block.fillRectangle({ left, trackY - floors * story, left + k_sideWidth, base }, stone(wall));
+            const float roof = trackY - floors * story;
+            block.fillRectangle({ left, roof, left + k_sideWidth, base }, stone(wall));
             windows(left, floors, k_sideBays, seed);
+            return FloatPoint{ left + k_sideWidth * .5f, roof };
         };
-        neighbor(k_left - k_sideWidth, towerFloors - 3, 0xFF674D54, 100);
-        neighbor(k_left + k_width, towerFloors - 4, 0xFF8F6557, 200);
+        const FloatPoint leftRoof = neighbor(k_left - k_sideWidth, towerFloors - 3, 0xFF674D54, 100);
+        const FloatPoint rightRoof = neighbor(k_left + k_width, towerFloors - 4, 0xFF8F6557, 200);
+        const FloatPoint entrance{ k_left + k_width * .5f, trackY };
+        drawSkylineSigns(block, leftRoof, rightRoof, entrance, k_sideWidth * .68f, unlit.color, haze);
         windows(k_left, towerFloors, k_bays, 0);
         for (int bay = -1; bay <= 1; ++bay)
         {
@@ -327,11 +349,13 @@ namespace ClaFi::PathArt::HighWire
         const auto surface = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
-        skyline.fillRectangle({ 108.2f, -46, 119.5f, 0 }, surface(0xFFC49780));
-        skyline.fillRectangle({ 117, -46, 119.5f, 0 }, surface(0xFFB98D79));
+        // Carry the east wall behind the avenue eaves above the ice cream sign.
+        constexpr float k_eastRoof{ -42.5f };
+        skyline.fillRectangle({ 108.2f, k_eastRoof, 125, 0 }, surface(0xFFC49780));
+        skyline.fillRectangle({ 117, k_eastRoof, 125, 0 }, surface(0xFFB98D79));
         for (const float x : { 110.0f, 112.5f, 115.0f })
         {
-            skyline.fillRectangle({ x, -44.5f, x + .60f, 0 }, surface(0xFFBC907C));
+            skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, 0 }, surface(0xFFBC907C));
         }
         skyline.fillRectangle({ 98.5f, -36.5f, 111.7f, 0 }, surface(0xFFB98C78));
         skyline.fillRectangle({ 109.6f, -36.5f, 111.7f, 0 }, surface(0xFFAE8170));
@@ -353,10 +377,16 @@ namespace ClaFi::PathArt::HighWire
             PixelPath roofs;
             for (int i = first; i < pastLast; ++i)
             {
-                const bool isTowerLot = layer == k_skylineTowerLayer && i == k_skylineTowerLot;
-                const float spireX = (i + k_distantSpireCenter) * spacing;
-                const bool allowSpire = !isTowerLot && std::abs(spireX - bridgeX) > opening;
-                addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, allowSpire);
+                if (layer == k_skylineTowerLayer && i == k_skylineTowerLot)
+                {
+                    // Overlap the far wall so the sky cannot show through the joint beside the 24.
+                    roofs.addRect({ i * spacing - 2, avenue.horizon - 15, (i + 1) * spacing, base + 9 });
+                }
+                else
+                {
+                    const float spireX = (i + k_distantSpireCenter) * spacing;
+                    addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, std::abs(spireX - bridgeX) > opening);
+                }
                 // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
                 if ((i - first + 1) % 96 == 0 || i + 1 == pastLast)
                 {
