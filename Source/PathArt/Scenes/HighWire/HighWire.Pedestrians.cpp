@@ -79,7 +79,8 @@ namespace ClaFi::PathArt::HighWire
     }
 
     Pedestrian walkFromDoor(const int index, const float stride, const WalkEndpoint& door,
-        const float sidewalkOffset, const float targetDepth, const float progress, const float doorwayPart = k_doorwayPart)
+        const float sidewalkOffset, const float targetDepth, const float progress, const bool fromShop,
+        const float doorwayPart = k_doorwayPart)
     {
         const float out = std::clamp(progress / doorwayPart, 0.0f, 1.0f);
         const float along = doorwayPart < 1 ? std::clamp((progress - doorwayPart) / (1 - doorwayPart), 0.0f, 1.0f) : 0.0f;
@@ -95,7 +96,8 @@ namespace ClaFi::PathArt::HighWire
             .roadOffset = offset,
             .depth = 1 / std::lerp(1 / startDepth, 1 / targetDepth, along),
             .stride = stride,
-            .opacity = fade
+            .opacity = fade,
+            .isWalkingAway = fromShop ? targetDepth < door.depth : targetDepth > door.depth
         };
     }
 
@@ -109,11 +111,16 @@ namespace ClaFi::PathArt::HighWire
         return 2.25f * pedestrianSize(index) + .18f;
     }
 
+    float stepsByDisplay(const Pedestrian& person)
+    {
+        const float distance = person.crossingDirection * person.roadOffset * k_roadHalfWidth / pedestrianSize(person.index);
+        return distance / k_displayStepLength + pseudoRandom(person.index, 17);
+    }
+
     void placeFeetByDisplay(Pedestrian& person)
     {
         // Measure the step along the window so the planted foot stays on the pavement.
-        const float distance = person.crossingDirection * person.roadOffset * k_roadHalfWidth / pedestrianSize(person.index);
-        person.stride = 1 - 2 * fractionalPart(distance / k_displayStepLength + pseudoRandom(person.index, 17));
+        person.stride = 1 - 2 * fractionalPart(stepsByDisplay(person));
     }
 
     void walkPastDisplay(Pedestrian& person, const WalkEndpoint& door, const bool fromShop)
@@ -127,12 +134,12 @@ namespace ClaFi::PathArt::HighWire
     {
         if (!door.atStreetEnd && door.depth < k_crosswalkMiddle)
         {
-            return walkFromDoor(index, stride, door, offset, depth, progress);
+            return walkFromDoor(index, stride, door, offset, depth, progress, fromShop);
         }
         const float across = std::abs(door.threshold() - offset);
         // Allow enough time to walk the full length of the shop before turning the corner.
         const float doorwayPart = std::min(door.atStreetEnd ? 1.0f : k_doorwayPart, across / (speed * duration));
-        Pedestrian person = walkFromDoor(index, stride, door, offset, depth, progress, doorwayPart);
+        Pedestrian person = walkFromDoor(index, stride, door, offset, depth, progress, fromShop, doorwayPart);
         if (progress < doorwayPart)
         {
             walkPastDisplay(person, door, fromShop);
@@ -450,8 +457,14 @@ namespace ClaFi::PathArt::HighWire
                 const float depth = std::lerp(roadPosition.y, waitingDepth, smoothStep(0, curbSeconds, fromCurb));
                 const int direction = fromCurb < lateralSeconds ? -side : 0;
                 const float sprint = runner ? smoothStep(0, .12f, std::min(sinceEntry, roadSeconds - sinceEntry)) : 0;
-                crowd.push_back({ index, roadPosition.x * offset, depth,
-                    movingStride * (1 + .4f * sprint), direction });
+                crowd.push_back({
+                    .index = index,
+                    .roadOffset = roadPosition.x * offset,
+                    .depth = depth,
+                    .stride = movingStride * (1 + .4f * sprint),
+                    .crossingDirection = direction,
+                    .isWalkingAway = direction == 0 && route.entryDepth < waitingDepth
+                });
             }
             else
             {
@@ -1069,11 +1082,181 @@ namespace ClaFi::PathArt::HighWire
         return std::min(1.0f, lightFrom(-k_crosswalkLampOffset) + lightFrom(k_crosswalkLampOffset));
     }
 
+    enum class Outfit
+    {
+        Jacket,
+        Overcoat,
+        Pullover,
+        Skirt,
+        Hoodie,
+        Puffer
+    };
+
+    struct WalkingStyle
+    {
+        Outfit outfit{ Outfit::Jacket };
+        float shoulder{ 1.5f };
+        float hip{ -3.8f };
+        float legWidth{ 1 };
+        float sleeveWidth{ .9f };
+        float armSwing{ 1.45f };
+        float bounce{ .23f };
+    };
+
+    constexpr WalkingStyle walkingStyle(const int index)
+    {
+        // Every third passer crosses. Keep the repeats out of step with that group.
+        switch (index % 11)
+        {
+            case 1:
+            case 6:
+                return {
+                    .outfit = Outfit::Overcoat, .shoulder = 1.48f, .hip = -4.1f,
+                    .legWidth = .94f, .sleeveWidth = .96f, .armSwing = 1.1f, .bounce = .16f
+                };
+            case 2:
+            case 4:
+                return {
+                    .outfit = Outfit::Pullover, .shoulder = 1.33f, .hip = -3.9f,
+                    .legWidth = .88f, .sleeveWidth = .81f, .armSwing = 1.62f, .bounce = .29f
+                };
+            case 3:
+            case 9:
+                return {
+                    .outfit = Outfit::Skirt, .shoulder = 1.29f, .hip = -4.0f,
+                    .legWidth = .76f, .sleeveWidth = .78f, .armSwing = 1.21f, .bounce = .2f
+                };
+            case 5:
+            case 10:
+                return {
+                    .outfit = Outfit::Hoodie, .shoulder = 1.5f, .hip = -3.6f,
+                    .legWidth = 1.02f, .sleeveWidth = .99f, .armSwing = 1.54f, .bounce = .31f
+                };
+            case 8:
+                return {
+                    .outfit = Outfit::Puffer, .shoulder = 1.62f, .hip = -3.55f,
+                    .legWidth = 1.1f, .sleeveWidth = 1.18f, .armSwing = 1.28f, .bounce = .19f
+                };
+            default:
+                return {};
+        }
+    }
+
+    void drawWalkingLegs(const SceneFrame& figure, const Pedestrian& person, const WalkingStyle& style,
+        const SolidColor trousers, const SolidColor shoes, const bool isDetailed)
+    {
+        const float direction = static_cast<float>(person.crossingDirection);
+        const bool isInProfile = person.crossingDirection != 0;
+        const auto drawShoe = [&](const FloatPoint foot) {
+            if (isDetailed)
+            {
+                const float center = foot.x + .28f * direction;
+                const float width = isInProfile ? .43f : .15f;
+                figure.drawLine({ center - width, foot.y + .15f }, { center + width, foot.y + .15f }, shoes, .71f);
+            }
+        };
+        if (person.walkingPastDisplay)
+        {
+            const float planted = direction * .5f * k_displayStepLength * person.stride;
+            const float lift = 1 - person.stride * person.stride;
+            const FloatPoint knee = { -.5f * planted + direction * lift, .5f * style.hip };
+            const FloatPoint foot = { -planted - direction * .65f * lift, -.78f * lift };
+            figure.drawLine({ 0, style.hip }, { planted, 0 }, trousers, style.legWidth);
+            figure.drawLine({ 0, style.hip }, knee, trousers, style.legWidth);
+            figure.drawLine(knee, foot, trousers, style.legWidth);
+            drawShoe({ planted, 0 });
+            drawShoe(foot);
+            return;
+        }
+        const float spread = isInProfile ? .28f : .65f;
+        const float step = isInProfile ? -style.hip * .46f * std::abs(person.stride) : .21f * person.stride;
+        for (const int side : { -1, 1 })
+        {
+            const FloatPoint hip = { side * spread, style.hip };
+            const bool isTrailing = side == -person.crossingDirection;
+            const float lift = isInProfile ? (isTrailing ? .18f * step : 0) : -.77f * side * person.stride;
+            const FloatPoint foot = { hip.x + side * step, -lift };
+            if (isTrailing && isDetailed)
+            {
+                const FloatPoint knee = { hip.x + .2f * side * step, .5f * style.hip - lift };
+                figure.drawLine(hip, knee, trousers, style.legWidth);
+                figure.drawLine(knee, foot, trousers, style.legWidth);
+            }
+            else
+            {
+                figure.drawLine(hip, foot, trousers, style.legWidth);
+            }
+            drawShoe(foot);
+        }
+    }
+
+    enum class HeadStyle
+    {
+        Crop,
+        Bob,
+        Ponytail,
+        KnitCap,
+        BaseballCap,
+        LongHair,
+        Bun
+    };
+
+    void drawWalkerHead(const SceneFrame& head, const Pedestrian& person, const SolidColor hair,
+        const SolidColor skin, const SolidColor hat)
+    {
+        const float direction = static_cast<float>(person.crossingDirection);
+        const bool isInProfile = person.crossingDirection != 0;
+        constexpr std::array k_heads{ HeadStyle::Crop, HeadStyle::Bob, HeadStyle::Ponytail, HeadStyle::KnitCap,
+            HeadStyle::BaseballCap, HeadStyle::LongHair, HeadStyle::Bun };
+        const HeadStyle headStyle = k_heads[person.index % k_heads.size()];
+        if (headStyle == HeadStyle::Bob || headStyle == HeadStyle::LongHair)
+        {
+            const float length = headStyle == HeadStyle::Bob ? 1.26f : 1.95f;
+            const float back = -.38f * direction;
+            head.fillRoundedRectangle({ back - 1.06f, -.94f, back + 1.06f, length }, .74f, hair);
+        }
+        else if (headStyle == HeadStyle::Ponytail)
+        {
+            const float back = isInProfile ? -direction : 1;
+            head.drawLine({ .68f * back, -.5f }, { 1.53f * back, .68f }, hair, .82f);
+            head.drawLine({ 1.53f * back, .68f }, { 1.78f * back, .78f }, hair, .56f);
+        }
+        head.drawLine({ 0, -.2f }, { 0, .1f }, hair, 2.0f);
+        if (isInProfile || !person.isWalkingAway)
+        {
+            const float brow = .38f * direction;
+            head.drawLine({ brow, 0 }, { brow, .4f }, skin, 1.49f);
+            if (headStyle != HeadStyle::KnitCap && headStyle != HeadStyle::BaseballCap)
+            {
+                const float fringe = headStyle == HeadStyle::Crop ? -.75f : -.52f;
+                head.drawLine({ -.42f, -.61f }, { .42f, fringe }, hair, 1.04f);
+            }
+        }
+        if (headStyle == HeadStyle::KnitCap)
+        {
+            head.drawLine({ -.28f, -.64f }, { .28f, -.64f }, hat, 1.55f);
+            head.drawLine({ -.96f, -.25f }, { .96f, -.25f }, hat, .47f);
+            head.fillCircle({ 0, -1.48f }, .32f, hat);
+        }
+        else if (headStyle == HeadStyle::BaseballCap)
+        {
+            head.drawLine({ -.38f, -.62f }, { .38f, -.62f }, hat, 1.3f);
+            const float brim = .72f * direction;
+            head.drawLine({ brim - .94f, -.25f }, { brim + .94f, -.25f }, hat, .37f);
+        }
+        else if (headStyle == HeadStyle::Bun)
+        {
+            head.fillCircle({ -.79f * direction, -1.07f }, .59f, hair);
+        }
+    }
+
     void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const HighWireTheme theme, const AvenueHaze& haze)
     {
-        constexpr std::array<Color, 8> k_coats{ 0xFF375057, 0xFF894B43, 0xFF474257, 0xFF926B48,
-            0xFF4F5B6F, 0xFF693E4A, 0xFF53584F, 0xFFAB8C76 };
-        constexpr std::array<Color, 4> k_heads{ 0xFF42353D, 0xFF6E5048, 0xFF3D3238, 0xFF8D6A56 };
+        constexpr std::array<Color, 12> k_coats{ 0xFF315962, 0xFF98483C, 0xFF4E435F, 0xFFBA8353,
+            0xFF465D7B, 0xFF79384A, 0xFF535D48, 0xFFB5947B, 0xFF353D54, 0xFF507B78, 0xFFA96560, 0xFF766488 };
+        constexpr std::array<Color, 5> k_trousers{ 0xFF413B45, 0xFF3B4B63, 0xFF67554A, 0xFF302E3C, 0xFF525563 };
+        constexpr std::array<Color, 6> k_hair{ 0xFF2C2533, 0xFF513835, 0xFFAD7B4B, 0xFF753D33, 0xFF37303B, 0xFF998782 };
+        constexpr std::array<Color, 5> k_skin{ 0xFFB97652, 0xFF835040, 0xFFE0A17A, 0xFF975C48, 0xFFD59069 };
         const float windowLight = smoothStep(k_crosswalkMiddle, k_streetLampDepths.back(), person.depth)
             * .48f * smoothStep(.83f, 1.30f, person.roadOffset);
         const float illumination = std::max(crosswalkIllumination(person), windowLight);
@@ -1083,51 +1266,148 @@ namespace ClaFi::PathArt::HighWire
             const Color lit = Color::between(ambientColor(theme, shaded), shaded, illumination);
             return haze(Color::between(lit, k_crosswalkLight, exposure * illumination)).withOpacity(person.opacity);
         };
-        const bool inProfile = person.crossingDirection != 0;
-        const bool byShop = person.walkingPastDisplay;
-        const float stepX = person.stride * (inProfile ? 1.85f : .35f);
-        const float stepY = person.stride * (inProfile ? .25f : std::copysign(.85f, person.roadOffset));
-        const SolidColor trousers = { surfaceColor(0xFF413B45, .07f) };
-        if (byShop || windowLight > 0)
+        const int index = person.index;
+        WalkingStyle style = walkingStyle(index);
+        const float build = std::lerp(.89f, 1.12f, pseudoRandom(index, 23));
+        style.shoulder *= build;
+        style.legWidth *= build;
+        style.sleeveWidth *= build;
+        const bool isDetailed = figure.toCanvas.getScaleFactor() > 1.4f;
+        const bool isInProfile = person.crossingDirection != 0;
+        const bool isByShop = person.walkingPastDisplay;
+        const float direction = static_cast<float>(person.crossingDirection);
+        const SolidColor trousers = { surfaceColor(k_trousers[(index / 3) % k_trousers.size()], .07f) };
+        const SolidColor shoes = { surfaceColor(0xFF302938, .03f) };
+        if (isByShop || windowLight > 0)
         {
-            const float shadow = byShop ? .48f : windowLight;
+            const float shadow = isByShop ? .48f : windowLight;
             figure.fillEllipse({ 0, .28f }, 2.45f, .52f, SolidColor{ k_cityShadow.withOpacity(shadow * person.opacity) });
         }
-        if (byShop)
-        {
-            const float direction = static_cast<float>(person.crossingDirection);
-            const float planted = direction * .5f * k_displayStepLength * person.stride;
-            const float lift = 1 - person.stride * person.stride;
-            const FloatPoint knee = { -.5f * planted + direction * lift, -2.0f };
-            const FloatPoint foot = { -planted - direction * .65f * lift, -.78f * lift };
-            figure.drawLine({ 0, -3.8f }, { planted, 0 }, trousers, 1.05f);
-            figure.drawLine({ 0, -3.8f }, knee, trousers, 1.05f);
-            figure.drawLine(knee, foot, trousers, 1.05f);
-        }
-        else
-        {
-            figure.drawLine({ -.6f - stepX, -stepY }, { -.6f, -3.8f }, trousers, 1.05f);
-            figure.drawLine({ .6f, -3.8f }, { .6f + stepX, stepY }, trousers, 1.05f);
-        }
-        const float bob = .28f * std::abs(person.stride);
-        const float shoulder = inProfile ? 1.20f : 1.55f;
-        const Color coat = k_coats[person.index % k_coats.size()];
+        drawWalkingLegs(figure, person, style, trousers, shoes, isDetailed);
+
+        const bool hasSkirt = style.outfit == Outfit::Skirt;
+        const bool hasCoat = style.outfit == Outfit::Overcoat;
+        const bool hasPack = style.outfit == Outfit::Hoodie || (style.outfit == Outfit::Pullover && index % 4 == 0);
+        const bool hasBriefcase = style.outfit == Outfit::Jacket && index % 4 >= 2;
+        const bool hasShoppingBag = !hasPack && index % 8 == 1;
+        const float bob = style.bounce * std::abs(person.stride);
+        const float top = style.hip - 3.17f + bob;
+        const float shoulder = style.shoulder * (isInProfile ? .76f : 1);
+        const float bottom = style.hip + bob + (hasCoat ? 1.99f : hasSkirt ? .12f : .65f);
+        const Color coat = k_coats[(index + index / 12) % k_coats.size()];
         const Color hem = surfaceColor(coat, .12f);
         Brush coatBrush = SolidColor{ hem };
         if (illumination > 0)
         {
-            coatBrush = LinearGradient::Simple({ 0, -7.0f + bob }, { 0, -2.9f + bob }, surfaceColor(coat, .48f), hem);
+            coatBrush = LinearGradient::Simple({ 0, top }, { 0, bottom }, surfaceColor(coat, .48f), hem);
         }
-        figure.fillRoundedRectangle({ -shoulder, -7.0f + bob, shoulder, -2.9f + bob }, 1.15f, coatBrush);
-        const SolidColor sleeves = { surfaceColor(Color::between(coat, 0xFF3D353E, .23f), .24f) };
-        for (const int side : { -1, 1 })
+        const SolidColor sleeves = { surfaceColor(Color::between(coat, 0xFF2A2330, .3f), .22f) };
+        const SolidColor accent = { surfaceColor(k_coats[(index / 4 + 3) % k_coats.size()], .26f) };
+        const SolidColor leather = { surfaceColor(index % 2 == 0 ? 0xFF43323A : 0xFF844E34, .1f) };
+        const SolidColor skin = { surfaceColor(k_skin[(index + index / 7) % k_skin.size()], .38f) };
+        const SolidColor hair = { surfaceColor(k_hair[(index + index / 8) % k_hair.size()], .19f) };
+
+        // At a shop the planted foot changes each step. An arm takes two steps to return.
+        const float swing = isByShop ? std::cos(std::numbers::pi_v<float> * stepsByDisplay(person)) : person.stride;
+        const float lean = direction * (hasPack ? .27f : .13f) * std::abs(swing);
+        const auto drawArm = [&](const int side) {
+            const bool isCarrying = (hasBriefcase || hasShoppingBag) && side == 1;
+            const float reach = (isCarrying ? .33f : style.armSwing) * swing;
+            const float start = lean + side * shoulder * (isInProfile ? .14f : .81f);
+            const float wrist = isInProfile ? start - side * reach : side * (shoulder + .14f) - .16f * reach;
+            const float lift = isInProfile ? .28f * reach * reach : .3f * side * reach;
+            const FloatPoint hand = { wrist + .21f * direction, top + 3.42f - lift };
+            const FloatPoint arm = { start, top + .92f };
+            if (isCarrying)
+            {
+                const float width = isInProfile ? (hasBriefcase ? 1.08f : .83f) : .59f;
+                const float height = hasBriefcase ? 2.05f : 2.47f;
+                const SolidColor bag = hasBriefcase ? leather : accent;
+                figure.drawLine(hand, { hand.x - .42f * width, hand.y + .65f }, leather, .21f);
+                figure.drawLine(hand, { hand.x + .42f * width, hand.y + .65f }, leather, .21f);
+                figure.fillRoundedRectangle({ hand.x - width, hand.y + .56f, hand.x + width, hand.y + height }, .18f, bag);
+            }
+            if (isDetailed)
+            {
+                const float bend = style.outfit == Outfit::Pullover ? .63f : .35f;
+                const FloatPoint elbow = { .5f * (arm.x + hand.x) - bend * direction, top + 2.29f - .26f * lift };
+                figure.drawLine(arm, elbow, sleeves, style.sleeveWidth);
+                figure.drawLine(elbow, FloatPoint::between(elbow, hand, .8f), sleeves, style.sleeveWidth * .92f);
+                figure.fillCircle(hand, .33f, skin);
+            }
+            else
+            {
+                figure.drawLine(arm, hand, sleeves, style.sleeveWidth);
+            }
+        };
+        if (isInProfile)
         {
-            const float reach = byShop ? .56f + .95f * std::abs(stepX) : shoulder - .8f * stepX;
-            const float hand = byShop ? -3.50f + .24f * std::abs(stepX) : -3.95f - side * .4f * stepY;
-            figure.drawLine({ side * .65f * shoulder, -6.05f + bob }, { side * reach, hand + bob }, sleeves, 1.0f);
+            drawArm(-1);
         }
-        figure.fillEllipse({ .46f * person.crossingDirection, -7.8f + bob }, 1.18f, 1.35f,
-            SolidColor{ surfaceColor(k_heads[person.index % k_heads.size()], .44f) });
+        figure.fillRoundedRectangle({ -shoulder, top, shoulder, bottom }, std::min(shoulder, .95f), coatBrush);
+        if (hasSkirt || hasCoat)
+        {
+            const float waist = top + 2.24f;
+            const float edge = hasSkirt ? bottom + 1.96f : bottom;
+            const float flare = shoulder + .22f + .46f * std::abs(swing);
+            PixelPath folds;
+            folds.moveTo(-shoulder, waist);
+            folds.lineTo(shoulder, waist);
+            folds.quadTo({ shoulder, edge - 1 }, { flare, edge });
+            folds.quadTo({ 0, edge + .38f }, { -flare, edge });
+            folds.quadTo({ -shoulder, edge - 1 }, { -shoulder, waist });
+            folds.close();
+            figure.fillPath(folds, hasSkirt ? Brush{ trousers } : coatBrush);
+            if (hasCoat)
+            {
+                figure.drawLine({ -.28f * shoulder, top + .3f }, { -.69f * shoulder, top + 1.94f }, accent, .55f);
+                figure.drawLine({ -.8f * shoulder, top + .28f }, { .8f * shoulder, top + .28f }, accent, .73f);
+            }
+        }
+        else if (style.outfit == Outfit::Hoodie)
+        {
+            const float hood = -.5f * direction;
+            figure.drawLine({ hood - .58f, top + .4f }, { hood + .58f, top + .4f }, sleeves, 1.64f);
+        }
+        else if (style.outfit == Outfit::Puffer && isDetailed)
+        {
+            for (const float seam : { 1.2f, 2.04f, 2.88f })
+            {
+                figure.drawLine({ .13f - shoulder, top + seam }, { shoulder - .13f, top + seam }, sleeves, .18f);
+            }
+        }
+        else if (style.outfit == Outfit::Jacket && !isInProfile && !person.isWalkingAway)
+        {
+            figure.drawLine({ -.58f, top + .27f }, { 0, top + 1.68f }, sleeves, .45f);
+            figure.drawLine({ .58f, top + .27f }, { 0, top + 1.68f }, sleeves, .45f);
+        }
+        if (hasPack)
+        {
+            if (isInProfile || person.isWalkingAway)
+            {
+                const float center = -direction * (shoulder + .22f);
+                const float width = isInProfile ? .68f : 1.18f;
+                figure.fillRoundedRectangle({ center - width, top + .64f, center + width, top + 3.61f }, .57f, leather);
+                if (isDetailed)
+                {
+                    figure.fillRoundedRectangle({ center - .8f * width, top + 2, center + .8f * width, top + 3.39f }, .35f, accent);
+                }
+            }
+            else
+            {
+                for (const int side : { -1, 1 })
+                {
+                    figure.drawLine({ side * shoulder * .62f, top + .26f }, { side * shoulder * .72f, top + 2.37f }, leather, .39f);
+                }
+            }
+        }
+        if (!isInProfile)
+        {
+            drawArm(-1);
+        }
+        drawArm(1);
+        const SceneFrame head = figure.within(Matrix3x2::Translation(.36f * direction + lean, top - .8f));
+        drawWalkerHead(head, person, hair, skin, accent);
     }
 
     void drawPedestrians(const Avenue& avenue, const SceneFrame& ground, std::span<const Pedestrian>& remainingPeople,

@@ -19,6 +19,7 @@ namespace ClaFi::PathArt::HighWire
         int crossingDirection{};
         float opacity{ 1 };
         bool walkingPastDisplay{};
+        bool isWalkingAway{};
     };
 
     export struct StreetCrowd
