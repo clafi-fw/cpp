@@ -11,6 +11,8 @@ namespace ClaFi::PathArt::HighWire
 
     export float nearestBridgeShadowDepth();
 
+    export float trackBaseY(float distanceToHorizon);
+
     export struct BridgeShadow
     {
         explicit BridgeShadow(const Avenue& avenue);
@@ -31,5 +33,7 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawTunnelShade(const Avenue&, const SceneFrame& bridge);
 
-    export void drawRailwayBridge(const Avenue&, const SceneFrame& bridge, float trainX);
+    export void drawRailwayBridge(const Avenue&, const SceneFrame& bridge, float distanceToHorizon, float trainX);
+
+    export void drawCrossStreet(const Avenue&, const SceneFrame& bridge, float distanceToHorizon, float cycleTime);
 }

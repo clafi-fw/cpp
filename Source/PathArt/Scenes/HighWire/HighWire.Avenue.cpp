@@ -180,14 +180,6 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
-    ShadowRay shadowRay(const Avenue& avenue, const float casterX, const FloatPoint sunOffset)
-    {
-        const FloatPoint sun = sunPosition(avenue);
-        const float sunHeight = avenue.horizon - sun.y;
-        const float rayHeight = sunHeight - sunOffset.y;
-        return { sunHeight / rayHeight, (sun.x + sunOffset.x - casterX) / rayHeight };
-    }
-
     float buildingRoofElevation(const int index)
     {
         switch (index)

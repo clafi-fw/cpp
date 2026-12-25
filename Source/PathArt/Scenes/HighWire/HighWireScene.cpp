@@ -266,7 +266,7 @@ namespace ClaFi::PathArt
                 return bounds.bottom;
             }
             // The camera keeps the horizon level. Only cut off the sky where the first building
-            // layer covers the entire width with river or pavement, even in its quarter-size preview.
+            // layer covers the entire width with pavement, even in its quarter-size preview.
             const Matrix3x2& view = street.frame.toCanvas;
             const FloatPoint shift = frame.toCanvas.transformVector(distantShift);
             const FloatPoint horizon = view.transform({ 0, street.horizon }) + shift;
@@ -299,12 +299,15 @@ namespace ClaFi::PathArt
         template<std::size_t layer>
         void drawBuildings(const Avenue& avenue)
         {
+            const BridgeShadow projection{ avenue };
             if (layer == 0)
             {
                 drawDistantRoofs(avenue);
                 drawRoadSurface(avenue);
+                const float trackY = avenue.roadPoint(k_tunnelDepth, 0).y
+                    + trackBaseY(projection.distanceToHorizon) * projection.scale;
+                drawSkylineBlock(avenue, trackY);
             }
-            const BridgeShadow projection{ avenue };
             forEachBuilding(avenue, k_buildingLayerEdges[layer], k_buildingLayerEdges[layer + 1], [&](const Building& building) {
                 if (!projection.reachesBuilding(building.back))
                 {
@@ -728,7 +731,8 @@ namespace ClaFi::PathArt
         {
             lamps.draw();
         }
-        drawRailwayBridge(street, bridge, trainX);
+        drawRailwayBridge(street, bridge, projection.distanceToHorizon, trainX);
+        drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
         drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_streetWeather);
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)

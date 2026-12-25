@@ -15,18 +15,6 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    constexpr float k_groundShadowSampleRadius{ .8f * k_sunRadius };
-
-    // Paired samples cover the sun's disc from its lower rim to its upper rim.
-    constexpr std::array<FloatPoint, 12> k_sunDiscSamples{ {
-        { .20f, .89f }, { -.54f, .66f }, { .67f, .51f }, { -.13f, .38f },
-        { -.86f, .24f }, { .38f, .10f }, { -.38f, -.10f }, { .86f, -.24f },
-        { .13f, -.38f }, { -.67f, -.51f }, { .54f, -.66f }, { -.20f, -.89f }
-    } };
-
-    constexpr Color k_farBankWater{ 0xFFBC9583 };
-    constexpr Color k_nearBankWater{ 0xFF988479 };
-
     float skylineY(const Avenue& avenue, const float x)
     {
         float y = avenue.horizon - 27;
@@ -157,8 +145,8 @@ namespace ClaFi::PathArt::HighWire
     constexpr Color k_nearSkylineStone{ 0xFF785353 };
     constexpr Color k_skylineAmberWindow{ 0xFFD5A783 };
     constexpr Color k_skylineGoldWindow{ 0xFFE6BE91 };
-    constexpr int k_riverTowerLayer{ 1 };
-    constexpr int k_riverTowerLot{ 0 };
+    constexpr int k_skylineTowerLayer{ 1 };
+    constexpr int k_skylineTowerLot{ 0 };
     constexpr float k_distantSpireCenter{ .475f };
 
     float distantRoofLift(const int layer, const int lot)
@@ -168,23 +156,28 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void addDistantRoof(PixelPath& roofs, const int layer, const int lot, const float horizon, const float bottom,
-        const auto& project, const bool allowSpire = true)
+        const bool allowSpire = true)
     {
         if (layer == 0 && (lot == 7 || lot == 9))
         {
             return;
         }
+        constexpr int k_westLot{ -5 };
         const float spacing = k_skylineSpacing[layer];
-        const int index = lot + 1500 * (layer + 1);
         const float x = lot * spacing;
         const bool behindCafe = layer == 1 && lot == -4;
-        const float lift = behindCafe ? 34.0f : distantRoofLift(layer, lot);
-        const float top = horizon + layer * 6 - lift;
+        // The west roof stays flat. Its spire belongs to the far skyline between the two stepped roofs.
+        const bool behindMusic = layer == 0 && lot == 8;
+        const int roofLot = behindMusic ? k_westLot : lot;
+        const float lift = behindCafe ? 34.0f : distantRoofLift(layer, roofLot);
+        const float top = behindMusic ? horizon - 42 : horizon + layer * 6 - lift;
         const auto at = [&](const float across, const float y) -> FloatPoint {
-            return project(FloatPoint{ x + spacing * across, y });
+            return { x + spacing * across, y };
         };
         addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
-        if (allowSpire && !behindCafe && pseudoRandom(index, 4.0f) > 0.62f)
+        const bool isFlat = behindCafe || (layer == 0 && lot == k_westLot);
+        const int index = roofLot + 1500 * (layer + 1);
+        if (allowSpire && !isFlat && pseudoRandom(index, 4.0f) > 0.62f)
         {
             const float shoulderY = top - lift * 0.28f;
             roofs.moveTo(at(k_distantSpireCenter - 0.285f, top));
@@ -198,53 +191,65 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    float riverTowerOffset(const Avenue& avenue)
+    void drawSkylineBlock(const Avenue& avenue, const float trackY)
     {
-        constexpr float k_spireX = (k_riverTowerLot + k_distantSpireCenter) * k_skylineSpacing[k_riverTowerLayer];
-        return avenue.roadCenterX(k_tunnelDepth) - k_spireX;
-    }
-
-    void drawRiverTower(const Avenue& avenue)
-    {
-        constexpr int k_floors{ 6 };
+        constexpr float k_storyHeight{ 3 };
         constexpr int k_bays{ 7 };
-        constexpr float k_width = k_skylineSpacing[k_riverTowerLayer];
-        constexpr float k_left = k_riverTowerLot * k_width;
-        const float lift = distantRoofLift(k_riverTowerLayer, k_riverTowerLot);
-        const float top = avenue.horizon + 6 * k_riverTowerLayer - lift;
-        const float story = (avenue.horizon - top) / k_floors;
-        const float bayWidth = k_width / (k_bays + 1);
-        const AvenueHaze haze = avenue.streetHaze(k_skylineDepths[k_riverTowerLayer]);
-        const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(riverTowerOffset(avenue), 0));
+        constexpr int k_sideBays{ 5 };
+        constexpr float k_width = k_skylineSpacing[k_skylineTowerLayer];
+        constexpr float k_left = k_skylineTowerLot * k_width;
+        constexpr float k_bayWidth = k_width / (k_bays + 1);
+        constexpr float k_sideWidth = (k_sideBays + 1) * k_bayWidth;
+        const float lift = distantRoofLift(k_skylineTowerLayer, k_skylineTowerLot);
+        const float top = avenue.horizon + 6 * k_skylineTowerLayer - lift;
+        const int towerFloors = static_cast<int>(std::round((trackY - top) / k_storyHeight));
+        const float story = (trackY - top) / towerFloors;
+        // Extend the walls under the cross street so camera sway cannot open a gap at the curb.
+        const float base = trackY + story;
+        const AvenueHaze haze = avenue.streetHaze(k_skylineDepths[k_skylineTowerLayer]);
+        const float offset = avenue.roadCenterX(k_tunnelDepth) - (k_left + k_distantSpireCenter * k_width);
+        const SceneFrame block = avenue.frame.within(Matrix3x2::Translation(offset, 0));
+        const auto stone = [&](const Color color) {
+            return SolidColor{ haze(ambientColor(avenue.theme, color)) };
+        };
         PixelPath silhouette;
-        addDistantRoof(silhouette, k_riverTowerLayer, k_riverTowerLot, avenue.horizon, avenue.horizon, std::identity{});
-        tower.fillPath(silhouette, SolidColor{ haze(ambientColor(avenue.theme, k_nearSkylineStone)) });
-        const SolidColor unlit = { haze(ambientColor(avenue.theme, 0xFF423545)) };
+        addDistantRoof(silhouette, k_skylineTowerLayer, k_skylineTowerLot, avenue.horizon, base);
+        block.fillPath(silhouette, stone(k_nearSkylineStone));
+        const SolidColor unlit = stone(0xFF423545);
         PixelPath amber;
         PixelPath gold;
         constexpr float k_paneHeightShare{ .45f };
-        for (int floor = 0; floor < k_floors; ++floor)
-        {
-            const float head = top + (floor + .29f) * story;
-            for (int bay = 0; bay < k_bays; ++bay)
+        const float lastHead = trackY - (.26f + k_paneHeightShare) * story;
+        const auto windows = [&](const float left, const int floors, const int bays, const int seed) {
+            const float firstHead = trackY - (floors - .60f) * story;
+            for (int floor = 0; floor < floors; ++floor)
             {
-                const float center = k_left + (bay + 1) * bayWidth;
-                const float light = pseudoRandom(floor * k_bays + bay, 8.0f);
-                const float left = center - .22f * bayWidth;
-                const float right = center + .22f * bayWidth;
-                const float sill = head + k_paneHeightShare * story;
-                const FloatRect pane = { left, head, right, sill };
-                if (light < .45f)
+                const float head = std::lerp(firstHead, lastHead, static_cast<float>(floor) / (floors - 1));
+                for (int bay = 0; bay < bays; ++bay)
                 {
-                    tower.fillRectangle(pane, unlit);
-                }
-                else
-                {
-                    PixelPath& panes = light < .80f ? amber : gold;
-                    panes.addRect(pane);
+                    const float center = left + (bay + 1) * k_bayWidth;
+                    const float light = pseudoRandom(seed + floor * bays + bay, 8.0f);
+                    const FloatRect pane = { center - .22f * k_bayWidth, head,
+                        center + .22f * k_bayWidth, head + k_paneHeightShare * story };
+                    if (light < .45f)
+                    {
+                        block.fillRectangle(pane, unlit);
+                    }
+                    else
+                    {
+                        PixelPath& panes = light < .80f ? amber : gold;
+                        panes.addRect(pane);
+                    }
                 }
             }
-        }
+        };
+        const auto neighbor = [&](const float left, const int floors, const Color wall, const int seed) {
+            block.fillRectangle({ left, trackY - floors * story, left + k_sideWidth, base }, stone(wall));
+            windows(left, floors, k_sideBays, seed);
+        };
+        neighbor(k_left - k_sideWidth, towerFloors - 2, 0xFF674D54, 100);
+        neighbor(k_left + k_width, towerFloors - 3, 0xFF8F6557, 200);
+        windows(k_left, towerFloors, k_bays, 0);
         for (int bay = -1; bay <= 1; ++bay)
         {
             const float center = k_left + (k_distantSpireCenter + .065f * bay) * k_width;
@@ -256,7 +261,7 @@ namespace ClaFi::PathArt::HighWire
         const auto drawSkylineWindows = [&](const PixelPath& panes, const Color paneLight) {
             const PathDrawLayer spill = PathDrawLayer::OuterGlow(paneLight.withOpacity(k_windowGlowOpacity),
                 paneReach, StrokeCap::Round, GlowFalloff::Smooth);
-            tower.drawPath(panes, { spill, PathDrawLayer::Fill(paneLight) });
+            block.drawPath(panes, { spill, PathDrawLayer::Fill(paneLight) });
         };
         drawSkylineWindows(amber, haze.glowing(k_skylineAmberWindow));
         drawSkylineWindows(gold, haze.glowing(k_skylineGoldWindow));
@@ -335,10 +340,10 @@ namespace ClaFi::PathArt::HighWire
             PixelPath roofs;
             for (int i = first; i < pastLast; ++i)
             {
-                const bool isTowerLot = layer == k_riverTowerLayer && i == k_riverTowerLot;
+                const bool isTowerLot = layer == k_skylineTowerLayer && i == k_skylineTowerLot;
                 const float spireX = (i + k_distantSpireCenter) * spacing;
                 const bool allowSpire = !isTowerLot && std::abs(spireX - bridgeX) > opening;
-                addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, std::identity{}, allowSpire);
+                addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, allowSpire);
                 // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
                 if ((i - first + 1) % 96 == 0 || i + 1 == pastLast)
                 {
@@ -347,7 +352,6 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        drawRiverTower(avenue);
         const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(-90, avenue.horizon)
             * Matrix3x2::Scale(.70f));
         constexpr float k_top{ -65 };
@@ -372,53 +376,6 @@ namespace ClaFi::PathArt::HighWire
         skyline.fillRectangle({ 85.5f, k_musicBackdropRoof, 89, 0 }, surface(0xFF9F7469));
     }
 
-    LinearGradient riverGradient(const HighWireTheme theme, const AvenueHaze& haze, const float farBankY, const float nearBankY)
-    {
-        return LinearGradient::Simple({ 0, farBankY }, { 0, nearBankY },
-            haze(ambientColor(theme, k_farBankWater)), haze(ambientColor(theme, k_nearBankWater)));
-    }
-
-    struct RiverShadowPaint
-    {
-        float opacity;
-        Color farBankSample;
-        Color nearBankSample;
-    };
-
-    const RiverShadowPaint& riverShadowPaint(const SceneFrame& frame)
-    {
-        static constexpr RiverShadowPaint k_cpu{ 1, 0x0864535C, 0x046D5D68 };
-        // Direct2D rounds each faint sample to a premultiplied byte. Accumulate stronger samples
-        // in a translucent layer and keep river sample alpha constant across the gradient.
-        static constexpr RiverShadowPaint k_direct2D{ .4f, 0x38685359, 0x38786459 };
-        return frame.canvas.backend()->type() == BackendType::Direct2D ? k_direct2D : k_cpu;
-    }
-
-    void drawRiverTowerShadow(const SceneFrame& river, const Avenue& avenue, const AvenueHaze& haze, const float riverDepth)
-    {
-        constexpr float k_leftSlope{ -1.0f / 8 };
-        constexpr float k_rightSlope{ 2.0f / 7 };
-        const FloatPoint sun = sunPosition(avenue);
-        const float rayOriginX = sun.x + k_leftSlope * (avenue.horizon - sun.y);
-        const RiverShadowPaint& paint = riverShadowPaint(river);
-        const ScopedCanvasOpacity shadowLayer{ river.canvas, paint.opacity };
-        const LinearGradient shade = LinearGradient::Simple({ 0, 0 }, { 0, riverDepth },
-            haze(ambientColor(avenue.theme, paint.farBankSample)), haze(ambientColor(avenue.theme, paint.nearBankSample)));
-        PixelPath shadow;
-        for (const FloatPoint sample : k_sunDiscSamples)
-        {
-            const ShadowRay ray = shadowRay(avenue, rayOriginX, sample * k_groundShadowSampleRadius);
-            shadow.clear();
-            addDistantRoof(shadow, k_riverTowerLayer, k_riverTowerLot, 0, 0, [&](const FloatPoint point) -> FloatPoint {
-                const float reach = -point.y * ray.reachPerHeight;
-                const float across = point.x / k_skylineSpacing[k_riverTowerLayer] - k_riverTowerLot;
-                const float spread = across * (k_rightSlope - k_leftSlope);
-                return { point.x + reach * (spread - ray.sideways), reach };
-            });
-            river.fillPath(shadow, shade);
-        }
-    }
-
     void drawRoadSurface(const Avenue& avenue)
     {
         const float base = avenue.horizon;
@@ -431,18 +388,6 @@ namespace ClaFi::PathArt::HighWire
         avenue.frame.fillRectangle({ -avenue.halfWidth, base, avenue.halfWidth, bottom },
             avenue.pavementGradient(0xFFB98B76, 0xFF201D2A));
         const float backDepth = avenue.tunnelBackDepth();
-        const float bankY = std::lerp(base, height, backDepth);
-        const AvenueHaze haze = avenue.streetHaze(backDepth);
-        avenue.frame.fillRectangle({ -avenue.halfWidth, base, avenue.halfWidth, bankY },
-            riverGradient(avenue.theme, haze, base, bankY));
-        const SceneFrame river = avenue.frame.within(Matrix3x2::Translation(0, base));
-        const float riverDepth = bankY - base;
-        {
-            const FloatRect water = { avenue.sceneryBounds.left, 0, avenue.sceneryBounds.right, riverDepth };
-            const ScopedCanvasClip clipScope{ river.canvas, river.toCanvas.mapRect(water) };
-            const SceneFrame shadow = river.within(Matrix3x2::Translation(riverTowerOffset(avenue), 0));
-            drawRiverTowerShadow(shadow, avenue, haze, riverDepth);
-        }
         PixelPath asphalt;
         avenue.addRoadStrip(asphalt, backDepth, bottomDepth, { -halfAsphalt, 0 }, { halfAsphalt, 0 });
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());

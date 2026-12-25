@@ -456,6 +456,11 @@ scene.wearTheme(themeIndex);</code></pre>
             before admitting the next one. Short waits are more common, so vehicles arrive in groups
             with occasional gaps. Each arrival gets a cruising speed. Drivers adjust their speed
             to the gap and the speed of the vehicle ahead.</p>
+            <p>The cross street in front of the train carries two lanes in each direction.
+            Headlights and taillights move continuously, independent of the avenue signal.
+            Draw the train with <code>drawRailwayBridge()</code>, then pass the scene cycle time
+            to <code>drawCrossStreet()</code>. Use the same <code>BridgeShadow::distanceToHorizon</code>
+            for both calls.</p>
             <p>Some drivers change lanes to pass a slower vehicle. They check the gaps and
             speeds ahead and behind in each adjacent lane traveling in the same direction.
             If both lanes have space, the driver chooses the one with more room ahead.

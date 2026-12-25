@@ -213,14 +213,6 @@ namespace ClaFi::PathArt::HighWire
 
     export FloatPoint sunPosition(const Avenue&);
 
-    export struct ShadowRay
-    {
-        float reachPerHeight;
-        float sideways;
-    };
-
-    export ShadowRay shadowRay(const Avenue&, float casterX, FloatPoint sunOffset);
-
     export struct Building
     {
         int side;

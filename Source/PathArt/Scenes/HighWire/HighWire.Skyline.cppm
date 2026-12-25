@@ -11,6 +11,8 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawDistantRoofs(const Avenue&);
 
+    export void drawSkylineBlock(const Avenue&, float trackY);
+
     export struct CitySky
     {
         Color upper, lower, horizon, base;

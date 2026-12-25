@@ -33,9 +33,10 @@ namespace ClaFi::PathArt::HighWire
         :
         scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
         distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale },
-        sideways{ shadowRay(avenue, avenue.roadCenterX(k_tunnelDepth), {}).sideways },
         reachPerHeight{ k_shadowDepthPerHeight * distanceToHorizon }
     {
+        const FloatPoint sun = sunPosition(avenue);
+        sideways = (sun.x - avenue.roadCenterX(k_tunnelDepth)) / (avenue.horizon - sun.y);
     }
 
     bool BridgeShadow::reachesBuilding(const float backDepth) const
@@ -185,9 +186,87 @@ namespace ClaFi::PathArt::HighWire
         } });
     }
 
-    void drawRailwayBridge(const Avenue& avenue, const SceneFrame& bridge, const float trainX)
+    float trackBaseY(const float distanceToHorizon)
     {
-        if (!isVisible(bridge, { -k_bridgeHalfSpan, k_deckY - 27, k_bridgeHalfSpan, 0 }))
+        return std::lerp(-distanceToHorizon, k_deckY, .43f);
+    }
+
+    void drawCrossStreet(const Avenue& avenue, const SceneFrame& bridge, const float distanceToHorizon,
+        const float cycleTime)
+    {
+        const FloatRect span{ -k_bridgeHalfSpan, trackBaseY(distanceToHorizon), k_bridgeHalfSpan, k_deckY - 1.5f };
+        if (!isVisible(bridge, span))
+        {
+            return;
+        }
+        const ScopedCanvasClip clip{ bridge.canvas, bridge.toCanvas.mapRect(span) };
+        const AvenueHaze haze = avenue.streetHaze(k_tunnelDepth);
+        const auto surface = [&](const Color color) {
+            return haze(ambientColor(avenue.theme, color));
+        };
+        const float top = span.top + 1.5f;
+        const float bottom = span.bottom - 1.5f;
+        const float middle = std::midpoint(top, bottom);
+        const float laneWidth = .70f * (bottom - top) / 4;
+        bridge.fillRectangle(span, SolidColor{ surface(0xFFD8AE91) });
+        bridge.fillRectangle({ span.left, top, span.right, bottom }, LinearGradient::Simple(
+            { 0, top }, { 0, bottom }, surface(0xFF796066), surface(0xFF3B3442)));
+        bridge.fillRectangle({ span.left, middle - .5f, span.right, middle + .5f }, SolidColor{ surface(0xFFD4A36B) });
+        const SolidColor paint{ surface(0xFFCCAFA1) };
+        for (const float y : { middle - laneWidth, middle + laneWidth })
+        {
+            for (float x = -150; x < span.right; x += 24)
+            {
+                bridge.fillRectangle({ x, y - .42f, x + 12, y + .42f }, paint);
+            }
+        }
+
+        const Color front = haze(0xFFFFF1CF);
+        const Color rear = haze(0xFFFF4631);
+        // Whole circuits keep the lights moving smoothly across the end of the scene cycle.
+        constexpr float k_circuits{ 3 };
+        constexpr float k_exposureSeconds{ .095f };
+        const float travel = fractionalPart(k_circuits * cycleTime);
+        const auto drawLane = [&](const int row, const int count, const float spacing) {
+            const float direction = row < 2 ? -1.0f : 1.0f;
+            const float y = middle + (row - 1.5f) * laneWidth;
+            const float size = .82f + .06f * row;
+            const float circuit = direction * count * spacing;
+            const float trail = circuit * k_circuits * k_exposureSeconds / k_sceneSeconds;
+            const float spread = 3.8f * size;
+            const float glowRatio = spread / (spread + .45f * std::abs(trail));
+            const auto lamp = [&](const float x, const Color color) {
+                const FloatPoint tip{ x, y };
+                const FloatPoint tail{ x - trail, y };
+                bridge.drawGlow({ x - .35f * trail, y }, spread, color.withOpacity(.44f), glowRatio);
+                bridge.drawLine(tail, tip, LinearGradient::Simple(tail, tip, color.withAlpha(0), color), 1.65f * size);
+                bridge.drawGlow(tip, 2.5f * size, color, .36f);
+            };
+            for (int i = 0; i < count; ++i)
+            {
+                const float offset = .58f * pseudoRandom(i, row + 4.5f);
+                const float phase = fractionalPart(travel + (i + offset) / count);
+                const float x = (phase - .5f) * circuit;
+                if (std::abs(x) > k_bridgeHalfSpan + 18 + std::abs(trail))
+                {
+                    continue;
+                }
+                const float half = direction * size * (8 + 3 * pseudoRandom(i, row + 11.0f));
+                lamp(x + half, front);
+                lamp(x - half, rear);
+            }
+        };
+        drawLane(0, 19, 93);
+        drawLane(1, 27, 82);
+        drawLane(2, 30, 86);
+        drawLane(3, 23, 91);
+    }
+
+    void drawRailwayBridge(const Avenue& avenue, const SceneFrame& bridge, const float distanceToHorizon,
+        const float trainX)
+    {
+        const float trackY = trackBaseY(distanceToHorizon);
+        if (!isVisible(bridge, { -k_bridgeHalfSpan, trackY - 27, k_bridgeHalfSpan, 0 }))
         {
             return;
         }
@@ -224,9 +303,7 @@ namespace ClaFi::PathArt::HighWire
         addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
         bridge.fillPath(keystone, material(0xFF785D55));
 
-        const SceneFrame track = bridge.within(Matrix3x2::Translation(0, k_deckY));
-        track.fillRectangle({ -k_bridgeHalfSpan, -5, k_bridgeHalfSpan, 0 }, material(0xFF654F4C));
-        track.fillRectangle({ -k_bridgeHalfSpan, k_trackTopY, k_bridgeHalfSpan, -4.5f }, material(0xFF5C4A4B));
+        const SceneFrame track = bridge.within(Matrix3x2::Translation(0, trackY));
         struct CabinLight
         {
             Color ceiling;
@@ -268,7 +345,7 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        track.fillRectangle({ -k_bridgeHalfSpan, -1.5f, k_bridgeHalfSpan, 1.5f }, material(0xFF4F3F45));
-        track.fillRectangle({ -k_bridgeHalfSpan, 1.5f, k_bridgeHalfSpan, 4.5f }, material(0xFF70564F));
+        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY - 1.5f, k_bridgeHalfSpan, k_deckY + 1.5f }, material(0xFF4F3F45));
+        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY + 1.5f, k_bridgeHalfSpan, k_deckY + 4.5f }, material(0xFF70564F));
     }
 }
