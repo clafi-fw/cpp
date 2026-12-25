@@ -5,6 +5,7 @@ import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
@@ -193,7 +194,13 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawHeadlightBeams(const Avenue&, const SceneFrame& ground, const Traffic&);
 
-    export void drawTraffic(const Avenue&, const SceneFrame& ground, WindowReflections&,
-        const Traffic&, float farDepth, float nearDepth,
-        std::vector<CarLamps>* deferredLamps = nullptr);
+    export class TrafficDrawing
+    {
+    public:
+        void draw(const Avenue&, const SceneFrame& ground, WindowReflections&,
+            const Traffic&, float farDepth, float nearDepth, std::vector<CarLamps>* deferredLamps = nullptr);
+    private:
+        IntSize m_surfaceSize{};
+        std::vector<std::unique_ptr<Graphics::Canvas>> m_canvases{};
+    };
 }

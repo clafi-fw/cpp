@@ -3337,7 +3337,7 @@ namespace ClaFi::PathArt::HighWire
         int lane;
         std::vector<ProjectedVehicle> vehicles{};
         IntRect bounds{};
-        Bitmap pixels{};
+        std::optional<PixelView> pixels{};
         std::vector<CarLamps> lamps{};
     };
 
@@ -3459,22 +3459,31 @@ namespace ClaFi::PathArt::HighWire
         return batches;
     }
 
-    void paintTrafficBatch(TrafficBatch& batch, const auto& draw)
+    void paintTrafficBatch(TrafficBatch& batch, std::unique_ptr<Canvas>& buffer, const auto& draw)
     {
         const IntRect whole = IntRect::FromSize(batch.bounds.dimensions());
         const FloatPoint origin = batch.bounds.topLeft().toFloat();
         const Cpu::HeldRasterClip heldClip{};
-        Canvas canvas{ std::make_unique<Cpu::CpuBackend>(whole.dimensions()) };
+        if (!buffer)
+        {
+            buffer = std::make_unique<Canvas>(std::make_unique<Cpu::CpuBackend>(whole.dimensions()));
+            buffer->backend()->setTransparentBase(true);
+        }
+        else if (buffer->size() != whole.dimensions())
+        {
+            buffer->resize(whole.dimensions());
+        }
+        Canvas& canvas = *buffer;
         canvas.beginPaint(nullptr, whole);
         // Keep lamp masks in screen coordinates for the pass after the bridge shadow.
         canvas.setTransform(Matrix3x2::Translation(-origin.x, -origin.y));
         draw(batch, canvas);
         Bitmap* pixels = nullptr;
         canvas.endPaint(nullptr, whole, pixels);
-        batch.pixels = std::move(*pixels);
+        batch.pixels = pixels->pixelView(origin);
     }
 
-    void drawTraffic(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
+    void TrafficDrawing::draw(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
         const Traffic& traffic, const float farDepth, const float nearDepth,
         std::vector<CarLamps>* deferredLamps)
     {
@@ -3651,10 +3660,24 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         };
+        if (m_surfaceSize != surface.size())
+        {
+            m_canvases.clear();
+            m_surfaceSize = surface.size();
+        }
         if (!toPaint.empty())
         {
+            // Start the largest jobs first. The same buffers then serve the largest vehicles
+            // even as they enter and leave the frame in different lanes.
+            std::ranges::sort(toPaint, std::greater{}, [](const TrafficBatch* batch) {
+                return batch->bounds.width() * batch->bounds.height();
+            });
+            if (m_canvases.size() < toPaint.size())
+            {
+                m_canvases.resize(toPaint.size());
+            }
             spreadOverCores(static_cast<int>(toPaint.size()), [&](const int i) {
-                paintTrafficBatch(*toPaint[i], drawBatch);
+                paintTrafficBatch(*toPaint[i], m_canvases[i], drawBatch);
             });
         }
         // Composite in lane and depth order, including riders passing between lanes.
@@ -3667,15 +3690,15 @@ namespace ClaFi::PathArt::HighWire
         {
             if (useRows)
             {
-                views.push_back(batch.pixels.pixelView(batch.bounds.topLeft().toFloat()));
+                views.push_back(*batch.pixels);
             }
-            else if (batch.pixels.empty())
+            else if (!batch.pixels)
             {
                 drawBatch(batch, surface);
             }
             else
             {
-                surface.drawPixelView(batch.pixels.pixelView(batch.bounds.topLeft().toFloat()));
+                surface.drawPixelView(*batch.pixels);
             }
             if (deferredLamps)
             {
@@ -3688,6 +3711,10 @@ namespace ClaFi::PathArt::HighWire
         if (!views.empty())
         {
             surface.drawPixelViews(views);
+        }
+        if (!useRows)
+        {
+            m_canvases.clear();
         }
     }
 }

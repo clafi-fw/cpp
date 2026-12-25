@@ -154,6 +154,7 @@ namespace ClaFi::PathArt
         std::optional<std::chrono::steady_clock::time_point> m_lastCameraFrame{};
         HighWire::PedestrianFlow m_pedestrians{};
         HighWire::TrafficFlow m_traffic{};
+        HighWire::TrafficDrawing m_trafficDrawing{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
 }

@@ -258,6 +258,28 @@ namespace ClaFi::PathArt
             }
         }
 
+        float skyBottom(const Avenue& street, const SceneFrame& frame, const FloatRect& bounds,
+            const FloatPoint distantShift)
+        {
+            if (frame.canvas.backend()->type() != BackendType::Cpu || frame.canvas.transform() != Matrix3x2::Identity())
+            {
+                return bounds.bottom;
+            }
+            // The camera keeps the horizon level. Only cut off the sky where the first building
+            // layer covers the entire width with river or pavement, even in its quarter-size preview.
+            const Matrix3x2& view = street.frame.toCanvas;
+            const FloatPoint shift = frame.toCanvas.transformVector(distantShift);
+            const FloatPoint horizon = view.transform({ 0, street.horizon }) + shift;
+            const float halfWidth = street.halfWidth * view.a;
+            const float margin = 8 * frame.toCanvas.getScaleFactor() + 2;
+            if (horizon.x - halfWidth > bounds.left - margin || horizon.x + halfWidth < bounds.right + margin
+                || view.transform({ 0, street.sceneryBounds.bottom }).y + shift.y < bounds.bottom + margin)
+            {
+                return bounds.bottom;
+            }
+            return std::min(bounds.bottom, horizon.y + margin);
+        }
+
         void drawCityLightning(const Avenue& street, const FloatRect& bounds, const SceneTheme& theme,
             const float cycle)
         {
@@ -628,13 +650,23 @@ namespace ClaFi::PathArt
         const CameraPose& camera = m_swayPhase.pose;
         const FloatPoint citySway = camera.travel * .5f;
         const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
-        if (isMoonlit(city.lighting))
+        const FloatPoint distantShift = citySway * k_horizonParallax;
+        const float bottom = skyBottom(street, frame, bounds, distantShift);
+        if (bottom > bounds.top)
         {
-            drawNightSky(street, cycle);
+            std::optional<ScopedCanvasClip> clip{};
+            if (bottom < bounds.bottom)
+            {
+                clip.emplace(frame.canvas, FloatRect{ bounds.left, bounds.top, bounds.right, bottom });
+            }
+            if (isMoonlit(city.lighting))
+            {
+                drawNightSky(street, cycle);
+            }
+            city.sky.draw(frame, {}, viewDetail);
         }
-        city.sky.draw(frame, {}, viewDetail);
         drawCityLightning(street, bounds, m_themes.worn(), cycle);
-        city.buildings.front().draw(frame, citySway * k_horizonParallax, viewDetail);
+        city.buildings.front().draw(frame, distantShift, viewDetail);
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         if (city.pavement && city.pavementBackend == frame.canvas.backend()->type())
@@ -651,7 +683,7 @@ namespace ClaFi::PathArt
         const Traffic traffic = m_traffic.trafficAt(street, signal, crowd.crosswalk);
         drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
-        drawTraffic(street, ground, city.windowReflections, traffic,
+        m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
             street.tunnelBackDepth(), k_signalDepth, &distantLamps);
         struct Dormer
         {
@@ -727,7 +759,7 @@ namespace ClaFi::PathArt
                 people.drawWithLamps(farDepth, k_signalDepth);
                 const GantryLights lights = drawCrosswalkGantry(street, ground, signalPhase, crowd.crosswalk.greenStart);
                 people.drawWithLamps(k_signalDepth, nearDepth);
-                drawTraffic(street, ground, city.windowReflections, traffic,
+                m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
                     k_signalDepth, std::numeric_limits<float>::infinity());
                 // A bus roof can still be under the lights after its near bumper passes the gantry.
                 lights.draw();
