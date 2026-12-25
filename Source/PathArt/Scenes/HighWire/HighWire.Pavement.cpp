@@ -71,7 +71,6 @@ namespace ClaFi::PathArt::HighWire
 
         constexpr float k_farEdge = k_signalCrossingDepth;
         constexpr float k_nearEdge = k_signalCrossingDepth * (1 + k_crosswalkDepthSpan);
-        constexpr float k_stopOffset = .75f * k_vehicleStopGap;
         constexpr float k_stopLineWidth = 1.5f;
         constexpr float k_dashSpacing = .030f;
         constexpr float k_dashLength = .015f;
@@ -84,9 +83,9 @@ namespace ClaFi::PathArt::HighWire
             const auto depthFromCrosswalk = [&](const float offset) {
                 return edge / (1 - side * offset * depthScale);
             };
-            const float stop = depthFromCrosswalk(k_stopOffset);
-            const float innerEdge = depthFromCrosswalk(k_stopOffset - .5f * k_stopLineWidth);
-            const float outerEdge = depthFromCrosswalk(k_stopOffset + .5f * k_stopLineWidth);
+            const float stop = depthFromCrosswalk(k_stopLineOffset);
+            const float innerEdge = depthFromCrosswalk(k_stopLineOffset - .5f * k_stopLineWidth);
+            const float outerEdge = depthFromCrosswalk(k_stopLineOffset + .5f * k_stopLineWidth);
             const float roadEnd = side < 0 ? backDepth : roadDepthAtDistance(0);
             drawLine(-centerStripeOffset, innerEdge, roadEnd, centerPaint, centerStripeWidth);
             drawLine(centerStripeOffset, innerEdge, roadEnd, centerPaint, centerStripeWidth);

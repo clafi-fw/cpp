@@ -11,6 +11,8 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_signalCrossingDistance{ .15f };
     export inline constexpr float k_crosswalkDepthSpan{ .035f };
     export inline constexpr float k_vehicleStopGap{ 16.0f };
+    export inline constexpr float k_stopLineOffset = .75f * k_vehicleStopGap;
+    export inline constexpr float k_riderStopGap = k_stopLineOffset - 3;
 
     export inline constexpr int k_sceneSeconds{ 40 };
     export inline constexpr int k_signalCycleSeconds{ 60 };
@@ -20,6 +22,24 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_walkEnd{ 19.0f / k_signalCycleSeconds };
     export inline constexpr float k_earliestVehicleGreen{ k_walkEnd + 2.0f / k_signalCycleSeconds };
     export inline constexpr float k_amberStart{ 1 - 4.0f / k_signalCycleSeconds };
+
+    // Each half of a diagonal can take a different time to walk.
+    export struct PedestrianCrossing
+    {
+        int side{};
+        float entry{};
+        float firstHalf{};
+        float secondHalf{};
+        float usualSeconds{};
+        float briskPace{};
+    };
+
+    export struct CrosswalkTraffic
+    {
+        float greenStart{};
+        std::array<float, 6> leadStarts{};
+        std::vector<PedestrianCrossing> crossings{};
+    };
 
     export constexpr float roadDepthAtDistance(const float distance)
     {

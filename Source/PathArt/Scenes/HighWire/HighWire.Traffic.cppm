@@ -1,6 +1,7 @@
 export module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
@@ -84,17 +85,31 @@ namespace ClaFi::PathArt::HighWire
     export class TrafficFlow
     {
     public:
-        [[nodiscard]] Traffic trafficAt(const Avenue&, SceneTime signal, float greenStart,
-            const std::array<float, 6>& leadStarts);
+        [[nodiscard]] Traffic trafficAt(const Avenue&, SceneTime signal, const CrosswalkTraffic&);
     private:
+        struct RiderPath
+        {
+            // Lateral positions are in road units measured outward from the double line.
+            float previous{};
+            float x{};
+            float start{};
+            float velocity{};
+            int lane{};
+            int gap{};
+            float elapsed{};
+            int duration{};
+            bool isArriving{ true };
+            bool hasCrossedLine{};
+            bool isPassing{};
+            bool isCommitted{};
+        };
+
         struct Driver
         {
             int index{};
             bool isBus{};
-            // Cars use scene units. Riders measure their shift as a fraction of half a lane.
             float lateralOffset{};
-            float previousOffset{};
-            float lateralSpeed{};
+            RiderPath path{};
             float reaction{};
             float cruise{};
             float speedLimit{ std::numeric_limits<float>::max() };
@@ -144,22 +159,26 @@ namespace ClaFi::PathArt::HighWire
             float direction{};
             float stopLine{};
             float busStopLine{};
+            float crosswalkExit{};
             MergeLimit merge{};
         };
     private:
         void fill(const Avenue&, SceneTime signal);
         void admit(Lane&, int laneIndex, bool isFilling);
-        void filterTraffic(int gap, int tick, float greenStart, float roadScale);
-        [[nodiscard]] bool riderInWay(int from, int to, const Driver&, float duration) const;
+        void stopAtAmber(Lane&) const;
+        void advanceCars(Lane&, int tick, float greenStart, float leadStart) const;
+        void filterTraffic(int side, float seconds, const std::vector<PedestrianCrossing>&, float roadScale);
+        [[nodiscard]] bool canCrossCenter(int side, const Driver&, float seconds, float roadScale) const;
+        [[nodiscard]] bool riderInWay(int from, const Driver&, float duration) const;
         [[nodiscard]] float followingLimit(const Driver& leader, const Driver& follower, float direction) const;
         [[nodiscard]] float passingRoom(const Driver& car, const Driver* leader, const Lane& target,
             float duration) const;
         [[nodiscard]] LaneChange findPass(int firstLane, int greenTicks) const;
         void changeLanes(int firstLane, int tick, float greenStart);
-        void advance(Lane&, int tick, float greenStart, float leadStart) const;
+        void advance(Lane&, int tick = 0, float greenStart = 0, bool hasEarlyStart = false) const;
     private:
         std::array<Lane, 6> m_lanes{};
-        std::array<Lane, 4> m_riders{};
+        std::array<Lane, 2> m_riders{};
         std::array<LaneChange, 2> m_changes{};
         std::int64_t m_cycle{};
         int m_tick{ -1 };

@@ -440,7 +440,7 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>sideStreet</code> at the ice cream shop.</p>
             <p>Keep one <code>HighWire::TrafficFlow</code> per scene. Get the signal clock with
             <code>streetTimeAt(time, k_signalCycleSeconds)</code> and pass it to
-            <code>trafficAt(avenue, signal, crowd.vehicleGreenStart, crowd.leadStarts)</code>.
+            <code>trafficAt(avenue, signal, crowd.crosswalk)</code>.
             Once space opens behind the last vehicle, the lane waits between 0.1 and 2.4 seconds
             before admitting the next one. Short waits are more common, so vehicles arrive in groups
             with occasional gaps. Each arrival gets a cruising speed. Drivers adjust their speed
@@ -471,10 +471,20 @@ scene.wearTheme(themeIndex);</code></pre>
             <p>One lead car in each direction starts as soon as the last pedestrian clears its lane.
             The cars behind it roll forward one at a time as the space ahead opens up.
             When the light turns green, the first follower accelerates into the crossing.
-            Pass <code>crowd.vehicleGreenStart</code> to <code>drawCrosswalkGantry()</code>
+            Pass <code>crowd.crosswalk.greenStart</code> to <code>drawCrosswalkGantry()</code>
             for the signals.</p>
+            <p>Motorcyclists hold the center of a lane on an open road. They use the
+            gaps between lanes to pass and return to a lane when there is room.
+            Riders cross on any light if their path is clear. When pedestrians block
+            the way, riders stop a little past the painted line.</p>
+            <p><code>crowd.crosswalk</code> is a <code>CrosswalkTraffic</code> value.
+            Its <code>greenStart</code> and six <code>leadStarts</code> give the signal
+            phases for cars and buses. The entries in <code>leadStarts</code> follow
+            lane order from left to right. Zero leaves the driver waiting for green.
+            Riders use <code>crossings</code> to check when each walker will reach
+            their path and how long they have to pass.</p>
             <p>For a street without signals or crossing pedestrians, call
-            <code>trafficAt(avenue, signal, 0, {})</code> with the same clock.</p>
+            <code>trafficAt(avenue, signal, {})</code> with the same clock.</p>
             <p>Some drivers flash their headlights twice when the vehicle ahead hesitates
             on green or holds them below their cruising speed. On red, any of the first three
             drivers behind the lead vehicle may do this after both their car and the vehicle
