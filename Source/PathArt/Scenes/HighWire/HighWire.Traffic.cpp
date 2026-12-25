@@ -103,16 +103,17 @@ namespace ClaFi::PathArt::HighWire
         float depth;
     };
 
-    void addWheels(PixelPath& path, const Vehicle& vehicle, const VehicleView& view, const auto& point)
+    void addWheels(PixelPath& path, const Vehicle& vehicle, const VehicleView& view, const auto& point,
+        const float radiusShare = 1)
     {
         // A wheel lies in the side plane. Its fore-and-aft radius follows the lane into the distance.
         const float radius = vehicle.isBus ? 1.65f : 1.19f;
-        const float along = std::min(.09f, .62f * radius / -view.farOffset.y);
+        const float along = std::min(.09f, .62f * radius / -view.farOffset.y) * radiusShare;
         for (const float axle : { .15f, .84f })
         {
             const FloatPoint hub = point(vehicle.halfWidth() - .10f, axle, radius);
             const FloatPoint rim = point(vehicle.halfWidth() - .10f, axle + along, radius) - hub;
-            const FloatPoint up = { 0, radius * (1 - axle * view.taper) };
+            const FloatPoint up = { 0, radius * (1 - axle * view.taper) * radiusShare };
             path.moveTo(hub - up);
             path.quadTo(hub - up + rim, hub + rim);
             path.quadTo(hub + up + rim, hub + up);
@@ -785,34 +786,13 @@ namespace ClaFi::PathArt::HighWire
         Color sillTint;
     };
 
-    void drawReflection(Canvas& canvas, SceneLayer& layer, const SceneFrame& reflection, const auto&... outline)
+    void drawReflection(const SceneFrame& car, SceneLayer& layer, const SceneFrame& reflection, const PixelPath& outline)
     {
         const FloatSize size = { reflection.width, reflection.height };
-        layer.prepare({ .bounds = FloatRect::FromSize(size), .backend = canvas.backend()->type() });
-        const ScopedCanvasClip clip{ canvas, outline... };
-        const ScopedCanvasTransform devicePixels{ canvas };
+        layer.prepare({ .bounds = FloatRect::FromSize(size), .backend = car.canvas.backend()->type() });
+        const ScopedCanvasClip clip{ car.canvas, outline, &car.toCanvas };
+        const ScopedCanvasTransform devicePixels{ car.canvas };
         layer.draw(reflection, {}, SceneLayer::ZoomDetail::Prepared);
-    }
-
-    void drawBusWindow(const SceneFrame& car, const FloatRect& pane, SceneLayer& layer,
-        const SceneFrame& reflection, const Color tint)
-    {
-        const FloatRect bounds = car.toCanvas.mapRect(pane);
-        if (!tint.isFullyOpaque())
-        {
-            if (car.canvas.backend()->type() == BackendType::Direct2D)
-            {
-                drawReflection(car.canvas, layer, reflection, bounds);
-            }
-            else
-            {
-                // CPU layer sampling rounds a rectangular clip out to whole pixels. A mask keeps fractional edges.
-                PixelPath window;
-                window.addRect(bounds);
-                drawReflection(car.canvas, layer, reflection, window);
-            }
-        }
-        car.canvas.fillRectangle(bounds, tint);
     }
 
     void drawWindows(const SceneFrame& car, PixelPath& windows, SceneLayer& layer, const SceneFrame& reflection,
@@ -823,7 +803,7 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        drawReflection(car.canvas, layer, reflection, windows, &car.toCanvas);
+        drawReflection(car, layer, reflection, windows);
         if (fade.top < fade.sill)
         {
             // The tint stays with the pane as the reflected street moves through it.
@@ -843,16 +823,19 @@ namespace ClaFi::PathArt::HighWire
         return { -width, vehicle.isBus ? -14.8f : -3.5f, width, vehicle.isBus ? -1.05f : -.67f };
     }
 
+    constexpr float k_panelCornerShare{ .27f };
+
     void addCurvedPanel(PixelPath& path, const FloatPoint nearCenter, const FloatPoint farCenter,
-        const float nearHalfWidth, const float farHalfWidth)
+        const float nearHalfWidth, const float farHalfWidth, const float cornerShare = k_panelCornerShare)
     {
         const FloatPoint nearSide = { nearHalfWidth, 0 };
         const FloatPoint farSide = { farHalfWidth, 0 };
         const auto addSide = [&](const FloatPoint start, const FloatPoint startCorner, const FloatPoint endCorner,
             const FloatPoint end) {
             path.cubicTo(FloatPoint::between(start, startCorner, .71f),
-                FloatPoint::between(startCorner, endCorner, .055f), FloatPoint::between(startCorner, endCorner, .27f));
-            path.lineTo(FloatPoint::between(startCorner, endCorner, .73f));
+                FloatPoint::between(startCorner, endCorner, .055f),
+                FloatPoint::between(startCorner, endCorner, cornerShare));
+            path.lineTo(FloatPoint::between(startCorner, endCorner, 1 - cornerShare));
             path.cubicTo(FloatPoint::between(endCorner, startCorner, .055f),
                 FloatPoint::between(end, endCorner, .71f), end);
         };
@@ -865,12 +848,8 @@ namespace ClaFi::PathArt::HighWire
     void drawEndPanel(const SceneFrame& car, const Vehicle& vehicle, PixelPath& path, const Brush& finish)
     {
         const FloatRect panel = endPanel(vehicle);
-        if (vehicle.isBus)
-        {
-            car.fillRectangle(panel, finish);
-            return;
-        }
-        addCurvedPanel(path, { 0, panel.bottom }, { 0, panel.top }, panel.right - .22f, panel.right);
+        addCurvedPanel(path, { 0, panel.bottom }, { 0, panel.top }, panel.right - .22f, panel.right,
+            vehicle.isBus ? .14f : k_panelCornerShare);
         car.fillPath(path, finish);
         path.clear();
     }
@@ -895,22 +874,94 @@ namespace ClaFi::PathArt::HighWire
         path.clear();
     }
 
-    void addBusBody(PixelPath& path, const auto& point, const float halfWidth, const FloatRect& panel,
+    void drawBusMirrors(const SceneFrame& car, PixelPath& path, const auto& point, const VehicleView& view,
+        const Color shadow, const Color highlight)
+    {
+        const float front = view.isApproaching ? 0.0f : 1.0f;
+        const float scale = 1 - front * view.taper;
+        for (const float side : { -1.0f, 1.0f })
+        {
+            if (!view.isApproaching && side < 0)
+            {
+                continue;
+            }
+            const auto edge = [&](const float across, const float height) {
+                return point(side * across, front, height);
+            };
+            path.moveTo(edge(6.7f, 12.3f));
+            path.quadTo(edge(8.7f, 12.3f), edge(8.7f, 11));
+            path.lineTo(edge(8.4f, 11));
+            path.quadTo(edge(8.4f, 11.9f), edge(6.7f, 11.9f));
+            path.close();
+            car.fillPath(path, SolidColor{ shadow });
+            path.clear();
+            const FloatRect mirror = FloatRect::FromCenter(edge(8.55f, 10.05f), FloatPoint{ .56f, 1.18f } * scale);
+            car.fillRoundedRectangle(mirror, .42f * scale, SolidColor{ shadow });
+            car.drawLine(edge(8.75f, 10.77f), edge(8.75f, 9.46f), SolidColor{ highlight }, .25f * scale);
+        }
+    }
+
+    void drawBusTrim(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
+        PixelPath& path, const auto& point, const Color shadow, const Color highlight)
+    {
+        addWheels(path, vehicle, view, point, .52f);
+        if (view.isApproaching)
+        {
+            path.moveTo(-6.3f, -4.3f);
+            path.quadTo({ 0, -2.35f }, { 6.3f, -4.3f });
+            path.quadTo({ 0, -3.4f }, { -6.3f, -4.3f });
+            path.close();
+        }
+        else
+        {
+            const SolidColor vent = { shadow.faded(.72f) };
+            for (const float height : { 3.5f, 4.2f, 4.9f })
+            {
+                car.fillRoundedRectangle({ -3.8f, -height - .14f, 3.8f, -height + .14f }, .14f, vent);
+            }
+        }
+        car.fillPath(path, SolidColor{ highlight });
+        path.clear();
+        drawBusMirrors(car, path, point, view, shadow, highlight);
+    }
+
+    void addBusSideWindows(PixelPath& path, const auto& point, const float sill)
+    {
+        const auto corner = [&](const float along, const float height) {
+            return point(k_busHalfWidth, along, height);
+        };
+        for (int bay = 0; bay < 6; ++bay)
+        {
+            const float start = .03f + .16f * bay;
+            const float end = start + .14f;
+            path.moveTo(corner(start, sill + .65f));
+            path.quadTo(corner(start, sill), corner(start + .024f, sill));
+            path.lineTo(corner(end - .024f, sill));
+            path.quadTo(corner(end, sill), corner(end, sill + .65f));
+            path.lineTo(corner(end, k_busWindowTop - .8f));
+            path.quadTo(corner(end, k_busWindowTop), corner(end - .03f, k_busWindowTop));
+            path.lineTo(corner(start + .03f, k_busWindowTop));
+            path.quadTo(corner(start, k_busWindowTop), corner(start, k_busWindowTop - .8f));
+            path.close();
+        }
+    }
+
+    void addBusBody(PixelPath& path, const auto& point, const float halfWidth, const float shoulder,
         const float bottom)
     {
-        const float shoulder = -panel.top;
-        path.moveTo(point(-halfWidth + .8f, 0, bottom));
-        path.lineTo(point(halfWidth - .8f, 0, bottom));
-        path.quadTo(point(halfWidth, 0, bottom), point(halfWidth, .03f, bottom));
-        path.lineTo(point(halfWidth, .96f, bottom));
-        path.lineTo(point(halfWidth, 1, shoulder - .7f));
-        path.quadTo(point(halfWidth, 1, shoulder), point(halfWidth - .8f, 1, shoulder));
-        path.lineTo(point(.8f - halfWidth, 1, shoulder));
-        path.quadTo(point(-halfWidth, 1, shoulder), point(-halfWidth, .95f, shoulder));
-        path.lineTo(point(-halfWidth, .06f, shoulder));
-        path.quadTo(point(-halfWidth, 0, shoulder), point(-halfWidth, 0, shoulder - .8f));
-        path.lineTo(point(-halfWidth, 0, .7f - panel.bottom));
-        path.quadTo(point(-halfWidth, 0, bottom), point(-halfWidth + .8f, 0, bottom));
+        path.moveTo(point(0, 0, bottom));
+        path.cubicTo(point(5.8f, 0, bottom), point(6.7f, 0, bottom), point(halfWidth, .07f, .8f));
+        path.lineTo(point(halfWidth, .91f, .8f));
+        path.quadTo(point(halfWidth, 1, .8f), point(halfWidth, 1, 3.6f));
+        path.lineTo(point(halfWidth, 1, 11.6f));
+        path.cubicTo(point(halfWidth, 1, shoulder), point(5.5f, 1, shoulder), point(0, 1, shoulder));
+        path.cubicTo(point(-5.6f, 1, shoulder), point(-halfWidth, 1, shoulder),
+            point(-halfWidth, .90f, shoulder));
+        path.lineTo(point(-halfWidth, .10f, shoulder));
+        path.cubicTo(point(-halfWidth, .02f, shoulder), point(-halfWidth, 0, 13.7f),
+            point(-halfWidth, 0, 11.6f));
+        path.lineTo(point(-halfWidth, 0, 2.8f));
+        path.cubicTo(point(-halfWidth, 0, bottom), point(-5.9f, 0, bottom), point(0, 0, bottom));
         path.close();
     }
 
@@ -967,7 +1018,7 @@ namespace ClaFi::PathArt::HighWire
         const float halfWidth = vehicle.halfWidth();
         const float pixelWidth = 2 * halfWidth * view.pixelsPerUnit;
         const float detail = smoothStep(10, 46, pixelWidth);
-        const float trim = isBus ? 0 : smoothStep(26, 54, pixelWidth);
+        const float trim = smoothStep(26, 54, pixelWidth);
         const float shade = avenueShadeAtDepth(depth);
         // Darken paint toward the ambient shadow so its hue survives the blue night lighting.
         const float paintLight = (isMoonlit(theme) ? .68f : 1.0f) * (1 - .63f * shade);
@@ -997,16 +1048,6 @@ namespace ClaFi::PathArt::HighWire
             float along;
             float height;
         };
-        const auto addBusDeck = [&](const DeckEdge nearEdge, const DeckEdge farEdge) {
-            addQuad(path, point(-nearEdge.halfWidth, nearEdge.along, nearEdge.height),
-                point(nearEdge.halfWidth, nearEdge.along, nearEdge.height),
-                point(farEdge.halfWidth, farEdge.along, farEdge.height),
-                point(-farEdge.halfWidth, farEdge.along, farEdge.height));
-        };
-        const auto sidePanel = [&](const float start, const float end, const float bottom, const float top) {
-            addQuad(path, point(halfWidth, start, bottom), point(halfWidth, end, bottom),
-                point(halfWidth, end, top), point(halfWidth, start, top));
-        };
 
         const FloatRect panel = endPanel(vehicle);
         const float shoulder = -panel.top;
@@ -1019,19 +1060,23 @@ namespace ClaFi::PathArt::HighWire
         const Color distantGlass = haze(glass);
         const Color highlight = haze(Color::between(body, sky, .36f)).withOpacity(trim);
         constexpr float k_roofHeight{ 7.2f };
+        if (trim > 0)
+        {
+            const float shadowHalfWidth = halfWidth + .28f;
+            addCurvedPanel(path, point(0, 0, -.42f), point(0, 1, 0), shadowHalfWidth,
+                shadowHalfWidth * scaleAt(1), isBus ? .10f : k_panelCornerShare);
+            const Color shadow = Color{ 0xFF090916 }.withOpacity(.34f * trim * (1 - haze.amount));
+            car.fillPath(path, SolidColor{ shadow });
+            path.clear();
+        }
         if (isBus)
         {
-            addBusBody(path, point, halfWidth, panel, bottom);
+            addBusBody(path, point, halfWidth, shoulder, bottom);
         }
         else
         {
             if (trim > 0)
             {
-                const float shadowWidth = halfWidth + .28f;
-                addCurvedPanel(path, point(0, 0, -.42f), point(0, 1, 0), shadowWidth, shadowWidth * scaleAt(1));
-                const Color shadow = Color{ 0xFF090916 }.withOpacity(.34f * trim * (1 - haze.amount));
-                car.fillPath(path, SolidColor{ shadow });
-                path.clear();
                 drawCarMirror(car, path, point, -1, mirrorPosition, distantGlass.withOpacity(trim), highlight);
             }
             addCarBody(path, point, halfWidth, shoulder, bottom);
@@ -1078,14 +1123,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint farCenter = point(0, farEdge.along, farEdge.height);
             const float nearHalfWidth = nearEdge.halfWidth * scaleAt(nearEdge.along);
             const float farHalfWidth = farEdge.halfWidth * scaleAt(farEdge.along);
-            if (isBus)
-            {
-                addBusDeck(nearEdge, farEdge);
-            }
-            else
-            {
-                addCurvedPanel(path, nearCenter, farCenter, nearHalfWidth, farHalfWidth);
-            }
+            addCurvedPanel(path, nearCenter, farCenter, nearHalfWidth, farHalfWidth, isBus ? .09f : k_panelCornerShare);
             if (gloss > 0)
             {
                 const float along = std::midpoint(nearEdge.along, farEdge.along);
@@ -1099,7 +1137,7 @@ namespace ClaFi::PathArt::HighWire
                     .height = depthRow * (isBus ? .36f : .24f)
                 };
                 const SceneFrame reflection = streetReflection(car, farCenter, nearCenter, nearEdge.halfWidth, patch);
-                drawReflection(car.canvas, reflections.cars.end, reflection, path, &car.toCanvas);
+                drawReflection(car, reflections.cars.end, reflection, path);
             }
             if (LinearGradient* gradient = std::get_if<LinearGradient>(&deckFinish))
             {
@@ -1168,17 +1206,30 @@ namespace ClaFi::PathArt::HighWire
             return tint;
         };
         const Color tint = windowTint(reflectionPresence);
+        const auto addEndWindow = [&](const FloatPoint base, const FloatPoint top, const float baseHalfWidth,
+            const float topHalfWidth) {
+            if (trim > 0)
+            {
+                constexpr float k_sealWidth{ .17f };
+                const FloatPoint lip = { 0, k_sealWidth };
+                addCurvedPanel(path, base + lip, top - lip, baseHalfWidth + k_sealWidth, topHalfWidth + k_sealWidth);
+                car.fillPath(path, SolidColor{ distantGlass.withOpacity(trim) });
+                path.clear();
+            }
+            addCurvedPanel(path, base, top, baseHalfWidth, topHalfWidth);
+        };
         if (isBus)
         {
-            drawDeck({ halfWidth - .18f, .01f, shoulder }, { halfWidth - .18f, .99f, shoulder }, .90f);
-            sidePanel(.01f, .99f, 4, 4.7f);
+            drawDeck({ 6.95f, 0, 14.35f }, { 6.85f, .99f, shoulder }, .90f);
+            path.moveTo(point(halfWidth, .02f, 4.25f));
+            path.quadTo(point(halfWidth, .5f, 3.9f), point(halfWidth, .98f, 4.25f));
+            path.quadTo(point(halfWidth, .5f, 5.95f), point(halfWidth, .02f, 4.25f));
+            path.close();
             fill(roof);
-            drawBusWindow(car, { -6.5f, -k_busWindowTop, 6.5f, -busSill }, layers.end, endGlass, tint);
-            for (int bay = 0; bay < 6; ++bay)
-            {
-                const float start = .025f + .16f * bay;
-                sidePanel(start, start + .14f, k_busSideSill, k_busWindowTop);
-            }
+            const float glassHalfWidth = view.isApproaching ? 6.52f : 5.95f;
+            addEndWindow({ 0, -busSill }, { 0, -k_busWindowTop }, glassHalfWidth, glassHalfWidth - .16f);
+            drawWindows(car, path, layers.end, endGlass, tint);
+            addBusSideWindows(path, point, k_busSideSill);
         }
         else
         {
@@ -1189,16 +1240,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint glassTop = point(0, header, 6.9f);
             const float glassHalfWidth = 4.98f * scaleAt(sill);
             const float glassTopHalfWidth = 4.1f * scaleAt(header);
-            if (trim > 0)
-            {
-                constexpr float k_sealWidth{ .17f };
-                const FloatPoint lip = { 0, k_sealWidth };
-                addCurvedPanel(path, glassBase + lip, glassTop - lip,
-                    glassHalfWidth + k_sealWidth, glassTopHalfWidth + k_sealWidth);
-                car.fillPath(path, SolidColor{ distantGlass.withOpacity(trim) });
-                path.clear();
-            }
-            addCurvedPanel(path, glassBase, glassTop, glassHalfWidth, glassTopHalfWidth);
+            addEndWindow(glassBase, glassTop, glassHalfWidth, glassTopHalfWidth);
             const ReflectionPatch patch = {
                 .center = {
                     axis,
@@ -1225,19 +1267,12 @@ namespace ClaFi::PathArt::HighWire
         drawWindows(car, path, layers.side, sideGlass, tint);
         if (isBus)
         {
-            fillPanel({ -5.2f, -14.1f, 5.2f, -12.5f }, distantGlass);
+            addCurvedPanel(path, { 0, -12.48f }, { 0, -14.02f }, 5.1f, 4.95f);
         }
-        else
-        {
-            const float recessHalfWidth = view.isApproaching ? 2.7f : 1.85f;
-            addCurvedPanel(path, { 0, -1.18f }, { 0, -2.5f }, recessHalfWidth - .35f, recessHalfWidth);
-        }
+        const float recessHalfWidth = isBus ? 2.65f : view.isApproaching ? 2.7f : 1.85f;
+        addCurvedPanel(path, { 0, -1.18f }, { 0, -2.5f }, recessHalfWidth - .35f, recessHalfWidth);
         addWheels(path, vehicle, view, point);
         fill(glass);
-        if (isBus)
-        {
-            fillPanel({ -2.65f, -2.48f, 2.65f, -1.27f }, distantGlass);
-        }
         if (vehicle.hasVisibleBrakeLights && pixelWidth > 7)
         {
             const FloatPoint center = isBus ? point(0, 0, busSill - .8f) : point(0, sill + .016f, 4.1f);
@@ -1258,21 +1293,27 @@ namespace ClaFi::PathArt::HighWire
             const Color cabin = isMoonlit(theme) ? Color{ 0xFFE2AC74 } : sky;
             const Color cabinLight = haze.glowing(Color::between(glass, cabin, .34f)).withOpacity(detail);
             fillPanel(plate, cabinLight);
-            fillPanel({ -.16f, -k_busWindowTop, .16f, -busSill }, cabinLight);
-            for (int bay = 0; bay < 6; ++bay)
+            if (view.isApproaching)
             {
-                const float start = .025f + .16f * bay;
-                sidePanel(start, start + .14f, 10.1f, k_busWindowTop);
+                fillPanel({ -.16f, -k_busWindowTop, .16f, -busSill }, cabinLight);
             }
+            addBusSideWindows(path, point, 10.1f);
             car.fillPath(path, SolidColor{ cabinLight });
             path.clear();
-            fillPanel({ -3.2f, -13.6f, 3.2f, -13 }, haze.glowing(0xFFFFC67E).withOpacity(detail));
+            car.fillRoundedRectangle({ -3.2f, -13.6f, 3.2f, -13 }, .25f,
+                SolidColor{ haze.glowing(0xFFFFC67E).withOpacity(detail) });
             // Both hatch colors start at the roof color so the rim cannot darken the center as it fades.
-            addBusDeck({ 3.2f, .37f, shoulder }, { 3.2f, .58f, shoulder });
+            addCurvedPanel(path, point(0, .37f, shoulder), point(0, .58f, shoulder),
+                3.2f * scaleAt(.37f), 3.2f * scaleAt(.58f));
             fill(Color::between(roof, glass, detail));
-            addBusDeck({ 2.9f, .39f, shoulder }, { 2.9f, .57f, shoulder });
+            addCurvedPanel(path, point(0, .39f, shoulder), point(0, .57f, shoulder),
+                2.9f * scaleAt(.39f), 2.9f * scaleAt(.57f));
             const Color hatch = Color::between(glass, cabin, .34f);
             fill(Color::between(roof, hatch, detail));
+            if (trim > 0)
+            {
+                drawBusTrim(car, vehicle, view, path, point, distantGlass.withOpacity(trim), highlight);
+            }
         }
         else
         {
