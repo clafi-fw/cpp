@@ -89,8 +89,8 @@ namespace ClaFi::PathArt::HighWire
         constexpr FloatPoint k_lampCenter{ -k_gantryLampOffset, 0 };
         reflection.toCanvas.f = ground.toCanvas.transform(avenue.roadPoint(k_lampDepth, 0)).y;
         const Color light = avenue.streetHaze(k_lampDepth).glowing(k_crosswalkLight);
-        reflection.drawGlow(k_lampCenter, 15 * k_lampScale, light.withOpacity(.12f), 2.0f);
-        reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.06f), 1.8f);
+        reflection.drawGlow(k_lampCenter, 15 * k_lampScale, light.withOpacity(.18f), 2.0f);
+        reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.10f), 1.8f);
     }
 
     void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color light)
