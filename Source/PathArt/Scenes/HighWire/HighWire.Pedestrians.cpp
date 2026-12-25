@@ -339,8 +339,9 @@ namespace ClaFi::PathArt::HighWire
             {
                 // Successive arrivals fill a patch around the mouth of the crossing.
                 const float radius = std::sqrt((rank + .5f) / k_waiters);
-                const float angle = rank * (std::numbers::pi_v<float> * (3 - std::sqrt(5.0f))) + bank + .18f * trip;
-                atCurb = 1.025f + radius * (.087f + .082f * std::cos(angle));
+                const float angle = rank * (std::numbers::pi_v<float> * (3 - std::sqrt(5.0f)))
+                    + bank + .18f * trip + .68f * (widthFraction - .5f);
+                atCurb = 1.025f + radius * (.066f + .059f * std::cos(angle));
                 waitingDepth += k_signalCrossingDepth * .076f * radius * std::sin(angle);
             }
             const float speed = person.speed;
@@ -579,7 +580,7 @@ namespace ClaFi::PathArt::HighWire
         FloatPoint avoidance{};
         float radius{};
         float mobility{};
-        int nearby{};
+        float crowding{};
         bool canAccelerate{};
         FloatRect bounds{};
         float stopDistance{};
@@ -600,12 +601,10 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void noticeNeighbor(Walker& walker, const Walker& other, const FloatPoint offset)
+    void noticeNeighbor(Walker& walker, const FloatPoint offset, const float width)
     {
-        walker.nearby += other.mobility > 0;
         if (walker.canAccelerate && walker.velocity.dot(offset) > 0)
         {
-            const float width = walker.radius + other.radius + .5f;
             const float across = walker.velocity.cross(offset);
             if (across * across < width * width * walker.velocity.lengthSquared())
             {
@@ -614,7 +613,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void leavePassingRoom(Walker& first, Walker& second, const float margin)
+    void leavePassingRoom(Walker& first, Walker& second, const float clearance)
     {
         const FloatPoint relative = first.velocity - second.velocity;
         const float speedSquared = relative.lengthSquared();
@@ -634,7 +633,6 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const float clearance = first.radius + second.radius + margin;
         const FloatPoint closest = offset + relative * seconds;
         if (closest.lengthSquared() >= clearance * clearance)
         {
@@ -654,10 +652,9 @@ namespace ClaFi::PathArt::HighWire
         second.avoidance -= turn * (1 - share);
     }
 
-    float separateWalkers(Walker& first, Walker& second)
+    float separateWalkers(Walker& first, Walker& second, const float spacing)
     {
         const FloatPoint offset = first.position - second.position;
-        const float spacing = first.radius + second.radius;
         if (offset.lengthSquared() > (spacing + 1) * (spacing + 1))
         {
             return 0;
@@ -696,15 +693,46 @@ namespace ClaFi::PathArt::HighWire
     {
         Walker* first{};
         Walker* second{};
+        float spacing{};
     };
+
+    constexpr float k_contactRange{ 9 };
+    constexpr float k_contactRangeSquared = k_contactRange * k_contactRange;
+
+    void measureCrowding(Walkers& walkers)
+    {
+        // Count each pair once, with less weight near the edge of the neighborhood.
+        for (auto current = walkers.begin(); current != walkers.end(); ++current)
+        {
+            if (current->mobility == 0)
+            {
+                continue;
+            }
+            for (auto other = current + 1; other != walkers.end(); ++other)
+            {
+                const FloatPoint distance = other->position - current->position;
+                if (distance.y > k_contactRange)
+                {
+                    break;
+                }
+                const float squared = distance.lengthSquared();
+                if (squared < k_contactRangeSquared && other->mobility > 0)
+                {
+                    const float weight = 1 - squared / k_contactRangeSquared;
+                    current->crowding += weight;
+                    other->crowding += weight;
+                }
+            }
+            current->crowding = smoothStep(2, 7, current->crowding);
+        }
+    }
 
     void makeRoom(Walkers& walkers)
     {
         std::ranges::sort(walkers, {}, [](const Walker& walker) {
             return walker.position.y;
         });
-        constexpr float k_contactRange{ 9 };
-        constexpr float k_passingMargin{ 1.15f };
+        measureCrowding(walkers);
         std::vector<Neighbors> neighbors;
         neighbors.reserve(3 * walkers.size());
         for (auto current = walkers.begin(); current != walkers.end(); ++current)
@@ -720,24 +748,20 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                if (distance.lengthSquared() < k_contactRange * k_contactRange)
+                // In a crowd, close up to shoulder width. Keep full clearance around fixed posts.
+                const float crowding = current->mobility > 0 && other->mobility > 0
+                    ? std::max(current->crowding, other->crowding) : 0;
+                const float spacing = (current->radius + other->radius) * std::lerp(1.0f, .67f, crowding);
+                const float margin = std::lerp(1.15f, .12f, crowding);
+                leavePassingRoom(*current, *other, spacing + margin);
+                if (distance.lengthSquared() < k_contactRangeSquared)
                 {
-                    noticeNeighbor(*current, *other, distance);
-                    noticeNeighbor(*other, *current, distance * -1.0f);
-                    neighbors.push_back({ &*current, &*other });
-                }
-                else
-                {
-                    leavePassingRoom(*current, *other, k_passingMargin);
+                    const float width = spacing + std::min(.5f, margin);
+                    noticeNeighbor(*current, distance, width);
+                    noticeNeighbor(*other, distance * -1.0f, width);
+                    neighbors.push_back({ &*current, &*other, spacing });
                 }
             }
-        }
-        for (const auto& [first, second] : neighbors)
-        {
-            // In a crowd give up some passing room, keeping each walker's full radius.
-            const int nearby = std::max(first->nearby, second->nearby);
-            const float margin = std::lerp(k_passingMargin, .5f, smoothStep(2, 6, static_cast<float>(nearby)));
-            leavePassingRoom(*first, *second, margin);
         }
         for (Walker& walker : walkers)
         {
@@ -764,9 +788,9 @@ namespace ClaFi::PathArt::HighWire
         for (int pass = 0; pass < k_maxPasses; ++pass)
         {
             float deepest = 0;
-            for (const auto& [first, second] : neighbors)
+            for (const auto& [first, second, spacing] : neighbors)
             {
-                deepest = std::max(deepest, separateWalkers(*first, *second));
+                deepest = std::max(deepest, separateWalkers(*first, *second, spacing));
             }
             if (deepest < .01f)
             {
