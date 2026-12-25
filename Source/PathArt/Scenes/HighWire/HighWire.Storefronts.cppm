@@ -48,6 +48,27 @@ namespace ClaFi::PathArt::HighWire
         Shop{ ShopKind::Glasses, 0xFF4C5A6A, k_opticianWindowLight, 0xFFA1C4E9 }
     };
 
+    export constexpr Color shopWindowLight(const HighWireTheme theme, const Color light)
+    {
+        if (theme != HighWireTheme::Dawn && theme != HighWireTheme::Midday)
+        {
+            return light;
+        }
+        // Glass close to the sky's hue needs a brighter highlight to stand out through the haze.
+        const auto& palette = cityPalette(theme);
+        const bool isWarm = light.red > light.blue;
+        return isWarm == (theme == HighWireTheme::Dawn)
+            ? Color::between(light, palette.sunDisk, .40f)
+            : Color::between(light, palette.skyBottom, .08f);
+    }
+
+    export constexpr Shop shopAt(const HighWireTheme theme, const int index)
+    {
+        Shop shop = k_shops[index % k_shops.size()];
+        shop.windowLight = shopWindowLight(theme, shop.windowLight);
+        return shop;
+    }
+
     export NeonTubes shopNeonTubes(const Shop&);
 
     export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, int side, float depth, FloatPoint center);

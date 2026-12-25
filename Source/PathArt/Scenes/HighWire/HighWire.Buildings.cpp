@@ -638,7 +638,7 @@ namespace ClaFi::PathArt::HighWire
                 panel(ledges, 0, 1, top, bottom);
             });
             std::array<PixelPath, k_roomLights.size()> lights;
-            const Shop& shop = k_shops[building.index % k_shops.size()];
+            const Shop shop = shopAt(avenue.theme, building.index);
             PixelPath displays;
             const int upperFloors = building.floors - k_shopFacadeFloors;
             const int streetFacade = building.index + k_streetWindowSalt;
@@ -1007,7 +1007,7 @@ namespace ClaFi::PathArt::HighWire
         const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
         const bool hasIronBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
-        const Shop& shop = k_shops[index % k_shops.size()];
+        const Shop shop = shopAt(avenue.theme, index);
         std::optional<RooftopNeonFace> neonInFront;
         if (shouldDrawWindows && hasRooftopNeon(index + 1))
         {

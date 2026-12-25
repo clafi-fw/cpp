@@ -312,14 +312,15 @@ namespace ClaFi::PathArt::HighWire
         }
         drawSkylineWindows(block, haze, k_paneHeightShare * story, amber, gold);
 
-        const auto storefront = [&](const float left, const float width, const Shop& shop) {
+        const auto storefront = [&](const float left, const float width, const int index) {
+            const Shop shop = shopAt(avenue.theme, index);
             const Color paint = ambientColor(avenue.theme, shop.lacquer);
             drawDistantStorefront(block, { left, shopTop, left + width, trackY }, shop, paint, haze);
         };
-        storefront(k_left - k_sideWidth, k_sideWidth, k_shops[0]);
-        storefront(k_left, k_width * .5f, k_shops[2]);
-        storefront(k_left + k_width * .5f, k_width * .5f, k_shops[3]);
-        storefront(k_left + k_width, k_sideWidth, k_shops[1]);
+        storefront(k_left - k_sideWidth, k_sideWidth, 0);
+        storefront(k_left, k_width * .5f, 2);
+        storefront(k_left + k_width * .5f, k_width * .5f, 3);
+        storefront(k_left + k_width, k_sideWidth, 1);
     }
 
     void drawWestSkyline(const SceneFrame& skyline, const Avenue& avenue)
@@ -354,10 +355,13 @@ namespace ClaFi::PathArt::HighWire
         const Color stone = ambientColor(avenue.theme, Color::between(k_farSkylineStone, k_nearSkylineStone, .5f));
         skyline.fillRectangle({ -478, -88, -471, -60 }, SolidColor{ far(stone) });
         drawRow(k_nearRoofline, k_nearSkylineStone, near);
-        for (const float lintel : { -65.0f, -60.5f, -56.0f })
-        {
-            skyline.fillRectangle({ -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(k_skylineAmberWindow) });
-        }
+        const auto drawWindow = [&](const float lintel, const Color light) {
+            const Color glass = shopWindowLight(avenue.theme, light);
+            skyline.fillRectangle({ -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(glass) });
+        };
+        drawWindow(-65, k_opticianWindowLight);
+        drawWindow(-60.5f, k_iceCreamWindowLight);
+        drawWindow(-56, k_recordShopWindowLight);
     }
 
     void drawDistantRoofs(const Avenue& avenue)

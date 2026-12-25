@@ -190,7 +190,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 return;
             }
-            const Shop& shop = k_shops[building.index % k_shops.size()];
+            const Shop shop = shopAt(avenue.theme, building.index);
             const auto base = [&](const float position) {
                 return building.wallPoint(avenue, std::lerp(building.back, building.front, position), elevation);
             };
