@@ -1160,6 +1160,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_bumperGap{ 5.3f };
     constexpr int k_trafficSteps{ 60 };
     constexpr int k_blinkTicks = 7 * k_trafficSteps / 10;
+    constexpr int k_brakeLightHoldTicks = k_blinkTicks / 2;
     constexpr float k_blinkSeconds = static_cast<float>(k_blinkTicks) / k_trafficSteps;
     constexpr float k_crossingClearance{ .03f };
     constexpr int k_shortFlashTicks = k_trafficSteps / 6;
@@ -1247,8 +1248,9 @@ namespace ClaFi::PathArt::HighWire
                     }
                     const float flash = car.flashTicks > 0
                         ? headlightFlash(car.index, k_flashPairTicks - car.flashTicks + fraction) : 0;
+                    const bool brakeLights = lane.direction > 0 && (car.isBraking || car.brakeLightTicks > 0);
                     vehicles.push_back({ car.index, car.isBus, depth, farBumper, lateral,
-                        lane.direction > 0 && car.isBraking, steering, turnSignal, flash });
+                        brakeLights, steering, turnSignal, flash });
                 }
             }
             // Draw both queues from far to near so a roof can hide the next bumper.
@@ -1431,7 +1433,8 @@ namespace ClaFi::PathArt::HighWire
                 }
                 const float steeringTime = static_cast<float>(steeringTicks) / k_trafficSteps;
                 const float start = car.position + car.speed * k_blinkSeconds;
-                const float finish = car.position + car.cruise * (k_blinkSeconds + steeringTime);
+                const float passSpeed = std::max(car.cruise, car.speed);
+                const float finish = car.position + passSpeed * (k_blinkSeconds + steeringTime);
                 const float farthest = direction < 0 ? -car.position : finish;
                 if (finish >= exit || roadDepthAtDistance(farthest) < k_tunnelDepth
                     || (start < clear && finish >= lane.stopLine))
@@ -1508,7 +1511,7 @@ namespace ClaFi::PathArt::HighWire
             // Recheck the crossing and the room to react before steering.
             const float remaining = static_cast<float>(change.duration - change.elapsed) / k_trafficSteps;
             const float clear = source.direction * k_signalCrossingDistance + k_crossingClearance;
-            const float finish = car->position + car->cruise * remaining;
+            const float finish = car->position + std::max(car->cruise, car->speed) * remaining;
             if (car == source.drivers.begin() || (car->position < clear && finish >= source.stopLine)
                 || passingRoom(*car, *std::prev(car), target, car->reaction) <= 0)
             {
@@ -1526,7 +1529,11 @@ namespace ClaFi::PathArt::HighWire
             car->acceleration *= speedRatio;
             car->canPass = false;
             target.drivers.insert(rear, *car);
-            source.drivers.erase(car);
+            const auto follower = source.drivers.erase(car);
+            if (follower != source.drivers.end())
+            {
+                follower->catchUpTime = 3.0f;
+            }
             change = {};
             return;
         }
@@ -1647,18 +1654,32 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
             const float acceleration = isRolling ? car.rollAcceleration : car.acceleration;
-            float targetSpeed = car.cruise;
+            // Pass the remaining time down the line only as each car pulls away.
+            if (previousSpeed == 0 || car.index == lane.waitingIndex || queuedAhead > 0
+                || car.index == change.driver || car.index == lane.merge.follower)
+            {
+                car.catchUpTime = 0;
+            }
+            else if (leader && leader->catchUpTime > 0 && leader->speed > previousSpeed && gap < previousSpeed)
+            {
+                car.catchUpTime = std::max(car.catchUpTime, leader->catchUpTime - car.reaction);
+            }
+            // Ease back to cruising speed over the last second.
+            const float catchUp = smoothStep(0, 1, car.catchUpTime);
+            car.catchUpTime = std::max(0.0f, car.catchUpTime - k_step);
+            float targetSpeed = std::max(car.cruise * (1 + .30f * catchUp), previousSpeed - acceleration * k_step);
             // Drivers committed at amber keep going while their stopping distance allows it.
             const bool canCoast = !isClearing || car.position > lane.direction * k_signalCrossingDistance + car.cruise;
             if (limitSpeed > 0 && canCoast)
             {
-                // Anticipate how much the gap will close while the driver reacts.
+                // Look farther ahead when catching up so the driver eases off before reaching the next car.
                 constexpr float k_followSeconds = .35f;
                 const float closingSpeed = previousSpeed - limitSpeed;
-                const float room = gap - .35f * car.reaction * closingSpeed - k_followSeconds * previousSpeed;
+                const float anticipation = std::lerp(.35f, 2.0f, catchUp);
+                const float room = gap - anticipation * car.reaction * closingSpeed - k_followSeconds * previousSpeed;
                 const float response = room / (5 * car.reaction * car.reaction);
                 const float adjustedSpeed = std::max(.70f * limitSpeed, previousSpeed + response * k_step);
-                targetSpeed = std::min(car.cruise, adjustedSpeed);
+                targetSpeed = std::min(targetSpeed, adjustedSpeed);
             }
             const float safeSpeed = std::sqrt(limitSpeed * limitSpeed + 2 * car.acceleration * gap);
             float speed = std::min({ targetSpeed, safeSpeed, previousSpeed + acceleration * k_step });
@@ -1675,6 +1696,15 @@ namespace ClaFi::PathArt::HighWire
             // Ignore small corrections in speed to keep the brake lights from flickering.
             const bool isSlowing = previousSpeed - car.speed > .25f * car.acceleration * k_step;
             car.isBraking = car.speed == 0 || isSlowing;
+            // Keep the lamps lit after a slowdown, but release them immediately when pulling away from a stop.
+            if (car.isBraking)
+            {
+                car.brakeLightTicks = car.speed == 0 ? 0 : 1 + k_brakeLightHoldTicks;
+            }
+            else if (car.brakeLightTicks > 0)
+            {
+                --car.brakeLightTicks;
+            }
             if (car.signalTicks > 0)
             {
                 --car.signalTicks;

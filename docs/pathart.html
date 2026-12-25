@@ -455,7 +455,9 @@ scene.wearTheme(themeIndex);</code></pre>
             closed, the driver cancels the signal. Otherwise the indicator keeps flashing
             through the lane change and gives one more full blink in the new lane.
             As soon as the car finishes changing lanes, the driver accelerates toward
-            a higher cruising speed as space allows.</p>
+            a higher cruising speed as space allows. In the original lane, the next driver
+            accelerates to close the gap. Nearby drivers behind that car speed up in turn
+            as space opens ahead of them.</p>
             <p>While lit, <code>turnSignal</code> is -1 for a move toward a lower lane index
             and 1 for a higher one. It is 0 when dark. The car stays in its original
             <code>Traffic::lanes</code> list until the turn ends.
@@ -476,8 +478,9 @@ scene.wearTheme(themeIndex);</code></pre>
             one sixth of a second. The second flash lasts as long as the first or twice as
             long. For each flash, <code>headlightFlash</code> rises from 0 to 1 and fades
             back to 0.</p>
-            <p>As a car or bus slows to a stop, its taillights brighten and the center brake light
-            comes on. When it pulls away, the center light goes out and the taillights dim.</p>
+            <p>When a car or bus slows down, its taillights brighten and the center brake light
+            comes on. The brake lights stay on for 0.35 seconds after a slowdown.
+            At a full stop, they stay on until the vehicle starts moving again.</p>
             <p>The crowd and traffic advance in fixed steps between frames. After a seek or a
             change in street dimensions, they reconstruct a short stretch of motion. Vehicle and
             pedestrian positions can differ from uninterrupted playback.</p>

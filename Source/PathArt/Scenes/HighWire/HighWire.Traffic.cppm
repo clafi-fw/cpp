@@ -90,11 +90,13 @@ namespace ClaFi::PathArt::HighWire
             float previous{};
             float speed{};
             float queueOffset{};
+            float catchUpTime{};
             float startDelay{};
             float rollAcceleration{};
             bool isBraking{};
             bool canPass{};
             bool canFlash{};
+            int brakeLightTicks{};
             int heldTicks{};
             int flashTicks{};
             int signalDirection{};
