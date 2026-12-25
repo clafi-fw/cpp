@@ -770,7 +770,7 @@ namespace ClaFi::PathArt
                 const GantryLights lights = drawCrosswalkGantry(street, ground, signalPhase, crowd.crosswalk.greenStart);
                 people.drawWithLamps(k_signalDepth, nearDepth);
                 m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
-                    k_signalDepth, std::numeric_limits<float>::infinity());
+                    k_signalDepth, k_streetLampDepths.back());
                 // A bus roof can still be under the lights after its near bumper passes the gantry.
                 lights.draw();
             }
@@ -779,6 +779,9 @@ namespace ClaFi::PathArt
                 people.drawWithLamps(farDepth, nearDepth);
             }
         }
+        // A passing bus can hide the base of the nearest streetlamp.
+        m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
+            k_streetLampDepths.back(), std::numeric_limits<float>::infinity());
         drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_roofWeather);
         const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)),
             city.lighting, k_wideCameraCoverage, k_turnSideMargin);
