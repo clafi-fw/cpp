@@ -194,7 +194,7 @@ namespace ClaFi::PathArt::HighWire
             return { x + spacing * across, y };
         };
         addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
-        const bool isFlat = behindCafe || (layer == 0 && lot == k_westLot);
+        const bool isFlat = behindCafe || (layer == 0 && lot == k_westLot) || (layer == 1 && lot == 1);
         const int index = roofLot + 1500 * (layer + 1);
         if (allowSpire && !isFlat && pseudoRandom(index, 4.0f) > 0.62f)
         {
@@ -208,6 +208,33 @@ namespace ClaFi::PathArt::HighWire
             roofs.lineTo(at(k_distantSpireCenter + 0.285f, top));
             roofs.close();
         }
+    }
+
+    void drawSkylineWindows(const SceneFrame& frame, const AvenueHaze& haze, const float paneHeight,
+        const PixelPath& amber, const PixelPath& gold)
+    {
+        const float reach = k_windowGlowShare * paneHeight;
+        const auto draw = [&](const PixelPath& panes, const Color light) {
+            const PathDrawLayer spill = PathDrawLayer::OuterGlow(light.withOpacity(k_windowGlowOpacity),
+                reach, StrokeCap::Round, GlowFalloff::Smooth);
+            frame.drawPath(panes, { spill, PathDrawLayer::Fill(light) });
+        };
+        draw(amber, haze.glowing(k_skylineAmberWindow));
+        draw(gold, haze.glowing(k_skylineGoldWindow));
+    }
+
+    void drawSteppedBuildingWindows(const SceneFrame& skyline, const AvenueHaze& haze)
+    {
+        constexpr FloatPoint k_halfPane{ .36f, .5f };
+        PixelPath amber;
+        PixelPath gold;
+        amber.addRect(FloatRect::FromCenter({ 11, -22.25f }, k_halfPane));
+        gold.addRect(FloatRect::FromCenter({ 12.75f, -22.25f }, k_halfPane));
+        amber.addRect(FloatRect::FromCenter({ 7.5f, -18.5f }, k_halfPane));
+        gold.addRect(FloatRect::FromCenter({ 16.25f, -18.5f }, k_halfPane));
+        amber.addRect(FloatRect::FromCenter({ 16.25f, -16.25f }, k_halfPane));
+        amber.addRect(FloatRect::FromCenter({ 21.5f, -14 }, k_halfPane));
+        drawSkylineWindows(skyline, haze, 2 * k_halfPane.y, amber, gold);
     }
 
     void drawSkylineBlock(const Avenue& avenue, const float trackY)
@@ -283,14 +310,7 @@ namespace ClaFi::PathArt::HighWire
             const float sill = top - .055f * lift;
             amber.addRect({ center - .21f, head, center + .21f, sill });
         }
-        const float paneReach = k_windowGlowShare * k_paneHeightShare * story;
-        const auto drawSkylineWindows = [&](const PixelPath& panes, const Color paneLight) {
-            const PathDrawLayer spill = PathDrawLayer::OuterGlow(paneLight.withOpacity(k_windowGlowOpacity),
-                paneReach, StrokeCap::Round, GlowFalloff::Smooth);
-            block.drawPath(panes, { spill, PathDrawLayer::Fill(paneLight) });
-        };
-        drawSkylineWindows(amber, haze.glowing(k_skylineAmberWindow));
-        drawSkylineWindows(gold, haze.glowing(k_skylineGoldWindow));
+        drawSkylineWindows(block, haze, k_paneHeightShare * story, amber, gold);
 
         const auto storefront = [&](const float left, const float width, const Shop& shop) {
             const Color paint = ambientColor(avenue.theme, shop.lacquer);
@@ -373,7 +393,8 @@ namespace ClaFi::PathArt::HighWire
             const int pastLast = std::min(count, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
             const float base = avenue.horizon + layer * 6;
             const Color stone = ambientColor(avenue.theme, layer == 0 ? k_farSkylineStone : k_nearSkylineStone);
-            const SolidColor masonry{ avenue.streetHaze(k_skylineDepths[layer])(stone) };
+            const AvenueHaze layerHaze = avenue.streetHaze(k_skylineDepths[layer]);
+            const SolidColor masonry{ layerHaze(stone) };
             PixelPath roofs;
             for (int i = first; i < pastLast; ++i)
             {
@@ -393,6 +414,10 @@ namespace ClaFi::PathArt::HighWire
                     avenue.frame.fillPath(roofs, masonry);
                     roofs.clear();
                 }
+            }
+            if (layer == 0)
+            {
+                drawSteppedBuildingWindows(skyline, layerHaze);
             }
         }
         const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(-90, avenue.horizon)
