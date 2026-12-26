@@ -538,6 +538,8 @@ namespace ClaFi::Graphics
         [[nodiscard]] virtual Bitmap capturePixels(const IntRect&) const { return {}; }
         // Renders once into transparent device pixels. An unavailable cache returns an empty function. See Graphics-Types
         [[nodiscard]] virtual CachedDrawing cacheDrawing(IntSize, const DrawToTarget&) { return {}; }
+        // Tints cached artwork without changing its alpha. See Graphics-Types
+        virtual void tintCachedDrawing(const Brush&, const Matrix3x2&) {}
         virtual void pushClip(const FloatRect& exactClipRect) = 0;
         virtual void pushClip(const PixelPath& path, const Matrix3x2* transform = nullptr) = 0;
         virtual void popClip() = 0;

@@ -1035,6 +1035,11 @@ coordinates. Direct2D keeps the bitmap on its device and samples it with bilinea
 If the handle is empty or replay returns false, draw the artwork directly or rebuild the cache
 on the current device.</p>
 
+<p>To tint a cached drawing, call <code>tintCachedDrawing(brush, brushToPixels)</code> on
+the supplied backend at the end of the callback. The matrix maps brush coordinates to
+pixels on the recording target. The brush changes the color of the artwork and preserves
+each pixel's alpha. Transparent gaps stay clear. The call has no effect on a live canvas.</p>
+
 <h3 id="pixels">Pixels</h3>
 
 <p>On Windows, <code>IconFileWriter</code> in <code>ClaFi.Platform.Windows.IconFileWriter</code>

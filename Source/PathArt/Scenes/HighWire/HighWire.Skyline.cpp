@@ -466,15 +466,9 @@ namespace ClaFi::PathArt::HighWire
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
-    void drawNightSky(const Avenue& avenue, const float cycleTime)
+    void drawNightStars(const Avenue& avenue, const float cycleTime)
     {
         const FloatRect bounds{ -avenue.halfWidth, 0, avenue.halfWidth, avenue.height };
-        const CitySky colors = skyColors(avenue.theme);
-        avenue.frame.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, avenue.height }, {
-            { 0, cityPalette(avenue.theme).skyTop }, { .22f, colors.upper }, { .45f, colors.lower },
-            { .65f, colors.horizon }, { 1, colors.base }
-        } });
-
         const float bottom = .63f * avenue.height;
         if (avenue.sceneryBounds.top < bottom)
         {
@@ -483,7 +477,9 @@ namespace ClaFi::PathArt::HighWire
             drawStars(sky, cycleTime, StarField{
                 .count = 240,
                 .bottom = bottom,
-                .bottomBrightness = .15f
+                .bottomBrightness = .15f,
+                .occluderCenter = sunPosition(avenue) - bounds.topLeft(),
+                .occluderRadius = k_sunRadius
             });
         }
     }
@@ -497,6 +493,10 @@ namespace ClaFi::PathArt::HighWire
         const CitySky colors = skyColors(avenue.theme);
         if (isMoonlit(avenue.theme))
         {
+            sky.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
+                { 0, palette.skyTop }, { .22f, colors.upper }, { .45f, colors.lower },
+                { .65f, colors.horizon }, { 1, colors.base }
+            } });
             sky.drawGlow(sun, 132, palette.sunGlow);
             sky.drawGlow(sun, 61, colors.innerGlow);
         }

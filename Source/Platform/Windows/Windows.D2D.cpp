@@ -450,6 +450,32 @@ namespace ClaFi::PlatformImplementation::Windows
         }
     }
 
+    class DrawingRecorder final : public Direct2DBackend
+    {
+    public:
+        DrawingRecorder(IPlatformWindow& window, IntSize size, ComPtr<ID2D1Brush>& tint);
+    public:
+        void tintCachedDrawing(const Brush&, const Matrix3x2& brushToPixels) override;
+    private:
+        ComPtr<ID2D1Brush>& m_tint;
+    };
+
+    DrawingRecorder::DrawingRecorder(IPlatformWindow& window, const IntSize size, ComPtr<ID2D1Brush>& tint)
+        :
+        Direct2DBackend{ window, size },
+        m_tint{ tint }
+    {
+    }
+
+    void DrawingRecorder::tintCachedDrawing(const Brush& brush, const Matrix3x2& brushToPixels)
+    {
+        m_tint.Attach(static_cast<ID2D1Brush*>(getNativeBrush(brush)));
+        if (m_tint)
+        {
+            m_tint->SetTransform(reinterpret_cast<const D2D1_MATRIX_3X2_F&>(brushToPixels));
+        }
+    }
+
     IBackend::CachedDrawing Direct2DBackend::cacheDrawing(const IntSize size, const DrawToTarget& draw)
     {
         if (!m_isPainting || !m_d2dDevice || !hasArea(size))
@@ -464,7 +490,8 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
         // A separate context records the whole drawing even when the window has a small dirty clip.
-        auto recorder = std::make_unique<Direct2DBackend>(*m_window, size);
+        ComPtr<ID2D1Brush> tint;
+        auto recorder = std::make_unique<DrawingRecorder>(*m_window, size, tint);
         recorder->m_d2dDevice = m_d2dDevice;
         recorder->m_deviceContext = context;
         recorder->m_renderTarget = context;
@@ -493,6 +520,23 @@ namespace ClaFi::PlatformImplementation::Windows
             };
         }
         const IntRect area = clipped.roundedOut();
+        // Measure the artwork before recording the tint so transparent margins stay outside the cache.
+        ComPtr<ID2D1CommandList> overlay;
+        if (tint)
+        {
+            if (FAILED(context->CreateCommandList(overlay.GetAddressOf())))
+            {
+                return {};
+            }
+            context->SetTarget(overlay.Get());
+            context->SetTransform(D2D1::IdentityMatrix());
+            context->BeginDraw();
+            context->FillRectangle(nativeRect(area.toFloat()), tint.Get());
+            if (FAILED(context->EndDraw()) || FAILED(overlay->Close()))
+            {
+                return {};
+            }
+        }
         ComPtr<ID2D1Bitmap1> bitmap;
         const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET,
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
@@ -507,6 +551,11 @@ namespace ClaFi::PlatformImplementation::Windows
         context->BeginDraw();
         context->Clear(D2D1::ColorF(0, 0.0f));
         context->DrawImage(commands.Get());
+        if (overlay)
+        {
+            context->DrawImage(overlay.Get(), nullptr, nullptr, D2D1_INTERPOLATION_MODE_LINEAR,
+                D2D1_COMPOSITE_MODE_SOURCE_ATOP);
+        }
         if (FAILED(context->EndDraw()))
         {
             return {};

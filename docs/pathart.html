@@ -164,6 +164,10 @@
             to rasterize that area. Give the callback the same artwork on both passes.
             The layer keeps its original position throughout a pan or zoom. High Wire uses this
             for its sky, buildings, and bridge across the full camera range.</p>
+            <p>To tint a cached layer, call <code>frame.canvas.backend()-&gt;tintCachedDrawing(brush,
+            frame.canvas.transform() * frame.toCanvas)</code> at the end of the drawing callback.
+            This places the brush in scene coordinates. The CPU and Direct2D preserve the alpha
+            of the artwork. A layer drawn live skips the tint.</p>
             <p><code>ProgressiveSceneLayer</code> keeps a quarter-resolution preview across the
             full camera range. Its second cache covers the visible pane at the current zoom.
             When the camera moves steadily, it prepares detail ahead of the pane. A press keeps the
@@ -400,6 +404,9 @@ scene.wearTheme(themeIndex);</code></pre>
             sway and tracking while the city keeps moving. Sway resumes from the same position on release.
             Roll the wheel forward to zoom in at the pointer or backward to zoom out. The point under
             the pointer stays in place until the camera reaches the limit of its pan.</p>
+            <p>High Wire shades the sky and buildings around the default camera position.
+            The vignette stays with the city as the camera moves. Panning or zooming out
+            reveals darker scenery beyond the default view.</p>
             <p>The default view is 1.0&times;. You can zoom in to 3&#8531;&times;.
             Roll the wheel all the way back to see both outer walls, the wire and the street together.
             The camera centers the city as you zoom out. The minimum zoom adjusts to the window size
@@ -455,6 +462,11 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>avenue.layoutWidth</code> and <code>avenue.height</code> give the layout dimensions
             in avenue coordinates, excluding the extra scenery. On the extended wire, the walker leaves
             three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
+            <p>Draw the sky with <code>HighWire::drawSky(avenue)</code>. For a moonlit theme,
+            draw <code>HighWire::drawNightStars(avenue, cycleTime)</code> over it on each frame.
+            To keep stars off a disk in a custom sky, set <code>StarField::occluderCenter</code>
+            and <code>occluderRadius</code> in field coordinates. A radius of zero leaves
+            the whole field visible.</p>
             <p>The avenue bends left between the crosswalk and the railway bridge.
             <code>avenue.roadCenterX(depth)</code> gives the projected center of the road.
             Use <code>avenue.roadPoint(depth, offset, elevation)</code> to place an object on the bend.

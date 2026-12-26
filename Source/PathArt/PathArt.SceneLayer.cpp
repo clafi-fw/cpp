@@ -35,6 +35,59 @@ namespace ClaFi::PathArt
         constexpr int k_bandRows{ 32 };
         constexpr float k_maxCachedZoom{ 1.25f };
 
+        class LayerTarget final : public Cpu::CpuBackend
+        {
+        public:
+            using Cpu::CpuBackend::CpuBackend;
+        public:
+            void tintCachedDrawing(const Brush&, const Matrix3x2& brushToPixels) override;
+            void tintBand(Bitmap& band, IntPoint origin);
+        private:
+            std::optional<Brush> m_tint{};
+            Matrix3x2 m_brushToPixels{};
+            Bitmap m_samples{};
+        };
+
+        void LayerTarget::tintCachedDrawing(const Brush& brush, const Matrix3x2& brushToPixels)
+        {
+            m_tint = brush;
+            m_brushToPixels = brushToPixels;
+        }
+
+        void LayerTarget::tintBand(Bitmap& band, const IntPoint origin)
+        {
+            if (!m_tint)
+            {
+                return;
+            }
+            m_samples.resize(band.size());
+            const PixelView samples = m_samples.pixelView(origin.toFloat());
+            if (const auto* solid = std::get_if<SolidColor>(&*m_tint))
+            {
+                const Color color = solid->color;
+                samples.fill(Color::between(k_noColor, color.fullyOpaque(), color.opacity()));
+            }
+            else
+            {
+                samples.fill(k_noColor);
+                Cpu::g_rasterBuffers.composite(samples, *m_tint, &m_brushToPixels, m_brushToPixels.getScaleFactor(), false);
+            }
+
+            // Source-atop on premultiplied pixels keeps the band's original coverage.
+            const int count = band.width() * band.height();
+            for (int i = 0; i < count; ++i)
+            {
+                Color& pixel = band.data()[i];
+                const Color tint = m_samples.data()[i];
+                const auto channel = [&](const int base, const int source) {
+                    return static_cast<ColorByte>((base * (255 - tint.alpha) + source * pixel.alpha + 127) / 255);
+                };
+                pixel.red = channel(pixel.red, tint.red);
+                pixel.green = channel(pixel.green, tint.green);
+                pixel.blue = channel(pixel.blue, tint.blue);
+            }
+        }
+
         // The smallest rect holding every pixel not clear in rows `top` to `bottom` of the bitmap.
         [[nodiscard]] IntRect drawnArea(const Bitmap&, int top, int bottom);
         [[nodiscard]] std::pair<int, int> centralGap(const Bitmap& source, const IntRect& area);
@@ -120,7 +173,8 @@ namespace ClaFi::PathArt
             return;
 
         const IntSize layerSize = artwork.dimensions();
-        auto backend = std::make_unique<Cpu::CpuBackend>(layerSize);
+        auto backend = std::make_unique<LayerTarget>(layerSize);
+        LayerTarget& target = *backend;
         backend->setTransparentBase(true);
         Canvas canvas{ std::move(backend) };
         const IntRect whole = IntRect::FromSize(layerSize);
@@ -154,6 +208,7 @@ namespace ClaFi::PathArt
                 const FloatPoint cell = (artwork.topLeft() + block.topLeft()).toFloat();
                 m_bands.push_back({ drawn->copyRegion(source, Bitmap::OutsidePolicy::TransparentPad),
                     sceneCorner + cell / resolution });
+                target.tintBand(m_bands.back().pixels, source.topLeft());
             };
             // At full resolution the second origin stays on the same integer sampling grid.
             if (filtered && resolution == 1)

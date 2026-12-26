@@ -19,6 +19,8 @@ namespace ClaFi::PathArt
         // How far the field has moved, in frame widths right and band heights down. See PathArt
         FloatPoint drift{};
         float bottomBrightness{ 1.0f };
+        FloatPoint occluderCenter{};
+        float occluderRadius{}; // disk that hides stars, in field coordinates
     };
 
     export void drawStars(const SceneFrame&, float cycleTime, const StarField&);

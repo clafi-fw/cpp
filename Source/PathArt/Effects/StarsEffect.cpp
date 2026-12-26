@@ -69,7 +69,17 @@ namespace ClaFi::PathArt
             {
                 continue;
             }
-            const float radius = (1.0f + roll(3) * 2.0f) * frame.unit * visibleShare;
+            const float maxRadius = (1.0f + roll(3) * 2.0f) * frame.unit;
+            if (field.occluderRadius > 0)
+            {
+                // Allow for the longest rays so a twinkle cannot cross the rim of the disk.
+                const float clearance = field.occluderRadius + maxRadius;
+                if ((center - field.occluderCenter).lengthSquared() <= clearance * clearance)
+                {
+                    continue;
+                }
+            }
+            const float radius = maxRadius * visibleShare;
             const float brightnessRoll = roll(4);
             const float brightness = std::lerp(0.22f, 1.0f, brightnessRoll * brightnessRoll);
             const float twinkleBrightness = std::lerp(0.55f, 1.0f, visibleShare);

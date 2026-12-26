@@ -83,6 +83,7 @@ namespace ClaFi::PathArt
         };
 
         constexpr float k_turnSideMargin{ .52f };
+        constexpr Color k_outerVignette{ 0xA3000000 };
         constexpr float k_followReturnSeconds{ 3.0f };
         constexpr float k_scaleAtUnitZoom{ .9f };
         constexpr float k_minZoom{ .25f / k_scaleAtUnitZoom };
@@ -340,21 +341,6 @@ namespace ClaFi::PathArt
             return FloatRect::FromPoints((view.transform(city.topLeft()) - center) / citySize,
                 (view.transform(city.bottomRight()) - center) / citySize);
         }
-
-        template<void (*draw)(const Avenue&), HighWireTheme theme>
-        void drawCityLayer(const SceneFrame& frame)
-        {
-            draw(avenueIn(frame, theme, k_wideCameraCoverage, k_turnSideMargin));
-        }
-
-        template<void (*draw)(const Avenue&)>
-        ProgressiveSceneLayer cityLayer(const HighWireTheme theme, const float resolution = 1.0f)
-        {
-            static constexpr auto k_drawings = cityThemeTable([]<HighWireTheme lighting>() {
-                return drawCityLayer<draw, lighting>;
-            });
-            return ProgressiveSceneLayer{ k_drawings[static_cast<std::size_t>(theme)], resolution };
-        }
     }
 
     HighWireScene::HighWireScene()
@@ -367,6 +353,12 @@ namespace ClaFi::PathArt
     float HighWireScene::CameraFraming::scale() const
     {
         return zoom * k_scaleAtUnitZoom;
+    }
+
+    Matrix3x2 HighWireScene::CameraFraming::transform(const FloatPoint citySize, const Matrix3x2& pose) const
+    {
+        const FloatPoint center = citySize * .5f;
+        return Matrix3x2::Translation(center) * Matrix3x2::Scale(scale()) * pose * Matrix3x2::Translation(-center);
     }
 
     void HighWireScene::CameraFraming::store(Dom::Section& view) const
@@ -578,15 +570,54 @@ namespace ClaFi::PathArt
         m_lastCameraFrame = now;
     }
 
+    RadialGradient HighWireScene::cityVignette(const SceneFrame& frame)
+    {
+        // Map the default view back onto the full city, including the scenery revealed by a pan.
+        const FloatPoint citySize{ frame.width, frame.height };
+        const FloatRect unit = FloatRect::FromSize({ 1, 1 });
+        const FloatPoint viewSize = citySize / cameraBounds(wideCameraBounds(unit), k_turnSideMargin).dimensions();
+        const FloatRect view = FloatRect::FromCenter(citySize * .5f, viewSize * .5f);
+        const Matrix3x2 turn = cameraTurn(k_defaultFraming.aim, view);
+        const Matrix3x2 camera = k_defaultFraming.transform(citySize, turn)
+            * Matrix3x2::Translation(k_defaultFraming.zoomPan * citySize);
+        const FloatRect window = camera.inverse().mapRect(view);
+        constexpr float k_extent{ 1.6f }; // in radii from the center to a corner of the default view
+        const FloatPoint radii = window.dimensions() * (k_extent / std::numbers::sqrt2_v<float>);
+        return {
+            .center = window.center(),
+            .radiusX = radii.x,
+            .radiusY = radii.y,
+            .stops = {
+                { 0, k_noColor }, { .48f / k_extent, k_noColor }, { .76f / k_extent, 0x1F000000 },
+                { 1 / k_extent, 0x5C000000 }, { 1.3f / k_extent, 0x8B000000 }, { 1, k_outerVignette }
+            }
+        };
+    }
+
+    template<void (*drawLayer)(const Avenue&)>
+    ProgressiveSceneLayer HighWireScene::cityLayer(const HighWireTheme theme, const float resolution)
+    {
+        static constexpr auto k_drawings = cityThemeTable([]<HighWireTheme lighting>() {
+            return +[](const SceneFrame& frame) {
+                drawLayer(avenueIn(frame, lighting, k_wideCameraCoverage, k_turnSideMargin));
+                if constexpr (drawLayer == drawSky)
+                {
+                    frame.fillRectangle(FloatRect::FromSize({ frame.width, frame.height }), cityVignette(frame));
+                }
+                else if constexpr (drawLayer != drawPavement)
+                {
+                    frame.canvas.backend()->tintCachedDrawing(cityVignette(frame), frame.canvas.transform() * frame.toCanvas);
+                }
+            };
+        });
+        return ProgressiveSceneLayer{ k_drawings[static_cast<std::size_t>(theme)], resolution };
+    }
+
     void HighWireScene::drawCity(Canvas& canvas, const FloatRect& bounds, const AnimationFrame& animation)
     {
         const FloatRect wide = wideCameraBounds(bounds);
         const SceneFrame view = SceneFrame::FromBounds(canvas, cameraBounds(wide, k_turnSideMargin));
         const CameraPose& camera = m_swayPhase.pose;
-        const FloatPoint center = {
-            view.width * .5f,
-            view.height * .5f
-        };
         const Matrix3x2 turn = cameraTurn(m_liveFraming.aim, bounds);
         const Matrix3x2 pose = turn * Matrix3x2::Translation(camera.aim);
         const float margin = 2.0f * maxCameraTravel(bounds.dimensions()) + 1.0f;
@@ -603,8 +634,7 @@ namespace ClaFi::PathArt
         };
         const float fit = m_cameraView.fitZoom();
         m_liveFraming.zoom = wasFitted ? fit : std::max(fit, m_liveFraming.zoom);
-        SceneFrame frame = view.within(Matrix3x2::Translation(center)
-            * Matrix3x2::Scale(m_liveFraming.scale()) * pose * Matrix3x2::Translation(-center));
+        SceneFrame frame = view.within(m_liveFraming.transform(citySize, pose));
         std::optional<float> followPanX;
         if (m_followWalker && (!m_isViewHeld || !m_lastCameraFrame))
         {
@@ -671,13 +701,14 @@ namespace ClaFi::PathArt
             if (skyTop > bounds.top)
             {
                 frame.canvas.fillRectangle({ bounds.left, bounds.top, bounds.right, skyTop + 1 },
-                    SolidColor{ cityPalette(city.lighting).skyTop });
-            }
-            if (isMoonlit(city.lighting))
-            {
-                drawNightSky(street, cycle);
+                    SolidColor{ Color::between(cityPalette(city.lighting).skyTop,
+                        k_outerVignette.fullyOpaque(), k_outerVignette.opacity()) });
             }
             city.sky.draw(frame, {}, viewDetail);
+            if (isMoonlit(city.lighting))
+            {
+                drawNightStars(street, cycle);
+            }
         }
         drawCityLightning(street, bounds, m_themes.worn(), cycle);
         city.buildings.front().draw(frame, distantShift, viewDetail);
