@@ -2219,6 +2219,11 @@ namespace ClaFi::PathArt::HighWire
         return side == 0 ? 2 - lane : 3 + lane;
     }
 
+    int dividerForLane(const int lane)
+    {
+        return lane == 2 ? 2 : 1;
+    }
+
     float passingPosition(const int gap, const float offset, const float roadScale)
     {
         const float preference = offset / k_maxRiderOffset;
@@ -2499,7 +2504,7 @@ namespace ClaFi::PathArt::HighWire
         {
             RiderPath& path = lane.drivers.back().path;
             path.lane = std::min(2, static_cast<int>(3 * pseudoRandom(index, 23)));
-            path.gap = path.lane == 2 ? 2 : 1;
+            path.gap = dividerForLane(path.lane);
         }
         // Short intervals group arrivals together. Occasional longer pauses leave gaps for passing.
         const float interval = draw();
@@ -2543,7 +2548,7 @@ namespace ClaFi::PathArt::HighWire
                 lane.waitingIndex = -1;
             }
         }
-        advance(lane, tick, greenStart, leadStart > 0);
+        advance(lane, {}, tick, greenStart, leadStart > 0);
     }
 
     bool TrafficFlow::canCrossCenter(const int side, const Driver& rider, const float seconds,
@@ -2616,14 +2621,17 @@ namespace ClaFi::PathArt::HighWire
     {
         constexpr int k_passTicks{ 32 };
         constexpr float k_halfPassSeconds = .5f * k_passTicks / k_trafficSteps;
+        constexpr float k_returnClearanceSeconds{ 1.18f };
         Lane& riders = m_riders[side];
         const float direction = riders.direction;
         const LaneChange& change = m_changes[side];
-        riders.waitingIndex = -1;
-        const Driver* leader = nullptr;
+        // The double line and the two lane dividers each have a queue.
+        std::array<const Driver*, 3> leaders{};
+        std::array<int, 3> waitingIndices = { -1, -1, -1 };
         for (Driver& rider : riders.drivers)
         {
             RiderPath& path = rider.path;
+            const int previousGap = path.gap;
             path.previous = path.x;
             const auto targetPosition = [&]() {
                 return path.isPassing ? passingPosition(path.gap, rider.lateralOffset, roadScale)
@@ -2637,6 +2645,24 @@ namespace ClaFi::PathArt::HighWire
                 path.duration = k_passTicks;
                 path.hasCrossedLine = false;
             };
+
+            // A rider returning to a lane joins the queue for that lane's divider.
+            std::array<bool, 3> blockedGaps{};
+            for (const Driver& other : riders.drivers)
+            {
+                if (other.path.gap == path.gap || std::abs(other.position - rider.position) > .25f)
+                {
+                    continue;
+                }
+                const bool isAhead = other.position > rider.position;
+                const Driver& front = isAhead ? other : rider;
+                const Driver& rear = isAhead ? rider : other;
+                const float closing = std::max(0.0f, rear.cruise - front.speed);
+                if (followingLimit(front, rear, direction) - rear.position < k_returnClearanceSeconds * closing)
+                {
+                    blockedGaps[other.path.gap] = true;
+                }
+            }
 
             // Reserve enough room to steer clear before the next vehicle draws alongside.
             std::array<float, 3> room;
@@ -2668,10 +2694,15 @@ namespace ClaFi::PathArt::HighWire
                         room[target] = std::min(room[target], time);
                     }
                 }
+                if (blockedGaps[dividerForLane(lane)])
+                {
+                    room[lane] = -std::numeric_limits<float>::infinity();
+                }
             }
 
             const float toStop = riders.stopLine - rider.position;
             const bool isStopped = rider.speed < .012f && !path.isArriving;
+            const Driver* leader = leaders[path.gap];
             const bool isFollowing = leader && leader->speed < rider.speed
                 && followingLimit(*leader, rider, direction) - rider.position < rider.speed;
             const bool canReturn = !isStopped && !isFollowing && !path.isCommitted;
@@ -2686,7 +2717,7 @@ namespace ClaFi::PathArt::HighWire
                         path.lane = alternative;
                     }
                 }
-                path.gap = path.lane == 2 ? 2 : 1;
+                path.gap = dividerForLane(path.lane);
                 path.isPassing = room[path.lane] < .72f;
                 path.x = targetPosition();
                 path.previous = path.x;
@@ -2705,7 +2736,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 else if (path.lane == 0)
                 {
-                    const bool useCenter = room[1] < .72f && pseudoRandom(rider.index, 63) < .35f
+                    const bool useCenter = !blockedGaps[0] && room[1] < .72f && pseudoRandom(rider.index, 63) < .35f
                         && canCrossCenter(side, rider, 1.5f, roadScale);
                     beginPass(useCenter ? 0 : 1);
                 }
@@ -2718,11 +2749,11 @@ namespace ClaFi::PathArt::HighWire
             {
                 // Stay between vehicles until there is room to hold a lane for more than a moment.
                 const int other = path.lane < path.gap ? path.gap : path.gap - 1;
-                if (other >= 0 && room[other] > room[path.lane] && room[other] > 1.18f)
+                if (other >= 0 && room[other] > room[path.lane] && room[other] > k_returnClearanceSeconds)
                 {
                     path.lane = other;
                 }
-                if (room[path.lane] > 1.18f)
+                if (room[path.lane] > k_returnClearanceSeconds)
                 {
                     path.isPassing = false;
                     path.start = path.x;
@@ -2759,14 +2790,14 @@ namespace ClaFi::PathArt::HighWire
                     path.duration = 0;
                     if (!path.isPassing)
                     {
-                        path.gap = path.lane == 2 ? 2 : 1;
+                        path.gap = dividerForLane(path.lane);
                     }
                 }
             }
             path.velocity = (path.x - path.previous) * k_trafficSteps;
 
             // Compare the time the whole bike needs on the crossing with each walker's route.
-            if (riders.waitingIndex < 0 && !path.isCommitted && toStop >= 0 && toStop < .18f && !crossings.empty())
+            if (waitingIndices[path.gap] < 0 && !path.isCommitted && toStop >= 0 && toStop < .18f && !crossings.empty())
             {
                 const auto travelTime = [&](const float distance) {
                     const float acceleration = rider.acceleration;
@@ -2783,7 +2814,7 @@ namespace ClaFi::PathArt::HighWire
                 const float departure = seconds + travelTime(riders.crosswalkExit - rider.position) + .45f;
                 if (walkersInPath(crossings, direction * target, arrival, departure))
                 {
-                    const int gap = path.lane == 2 ? 2 : 1;
+                    const int gap = dividerForLane(path.lane);
                     const float pass = passingPosition(gap, rider.lateralOffset, roadScale);
                     if (!path.isPassing && path.duration == 0 && !isStopped && !isFollowing
                         && arrival - seconds > .3f && arrival - seconds < 1.2f
@@ -2794,7 +2825,7 @@ namespace ClaFi::PathArt::HighWire
                     }
                     else
                     {
-                        riders.waitingIndex = rider.index;
+                        waitingIndices[path.gap] = rider.index;
                     }
                 }
                 else if (toStop <= .5f * rider.speed * rider.speed / rider.acceleration + .003f)
@@ -2804,9 +2835,15 @@ namespace ClaFi::PathArt::HighWire
                     });
                 }
             }
-            leader = &rider;
+            if (path.gap != previousGap)
+            {
+                rider.queueOffset = 0;
+            }
+            leaders[path.gap] = &rider;
         }
-        advance(riders);
+        advance(riders, waitingIndices);
+        // Riders on different dividers can pass one another.
+        std::ranges::sort(riders.drivers, std::greater{}, &Driver::position);
     }
 
     bool TrafficFlow::riderInWay(const int from, const Driver& car, const float duration, const float wait) const
@@ -3137,7 +3174,8 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void TrafficFlow::advance(Lane& lane, const int tick, const float greenStart, const bool hasEarlyStart) const
+    void TrafficFlow::advance(Lane& lane, const std::span<const int> riderStops, const int tick,
+        const float greenStart, const bool hasEarlyStart) const
     {
         constexpr float k_step = 1.0f / k_trafficSteps;
         const float seconds = tick * k_step;
@@ -3147,10 +3185,17 @@ namespace ClaFi::PathArt::HighWire
         const bool canFlashOnRed = tick + k_flashPairTicks < greenStart * k_trafficCycle;
         const LaneChange& change = m_changes[lane.direction < 0 ? 0 : 1];
         bool isClearing = lane.waitingIndex >= 0 && tick >= k_trafficAmberTick;
-        int queuedAhead = 0;
-        const Driver* leader = nullptr;
+        struct Queue
+        {
+            const Driver* leader{};
+            int queuedAhead{};
+        };
+        std::array<Queue, 3> queues{};
         for (Driver& car : lane.drivers)
         {
+            const int queueIndex = riderStops.empty() ? 0 : car.path.gap;
+            const int waitingIndex = riderStops.empty() ? lane.waitingIndex : riderStops[queueIndex];
+            auto& [leader, queuedAhead] = queues[queueIndex];
             car.previous = car.position;
             float limit = std::numeric_limits<float>::infinity();
             float limitSpeed = 0;
@@ -3160,14 +3205,14 @@ namespace ClaFi::PathArt::HighWire
                 const bool isNearerBus = lane.direction < 0 ? leader->isBus : car.isBus;
                 spacing = bumperSpacing(lane.direction * leader->position, lane.direction, isNearerBus, k_bumperGap,
                     m_bodyScale);
-                if (queuedAhead > 0 || leader->index == lane.waitingIndex)
+                if (queuedAhead > 0 || leader->index == waitingIndex)
                 {
                     ++queuedAhead;
                 }
                 if (queuedAhead > 0 && leader->isBraking && leader->speed < .6f * leader->cruise)
                 {
                     // Hold the same clearance for this stop, with occasional larger gaps.
-                    const float choice = pseudoRandom(car.index, static_cast<float>(lane.waitingIndex));
+                    const float choice = pseudoRandom(car.index, static_cast<float>(waitingIndex));
                     const float clearance = 3.5f + 8.0f * choice * choice;
                     const float stopped = bumperSpacing(lane.direction * leader->position, lane.direction,
                         isNearerBus, clearance, m_bodyScale);
@@ -3189,7 +3234,7 @@ namespace ClaFi::PathArt::HighWire
                 limit = lane.merge.position;
                 limitSpeed = lane.merge.speed;
             }
-            if (car.index == lane.waitingIndex)
+            if (car.index == waitingIndex)
             {
                 isClearing = false;
                 limit = std::min(limit, car.isBus ? lane.busStopLine : lane.stopLine);
@@ -3198,7 +3243,7 @@ namespace ClaFi::PathArt::HighWire
 
             const float gap = std::max(0.0f, limit - car.position);
             const float previousSpeed = car.speed;
-            const bool isRolling = hasEarlyStart && seconds < green && lane.waitingIndex < 0 && leader;
+            const bool isRolling = hasEarlyStart && seconds < green && waitingIndex < 0 && leader;
             if (previousSpeed == 0 && leader && limitSpeed > 0 && car.startDelay > 0)
             {
                 car.startDelay -= k_step;
@@ -3213,7 +3258,7 @@ namespace ClaFi::PathArt::HighWire
             const bool isYielding = car.index == change.yieldingDriver && change.elapsed < change.steeringStart
                 && change.elapsed >= car.reaction * k_trafficSteps;
             // Pass the remaining time down the line only as each car pulls away.
-            if (previousSpeed == 0 || car.index == lane.waitingIndex || queuedAhead > 0
+            if (previousSpeed == 0 || car.index == waitingIndex || queuedAhead > 0
                 || car.index == change.driver || car.index == lane.merge.follower || isYielding)
             {
                 car.catchUpTime = 0;
@@ -3255,7 +3300,7 @@ namespace ClaFi::PathArt::HighWire
             car.speed = car.position == car.previous ? 0.0f : speed;
             if (car.speed == 0 && limitSpeed == 0)
             {
-                car.startDelay = car.index == lane.waitingIndex ? 0.0f : car.reaction;
+                car.startDelay = car.index == waitingIndex ? 0.0f : car.reaction;
                 if (car.index != change.driver)
                 {
                     car.returnLane = -1;
@@ -3291,7 +3336,7 @@ namespace ClaFi::PathArt::HighWire
                 const bool isStopped = canFlashOnRed && isFollowing && queuedAhead > 0 && queuedAhead <= 3
                     && depth < 1.15f && car.speed == 0 && leader->speed == 0;
                 const bool isFollowingOnGreen = canFlashOnGreen && isFollowing && depth < .88f;
-                const bool isWaiting = isFollowingOnGreen && leader->index == lane.waitingIndex;
+                const bool isWaiting = isFollowingOnGreen && leader->index == waitingIndex;
                 const bool isHeldBack = isFollowingOnGreen && depth > .24f
                     && leader->speed >= .7f * leader->cruise && car.speed >= .9f * leader->speed
                     && car.speed < .8f * car.cruise && gap < .65f * car.speed;
@@ -3309,7 +3354,7 @@ namespace ClaFi::PathArt::HighWire
         }
         lane.merge = {};
         const float exit = lane.direction < 0 ? 0.0f : 1.0f;
-        if (!lane.drivers.empty() && lane.drivers.front().previous >= exit)
+        while (!lane.drivers.empty() && lane.drivers.front().previous >= exit)
         {
             lane.drivers.erase(lane.drivers.begin());
         }

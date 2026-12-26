@@ -198,7 +198,8 @@ namespace ClaFi::PathArt::HighWire
             float duration) const;
         [[nodiscard]] LaneChange findLaneChange(int firstLane, int greenTicks) const;
         void changeLanes(int firstLane, int tick, float greenStart);
-        void advance(Lane&, int tick = 0, float greenStart = 0, bool hasEarlyStart = false) const;
+        void advance(Lane&, std::span<const int> riderStops = {}, int tick = 0, float greenStart = 0,
+            bool hasEarlyStart = false) const;
     private:
         std::array<Lane, 6> m_lanes{};
         std::array<Lane, 2> m_riders{};
