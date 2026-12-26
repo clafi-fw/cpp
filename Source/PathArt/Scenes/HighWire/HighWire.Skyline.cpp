@@ -3,6 +3,8 @@ module ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.RoofSigns;
 import ClaFi.PathArt.HighWire.Storefronts;
+import ClaFi.PathArt.SceneLayer;
+import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.StarsEffect;
 import ClaFi.PathArt.Types;
@@ -52,7 +54,7 @@ namespace ClaFi::PathArt::HighWire
         noReach("Unknown city sky");
     }
 
-    void drawSkyDetails(const Avenue& avenue)
+    void drawSunOrMoon(const Avenue& avenue)
     {
         const SceneFrame& frame = avenue.frame;
         const FloatPoint sun = sunPosition(avenue);
@@ -93,52 +95,63 @@ namespace ClaFi::PathArt::HighWire
                 moon.fillEllipse(center, radius, .78f * radius, SolidColor{ 0x2574839E });
             }
         }
+    }
 
-        struct CloudBank
-        {
-            float x;
-            float heightAboveRoof;
-        };
-        constexpr CloudBank k_cloudBanks[] = {
-            { -440, 48 }, { -294, 100 }, { -207, 60 }, { -126, 174 }, { -38, 60 },
-            { 68, 16 }, { 159, 147 }, { 266, 20 }, { 374, 134 }
-        };
-        // Leave room for the wisp tips in narrow views.
-        const float cloudScale = std::min(1.0f, avenue.halfWidth * .66f / 550);
+    struct CloudBank
+    {
+        float x;
+        float heightAboveRoof;
+        float speed; // cloud units per second
+    };
+
+    constexpr CloudBank k_cloudBanks[] = {
+        { -440, 48, 1.2f }, { -294, 100, 1.2f }, { -207, 60, 1.0f },
+        { -126, 174, 1.4f }, { -38, 60, 1.0f }, { 68, 16, .9f },
+        { 159, 147, 1.4f }, { 266, 20, 1.0f }, { 374, 134, 1.4f }
+    };
+    const FloatRect k_cloudBounds{ -153, -12, 153, 22 };
+
+    void drawCloudBank(const SceneFrame& frame, const HighWireTheme theme, const int bank)
+    {
+        const SceneTheme& palette = cityPalette(theme);
+        const CitySky colors = skyColors(theme);
+        const SceneFrame cloud = frame.within(Matrix3x2::Scale(frame.width / k_cloudBounds.width())
+            * Matrix3x2::Translation(-k_cloudBounds.topLeft()));
         PixelPath wisp;
-        for (int bank = 0; bank < std::ssize(k_cloudBanks); ++bank)
+        for (int i = 0; i < 15; ++i)
         {
-            const CloudBank& placement = k_cloudBanks[bank];
-            const float center = placement.x * cloudScale;
-            const float cloudY = skylineY(avenue, center) - placement.heightAboveRoof;
-            const SceneFrame cloud = frame.within(Matrix3x2::Translation(center, cloudY)
-                * Matrix3x2::Scale(cloudScale));
-            if (!isVisible(cloud, { -153, -12, 153, 22 }))
-            {
-                continue;
-            }
-            for (int i = 0; i < 15; ++i)
-            {
-                const int seed = bank * 23 + i;
-                const float x = 160 * (pseudoRandom(seed, 1) - 0.5f);
-                const float y = 13 * pseudoRandom(seed, 2);
-                const float length = 11 + 61 * pseudoRandom(seed, 4.9f);
-                const float thickness = 1.0f + 4.3f * pseudoRandom(seed, 9.1f);
-                if (!isVisible(cloud, { x - length, y - 2 * thickness, x + length, y + 1.5f * thickness }))
-                {
-                    continue;
-                }
-                wisp.clear();
-                wisp.moveTo(x - length, y);
-                wisp.quadTo({ x - length * 0.38f, y }, { x - length * 0.15f, y - thickness });
-                wisp.quadTo({ x, y - thickness * 2 }, { x + length * 0.21f, y - thickness * 0.6f });
-                wisp.quadTo({ x + length * 0.46f, y - thickness }, { x + length, y });
-                wisp.cubicTo({ x + length * 0.32f, y }, { x, y + thickness * 1.5f }, { x - length, y });
-                wisp.close();
-                cloud.fillPath(wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
-                    palette.cloud, colors.cloudShade));
-            }
+            const int seed = bank * 23 + i;
+            const float x = 160 * (pseudoRandom(seed, 1) - 0.5f);
+            const float y = 13 * pseudoRandom(seed, 2);
+            const float length = 11 + 61 * pseudoRandom(seed, 4.9f);
+            const float thickness = 1.0f + 4.3f * pseudoRandom(seed, 9.1f);
+            wisp.clear();
+            wisp.moveTo(x - length, y);
+            wisp.quadTo({ x - length * 0.38f, y }, { x - length * 0.15f, y - thickness });
+            wisp.quadTo({ x, y - thickness * 2 }, { x + length * 0.21f, y - thickness * 0.6f });
+            wisp.quadTo({ x + length * 0.46f, y - thickness }, { x + length, y });
+            wisp.cubicTo({ x + length * 0.32f, y }, { x, y + thickness * 1.5f }, { x - length, y });
+            wisp.close();
+            cloud.fillPath(wisp, LinearGradient::Simple({ 0, y - thickness * 2 }, { 0, y + thickness },
+                palette.cloud, colors.cloudShade));
         }
+    }
+
+    template<std::size_t bank>
+    SceneLayer cloudLayer(const HighWireTheme theme)
+    {
+        static constexpr auto k_drawings = cityThemeTable([]<HighWireTheme lighting>() {
+            return +[](const SceneFrame& frame) {
+                drawCloudBank(frame, lighting, bank);
+            };
+        });
+        return SceneLayer{ k_drawings[static_cast<std::size_t>(theme)], SceneLayer::Sampling::Bilinear };
+    }
+
+    template<std::size_t... indices>
+    auto cloudLayers(const HighWireTheme theme, std::index_sequence<indices...>)
+    {
+        return std::array{ cloudLayer<indices>(theme)... };
     }
 
     constexpr std::array<float, 2> k_skylineSpacing{ 11, 18 };
@@ -509,6 +522,56 @@ namespace ClaFi::PathArt::HighWire
             sky.drawGlow(sun, 205, palette.sunGlow, 0.78f);
             sky.drawGlow(sun, 96, colors.innerGlow);
         }
-        drawSkyDetails(avenue);
+        drawSunOrMoon(avenue);
+    }
+
+    CloudBanks::CloudBanks(const HighWireTheme theme)
+        :
+        m_layers{ cloudLayers(theme, std::make_index_sequence<std::size(k_cloudBanks)>{}) }
+    {
+    }
+
+    void CloudBanks::draw(const Avenue& avenue, const double seconds)
+    {
+        constexpr float k_halfSpan{ 550 };
+        // Leave room for the wisp tips in narrow views.
+        const float scale = std::min(1.0f, avenue.halfWidth * .66f / k_halfSpan);
+        const SceneFrame& frame = avenue.frame;
+        // Keep the same pixels through small changes of camera scale.
+        const float density = std::exp2(std::floor(std::log2(frame.toCanvas.getScaleFactor() * scale)));
+        const FloatSize size = k_cloudBounds.dimensions() * density;
+        const SceneParams params = SceneParams::FromCanvas(frame.canvas, FloatRect::FromSize(size));
+        const Matrix3x2 layerToCloud = Matrix3x2::FromExtent({}, size, k_cloudBounds);
+        for (std::size_t index = 0; index < m_layers.size(); ++index)
+        {
+            const CloudBank& bank = k_cloudBanks[index];
+            const float across = fractionalPart((bank.x + seconds * bank.speed) / (2 * k_halfSpan) + .5);
+            const float x = (2 * across - 1) * k_halfSpan;
+            const float opacity = 1 - smoothStep(300, k_halfSpan, std::abs(x));
+            // Measure the roof at the starting position so the cloud travels level.
+            const float y = skylineY(avenue, bank.x * scale) - bank.heightAboveRoof;
+            const SceneFrame cloud = frame.within(Matrix3x2::Translation(x * scale, y) * Matrix3x2::Scale(scale));
+            if (opacity <= 0 || !isVisible(cloud, k_cloudBounds))
+            {
+                continue;
+            }
+            SceneLayer& layer = m_layers[index];
+            layer.prepare(params);
+            const SceneFrame drawing = {
+                frame.canvas,
+                size.x,
+                size.y,
+                1,
+                cloud.toCanvas * layerToCloud
+            };
+            // Limit the opacity layer to the bank as it fades at either end of its path.
+            std::optional<ScopedCanvasClip> clip;
+            if (opacity < 1)
+            {
+                clip.emplace(frame.canvas, cloud.toCanvas.mapRect(k_cloudBounds).inflated(2));
+            }
+            const ScopedCanvasOpacity fade{ frame.canvas, opacity };
+            layer.draw(drawing, {}, SceneLayer::ZoomDetail::Prepared);
+        }
     }
 }

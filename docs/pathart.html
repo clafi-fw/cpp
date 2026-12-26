@@ -464,7 +464,11 @@ scene.wearTheme(themeIndex);</code></pre>
             three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
             <p>Draw the sky with <code>HighWire::drawSky(avenue)</code>. For a moonlit theme,
             draw <code>HighWire::drawNightStars(avenue, cycleTime)</code> over it on each frame.
-            To keep stars off a disk in a custom sky, set <code>StarField::occluderCenter</code>
+            Keep one <code>HighWire::CloudBanks clouds{ theme };</code> per theme.
+            Call <code>clouds.draw(avenue, seconds)</code> after the sky
+            and any stars, before the buildings. Pass <code>time.seconds(cycleDuration())</code>
+            so the clouds keep drifting across scene cycles.</p>
+            <p>To keep stars off a disk in a custom sky, set <code>StarField::occluderCenter</code>
             and <code>occluderRadius</code> in field coordinates. A radius of zero leaves
             the whole field visible.</p>
             <p>The avenue bends left between the crosswalk and the railway bridge.

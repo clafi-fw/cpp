@@ -443,6 +443,7 @@ namespace ClaFi::PathArt
         :
         lighting{ theme },
         sky{ cityLayer<drawSky>(theme, 0.5f) },
+        clouds{ theme },
         buildings{
             cityLayer<drawBuildings<0>>(theme), cityLayer<drawBuildings<1>>(theme),
             cityLayer<drawBuildings<2>>(theme), cityLayer<drawBuildings<3>>(theme),
@@ -709,6 +710,7 @@ namespace ClaFi::PathArt
             {
                 drawNightStars(street, cycle);
             }
+            city.clouds.draw(street, animation.time.seconds(cycleDuration()));
         }
         drawCityLightning(street, bounds, m_themes.worn(), cycle);
         city.buildings.front().draw(frame, distantShift, viewDetail);

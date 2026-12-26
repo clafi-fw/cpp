@@ -1,14 +1,13 @@
 export module ClaFi.PathArt.HighWire.Skyline;
 
 import ClaFi.PathArt.HighWire.Avenue;
-import ClaFi.PathArt.SceneHelpers;
-import ClaFi.Core.Graphics.Types;
+import ClaFi.PathArt.SceneLayer;
 import ClaFi.Core.System.UiTypes;
+
+import ClaFi.StdLib;
 
 namespace ClaFi::PathArt::HighWire
 {
-    using namespace ::ClaFi::Graphics;
-
     export void drawDistantRoofs(const Avenue&);
 
     export void drawSkylineBlock(const Avenue&, float trackY);
@@ -26,4 +25,14 @@ namespace ClaFi::PathArt::HighWire
     export void drawNightStars(const Avenue&, float cycleTime);
 
     export void drawSky(const Avenue&);
+
+    export class CloudBanks
+    {
+    public:
+        explicit CloudBanks(HighWireTheme);
+    public:
+        void draw(const Avenue&, double seconds);
+    private:
+        std::array<SceneLayer, 9> m_layers;
+    };
 }

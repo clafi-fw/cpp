@@ -3,6 +3,7 @@ export module ClaFi.PathArt.HighWireScene;
 import ClaFi.PathArt.HighWire.Walker;
 import ClaFi.PathArt.HighWire.Pedestrians;
 import ClaFi.PathArt.HighWire.Traffic;
+import ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.ThemeBlend;
 import ClaFi.PathArt.SceneLayer;
@@ -110,6 +111,7 @@ namespace ClaFi::PathArt
 
             HighWire::HighWireTheme lighting;
             ProgressiveSceneLayer sky;
+            HighWire::CloudBanks clouds;
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;
             HighWire::WindowReflections windowReflections;
