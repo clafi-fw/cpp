@@ -179,7 +179,7 @@ namespace ClaFi::PathArt::HighWire
         fixture.fillEllipse({ 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
     }
 
-    constexpr Color k_nightSteel{ 0xFF0B0D18 };
+    constexpr Color k_unlitSteel{ 0xFF0B0D18 };
 
     struct StreetPole
     {
@@ -188,12 +188,12 @@ namespace ClaFi::PathArt::HighWire
     };
 
     StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AvenueHaze& haze,
-        const Color windowLight)
+        const Color windowLight, const Color shadow = k_unlitSteel)
     {
         constexpr float k_minWidthPixels = 1.5f;
         constexpr float k_shadedWidthPixels = 4.0f;
         const auto finish = [&](const Color paint, const float exposure) {
-            return windowLight.isTransparent() ? paint : Color::between(k_nightSteel, windowLight, exposure);
+            return windowLight.isTransparent() ? paint : Color::between(shadow, windowLight, exposure);
         };
         const Color flatColor = finish(0xFF6E5F66, .36f);
         const Matrix3x2 toPixels = post.canvas.transform() * post.toCanvas;
@@ -253,7 +253,7 @@ namespace ClaFi::PathArt::HighWire
             post.drawPath(mast, pole.brush, 2 * pole.halfWidth);
             if (isNearest)
             {
-                post.drawPath(mast, poleShade(lamp.y, haze(k_nightSteel)), 2 * pole.halfWidth);
+                post.drawPath(mast, poleShade(lamp.y, haze(k_unlitSteel)), 2 * pole.halfWidth);
                 const auto spill = [&](const float opacity) {
                     return RadialGradient{
                         .center = lamp, .radiusX = .8f * k_streetLampHeight, .radiusY = 1.4f * k_streetLampHeight,
@@ -386,10 +386,12 @@ namespace ClaFi::PathArt::HighWire
         {
             return { gantry, haze, phase, greenStart };
         }
-        const bool night = avenue.theme == HighWireTheme::Night;
-        const Color metal = haze(night ? k_nightSteel : Color{ 0xFF544B50 });
+        constexpr Color k_nightGantrySteel{ 0xFF171927 };
+        const bool isNight = avenue.theme == HighWireTheme::Night;
+        const Color poleShadow = isNight ? k_nightGantrySteel : k_unlitSteel;
+        const Color metal = haze(isNight ? k_nightGantrySteel : Color{ 0xFF544B50 });
         const SolidColor steel{ metal };
-        const SolidColor rim{ haze(night ? Color{ 0xFF252A39 } : Color{ 0xFF827270 }) };
+        const SolidColor rim{ haze(isNight ? Color{ 0xFF252A39 } : Color{ 0xFF827270 }) };
         const Color pedestrianLight = haze.glowing(pedestrianSignalLight(phase));
         // Draw the braces before the posts so each pole hides where they meet it.
         for (const int side : { -1, 1 })
@@ -418,8 +420,8 @@ namespace ClaFi::PathArt::HighWire
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(0x423E3339) });
             const Color shopLight = side < 0 ? k_recordShopWindowLight : k_iceCreamWindowLight;
             const Color windowLight = shopWindowLight(avenue.theme, shopLight);
-            const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight);
-            const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight);
+            const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight, poleShadow);
+            const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight, poleShadow);
             const FloatRect shaft{ -pole.halfWidth, k_top, pole.halfWidth, 0 };
             post.fillRectangle(shaft, pole.brush);
             post.fillRectangle(shaft, poleShade(k_top, metal));
