@@ -182,8 +182,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
         constexpr float k_lampBeyondCrosswalk = k_streetLampDepths[k_streetLampDepths.size() - 2];
-        const float farDepth = avenue.theme == HighWireTheme::Night ? k_lampBeyondCrosswalk : k_crosswalkMiddle;
-        forEachBuilding(avenue, farDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+        forEachBuilding(avenue, k_lampBeyondCrosswalk, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
             if (!isBeyondCrosswalk && building.side < 0 && !building.facesSideStreet())
             {
@@ -193,7 +192,7 @@ namespace ClaFi::PathArt::HighWire
             const auto base = [&](const float position) {
                 return building.wallPoint(avenue, std::lerp(building.back, building.front, position), elevation);
             };
-            if (avenue.theme == HighWireTheme::Night && building.side < 0 && shop.kind == ShopKind::IceCream)
+            if (building.side < 0 && shop.kind == ShopKind::IceCream)
             {
                 const FloatPoint center = base(.36f);
                 const FloatPoint along = (base(1) - base(0)) * .60f;
