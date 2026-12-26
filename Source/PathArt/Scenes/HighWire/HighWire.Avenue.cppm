@@ -51,6 +51,11 @@ namespace ClaFi::PathArt::HighWire
         return cityPalette(theme).hasStars > 0;
     }
 
+    export constexpr float vehiclePaintShare(const HighWireTheme theme)
+    {
+        return isMoonlit(theme) ? 1.0f : .40f;
+    }
+
     // Scene layers store function pointers. Bind the palette to each drawing at compile time.
     export template<typename Make>
     constexpr auto cityThemeTable(Make make)

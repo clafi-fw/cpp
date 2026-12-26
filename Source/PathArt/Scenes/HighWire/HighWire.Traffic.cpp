@@ -1406,6 +1406,11 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    float vehicleLight(const HighWireTheme theme, const float shade)
+    {
+        return (isMoonlit(theme) ? .68f : 1.0f) * (1 - .63f * shade);
+    }
+
     // Return the lamp frame so the lens follows the bike even when drawn after the bridge shadow.
     Matrix3x2 drawMotorcycle(const SceneFrame& road, const VehicleView& view, const MotorcycleProfile& profile,
         const Vehicle& vehicle, const float turn, const Color paint, const Color reflectedLight,
@@ -1430,11 +1435,10 @@ namespace ClaFi::PathArt::HighWire
         const float shoulderPosition = .51f - .09f * tuck;
         const Color jacket = isCourier ? Color{ 0xFFF2BA42 } : k_jackets[index % k_jackets.size()];
         const float detail = smoothStep(.9f, 3.8f, view.pixelsPerUnit);
-        const float shade = avenueShadeAtDepth(view.depth);
-        const float light = (isMoonlit(theme) ? .68f : 1.0f) * (1 - .63f * shade);
+        const float light = vehicleLight(theme, avenueShadeAtDepth(view.depth));
         const Color sky = reflectedSky(theme).highlight;
         const Color dark = ambientColor(theme, 0xFF171827);
-        const Color enamel = Color::between(dark, paint, light);
+        const Color enamel = Color::between(dark, paint, light * vehiclePaintShare(theme));
         const Color coat = Color::between(dark, jacket, light);
         const Color shell = Color::between(dark, k_helmets[index % k_helmets.size()], light);
         const Color trim = Color::between(coat, sky, .76f);
@@ -1736,13 +1740,13 @@ namespace ClaFi::PathArt::HighWire
         const float detail = smoothStep(10, 46, pixelWidth);
         const float trim = smoothStep(26, 54, pixelWidth);
         const float shade = avenueShadeAtDepth(depth);
-        // Darken paint toward the ambient shadow so its hue survives the blue night lighting.
-        const float paintLight = (isMoonlit(theme) ? .68f : 1.0f) * (1 - .63f * shade);
+        const float paintShare = vehiclePaintShare(theme);
+        const float paintLight = vehicleLight(theme, shade) * paintShare;
         const Color body = Color::between(ambientColor(theme, k_cityShadow), paint, paintLight);
         const Color glassShade = ambientColor(theme, Color::between(0xFF23263A, k_cityShadow, shade));
         const Color glass = Color::between(body, glassShade, .88f);
         const Color sky = reflectedSky(theme).highlight;
-        const Color roof = Color::between(body, sky, .16f);
+        const Color roof = Color::between(body, sky, .16f * paintShare);
         const Color sidePaint = Color::between(body, glass, .41f * detail);
         const auto fill = [&](const Color color) {
             car.fillPath(path, SolidColor{ haze(color) });
@@ -1822,7 +1826,7 @@ namespace ClaFi::PathArt::HighWire
             clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
         }
         const float reflectionPresence = smoothStep(k_reflectionStartWidth, 28, pixelWidth);
-        const float gloss = reflectionPresence * (isBus ? .24f : .36f) * (1 - haze.amount);
+        const float gloss = reflectionPresence * (isBus ? .24f : .36f) * (1 - haze.amount) * paintShare;
         const float axis = (view.lane % 3 + .5f) * k_laneWidth;
         const float row = depth * k_carGlassSize.y / k_reflectionDepth;
         const Color deckPaint = haze(roof).withOpacity(1 - gloss);
@@ -1957,7 +1961,7 @@ namespace ClaFi::PathArt::HighWire
         };
         if (isBus)
         {
-            const Color accent = bus.model == BusModel::Shuttle ? haze(sky).withOpacity(.57f * detail)
+            const Color accent = bus.model == BusModel::Shuttle ? haze(sky).withOpacity(.57f * detail * paintShare)
                 : Color{ 0 };
             drawDeck({ 6.95f, 0, shoulder - .45f }, { 6.85f, .99f, shoulder }, .90f, accent);
             const float sweep = bus.model == BusModel::Coach ? 9.3f : 5.95f;

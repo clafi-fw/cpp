@@ -304,6 +304,9 @@ namespace ClaFi::PathArt::HighWire
         bridge.fillPath(keystone, material(0xFF785D55));
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, trackY));
+        const float paintShare = vehiclePaintShare(avenue.theme);
+        const SolidColor body = material(Color::between(k_cityShadow, 0xFF694441, paintShare));
+        const SolidColor roof = material(Color::between(k_cityShadow, 0xFF876557, paintShare));
         struct CabinLight
         {
             Color ceiling;
@@ -331,8 +334,8 @@ namespace ClaFi::PathArt::HighWire
                 {
                     track.fillCircle({ wheel, -5 }, 3.5f, material(0xFF433840));
                 }
-                track.fillRoundedRectangle({ left, -25, right, -6 }, 3, material(0xFF694441));
-                track.fillRoundedRectangle({ left + 1, k_coachRoofY, right - 1, -22 }, 2, material(0xFF876557));
+                track.fillRoundedRectangle({ left, -25, right, -6 }, 3, body);
+                track.fillRoundedRectangle({ left + 1, k_coachRoofY, right - 1, -22 }, 2, roof);
                 const CabinLight& light = k_cabinLights[coach];
                 const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 },
                     haze.glowing(light.ceiling), haze.glowing(light.sill));
