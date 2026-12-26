@@ -316,4 +316,10 @@ namespace ClaFi::PathArt::HighWire
         }
         return s_right;
     }
+
+    std::pair<float, float> sideStreetWallDepths()
+    {
+        const std::span<const Building> lots = buildingRow(-1);
+        return { lots[k_openLot - 1].front, lots[k_openLot + 1].back };
+    }
 }

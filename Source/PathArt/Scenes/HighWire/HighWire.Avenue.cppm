@@ -278,6 +278,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     [[nodiscard]] std::span<const Building> buildingRow(int side);
+    export [[nodiscard]] std::pair<float, float> sideStreetWallDepths();
 
     export constexpr float tvAntennaHeight(const int buildingIndex)
     {

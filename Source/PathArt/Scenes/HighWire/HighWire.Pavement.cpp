@@ -143,12 +143,87 @@ namespace ClaFi::PathArt::HighWire
         return stripes;
     }
 
-    void drawCurbs(const Avenue& avenue, const SceneFrame& ground)
+    struct SideStreet
+    {
+        float farCurb;
+        float nearCurb;
+    };
+
+    struct CurbPaths
+    {
+        PixelPath sidewalk;
+        PixelPath face;
+        PixelPath cap;
+        PixelPath joints;
+    };
+
+    struct CurbEdge
+    {
+        FloatPoint avenue;
+        FloatPoint control;
+        FloatPoint sideStreet;
+        FloatPoint end;
+    };
+
+    constexpr float k_curbWidthFraction{ .025f };
+    constexpr float k_sidewalkBack{ 1.45f };
+    constexpr float k_sideStreetEnd{ 2.2f }; // behind the nearest block
+    constexpr float k_jointSpacing{ .24f };
+    constexpr float k_jointWidth{ .008f };
+
+    [[nodiscard]] float addCurbCorner(const Avenue& avenue, CurbPaths& paths, const float depth, const int direction)
+    {
+        const float road = avenue.roadHalfWidth;
+        const float height = k_curbHeightFraction * road;
+        const float radius = .10f * road;
+        const float depthPerUnit = direction * depth / (avenue.height - avenue.horizon);
+        const float tangent = depth - depthPerUnit * radius;
+        const auto edge = [&](const float inset, const float elevation) {
+            const float turn = depth - depthPerUnit * inset;
+            return CurbEdge{
+                avenue.roadPoint(tangent, -road - inset, elevation),
+                avenue.roadPoint(turn, -road - inset, elevation),
+                avenue.roadPoint(turn, -road - radius, elevation),
+                avenue.roadPoint(turn, -k_sideStreetEnd * road, elevation)
+            };
+        };
+        const CurbEdge rim = edge(0, height);
+        const auto traceRim = [&](PixelPath& path) {
+            path.moveTo(rim.avenue);
+            path.quadTo(rim.control, rim.sideStreet);
+            path.lineTo(rim.end);
+        };
+        const auto addBand = [&](PixelPath& path, const CurbEdge& other) {
+            traceRim(path);
+            path.lineTo(other.end);
+            path.lineTo(other.sideStreet);
+            path.quadTo(other.control, other.avenue);
+            path.close();
+        };
+        addBand(paths.face, edge(0, 0));
+        addBand(paths.cap, edge(k_curbWidthFraction * road, height));
+
+        const float back = depth * (1 - direction * .14f);
+        traceRim(paths.sidewalk);
+        paths.sidewalk.lineTo(avenue.roadPoint(back, -k_sideStreetEnd * road, height));
+        paths.sidewalk.lineTo(avenue.roadPoint(back, -k_sidewalkBack * road, height));
+        paths.sidewalk.lineTo(avenue.roadPoint(tangent, -k_sidewalkBack * road, height));
+        paths.sidewalk.close();
+        for (float offset = 1 + k_jointSpacing; offset < k_sideStreetEnd; offset += k_jointSpacing)
+        {
+            avenue.addRoadStrip(paths.joints, back, depth,
+                { -offset * road, height }, { -(offset + k_jointWidth) * road, height });
+        }
+        return tangent;
+    }
+
+    void drawCurbs(const Avenue& avenue, const SceneFrame& ground, const SideStreet street)
     {
         const float road = avenue.roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * road;
-        const float curbBack = 1.025f * road;
-        const float sidewalkBack = 1.45f * road;
+        const float curbBack = (1 + k_curbWidthFraction) * road;
+        const float sidewalkBack = k_sidewalkBack * road;
+        constexpr float k_nearestJointDistance = 1 - 2 * k_jointSpacing;
         const Brush sidewalkPaint = avenue.pavementGradient(0xFFBE9B84, 0xFF211F2C);
         const Brush facePaint = avenue.pavementGradient(0xFF9B7867, 0xFF12111E);
         const Brush capPaint = avenue.pavementGradient(0xFFCEAB91, 0xFF383138);
@@ -156,27 +231,146 @@ namespace ClaFi::PathArt::HighWire
         // Each curb has its own paths so their raster bounds stop at that side of the road.
         for (const int side : { -1, 1 })
         {
-            constexpr float k_jointSpacing{ .24f };
-            const float nearDistance = side > 0 ? 1 - 2 * k_jointSpacing : 1;
             const FloatPoint rim = { side * road, curbHeight };
             const FloatPoint walk = { side * sidewalkBack, curbHeight };
-            PixelPath sidewalk;
-            PixelPath face;
-            PixelPath cap;
-            PixelPath joints;
-            avenue.addRoadStrip(sidewalk, k_tunnelDepth, 1 / nearDistance, rim, walk);
-            avenue.addRoadStrip(face, k_tunnelDepth, 1 / nearDistance, { side * road, 0 }, rim);
-            avenue.addRoadStrip(cap, k_tunnelDepth, 1 / nearDistance, rim, { side * curbBack, curbHeight });
-            for (float distance = nearDistance; distance < 1 / k_tunnelDepth; distance += k_jointSpacing)
+            CurbPaths paths;
+            const auto addStraight = [&](const float start, const float end) {
+                avenue.addRoadStrip(paths.sidewalk, start, end, rim, walk);
+                avenue.addRoadStrip(paths.face, start, end, { side * road, 0 }, rim);
+                avenue.addRoadStrip(paths.cap, start, end, rim, { side * curbBack, curbHeight });
+                for (float distance = k_nearestJointDistance; distance < 1 / start; distance += k_jointSpacing)
+                {
+                    if (distance >= 1 / end)
+                    {
+                        avenue.addRoadStrip(paths.joints, 1 / (distance + k_jointWidth), 1 / distance, rim, walk);
+                    }
+                }
+            };
+            if (side < 0)
             {
-                const float depth = 1 / distance;
-                const float farEdge = 1 / (distance + .008f);
-                avenue.addRoadStrip(joints, farEdge, depth, rim, walk);
+                const float farTurn = addCurbCorner(avenue, paths, street.farCurb, 1);
+                const float nearTurn = addCurbCorner(avenue, paths, street.nearCurb, -1);
+                PixelPath asphalt;
+                avenue.addRoadStrip(asphalt, farTurn, nearTurn, { -road, 0 }, { -k_sideStreetEnd * road, 0 });
+                ground.fillPath(asphalt, avenue.asphaltGradient());
+                const float bottom = (avenue.sceneryBounds.bottom - avenue.horizon)
+                    / (avenue.height - avenue.horizon - curbHeight);
+                addStraight(k_tunnelDepth, farTurn);
+                addStraight(nearTurn, bottom);
+                // The near sidewalk hides the curb face where it turns away from the viewer.
+                ground.fillPath(paths.face, facePaint);
+                ground.fillPath(paths.sidewalk, sidewalkPaint);
             }
-            ground.fillPath(sidewalk, sidewalkPaint);
-            ground.fillPath(face, facePaint);
-            ground.fillPath(cap, capPaint);
-            ground.fillPath(joints, jointPaint);
+            else
+            {
+                addStraight(k_tunnelDepth, 1 / k_nearestJointDistance);
+                ground.fillPath(paths.sidewalk, sidewalkPaint);
+                ground.fillPath(paths.face, facePaint);
+            }
+            ground.fillPath(paths.cap, capPaint);
+            ground.fillPath(paths.joints, jointPaint);
+        }
+    }
+
+    void drawTrafficCone(const SceneFrame& cone, const auto& paint)
+    {
+        cone.fillEllipse({ -.6f, .2f }, 3.1f, 1.05f, SolidColor{ 0x60080714 });
+        cone.fillRoundedRectangle({ -2.35f, -.9f, 2.35f, .55f }, .32f, SolidColor{ paint(0xFF151622) });
+        cone.fillRoundedRectangle({ -2.35f, -1.2f, 2.35f, .16f }, .32f, SolidColor{ paint(0xFF45414A) });
+        const auto band = [](PixelPath& path, const float bottom, const float top) {
+            const float wide = 1.8f - .23f * bottom;
+            const float narrow = 1.8f - .23f * top;
+            path.moveTo(-wide, -bottom);
+            path.quadTo({ 0, -bottom + .42f * wide }, { wide, -bottom });
+            path.lineTo(narrow, -top);
+            path.quadTo({ 0, -top + .42f * narrow }, { -narrow, -top });
+            path.close();
+        };
+        PixelPath body;
+        band(body, .6f, 6.5f);
+        cone.fillPath(body, LinearGradient{ { -1.5f, -1 }, { 1.5f, -1 }, {
+            { 0, paint(0xFF9D372C) }, { .65f, paint(0xFFFF642B) }, { 1, paint(0xFFFF9952) }
+        } });
+        cone.fillEllipse({ 0, -6.5f }, .31f, .09f, SolidColor{ paint(0xFFFFAB69) });
+        PixelPath stripes;
+        band(stripes, 2, 3.05f);
+        band(stripes, 3.95f, 4.9f);
+        cone.fillPath(stripes, LinearGradient{ { -1.4f, -1 }, { .8f, -1 }, {
+            { 0, paint(0xFF918693) }, { 1, paint(0xFFFFF3D9) }
+        } });
+    }
+
+    void drawRoadworkSign(const SceneFrame& base, const FloatPoint along, const auto& paint)
+    {
+        const SolidColor ink{ paint(0xFF191925) };
+        const SolidColor steel{ paint(0xFFA19794) };
+        const SceneFrame stand = base.within({ .a = along.x, .b = along.y, .d = 1 });
+        base.fillEllipse({ -.6f, .2f }, 4.9f, 1.3f, SolidColor{ 0x60080714 }, std::atan2(along.y, along.x));
+        for (const int side : { -1, 1 })
+        {
+            const FloatPoint foot = along * (side * 3.6f);
+            base.drawLine({ 0, -8 }, foot, steel, .75f);
+            base.fillRoundedRectangle(FloatRect::FromCenter(foot, { 1.5f, .5f }), .3f, ink);
+        }
+        const SceneFrame sign = stand.within(Matrix3x2::Translation(0, -10.5f));
+        const SceneFrame diamond = sign.within(Matrix3x2::Rotation(std::numbers::pi_v<float> / 4));
+        const Brush orange = LinearGradient{ { -5, -5 }, { 5, 5 }, {
+            { 0, paint(0xFFFFAC48) }, { 1, paint(0xFFF47624) }
+        } };
+        const SceneFrame back = diamond.within(Matrix3x2::Translation(-.48f, .13f));
+        back.fillRoundedRectangle({ -4.95f, -4.95f, 4.95f, 4.95f }, .6f, SolidColor{ paint(0xFF63463C) });
+        diamond.fillRoundedRectangle({ -4.95f, -4.95f, 4.95f, 4.95f }, .6f, orange);
+        diamond.fillRoundedRectangle({ -4.65f, -4.65f, 4.65f, 4.65f }, .45f, ink);
+        diamond.fillRoundedRectangle({ -4.28f, -4.28f, 4.28f, 4.28f }, .3f, orange);
+        sign.fillCircle({ .05f, -3.1f }, .77f, ink);
+        sign.drawLine({ -.65f, -1.95f }, { -1.85f, -.1f }, ink, 1.36f);
+        PixelPath figure;
+        figure.moveTo(-2.95f, 2.25f);
+        figure.lineTo(-1.85f, -.1f);
+        figure.lineTo(-.5f, .65f);
+        figure.lineTo(-.25f, 2.25f);
+        figure.moveTo(-2.75f, -.65f);
+        figure.lineTo(-2.5f, -1.85f);
+        figure.lineTo(-.65f, -1.95f);
+        figure.lineTo(.65f, -.9f);
+        figure.lineTo(1.05f, .65f);
+        sign.drawPath(figure, ink, .73f);
+        sign.drawLine({ -3.3f, -.85f }, { 2.7f, 1.45f }, ink, .35f);
+        PixelPath earth;
+        earth.moveTo(.45f, 2.5f);
+        earth.lineTo(1.95f, 1.05f);
+        earth.lineTo(2.6f, 1.45f);
+        earth.lineTo(2.95f, 2.5f);
+        earth.close();
+        sign.fillPath(earth, ink);
+    }
+
+    void drawRoadworks(const Avenue& avenue, const SceneFrame& ground, const SideStreet street)
+    {
+        const float road = avenue.roadHalfWidth;
+        const float middle = std::midpoint(street.farCurb, street.nearCurb);
+        const AvenueHaze haze = avenue.streetHaze(middle);
+        const auto paint = [&](const Color color) {
+            const Color shaded = Color::between(color, k_cityShadow, .5f * avenueShadeAtDepth(middle));
+            return haze(Color::between(shaded, ambientColor(avenue.theme, shaded), .35f));
+        };
+        const auto place = [&](const float across, const float setback, const float size) {
+            const float depth = std::lerp(street.farCurb, street.nearCurb, across);
+            const FloatPoint base = avenue.roadPoint(depth, -setback * road);
+            const float scale = size * depth * road / k_roadHalfWidth;
+            return avenue.uprightAt(ground, base, scale);
+        };
+        constexpr float k_signSetback{ 1.235f };
+        const FloatPoint along = avenue.roadPoint(street.farCurb, -k_signSetback * road)
+            - avenue.roadPoint(street.nearCurb, -k_signSetback * road);
+        constexpr float k_turnTowardViewer{ .48f };
+        const FloatPoint signAxis = FloatPoint::between(along * (1 / along.length()), { 1, 0 }, k_turnTowardViewer);
+        drawRoadworkSign(place(.5f, k_signSetback, .90f), signAxis, paint);
+        constexpr int k_coneCount{ 5 };
+        for (int index = 0; index < k_coneCount; ++index)
+        {
+            const float across = std::lerp(.13f, .90f, static_cast<float>(index) / (k_coneCount - 1));
+            drawTrafficCone(place(across, 1.10f, .81f), paint);
         }
     }
 
@@ -350,8 +544,14 @@ namespace ClaFi::PathArt::HighWire
     {
         drawVinylReflection(avenue, ground);
         const PixelPath stripes = drawRoadMarks(avenue, ground);
-        drawCurbs(avenue, ground);
+        const auto [farWall, nearWall] = sideStreetWallDepths();
+        const SideStreet street = {
+            std::lerp(farWall, nearWall, .18f),
+            std::lerp(farWall, nearWall, .77f)
+        };
+        drawCurbs(avenue, ground, street);
         drawShopLights(avenue, ground);
         drawPavementLights(avenue, ground, stripes);
+        drawRoadworks(avenue, ground, street);
     }
 }
