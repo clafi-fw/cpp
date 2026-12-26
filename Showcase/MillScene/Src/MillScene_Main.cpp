@@ -7,6 +7,7 @@ import ClaFi.Core.System.Utils;
 
 import ClaFi.App.Settings;
 import ClaFi.PathArt.Scene;
+import ClaFi.PathArt.Controls.SceneOptions;
 import ClaFi.PathArt.Themes;
 import ClaFi.PathArt.Types;
 import ClaFi.Diagnostic.Benchmark;
@@ -31,6 +32,7 @@ import ClaFi.Core.DomEngine;
 import ClaFi.Core.Dom_StdSerializers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.Animation;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -69,7 +71,7 @@ namespace MillScene_App
         void CanvasChoiceButton<Base>::setReadoutColors(const PathArt::SceneReadoutColors& colors)
         {
             m_colors = colors;
-            const TextAlign captionAlign = this->buttonLayout() == ButtonLayout::IconTopCenter
+            const TextAlign captionAlign = std::is_same_v<Base, Button>
                 ? TextAlign::Center
                 : TextAlign::Left;
             this->setTextFormat(TextFormat{ captionAlign, colors.ink });
@@ -287,6 +289,7 @@ namespace MillScene_App
 
     void MillSceneForm::rebuildCanvasChoices()
     {
+        m_cameraChanged = {};
         m_refreshCanvasChoices.clear();
         m_canvasChoices.clearControls();
         PathArt::Scene& scene = sceneAt(m_displayedSceneIndex);
@@ -350,15 +353,35 @@ namespace MillScene_App
             if (!scene.showsSwitchOnCanvas(index))
                 continue;
             auto& box = m_canvasChoices.add<CanvasChoiceButton<CheckBox>>(
-                Text{ switches[index] }, FixedSize{ 112.0f, k_canvasSwitchHeight }, Spacing{ 6.0f }, IndicatorStyle::Custom);
+                Text{ switches[index] }, FixedSize{ 112.0f, k_canvasSwitchHeight }, Spacing{ 6.0f },
+                IndicatorStyle::Custom, VerticalTextAnchor::Center);
             box.tooltipText() = TooltipText{ scene.switchTooltip(index) };
             box.bindChoice([&scene, index]() {
                 return scene.isSwitchOn(index);
             }, [this, &scene, index]() {
-                toggleSceneSwitch(scene, index);
+                scene.setSwitch(index, !scene.isSwitchOn(index));
+                cameraControlsChanged(scene);
             });
             box.onNestedDoubleClick(stopDoubleClick);
             registerChoiceRefresh(box);
+        }
+        if (std::ranges::any_of(choices, &PathArt::SceneChoice::showsCameraReset))
+        {
+            auto& reset = m_canvasChoices.add<CanvasChoiceButton<Button>>(
+                Text{ SceneOptions::k_resetCameraCaption }, TooltipText{ SceneOptions::k_resetCameraTooltip },
+                ButtonLayout::TextOnly, FixedSize{ 112.0f, k_canvasSwitchHeight }, Padding{ 3.0f },
+                HorizontalTextAnchor::Center, VerticalTextAnchor::Center, WordWrap::No);
+            reset.setVisible(scene.canResetCamera());
+            reset.onClick([this, &scene](ClickEvent&) {
+                scene.resetCamera();
+                cameraControlsChanged(scene);
+            });
+            reset.onNestedDoubleClick(stopDoubleClick);
+            registerChoiceRefresh(reset);
+            m_cameraChanged = scene.connectEvent([this, &scene, &reset](PathArt::CameraSettingsChangedEvent&) {
+                reset.setVisible(scene.canResetCamera());
+                m_canvasChoices.invalidateChildrenStates();
+            });
         }
         m_canvasChoices.setVisible(m_canvasChoices.hasControls());
     }

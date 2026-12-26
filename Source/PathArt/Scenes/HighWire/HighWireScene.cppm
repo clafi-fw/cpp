@@ -43,6 +43,8 @@ namespace ClaFi::PathArt
         [[nodiscard]] bool offersView() const override { return true; }
         [[nodiscard]] bool usesViewInertia() const override { return false; }
         [[nodiscard]] bool usesWheelEasing() const override { return true; }
+        [[nodiscard]] bool canResetCamera() const override;
+        void resetCamera() override;
         void holdView(bool held) override;
         void letGoView(FloatPoint, const FloatRect&) override;
         void dragView(FloatPoint by, const FloatRect& bounds) override;
@@ -56,24 +58,26 @@ namespace ClaFi::PathArt
         {
             FloatPoint aim{}; // offset from the optical center in view widths and heights
             float zoom{ 1.0f };
-            FloatPoint zoomPan{}; // translation in fractions of the camera's pan bounds
+            FloatPoint zoomPan{}; // translation in fractions of the city layer size
 
+            [[nodiscard]] float scale() const;
             void store(Dom::Section&) const;
             [[nodiscard]] static CameraFraming restored(const Dom::Section&);
         };
 
         struct AnimationFrame;
 
-        struct ZoomAnchor
+        // The center and its limits are offsets from the city center in fractions of the layer size.
+        struct CameraView
         {
-            FloatPoint canvasPoint;
-            FloatPoint cityPoint;
-        };
+            FloatRect bounds{};
+            FloatRect targets{};
+            FloatPoint centerBeforePan{};
+            FloatPoint citySizeAtUnitZoom{};
+            FloatPoint safeHalfSize{};
 
-        struct ZoomView
-        {
-            std::optional<Graphics::Matrix3x2> canvasToCity{};
-            std::optional<ZoomAnchor> anchor{};
+            [[nodiscard]] float fitZoom() const;
+            [[nodiscard]] FloatRect panBounds(float zoom) const;
         };
 
         struct FollowAxis
@@ -117,35 +121,32 @@ namespace ClaFi::PathArt
     private:
         void drawCity(Graphics::Canvas&, const FloatRect& bounds, const AnimationFrame&);
         void drawCityLayers(CityLayers&, const SceneFrame&, const FloatRect& bounds,
-            float walkCenter, const AnimationFrame&, LayerView&);
+            const AnimationFrame&, LayerView&);
         [[nodiscard]] CityLayers& cityLayers(HighWire::HighWireTheme);
         [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
-        void applyZoomPan(SceneFrame& frame, FloatPoint panSize, const FloatRect& bounds,
-            std::optional<float> followShiftX, float margin, const AnimationFrame&);
-        void holdFollowCamera();
+        void applyZoomPan(SceneFrame& frame, const HighWire::Avenue& layout, const FloatRect& bounds,
+            std::optional<float> followPanX, const AnimationFrame&);
+        void clearCameraMotion();
         [[nodiscard]] float followReturnShare(std::chrono::steady_clock::time_point now) const;
         [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& bounds);
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
         static constexpr bool k_defaultFollowWalker{ true };
-        static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = .9f, .zoomPan = {} };
+        static constexpr float k_defaultZoom{ 1.0f };
+        static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = k_defaultZoom, .zoomPan = {} };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
         std::array<std::unique_ptr<CityLayers>, HighWire::k_cityThemeCount> m_cities{};
         bool m_followWalker{ k_defaultFollowWalker };
-        std::optional<bool> m_followAfterDrag{};
-        CameraFraming m_framing{ k_defaultFraming };
-        ZoomView m_zoomView{};
+        CameraFraming m_manualFraming{ k_defaultFraming };
+        CameraFraming m_liveFraming{ k_defaultFraming };
+        CameraView m_cameraView{};
+        std::optional<FloatPoint> m_zoomCenter{};
         std::optional<FollowCamera> m_followCamera{};
-        CameraFraming m_stoppedCamera{};
         std::optional<SceneTime> m_lastSceneTime{};
-        float m_followDragX{};
-        float m_followDragPanX{};
-        float m_followPanY{};
-        float m_visibleFollowReturnShare{ 1.0f };
+        float m_followReturnOffsetX{};
         FollowAxis m_followCorrectionY{};
         bool m_startFollowFromManualPan{};
-        std::optional<std::chrono::steady_clock::time_point> m_resumeFollowAt{};
         std::optional<std::chrono::steady_clock::time_point> m_followReturnStartsAt{};
         SwayPhase m_swayPhase{};
         bool m_isViewHeld{};

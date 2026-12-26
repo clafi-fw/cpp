@@ -1045,8 +1045,6 @@ namespace ClaFi::PathArt::HighWire
     {
         float halfWidth;
         float extension;
-        float center;
-        float zoom;
     };
 
     struct WalkBlock
@@ -1069,25 +1067,16 @@ namespace ClaFi::PathArt::HighWire
         block{ blockNumber },
         cyclesPerBlock{ blockCycles }
     {
-        const float strideCount = std::round(range.halfWidth / (range.zoom * k_strideLength));
+        const float strideCount = std::round(range.halfWidth / k_strideLength);
         const float halfWidth = std::min(k_maxWalkHalfWidth, strideCount * k_strideLength * k_walkScale);
         const float turnDistance = k_turnShare * halfWidth / k_walkScale + range.extension;
-        const float leftLimit = range.center - turnDistance;
-        const float rightLimit = range.center + turnDistance;
         constexpr float k_shortOfSun{ k_sunRadius / k_walkScale + .5f * k_strideLength };
-        const float sunX = std::clamp(sunCenterX / k_walkScale, leftLimit, rightLimit);
+        const float sunX = std::clamp(sunCenterX / k_walkScale, -turnDistance, turnDistance);
         const auto passCount = static_cast<std::uint32_t>(passes.size());
         const std::uint32_t firstPass = block * passCount + (start ? start->passNumber : 0);
-        // In a close shot the camera can stop with a turning point in the middle of the pane.
-        // One step puts the next pair of turns on opposite sides of its center.
-        const float paneHalfWidth = k_viewFraction * range.halfWidth / range.zoom;
-        const bool startOnStep = start && paneHalfWidth < 1.25f * k_strideLength &&
-            std::abs(std::remainder(start->position - range.center, k_strideLength)) < .25f * k_strideLength;
-        const float firstOffset = startOnStep ? .5f * k_strideLength : 0;
         // Center whole strides between the two limits. A resize keeps the foot already on the wire.
         const float spanInStrides = std::round(2 * turnDistance / k_strideLength);
-        const float strideOrigin = start ? start->position + firstOffset
-            : range.center - .5f * spanInStrides * k_strideLength;
+        const float strideOrigin = start ? start->position : -.5f * spanInStrides * k_strideLength;
         const auto turnPoint = [&](float x) {
             // On a short crossing a fractional stride can double the length of the middle step.
             if (start || range.extension > 0 || halfWidth < k_maxWalkHalfWidth)
@@ -1098,7 +1087,7 @@ namespace ClaFi::PathArt::HighWire
         };
         const auto startingPoint = [&](std::uint32_t number) {
             const bool rightward = (number & 1u) == 0;
-            const float limit = rightward ? leftLimit : rightLimit;
+            const float limit = rightward ? -turnDistance : turnDistance;
             const float near = rightward ? std::max(limit, sunX - k_shortOfSun - k_strideLength)
                 : std::min(limit, sunX + k_shortOfSun + k_strideLength);
             return turnPoint(std::lerp(limit, near, passVariation(number + 42u)));
@@ -1110,17 +1099,11 @@ namespace ClaFi::PathArt::HighWire
             const std::uint32_t number = firstPass + static_cast<std::uint32_t>(index);
             const bool rightward = (number & 1u) == 0;
             const float direction = rightward ? 1.0f : -1.0f;
-            const float extraStep = block == 0 && index == 0 ? firstOffset : 0;
-            const float near = std::max(direction * position + k_strideLength - extraStep, direction * sunX - k_shortOfSun);
-            const float far = rightward ? rightLimit : -leftLimit;
+            const float near = std::max(direction * position + k_strideLength, direction * sunX - k_shortOfSun);
             const float target = index + 1 == passes.size() ? startingPoint(firstPass + passCount)
-                : turnPoint(direction * std::lerp(near, std::max(near, far), passVariation(number + 43u)));
+                : turnPoint(direction * std::lerp(near, std::max(near, turnDistance), passVariation(number + 43u)));
             WirePass& pass = passes[index];
-            pass = walkingPass(number, direction * position, direction * target + extraStep);
-            if (extraStep > 0)
-            {
-                pass.turnBefore(0, direction * target + .25f * k_strideLength);
-            }
+            pass = walkingPass(number, direction * position, direction * target);
             elapsed += pass.walkSeconds + k_pivotSeconds;
             pass.endTime = elapsed;
             position = target;
@@ -1155,8 +1138,7 @@ namespace ClaFi::PathArt::HighWire
         auto shortenedPass = walk.shortenedPass;
         if (seconds < current.walkSeconds)
         {
-            const float limit = k_turnShare * range.halfWidth / range.zoom + range.extension
-                + direction * (range.center - shift);
+            const float limit = k_turnShare * range.halfWidth + range.extension - direction * shift;
             shortenedPass.reset();
             if (pass.turnX() > limit)
             {
@@ -1186,16 +1168,17 @@ namespace ClaFi::PathArt::HighWire
         float direction;
     };
 
-    static Crossing crossingAt(std::shared_ptr<const WireWalk>& walk, const WalkerView view, const SceneTime time, const float cycle)
+    static Crossing crossingAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
+        const SceneTime time, const float cycle)
     {
-        const Avenue& avenue = view.avenue;
         const float figureScale = std::min(avenue.height * k_figureHeightShare, 0.75f);
-        // Following exposes the extra wire at both sides without moving either anchor.
-        const float extension = avenue.halfWidth - avenue.walkHalfWidth;
-        const float centerLimit = std::max(0.0f, avenue.halfWidth - avenue.walkHalfWidth / view.zoom);
-        const float center = std::clamp(view.centerX, -centerLimit, centerLimit);
-        const WalkRange range{ avenue.walkHalfWidth / figureScale, view.follow ? extension / figureScale : 0,
-            center / figureScale, view.zoom };
+        const float extension = (avenue.halfWidth - avenue.walkHalfWidth) / figureScale;
+        const float insetStrides = std::abs(avenue.layoutWidth - avenue.height) < .001f ? 2.0f
+            : avenue.layoutWidth > avenue.height ? 3.0f : 1.0f;
+        const WalkRange range = {
+            avenue.walkHalfWidth / figureScale,
+            std::max(0.0f, extension - insetStrides * k_strideLength)
+        };
         const double now = static_cast<double>(time.cyclesPassed) + cycle;
         const auto startWalk = [&](WalkRange rangeAtTurn, std::optional<WalkStart> start) {
             const auto plan = std::make_shared<const WalkBlock>(rangeAtTurn, sunPosition(avenue).x, start);
@@ -1230,8 +1213,7 @@ namespace ClaFi::PathArt::HighWire
             + (plan.start ? plan.start->passNumber : 0);
         const float direction = (passNumber & 1u) == 0 ? 1.0f : -1.0f;
         if (std::abs(walk->range.halfWidth - range.halfWidth) > .001f ||
-            std::abs(walk->range.extension - range.extension) > .001f ||
-            std::abs(walk->range.center - range.center) > .001f || walk->range.zoom != range.zoom)
+            std::abs(walk->range.extension - range.extension) > .001f)
         {
             const double turnEndCycle = startCycle + (blockNumber + pass->endTime / passes.back().endTime) * blockCycles;
             walk = resizeWalk(*walk, range, *pass, seconds, direction, passNumber, turnEndCycle);
@@ -1244,17 +1226,17 @@ namespace ClaFi::PathArt::HighWire
         return { leftAnchor, rightAnchor, origin, figureScale, current, seconds, direction };
     }
 
-    WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const WalkerView view,
+    WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
         const SceneTime time, const float cycle)
     {
         bool inTurnStepTurn{};
-        return walkerCameraPoseAt(walk, view, time, cycle, inTurnStepTurn);
+        return walkerCameraPoseAt(walk, avenue, time, cycle, inTurnStepTurn);
     }
 
-    WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const WalkerView view,
+    WalkerCameraPose walkerCameraPoseAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
         const SceneTime time, const float cycle, bool& inTurnStepTurn)
     {
-        const Crossing crossing = crossingAt(walk, view, time, cycle);
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         if (crossing.seconds < crossing.pass.walkSeconds)
         {
             const float x = crossing.pass.forwardXAt(crossing.seconds, inTurnStepTurn);
@@ -1268,16 +1250,16 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
-    float walkerXAt(std::shared_ptr<const WireWalk>& walk, const WalkerView view, const SceneTime time, const float cycle)
+    float walkerXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time, const float cycle)
     {
-        const Crossing crossing = crossingAt(walk, view, time, cycle);
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         return crossing.origin.x + crossing.direction * crossing.scale * crossing.pass.poseAt(crossing.seconds).bodyX;
     }
 
-    float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const WalkerView view, const SceneTime time,
+    float walkerCameraTargetXAt(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue, const SceneTime time,
         const float cycle, const float leadDistance)
     {
-        const auto [bodyX, facingX] = walkerCameraPoseAt(walk, view, time, cycle);
+        const auto [bodyX, facingX] = walkerCameraPoseAt(walk, avenue, time, cycle);
         return bodyX + facingX * leadDistance;
     }
 
@@ -1294,11 +1276,10 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
-    std::pair<float, float> walkerVerticalSpanOnCanvas(std::shared_ptr<const WireWalk>& walk, const WalkerView view,
+    std::pair<float, float> walkerVerticalSpanOnCanvas(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
         const SceneTime time, const float cycle)
     {
-        const Crossing crossing = crossingAt(walk, view, time, cycle);
-        const Avenue& avenue = view.avenue;
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
         const WireSpan wire = wireForCrossing(crossing, avenue, cycle);
         const auto topOfWire = [&](const float x) {
@@ -1316,10 +1297,10 @@ namespace ClaFi::PathArt::HighWire
         return { crown, std::max(sole(pose.farFoot), sole(pose.nearFoot)) };
     }
 
-    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const WalkerView view, const SceneTime time, const float cycle)
+    void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
+        const SceneTime time, const float cycle)
     {
-        const Crossing crossing = crossingAt(walk, view, time, cycle);
-        const Avenue& avenue = view.avenue;
+        const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(crossing.origin)
             * Matrix3x2::Scale(crossing.scale));
         const WireSpan wire = wireForCrossing(crossing, avenue, cycle);

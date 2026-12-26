@@ -162,7 +162,7 @@ namespace MillScene_App
         void pickLook(std::size_t index);
         void rebuildCanvasChoices();
         void selectSceneOption(std::size_t sceneIndex, std::size_t choiceIndex, std::size_t option);
-        void toggleSceneSwitch(PathArt::Scene&, std::size_t switchIndex);
+        void cameraControlsChanged(PathArt::Scene&);
         // Whether a scene offers an option: themes, a look, a choice, a switch.
         [[nodiscard]] bool sceneOffersOptions(std::size_t index);
 
@@ -260,6 +260,7 @@ namespace MillScene_App
             Orientation::Vertical, HorizontalAlign::Left, VerticalAlign::Top
         ) };
         std::vector<std::function<void()>> m_refreshCanvasChoices;
+        ScopedEventConnection m_cameraChanged{};
         // The tooltip is anchored to the readings and chart. The scene receives drags below them.
         StackPanel& m_readoutBlock{ m_scenePanel.createRightBar<StackPanel>(
             Orientation::Vertical, VerticalAlign::Top
@@ -845,12 +846,11 @@ void MillSceneForm::selectSceneOption(const std::size_t sceneIndex, const std::s
     storeSceneView(scene);
 }
 
-void MillSceneForm::toggleSceneSwitch(PathArt::Scene& scene, const std::size_t switchIndex)
+void MillSceneForm::cameraControlsChanged(PathArt::Scene& scene)
 {
-    scene.setSwitch(switchIndex, !scene.isSwitchOn(switchIndex));
-    if (&scene == &sceneAt(m_displayedSceneIndex) && scene.showsSwitchOnCanvas(switchIndex))
+    if (&scene == &sceneAt(m_displayedSceneIndex))
     {
-        applySceneColors();
+        m_scenePanel.clearScene();
         m_scenePanel.invalidate();
     }
     m_fpsBenchmark.reset();
@@ -1113,10 +1113,10 @@ void MillSceneForm::populateSceneOptionsMenu(Menu& options, const std::size_t sc
             const std::size_t optionIndex) {
             selectSceneOption(sceneIndex, choiceIndex, optionIndex);
         },
-        .toggleSwitch = [this, &scene](const std::size_t switchIndex) {
-            toggleSceneSwitch(scene, switchIndex);
+        .toggleSwitch = [&scene](const std::size_t switchIndex) {
+            scene.setSwitch(switchIndex, !scene.isSwitchOn(switchIndex));
         },
-        .viewChanged = [this] { applySceneColors(); m_scenePanel.invalidate(); },
+        .viewChanged = [this, &scene] { cameraControlsChanged(scene); },
         .time = [this] { return m_sceneTime; }
     });
     options.onClose(&panel, &SceneOptions::restoreSelectedOptions);

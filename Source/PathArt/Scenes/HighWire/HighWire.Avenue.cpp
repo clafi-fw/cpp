@@ -219,7 +219,7 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Scale(sceneScale)
             * Matrix3x2::Translation(-viewport.left, -viewport.top);
         return {
-            frame.within(view), theme, sceneryBounds, halfWidth, height, horizon,
+            frame.within(view), theme, sceneryBounds, halfWidth, layoutWidth, height, horizon,
             roadHalfWidth, sceneScale, halfWidth / coverage
         };
     }

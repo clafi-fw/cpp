@@ -210,6 +210,7 @@ namespace ClaFi::PathArt::HighWire
         HighWireTheme theme;
         FloatRect sceneryBounds;
         float halfWidth;
+        float layoutWidth;
         float height;
         float horizon;
         float roadHalfWidth;

@@ -3,6 +3,7 @@ export module ClaFi.PathArt.Controls.SceneOptions;
 import ClaFi.PathArt.Scene;
 import ClaFi.Controls.Stack;
 import ClaFi.Core.Foundation;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.StdLib;
 
@@ -28,6 +29,10 @@ namespace ClaFi::PathArt::Controls
     export class SceneOptions : public ClaFi::Controls::StackPanel
     {
     public:
+        static constexpr std::wstring_view k_resetCameraCaption{ L"Reset camera" };
+        static constexpr std::wstring_view k_resetCameraTooltip{
+            L"Restore the default zoom, position, tracking and sway" };
+
         SceneOptions(const CreateParams& params, Scene& scene, SceneOptionBindings bindings);
         [[nodiscard]] static bool available(const Scene&);
         // Reapply the selected values when a preview ends.
@@ -42,6 +47,7 @@ namespace ClaFi::PathArt::Controls
         [[nodiscard]] Text lightningText(std::optional<bool> lightning) const;
     private:
         Scene& m_scene;
+        ScopedEventConnection m_cameraChanged{};
         SceneOptionBindings m_bindings;
         std::size_t m_selectedLookIndex{};
         std::vector<std::function<void()>> m_restoreSelectionActions{};

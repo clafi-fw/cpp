@@ -5,6 +5,7 @@ import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
 
@@ -86,9 +87,10 @@ namespace ClaFi::PathArt
         std::span<const std::wstring_view> optionTooltips{};
         bool showOnCanvas{};
         std::span<const DrawIcon> optionIcons{};
-        bool selectsTheme{}; // canvas shortcut for the scene's theme picker
+        bool selectsTheme{};
         std::optional<std::size_t> checkboxSwitch{}; // index in the scene's switches()
         std::wstring_view groupName{}; // heading shared by consecutive text choices
+        bool showsCameraReset{};
 
         [[nodiscard]] constexpr std::wstring_view tooltipFor(const std::size_t option) const
         {
@@ -132,8 +134,11 @@ namespace ClaFi::PathArt
         std::unique_ptr<Scene> playback{}; // an independent player for scenes that keep a playback position
     };
 
+    // A camera control changed, including a switch cleared by a gesture.
+    export struct CameraSettingsChangedEvent : Event {};
+
     // A moving picture, drawn at a time into any bounds. See PathArt
-    export class Scene
+    export class Scene : public EventComponent
     {
     public:
         virtual ~Scene() = default;
@@ -203,6 +208,9 @@ namespace ClaFi::PathArt
         [[nodiscard]] virtual std::span<const SceneGesture> gestures() const { return {}; }
         // Whether the scene answers a drag and the wheel by moving its view. See PathArt
         [[nodiscard]] virtual bool offersView() const { return false; }
+        [[nodiscard]] virtual bool canResetCamera() const { return false; }
+        // Restore the camera without restarting playback or changing the scene's appearance.
+        virtual void resetCamera() {}
         // Whether the host continues a released drag. See PathArt#scene-usesviewinertia
         [[nodiscard]] virtual bool usesViewInertia() const { return true; }
         // Whether the host spreads each wheel notch across frames. See PathArt#scene-useswheeleasing

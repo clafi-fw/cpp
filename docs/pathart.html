@@ -377,29 +377,40 @@ scene.wearTheme(themeIndex);</code></pre>
             <p><code>--scene "High Wire"</code> shows the tightrope walker and the avenue below.
             Choose <strong>Sunset</strong>, <strong>Night</strong> (the default), <strong>Dawn</strong>,
             <strong>Midday</strong>, <strong>Twilight</strong>, or <strong>Snowfall</strong>.
-            Click the button at the upper left of the canvas to cycle through the themes. Its icon
-            and caption show the next theme. To choose one directly, open <strong>Scene options</strong>
+            To choose a theme, open <strong>Scene options</strong>
             in the canvas context menu or the dropdown on the High Wire tile. Hover over a theme to
             preview it, then click to save it or move away to restore the selection.
             To open or render the sunset view from the command line, add <code>--theme Sunset</code>.</p>
-            <p><strong>Follow her</strong> is on by default. The camera pans with the walker as you zoom in.
-            In <strong>Scene options</strong>, <strong>Follow her</strong> appears above
-            <strong>Sway</strong> in the <strong>Camera</strong> group. MillScene also shows
-            the checkbox beneath the theme button on the canvas.
+            <p><strong>Reset camera</strong> appears only when a camera setting differs from its default.
+            Click it to restore 1.0&times; zoom, the default position, <strong>Follow her</strong> on
+            and <strong>Medium</strong> sway. The scene keeps playing with the same theme and weather.
+            The button appears below <strong>Follow her</strong> on the MillScene canvas and below
+            <strong>Sway</strong> in MillScene's <strong>Scene options</strong> and the screensaver's
+            <strong>Scene</strong> settings.</p>
+            <p>With <strong>Follow her</strong> on, the camera tracks the walker from the first frame
+            at startup. Automatic pans and height adjustments stay in memory. The saved position
+            comes from the last drag, zoom or camera reset.
             At maximum zoom the camera aims to leave 69% of the view ahead of her and 31% behind her.
             During a turn-step-turn feint, the camera holds its horizontal position while she steps back and turns forward again.
             Spins and backward steps also keep the lead on the same side. When she turns to start
             the return crossing, the camera eases the lead to the other side. It accelerates from rest and slows
             as it approaches the new framing. Zooming out slows the response and shortens the pan.
-            At the widest zoom, the camera holds its horizontal position as she walks and turns.</p>
-            <p>Drag across the canvas to turn the camera left, right, up, or down. Holding the view pauses
+            At the widest zoom, the camera holds the whole city in view as she walks and turns.</p>
+            <p>Drag the canvas to pan across the city at the current zoom. Holding the view pauses
             sway and tracking while the city keeps moving. Sway resumes from the same position on release.
             Roll the wheel forward to zoom in at the pointer or backward to zoom out. The point under
-            the pointer stays in place until the camera reaches the edge of the scenery.</p>
-            <p>With <strong>Follow her</strong> on, tracking resumes three seconds after a drag or zoom.
-            The camera eases back to its horizontal lead over three seconds. It keeps the height you chose
+            the pointer stays in place until the camera reaches the limit of its pan.</p>
+            <p>The default view is 1.0&times;. You can zoom in to 3&#8531;&times;.
+            Roll the wheel all the way back to see both outer walls, the wire and the street together.
+            The camera centers the city as you zoom out. The minimum zoom adjusts to the window size
+            to keep the whole city in view.</p>
+            <p>Dragging or zooming turns off <strong>Follow her</strong>.
+            Check <strong>Follow her</strong> to resume tracking at your current zoom.
+            When you turn tracking back on during playback, the camera eases back to its horizontal
+            lead over three seconds. It keeps the height you chose
             until her head or feet cross the edge of the view, then adjusts the height to keep her in frame.
-            Clear <strong>Follow her</strong> to stop tracking and keep the current framing.</p>
+            Panning, zooming and switching tracking on or off leave her turning points unchanged.
+            With tracking off, she can walk out of view and back again.</p>
             <p>MillScene saves the High Wire palette name under <code>HighWireTheme</code> and the
             Mill and Chase palette name under <code>SceneTheme</code>. The screensaver saves the
             palette name under <code>Scene/Theme</code>. The <code>High Wire</code> section holds
@@ -421,7 +432,16 @@ scene.wearTheme(themeIndex);</code></pre>
             them under one heading. Set <code>SceneChoice::checkboxSwitch</code> to a switch index.
             Its checkbox appears above the buttons for grouped text choices and below them for
             other choices.</p>
-            <p>For a custom High Wire camera, <code>walkerCameraTargetXAt()</code> takes the lead
+            <p>Set <code>SceneChoice::showsCameraReset</code> on the camera's text choice
+            to add <strong>Reset camera</strong> to the options panel and the MillScene canvas.
+            Override <code>Scene::canResetCamera()</code> to return true when any camera setting
+            differs from its default. The button is visible while this method returns true.
+            Override <code>Scene::resetCamera()</code> to restore the defaults.
+            Emit <code>CameraSettingsChangedEvent</code> when the controls or the visibility of the
+            button need updating, including when a gesture changes a switch.</p>
+            <p>For a custom High Wire camera, pass the same <code>WireWalk</code> pointer and
+            <code>Avenue</code> to the camera helpers and <code>drawWireWalk()</code>.
+            <code>walkerCameraTargetXAt()</code> takes the lead
             distance in avenue coordinates. A positive distance places the target on the side she faces.
             <code>walkerCameraPoseAt()</code> gives her horizontal position in avenue coordinates and
             the horizontal component of her facing direction, from &minus;1 (left) to 1 (right).
@@ -431,7 +451,10 @@ scene.wearTheme(themeIndex);</code></pre>
             and <code>makeWindowReflections(theme)</code> for the vehicles. To reserve extra scenery,
             pass the same <code>horizontalCoverage</code> and <code>sideMargin</code> to
             <code>avenueIn()</code> and <code>streetLayerFrame()</code>. The side margin is a fraction
-            of the viewport width. Use it on both sides by passing it to <code>cameraBounds()</code>.</p>
+            of the viewport width. Use it on both sides by passing it to <code>cameraBounds()</code>.
+            <code>avenue.layoutWidth</code> and <code>avenue.height</code> give the layout dimensions
+            in avenue coordinates, excluding the extra scenery. On the extended wire, the walker leaves
+            three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
             <p>The avenue bends left between the crosswalk and the railway bridge.
             <code>avenue.roadCenterX(depth)</code> gives the projected center of the road.
             Use <code>avenue.roadPoint(depth, offset, elevation)</code> to place an object on the bend.
@@ -581,7 +604,8 @@ scene.wearTheme(themeIndex);</code></pre>
             A scene with no settings displays a placeholder. Keep the values referenced by
             <code>selectedThemeIndex</code> and <code>weather</code> alive while the panel is open.
             The panel calls <code>chooseOption</code> with the choice and option indices and
-            <code>toggleSwitch</code> with the switch index.</p>
+            <code>toggleSwitch</code> with the switch index. After a switch or camera reset, the panel
+            calls <code>viewChanged</code>. Use it to discard pending camera motion and redraw the view.</p>
             <p>Use <code>SceneOptionEdit::Preview</code> to show a temporary choice and
             <code>SceneOptionEdit::Pick</code> to keep it. Call <code>restoreSelectedOptions()</code>
             before leaving the panel or saving a view to discard any temporary preview.</p>

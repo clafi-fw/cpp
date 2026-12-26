@@ -12,6 +12,7 @@ import ClaFi.Controls.ComboBox;
 import ClaFi.Controls.TextItems;
 import ClaFi.Controls.Divider;
 import ClaFi.Controls.Label;
+import ClaFi.Controls.Panel;
 import ClaFi.Controls.RadioButton;
 import ClaFi.Controls.Stack;
 import ClaFi.Controls.Base.StackBase;
@@ -22,6 +23,7 @@ import ClaFi.Core.Context.FormContext;
 import ClaFi.Core.Foundation;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.System.Animation;
+import ClaFi.Core.System.Events;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.TextEngine.Text;
 import ClaFi.Core.TextEngine.Types;
@@ -49,6 +51,13 @@ namespace ClaFi::PathArt::Controls
                 pick();
                 root.invalidate();
             }, { .pickOnContextClick = true });
+        }
+
+        Panel& addSection(StackPanel& parent, const std::wstring_view caption)
+        {
+            Panel& section = parent.add<Panel>(Spacing{ k_pickerCaptionSpacing });
+            section.createTopBar<Label>(Text{ StyledText{ TextStyles::SubHeading, caption }, L":" });
+            return section;
         }
 
         Button& addChoiceButton(SingleSelectionStackView& row, const std::wstring_view caption, const bool illustrated)
@@ -128,7 +137,8 @@ namespace ClaFi::PathArt::Controls
 
     void SceneOptions::addSwitch(StackPanel& group, const std::size_t index)
     {
-        CheckBox& box = group.add<CheckBox>(Text{ m_scene.switches()[index] }, TooltipText{ m_scene.switchTooltip(index) });
+        CheckBox& box = group.add<CheckBox>(Text{ m_scene.switches()[index] },
+            TooltipText{ m_scene.switchTooltip(index) }, VerticalAlign::Center);
         connectPick(*this, box, [this, index]() {
             return m_scene.isSwitchOn(index);
         }, [this, &box, index] {
@@ -195,21 +205,18 @@ namespace ClaFi::PathArt::Controls
     StackPanel& SceneOptions::buildThemes()
     {
         StackPanel& column = add<StackPanel>(Orientation::Vertical, Spacing{ k_sceneOptionsGroupSpacing / 2.0f });
-        const auto addSection = [](StackPanel& parent, const std::wstring_view caption) -> StackPanel& {
-            StackPanel& section = parent.add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
-            section.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption } });
-            return section;
-        };
         const std::span<const SceneTheme> palettes = m_scene.themes().palettes;
         const std::span<const SceneChoice> choices = m_scene.choices();
         const auto shortcut = std::ranges::find(choices, true, &SceneChoice::selectsTheme);
         const bool hasShortcut = shortcut != choices.end();
         StackPanel& row = column.add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
-        SingleSelectionStackView& themes = addSection(row, L"Theme:").add<SingleSelectionStackView>(
-            Orientation::VerticalWrap, LaneSize{ hasShortcut ? 3 : k_themeLaneSize }, VerticalAlign::Top,
+        SingleSelectionStackView& themes = addSection(row, L"Theme").createBody<SingleSelectionStackView>(
+            Orientation::VerticalWrap, LaneSize{ hasShortcut ? 3 : k_themeLaneSize },
+            hasShortcut ? ItemSizing::Equal : ItemSizing::Natural,
+            hasShortcut ? VerticalAlign::Fill : VerticalAlign::Top,
             ItemPreviewMode::CurrentOrHoveredItem, CurrentItemSync::OnFocusLoss);
         column.add<Divider>();
-        StackPanel& weatherRow = addSection(column, L"Weather effects:").add<StackPanel>(
+        StackPanel& weatherRow = addSection(column, L"Weather effects").createBody<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
         buildWeatherControls(weatherRow);
         themes.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
@@ -227,6 +234,7 @@ namespace ClaFi::PathArt::Controls
             button.setTag(Tag{ index });
             if (hasShortcut)
             {
+                button.setVerticalTextAnchor(VerticalTextAnchor::Center);
                 button.tooltipText() = TooltipText{ shortcut->tooltipFor(index) };
                 button.onDrawIcon([this, choiceIndex = static_cast<std::size_t>(shortcut - choices.begin()),
                     index](DrawIconEvent& event) {
@@ -323,14 +331,14 @@ namespace ClaFi::PathArt::Controls
                 add<Divider>();
             }
         }
-        const auto addGroup = [choiceGroups](const std::wstring_view caption) -> StackPanel& {
+        const auto addGroup = [choiceGroups](const std::wstring_view caption,
+            const ItemSizing sizing = ItemSizing::Natural) -> StackPanel& {
             if (choiceGroups->hasControls())
             {
                 choiceGroups->add<Divider>(VerticalAlign::Fill);
             }
-            StackPanel& group = choiceGroups->add<StackPanel>(Orientation::Vertical, Spacing{ k_pickerCaptionSpacing });
-            group.add<Label>(Text{ StyledText{ TextStyles::SubHeading, caption }, L":" });
-            return group;
+            return addSection(*choiceGroups, caption).createBody<StackPanel>(
+                Orientation::Vertical, sizing, sizing == ItemSizing::Equal ? Spacing{} : Spacing{ k_pickerCaptionSpacing });
         };
         const auto addOptions = [&](SingleSelectionStackView& row, const std::size_t index) {
             const SceneChoice& choice = choices[index];
@@ -381,7 +389,8 @@ namespace ClaFi::PathArt::Controls
             if (groupName != choice.groupName)
             {
                 groupName = choice.groupName;
-                textGroup = groupName.empty() ? this : &addGroup(groupName);
+                textGroup = groupName.empty() ? this : &addGroup(groupName,
+                    choice.showsCameraReset ? ItemSizing::Equal : ItemSizing::Natural);
             }
             if (!groupName.empty())
             {
@@ -394,6 +403,24 @@ namespace ClaFi::PathArt::Controls
             if (groupName.empty())
             {
                 addCheckbox(*textGroup, choice);
+            }
+            if (choice.showsCameraReset)
+            {
+                row.setVerticalAlign(VerticalAlign::Center);
+                Panel& resetRow = textGroup->add<Panel>();
+                Button& reset = resetRow.createBody<Button>(Text{ k_resetCameraCaption },
+                    TooltipText{ k_resetCameraTooltip }, HorizontalAlign::Left, VerticalAlign::Center);
+                reset.setVisible(scene.canResetCamera());
+                reset.onClick([this](ClickEvent& event) {
+                    event.stopPropagation();
+                    m_scene.resetCamera();
+                    m_bindings.viewChanged();
+                });
+                m_cameraChanged = scene.connectEvent([&scene, textGroup, &row, &reset](CameraSettingsChangedEvent&) {
+                    reset.setVisible(scene.canResetCamera());
+                    textGroup->invalidateChildrenStates();
+                    row.syncCurrentItemToSelection();
+                });
             }
         }
     }
