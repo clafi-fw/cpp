@@ -36,6 +36,7 @@ namespace ClaFi::Graphics::Cpu
 
         [[nodiscard]] BackendType type() const override { return BackendType::Cpu; }
         [[nodiscard]] IntSize size() const override { return m_size; }
+        [[nodiscard]] FloatRect clipBounds() const override { return m_activeView.clippedBounds(); }
         [[nodiscard]] FloatRect bounds() const;
 
         void resize(IntSize) override;

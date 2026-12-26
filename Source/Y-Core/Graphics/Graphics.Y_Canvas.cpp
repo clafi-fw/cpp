@@ -226,37 +226,7 @@ namespace ClaFi::Graphics
 
     void Canvas::pushClip(const PixelPath& path, const Matrix3x2* transform)
     {
-        PointBounds points;
-        const auto includePoint = [&](const FloatPoint point) {
-            points.include(transformPoint(transform, point));
-        };
-
-        // A cubic lies inside its control points, so an arc's cubics' control points bound it.
-        auto includeArc = [&](FloatPoint start, const PathCommand& arc){
-            const std::optional<ArcEllipse> ellipse = arcEllipse(start, arc);
-            if (!ellipse)
-                return;
-            const ArcCubics cubics = arcCubics(*ellipse, arc.p1);
-            for (const CubicSegment& segment : cubics.usedSegments())
-            {
-                includePoint(segment.control1);
-                includePoint(segment.control2);
-            }
-        };
-
-        path.visitAbsolute([&](FloatPoint start, const PathCommand& command) {
-            if (command.type == PathCommandType::Close)
-                return;
-            includePoint(command.p1);
-            if (command.type == PathCommandType::QuadTo || command.type == PathCommandType::CubicTo)
-                includePoint(command.p2);
-            if (command.type == PathCommandType::CubicTo)
-                includePoint(command.p3);
-            if (command.type == PathCommandType::ArcTo)
-                includeArc(start, command);
-        });
-
-        FloatRect bounds = points.bounds().value_or(FloatRect{});
+        FloatRect bounds = path.controlBounds(transform).value_or(FloatRect{});
         if (bounds.empty())
         {
             bounds = m_clipStack.back();

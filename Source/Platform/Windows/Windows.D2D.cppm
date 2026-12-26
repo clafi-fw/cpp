@@ -29,6 +29,7 @@ namespace ClaFi::PlatformImplementation::Windows
     public:
         [[nodiscard]] BackendType type() const override { return BackendType::Direct2D; }
         [[nodiscard]] IntSize size() const override { return m_size; }
+        [[nodiscard]] FloatRect clipBounds() const override { return m_clipBounds; }
         void resize(IntSize) override;
         void pushClip(const FloatRect& exactClipRect) override;
         void pushClip(const PixelPath& path, const Matrix3x2* transform = nullptr) override;
@@ -100,6 +101,7 @@ namespace ClaFi::PlatformImplementation::Windows
         struct ImagePush
         {
             ComPtr<ID2D1RenderTarget> previousTarget;
+            FloatRect previousClip;
             ComPtr<ID2D1BitmapRenderTarget> begun;
         };
 
@@ -108,6 +110,7 @@ namespace ClaFi::PlatformImplementation::Windows
         struct ClipState
         {
             ClipType type;
+            FloatRect previousClip;
             ComPtr<ID2D1PathGeometry> maskGeometry;
         };
 
@@ -129,8 +132,11 @@ namespace ClaFi::PlatformImplementation::Windows
     private:
         [[nodiscard]] IntRect uploadPixels(const PixelView&);
         void drawUploadedPixels(const IntRect& area, float opacity);
-        void drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth, StrokeCap,
-            const Matrix3x2* transform = nullptr);
+        [[nodiscard]] FloatRect pixelBounds(const FloatRect& rect) const;
+        [[nodiscard]] bool isOutsideClip(const FloatRect& rect) const;
+        template<typename Draw>
+        void drawVisiblePath(const PixelPath& path, const Matrix3x2* transform,
+            std::span<const PathDrawLayer> layers, Draw draw);
 
         // An OuterGlow or a Shadow: the shape grown part of its reach, then blurred over the rest.
         void drawSoftEdge(ID2D1Geometry& geometry, const PathDrawLayer& layer);
@@ -166,6 +172,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // canvas, so the canvas is destroyed first.
         IPlatformWindow* m_window;
         IntSize m_size;
+        FloatRect m_clipBounds;
         bool m_isPainting{ false };
         // A frame that carries alpha starts from nothing - see IBackend::setTransparentBase - and
         // whether the frame's dirty rect is standing as a clip on the context.

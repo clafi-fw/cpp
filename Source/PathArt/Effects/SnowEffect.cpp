@@ -37,7 +37,7 @@ namespace ClaFi::PathArt
     }
 
     // Each flake falls the frame's height once or twice a cycle at pace 1, swaying as it goes.
-    void drawSnow(const SceneFrame& frame, const float cycleTime, const Snow& snow)
+    void drawSnow(const SceneFrame& frame, const float cycleTime, const Snow& snow, ParticlePositions* tile)
     {
         if (snow.opacity <= 0.001f)
             return;
@@ -46,11 +46,11 @@ namespace ClaFi::PathArt
         const float w = frame.width;
         const float h = frame.height;
         const float unit = frame.unit;
+        const FloatRect visible = frame.visibleBounds().inflated((12 + .75f) * .6f * unit);
         PixelPath flake;
         createSnowFlakePath(flake);
         const SolidColor color{ snow.color.faded(snow.opacity) };
-        for (int i = 0; i < snow.count; ++i)
-        {
+        const auto positionAt = [&](const int i) {
             const float index = static_cast<float>(i);
             const float xBase = pseudoRandom(i, snow.seed) * w;
             const float drift = std::sin(t * k_2Pi * 1.0f + index) * 30.0f * unit;
@@ -58,11 +58,18 @@ namespace ClaFi::PathArt
                 std::round(static_cast<float>(1 + (i % 2)) * snow.pace));
             const float y = std::fmod(pseudoRandom(i, snow.seed + 3.0f) * h
                 + t * (loopCount * h), h);
+            return FloatPoint{ xBase + drift, y };
+        };
+        ParticlePositions::draw(tile, snow.count, positionAt, [&](const int i, const FloatPoint position) {
+            if (!visible.contains(position))
+            {
+                return;
+            }
             const float s = (0.3f + pseudoRandom(i, snow.seed + 5.0f) * 0.3f) * unit;
-            const Matrix3x2 transform = Matrix3x2::Translation({ xBase + drift, y })
+            const Matrix3x2 transform = Matrix3x2::Translation(position)
                 * Matrix3x2::Scale(s)
                 * Matrix3x2::Rotation(calculateSyncRotation(t, i, 6.0f) * k_2Pi);
             frame.drawPath(flake, color, 1.5f, StrokeCap::Round, transform);
-        }
+        });
     }
 }

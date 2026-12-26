@@ -26,6 +26,8 @@ namespace ClaFi::PathArt
         [[nodiscard]] SceneFrame within(const Matrix3x2& local) const;
         // Reflects the scene across the horizontal line at y in this frame.
         [[nodiscard]] SceneFrame mirroredAbout(float y) const;
+        // A conservative bound in frame coordinates, including one pixel for antialiasing.
+        [[nodiscard]] FloatRect visibleBounds() const;
 
         void drawLine(FloatPoint from, FloatPoint to, const Brush&, float strokeWidth,
             StrokeCap = StrokeCap::Round) const;
@@ -45,6 +47,41 @@ namespace ClaFi::PathArt
         // MillScene's four-point star.
         void drawSparkle(FloatPoint center, float radius, Color) const;
     };
+
+    // One layer at one instant. Each placement tests visibility in its own frame.
+    export template<typename Particle>
+    class ParticleTile
+    {
+    public:
+        template<typename Generate, typename Draw>
+        static void draw(ParticleTile* tile, int count, Generate generate, Draw drawParticle);
+    private:
+        std::vector<Particle> m_particles;
+    };
+
+    template<typename Particle>
+    template<typename Generate, typename Draw>
+    void ParticleTile<Particle>::draw(ParticleTile* tile, const int count, Generate generate, Draw drawParticle)
+    {
+        if (!tile)
+        {
+            for (int i = 0; i < count; ++i)
+                drawParticle(i, generate(i));
+            return;
+        }
+
+        std::vector<Particle>& particles = tile->m_particles;
+        if (particles.empty() && count > 0)
+        {
+            particles.reserve(count);
+            for (int i = 0; i < count; ++i)
+                particles.push_back(generate(i));
+        }
+        for (int i = 0; i < std::ssize(particles); ++i)
+            drawParticle(i, particles[i]);
+    }
+
+    export using ParticlePositions = ParticleTile<FloatPoint>;
 
     // Where points lie on a sphere's map, and the ground each stands for. See PathArt#mapquery
     export struct MapQuery

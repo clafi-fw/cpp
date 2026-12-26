@@ -275,6 +275,41 @@ namespace ClaFi::Graphics
         return command;
     }
 
+    std::optional<FloatRect> PixelPath::controlBounds(const Matrix3x2* transform) const
+    {
+        PointBounds points;
+        const auto includePoint = [&](const FloatPoint point) {
+            points.include(transformPoint(transform, point));
+        };
+
+        // An arc can swing past both endpoints. Include the control points of every cubic.
+        const auto includeArc = [&](const FloatPoint start, const PathCommand& arc) {
+            const std::optional<ArcEllipse> ellipse = arcEllipse(start, arc);
+            if (!ellipse)
+                return;
+            const ArcCubics cubics = arcCubics(*ellipse, arc.p1);
+            for (const CubicSegment& segment : cubics.usedSegments())
+            {
+                includePoint(segment.control1);
+                includePoint(segment.control2);
+                includePoint(segment.end);
+            }
+        };
+
+        visitAbsolute([&](const FloatPoint start, const PathCommand& command) {
+            if (command.type == PathCommandType::Close)
+                return;
+            includePoint(command.p1);
+            if (command.type == PathCommandType::QuadTo || command.type == PathCommandType::CubicTo)
+                includePoint(command.p2);
+            if (command.type == PathCommandType::CubicTo)
+                includePoint(command.p3);
+            if (command.type == PathCommandType::ArcTo)
+                includeArc(start, command);
+        });
+        return points.bounds();
+    }
+
     void PixelPath::append(const PathCommand& command)
     {
         m_commands.push_back(command);
@@ -501,6 +536,48 @@ namespace ClaFi::Graphics
     // ========================================================================
     // Implementation: IBackend
     // ========================================================================
+
+    bool IBackend::isPathOutsideClip(const PixelPath& path, const Matrix3x2& toPixels,
+        const FloatRect& clip, const std::span<const PathDrawLayer> layers)
+    {
+        if (clip.empty() || path.isEmpty())
+        {
+            return true;
+        }
+
+        // Most visible paths need only one point to rule out early rejection.
+        const FloatPoint current = toPixels.transform(path.currentPoint());
+        if (clip.contains(current))
+        {
+            return false;
+        }
+
+        const std::optional<FloatRect> bounds = path.controlBounds(&toPixels);
+        if (!bounds)
+        {
+            return true;
+        }
+
+        float reach = 0;
+        for (const PathDrawLayer& layer : layers)
+        {
+            const PathGeometryOptions& geometry = layer.geometry;
+            if (geometry.mode == PathRenderMode::Stroke)
+            {
+                // Direct2D's miter limit is ten half-widths. A single segment has only caps.
+                const float factor = path.commands().size() > 2 ? 5.0f : 1.0f;
+                reach = std::max(reach, factor * geometry.strokeWidth);
+            }
+            else if (geometry.mode == PathRenderMode::OuterGlow || geometry.mode == PathRenderMode::Shadow)
+            {
+                // Include the grown outline and the Gaussian blur beyond it.
+                reach = std::max(reach, 2.0f * geometry.strokeWidth);
+            }
+        }
+        // The CPU scales widths uniformly. Direct2D also stretches the outline under shear.
+        const float padding = 1.0f + reach * std::numbers::sqrt2_v<float> * toPixels.getScaleFactor();
+        return !clip.intersects(bounds->inflated(padding));
+    }
 
     // A backend with no faster way lays the views in one by one.
     void IBackend::drawPixelViews(const std::span<const PixelView> views, const float opacity)

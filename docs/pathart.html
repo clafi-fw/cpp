@@ -147,6 +147,10 @@
             to <code>scene.prepare()</code>. It uses those bounds, the current transform and the attached
             backend type. For an offscreen render, supply the bounds, transform and backend of the
             render target.</p>
+            <p><code>SceneFrame::visibleBounds()</code> maps the backend's clip bounds to frame
+            coordinates with a one-pixel margin for antialiasing. To skip the work of generating
+            an offscreen particle, expand this rectangle by the reach of the shape, including
+            its glow, before testing the particle center.</p>
 
             <p>A <code>SceneLayer</code> can cache stationary artwork on the CPU and move it by
             the offset passed to <code>draw()</code>. Its default sampling rounds to the nearest
@@ -284,6 +288,21 @@ if (scene.offersThemes())
     .lightning = true
 });
 scene.wearTheme(themeIndex);</code></pre>
+            <p>To repeat weather across a layer, import <code>ClaFi.PathArt.WeatherEffect</code>
+            and create one <code>WeatherTile</code> for that layer at the start of the frame.
+            Call <code>drawWeather(frame, cycleTime, weather, &amp;tile)</code> for each placement.
+            Keep the time, weather settings, frame dimensions and unit the same. The first call
+            computes positions in tile coordinates. Each placement uses its own transform and
+            clip. Omit the tile for a single placement.</p>
+            <p>The individual effects also accept a tile pointer as their last argument.
+            Use a separate <code>ParticlePositions</code> from <code>ClaFi.PathArt.SceneHelpers</code>
+            for each of rain, snow and falling leaves. The blowing dust and firefly modules
+            provide <code>DustTile</code> for both ends of a streak and <code>FireflyTile</code>
+            for positions and blink states.</p>
+            <p>For a moving camera, pass the full sky frame to <code>drawLightning()</code>
+            from <code>ClaFi.PathArt.LightningEffect</code>. The frame sets the position and size
+            of the bolt. Set <code>Lightning::fadesAtEdges</code> to <code>true</code> to soften
+            the flash at the sky boundary and fade the bolt at the top and bottom.</p>
             <p>Import <code>ClaFi.PathArt.BlowingDustEffect</code> to draw particles that drift in
             gusts and rise and fall in eddies. <code>drawBlowingDust(frame, cycleTime, dust)</code>
             draws streaks along their direction of travel. To supply your own shape, call
@@ -590,8 +609,12 @@ scene.wearTheme(themeIndex);</code></pre>
             each show the selected palette's value under <strong>Theme default</strong>.
             In High Wire, Dawn starts with falling petals and Snowfall with snow. The other four
             themes start without particles. Lightning is off by default in all six.
-            To see a storm over the city, set Particles to Rain and Lightning to On. Lightning appears behind the
-            skyline. Particles pass between buildings and on both sides of the wire.</p>
+            To see a storm over the city, set Particles to Rain and Lightning to On.
+            Each bolt stays in place in the sky behind the skyline as the camera moves.
+            Particles pass between buildings and on both sides of the wire. Each layer
+            repeats one set of positions across the view for the duration of a frame.
+            Particles stop at the outer walls, the top of the city sky and the near end
+            of the lane markings where vehicles enter the avenue.</p>
             <p>In Settings, <strong>Render scale</strong> draws the scene at 25, 33, 50, 75, or 100
             percent of the panel's pixels and scales the result to the panel. The
             <strong>pix</strong> reading shows the resolution the scene is drawn at. On the GPU,

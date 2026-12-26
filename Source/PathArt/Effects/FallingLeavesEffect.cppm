@@ -17,5 +17,5 @@ namespace ClaFi::PathArt
         float seed{ 0.0f }; // shifts where the leaves are, so two sets over one frame differ
     };
 
-    export void drawFallingLeaves(const SceneFrame&, float cycleTime, const FallingLeaves&);
+    export void drawFallingLeaves(const SceneFrame&, float cycleTime, const FallingLeaves&, ParticlePositions* = nullptr);
 }

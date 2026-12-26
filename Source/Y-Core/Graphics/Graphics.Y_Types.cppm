@@ -486,6 +486,8 @@ namespace ClaFi::Graphics
         bool isEmpty() const { return m_commands.empty(); }
         const std::vector<PathCommand>& commands() const { return m_commands; }
         FloatPoint currentPoint() const { return m_cursor.point; }
+        // Includes curve controls before any stroke or glow. An empty path has no bounds.
+        [[nodiscard]] std::optional<FloatRect> controlBounds(const Matrix3x2* transform = nullptr) const;
         // How a fill of this path decides what lies inside it, SVG's fill-rule. See Graphics-Types
         [[nodiscard]] FillRule fillRule() const { return m_fillRule; }
         void setFillRule(FillRule rule) { m_fillRule = rule; }
@@ -534,6 +536,8 @@ namespace ClaFi::Graphics
         virtual BackendType type() const = 0;
         virtual void resize(IntPoint) = 0;
         virtual IntSize size() const = 0;
+        // A conservative bound on the active clip in target pixels.
+        [[nodiscard]] virtual FloatRect clipBounds() const { return FloatRect::FromSize(size().toFloat()); }
         // Premultiplied pixels from the last frame. An unavailable rectangle returns an empty bitmap.
         [[nodiscard]] virtual Bitmap capturePixels(const IntRect&) const { return {}; }
         // Renders once into transparent device pixels. An unavailable cache returns an empty function. See Graphics-Types
@@ -626,6 +630,9 @@ namespace ClaFi::Graphics
 
         virtual void fillPath(const PixelPath& path, const Brush& brush, const Matrix3x2* transform = nullptr) = 0;
         virtual void drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform = nullptr) = 0;
+    protected:
+        [[nodiscard]] static bool isPathOutsideClip(const PixelPath& path, const Matrix3x2& toPixels,
+            const FloatRect& clip, std::span<const PathDrawLayer> layers = {});
     };
 
 

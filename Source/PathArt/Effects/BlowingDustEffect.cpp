@@ -49,25 +49,33 @@ namespace ClaFi::PathArt
         }
     }
 
-    void drawBlowingDust(const SceneFrame& frame, const float cycleTime, const BlowingDust& dust)
+    void drawBlowingDust(const SceneFrame& frame, const float cycleTime, const BlowingDust& dust, DustTile* tile)
     {
         if (dust.opacity <= 0.001f || frame.width <= 0)
             return;
 
-        for (int i = 0; i < dust.count; ++i)
-        {
+        constexpr float k_longestStreak{ 5.0f };
+        const FloatRect visible = frame.visibleBounds().inflated((k_longestStreak + .5f) * frame.unit);
+        const auto streakAt = [&](const int i) {
             const float widths = std::max(1.0f,
                 std::round((1.5f + 3.0f * pseudoRandom(i, dust.seed + 1.0f)) * dust.pace));
             const float drift = frame.width * widths;
             const DustParticle particle = dustParticleAt(frame, cycleTime, i, dust.seed, -drift);
-            const Color color = Color::between(dust.color1, dust.color2, pseudoRandom(i, dust.seed + 9.0f));
             // The streak lies along the way the mote moves, longer the faster it goes.
             const FloatPoint velocity = particle.velocity;
             const float speed = std::max(0.001f, velocity.length());
             const float length = 2.5f * frame.unit * std::clamp(speed / drift, 0.4f, 2.0f);
             const FloatPoint tip = particle.center + velocity / speed * length;
-            frame.drawLine(particle.center, tip, SolidColor{ color.faded(dust.opacity) }, frame.unit);
-        }
+            return DustStreak{ particle.center, tip };
+        };
+        DustTile::draw(tile, dust.count, streakAt, [&](const int i, const DustStreak& streak) {
+            if (!visible.contains(streak.center))
+            {
+                return;
+            }
+            const Color color = Color::between(dust.color1, dust.color2, pseudoRandom(i, dust.seed + 9.0f));
+            frame.drawLine(streak.center, streak.tip, SolidColor{ color.faded(dust.opacity) }, frame.unit);
+        });
     }
 
     void drawBlowingDust(const SceneFrame& frame, const float cycleTime, const int count, const float seed,

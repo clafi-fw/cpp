@@ -11,7 +11,7 @@ namespace ClaFi::PathArt
 {
     using namespace ::ClaFi::Graphics;
 
-    void drawFireflies(const SceneFrame& frame, const float cycleTime, const Fireflies& fireflies)
+    void drawFireflies(const SceneFrame& frame, const float cycleTime, const Fireflies& fireflies, FireflyTile* tile)
     {
         const float opacity = fireflies.opacity;
         if (opacity <= 0.001f)
@@ -20,8 +20,9 @@ namespace ClaFi::PathArt
         const float t = cycleTime;
         const FloatRect& area = fireflies.area;
         const float unit = frame.unit * fireflies.size;
-        for (int i = 0; i < fireflies.count; ++i)
-        {
+        const float glowRadius = 15 * unit;
+        const FloatRect visible = frame.visibleBounds().inflated(glowRadius);
+        const auto positionAt = [&](const int i) -> std::optional<FloatPoint> {
             float phase = static_cast<float>(i) + fireflies.seed;
             float sway = phase * 0.7f;
             FloatPoint pos;
@@ -46,10 +47,18 @@ namespace ClaFi::PathArt
                 pos.x += std::sin(t * k_2Pi + phase) * 50.0f * unit;
             }
             if (fireflies.blink && (std::sin(t * k_2Pi * 2.0f + phase) + 1.0f) * 0.5f <= 0.4f)
-                continue;
+                return std::nullopt;
             pos.y += std::cos(t * k_2Pi + sway) * 30.0f * unit;
-            frame.drawGlow(pos, 15.0f * unit, fireflies.glow.faded(0.5f * opacity));
-            frame.fillCircle(pos, 3.5f * unit, SolidColor{ fireflies.light.faded(opacity) });
-        }
+            return pos;
+        };
+        const auto draw = [&](int, const std::optional<FloatPoint> position) {
+            if (!position || !visible.contains(*position))
+            {
+                return;
+            }
+            frame.drawGlow(*position, glowRadius, fireflies.glow.faded(0.5f * opacity));
+            frame.fillCircle(*position, 3.5f * unit, SolidColor{ fireflies.light.faded(opacity) });
+        };
+        FireflyTile::draw(tile, fireflies.count, positionAt, draw);
     }
 }

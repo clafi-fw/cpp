@@ -57,6 +57,23 @@ namespace ClaFi::PathArt
         return within(Matrix3x2::Translation(0.0f, 2.0f * y) * Matrix3x2::Scale(1.0f, -1.0f));
     }
 
+    FloatRect SceneFrame::visibleBounds() const
+    {
+        const Matrix3x2 toPixels = canvas.transform() * toCanvas;
+        if (toPixels.determinant() == 0)
+        {
+            return {};
+        }
+        const FloatRect clip = canvas.backend()->clipBounds();
+        if (clip.empty())
+        {
+            return {};
+        }
+        const Matrix3x2 toFrame = toPixels.inverse();
+        return FloatRect::FromCenter(toFrame.transform(clip.center()),
+            toFrame.transformExtent(clip.dimensions() * .5f + FloatPoint{ 1 }));
+    }
+
     void SceneFrame::drawLine(const FloatPoint from, const FloatPoint to,
         const Brush& brush, const float strokeWidth, const StrokeCap cap) const
     {

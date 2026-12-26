@@ -199,29 +199,54 @@ namespace ClaFi::PathArt
             float seed;
         };
 
+        struct WeatherParticles
+        {
+            WeatherTile weather;
+            FireflyTile fireflies;
+        };
+
+        constexpr float k_cityParallax{ .5f };
         constexpr WeatherLayer k_streetWeather{ .48f, .4f, .65f, .8f, 10 };
         constexpr WeatherLayer k_roofWeather{ .78f, .4f, .85f, 1.6f, 20 };
         constexpr WeatherLayer k_nearWeather{ 1.15f, .2f, .95f, 2.2f, 30 };
 
-        void drawCityWeather(const SceneFrame& frame, const FloatRect& bounds, const FloatPoint travel,
-            const SceneTheme& theme, const float cycle, const WeatherLayer& layer)
+        void drawCityWeather(const SceneFrame& frame, const FloatRect& bounds, const FloatRect& cityBounds,
+            const FloatPoint travel, const SceneTheme& theme, const float cycle, const WeatherLayer& layer,
+            WeatherParticles& particles)
         {
-            if (activeWeatherEffect(theme) == WeatherEffect::None)
+            const WeatherEffect effect = activeWeatherEffect(theme);
+            if (effect == WeatherEffect::None)
             {
                 return;
             }
 
-            // Repeat one field across the camera's view so a pan follows the same particles.
+            const FloatRect pane = frame.canvas.clipBox();
+            const FloatRect visible = FloatRect::intersection(pane, cityBounds);
+            if (visible.empty())
+            {
+                return;
+            }
+            std::optional<ScopedCanvasClip> clip;
+            if (visible != pane)
+            {
+                clip.emplace(frame.canvas, visible);
+            }
+
+            // Keep the field's period independent of the part of the city in view.
             const FloatPoint center = frame.toCanvas.transform(
                 FloatPoint{ frame.width, frame.height } * .5f + travel * layer.parallax);
             const float zoom = std::sqrt(frame.toCanvas.a * frame.toCanvas.d);
-            const float scale = bounds.shortSide() * zoom / 1200.0f;
             const FloatPoint tile = bounds.dimensions() * zoom;
-            const float margin = 180.0f * scale * layer.size;
-            const FloatRect visible = bounds.inflated(margin);
+            // At a fixed field unit of 2, the leaf drawing makes a petal 16 units long.
+            constexpr float k_minPetalScale{ 4.0f / 16 };
+            const float layerScale = bounds.shortSide() * zoom * layer.size / 1200.0f;
+            const float scale = effect == WeatherEffect::FallingPetals
+                ? std::max(layerScale, k_minPetalScale) : layerScale;
+            // Include particles drifting across a tile edge. Leaves reach farthest sideways, fireflies vertically.
+            const FloatRect tiles = visible.inflated(133 * scale + 1, 90 * scale + 1);
             const FloatPoint origin = center - tile * .5f;
-            const float left = origin.x + std::floor((visible.left - origin.x) / tile.x) * tile.x;
-            const float top = origin.y + std::floor((visible.top - origin.y) / tile.y) * tile.y;
+            const float left = origin.x + std::floor((tiles.left - origin.x) / tile.x) * tile.x;
+            const float top = origin.y + std::floor((tiles.top - origin.y) / tile.y) * tile.y;
             Weather weather = weatherOf(theme);
             weather.opacity = layer.opacity;
             weather.density = layer.density;
@@ -233,19 +258,19 @@ namespace ClaFi::PathArt
             fireflies.opacity *= layer.opacity;
             fireflies.seed = layer.seed;
             fireflies.area = FloatRect::FromSize(tile / scale);
-            for (float y = top; y < visible.bottom; y += tile.y)
+            for (float y = top; y < tiles.bottom; y += tile.y)
             {
-                for (float x = left; x < visible.right; x += tile.x)
+                for (float x = left; x < tiles.right; x += tile.x)
                 {
                     const SceneFrame field = {
                         frame.canvas,
                         tile.x / scale,
                         tile.y / scale,
-                        2.0f * layer.size,
+                        2.0f,
                         Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale)
                     };
-                    drawWeather(field, cycle, weather);
-                    drawFireflies(field, cycle, fireflies);
+                    drawWeather(field, cycle, weather, &particles.weather);
+                    drawFireflies(field, cycle, fireflies, &particles.fireflies);
                 }
             }
         }
@@ -272,19 +297,21 @@ namespace ClaFi::PathArt
             return std::min(bounds.bottom, horizon.y + margin);
         }
 
-        void drawCityLightning(const Avenue& street, const FloatRect& bounds, const SceneTheme& theme,
+        void drawCityLightning(const Avenue& street, const FloatRect& cityBounds, const SceneTheme& theme,
             const float cycle)
         {
             if (theme.hasLightning <= 0.0f)
             {
                 return;
             }
-            const float horizon = street.frame.toCanvas.transform({ 0.0f, street.horizon }).y;
-            const FloatRect sky = { bounds.left, bounds.top, bounds.right, std::min(horizon, bounds.bottom) };
-            if (!sky.empty())
+            FloatRect sky = cityBounds;
+            sky.bottom = street.frame.toCanvas.transform({ 0, street.horizon }).y;
+            const FloatRect visible = FloatRect::intersection(sky, street.frame.canvas.clipBox());
+            if (!visible.empty())
             {
+                const ScopedCanvasClip clip{ street.frame.canvas, visible };
                 drawLightning(SceneFrame::FromBounds(street.frame.canvas, sky), cycle,
-                    Lightning{ .strength = theme.hasLightning, .color = theme.sunDisk });
+                    Lightning{ .strength = theme.hasLightning, .color = theme.sunDisk, .fadesAtEdges = true });
             }
         }
 
@@ -555,7 +582,12 @@ namespace ClaFi::PathArt
             m_swayPhase.cycle = fractionalPart(animation.cycle + m_swayPhase.offset);
             m_swayPhase.pose = cameraPose(bounds, m_swayPhase.cycle, m_cameraSway);
         }
-        const ScopedCanvasClip clipScope{ canvas, bounds };
+        FloatRect visible = bounds;
+        if (canvas.transform() == Matrix3x2::Identity() && !visible.intersectWith(canvas.clipBox()))
+        {
+            return;
+        }
+        const ScopedCanvasClip clipScope{ canvas, visible };
         if (canvas.backend()->type() == BackendType::Cpu)
         {
             // Limit the cost of starting workers for many short passes over the city layers.
@@ -614,6 +646,15 @@ namespace ClaFi::PathArt
         return ProgressiveSceneLayer{ k_drawings[static_cast<std::size_t>(theme)], resolution };
     }
 
+    // The street and roof particles are shared by every palette in a crossfade.
+    struct HighWireScene::CityWeather
+    {
+        FloatRect bounds;
+        WeatherParticles street;
+        WeatherParticles roof;
+        WeatherParticles nearCamera;
+    };
+
     void HighWireScene::drawCity(Canvas& canvas, const FloatRect& bounds, const AnimationFrame& animation)
     {
         const FloatRect wide = wideCameraBounds(bounds);
@@ -657,6 +698,17 @@ namespace ClaFi::PathArt
             followPanX = -(trackingPan + m_liveFraming.aim.x * bounds.width()) / view.width;
         }
         applyZoomPan(frame, layout, bounds, followPanX, animation);
+        const Matrix3x2 targetsToCanvas = frame.toCanvas * Matrix3x2::Translation(citySize * .5f)
+            * Matrix3x2::Scale(citySize);
+        FloatRect weatherTargets = m_cameraView.targets;
+        if (activeWeatherEffect(m_themes.worn()) != WeatherEffect::None)
+        {
+            // Traffic enters at the end of the lane markings. Keep the spare pavement below it clear.
+            const SceneFrame ground = roadFrame(layout, camera.travel * k_cityParallax);
+            const FloatPoint roadEnd = ground.toCanvas.transform(layout.roadPoint(roadDepthAtDistance(0), 0));
+            weatherTargets.bottom = std::min(weatherTargets.bottom, (roadEnd.y - bounds.centerY()) / citySize.y);
+        }
+        CityWeather weather{ .bounds = targetsToCanvas.mapRect(weatherTargets) };
         LayerView viewDetail = {
             .pane = bounds,
             .sampledAt = animation.drawnAt,
@@ -675,27 +727,30 @@ namespace ClaFi::PathArt
             total += share;
             const ScopedCanvasOpacity opacity{ canvas, share / total };
             CityLayers& city = cityLayers(static_cast<HighWireTheme>(index));
-            drawCityLayers(city, frame, bounds, animation, viewDetail);
+            drawCityLayers(city, frame, weather, animation, viewDetail);
         }
-        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), animation.cycle, k_nearWeather);
+        drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), animation.cycle,
+            k_nearWeather, weather.nearCamera);
         m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable;
     }
 
-    void HighWireScene::drawCityLayers(CityLayers& city, const SceneFrame& frame, const FloatRect& bounds,
+    void HighWireScene::drawCityLayers(CityLayers& city, const SceneFrame& frame, CityWeather& weather,
         const AnimationFrame& animation, LayerView& viewDetail)
     {
+        const FloatRect& bounds = viewDetail.pane;
         const float cycle = animation.cycle;
         const CameraPose& camera = m_swayPhase.pose;
-        const FloatPoint citySway = camera.travel * .5f;
+        const FloatPoint citySway = camera.travel * k_cityParallax;
         const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         const FloatPoint distantShift = citySway * k_horizonParallax;
-        const float bottom = skyBottom(street, frame, bounds, distantShift);
-        if (bottom > bounds.top)
+        const FloatRect pane = frame.canvas.clipBox();
+        const float bottom = skyBottom(street, frame, pane, distantShift);
+        if (bottom > pane.top)
         {
             std::optional<ScopedCanvasClip> clip{};
-            if (bottom < bounds.bottom)
+            if (bottom < pane.bottom)
             {
-                clip.emplace(frame.canvas, FloatRect{ bounds.left, bounds.top, bounds.right, bottom });
+                clip.emplace(frame.canvas, FloatRect{ pane.left, pane.top, pane.right, bottom });
             }
             // In a tall window the whole city can fit below the top of the cached sky.
             const float skyTop = frame.toCanvas.f;
@@ -711,8 +766,8 @@ namespace ClaFi::PathArt
                 drawNightStars(street, cycle);
             }
             city.clouds.draw(street, animation.time.seconds(cycleDuration()));
+            drawCityLightning(street, weather.bounds, m_themes.worn(), cycle);
         }
-        drawCityLightning(street, bounds, m_themes.worn(), cycle);
         city.buildings.front().draw(frame, distantShift, viewDetail);
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
@@ -780,7 +835,8 @@ namespace ClaFi::PathArt
         drawRailwayBridge(street, bridge, projection.distanceToHorizon, trainX);
         drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_streetWeather);
+        drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
+            k_streetWeather, weather.street);
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
             if (layer + 1 == city.buildings.size())
@@ -822,7 +878,8 @@ namespace ClaFi::PathArt
         // A passing bus can hide the base of the nearest streetlamp.
         m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
             k_streetLampDepths.back(), std::numeric_limits<float>::infinity());
-        drawCityWeather(frame, bounds, camera.travel, m_themes.worn(), cycle, k_roofWeather);
+        drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
+            k_roofWeather, weather.roof);
         const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)),
             city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         drawWireWalk(m_wireWalk, avenue, animation.time, cycle);

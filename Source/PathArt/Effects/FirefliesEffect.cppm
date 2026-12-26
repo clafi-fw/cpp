@@ -2,6 +2,7 @@ export module ClaFi.PathArt.FirefliesEffect;
 
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
@@ -19,5 +20,6 @@ namespace ClaFi::PathArt
         int driftSteps{}; // light spacings traveled per cycle, positive to the right
     };
 
-    export void drawFireflies(const SceneFrame&, float cycleTime, const Fireflies&);
+    export using FireflyTile = ParticleTile<std::optional<FloatPoint>>;
+    export void drawFireflies(const SceneFrame&, float cycleTime, const Fireflies&, FireflyTile* = nullptr);
 }

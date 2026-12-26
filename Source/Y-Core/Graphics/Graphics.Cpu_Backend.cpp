@@ -540,10 +540,12 @@ namespace ClaFi::Graphics::Cpu
 
     void CpuBackend::drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform)
     {
-        PixelView targetView = getActiveView();
-        PixelPathPainter painter{ targetView };
-
-        Matrix3x2 finalTransform = transform ? (m_transform * (*transform)) : m_transform;
+        const Matrix3x2 finalTransform = transform ? m_transform * *transform : m_transform;
+        if (layers.empty() || isPathOutsideClip(path, finalTransform, clipBounds(), layers))
+        {
+            return;
+        }
+        PixelPathPainter painter{ getActiveView() };
         painter.drawPath(path, layers, finalTransform);
     }
 

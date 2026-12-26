@@ -24,6 +24,7 @@ namespace ClaFi::PathArt
             [[nodiscard]] IntRect artwork() const { return m_ink.roundedOut(); }
             BackendType type() const override { return BackendType::Cpu; }
             IntSize size() const override { return m_size; }
+            FloatRect clipBounds() const override { return m_clips.back(); }
             void resize(IntSize) override;
             void setTransform(const Matrix3x2& transform) override { m_transform = transform; }
             void resetTransform() override { m_transform = {}; }

@@ -280,6 +280,11 @@ the transform it was given, builds out of a path the few shapes a backend may de
 rounded rectangle, a shadow - and forwards everything else. The backend turns a call into pixels,
 and it is the only part that differs between the CPU and the GPU.</p>
 
+<p>During painting, <code>IBackend::clipBounds()</code> returns a rectangle in target pixels
+that encloses the active clip. The CPU and Direct2D backends use it to skip paths outside
+the clip before preparing geometry. A backend without clip information returns the full
+target rectangle.</p>
+
 <p><code>IBackend::capturePixels(rect)</code> copies a rectangle of the last painted frame into a
 premultiplied <code>Bitmap</code>. The rectangle uses surface pixels. An unavailable rectangle
 or a backend without readback returns an empty bitmap.</p>
@@ -1253,6 +1258,7 @@ is one pixel.</p>
 <tr><td><code>addCircularArc(center, radius, start, end)</code></td><td>Appends an open arc of up to one turn. Angles are in radians and increase clockwise.</td></tr>
 <tr><td><code>drawRoundedRect(w, h, r)</code>, <code>drawRoundedRect(rect, rx, ry)</code>, <code>drawCircle(center, r)</code>, <code>drawEllipse(center, rx, ry)</code></td><td>A whole figure of lines and arcs, in a path cleared first. The first rectangle is centered on the origin; the second is SVG's <code>rect</code>, each radius cut to half its own side.</td></tr>
 <tr><td><code>currentPoint()</code></td><td>The endpoint of the last command. Closing a figure returns to its start.</td></tr>
+<tr><td><code>controlBounds(transform)</code></td><td>Bounds of the endpoints and curve controls, including the cubics of each arc. Pass an optional matrix pointer to map the points first. An empty path returns <code>std::nullopt</code>. Allow extra space for strokes and glows.</td></tr>
 <tr><td><code>visitAbsolute(visitor)</code></td><td>Calls the visitor with the starting point and the absolute command for each segment or move.</td></tr>
 <tr><td><code>transform(m)</code></td><td>Every point moved through a matrix.</td></tr>
 <tr><td><code>clear()</code></td><td>Empties the path and returns its fill rule to <code>Nonzero</code>.</td></tr>

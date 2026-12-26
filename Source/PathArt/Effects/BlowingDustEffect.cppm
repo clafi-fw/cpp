@@ -18,7 +18,14 @@ namespace ClaFi::PathArt
         float seed{ 0.0f }; // shifts where the streaks are, so two sets over one frame differ
     };
 
-    export void drawBlowingDust(const SceneFrame&, float cycleTime, const BlowingDust&);
+    export struct DustStreak
+    {
+        FloatPoint center;
+        FloatPoint tip;
+    };
+
+    export using DustTile = ParticleTile<DustStreak>;
+    export void drawBlowingDust(const SceneFrame&, float cycleTime, const BlowingDust&, DustTile* = nullptr);
 
     export using DustParticleDrawing = std::function<void(FloatPoint center, float age, int index)>;
     // Travel is in frame pixels per cycle, positive to the right. Age runs from 0 to 1.

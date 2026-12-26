@@ -135,7 +135,8 @@ namespace ClaFi::PlatformImplementation::Windows
     Direct2DBackend::Direct2DBackend(IPlatformWindow& window, IntSize size)
         :
         m_window{ &window },
-        m_size{ size }
+        m_size{ size },
+        m_clipBounds{ FloatRect::FromSize(size.toFloat()) }
     {
     }
 
@@ -149,11 +150,26 @@ namespace ClaFi::PlatformImplementation::Windows
         // Recorded before the target is consulted, because the size is the size whether or not
         // there is a device to hold it: this is what the target built next is built at.
         m_size = size;
+        m_clipBounds = FloatRect::FromSize(size.toFloat());
         m_brushCache.clear();
 
         // The frame texture at the new size arrives with the next paint - see ensureTarget - and
         // the target bitmap, the images and the staging bitmap follow it there.
         m_images.clear();
+    }
+
+    FloatRect Direct2DBackend::pixelBounds(const FloatRect& rect) const
+    {
+        D2D1_MATRIX_3X2_F transform;
+        m_renderTarget->GetTransform(&transform);
+        const Matrix3x2 matrix = std::bit_cast<Matrix3x2>(transform);
+        return FloatRect::FromCenter(matrix.transform(rect.center()),
+            matrix.transformExtent(rect.dimensions() * .5f));
+    }
+
+    bool Direct2DBackend::isOutsideClip(const FloatRect& rect) const
+    {
+        return !m_clipBounds.intersects(pixelBounds(rect).inflated(1));
     }
 
     void Direct2DBackend::pushClip(const FloatRect& exactClipRect)
@@ -164,7 +180,8 @@ namespace ClaFi::PlatformImplementation::Windows
         }
 
         m_renderTarget->PushAxisAlignedClip(nativeRect(exactClipRect), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
-        m_clipTypeStack.push_back({ ClipType::AxisAligned, nullptr });
+        m_clipTypeStack.push_back({ ClipType::AxisAligned, m_clipBounds, nullptr });
+        m_clipBounds.intersectWith(pixelBounds(exactClipRect).roundedOut().toFloat());
     }
 
     void Direct2DBackend::pushClip(const PixelPath& path, const Matrix3x2* transform)
@@ -188,7 +205,16 @@ namespace ClaFi::PlatformImplementation::Windows
         m_renderTarget->PushLayer(&params, nullptr);
 
         // Keep the PathGeometry mask alive in the scope until it is popped
-        m_clipTypeStack.push_back({ ClipType::Layer, d2dPath });
+        m_clipTypeStack.push_back({ ClipType::Layer, m_clipBounds, d2dPath });
+        D2D1_MATRIX_3X2_F ambient;
+        m_renderTarget->GetTransform(&ambient);
+        const D2D1_MATRIX_3X2_F placement = transform ? nestTransform(*transform, ambient) : ambient;
+        D2D1_RECT_F bounds;
+        if (SUCCEEDED(d2dPath->GetBounds(&placement, &bounds)))
+        {
+            const FloatRect mask{ bounds.left, bounds.top, bounds.right, bounds.bottom };
+            m_clipBounds.intersectWith(mask.inflated(1));
+        }
     }
 
     void Direct2DBackend::popClip()
@@ -200,6 +226,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
         ClipState state = m_clipTypeStack.back();
         m_clipTypeStack.pop_back();
+        m_clipBounds = state.previousClip;
 
         if (state.type == ClipType::AxisAligned)
         {
@@ -259,7 +286,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // and put back by the pop - a target keeps what it was last told between one BeginDraw and
         // the next, so an image reused on a later frame would otherwise still be carrying the
         // transform the last frame left on it.
-        ImagePush push{ .previousTarget = m_renderTarget };
+        ImagePush push{ .previousTarget = m_renderTarget, .previousClip = m_clipBounds };
         D2D1_MATRIX_3X2_F transform;
         m_renderTarget->GetTransform(&transform);
 
@@ -267,6 +294,7 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             push.begun = target;
             m_renderTarget = target;
+            m_clipBounds = FloatRect::FromSize(m_size.toFloat());
             m_renderTarget->BeginDraw();
             m_renderTarget->SetTransform(transform);
             // ClearType, the mode the window's own target is put in, said outright rather than
@@ -298,6 +326,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
 
         m_renderTarget = push.previousTarget;
+        m_clipBounds = push.previousClip;
     }
 
     void Direct2DBackend::drawImage(int index, float opacity)
@@ -438,8 +467,10 @@ namespace ClaFi::PlatformImplementation::Windows
         m_renderTarget->BeginDraw();
         m_renderTarget->SetTransform(D2D1::IdentityMatrix());
 
+        m_clipBounds = FloatRect::FromSize(m_size.toFloat());
         if (dirtyRect)
         {
+            m_clipBounds.intersectWith(dirtyRect->toFloat());
             const D2D1_RECT_F clip = nativeRect(dirtyRect->toFloat());
             m_deviceContext->PushAxisAlignedClip(clip, D2D1_ANTIALIAS_MODE_ALIASED);
             m_baseClip = true;
@@ -837,7 +868,9 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::drawLine(FloatPoint pt1, FloatPoint pt2, const Brush& brush, float strokeWidth)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(FloatRect::FromCorners(pt1.componentMin(pt2),
+                pt1.componentMax(pt2)).inflated(strokeWidth * .5f)))
         {
             return;
         }
@@ -855,7 +888,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::drawRectangle(const FloatRect& rect, const Brush& brush, float strokeWidth)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(rect.inflated(strokeWidth * .5f)))
         {
             return;
         }
@@ -874,7 +908,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::fillRectangle(const FloatRect& rect, const Brush& brush)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(rect))
         {
             return;
         }
@@ -890,7 +925,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush, float strokeWidth)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(rect.inflated(strokeWidth * .5f)))
         {
             return;
         }
@@ -912,7 +948,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::fillRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(rect))
         {
             return;
         }
@@ -938,7 +975,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::drawEllipse(FloatPoint center, float radiusX, float radiusY, const Brush& brush, float strokeWidth)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(FloatRect::FromCenter(center, { radiusX, radiusY }).inflated(strokeWidth * .5f)))
         {
             return;
         }
@@ -957,7 +995,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void Direct2DBackend::fillEllipse(FloatPoint center, float radiusX, float radiusY, const Brush& brush)
     {
-        if (!m_isPainting || !m_renderTarget)
+        if (!m_isPainting || !m_renderTarget
+            || isOutsideClip(FloatRect::FromCenter(center, { radiusX, radiusY })))
         {
             return;
         }
@@ -1097,121 +1136,89 @@ namespace ClaFi::PlatformImplementation::Windows
         return true;
     }
 
+    template<typename Draw>
+    void Direct2DBackend::drawVisiblePath(const PixelPath& path, const Matrix3x2* transform,
+        const std::span<const PathDrawLayer> layers, Draw draw)
+    {
+        if (!m_isPainting || !m_renderTarget)
+        {
+            return;
+        }
+
+        D2D1_MATRIX_3X2_F ambient;
+        m_renderTarget->GetTransform(&ambient);
+        const D2D1_MATRIX_3X2_F placement = transform ? nestTransform(*transform, ambient) : ambient;
+        if (isPathOutsideClip(path, std::bit_cast<Matrix3x2>(placement), m_clipBounds, layers))
+        {
+            return;
+        }
+
+        // Put the transform on the target so the brush and stroke follow the path.
+        if (transform)
+        {
+            m_renderTarget->SetTransform(placement);
+        }
+
+        draw();
+        if (transform)
+        {
+            m_renderTarget->SetTransform(ambient);
+        }
+    }
+
     void Direct2DBackend::fillPath(const PixelPath& path, const Brush& brush, const Matrix3x2* transform)
     {
-        if (!m_isPainting || !m_renderTarget || path.isEmpty())
-        {
-            return;
-        }
-
-        ComPtr<ID2D1PathGeometry> d2dPath = buildPathGeometry(path, true);
-        ID2D1Brush* d2dBrush = getNativeBrushInternal(brush);
-        if (!d2dBrush)
-        {
-            return;
-        }
-
-        D2D1_MATRIX_3X2_F oldTransform;
-        m_renderTarget->GetTransform(&oldTransform);
-
-        // Apply local transform to the Render Target instead of the geometry
-        // to correctly scale and align brush coordinates (like linear gradients) [CP]
-        if (transform)
-        {
-            m_renderTarget->SetTransform(nestTransform(*transform, oldTransform));
-        }
-
-        m_renderTarget->FillGeometry(d2dPath.Get(), d2dBrush);
-
-        // Restore target transform state
-        if (transform)
-        {
-            m_renderTarget->SetTransform(oldTransform);
-        }
+        drawVisiblePath(path, transform, {}, [&] {
+            if (ID2D1Brush* native = getNativeBrushInternal(brush))
+            {
+                const ComPtr<ID2D1PathGeometry> geometry = buildPathGeometry(path, true);
+                m_renderTarget->FillGeometry(geometry.Get(), native);
+            }
+        });
     }
 
-    void Direct2DBackend::drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform)
+    void Direct2DBackend::drawPath(const PixelPath& path, const std::span<const PathDrawLayer> layers,
+        const Matrix3x2* transform)
     {
-        // Simple multi-pass delegation on D2D (automatically GPU-parallelized) [CP]
-        for (const auto& layer : layers)
+        if (layers.empty())
         {
-            if (layer.geometry.mode == PathRenderMode::Fill)
+            return;
+        }
+        drawVisiblePath(path, transform, layers, [&] {
+            ComPtr<ID2D1PathGeometry> fill;
+            ComPtr<ID2D1PathGeometry> outline;
+            for (const PathDrawLayer& layer : layers)
             {
-                fillPath(path, layer.brush, transform);
-            }
-            else if (layer.geometry.mode == PathRenderMode::Stroke)
-            {
-                drawPathWithBrush(path, layer.brush, layer.geometry.strokeWidth, layer.geometry.strokeCap, transform);
-            }
-            else if (layer.geometry.mode == PathRenderMode::OuterGlow
-                || layer.geometry.mode == PathRenderMode::Shadow)
-            {
-                if (!m_isPainting || !m_renderTarget || path.isEmpty())
+                const PathRenderMode mode = layer.geometry.mode;
+                const bool isFilled = mode == PathRenderMode::Fill || mode == PathRenderMode::Shadow;
+                auto& geometry = isFilled ? fill : outline;
+                if (!geometry)
+                {
+                    geometry = buildPathGeometry(path, isFilled);
+                }
+                if (!geometry)
                 {
                     continue;
                 }
 
-                // A Shadow is of what the shape covers, so its figures are filled ones.
-                const bool filled = layer.geometry.mode == PathRenderMode::Shadow;
-                ComPtr<ID2D1PathGeometry> d2dPath = buildPathGeometry(path, filled);
-                if (!d2dPath)
+                if (mode == PathRenderMode::OuterGlow || mode == PathRenderMode::Shadow)
                 {
-                    continue;
+                    drawSoftEdge(*geometry.Get(), layer);
                 }
-
-                // The transform goes on the target rather than on the geometry, for the reason
-                // the plain stroke states above: it is what scales the stroke that grows the
-                // shape.
-                D2D1_MATRIX_3X2_F oldTransform;
-                m_renderTarget->GetTransform(&oldTransform);
-                if (transform)
+                else if (ID2D1Brush* brush = getNativeBrushInternal(layer.brush))
                 {
-                    m_renderTarget->SetTransform(nestTransform(*transform, oldTransform));
-                }
-
-                drawSoftEdge(*d2dPath.Get(), layer);
-
-                if (transform)
-                {
-                    m_renderTarget->SetTransform(oldTransform);
+                    if (isFilled)
+                    {
+                        m_renderTarget->FillGeometry(geometry.Get(), brush);
+                    }
+                    else
+                    {
+                        m_renderTarget->DrawGeometry(geometry.Get(), brush, layer.geometry.strokeWidth,
+                            strokeStyle(layer.geometry.strokeCap, StrokeJoin::Miter));
+                    }
                 }
             }
-        }
-    }
-
-    void Direct2DBackend::drawPathWithBrush(const PixelPath& path, const Brush& brush, float strokeWidth,
-        StrokeCap strokeCap, const Matrix3x2* transform)
-    {
-        if (!m_isPainting || !m_renderTarget || path.isEmpty())
-        {
-            return;
-        }
-
-        const ComPtr<ID2D1PathGeometry> d2DPath = buildPathGeometry(path, false);
-        ID2D1Brush* d2DBrush = getNativeBrushInternal(brush);
-        if (!d2DBrush)
-        {
-            return;
-        }
-
-        D2D1_MATRIX_3X2_F oldTransform;
-        m_renderTarget->GetTransform(&oldTransform);
-
-        // Apply local transform to the Render Target instead of the geometry
-        // to correctly scale the strokeWidth and the brush coordinates [CP]
-        if (transform)
-        {
-            m_renderTarget->SetTransform(nestTransform(*transform, oldTransform));
-        }
-
-        m_renderTarget->DrawGeometry(d2DPath.Get(), d2DBrush, strokeWidth,
-            strokeStyle(strokeCap, StrokeJoin::Miter));
-
-        // Restore target transform state
-        if (transform)
-        {
-            m_renderTarget->SetTransform(oldTransform);
-        }
+        });
     }
 
     // **A soft edge is a blur of the shape grown part of the way out**, the blur run on the GPU.

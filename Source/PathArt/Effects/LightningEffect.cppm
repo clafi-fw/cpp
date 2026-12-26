@@ -5,11 +5,12 @@ import ClaFi.Core.System.UiTypes;
 
 namespace ClaFi::PathArt
 {
-    // Lightning three times a cycle: a flickering bolt and a flash over the whole frame.
+    // A flickering bolt and a sky flash three times per cycle.
     export struct Lightning
     {
-        float strength{ 1.0f }; // the opacity of the bolt; the flash is a seventh as strong
+        float strength{ 1.0f };
         Color color{ 0xFFFFFFFF };
+        bool fadesAtEdges{};
     };
 
     export void drawLightning(const SceneFrame&, float cycleTime, const Lightning&);

@@ -11,31 +11,41 @@ namespace ClaFi::PathArt
 {
     using namespace ::ClaFi::Graphics;
 
-    // A strike lasts 0.15 of its third of the cycle, flickering as it fades; each strike's bolt
-    // takes its own path, picked by the strike's number.
     void drawLightning(const SceneFrame& frame, const float cycleTime, const Lightning& lightning)
     {
         if (lightning.strength <= 0.001f)
+        {
             return;
+        }
         const float strikePhase = cycleTime * 3.0f;
-        const float flashT = std::fmod(strikePhase, 1.0f);
-        if (flashT > 0.15f)
+        const float age = std::fmod(strikePhase, 1.0f);
+        if (age >= 0.15f || std::sin(age * 150.0f) <= 0)
+        {
             return;
+        }
 
         const float w = frame.width;
         const float h = frame.height;
         const float unit = frame.unit;
         const float seed = std::floor(strikePhase);
-        const float flicker = (std::sin(flashT * 150.0f) > 0.0f) ? 1.0f : 0.0f;
-        const float fade = 1.0f - (flashT / 0.15f);
+        const float opacity = lightning.strength * (1.0f - age / 0.15f);
+        const Color flash = lightning.color.withOpacity(opacity * .15f);
+        const Color bolt = lightning.color.withOpacity(opacity);
+        const FloatRect sky = FloatRect::FromSize({ w, h });
+        if (lightning.fadesAtEdges)
+        {
+            frame.fillRectangle(sky, RadialGradient{
+                .center = sky.center(),
+                .radiusX = w * .5f,
+                .radiusY = h * .5f,
+                .stops = { { 0, flash }, { .55f, flash }, { 1, flash.withAlpha(0) } }
+            });
+        }
+        else
+        {
+            frame.fillRectangle(sky, SolidColor{ flash });
+        }
 
-        // Soft sky flash
-        const float opacityFill = lightning.strength * flicker * fade * 0.15f;
-        frame.fillRectangle({ 0.0f, 0.0f, w, h },
-            SolidColor{ lightning.color.withOpacity(opacityFill) });
-
-        // Lightning bolt path generation
-        const float opacityBolt = lightning.strength * flicker * fade;
         PixelPath path;
         float lx = w * (0.3f + 0.4f * pseudoRandom(1, seed));
         float ly = 0.0f;
@@ -55,10 +65,16 @@ namespace ClaFi::PathArt
             }
         }
 
-        const Color boltColor = lightning.color.withOpacity(opacityBolt);
-        frame.drawPath(path, {
-            PathDrawLayer::Stroke(boltColor, 3.0f * unit),
-            PathDrawLayer::OuterGlow(boltColor, 20.0f * unit)
-        });
+        PathDrawLayer stroke = PathDrawLayer::Stroke(bolt, 3 * unit);
+        PathDrawLayer glow = PathDrawLayer::OuterGlow(bolt, 20 * unit);
+        if (lightning.fadesAtEdges)
+        {
+            const Color clear = bolt.withAlpha(0);
+            stroke.brush = LinearGradient{ { 0, 0 }, { 0, h }, {
+                { 0, clear }, { .12f, bolt }, { .88f, bolt }, { 1, clear }
+            } };
+            glow.brush = stroke.brush;
+        }
+        frame.drawPath(path, { stroke, glow });
     }
 }

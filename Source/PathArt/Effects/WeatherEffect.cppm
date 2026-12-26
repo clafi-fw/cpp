@@ -1,5 +1,6 @@
 export module ClaFi.PathArt.WeatherEffect;
 
+import ClaFi.PathArt.BlowingDustEffect;
 import ClaFi.PathArt.FirefliesEffect;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.PathArt.Types;
@@ -26,8 +27,17 @@ namespace ClaFi::PathArt
         Color petal2{}; // the other half of the petals
     };
 
+    // Use a fresh tile for each layer and frame. Placements can differ in transform and clip.
+    export struct WeatherTile
+    {
+        ParticlePositions rain;
+        ParticlePositions snow;
+        ParticlePositions leaves;
+        DustTile dust;
+    };
+
     // The weather over the frame.
-    export void drawWeather(const SceneFrame&, float cycleTime, const Weather&);
+    export void drawWeather(const SceneFrame&, float cycleTime, const Weather&, WeatherTile* = nullptr);
     // A theme's weather in its own effect colors.
     export [[nodiscard]] Weather weatherOf(const SceneTheme&);
     // A theme's fireflies with no area yet, for the scene to place among its scenery.

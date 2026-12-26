@@ -68,6 +68,7 @@ namespace ClaFi::PathArt
         };
 
         struct AnimationFrame;
+        struct CityWeather;
 
         // The center and its limits are offsets from the city center in fractions of the layer size.
         struct CameraView
@@ -126,7 +127,7 @@ namespace ClaFi::PathArt
         template<void (*drawLayer)(const HighWire::Avenue&)>
         static ProgressiveSceneLayer cityLayer(HighWire::HighWireTheme, float resolution = 1.0f);
         void drawCity(Graphics::Canvas&, const FloatRect& bounds, const AnimationFrame&);
-        void drawCityLayers(CityLayers&, const SceneFrame&, const FloatRect& bounds,
+        void drawCityLayers(CityLayers&, const SceneFrame&, CityWeather&,
             const AnimationFrame&, LayerView&);
         [[nodiscard]] CityLayers& cityLayers(HighWire::HighWireTheme);
         [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
