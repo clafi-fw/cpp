@@ -716,7 +716,7 @@ namespace ClaFi::PathArt
                 }
             }
         });
-        const bool hasWalkLight = street.theme == HighWireTheme::Night && isWalkPhase(signalPhase);
+        const bool hasWalkLight = isWalkPhase(signalPhase);
         PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths, hasWalkLight };
         people.draw(k_tunnelDepth);
         const BridgeShadow projection{ street };

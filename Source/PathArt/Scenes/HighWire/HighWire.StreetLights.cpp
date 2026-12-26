@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.StreetLights;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
@@ -230,7 +231,7 @@ namespace ClaFi::PathArt::HighWire
         const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
         const Color light = haze.glowing(k_streetLampLight);
-        const bool isNearestAtNight = avenue.theme == HighWireTheme::Night && depth == k_streetLampDepths.back();
+        const bool isNearest = depth == k_streetLampDepths.back();
         for (const int side : { -1, 1 })
         {
             const float offset = side * k_streetLampPostOffset * avenue.roadHalfWidth;
@@ -240,7 +241,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             const Color shopLight = side < 0 ? k_iceCreamWindowLight : k_opticianWindowLight;
-            const Color windowLight = isNearestAtNight ? shopLight : Color{};
+            const Color windowLight = isNearest ? shopWindowLight(avenue.theme, shopLight) : Color{};
             const StreetPole pole = streetPole(post, .575f, side, haze, windowLight);
             const StreetPole base = streetPole(post, k_streetLampBaseHalfWidth, side, haze, windowLight);
             const FloatPoint lamp{ -k_streetLampReach * side, -k_streetLampHeight };
@@ -250,7 +251,7 @@ namespace ClaFi::PathArt::HighWire
             mast.quadTo({ 0, -33 }, { -5.0f * side, -34 });
             mast.lineTo(lamp.x, lamp.y - .5f);
             post.drawPath(mast, pole.brush, 2 * pole.halfWidth);
-            if (isNearestAtNight)
+            if (isNearest)
             {
                 post.drawPath(mast, poleShade(lamp.y, haze(k_nightSteel)), 2 * pole.halfWidth);
                 const auto spill = [&](const float opacity) {
@@ -267,7 +268,7 @@ namespace ClaFi::PathArt::HighWire
             }
             const FloatRect footing{ -base.halfWidth, -3.4f, base.halfWidth, 0 };
             post.fillRoundedRectangle(footing, .4f, base.brush);
-            if (isNearestAtNight)
+            if (isNearest)
             {
                 post.fillRoundedRectangle(footing, .4f, RadialGradient{
                     .center = { -.56f * side * base.halfWidth, footing.top },
@@ -416,15 +417,12 @@ namespace ClaFi::PathArt::HighWire
             }
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(0x423E3339) });
             const Color shopLight = side < 0 ? k_recordShopWindowLight : k_iceCreamWindowLight;
-            const Color windowLight = night ? shopLight : Color{};
+            const Color windowLight = shopWindowLight(avenue.theme, shopLight);
             const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight);
             const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight);
             const FloatRect shaft{ -pole.halfWidth, k_top, pole.halfWidth, 0 };
             post.fillRectangle(shaft, pole.brush);
-            if (night)
-            {
-                post.fillRectangle(shaft, poleShade(k_top, metal));
-            }
+            post.fillRectangle(shaft, poleShade(k_top, metal));
             post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
             drawPedestrianSignal(post.within(Matrix3x2::Scale(k_walkSignalScale)), side, pedestrianLight, phase, haze);
         }
