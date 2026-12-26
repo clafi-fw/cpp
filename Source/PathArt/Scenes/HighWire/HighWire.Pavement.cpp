@@ -59,14 +59,14 @@ namespace ClaFi::PathArt::HighWire
         const Color white = isMoonlit(avenue.theme) ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFF9D7B5), white, .50f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), white, .65f);
-        const Color moonlitYellow = isNight ? Color{ 0xFFD8BC60 } : Color{ 0xFFB09B58 };
+        const Color moonlitYellow = isNight ? Color{ 0xFFB8A052 } : Color{ 0xFFB09B58 };
         const Color yellow = isMoonlit(avenue.theme) ? moonlitYellow : Color{ 0xFFE7CB72 };
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 return avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
             });
         };
-        const float lightShare = isNight ? .56f : 0.0f;
+        const float lightShare = isNight ? .34f : 0.0f;
         const Brush whitePaint = linePaint(Color::between(farPaint, k_crosswalkLight, lightShare),
             Color::between(nearPaint, k_crosswalkLight, lightShare));
         const Brush centerPaint = linePaint(Color::between(farPaint, yellow, .65f), yellow);
@@ -230,59 +230,84 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void lightPavement(const Avenue& avenue, const SceneFrame& ground, const float depth, const float offset,
-        const float width, const float length, const Color light)
+    struct LampPool
+    {
+        float offset;
+        float halfWidth;
+        float halfDepth;
+        Color light;
+    };
+
+    constexpr LampPool k_streetPool{ .725f, .42f, .075f, k_streetLampLight.withOpacity(.29f) };
+    constexpr LampPool k_crosswalkPool{
+        k_crosswalkLampOffset, k_crosswalkLightHalfWidth, k_crosswalkLightHalfDepth, k_crosswalkLight.withOpacity(.25f)
+    };
+
+    void lightPavement(const Avenue& avenue, const SceneFrame& ground, const float depth, const LampPool& pool)
     {
         // Place the glow at road depth and measure its two radii in canvas coordinates.
         SceneFrame pixels = ground;
         pixels.toCanvas = Matrix3x2::Identity();
-        const Color glow = avenue.streetHaze(depth).glowing(light);
-        const float radiusX = width * avenue.roadHalfWidth * depth;
-        const float radiusY = length * (avenue.height - avenue.horizon) * depth;
+        const Color glow = avenue.streetHaze(depth).glowing(pool.light);
+        const float radiusX = pool.halfWidth * avenue.roadHalfWidth * depth;
+        const float radiusY = pool.halfDepth * (avenue.height - avenue.horizon) * depth;
         const FloatPoint extent = ground.toCanvas.transformExtent({ radiusX, radiusY });
         for (const int side : { -1, 1 })
         {
-            const FloatPoint point = avenue.roadPoint(depth, side * offset * avenue.roadHalfWidth);
+            const FloatPoint point = avenue.roadPoint(depth, side * pool.offset * avenue.roadHalfWidth);
             const FloatPoint center = ground.toCanvas.transform(point);
             pixels.drawGlow(center, extent.y, glow, extent.y / extent.x);
         }
     }
 
-    constexpr float k_poolOffset{ .725f };
-    constexpr float k_poolHalfWidth{ .42f };
-    constexpr float k_poolHalfDepth{ .075f };
-    constexpr Color k_poolLight = k_streetLampLight.withOpacity(.29f);
-
-    bool overlapsStreetLampPool(const float nearDepth, const float farDepth)
+    bool overlapsLampPool(const float nearDepth, const float farDepth)
     {
-        return std::ranges::any_of(k_streetLampDepths, [&](const float lamp) {
-            return nearDepth >= lamp * (1 - k_poolHalfDepth) && farDepth <= lamp * (1 + k_poolHalfDepth);
+        const auto overlaps = [&](const float depth, const LampPool& pool) {
+            return nearDepth >= depth * (1 - pool.halfDepth) && farDepth <= depth * (1 + pool.halfDepth);
+        };
+        return overlaps(k_crosswalkMiddle, k_crosswalkPool) || std::ranges::any_of(k_streetLampDepths, [&](const float depth) {
+            return overlaps(depth, k_streetPool);
         });
     }
 
-    float streetLampExposure(const Avenue& avenue, const float depth, const float lateral)
+    Color lampLitPaint(const Avenue& avenue, const float depth, const float lateral, Color paint)
     {
-        // Sample the circular glow in road coordinates for paint too small to carry a reflection layer.
+        // Sample both beams where the crosswalk lights overlap.
+        const auto illuminate = [&](const float lamp, const LampPool& pool) {
+            const float along = (depth - lamp) / (lamp * pool.halfDepth);
+            if (std::abs(along) >= 1)
+            {
+                return;
+            }
+            const float x = avenue.lanePoint(depth, lateral).x - avenue.roadCenterX(lamp);
+            const float offset = x / (lamp * avenue.roadHalfWidth);
+            for (const int side : { -1, 1 })
+            {
+                const float across = (offset - side * pool.offset) / pool.halfWidth;
+                const float falloff = std::max(0.0f, 1 - std::sqrt(across * across + along * along));
+                paint.blend(pool.light.fullyOpaque(), pool.light.opacity() * falloff);
+            }
+        };
         for (const float lamp : k_streetLampDepths)
         {
-            const float along = (depth - lamp) / (lamp * k_poolHalfDepth);
-            if (std::abs(along) < 1)
-            {
-                const float x = avenue.lanePoint(depth, lateral).x - avenue.roadCenterX(lamp);
-                const float across = (std::abs(x) / (lamp * avenue.roadHalfWidth) - k_poolOffset) / k_poolHalfWidth;
-                return k_poolLight.opacity() * std::max(0.0f, 1 - std::sqrt(across * across + along * along));
-            }
+            illuminate(lamp, k_streetPool);
         }
-        return 0;
+        illuminate(k_crosswalkMiddle, k_crosswalkPool);
+        return paint;
     }
 
     void drawStreetLampPools(const Avenue& avenue, const SceneFrame& ground)
     {
         for (const float depth : k_streetLampDepths)
         {
-            lightPavement(avenue, ground, depth, k_poolOffset, k_poolHalfWidth, k_poolHalfDepth,
-                k_poolLight);
+            lightPavement(avenue, ground, depth, k_streetPool);
         }
+    }
+
+    void drawPaintLighting(const Avenue& avenue, const SceneFrame& ground)
+    {
+        drawStreetLampPools(avenue, ground);
+        lightPavement(avenue, ground, k_crosswalkMiddle, k_crosswalkPool);
     }
 
     void drawPavementLights(const Avenue& avenue, const SceneFrame& ground, const PixelPath& stripes)
@@ -298,16 +323,17 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const auto lightCrosswalk = [&](const PixelPath& surface, const float opacity) {
+        const auto lightCrosswalk = [&](const PixelPath& surface, const Color light) {
             const ScopedCanvasClip clip{ ground.canvas, surface, &ground.toCanvas };
-            lightPavement(avenue, ground, k_crosswalkMiddle, k_crosswalkLampOffset, k_crosswalkLightHalfWidth,
-                k_crosswalkLightHalfDepth, k_crosswalkLight.withOpacity(opacity));
+            LampPool pool = k_crosswalkPool;
+            pool.light = light;
+            lightPavement(avenue, ground, k_crosswalkMiddle, pool);
         };
         PixelPath asphalt = stripes;
         asphalt.addRect(litArea);
         asphalt.setFillRule(FillRule::EvenOdd);
-        lightCrosswalk(asphalt, .25f);
-        lightCrosswalk(stripes, .50f);
+        lightCrosswalk(asphalt, k_crosswalkPool.light);
+        lightCrosswalk(stripes, k_crosswalkLight.withOpacity(.50f));
     }
 
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)

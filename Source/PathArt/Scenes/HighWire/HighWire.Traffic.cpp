@@ -921,7 +921,7 @@ namespace ClaFi::PathArt::HighWire
             .paintSpill = SceneLayer{ [](const SceneFrame& frame) {
                 const Avenue avenue = reflectionAvenue(frame, theme);
                 const Matrix3x2 toRoad = Matrix3x2::FromExtent({}, k_reflectionSize, reflectionBounds(avenue, side));
-                drawStreetLampPools(avenue, frame.within(toRoad.inverse()));
+                drawPaintLighting(avenue, frame.within(toRoad.inverse()));
             }, k_filter }
         };
     }
@@ -1445,10 +1445,9 @@ namespace ClaFi::PathArt::HighWire
         const float light = vehicleLight(theme, avenueShadeAtDepth(view.depth));
         const Color sky = reflectedSky(theme).highlight;
         const Color dark = ambientColor(theme, 0xFF171827);
-        const float exposure = streetLampExposure(avenue, std::midpoint(vehicle.depth, vehicle.farBumper),
-            vehicle.lateral + .5f * vehicle.steeringOffset);
         const Color finish = Color::between(dark, paint, light * vehiclePaintShare(theme));
-        const Color enamel = Color::between(finish, k_streetLampLight, exposure);
+        const Color enamel = lampLitPaint(avenue, std::midpoint(vehicle.depth, vehicle.farBumper),
+            vehicle.lateral + .5f * vehicle.steeringOffset, finish);
         const Color coat = Color::between(dark, jacket, light);
         const Color shell = Color::between(dark, k_helmets[index % k_helmets.size()], light);
         const Color trim = Color::between(coat, sky, .76f);
@@ -1839,7 +1838,7 @@ namespace ClaFi::PathArt::HighWire
         const float gloss = reflectionPresence * (isBus ? .24f : .36f) * (1 - haze.amount) * paintShare;
         const float axis = (view.lane % 3 + .5f) * k_laneWidth;
         const float row = depth * k_carGlassSize.y / k_reflectionDepth;
-        const bool underLamp = overlapsStreetLampPool(depth, vehicle.farBumper);
+        const bool underLamp = overlapsLampPool(depth, vehicle.farBumper);
         const Color deckPaint = haze(roof).withOpacity(1 - gloss);
         Brush deckFinish = SolidColor{ deckPaint };
         if (trim > 0)

@@ -12,10 +12,10 @@ namespace ClaFi::PathArt::HighWire
     export SceneFrame streetLayerFrame(const SceneFrame& ground, HighWireTheme theme,
         float horizontalCoverage = 1.0f, float sideMargin = k_cameraSideMargin);
 
-    export bool overlapsStreetLampPool(float nearDepth, float farDepth);
-    export float streetLampExposure(const Avenue&, float depth, float lateral);
+    export bool overlapsLampPool(float nearDepth, float farDepth);
+    export Color lampLitPaint(const Avenue&, float depth, float lateral, Color paint);
 
-    export void drawStreetLampPools(const Avenue&, const SceneFrame& ground);
+    export void drawPaintLighting(const Avenue&, const SceneFrame& ground);
 
     export void drawReflectedRoad(const Avenue&, const SceneFrame& ground, const FloatRect& bounds);
 
