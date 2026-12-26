@@ -377,18 +377,12 @@ namespace ClaFi::PathArt::HighWire
     void drawShopLights(const Avenue& avenue, const SceneFrame& ground)
     {
         const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
-        constexpr float k_lampBeyondCrosswalk = k_streetLampDepths[k_streetLampDepths.size() - 2];
-        forEachBuilding(avenue, k_lampBeyondCrosswalk, std::numeric_limits<float>::infinity(), [&](const Building& building) {
-            const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
-            if (!isBeyondCrosswalk && building.side < 0 && !building.facesSideStreet())
-            {
-                return;
-            }
+        forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             const Shop shop = shopAt(avenue.theme, building.index);
             const auto base = [&](const float position) {
                 return building.wallPoint(avenue, std::lerp(building.back, building.front, position), elevation);
             };
-            if (building.side < 0 && shop.kind == ShopKind::IceCream)
+            if (building.facesSideStreet() && shop.kind == ShopKind::IceCream)
             {
                 const FloatPoint center = base(.36f);
                 const FloatPoint along = (base(1) - base(0)) * .60f;
@@ -401,6 +395,7 @@ namespace ClaFi::PathArt::HighWire
                         { 1, shop.neon.withOpacity(0) } }
                 });
             }
+            const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
             const float reach = isBeyondCrosswalk ? .90f * (building.curb - avenue.roadHalfWidth) : .25f * building.curb;
             const Color light = isBeyondCrosswalk
                 ? avenue.streetHaze(building.front).glowing(shop.windowLight).withOpacity(.44f)
