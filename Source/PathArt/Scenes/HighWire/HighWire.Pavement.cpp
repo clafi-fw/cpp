@@ -185,8 +185,11 @@ namespace ClaFi::PathArt::HighWire
     void drawShopLights(const Avenue& avenue, const SceneFrame& ground)
     {
         const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
-        forEachBuilding(avenue, k_crosswalkMiddle, std::numeric_limits<float>::infinity(), [&](const Building& building) {
-            if (building.side < 0 && !building.facesSideStreet())
+        constexpr float k_lampBeyondCrosswalk = k_streetLampDepths[k_streetLampDepths.size() - 2];
+        const float farDepth = avenue.theme == HighWireTheme::Night ? k_lampBeyondCrosswalk : k_crosswalkMiddle;
+        forEachBuilding(avenue, farDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
+            if (!isBeyondCrosswalk && building.side < 0 && !building.facesSideStreet())
             {
                 return;
             }
@@ -207,6 +210,10 @@ namespace ClaFi::PathArt::HighWire
                         { 1, shop.neon.withOpacity(0) } }
                 });
             }
+            const float reach = isBeyondCrosswalk ? .90f * (building.curb - avenue.roadHalfWidth) : .25f * building.curb;
+            const Color light = isBeyondCrosswalk
+                ? avenue.streetHaze(building.front).glowing(shop.windowLight).withOpacity(.44f)
+                : shop.windowLight.withOpacity(.28f);
             // Each pool of light follows the pavement along the display glass.
             forEachDisplayBay([&](const float start, const float end) {
                 const FloatPoint back = base(start);
@@ -216,13 +223,13 @@ namespace ClaFi::PathArt::HighWire
                     return;
                 }
                 const FloatPoint center = back + along * .5f;
-                const float width = .25f * building.side * building.curb * std::lerp(building.back, building.front,
-                    std::midpoint(start, end));
+                const float depth = std::lerp(building.back, building.front, std::midpoint(start, end));
+                const float width = reach * building.side * depth;
                 const SceneFrame pool = ground.within({ .a = width, .c = along.x, .d = along.y,
                     .e = center.x, .f = center.y });
                 pool.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
                     .radiusX = 1, .radiusY = 1,
-                    .stops = { { 0, shop.windowLight.withOpacity(.28f) }, { 1, shop.windowLight.withOpacity(0) } }
+                    .stops = { { 0, light }, { 1, light.withOpacity(0) } }
                 });
             });
         });
