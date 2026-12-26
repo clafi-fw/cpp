@@ -917,7 +917,12 @@ namespace ClaFi::PathArt::HighWire
                 .side = SceneLayer{ [](const SceneFrame& frame) {
                     drawRoadLayer(frame, theme, side, RoadGlass::BusSide, .52f);
                 }, k_filter }
-            }
+            },
+            .paintSpill = SceneLayer{ [](const SceneFrame& frame) {
+                const Avenue avenue = reflectionAvenue(frame, theme);
+                const Matrix3x2 toRoad = Matrix3x2::FromExtent({}, k_reflectionSize, reflectionBounds(avenue, side));
+                drawStreetLampPools(avenue, frame.within(toRoad.inverse()));
+            }, k_filter }
         };
     }
 
@@ -1415,8 +1420,9 @@ namespace ClaFi::PathArt::HighWire
     // Return the lamp frame so the lens follows the bike even when drawn after the bridge shadow.
     Matrix3x2 drawMotorcycle(const SceneFrame& road, const VehicleView& view, const MotorcycleProfile& profile,
         const Vehicle& vehicle, const float turn, const Color paint, const Color reflectedLight,
-        const HighWireTheme theme, const AvenueHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
+        const Avenue& avenue, const AvenueHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
+        const HighWireTheme theme = avenue.theme;
         constexpr std::array<Color, 6> k_helmets{
             0xFFFFEAD5, 0xFFEB7555, 0xFF648BBF, 0xFFEAC353, 0xFF393545, 0xFF8FCAA9
         };
@@ -1439,7 +1445,10 @@ namespace ClaFi::PathArt::HighWire
         const float light = vehicleLight(theme, avenueShadeAtDepth(view.depth));
         const Color sky = reflectedSky(theme).highlight;
         const Color dark = ambientColor(theme, 0xFF171827);
-        const Color enamel = Color::between(dark, paint, light * vehiclePaintShare(theme));
+        const float exposure = streetLampExposure(avenue, std::midpoint(vehicle.depth, vehicle.farBumper),
+            vehicle.lateral + .5f * vehicle.steeringOffset);
+        const Color finish = Color::between(dark, paint, light * vehiclePaintShare(theme));
+        const Color enamel = Color::between(finish, k_streetLampLight, exposure);
         const Color coat = Color::between(dark, jacket, light);
         const Color shell = Color::between(dark, k_helmets[index % k_helmets.size()], light);
         const Color trim = Color::between(coat, sky, .76f);
@@ -1614,7 +1623,7 @@ namespace ClaFi::PathArt::HighWire
             drawFront();
         }
         const float peg = isScooter ? .39f : isSport ? .63f : .55f;
-        const Color sleeve = isSport ? enamel : isCourier ? leather : coat;
+        const Color sleeve = isSport ? finish : isCourier ? leather : coat;
         for (const float side : { -1.0f, 1.0f })
         {
             const FloatPoint knee = point(side * (isScooter ? 1.02f : 1.32f), .42f, profile.seatHeight - .38f);
@@ -1728,8 +1737,8 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
-        const WindowReflections::Direction& reflections, const SceneFrame& endGlass, const SceneFrame& sideGlass,
-        const Color paint, const Avenue& avenue, const AvenueHaze& haze, PixelPath& path,
+        const WindowReflections::Direction& reflections, const SceneFrame& roadLayer, const SceneFrame& endGlass,
+        const SceneFrame& sideGlass, const Color paint, const Avenue& avenue, const AvenueHaze& haze, PixelPath& path,
         const std::span<CarLamps> lampsBehind)
     {
         const bool isBus = vehicle.isBus;
@@ -1830,6 +1839,7 @@ namespace ClaFi::PathArt::HighWire
         const float gloss = reflectionPresence * (isBus ? .24f : .36f) * (1 - haze.amount) * paintShare;
         const float axis = (view.lane % 3 + .5f) * k_laneWidth;
         const float row = depth * k_carGlassSize.y / k_reflectionDepth;
+        const bool underLamp = overlapsStreetLampPool(depth, vehicle.farBumper);
         const Color deckPaint = haze(roof).withOpacity(1 - gloss);
         Brush deckFinish = SolidColor{ deckPaint };
         if (trim > 0)
@@ -1876,6 +1886,18 @@ namespace ClaFi::PathArt::HighWire
                 gradient->endPoint = center + radius;
             }
             car.fillPath(path, deckFinish);
+            if (underLamp)
+            {
+                // The sky shifts with the panel's tilt. The pool stays over the same patch of asphalt.
+                const float nearY = nearEdge.along * view.farOffset.y;
+                const float farY = farEdge.along * view.farOffset.y;
+                const float slope = (nearCenter.y - farCenter.y) / (nearY - farY);
+                const Matrix3x2 lift{ .d = slope, .f = nearCenter.y - slope * nearY };
+                const Matrix3x2 toPixels = car.canvas.transform() * car.toCanvas;
+                SceneFrame spill = roadLayer;
+                spill.toCanvas = toPixels * lift * toPixels.inverse() * roadLayer.toCanvas;
+                drawReflection(car, reflections.paintSpill, spill, path);
+            }
             if (!accent.isTransparent())
             {
                 car.fillPath(path, SolidColor{ accent });
@@ -3609,13 +3631,15 @@ namespace ClaFi::PathArt::HighWire
             const BackendType target = useWorker ? BackendType::Cpu : backend;
             WindowReflections::Set& layers = target == BackendType::Cpu
                 ? windowReflections.cpu : windowReflections.device;
+            WindowReflections::Direction& direction = batch.lane < 3 ? layers.approaching : layers.receding;
+            direction.paintSpill.prepare({ .bounds = FloatRect::FromSize(k_reflectionSize), .backend = target });
             for (const ProjectedVehicle& item : batch.vehicles)
             {
                 const Vehicle& vehicle = traffic.lanes[batch.lane][item.position];
                 const float width = 2 * vehicle.halfWidth() * item.view.pixelsPerUnit;
                 if (!vehicle.isMotorcycle && width > k_reflectionStartWidth)
                 {
-                    prepareReflections(batch.lane < 3 ? layers.approaching : layers.receding, target, vehicle.isBus);
+                    prepareReflections(direction, target, vehicle.isBus);
                 }
             }
         }
@@ -3687,7 +3711,7 @@ namespace ClaFi::PathArt::HighWire
                     const MotorcycleProfile motorcycle = motorcycleProfile(index + entryLane);
                     const float turn = (approaching ? -steering : steering) / roadScale;
                     car.toCanvas = drawMotorcycle(car, view, motorcycle, vehicle, turn, paint,
-                        reflectedLight, avenue.theme, haze, path, lampsBehind);
+                        reflectedLight, avenue, haze, path, lampsBehind);
                     lensScale = approaching ? motorcycle.headlight : motorcycle.taillight;
                 }
                 else
@@ -3703,8 +3727,8 @@ namespace ClaFi::PathArt::HighWire
                     const SceneFrame endGlass = bus
                         ? reflection.within(Matrix3x2::Translation(busEndOffset(view, laneOffset, cameraHeight)))
                         : reflection;
-                    drawVehicle(car, vehicle, view, layers, endGlass, sideGlass, paint, avenue, haze, path,
-                        lampsBehind);
+                    drawVehicle(car, vehicle, view, layers, reflection, endGlass, sideGlass, paint, avenue, haze,
+                        path, lampsBehind);
                     if (bus)
                     {
                         lensScale = approaching ? view.bus.headlights : view.bus.taillights;

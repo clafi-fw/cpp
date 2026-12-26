@@ -46,6 +46,7 @@ namespace ClaFi::PathArt::HighWire
         {
             Glass cars;
             Glass buses;
+            SceneLayer paintSpill;
         };
 
         struct Set
