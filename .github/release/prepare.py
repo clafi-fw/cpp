@@ -87,12 +87,11 @@ def prepare(entry, repository, revision, date):
     changelog = f"{repository}/compare/{previous}...{tag}" if previous else f"{repository}/commits/{tag}"
     notes = [
         f"## v{version} — {date}", "", content, "", "### Downloads & Verification", "",
-        f"* **Windows 10 and 11 (x64):** Unpack the ZIP and run `{app}.exe`. [{windows}]({download}/{windows})",
-        f"* **Linux (x86-64, Wayland):** Unpack the archive and run `./{app}` from the extracted folder. "
-        "The build requires glibc 2.35 or later and a CPU with AVX2 and FMA. "
-        f"Run `./clafi-check.sh` to check your system. [{linux}]({download}/{linux})",
-        "* **Verify:** Compare the SHA-256 hash of your download with the entry for its filename in "
-        f"[`SHA256SUMS.txt`]({download}/SHA256SUMS.txt).", "",
+        f"* **Windows 10 and 11 (x64):** [{windows}]({download}/{windows}) contains `{app}.exe`.",
+        f"* **Linux (x86-64, Wayland):** [{linux}]({download}/{linux}) contains `{app}` and the "
+        "system compatibility check `clafi-check.sh`. "
+        "The build requires glibc 2.35 or later and a CPU with AVX2 and FMA.",
+        f"* [`SHA256SUMS.txt`]({download}/SHA256SUMS.txt) lists the SHA-256 checksum for each archive.", "",
     ]
     sites = {"WhatsClip": "https://whatsclip.app", "SeeDocs": "https://seedocs.app"}
     if app in sites:
