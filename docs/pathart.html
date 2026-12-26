@@ -479,6 +479,12 @@ scene.wearTheme(themeIndex);</code></pre>
             button need updating, including when a gesture changes a switch.</p>
             <p>For a custom High Wire camera, pass the same <code>WireWalk</code> pointer and
             <code>Avenue</code> to the camera helpers and <code>drawWireWalk()</code>.
+            In every theme, the walker darkens and a narrow rim of light follows her silhouette
+            as she approaches the sun or moon. Both effects extend beyond the visible halo and
+            peak as she crosses the disk. In daylight, the walker stays lighter than her base
+            colors even in front of the sun.
+            If the sky moves relative to the wire, pass its offset in avenue coordinates as the last
+            argument to <code>drawWireWalk()</code>. The offset defaults to zero.
             <code>walkerCameraTargetXAt()</code> takes the lead
             distance in avenue coordinates. A positive distance places the target on the side she faces.
             <code>walkerCameraPoseAt()</code> gives her horizontal position in avenue coordinates and

@@ -206,6 +206,7 @@ namespace ClaFi::PathArt
         };
 
         constexpr float k_cityParallax{ .5f };
+        constexpr float k_wireParallax{ 1.85f };
         constexpr WeatherLayer k_streetWeather{ .48f, .4f, .65f, .8f, 10 };
         constexpr WeatherLayer k_roofWeather{ .78f, .4f, .85f, 1.6f, 20 };
         constexpr WeatherLayer k_nearWeather{ 1.15f, .2f, .95f, 2.2f, 30 };
@@ -879,9 +880,10 @@ namespace ClaFi::PathArt
             k_streetLampDepths.back(), std::numeric_limits<float>::infinity());
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
             k_roofWeather, weather.isBlending ? &weather.roof : nullptr);
-        const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)),
+        const FloatPoint wireShift = camera.travel * k_wireParallax;
+        const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(wireShift)),
             city.lighting, k_wideCameraCoverage, k_turnSideMargin);
-        drawWireWalk(m_wireWalk, avenue, animation.time, cycle);
+        drawWireWalk(m_wireWalk, avenue, animation.time, cycle, -wireShift / avenue.scale);
     }
 
     HighWireScene::CityLayers& HighWireScene::cityLayers(const HighWireTheme lighting)
@@ -989,7 +991,7 @@ namespace ClaFi::PathArt
             pan.x = std::clamp(*followPanX + m_followReturnOffsetX * followReturnShare(animation.drawnAt),
                 allowedPan.left, allowedPan.right);
             const SceneFrame pannedFrame = frame.within(Matrix3x2::Translation(pan * citySize)
-                * Matrix3x2::Translation(m_swayPhase.pose.travel * 1.85f));
+                * Matrix3x2::Translation(m_swayPhase.pose.travel * k_wireParallax));
             const Avenue walkerView = avenueIn(pannedFrame, layout.theme, k_wideCameraCoverage, k_turnSideMargin);
             const float correction = followPanY(walkerView, animation, bounds) / (frame.toCanvas.d * citySize.y);
             pan.y = std::clamp(pan.y + correction, allowedPan.top, allowedPan.bottom);

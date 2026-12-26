@@ -7,6 +7,7 @@ import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
+import ClaFi.Core.Graphics.Cpu_PathPainter;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 import ClaFi.Core.System.Utils;
@@ -26,6 +27,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_hipHeight{ 68 };
+    constexpr float k_crownHeight{ 143 };
 
     // One switch for the A-line and waist: false restores the longer bodice and wider skirt.
     constexpr bool k_narrowerSilhouette{ false };
@@ -66,6 +68,66 @@ namespace ClaFi::PathArt::HighWire
         return std::min(along, contact) * (1 - std::max(along, contact));
     }
 
+    constexpr float k_backlightRadius{ 3.375f * k_moonHaloRadius };
+
+    struct Backlight
+    {
+        FloatPoint centerOnCanvas{};
+        float radiusInFigure{};
+        Color rimColor{};
+        float exposure{};
+
+        [[nodiscard]] Color shade(Color base) const;
+        void drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge = nullptr) const;
+    };
+
+    Color Backlight::shade(const Color base) const
+    {
+        if (exposure <= 0)
+        {
+            return Color::between(base, { 12, 14, 32, base.alpha }, -exposure);
+        }
+        // Lift the midtones most, preserving the dark ink and the brightest highlights.
+        const auto lift = [&](const ColorByte channel) {
+            return static_cast<ColorByte>(channel + exposure * channel * (1 - channel / 255.0f) + .5f);
+        };
+        return { lift(base.red), lift(base.green), lift(base.blue), base.alpha };
+    }
+
+    void Backlight::drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge) const
+    {
+        if (rimColor.isTransparent())
+        {
+            return;
+        }
+
+        const auto bounds = outline.controlBounds();
+        if (!bounds)
+        {
+            return;
+        }
+        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
+        // Keep the rim within half its reach of the silhouette, even at the corner farthest from the source.
+        constexpr float k_reach = 1.65f;
+        const FloatPoint farthest = (bounds->bottomRight() - source).componentMax(source - bounds->topLeft());
+        const float expansion = std::min(.006f, .5f * k_reach / std::max(1.0f, farthest.length()));
+        const Matrix3x2 rim = Matrix3x2::Translation(source * -expansion) * Matrix3x2::Scale(1 + expansion);
+        const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
+        constexpr float k_diskEdge = k_sunRadius / k_backlightRadius;
+        frame.drawPath(edge ? *edge : outline, { PathDrawLayer{
+            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = k_reach },
+            .brush = RadialGradient{
+                .center = source,
+                .radiusX = radiusInFigure,
+                .radiusY = radiusInFigure,
+                .stops = {
+                    { 0, rimColor }, { k_diskEdge, rimColor },
+                    { .65f, rimColor.faded(.52f) }, { 1, rimColor.withAlpha(0) }
+                }
+            }
+        } }, rim);
+    }
+
     struct Neckline
     {
         FloatPoint left;
@@ -82,7 +144,8 @@ namespace ClaFi::PathArt::HighWire
 
     void drawDress(const SceneFrame& torso, const float angle, const Matrix3x2& waistBend,
                    const Matrix3x2& chestBend, const WalkerPose& pose,
-                   const Neckline& neckline, const WirePass& pass, const float seconds, const HighWireTheme theme)
+                   const Neckline& neckline, const WirePass& pass, const float seconds, const HighWireTheme theme,
+                   const Backlight& backlight)
     {
         const float yaw = pose.chestYaw;
         const Matrix3x2 upperBend = waistBend * chestBend;
@@ -310,70 +373,78 @@ namespace ClaFi::PathArt::HighWire
         const auto edge = [&](float x, float y, float leftX, float leftY) {
             return bodiceAt(std::lerp(x, leftX, leftProfile), std::lerp(y, leftY, leftProfile));
         };
-        PixelPath dress;
-        dress.moveTo(upperBend.transform(neckline.left));
-        dress.quadTo(bodiceAt(0, -110), upperBend.transform(neckline.right));
-        dress.cubicTo(edge(7, -110, 8.6f, -111), edge(12, -105, 10, -106), edge(10, -100, 10, -103));
-        dress.quadTo(edge(7, -92, 7, -96), skirtEdge(1, 0));
+        const FloatPoint leftNeck = upperBend.transform(neckline.left);
+        const FloatPoint rightNeck = upperBend.transform(neckline.right);
+        const FloatPoint scoop = bodiceAt(0, -110);
+        // Only the outside edge catches the rim. The neckline lies against the skin.
+        PixelPath silhouette;
+        silhouette.moveTo(rightNeck);
+        silhouette.cubicTo(edge(7, -110, 8.6f, -111), edge(12, -105, 10, -106), edge(10, -100, 10, -103));
+        silhouette.quadTo(edge(7, -92, 7, -96), skirtEdge(1, 0));
         constexpr int sideSteps = 30;
         constexpr int edgeSteps = 56;
         for (int i = 1; i <= sideSteps; ++i)
         {
-            dress.lineTo(skirtEdge(1, static_cast<float>(i) / sideSteps));
+            silhouette.lineTo(skirtEdge(1, static_cast<float>(i) / sideSteps));
         }
         const FittedRow hemRow = fittedRowAt(1);
         for (int i = 1; i <= edgeSteps; ++i)
         {
-            dress.lineTo(surface(1 - static_cast<float>(i) / edgeSteps, hemRow));
+            silhouette.lineTo(surface(1 - static_cast<float>(i) / edgeSteps, hemRow));
         }
         for (int i = 1; i <= sideSteps; ++i)
         {
-            dress.lineTo(skirtEdge(0, 1 - static_cast<float>(i) / sideSteps));
+            silhouette.lineTo(skirtEdge(0, 1 - static_cast<float>(i) / sideSteps));
         }
 
-        dress.quadTo(edge(-7, -96, -7, -92), edge(-10, -103, -10, -100));
-        dress.cubicTo(edge(-10, -106, -12, -105), edge(-8.6f, -111, -7, -110),
-                      upperBend.transform(neckline.left));
+        silhouette.quadTo(edge(-7, -96, -7, -92), edge(-10, -103, -10, -100));
+        silhouette.cubicTo(edge(-10, -106, -12, -105), edge(-8.6f, -111, -7, -110), leftNeck);
+        PixelPath dress = silhouette;
+        dress.quadTo(scoop, rightNeck);
         dress.close();
         const float heading = std::cos(yaw);
         struct Fabric
         {
             Color bodice, waist, skirt, hem;
             Color upperPleat, middlePleat, lowerPleat;
-            Color lining, stitching;
+            Color lining;
         };
         static constexpr std::array<Fabric, k_cityThemeCount> k_fabrics{ {
             { // Sunset
                 0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
-                0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D, 0xB7F7BA77
+                0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D
             },
             { // Night
                 0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
-                0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70, 0xC8F6E9FF
+                0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70
             },
             { // Dawn
                 0xFF50243E, 0xFF8F3A62, 0xEAC05D80, 0xD3ED879E,
-                0x19542D46, 0x5661354D, 0x7878314A, 0xFF74304B, 0xCEFFDDD1
+                0x19542D46, 0x5661354D, 0x7878314A, 0xFF74304B
             },
             { // Midday
                 0xFF172E51, 0xFF175880, 0xEA127B96, 0xD337A0AA,
-                0x19131D40, 0x56133356, 0x78123857, 0xFF114465, 0xD7ADF3E7
+                0x19131D40, 0x56133356, 0x78123857, 0xFF114465
             },
             { // Twilight
                 0xFF49204E, 0xFFB05D73, 0xEAE7957D, 0xE6FFDA9D,
-                0x1967386A, 0x56A55661, 0x78BA6962, 0xFF863F5E, 0xDCFFF0BA
+                0x1967386A, 0x56A55661, 0x78BA6962, 0xFF863F5E
             },
             { // Snowfall
                 0xFF401F37, 0xFF821938, 0xEAAF2544, 0xD3DD4658,
-                0x19501B30, 0x5666162E, 0x78771931, 0xFF66142B, 0xCCFFD8BE
+                0x19501B30, 0x5666162E, 0x78771931, 0xFF66142B
             }
         } };
         const Fabric& fabric = k_fabrics[static_cast<std::size_t>(theme)];
-        torso.fillPath(dress,
-                  LinearGradient {
-                      { -10 * heading, -112 },
-                      { 2 * heading, -20 },
-                      { { 0, fabric.bodice }, { .43f, fabric.waist }, { .78f, fabric.skirt }, { 1, fabric.hem } } });
+        const Color bodice = backlight.shade(fabric.bodice);
+        torso.fillPath(dress, LinearGradient{
+            { -10 * heading, -112 },
+            { 2 * heading, -20 },
+            {
+                { 0, bodice }, { .43f, backlight.shade(fabric.waist) },
+                { .78f, backlight.shade(fabric.skirt) }, { 1, backlight.shade(fabric.hem) }
+            }
+        });
         // Project the same fabric pleats around each ring; they narrow as they pass around its side.
         constexpr int k_pleats{ 6 };
         constexpr int k_rowIntervals{ 24 };
@@ -387,6 +458,11 @@ namespace ClaFi::PathArt::HighWire
             pleatRows[i] = fittedRowAt(v);
             twist[i] = .16f * std::sin(3 * v) * v + wind * v * v;
         }
+        const Brush pleatShading = LinearGradient{ { 0, -86 }, { 0, -20 }, {
+            { 0, backlight.shade(fabric.upperPleat) },
+            { .48f, backlight.shade(fabric.middlePleat) },
+            { 1, backlight.shade(fabric.lowerPleat) }
+        } };
         PixelPath fold;
         std::array<FloatPoint, k_rowCount> returnEdge{};
         for (int pleat = 0; pleat < k_pleats; ++pleat)
@@ -403,8 +479,7 @@ namespace ClaFi::PathArt::HighWire
                         fold.lineTo(returnEdge[j]);
                     }
                     fold.close();
-                    torso.fillPath(fold, LinearGradient{ { 0, -86 }, { 0, -20 },
-                        { { 0, fabric.upperPleat }, { .48f, fabric.middlePleat }, { 1, fabric.lowerPleat } } });
+                    torso.fillPath(fold, pleatShading);
                 }
                 fold.clear();
                 visibleRows = 0;
@@ -441,7 +516,7 @@ namespace ClaFi::PathArt::HighWire
         }
         // A sliver of lining shows on the side lifted by the turn, then disappears as the skirt settles.
         const float flare = std::abs(hem.spin);
-        const Color liningColor = fabric.lining.withOpacity(.51f * flare);
+        const Color liningColor = backlight.shade(fabric.lining).withOpacity(.51f * flare);
         if (!liningColor.isTransparent())
         {
             PixelPath underside;
@@ -461,20 +536,19 @@ namespace ClaFi::PathArt::HighWire
             torso.fillPath(underside, SolidColor{ liningColor });
         }
 
-        // The front stitching slips out of sight just past either profile.
-        const float facingViewer = std::sin(yaw);
-        const Color stitching = fabric.stitching.faded(smoothStep(-.2f, 0, facingViewer));
-        if (!stitching.isTransparent())
         {
-            PixelPath stripe;
-            stripe.moveTo(bodiceAt(5 * heading, -112));
-            stripe.quadTo(bodiceAt(13 * heading, -105), bodiceAt(9.8f * heading, -99));
-            torso.drawPath(stripe, SolidColor{ stitching }, .75f);
+            const ScopedCanvasClip clip{ torso.canvas, dress, &torso.toCanvas };
+            const Color trim = Color::between(bodice, 0xFF000000, .10f);
+            PixelPath collar;
+            collar.moveTo(leftNeck);
+            collar.quadTo(scoop, rightNeck);
+            torso.drawPath(collar, SolidColor{ trim }, .84f);
         }
+        backlight.drawRim(torso, dress, &silhouette);
     }
 
     void drawEye(const SceneFrame& frame, const FloatPoint inner, const FloatPoint outer,
-        const float side, const float heading, const float blink)
+        const float side, const float heading, const float blink, const Backlight& backlight)
     {
         const float width = side * (outer.x - inner.x);
         const float visibility = smoothStep(.36f, 1.85f, width);
@@ -484,8 +558,8 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const float height = std::min(1.0f, width / 3.70f);
-        const auto ink = [&](Color color) {
-            return SolidColor{ color.withOpacity(visibility) };
+        const auto ink = [&](const Color color, const float opacity = 1.0f) {
+            return SolidColor{ backlight.shade(color).withOpacity(opacity * visibility) };
         };
         const auto point = [&](float across, float down) {
             return FloatPoint::between(inner, outer, across) + FloatPoint{ 0, down };
@@ -505,7 +579,7 @@ namespace ClaFi::PathArt::HighWire
             eye.cubicTo(lowerOuter, lowerInner, inner);
             eye.close();
             frame.fillPath(eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
-                Color(0xFFBD9E98).withOpacity(visibility), Color(0xFFFFEFDA).withOpacity(visibility)));
+                ink(0xFFBD9E98).color, ink(0xFFFFEFDA).color));
 
             // The lids slide over the iris as she blinks.
             const ScopedCanvasClip lids{ frame.canvas, eye, &frame.toCanvas };
@@ -513,7 +587,7 @@ namespace ClaFi::PathArt::HighWire
             const float radius = std::min(1.52f - .32f * heading * heading, .30f * width);
             frame.fillEllipse(center, radius, 1.52f, ink(0xFF39212C));
             frame.fillEllipse(center, .85f * radius, 1.29f, LinearGradient::Simple({ 0, -.85f }, { 0, 1.20f },
-                Color(0xFF43202D).withOpacity(visibility), Color(0xFFFFBE58).withOpacity(visibility)));
+                ink(0xFF43202D).color, ink(0xFFFFBE58).color));
             frame.fillEllipse(center, .56f * radius, .85f, ink(0xFF211824));
 
             // The figure reverses at the end of the wire. The light stays on the same side.
@@ -537,7 +611,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath lowerLid;
         lowerLid.moveTo(inner);
         lowerLid.cubicTo(lowerInner, lowerOuter, outer);
-        frame.drawPath(lowerLid, SolidColor{ Color(0xFF492934).withOpacity(.56f * visibility) }, .13f);
+        frame.drawPath(lowerLid, ink(0xFF492934, .56f), .13f);
 
         PixelPath brow;
         brow.moveTo(point(.06f, -2.78f));
@@ -545,11 +619,137 @@ namespace ClaFi::PathArt::HighWire
         brow.quadTo(point(.62f, -2.85f), point(.12f, -2.30f));
         brow.quadTo(point(.01f, -2.20f), point(.06f, -2.78f));
         brow.close();
-        frame.fillPath(brow, SolidColor{ Color(0xFF412A32).withOpacity(.87f * visibility) });
+        frame.fillPath(brow, ink(0xFF412A32, .87f));
     }
 
-    void drawFace(const SceneFrame& frame, const float heading, const float facingViewer,
-        const float blink, const Color skin)
+    constexpr float k_bunRadiusX{ 6 };
+    constexpr float k_bunRadiusY{ 5.3f };
+
+    struct HeadRim
+    {
+        PixelPath outline;
+        PixelPath edge;
+    };
+
+    // The full outline clips the rim. The broad stroke stops where the finer jaw light takes over.
+    [[nodiscard]] HeadRim headOutline(const PixelPath& neck, const PixelPath& face, const PixelPath& ridge,
+        const PixelPath& hair, const FloatPoint bunCenter, const bool mirrored, const float jawShare)
+    {
+        const auto contour = [](const PixelPath& path, const bool reverse) {
+            Cpu::BakedPixelPath baked;
+            baked.bake(path, Cpu::CurveQuality::VeryHigh);
+            std::vector<FloatPoint> points;
+            points.reserve(baked.points().size());
+            for (const auto& point : baked.points())
+            {
+                if (points.empty() || point.coord != points.back())
+                {
+                    points.push_back(point.coord);
+                }
+            }
+            if (reverse)
+            {
+                std::ranges::reverse(points);
+            }
+            return points;
+        };
+        PixelPath bun;
+        bun.addCubicEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY);
+        // Follow the contours clockwise, starting on the neck below the jaw.
+        const std::array contours = {
+            contour(neck, mirrored), contour(face, false), contour(ridge, mirrored),
+            contour(hair, !mirrored), contour(bun, false)
+        };
+        std::size_t part = 0;
+        std::size_t edge = 1;
+        FloatPoint start = contours[0].front();
+        HeadRim rim;
+        rim.outline.moveTo(start);
+        rim.edge.moveTo(start);
+        const float jawY = std::lerp(-118.0f, -120.3f, jawShare);
+        const float throatY = std::lerp(-121.0f, -117.45f, jawShare);
+        // Allow a crossing between successive vertices. A degenerate outline must not stall the scene.
+        std::size_t vertices = 0;
+        for (const auto& points : contours)
+        {
+            vertices += points.size();
+        }
+        for (std::size_t remaining = 2 * vertices; remaining > 0; --remaining)
+        {
+            const FloatPoint step = contours[part][edge] - start;
+            float fraction = 1;
+            std::size_t nextPart = part;
+            std::size_t nextEdge = edge + 1;
+            for (std::size_t i = 0; i < contours.size(); ++i)
+            {
+                if (i == part)
+                {
+                    continue;
+                }
+                // Follow the other contour at the first crossing into its interior.
+                const auto& other = contours[i];
+                for (std::size_t j = 1; j < other.size(); ++j)
+                {
+                    const FloatPoint across = other[j] - other[j - 1];
+                    const float area = across.cross(step);
+                    if (area <= 0)
+                    {
+                        continue;
+                    }
+                    const FloatPoint delta = other[j - 1] - start;
+                    const float along = across.cross(delta);
+                    const float through = step.cross(delta);
+                    if (along >= 0 && along <= fraction * area && through >= 0 && through < area)
+                    {
+                        fraction = along / area;
+                        nextPart = i;
+                        nextEdge = j;
+                    }
+                }
+            }
+            const FloatPoint end = nextPart == part ? contours[part][edge] : start + step * fraction;
+            rim.outline.lineTo(end);
+
+            // End the broad light on either side of the jaw so the throat cannot brighten the taper.
+            const bool throat = part == 0 && (mirrored ? start.x < 0 : start.x > 0);
+            const auto clearance = [&](const FloatPoint point) {
+                if (part == 1)
+                {
+                    return jawY - point.y;
+                }
+                return throat ? point.y - throatY : 1.0f;
+            };
+            const float a = clearance(start);
+            const float b = clearance(end);
+            if (a > 0 || b > 0)
+            {
+                const FloatPoint from = a >= 0 ? start : FloatPoint::between(start, end, a / (a - b));
+                const FloatPoint to = b >= 0 ? end : FloatPoint::between(start, end, a / (a - b));
+                if (rim.edge.currentPoint() != from)
+                {
+                    rim.edge.moveTo(from);
+                }
+                rim.edge.lineTo(to);
+            }
+            start = end;
+            part = nextPart;
+            edge = nextEdge;
+            if (edge == contours[part].size())
+            {
+                if (part == 0)
+                {
+                    rim.outline.close();
+                    return rim;
+                }
+                edge = 1;
+            }
+        }
+        return {};
+    }
+
+    std::pair<PixelPath, PixelPath> drawFaceAndNeck(const SceneFrame& frame, const PixelPath& neck,
+        const float heading, const float facingViewer, const float blink, const Color skin,
+        const Backlight& backlight, const float jawShare)
     {
         const auto project = [&](float across, float forward, float y) {
             return FloatPoint{ across * facingViewer + forward * heading, y };
@@ -573,6 +773,12 @@ namespace ClaFi::PathArt::HighWire
         const auto [leftJaw, rightJaw] = section(8.1f, -3.2f - 1.8f * oblique, 11.32f + .35f * oblique, -123.25f);
         const FloatPoint chin = project(0, 10.05f - 1.9f * oblique, -118.15f - .65f * oblique);
         const auto [leftChin, rightChin] = section(4.3f, 1.2f + 1.55f * oblique, 11.57f - 1.25f * oblique, chin.y);
+
+        frame.fillPath(neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
+            Color::between(skin, backlight.shade(0xFF49343D), .40f * (1 - smoothStep(0, .65f, -facingViewer))), skin));
+
+        const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
+            skin, Color::between(skin, backlight.shade(0xFF412731), .13f * front));
         PixelPath face;
         face.moveTo(leftBrow);
         face.cubicTo({ leftBrow.x, -138 }, { rightBrow.x, -138 }, rightBrow);
@@ -581,8 +787,6 @@ namespace ClaFi::PathArt::HighWire
         face.cubicTo(leftChin, leftJaw, leftCheek);
         face.cubicTo(leftSocket, leftTemple, leftBrow);
         face.close();
-        const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
-            skin, Color::between(skin, 0xFF412731, .13f * front));
         frame.fillPath(face, complexion);
 
         const auto mouth = [&](float depth, float y) {
@@ -607,11 +811,33 @@ namespace ClaFi::PathArt::HighWire
         ridge.lineTo(project(0, 7, -131.5f));
         ridge.close();
         frame.fillPath(ridge, complexion);
+        if (jawShare > 0 && !backlight.rimColor.isTransparent())
+        {
+            // The broad glow under the chin narrows to a fine line as the jaw crosses the neck.
+            const ScopedCanvasClip clip{ frame.canvas, face, &frame.toCanvas };
+            const Color light = backlight.rimColor.faded(.9f * jawShare);
+            const Color clear = light.withAlpha(0);
+            const auto jawGlow = [&](const float width, std::vector<GradientStop> stops) {
+                return PathDrawLayer{
+                    .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = width },
+                    .brush = RadialGradient{
+                        .center = chin,
+                        .radiusX = 13.0f * std::abs(heading),
+                        .radiusY = 5.0f,
+                        .stops = std::move(stops)
+                    }
+                };
+            };
+            frame.drawPath(face, {
+                jawGlow(1.55f, { { 0, light }, { .3f, light.faded(.57f) }, { .55f, clear } }),
+                jawGlow(.95f, { { 0, clear }, { .3f, light.faded(.4f) }, { .55f, light.faded(.58f) }, { 1, clear } })
+            });
+        }
 
         const float noseVisibility = smoothStep(.2f, .74f, facingViewer);
         if (noseVisibility > 0)
         {
-            const Color shadow = Color::between(skin, 0xFF382632, .55f);
+            const Color shadow = Color::between(skin, backlight.shade(0xFF382632), .55f);
             const FloatPoint bridge = project(0, 10.82f, -128.8f);
             const FloatPoint tip = project(0, 13.36f, -126.08f);
             const FloatPoint radius{ .25f, 0 };
@@ -656,7 +882,7 @@ namespace ClaFi::PathArt::HighWire
             lips.quadTo(lipSeam + FloatPoint{ 0, .86f + .67f * front }, left);
             lips.close();
             // Match the profile color even as the shading beneath the lips changes.
-            const Color lipstick = Color::between(skin, 0xFF382632, .34f);
+            const Color lipstick = Color::between(skin, backlight.shade(0xFF382632), .34f);
             frame.fillPath(lips, SolidColor{ lipstick.withOpacity(lipVisibility) });
         }
 
@@ -685,12 +911,14 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint inner = eyePoint(1.98f, 9.78f, k_eyeY + .20f);
             const float temple = 7.36f - (farSide > 0 ? 0 : .70f * oblique);
             const FloatPoint outer = eyePoint(temple, 6.45f, k_eyeY - .16f);
-            drawEye(frame, inner, outer, side, heading, blink);
+            drawEye(frame, inner, outer, side, heading, blink, backlight);
         }
+        return { std::move(face), std::move(ridge) };
     }
 
     void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
-                  const float profileTilt, const float stabilize, const float blink, const Color skin)
+                  const float profileTilt, const float stabilize, const float blink, const Color skin,
+                  const Backlight& backlight, const Backlight& hairLight)
     {
         const float c = std::cos(yaw);
         const float side = c >= 0 ? 1.0f : -1.0f;
@@ -715,9 +943,20 @@ namespace ClaFi::PathArt::HighWire
         const float back = std::max(0.0f, -facingViewer);
         const float bunX = -12.6f * c;
         const float bunY = -125.8f - 6.4f * front * front;
+        const FloatPoint bunCenter = { bunX, bunY };
         // Two long S-curves and one short nape wisp make the chignon.
         if (std::abs(c) > .2f)
         {
+            const Color strandRim = backlight.rimColor.faded(.42f);
+            const auto drawStrand = [&](const PixelPath& strand, const Color color, const float width) {
+                // Each strand is too thin for an inner rim. Lay the light behind it.
+                if (!strandRim.isTransparent())
+                {
+                    f.drawPath(strand, SolidColor{ strandRim }, width + .46f,
+                        StrokeCap::Round, Matrix3x2::Translation(-.18f * c, -.2f));
+                }
+                f.drawPath(strand, SolidColor{ hairLight.shade(color) }, width);
+            };
             for (int i = 0; i < 2; ++i)
             {
                 const float length = i == 0 ? 16.4f : 13.2f;
@@ -728,15 +967,16 @@ namespace ClaFi::PathArt::HighWire
                 strand.cubicTo({ bunX - 4.6f * c, bunY - lift + 1.4f * i },
                                { bunX - 9.6f * c, bunY + drop + 1.4f * i },
                                { bunX - length * c, bunY - .4f + 1.7f * i + breeze * .25f });
-                f.drawPath(strand, SolidColor{ 0xFF5A3E41 }, .72f - .08f * i);
+                drawStrand(strand, 0xFF5A3E41, .72f - .08f * i);
             }
             PixelPath napeWisp;
             napeWisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
             napeWisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
                             { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
-            f.drawPath(napeWisp, SolidColor{ 0xFF4A343C }, .5f);
+            drawStrand(napeWisp, 0xFF4A343C, .5f);
         }
-        f.fillEllipse({ bunX, bunY }, 6.0f, 5.3f, SolidColor{ 0xFF44313A });
+        const Color bun = hairLight.shade(0xFF44313A);
+        f.fillEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY, SolidColor{ bun });
         PixelPath neck;
         neck.moveTo(nape);
         neck.quadTo(point(-.1f, -116.6f, -3.5f, -116.3f), point(-4.6f, -123.3f, -4.85f, -123.3f));
@@ -745,10 +985,8 @@ namespace ClaFi::PathArt::HighWire
         neck.lineTo(throat + FloatPoint{ 0, 5 });
         neck.lineTo(nape + FloatPoint{ 0, 5 });
         neck.close();
-        f.fillPath(neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
-            Color::between(skin, 0xFF49343D, .40f * (1 - smoothStep(0, .65f, back))), skin));
-
-        drawFace(f, c, facingViewer, blink, skin);
+        const float jawShare = smoothStep(.4f, .9f, std::abs(c));
+        const auto [face, ridge] = drawFaceAndNeck(f, neck, c, facingViewer, blink, skin, backlight, jawShare);
 
         const float threeQuarterView = 2 * c * facingViewer;
         const FloatPoint farEdge = point(12, -134, 11.5f, -128.7f) +
@@ -794,17 +1032,22 @@ namespace ClaFi::PathArt::HighWire
             hair.quadTo(farFringe(11.5f, -127.5f), farEdge);
         }
         hair.close();
-        f.fillPath(hair, SolidColor{ 0xFF382C35 });
+        f.fillPath(hair, SolidColor{ hairLight.shade(0xFF382C35) });
 
         if (back > 0)
         {
-            f.fillEllipse({ bunX, bunY }, 6.0f, 5.3f,
-                SolidColor{ Color(0xFF44313A).withOpacity(smoothStep(0, .75f, back)) });
+            f.fillEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY,
+                SolidColor{ bun.withOpacity(smoothStep(0, .75f, back)) });
+        }
+        if (!backlight.rimColor.isTransparent())
+        {
+            const HeadRim rim = headOutline(neck, face, ridge, hair, bunCenter, c < 0, jawShare);
+            backlight.drawRim(f, rim.outline, &rim.edge);
         }
     }
 
     void drawArm(const SceneFrame& frame, const float side, const float yaw, const float opening, const float sway,
-        const Color skin)
+        const Color skin, const Backlight& backlight)
     {
         const float c = std::cos(yaw);
         const float front = std::abs(std::sin(yaw));
@@ -837,10 +1080,12 @@ namespace ClaFi::PathArt::HighWire
         arm.quadTo(atSide(shoulderX + .5f, -99.5f), atSide(shoulderX - 5.2f, -104.8f));
         arm.close();
         frame.fillPath(arm, SolidColor{ skin });
+        backlight.drawRim(frame, arm);
     }
 
     void drawLeg(const SceneFrame& world, const WalkerFoot& foot, const FloatPoint worldHip,
-                 const float floorAtBall, const float worldGrade, const float standing, const Color skinColor)
+                 const float floorAtBall, const float worldGrade, const float standing, const Color skinColor,
+                 const Backlight& backlight)
     {
         const SolidColor skin{ skinColor };
         const float heading = std::cos(foot.yaw);
@@ -872,6 +1117,7 @@ namespace ClaFi::PathArt::HighWire
         leg.quadTo({ hip.x + 7 + 14 * slope, hip.y + 14 }, { hip.x + 5.8f, hip.y });
         leg.close();
         frame.fillPath(leg, skin);
+        backlight.drawRim(frame, leg);
         const float heelY = ground - foot.lift - foot.rock - heelOff;
         const float toeY = floorAtBall - 0.55f * foot.lift;
         const float left = std::min(heelX - 1.7f, -1.3f - .95f * front);
@@ -894,8 +1140,9 @@ namespace ClaFi::PathArt::HighWire
         sole.quadTo({ right + .08f, rightSole + .05f }, { toeX, rightSole + .05f });
         sole.quadTo({ toeX - .1f, rightSole - .7f }, { right - .2f, rightSole - .9f });
         sole.quadTo({ std::lerp(heelX, right, .6f), rightSole - 2.2f }, { heelX + 1.45f, ankle.y - 1.85f });
-        sole.close();
+        // The fill closes the sole. The open outline keeps the rim off the ankle joint.
         frame.fillPath(sole, skin);
+        backlight.drawRim(frame, sole);
     }
 
     template<typename GroundHeight>
@@ -924,7 +1171,8 @@ namespace ClaFi::PathArt::HighWire
 
     template<typename GroundHeight>
     void drawWalkerFigure(const SceneFrame& figure, const WirePass& pass, const WalkerPose& pose,
-        const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height)
+        const float seconds, const float angle, const HighWireTheme theme, const GroundHeight& height,
+        const Backlight& backlight)
     {
         const float hipAcross = hipOffset(pose);
         const auto [bodyX, bodyHeight] = walkerBodyOrigin(pose, hipAcross, height);
@@ -953,14 +1201,19 @@ namespace ClaFi::PathArt::HighWire
         {
             Color legs, arms, face;
         };
-        constexpr Skin k_day{ 0xFF7E5343, 0xFF63413E, 0xFF5C3B38 };
+        constexpr Skin k_day{ 0xFF966754, 0xFF7B554F, 0xFF744F49 };
         constexpr Skin k_night{ 0xFFAA8582, 0xFFAA8787, 0xFFA38386 };
         constexpr Skin k_twilight{ 0xFFF9C49C, 0xFFFFD1AD, 0xFFF0B596 };
-        const Skin skin = theme == HighWireTheme::Twilight ? k_twilight : isMoonlit(theme) ? k_night : k_day;
+        const Skin base = theme == HighWireTheme::Twilight ? k_twilight : isMoonlit(theme) ? k_night : k_day;
+        const Skin skin = {
+            backlight.shade(base.legs),
+            backlight.shade(base.arms),
+            backlight.shade(base.face)
+        };
         drawLeg(figure, pose.farFoot, { bodyX + hipAcross, bodyHeight - k_hipHeight }, farHeight,
-            farGrade, pose.standing, skin.legs);
+            farGrade, pose.standing, skin.legs, backlight);
         drawLeg(figure, pose.nearFoot, { bodyX - hipAcross, bodyHeight - k_hipHeight }, nearHeight,
-            nearGrade, pose.standing, skin.legs);
+            nearGrade, pose.standing, skin.legs, backlight);
         const SceneFrame torso = figure.within(Matrix3x2::Translation(bodyX, bodyHeight));
         const Matrix3x2 lean = Matrix3x2::Translation(0, k_waistY) * Matrix3x2::RotationDeg(pose.lean) *
                                Matrix3x2::Translation(0, -k_waistY);
@@ -971,14 +1224,19 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame upper = torso.within(upperBend);
         const float sway = (pose.strideArmSway + std::sin(3 * angle - .4f) +
             pose.standing * .55f * std::sin(5 * angle - .4f)) * std::cos(pose.chestYaw);
-        drawArm(upper, -1, pose.chestYaw, pose.opening, sway, skin.arms);
-        drawArm(upper, 1, pose.chestYaw, pose.opening, sway, skin.arms);
+        drawArm(upper, -1, pose.chestYaw, pose.opening, sway, skin.arms, backlight);
+        drawArm(upper, 1, pose.chestYaw, pose.opening, sway, skin.arms, backlight);
         const Neckline neckline = necklineAt(pose.chestYaw);
         const float blink = dormerEyeOpening(fractionalPart(angle / (4 * k_2Pi) - 4.0f / k_sceneSeconds) *
             k_sceneSeconds);
+        Backlight hairAndDressLight = backlight;
+        if (!isMoonlit(theme))
+        {
+            hairAndDressLight.exposure -= .25f;
+        }
         drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
-            -1.2f, -.4f * pose.lean, blink, skin.face);
-        drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds, theme);
+            -1.2f, -.4f * pose.lean, blink, skin.face, backlight, hairAndDressLight);
+        drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds, theme, hairAndDressLight);
     }
 
     float loadedWireHeight(const WireSpan& wire, const WalkerPose& pose, const float direction, const float x)
@@ -993,7 +1251,8 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
-                    const float seconds, const float angle, const float direction, const HighWireTheme theme)
+                    const float seconds, const float angle, const float direction, const HighWireTheme theme,
+                    const Backlight& backlight)
     {
         const auto worldHeight = [&](float x) {
             return loadedWireHeight(wire, pose, direction, x);
@@ -1015,7 +1274,8 @@ namespace ClaFi::PathArt::HighWire
         const auto topOfWire = [&](const float x) {
             return worldHeight(direction * x) - .5f * wire.thickness;
         };
-        drawWalkerFigure(world.within(Matrix3x2::Scale(direction, 1)), pass, pose, seconds, angle, theme, topOfWire);
+        drawWalkerFigure(world.within(Matrix3x2::Scale(direction, 1)), pass, pose, seconds, angle, theme,
+            topOfWire, backlight);
     }
 
     void drawRooftopsIcon(Canvas& canvas, const FloatRect& bounds)
@@ -1031,7 +1291,7 @@ namespace ClaFi::PathArt::HighWire
         const WirePass pass;
         WalkerPose pose = pass.poseAt(0);
         pose.standing = 1;
-        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, HighWireTheme::Sunset);
+        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, HighWireTheme::Sunset, {});
     }
 
     struct WalkStart
@@ -1293,7 +1553,6 @@ namespace ClaFi::PathArt::HighWire
             Matrix3x2::Scale(crossing.direction * crossing.scale, crossing.scale);
         const float hipAcross = hipOffset(pose);
         const FloatPoint body = walkerBodyOrigin(pose, hipAcross, topOfWire);
-        constexpr float k_crownHeight{ 143.0f };
         const float crown = figure.transform(body + FloatPoint{ 0, -k_crownHeight }).y;
         const auto sole = [&](const WalkerFoot& foot) {
             return figure.transform({ foot.ballX, topOfWire(foot.ballX) - .55f * foot.lift }).y;
@@ -1302,13 +1561,32 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue& avenue,
-        const SceneTime time, const float cycle)
+        const SceneTime time, const float cycle, const FloatPoint skyOffset)
     {
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(crossing.origin)
             * Matrix3x2::Scale(crossing.scale));
         const WireSpan wire = wireForCrossing(crossing, cycle);
-        drawWalker(figure, wire, crossing.pass, crossing.pass.poseAt(crossing.seconds), crossing.seconds,
-            4 * k_2Pi * cycle, crossing.direction, avenue.theme);
+        const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
+        const FloatPoint source = sunPosition(avenue) + skyOffset;
+        const float x = crossing.direction * pose.bodyX;
+        const float y = loadedWireHeight(wire, pose, crossing.direction, x);
+        const FloatPoint onWire = crossing.origin + FloatPoint{ x, y } * crossing.scale;
+        // The midday sun crosses the upper body. In the other skies the disk lies below the wire.
+        const float crown = onWire.y - k_crownHeight * crossing.scale;
+        const FloatPoint nearest{ onWire.x, std::clamp(source.y, crown, onWire.y) };
+        const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
+        const bool moonlit = isMoonlit(avenue.theme);
+        const Color moonRim = avenue.theme == HighWireTheme::Twilight ? 0xFFFFE6C6 : 0xFFDCF1FF;
+        const Color rim = moonlit ? moonRim : cityPalette(avenue.theme).sunDisk;
+        // Keep some daylight on the figure even as she crosses the sun.
+        const Backlight backlight{
+            avenue.frame.toCanvas.transform(source),
+            k_backlightRadius / crossing.scale,
+            rim.withOpacity((moonlit ? .48f : .64f) * strength),
+            moonlit ? -.30f * strength : std::lerp(1.0f, .50f, strength)
+        };
+        drawWalker(figure, wire, crossing.pass, pose, crossing.seconds, 4 * k_2Pi * cycle,
+            crossing.direction, avenue.theme, backlight);
     }
 }

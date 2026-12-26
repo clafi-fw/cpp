@@ -526,7 +526,7 @@ namespace ClaFi::PathArt::HighWire
                 { .32f, colors.upper }, { .50f, colors.lower },
                 { .65f, colors.horizon }, { 1, colors.base }
             } });
-            sky.drawGlow(sun, 132, palette.sunGlow);
+            sky.drawGlow(sun, k_moonHaloRadius, palette.sunGlow);
             sky.drawGlow(sun, 61, colors.innerGlow);
         }
         else

@@ -32,5 +32,6 @@ namespace ClaFi::PathArt::HighWire
     // The projected crown and soles, in canvas coordinates.
     export std::pair<float, float> walkerVerticalSpanOnCanvas(std::shared_ptr<const WireWalk>& walk,
         const Avenue&, SceneTime, float cycle);
-    export void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle);
+    export void drawWireWalk(std::shared_ptr<const WireWalk>& walk, const Avenue&, SceneTime, float cycle,
+        FloatPoint skyOffset = {});
 }

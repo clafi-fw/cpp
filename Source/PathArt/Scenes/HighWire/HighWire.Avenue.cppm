@@ -69,6 +69,7 @@ namespace ClaFi::PathArt::HighWire
     inline constexpr float k_avenueHeight{ 670 };
     inline constexpr float k_rooftopHorizonShare{ .645f };
     export inline constexpr float k_sunRadius{ 38 };
+    export inline constexpr float k_moonHaloRadius{ 132 };
     export inline constexpr std::array<float, 5> k_buildingDepths{ 0.0f, 0.16f, 0.36f, 0.67f, 1.12f };
     export inline constexpr auto k_buildingLayerEdges = [] {
         std::array<float, k_buildingDepths.size() + 1> edges{};
