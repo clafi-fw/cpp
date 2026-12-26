@@ -504,9 +504,9 @@ namespace ClaFi::PathArt::HighWire
         return isMoonlit(theme) ? 1.05f : .76f;
     }
 
-    Color roomLight(const AvenueHaze& haze, const Color light, const std::size_t lightIndex)
+    Color roomLight(const Color light, const std::size_t lightIndex)
     {
-        return haze.glowing(Color::between(light, k_roomLights[lightIndex], .55f));
+        return Color::between(light, k_roomLights[lightIndex], .55f);
     }
 
     Color windowGlow(const HighWireTheme theme, const AvenueHaze& haze, const Color light)
@@ -556,41 +556,6 @@ namespace ClaFi::PathArt::HighWire
             visit(center - .05f * story, center + .05f * story);
         }
     }
-
-    // Window colors enter and leave the scene as sRGB. Keep the light linear between reflections.
-    struct WindowLight
-    {
-        float red{}, green{}, blue{};
-
-        static WindowLight From(const Color color, const float intensity = 1)
-        {
-            const auto channel = [intensity](const ColorByte value) {
-                const float c = value / 255.0f;
-                return intensity * (c <= .04045f ? c / 12.92f : std::pow((c + .055f) / 1.055f, 2.4f));
-            };
-            return { channel(color.red), channel(color.green), channel(color.blue) };
-        }
-
-        constexpr WindowLight operator+(const WindowLight other) const
-        {
-            return { red + other.red, green + other.green, blue + other.blue };
-        }
-
-        Color displayColor() const
-        {
-            const auto channel = [](float light) {
-                // Leave midtones alone and roll the highlights toward white after summing the sources.
-                constexpr float k_knee{ .72f };
-                if (light > k_knee)
-                {
-                    light = 1 - (1 - k_knee) * std::exp((k_knee - light) / (1 - k_knee));
-                }
-                const float c = light <= .0031308f ? 12.92f * light : 1.055f * std::pow(light, 1 / 2.4f) - .055f;
-                return static_cast<ColorByte>(std::lround(255 * c));
-            };
-            return { channel(red), channel(green), channel(blue) };
-        }
-    };
 
     void projectStreet(const Avenue& avenue, const WindowProjection& projection, const Color tint,
         const float lightShare, const float back, const float front, const auto& paint)
@@ -663,23 +628,25 @@ namespace ClaFi::PathArt::HighWire
             panel(surround, 0, 1, floors - k_shopFacadeFloors, floors);
             const AvenueHaze haze = avenue.streetHaze(building.front);
             const auto material = [&](const Color color) {
-                return WindowLight::From(Color::between(tint, haze(ambientColor(avenue.theme, color)), projection.reflectance));
+                return LinearLight::From(Color::between(tint, haze(ambientColor(avenue.theme, color)), projection.reflectance));
             };
             paint(facade, material(k_wallShadow));
             paint(surround, material(shop.lacquer));
             paint(ledges, material(0xFF956F64));
             const Color light = buildingLight(avenue.theme, building.index);
+            const float exposure = lightShare * lampExposure(avenue.theme);
+            const LinearLight background = LinearLight::From(tint) + haze.scatteredLight(exposure);
             const auto reflectedLight = [&](const Color color) {
-                return WindowLight::From(tint) + WindowLight::From(color, lightShare * lampExposure(avenue.theme));
+                return background + LinearLight::From(color, exposure);
             };
             for (std::size_t i = 0; i < lights.size(); ++i)
             {
                 if (!lights[i].isEmpty())
                 {
-                    paint(lights[i], reflectedLight(roomLight(haze, light, i)));
+                    paint(lights[i], reflectedLight(roomLight(light, i)));
                 }
             }
-            paint(displays, reflectedLight(haze.glowing(shop.windowLight)));
+            paint(displays, reflectedLight(shop.windowLight));
         });
     }
 
@@ -687,7 +654,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const Color tint = ambientColor(avenue.theme, 0xFF242338);
         projectStreet(avenue, projection, tint, .28f, 0, std::numeric_limits<float>::infinity(),
-            [&](const PixelPath& path, const WindowLight light) {
+            [&](const PixelPath& path, const LinearLight light) {
                 wall.fillPath(path, SolidColor{ light.displayColor() });
             });
     }
@@ -710,7 +677,7 @@ namespace ClaFi::PathArt::HighWire
     struct ReflectedTube
     {
         PixelPath path;
-        WindowLight light;
+        LinearLight light;
         float width;
     };
 
@@ -723,7 +690,8 @@ namespace ClaFi::PathArt::HighWire
             for (NeonTube& tube : sign)
             {
                 tube.path.transform(transform);
-                const WindowLight light = WindowLight::From(haze.glowing(tube.emission), .66f * lampExposure(avenue.theme));
+                const float exposure = .66f * lampExposure(avenue.theme);
+                const LinearLight light = LinearLight::From(tube.emission, exposure) + haze.scatteredLight(exposure);
                 tubes.push_back({ std::move(tube.path), light, width });
             }
         };
@@ -786,13 +754,6 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    Color addReflectedLight(const Color street, const Color emission)
-    {
-        // A highlight already mapped to display white must not dim at the edge of a halo.
-        const Color lit = (WindowLight::From(street) + WindowLight::From(emission)).displayColor();
-        return { std::max(street.red, lit.red), std::max(street.green, lit.green), std::max(street.blue, lit.blue) };
-    }
-
     struct WindowPanes
     {
         PixelPath street;
@@ -820,9 +781,9 @@ namespace ClaFi::PathArt::HighWire
         const AvenueHaze haze = avenue.streetHaze(building.front);
         const float ground = avenue.height - avenue.horizon;
         const float span = ground * building.front;
-        const auto glass = [&](const float reflectance, const WindowLight emission) {
+        const auto glass = [&](const float reflectance, const LinearLight emission) {
             const auto reflected = [&](const Color color) {
-                return (WindowLight::From(haze(color), reflectance) + emission).displayColor();
+                return (LinearLight::From(haze(color), reflectance) + emission).displayColor();
             };
             return LinearGradient{ { 0, avenue.horizon - .5f * span }, { 0, avenue.horizon + span }, {
                 { 0, reflected(sky.upper) }, { 1.0f / 3, reflected(lowSky) },
@@ -845,12 +806,12 @@ namespace ClaFi::PathArt::HighWire
         struct Surface
         {
             PixelPath path;
-            WindowLight light;
+            LinearLight light;
         };
         std::vector<Surface> surfaces;
         const Color tint = haze(Color::between(sky.upper, lowSky, .46f));
         projectStreet(avenue, projection, tint, .20f, building.back / distance,
-            building.front / distance, [&](PixelPath& path, const WindowLight light) {
+            building.front / distance, [&](PixelPath& path, const LinearLight light) {
                 surfaces.push_back({ std::move(path), light });
             });
         const SceneFrame reflection = frame.within(Matrix3x2{
@@ -862,8 +823,8 @@ namespace ClaFi::PathArt::HighWire
         const auto neon = reflectedNeon(avenue, -building.side, curb, building.curb * building.back,
             building.curb * building.front, [](FloatPoint) { return Matrix3x2::Scale(-1, 1); });
         constexpr float k_streetReflectance{ .70f };
-        const WindowLight skyLight = WindowLight::From(haze(lowSky), k_streetReflectance);
-        const auto draw = [&](const WindowPanes& panes, const WindowLight emission) {
+        const LinearLight skyLight = LinearLight::From(haze(lowSky), k_streetReflectance);
+        const auto draw = [&](const WindowPanes& panes, const LinearLight emission) {
             if (!panes.end.isEmpty())
             {
                 frame.fillPath(panes.end, glass(.47f, emission));
@@ -878,7 +839,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 for (const ReflectedTube& tube : neon)
                 {
-                    const WindowLight light = tube.light + emission;
+                    const LinearLight light = tube.light + emission;
                     const Color glow = (skyLight + light).displayColor();
                     reflection.drawPath(tube.path, {
                         PathDrawLayer::OuterGlow(glow.withOpacity(.54f), 3 * tube.width, StrokeCap::Round, GlowFalloff::Smooth),
@@ -889,11 +850,12 @@ namespace ClaFi::PathArt::HighWire
         };
         draw(windows.unlit, {});
         const float exposure = lampExposure(avenue.theme);
+        const LinearLight scattered = haze.scatteredLight(exposure);
         for (std::size_t i = 0; i < windows.lit.size(); ++i)
         {
-            draw(windows.lit[i], WindowLight::From(roomLight(haze, lamp, i), exposure));
+            draw(windows.lit[i], LinearLight::From(roomLight(lamp, i), exposure) + scattered);
         }
-        draw(windows.behindNeon, WindowLight::From(lamp, .06f * exposure));
+        draw(windows.behindNeon, LinearLight::From(lamp, .06f * exposure));
     }
 
     struct Curtains

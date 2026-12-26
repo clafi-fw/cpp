@@ -4,6 +4,16 @@ These notes use current palette names for earlier versions of the same themes. M
 refer to the versions tested at the time. For the themes each scene offers now, see the lists
 in [PathArt.Themes.cppm](../PathArt/PathArt.Themes.cppm).
 
+## ArtEngine
+
+The first candidate for a future ArtEngine is High Wire's `addLight`. A window shows both
+the light inside and the street reflected in the glass. A distant taillight reaches the eye
+along with light scattered by the air. In both cases the two sources add in linear RGB.
+
+`LinearLight` keeps the sum in linear RGB until it is time to draw. `addLight` adds a source to
+an existing display color, keeping its opacity and any highlights already at display white.
+High Wire supplies the reflection strength or the amount of haze.
+
 ## Scene
 
 Scene was cut out of MillScene when the showcase gained more pictures than the mill: MillScene

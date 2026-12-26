@@ -26,6 +26,8 @@ namespace ClaFi::PathArt::HighWire
         float presence{ 1.0f };
         std::vector<Graphics::PixelPath> clips;
         int turnSignal{};
+        Color signalGlow{};
+        Color signalLens{};
         float headlightFlash{};
         FloatPoint lensScale{ 1, 1 };
 

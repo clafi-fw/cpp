@@ -278,10 +278,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 const FloatPoint corner = car.toCanvas.transform({ x + k_turnSignalOffset * turnSignal, k_lensY });
                 const float radius = extent.x * k_turnSignalHalo;
-                haloFrame.drawGlow(corner, radius, k_turnSignalColor.withOpacity(.43f * presence));
+                haloFrame.drawGlow(corner, radius, signalGlow.withOpacity(.43f * presence));
                 const FloatPoint indicator = { .62f * extent.x, .95f * extent.y };
                 car.canvas.fillRoundedRectangle(FloatRect::FromCenter(corner, indicator), indicator.y, indicator.y,
-                    Color{ 0xFFFFB31C }.withOpacity(presence));
+                    signalLens.withOpacity(presence));
             }
         });
         for (std::size_t i = 0; i < clips.size(); ++i)
@@ -761,7 +761,7 @@ namespace ClaFi::PathArt::HighWire
                     const float v = point.y * sourceSize.y;
                     const Color background = streetSample(*street, u, v);
                     const Color light = streetSample(*emission, k_lightScale * u, k_lightScale * v);
-                    samples[x] = light.asUint() == 0xFF000000 ? background : addReflectedLight(background, light);
+                    samples[x] = light.asUint() == 0xFF000000 ? background : addLight(background, LinearLight::From(light));
                 }
                 filterLane(samples.data(), k_samplesPerLane, rows.pixel(lane * k_samplesPerLane / 2, y));
             }
@@ -788,7 +788,8 @@ namespace ClaFi::PathArt::HighWire
             Color* result = lenses.pixel(0, y);
             for (int x = 0; x < size.x; ++x)
             {
-                result[x] = light[x].asUint() == 0xFF000000 ? background[x] : addReflectedLight(background[x], light[x]);
+                result[x] = light[x].asUint() == 0xFF000000
+                    ? background[x] : addLight(background[x], LinearLight::From(light[x]));
             }
         }
         frame.canvas.drawBitmap(lenses, {});
@@ -3661,15 +3662,19 @@ namespace ClaFi::PathArt::HighWire
                         car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
                     });
                 }
+                Color signalGlow;
+                Color signalLens;
                 if (turnSignal != 0)
                 {
+                    signalGlow = haze.glowing(k_turnSignalColor);
+                    signalLens = haze.glowing(0xFFFFB31C);
                     const float x = turnSignal * (offset + k_turnSignalOffset);
-                    const Color amber = k_turnSignalColor.withOpacity(reflectance * proximity * lampPresence);
+                    const Color amber = signalGlow.withOpacity(reflectance * proximity * lampPresence);
                     car.drawGlow({ x, -k_lensY }, 3.8f, amber, 2.4f);
                     // The body hides the far indicator and leaves its glow around the corner.
                     const float farScale = 1 - view.taper;
                     const FloatPoint corner = view.farOffset + FloatPoint{ x, k_lensY } * farScale;
-                    car.drawGlow(corner, 3.8f * farScale, k_turnSignalColor.withOpacity(.48f * lampPresence));
+                    car.drawGlow(corner, 3.8f * farScale, signalGlow.withOpacity(.48f * lampPresence));
                 }
                 // The seed identifies the entry lane even after a lane change.
                 const int entryLane = index / k_driverSeedCount;
@@ -3731,8 +3736,8 @@ namespace ClaFi::PathArt::HighWire
                 }
                 const CarLamps lamps = {
                     { deferLamps ? surface : canvas, car.width, car.height, car.unit, car.toCanvas },
-                    offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal, flash,
-                    lensScale
+                    offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal,
+                    signalGlow, signalLens, flash, lensScale
                 };
                 // Only lights under the bridge shadow need a second pass.
                 if (deferLamps)

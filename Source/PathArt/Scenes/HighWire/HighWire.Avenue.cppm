@@ -137,13 +137,31 @@ namespace ClaFi::PathArt::HighWire
 
     export using NeonTubes = std::vector<NeonTube>;
 
+    // Sum the sources in linear RGB before mapping the highlights to the display.
+    export struct LinearLight
+    {
+        float red{}, green{}, blue{};
+
+        [[nodiscard]] static LinearLight From(Color color, float intensity = 1);
+        [[nodiscard]] constexpr LinearLight operator+(const LinearLight other) const
+        {
+            return { red + other.red, green + other.green, blue + other.blue };
+        }
+
+        [[nodiscard]] Color displayColor() const;
+    };
+
+    export Color addLight(Color base, LinearLight light);
+
     export struct AvenueHaze
     {
         Color air;
         float amount;
 
         [[nodiscard]] constexpr Color operator()(Color color) const;
-        [[nodiscard]] constexpr Color glowing(Color color) const;
+        [[nodiscard]] constexpr Color reflective(Color color) const;
+        [[nodiscard]] LinearLight scatteredLight(float exposure = 1) const;
+        [[nodiscard]] Color glowing(Color color) const;
     };
 
     export float maxCameraTravel(FloatPoint size);
@@ -270,10 +288,10 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(color, air, amount).withAlpha(color.alpha);
     }
 
-    constexpr Color AvenueHaze::glowing(const Color color) const
+    constexpr Color AvenueHaze::reflective(const Color color) const
     {
-        constexpr float k_glowHazeShare{ .10f };
-        return Color::between(color, air, amount * k_glowHazeShare).withAlpha(color.alpha);
+        constexpr float k_reflectorHazeShare{ .10f };
+        return Color::between(color, air, amount * k_reflectorHazeShare).withAlpha(color.alpha);
     }
 
     constexpr Color streetAirColor(const HighWireTheme theme)

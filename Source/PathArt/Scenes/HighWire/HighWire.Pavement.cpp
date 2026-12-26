@@ -67,7 +67,7 @@ namespace ClaFi::PathArt::HighWire
         const Color yellow = isMoonlit(avenue.theme) ? moonlitYellow : Color{ 0xFFE7CB72 };
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
-                return avenue.streetHaze(depth).glowing(Color::between(farColor, nearColor, position));
+                return avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
             });
         };
         const float lightShare = isNight ? .56f : 0.0f;

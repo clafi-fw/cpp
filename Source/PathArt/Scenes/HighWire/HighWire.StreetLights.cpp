@@ -309,14 +309,14 @@ namespace ClaFi::PathArt::HighWire
     // The reflective paint catches the light. The dark ink takes the full street haze.
     void drawCrosswalkSign(const SceneFrame& sign, const AvenueHaze& haze)
     {
-        sign.fillRoundedRectangle({ -5.3f, -5.3f, 5.3f, 5.3f }, .7f, SolidColor{ haze.glowing(0xFFBEB9AF) });
-        sign.fillRoundedRectangle({ -4.9f, -4.9f, 4.9f, 4.9f }, .5f, SolidColor{ haze.glowing(0xFF41657E) });
+        sign.fillRoundedRectangle({ -5.3f, -5.3f, 5.3f, 5.3f }, .7f, SolidColor{ haze.reflective(0xFFBEB9AF) });
+        sign.fillRoundedRectangle({ -4.9f, -4.9f, 4.9f, 4.9f }, .5f, SolidColor{ haze.reflective(0xFF41657E) });
         PixelPath triangle;
         triangle.moveTo(0, -4.3f);
         triangle.lineTo(4.5f, 3.8f);
         triangle.lineTo(-4.5f, 3.8f);
         triangle.close();
-        sign.fillPath(triangle, SolidColor{ haze.glowing(0xFFF1E8D6) });
+        sign.fillPath(triangle, SolidColor{ haze.reflective(0xFFF1E8D6) });
         const SolidColor ink{ haze(0xFF343944) };
         sign.fillCircle({ .65f, -1.8f }, .63f, ink);
         PixelPath figure;
@@ -339,7 +339,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame diamond = sign.within(Matrix3x2::Rotation(k_2Pi / 8));
         const SolidColor ink{ haze(0xFF3E3536) };
         diamond.fillRoundedRectangle({ -3.9f, -3.9f, 3.9f, 3.9f }, .5f, ink);
-        diamond.fillRoundedRectangle({ -3.5f, -3.5f, 3.5f, 3.5f }, .35f, SolidColor{ haze.glowing(0xFFEBC77D) });
+        diamond.fillRoundedRectangle({ -3.5f, -3.5f, 3.5f, 3.5f }, .35f, SolidColor{ haze.reflective(0xFFEBC77D) });
 
         PixelPath arrow;
         arrow.moveTo(1.25f, -2.85f);

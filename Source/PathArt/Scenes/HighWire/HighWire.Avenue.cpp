@@ -15,6 +15,51 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_verticalCameraMargin{ .95f };
 
+    LinearLight LinearLight::From(const Color color, const float intensity)
+    {
+        const auto channel = [intensity](const ColorByte value) {
+            const float c = value / 255.0f;
+            return intensity * (c <= .04045f ? c / 12.92f : std::pow((c + .055f) / 1.055f, 2.4f));
+        };
+        return { channel(color.red), channel(color.green), channel(color.blue) };
+    }
+
+    Color LinearLight::displayColor() const
+    {
+        const auto channel = [](float light) {
+            constexpr float k_knee{ .72f };
+            if (light > k_knee)
+            {
+                light = 1 - (1 - k_knee) * std::exp((k_knee - light) / (1 - k_knee));
+            }
+            const float c = light <= .0031308f ? 12.92f * light : 1.055f * std::pow(light, 1 / 2.4f) - .055f;
+            return static_cast<ColorByte>(std::lround(255 * c));
+        };
+        return { channel(red), channel(green), channel(blue) };
+    }
+
+    Color addLight(const Color base, const LinearLight light)
+    {
+        // A highlight already mapped to display white must not dim at the edge of a halo.
+        const Color lit = (LinearLight::From(base) + light).displayColor();
+        return {
+            std::max(base.red, lit.red),
+            std::max(base.green, lit.green),
+            std::max(base.blue, lit.blue),
+            base.alpha
+        };
+    }
+
+    LinearLight AvenueHaze::scatteredLight(const float exposure) const
+    {
+        return LinearLight::From(air, amount * exposure);
+    }
+
+    Color AvenueHaze::glowing(const Color color) const
+    {
+        return addLight(color, scatteredLight());
+    }
+
     float maxCameraTravel(const FloatPoint size)
     {
         return std::midpoint(std::min(.009f * size.x, .018f * size.y), .006f * std::min(size.x, size.y));
