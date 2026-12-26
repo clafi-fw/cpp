@@ -434,7 +434,9 @@ namespace ClaFi::PathArt::HighWire
         Color light;
     };
 
-    constexpr LampPool k_streetPool{ .725f, .42f, .075f, k_streetLampLight.withOpacity(.29f) };
+    constexpr float k_streetPoolOffset{ .725f };
+    constexpr LampPool k_groundPool{ k_streetPoolOffset, .48f, .09f, k_streetLampLight.withOpacity(.16f) };
+    constexpr LampPool k_reflectedPool{ k_streetPoolOffset, .42f, .075f, k_streetLampLight.withOpacity(.29f) };
     constexpr LampPool k_crosswalkPool{
         k_crosswalkLampOffset, k_crosswalkLightHalfWidth, k_crosswalkLightHalfDepth, k_crosswalkLight.withOpacity(.25f)
     };
@@ -462,7 +464,7 @@ namespace ClaFi::PathArt::HighWire
             return nearDepth >= depth * (1 - pool.halfDepth) && farDepth <= depth * (1 + pool.halfDepth);
         };
         return overlaps(k_crosswalkMiddle, k_crosswalkPool) || std::ranges::any_of(k_streetLampDepths, [&](const float depth) {
-            return overlaps(depth, k_streetPool);
+            return overlaps(depth, k_reflectedPool);
         });
     }
 
@@ -486,29 +488,28 @@ namespace ClaFi::PathArt::HighWire
         };
         for (const float lamp : k_streetLampDepths)
         {
-            illuminate(lamp, k_streetPool);
+            illuminate(lamp, k_reflectedPool);
         }
         illuminate(k_crosswalkMiddle, k_crosswalkPool);
         return paint;
     }
 
-    void drawStreetLampPools(const Avenue& avenue, const SceneFrame& ground)
+    void drawStreetLampPools(const Avenue& avenue, const SceneFrame& ground, const LampPool& pool)
     {
         for (const float depth : k_streetLampDepths)
         {
-            lightPavement(avenue, ground, depth, k_streetPool);
+            lightPavement(avenue, ground, depth, pool);
         }
     }
 
     void drawPaintLighting(const Avenue& avenue, const SceneFrame& ground)
     {
-        drawStreetLampPools(avenue, ground);
+        drawStreetLampPools(avenue, ground, k_reflectedPool);
         lightPavement(avenue, ground, k_crosswalkMiddle, k_crosswalkPool);
     }
 
-    void drawPavementLights(const Avenue& avenue, const SceneFrame& ground, const PixelPath& stripes)
+    void drawCrosswalkLights(const Avenue& avenue, const SceneFrame& ground, const PixelPath& stripes)
     {
-        drawStreetLampPools(avenue, ground);
         const float base = avenue.horizon;
         const float height = avenue.height;
         const float road = avenue.roadHalfWidth;
@@ -537,7 +538,8 @@ namespace ClaFi::PathArt::HighWire
         ground.fillRectangle(bounds, avenue.asphaltGradient());
         drawVinylReflection(avenue, ground);
         const PixelPath stripes = drawRoadMarks(avenue, ground);
-        drawPavementLights(avenue, ground, stripes);
+        drawStreetLampPools(avenue, ground, k_reflectedPool);
+        drawCrosswalkLights(avenue, ground, stripes);
     }
 
     void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
@@ -551,7 +553,8 @@ namespace ClaFi::PathArt::HighWire
         };
         drawCurbs(avenue, ground, street);
         drawShopLights(avenue, ground);
-        drawPavementLights(avenue, ground, stripes);
+        drawStreetLampPools(avenue, ground, k_groundPool);
+        drawCrosswalkLights(avenue, ground, stripes);
         drawRoadworks(avenue, ground, street);
     }
 }
