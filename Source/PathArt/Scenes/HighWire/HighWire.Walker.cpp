@@ -1263,13 +1263,17 @@ namespace ClaFi::PathArt::HighWire
         return bodyX + facingX * leadDistance;
     }
 
-    static WireSpan wireForCrossing(const Crossing& crossing, const Avenue& avenue, const float cycle)
+    static WireSpan wireForCrossing(const Crossing& crossing, const float cycle)
     {
         const float thickness = 1.35f / crossing.scale;
+        const FloatPoint left = (crossing.leftAnchor - crossing.origin) * (1 / crossing.scale);
+        const FloatPoint right = (crossing.rightAnchor - crossing.origin) * (1 / crossing.scale);
+        // The crossing origin sets the loaded height at midspan, independently of the roofs.
+        const float sag = -std::midpoint(left.y, right.y);
         return {
-            (crossing.leftAnchor - crossing.origin) * (1 / crossing.scale),
-            (crossing.rightAnchor - crossing.origin) * (1 / crossing.scale),
-            avenue.height * 0.045f / crossing.scale,
+            left,
+            right,
+            sag,
             thickness,
             thickness * windTremor(cycle, 147),
             thickness * windTremor(cycle - 0.008f, 169)
@@ -1281,7 +1285,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         const WalkerPose pose = crossing.pass.poseAt(crossing.seconds);
-        const WireSpan wire = wireForCrossing(crossing, avenue, cycle);
+        const WireSpan wire = wireForCrossing(crossing, cycle);
         const auto topOfWire = [&](const float x) {
             return loadedWireHeight(wire, pose, crossing.direction, crossing.direction * x) - .5f * wire.thickness;
         };
@@ -1303,7 +1307,7 @@ namespace ClaFi::PathArt::HighWire
         const Crossing crossing = crossingAt(walk, avenue, time, cycle);
         const SceneFrame figure = avenue.frame.within(Matrix3x2::Translation(crossing.origin)
             * Matrix3x2::Scale(crossing.scale));
-        const WireSpan wire = wireForCrossing(crossing, avenue, cycle);
+        const WireSpan wire = wireForCrossing(crossing, cycle);
         drawWalker(figure, wire, crossing.pass, crossing.pass.poseAt(crossing.seconds), crossing.seconds,
             4 * k_2Pi * cycle, crossing.direction, avenue.theme);
     }

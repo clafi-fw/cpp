@@ -95,7 +95,17 @@ namespace ClaFi::PathArt::HighWire
 
     FloatPoint Avenue::anchorAt(const int side, const float centerHeightFraction) const
     {
-        return { side * halfWidth, height * (centerHeightFraction - .045f) };
+        const Building& lot = buildingRow(side).back();
+        return {
+            side * halfWidth,
+            height * (centerHeightFraction - .045f) + roofOffset(lot, height - horizon) * lot.front
+        };
+    }
+
+    float Avenue::westSkylineOffset() const
+    {
+        const Building& lot = buildingRow(-1)[k_cellTowerBuilding];
+        return roofOffset(lot, height - horizon) * lot.front;
     }
 
     SceneFrame Avenue::uprightAt(const SceneFrame& ground, const FloatPoint base, const float size) const
@@ -277,12 +287,17 @@ namespace ClaFi::PathArt::HighWire
     std::array<Building, lastIndex - firstIndex + 1> makeBuildingRow(const int side, float lotStart)
     {
         constexpr float k_groundElevation = k_avenueHeight * (1 - k_rooftopHorizonShare);
+        constexpr float k_shopHeightToBand = k_shopFacadeFloors - .07f;
         std::array<Building, lastIndex - firstIndex + 1> row{};
         float back = lotStart;
         for (int index = firstIndex; index <= lastIndex; ++index)
         {
             const float front = lotStart * (1.24f + 0.32f * pseudoRandom(index, 3));
             const float roof = buildingRoofElevation(index);
+            const int floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25));
+            const int upperFloors = floors - k_shopFacadeFloors;
+            // The lowest band meets the shop trim without changing the height of a story.
+            const float depthToShopBand = facadeBandBottomInStories(upperFloors - 1, upperFloors);
             row[index - firstIndex] = {
                 .side = side,
                 .index = index,
@@ -292,7 +307,8 @@ namespace ClaFi::PathArt::HighWire
                 .vanishingX = 0,
                 .centerSlope = 0,
                 .roof = roof,
-                .floors = std::max(4, static_cast<int>((k_groundElevation - roof) / 25)),
+                .floors = floors,
+                .heightInStories = depthToShopBand + k_shopHeightToBand,
                 .faceWidth = 125 + 80 * pseudoRandom(index, 11),
                 .hasCellTower = index == k_cellTowerBuilding,
                 .hasTvAntenna = index == k_cellTowerBuilding || index == k_loungingCatBuilding

@@ -86,6 +86,11 @@ namespace ClaFi::PathArt::HighWire
     inline constexpr float k_tunnelOffset{ -.15f }; // in road half-widths
 
     export inline constexpr float k_buildingOffset{ 1.30f }; // in road half-widths
+    export inline constexpr int k_shopFacadeFloors{ 2 };
+    export inline constexpr float k_shopWindowHeadInset{ .28f };
+    export inline constexpr float k_facadeBandHeight{ .10f };
+    inline constexpr float k_windowPitch{ .90f };
+    export inline constexpr float k_windowHeightInStories{ .51f };
     export inline constexpr float k_shopDoorStart{ .39f };
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
@@ -218,6 +223,7 @@ namespace ClaFi::PathArt::HighWire
         float walkHalfWidth{ halfWidth };
 
         [[nodiscard]] FloatPoint anchorAt(int side, float centerHeightFraction) const;
+        [[nodiscard]] float westSkylineOffset() const;
         [[nodiscard]] SceneFrame uprightAt(const SceneFrame& ground, FloatPoint base, float size) const;
         [[nodiscard]] float tunnelBackDepth() const;
         [[nodiscard]] float depthFractionPerRoadUnit() const;
@@ -254,6 +260,7 @@ namespace ClaFi::PathArt::HighWire
         float centerSlope;
         float roof;
         int floors;
+        float heightInStories;
         float faceWidth;
         bool hasCellTower;
         bool hasTvAntenna;
@@ -265,6 +272,30 @@ namespace ClaFi::PathArt::HighWire
 
         [[nodiscard]] constexpr FloatPoint wallPoint(const Avenue&, float depth, float elevation, float setback = 0.0f) const;
     };
+
+    export constexpr float windowCenter(const int index, const int count)
+    {
+        return std::lerp(count * .5f, index + .5f, k_windowPitch);
+    }
+
+    export constexpr float windowSillInStories(const int floor, const int upperFloors)
+    {
+        return windowCenter(floor, upperFloors) + .5f * k_windowHeightInStories;
+    }
+
+    export constexpr float facadeBandBottomInStories(const int floor, const int upperFloors)
+    {
+        const float sill = windowSillInStories(floor, upperFloors);
+        const float nextLintel = floor + 1 < upperFloors ? sill + k_windowPitch - k_windowHeightInStories
+            : upperFloors + k_shopWindowHeadInset;
+        return std::midpoint(sill, nextLintel) + .5f * k_facadeBandHeight;
+    }
+
+    constexpr float roofOffset(const Building& lot, const float ground)
+    {
+        const float story = (ground - lot.roof) / lot.floors;
+        return (lot.floors - lot.heightInStories) * story;
+    }
 
     export constexpr bool hasCafeNeon(const int index)
     {
@@ -395,10 +426,12 @@ namespace ClaFi::PathArt::HighWire
                         ? std::max(fixtureHeight, k_rooftopSignHeight) : fixtureHeight;
                     const float overhang = std::max(k_shopSignProjection + 12,
                         lot.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
+                    const float roof = lot.roof + roofOffset(lot, avenue.height - avenue.horizon);
                     if (wallBack * (curb - overhang) + side * backX <= rowLimit
-                        && avenue.horizon + wallBack * (lot.roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
+                        && avenue.horizon + wallBack * (roof - rooftopHeight) <= avenue.sceneryBounds.bottom)
                     {
                         Building building = lot;
+                        building.roof = roof;
                         building.back = wallBack;
                         building.curb = curb;
                         // The corners follow the curb. Each wall spans the straight line between them.

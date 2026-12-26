@@ -11,8 +11,6 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    export inline constexpr int k_shopFacadeFloors{ 2 };
-    export inline constexpr float k_shopWindowHeadInset{ .28f };
     export inline constexpr float k_shopWindowSill{ .15f };
 
     export void forEachDisplayBay(const auto& visit)
@@ -36,6 +34,16 @@ namespace ClaFi::PathArt::HighWire
         Color lacquer;
         Color windowLight;
         Color neon;
+
+        [[nodiscard]] constexpr Color accentColor() const
+        {
+            return Color::between(windowLight, lacquer, .60f);
+        }
+
+        [[nodiscard]] constexpr Color joineryColor(const Color paint) const
+        {
+            return Color::between(paint, accentColor(), .37f);
+        }
     };
 
     export inline constexpr Color k_vinylNeon{ 0xFF95D0B9 };

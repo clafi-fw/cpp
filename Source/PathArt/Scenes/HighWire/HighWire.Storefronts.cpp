@@ -383,11 +383,10 @@ namespace ClaFi::PathArt::HighWire
     LinearGradient shopWindowGradient(const FloatPoint top, const FloatPoint bottom,
         const Shop& shop, const Color paint, const AvenueHaze& haze)
     {
-        const Color accent = Color::between(shop.windowLight, shop.lacquer, .60f);
         return { top, bottom, {
             { 0, haze.glowing(Color::between(shop.windowLight, paint, .51f)) },
             { .64f, haze.glowing(shop.windowLight) },
-            { 1, haze.glowing(Color::between(shop.windowLight, accent, .58f)) }
+            { 1, haze.glowing(Color::between(shop.windowLight, shop.accentColor(), .58f)) }
         } };
     }
 
@@ -430,7 +429,7 @@ namespace ClaFi::PathArt::HighWire
         };
         const AvenueHaze haze = avenue.streetHaze(building.front);
         const Color displayLight = haze.glowing(shop.windowLight);
-        const Color accent = Color::between(shop.windowLight, shop.lacquer, .60f);
+        const Color accent = shop.accentColor();
         const Color ivory = Color::between(shop.windowLight, 0xFFFFEED0, .66f);
         const bool cafe = shop.kind == ShopKind::Coffee;
         constexpr float k_doorHeight{ .72f };
@@ -477,11 +476,10 @@ namespace ClaFi::PathArt::HighWire
                 addPanel(panel, start, end, sill, head);
                 frame.fillPath(panel, brush);
             };
-            fillPanel(0, 1, 0, k_shopFacadeFloors - .03f, SolidColor{ haze(paint) });
-            const SolidColor joinery = { haze(Color::between(paint, accent, .37f)) };
+            fillPanel(0, 1, 0, k_shopFacadeFloors, SolidColor{ haze(paint) });
+            const SolidColor joinery = { haze(shop.joineryColor(paint)) };
             const Color ink = Color::between(paint, shop.windowLight, .19f);
             const DisplayPaint display{ ink, accent, ivory, haze };
-            fillPanel(0, 1, k_shopFacadeFloors - .12f, k_shopFacadeFloors - .07f, joinery);
             const float windowSill = cornerDisplay ? .045f : k_shopWindowSill;
             fillPanel(.035f, .37f, windowSill - .04f, windowSill, joinery);
             fillPanel(.56f, .965f, windowSill - .04f, windowSill, joinery);

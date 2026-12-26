@@ -367,7 +367,8 @@ namespace ClaFi::PathArt::HighWire
     void drawDistantRoofs(const Avenue& avenue)
     {
         const SceneFrame skyline = avenue.frame.within(Matrix3x2::Translation(0, avenue.horizon));
-        const SceneFrame west = skyline.within(Matrix3x2::Translation(107, -23.32f) * Matrix3x2::Scale(.90f));
+        const SceneFrame west = skyline.within(Matrix3x2::Translation(107, -23.32f + avenue.westSkylineOffset())
+            * Matrix3x2::Scale(.90f));
         drawWestSkyline(west, avenue);
         const AvenueHaze haze = avenue.streetHaze(k_skylineDepths.back());
         const auto surface = [&](const Color color) {
