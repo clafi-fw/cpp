@@ -140,8 +140,11 @@ namespace ClaFi::PathArt
         static constexpr std::wstring_view k_name{ L"High Wire" };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
         static constexpr bool k_defaultFollowWalker{ true };
-        static constexpr float k_defaultZoom{ 1.0f };
-        static constexpr CameraFraming k_defaultFraming{ .aim = { 0, -.22f }, .zoom = k_defaultZoom, .zoomPan = {} };
+        static constexpr float k_zoomPerNotch{ 1.18f };
+        static constexpr CameraFraming k_unitFraming{ .aim = { 0, -.22f }, .zoom = 1.0f, .zoomPan = {} };
+        static constexpr CameraFraming k_defaultFraming{
+            .aim = k_unitFraming.aim, .zoom = k_unitFraming.zoom / k_zoomPerNotch, .zoomPan = {}
+        };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
         std::array<std::unique_ptr<CityLayers>, HighWire::k_cityThemeCount> m_cities{};
         bool m_followWalker{ k_defaultFollowWalker };

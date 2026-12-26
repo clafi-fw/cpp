@@ -479,16 +479,31 @@ namespace ClaFi::PathArt::HighWire
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
+    // The opening view starts about 15% down the avenue. Keep the sky fixed there through pans and zooms.
+    constexpr float k_nightSkyTop{ .15f };
+
     void drawNightStars(const Avenue& avenue, const float cycleTime)
     {
         const FloatRect bounds{ -avenue.halfWidth, 0, avenue.halfWidth, avenue.height };
+        SceneFrame sky = SceneFrame::FromBounds(avenue.frame.canvas, bounds);
+        sky.toCanvas = avenue.frame.toCanvas * sky.toCanvas;
+        const FloatRect visible = sky.visibleBounds().inflated(3 * sky.unit);
+        const float top = k_nightSkyTop * avenue.height;
         const float bottom = .63f * avenue.height;
-        if (avenue.sceneryBounds.top < bottom)
+        // Continue the field above the opening view at the same density.
+        if (visible.top < top && visible.bottom > 0)
         {
-            SceneFrame sky = SceneFrame::FromBounds(avenue.frame.canvas, bounds);
-            sky.toCanvas = avenue.frame.toCanvas * sky.toCanvas;
+            drawStars(sky, cycleTime, StarField{
+                .count = 75,
+                .bottom = top,
+                .drift = { .5f, .5f }
+            });
+        }
+        if (visible.top < bottom && visible.bottom > top)
+        {
             drawStars(sky, cycleTime, StarField{
                 .count = 240,
+                .top = top,
                 .bottom = bottom,
                 .bottomBrightness = .15f,
                 .occluderCenter = sunPosition(avenue) - bounds.topLeft(),
@@ -507,7 +522,8 @@ namespace ClaFi::PathArt::HighWire
         if (isMoonlit(avenue.theme))
         {
             sky.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
-                { 0, palette.skyTop }, { .22f, colors.upper }, { .45f, colors.lower },
+                { 0, palette.skyTop }, { k_nightSkyTop, palette.skyTop },
+                { .32f, colors.upper }, { .50f, colors.lower },
                 { .65f, colors.horizon }, { 1, colors.base }
             } });
             sky.drawGlow(sun, 132, palette.sunGlow);

@@ -395,7 +395,8 @@ namespace ClaFi::PathArt
     HighWireScene::CameraFraming HighWireScene::CameraFraming::restored(const Dom::Section& view)
     {
         const float storedZoom = (view / k_zoomNode).get<float>();
-        const float zoom = std::isfinite(storedZoom) ? std::clamp(storedZoom, k_minZoom, k_maxZoom) : k_defaultZoom;
+        const float zoom = std::isfinite(storedZoom)
+            ? std::clamp(storedZoom, k_minZoom, k_maxZoom) : k_defaultFraming.zoom;
         const FloatPoint aim = { (view / k_aimXNode).get<float>(), (view / k_aimYNode).get<float>() };
         const auto pan = [&](const std::wstring_view node) {
             const float value = (view / node).get<float>();
@@ -420,7 +421,7 @@ namespace ClaFi::PathArt
         }
         constexpr float k_cityShare{ .96f };
         const FloatPoint fit = bounds.dimensions() / (targets.dimensions() * citySizeAtUnitZoom);
-        return std::clamp(k_cityShare * std::min(fit.x, fit.y), k_minZoom, k_defaultZoom);
+        return std::clamp(k_cityShare * std::min(fit.x, fit.y), k_minZoom, k_unitFraming.zoom);
     }
 
     FloatRect HighWireScene::CameraView::panBounds(const float zoom) const
@@ -428,11 +429,11 @@ namespace ClaFi::PathArt
         const FloatPoint viewHalf = bounds.dimensions() / citySizeAtUnitZoom * (.5f / zoom);
         const FloatPoint travel = safeHalfSize - viewHalf;
         FloatRect visibleCenters = targets;
-        if (zoom < k_defaultZoom)
+        if (zoom < k_unitFraming.zoom)
         {
             // Close the pan range as the visible span grows, keeping the street at the bottom.
             const float fit = fitZoom();
-            const float share = (1 / zoom - 1 / k_defaultZoom) / (1 / fit - 1 / k_defaultZoom);
+            const float share = (1 / zoom - 1 / k_unitFraming.zoom) / (1 / fit - 1 / k_unitFraming.zoom);
             const FloatPoint overview = {
                 targets.centerX(),
                 safeHalfSize.y - bounds.height() / (2 * fit * citySizeAtUnitZoom.y)
@@ -600,16 +601,15 @@ namespace ClaFi::PathArt
 
     RadialGradient HighWireScene::cityVignette(const SceneFrame& frame)
     {
-        // Map the default view back onto the full city, including the scenery revealed by a pan.
+        // Keep the vignette at unit zoom so the wider opening view shows its darker edges.
         const FloatPoint citySize{ frame.width, frame.height };
         const FloatRect unit = FloatRect::FromSize({ 1, 1 });
         const FloatPoint viewSize = citySize / cameraBounds(wideCameraBounds(unit), k_turnSideMargin).dimensions();
         const FloatRect view = FloatRect::FromCenter(citySize * .5f, viewSize * .5f);
-        const Matrix3x2 turn = cameraTurn(k_defaultFraming.aim, view);
-        const Matrix3x2 camera = k_defaultFraming.transform(citySize, turn)
-            * Matrix3x2::Translation(k_defaultFraming.zoomPan * citySize);
+        const Matrix3x2 turn = cameraTurn(k_unitFraming.aim, view);
+        const Matrix3x2 camera = k_unitFraming.transform(citySize, turn);
         const FloatRect window = camera.inverse().mapRect(view);
-        constexpr float k_extent{ 1.6f }; // in radii from the center to a corner of the default view
+        constexpr float k_extent{ 1.6f }; // in radii from the center to a corner at unit zoom
         const FloatPoint radii = window.dimensions() * (k_extent / std::numbers::sqrt2_v<float>);
         return {
             .center = window.center(),
@@ -684,7 +684,8 @@ namespace ClaFi::PathArt
             const float travel = halfWidth - clearance;
             const float lead = std::min(travel, (k_forwardShare - .5f) * bounds.width() / matrix.a);
             const float target = followTargetX(layout, animation, lead / layout.scale) * layout.scale;
-            const float zoomShare = std::max(0.0f, (m_liveFraming.zoom - k_defaultZoom) / (k_maxZoom - k_defaultZoom));
+            const float zoomShare = std::max(0.0f,
+                (m_liveFraming.zoom - k_unitFraming.zoom) / (k_maxZoom - k_unitFraming.zoom));
             const float share = followPanShare(zoomShare, halfWidth, wireHalfWidth);
             float trackingPan = std::clamp(target * share, -panLimit, panLimit);
             const float walkerX = m_followCamera->relativeWalkerX * layout.walkHalfWidth * layout.scale;
@@ -1141,7 +1142,6 @@ namespace ClaFi::PathArt
             return;
         }
         setSwitch(k_followWalkerSwitch, false);
-        constexpr float k_zoomPerNotch{ 1.18f };
         const float previousZoom = m_liveFraming.zoom;
         m_liveFraming.zoom = std::clamp(previousZoom * std::pow(k_zoomPerNotch, notches),
             m_cameraView.fitZoom(), k_maxZoom);
