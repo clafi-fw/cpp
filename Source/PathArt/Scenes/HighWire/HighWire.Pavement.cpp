@@ -60,7 +60,9 @@ namespace ClaFi::PathArt::HighWire
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFF9D7B5), white, .50f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, 0xFF786E74), white, .65f);
         const Color moonlitYellow = isNight ? Color{ 0xFFB8A052 } : Color{ 0xFFB09B58 };
-        const Color yellow = isMoonlit(avenue.theme) ? moonlitYellow : Color{ 0xFFE7CB72 };
+        const Color daylightYellow = avenue.theme == HighWireTheme::Sunset || avenue.theme == HighWireTheme::Snowfall
+            ? Color{ 0xFFC5AE62 } : Color{ 0xFFD7BD6A };
+        const Color yellow = isMoonlit(avenue.theme) ? moonlitYellow : daylightYellow;
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 return avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
