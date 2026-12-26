@@ -25,7 +25,8 @@ namespace ClaFi::PathArt
     };
 
     export using DustTile = ParticleTile<DustStreak>;
-    export void drawBlowingDust(const SceneFrame&, float cycleTime, const BlowingDust&, DustTile* = nullptr);
+    export void drawBlowingDust(const SceneFrame&, float cycleTime, const BlowingDust&,
+        DustTile* = nullptr, IntSize grid = { 1, 1 });
 
     export using DustParticleDrawing = std::function<void(FloatPoint center, float age, int index)>;
     // Travel is in frame pixels per cycle, positive to the right. Age runs from 0 to 1.

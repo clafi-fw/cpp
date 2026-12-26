@@ -21,5 +21,6 @@ namespace ClaFi::PathArt
     };
 
     export using FireflyTile = ParticleTile<std::optional<FloatPoint>>;
-    export void drawFireflies(const SceneFrame&, float cycleTime, const Fireflies&, FireflyTile* = nullptr);
+    export void drawFireflies(const SceneFrame&, float cycleTime, const Fireflies&,
+        FireflyTile* = nullptr, IntSize grid = { 1, 1 });
 }

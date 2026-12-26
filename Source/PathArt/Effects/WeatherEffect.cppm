@@ -27,7 +27,7 @@ namespace ClaFi::PathArt
         Color petal2{}; // the other half of the petals
     };
 
-    // Use a fresh tile for each layer and frame. Placements can differ in transform and clip.
+    // Reuse positions across passes of the same layer and frame.
     export struct WeatherTile
     {
         ParticlePositions rain;
@@ -37,7 +37,8 @@ namespace ClaFi::PathArt
     };
 
     // The weather over the frame.
-    export void drawWeather(const SceneFrame&, float cycleTime, const Weather&, WeatherTile* = nullptr);
+    export void drawWeather(const SceneFrame&, float cycleTime, const Weather&,
+        WeatherTile* = nullptr, IntSize grid = { 1, 1 });
     // A theme's weather in its own effect colors.
     export [[nodiscard]] Weather weatherOf(const SceneTheme&);
     // A theme's fireflies with no area yet, for the scene to place among its scenery.

@@ -13,7 +13,8 @@ import ClaFi.StdLib;
 
 namespace ClaFi::PathArt
 {
-    void drawWeather(const SceneFrame& frame, const float cycleTime, const Weather& weather, WeatherTile* tile)
+    void drawWeather(const SceneFrame& frame, const float cycleTime, const Weather& weather,
+        WeatherTile* tile, const IntSize grid)
     {
         const auto countOf = [&](int usualCount) {
             return static_cast<int>(std::round(static_cast<float>(usualCount) * weather.density));
@@ -24,14 +25,14 @@ namespace ClaFi::PathArt
             .count = countOf(Rain{}.count),
             .pace = weather.fallPace,
             .seed = weather.seed
-        }, tile ? &tile->rain : nullptr);
+        }, tile ? &tile->rain : nullptr, grid);
         drawSnow(frame, cycleTime, Snow{
             .opacity = weather.snow * weather.opacity,
             .color = weather.color1,
             .count = countOf(Snow{}.count),
             .pace = weather.fallPace,
             .seed = weather.seed
-        }, tile ? &tile->snow : nullptr);
+        }, tile ? &tile->snow : nullptr, grid);
         drawFallingLeaves(frame, cycleTime, FallingLeaves{
             .opacity = StateFactors::compose(weather.leaves, weather.petals) * weather.opacity,
             .petals = weather.petals,
@@ -40,7 +41,7 @@ namespace ClaFi::PathArt
             .count = countOf(FallingLeaves{}.count),
             .pace = weather.fallPace,
             .seed = weather.seed
-        }, tile ? &tile->leaves : nullptr);
+        }, tile ? &tile->leaves : nullptr, grid);
         drawBlowingDust(frame, cycleTime, BlowingDust{
             .opacity = weather.dust * weather.opacity,
             .color1 = weather.color1,
@@ -48,7 +49,7 @@ namespace ClaFi::PathArt
             .count = countOf(BlowingDust{}.count),
             .pace = weather.windPace,
             .seed = weather.seed
-        }, tile ? &tile->dust : nullptr);
+        }, tile ? &tile->dust : nullptr, grid);
     }
 
     Weather weatherOf(const SceneTheme& theme)

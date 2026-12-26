@@ -37,7 +37,8 @@ namespace ClaFi::PathArt
     }
 
     // Each flake falls the frame's height once or twice a cycle at pace 1, swaying as it goes.
-    void drawSnow(const SceneFrame& frame, const float cycleTime, const Snow& snow, ParticlePositions* tile)
+    void drawSnow(const SceneFrame& frame, const float cycleTime, const Snow& snow,
+        ParticlePositions* tile, const IntSize grid)
     {
         if (snow.opacity <= 0.001f)
             return;
@@ -48,28 +49,39 @@ namespace ClaFi::PathArt
         const float unit = frame.unit;
         const FloatRect visible = frame.visibleBounds().inflated((12 + .75f) * .6f * unit);
         PixelPath flake;
-        createSnowFlakePath(flake);
         const SolidColor color{ snow.color.faded(snow.opacity) };
+        struct FlakeSample
+        {
+            float x;
+            float y;
+            float size;
+        };
+        const auto samples = particleSamples(snow.count, snow.seed, [](const int i, const float seed) {
+            return FlakeSample{
+                pseudoRandom(i, seed),
+                pseudoRandom(i, seed + 3.0f),
+                0.3f + pseudoRandom(i, seed + 5.0f) * 0.3f
+            };
+        });
         const auto positionAt = [&](const int i) {
             const float index = static_cast<float>(i);
-            const float xBase = pseudoRandom(i, snow.seed) * w;
+            const float xBase = samples[i].x * w;
             const float drift = std::sin(t * k_2Pi * 1.0f + index) * 30.0f * unit;
             const float loopCount = std::max(1.0f,
                 std::round(static_cast<float>(1 + (i % 2)) * snow.pace));
-            const float y = std::fmod(pseudoRandom(i, snow.seed + 3.0f) * h
+            const float y = std::fmod(samples[i].y * h
                 + t * (loopCount * h), h);
             return FloatPoint{ xBase + drift, y };
         };
-        ParticlePositions::draw(tile, snow.count, positionAt, [&](const int i, const FloatPoint position) {
-            if (!visible.contains(position))
-            {
-                return;
-            }
-            const float s = (0.3f + pseudoRandom(i, snow.seed + 5.0f) * 0.3f) * unit;
+        const auto draw = [&](const SceneFrame& placement, const int i, const FloatPoint position) {
+            if (flake.isEmpty())
+                createSnowFlakePath(flake);
+            const float s = samples[i].size * unit;
             const Matrix3x2 transform = Matrix3x2::Translation(position)
                 * Matrix3x2::Scale(s)
                 * Matrix3x2::Rotation(calculateSyncRotation(t, i, 6.0f) * k_2Pi);
-            frame.drawPath(flake, color, 1.5f, StrokeCap::Round, transform);
-        });
+            placement.drawPath(flake, color, 1.5f, StrokeCap::Round, transform);
+        };
+        ParticlePositions::draw(tile, frame, grid, visible, snow.count, positionAt, draw);
     }
 }

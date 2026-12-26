@@ -48,37 +48,79 @@ namespace ClaFi::PathArt
         void drawSparkle(FloatPoint center, float radius, Color) const;
     };
 
-    // One layer at one instant. Each placement tests visibility in its own frame.
+    // Cache one layer's positions only when it will be drawn again in the same frame.
     export template<typename Particle>
     class ParticleTile
     {
     public:
-        template<typename Generate, typename Draw>
-        static void draw(ParticleTile* tile, int count, Generate generate, Draw drawParticle);
+        template<typename Generate, typename Draw, typename Position = std::identity>
+        static void draw(ParticleTile* tile, const SceneFrame&, IntSize grid, const FloatRect& visible,
+            int count, Generate generate, Draw drawParticle, Position positionOf = {});
     private:
         std::vector<Particle> m_particles;
     };
 
     template<typename Particle>
-    template<typename Generate, typename Draw>
-    void ParticleTile<Particle>::draw(ParticleTile* tile, const int count, Generate generate, Draw drawParticle)
+    template<typename Generate, typename Draw, typename Position>
+    void ParticleTile<Particle>::draw(ParticleTile* tile, const SceneFrame& frame, const IntSize grid,
+        const FloatRect& visible, const int count, Generate generate, Draw drawParticle, Position positionOf)
     {
-        if (!tile)
-        {
-            for (int i = 0; i < count; ++i)
-                drawParticle(i, generate(i));
+        if (count <= 0 || !hasArea(grid) || frame.width <= 0 || frame.height <= 0)
             return;
-        }
 
-        std::vector<Particle>& particles = tile->m_particles;
-        if (particles.empty() && count > 0)
+        const bool hasPositions = tile && !tile->m_particles.empty();
+        if (tile && !hasPositions)
+            tile->m_particles.reserve(count);
+
+        const FloatPoint inverse{ 1 / frame.width, 1 / frame.height };
+        const bool fitsOneCopy = grid.x <= 2 && grid.y <= 2
+            && visible.width() <= frame.width && visible.height() <= frame.height;
+        SceneFrame placement = frame;
+        const auto place = [&](const int column, const int row) {
+            const FloatPoint origin = frame.toCanvas.transform({ column * frame.width, row * frame.height });
+            placement.toCanvas.e = origin.x;
+            placement.toCanvas.f = origin.y;
+        };
+        for (int i = 0; i < count; ++i)
         {
-            particles.reserve(count);
-            for (int i = 0; i < count; ++i)
-                particles.push_back(generate(i));
+            const Particle particle = hasPositions ? tile->m_particles[i] : generate(i);
+            if (tile && !hasPositions)
+                tile->m_particles.push_back(particle);
+            const std::optional<FloatPoint> point = std::invoke(positionOf, particle);
+            if (!point)
+                continue;
+
+            if (grid == IntSize{ 1, 1 })
+            {
+                if (visible.contains(*point))
+                    drawParticle(frame, i, particle);
+                continue;
+            }
+
+            if (fitsOneCopy)
+            {
+                const int column = grid.x == 2 && point->x < visible.left ? 1 : 0;
+                const int row = grid.y == 2 && point->y < visible.top ? 1 : 0;
+                if (visible.contains(point->x + column * frame.width, point->y + row * frame.height))
+                {
+                    place(column, row);
+                    drawParticle(placement, i, particle);
+                }
+                continue;
+            }
+
+            // Both ends round up. The left and top edges are included, the right and bottom excluded.
+            const IntPoint first = ((visible.topLeft() - *point) * inverse).roundOut().componentMax({});
+            const IntPoint end = ((visible.bottomRight() - *point) * inverse).roundOut().componentMin(grid);
+            for (int row = first.y; row < end.y; ++row)
+            {
+                for (int column = first.x; column < end.x; ++column)
+                {
+                    place(column, row);
+                    drawParticle(placement, i, particle);
+                }
+            }
         }
-        for (int i = 0; i < std::ssize(particles); ++i)
-            drawParticle(i, particles[i]);
     }
 
     export using ParticlePositions = ParticleTile<FloatPoint>;
@@ -132,6 +174,50 @@ namespace ClaFi::PathArt
 
     // MillScene's pseudo random numbers, 0 to 1: one index and shift always give one number.
     export [[nodiscard]] float pseudoRandom(int index, float shift = 0.0f);
+
+    // The generator takes only a particle index and a seed. One cache per generator and drawing thread.
+    export template<typename Generate>
+        requires std::is_empty_v<Generate>
+    [[nodiscard]] auto particleSamples(const int count, const float seed, Generate generate)
+    {
+        using Sample = std::invoke_result_t<Generate, int, float>;
+        using Samples = std::shared_ptr<const Sample[]>;
+        struct Entry
+        {
+            float seed{};
+            int count{};
+            Samples samples;
+        };
+        static thread_local std::array<Entry, 8> entries{};
+        static thread_local std::size_t next{};
+        if (count <= 0)
+            return Samples{};
+
+        Entry* slot = nullptr;
+        for (Entry& entry : entries)
+        {
+            if (entry.samples && entry.seed == seed)
+            {
+                if (entry.count >= count)
+                    return entry.samples;
+                slot = &entry;
+                break;
+            }
+        }
+        if (!slot)
+        {
+            slot = &entries[next];
+            next = (next + 1) % entries.size();
+        }
+
+        // A drawing callback may start another layer and evict this one while it is still in use.
+        auto samples = std::make_shared<Sample[]>(count);
+        for (int i = 0; i < count; ++i)
+            samples[i] = generate(i, seed);
+        *slot = { seed, count, std::move(samples) };
+        return slot->samples;
+    }
+
     // Overshoots the end and settles back. The input is clamped to [0, 1].
     export [[nodiscard]] float easeOutBack(float share);
     // A bell, 1 at `center`, falling to a third at `width` either side.

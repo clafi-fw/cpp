@@ -11,7 +11,8 @@ namespace ClaFi::PathArt
     using namespace ::ClaFi::Graphics;
 
     // Each drop falls the frame's height four to six times a cycle at pace 1.
-    void drawRain(const SceneFrame& frame, const float cycleTime, const Rain& rain, ParticlePositions* tile)
+    void drawRain(const SceneFrame& frame, const float cycleTime, const Rain& rain,
+        ParticlePositions* tile, const IntSize grid)
     {
         if (rain.opacity <= 0.001f)
             return;
@@ -28,28 +29,28 @@ namespace ClaFi::PathArt
         visible.right += length * s;
         visible.top -= length * c;
         PixelPath path;
+        const auto samples = particleSamples(rain.count, rain.seed, [](const int i, const float seed) {
+            return FloatPoint{ pseudoRandom(i, seed), pseudoRandom(i, seed + 2.0f) };
+        });
         const auto positionAt = [&](const int i) {
-            const float x = pseudoRandom(i, rain.seed) * w;
-            // Only a single placement can discard a column before computing its drops' heights.
-            if (!tile && (x < visible.left || x > visible.right))
+            const float x = samples[i].x * w;
+            // Every row in a single column sees the same horizontal interval.
+            if (!tile && grid.x == 1 && (x < visible.left || x >= visible.right))
             {
                 return FloatPoint{ x, 0 };
             }
             const float loopCount = std::max(1.0f,
                 std::round(static_cast<float>(4 + (i % 3)) * rain.pace));
-            const float y = std::fmod(pseudoRandom(i, rain.seed + 2.0f) * h
+            const float y = std::fmod(samples[i].y * h
                 + cycleTime * (loopCount * h), h);
             return FloatPoint{ x, y };
         };
-        ParticlePositions::draw(tile, rain.count, positionAt, [&](int, const FloatPoint position) {
-            if (!visible.contains(position))
-            {
-                return;
-            }
+        const auto draw = [&](const SceneFrame& placement, int, const FloatPoint position) {
             path.clear();
             path.moveTo(position);
             path.lineTo(position.x - length * s, position.y + length * c);
-            frame.drawPath(path, drop, stroke);
-        });
+            placement.drawPath(path, drop, stroke);
+        };
+        ParticlePositions::draw(tile, frame, grid, visible, rain.count, positionAt, draw);
     }
 }

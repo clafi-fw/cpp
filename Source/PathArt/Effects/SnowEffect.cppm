@@ -18,5 +18,6 @@ namespace ClaFi::PathArt
 
     // A six-armed flake 24 units across, its arms forked halfway out, as strokes.
     export void createSnowFlakePath(Graphics::PixelPath&);
-    export void drawSnow(const SceneFrame&, float cycleTime, const Snow&, ParticlePositions* = nullptr);
+    export void drawSnow(const SceneFrame&, float cycleTime, const Snow&,
+        ParticlePositions* = nullptr, IntSize grid = { 1, 1 });
 }

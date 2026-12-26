@@ -212,7 +212,7 @@ namespace ClaFi::PathArt
 
         void drawCityWeather(const SceneFrame& frame, const FloatRect& bounds, const FloatRect& cityBounds,
             const FloatPoint travel, const SceneTheme& theme, const float cycle, const WeatherLayer& layer,
-            WeatherParticles& particles)
+            WeatherParticles* particles = nullptr)
         {
             const WeatherEffect effect = activeWeatherEffect(theme);
             if (effect == WeatherEffect::None)
@@ -258,21 +258,16 @@ namespace ClaFi::PathArt
             fireflies.opacity *= layer.opacity;
             fireflies.seed = layer.seed;
             fireflies.area = FloatRect::FromSize(tile / scale);
-            for (float y = top; y < tiles.bottom; y += tile.y)
-            {
-                for (float x = left; x < tiles.right; x += tile.x)
-                {
-                    const SceneFrame field = {
-                        frame.canvas,
-                        tile.x / scale,
-                        tile.y / scale,
-                        2.0f,
-                        Matrix3x2::Translation(x, y) * Matrix3x2::Scale(scale)
-                    };
-                    drawWeather(field, cycle, weather, &particles.weather);
-                    drawFireflies(field, cycle, fireflies, &particles.fireflies);
-                }
-            }
+            const IntSize grid = ((tiles.bottomRight() - FloatPoint{ left, top }) / tile).roundOut();
+            const SceneFrame field = {
+                frame.canvas,
+                tile.x / scale,
+                tile.y / scale,
+                2.0f,
+                Matrix3x2::Translation(left, top) * Matrix3x2::Scale(scale)
+            };
+            drawWeather(field, cycle, weather, particles ? &particles->weather : nullptr, grid);
+            drawFireflies(field, cycle, fireflies, particles ? &particles->fireflies : nullptr, grid);
         }
 
         float skyBottom(const Avenue& street, const SceneFrame& frame, const FloatRect& bounds,
@@ -650,9 +645,9 @@ namespace ClaFi::PathArt
     struct HighWireScene::CityWeather
     {
         FloatRect bounds;
+        bool isBlending{};
         WeatherParticles street;
         WeatherParticles roof;
-        WeatherParticles nearCamera;
     };
 
     void HighWireScene::drawCity(Canvas& canvas, const FloatRect& bounds, const AnimationFrame& animation)
@@ -708,7 +703,10 @@ namespace ClaFi::PathArt
             const FloatPoint roadEnd = ground.toCanvas.transform(layout.roadPoint(roadDepthAtDistance(0), 0));
             weatherTargets.bottom = std::min(weatherTargets.bottom, (roadEnd.y - bounds.centerY()) / citySize.y);
         }
-        CityWeather weather{ .bounds = targetsToCanvas.mapRect(weatherTargets) };
+        CityWeather weather{
+            .bounds = targetsToCanvas.mapRect(weatherTargets),
+            .isBlending = m_themes.paletteShare(m_themes.pickedIndex()) < 1.0f
+        };
         LayerView viewDetail = {
             .pane = bounds,
             .sampledAt = animation.drawnAt,
@@ -730,7 +728,7 @@ namespace ClaFi::PathArt
             drawCityLayers(city, frame, weather, animation, viewDetail);
         }
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), animation.cycle,
-            k_nearWeather, weather.nearCamera);
+            k_nearWeather);
         m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable;
     }
 
@@ -836,7 +834,7 @@ namespace ClaFi::PathArt
         drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
-            k_streetWeather, weather.street);
+            k_streetWeather, weather.isBlending ? &weather.street : nullptr);
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
             if (layer + 1 == city.buildings.size())
@@ -879,7 +877,7 @@ namespace ClaFi::PathArt
         m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
             k_streetLampDepths.back(), std::numeric_limits<float>::infinity());
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
-            k_roofWeather, weather.roof);
+            k_roofWeather, weather.isBlending ? &weather.roof : nullptr);
         const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(camera.travel * 1.85f)),
             city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         drawWireWalk(m_wireWalk, avenue, animation.time, cycle);

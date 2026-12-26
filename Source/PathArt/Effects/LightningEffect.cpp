@@ -46,20 +46,40 @@ namespace ClaFi::PathArt
             frame.fillRectangle(sky, SolidColor{ flash });
         }
 
+        constexpr int k_segments{ 6 };
+        struct Segment
+        {
+            float x;
+            float y;
+            bool hasBranch;
+            float branchX;
+            float branchY;
+        };
+        const auto segments = particleSamples(k_segments, seed, [](const int index, const float shift) {
+            const int i = index + 1;
+            return Segment{
+                pseudoRandom(i, shift),
+                pseudoRandom(i + 10, shift),
+                pseudoRandom(i + 20, shift) > 0.5f,
+                pseudoRandom(i + 30, shift) * 100.0f - 50.0f,
+                pseudoRandom(i + 40, shift)
+            };
+        });
         PixelPath path;
-        float lx = w * (0.3f + 0.4f * pseudoRandom(1, seed));
+        float lx = w * (0.3f + 0.4f * segments[0].x);
         float ly = 0.0f;
         path.moveTo(lx, ly);
-        for (int i = 1; i <= 6; ++i)
+        for (int i = 0; i < k_segments; ++i)
         {
-            lx += (pseudoRandom(i, seed) * 120.0f - 60.0f) * unit;
-            ly += h * 0.1f + pseudoRandom(i + 10, seed) * h * 0.1f;
+            const Segment& segment = segments[i];
+            lx += (segment.x * 120.0f - 60.0f) * unit;
+            ly += h * 0.1f + segment.y * h * 0.1f;
             path.lineTo(lx, ly);
 
-            if (pseudoRandom(i + 20, seed) > 0.5f)
+            if (segment.hasBranch)
             {
-                const float bx = lx + (pseudoRandom(i + 30, seed) * 100.0f - 50.0f) * unit;
-                const float by = ly + h * 0.15f + pseudoRandom(i + 40, seed) * h * 0.05f;
+                const float bx = lx + segment.branchX * unit;
+                const float by = ly + h * 0.15f + segment.branchY * h * 0.05f;
                 path.lineTo(bx, by);
                 path.moveTo(lx, ly);
             }

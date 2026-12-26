@@ -288,17 +288,28 @@ if (scene.offersThemes())
     .lightning = true
 });
 scene.wearTheme(themeIndex);</code></pre>
-            <p>To repeat weather across a layer, import <code>ClaFi.PathArt.WeatherEffect</code>
-            and create one <code>WeatherTile</code> for that layer at the start of the frame.
-            Call <code>drawWeather(frame, cycleTime, weather, &amp;tile)</code> for each placement.
-            Keep the time, weather settings, frame dimensions and unit the same. The first call
-            computes positions in tile coordinates. Each placement uses its own transform and
-            clip. Omit the tile for a single placement.</p>
-            <p>The individual effects also accept a tile pointer as their last argument.
+            <p>To repeat weather across a layer, import <code>ClaFi.PathArt.WeatherEffect</code>.
+            Give <code>drawWeather</code> the frame of the top left tile and the number of columns
+            and rows. The frame width and height set the spacing. Each particle is drawn in all
+            the tiles where it can reach the clip before the next particle is drawn.</p>
+            <pre><code>drawWeather(frame, cycleTime, weather, nullptr, { columns, rows });</code></pre>
+            <p>When drawing the same layer more than once in a frame, create one
+            <code>WeatherTile</code> and pass its address in place of <code>nullptr</code>
+            on every pass. The first pass stores positions in tile coordinates. Keep the time,
+            weather settings, frame dimensions and unit the same. Each pass can have its own
+            transform and clip. Omit the grid size to draw one tile.</p>
+            <p>The individual effects also accept a tile pointer and a grid size.
             Use a separate <code>ParticlePositions</code> from <code>ClaFi.PathArt.SceneHelpers</code>
             for each of rain, snow and falling leaves. The blowing dust and firefly modules
             provide <code>DustTile</code> for both ends of a streak and <code>FireflyTile</code>
             for positions and blink states.</p>
+            <p>Weather effects reuse the random values set by a particle's index and layer seed
+            across frames. For a custom effect, call <code>particleSamples(count, seed, generate)</code>
+            from <code>ClaFi.PathArt.SceneHelpers</code>. Pass a captureless lambda that returns
+            the same sample for each index and seed. The result is a shared pointer to a read-only
+            array, or an empty pointer for a nonpositive count. Each drawing thread keeps up to
+            eight seeds per generator type. Apply the current time, frame dimensions and colors
+            when drawing.</p>
             <p>For a moving camera, pass the full sky frame to <code>drawLightning()</code>
             from <code>ClaFi.PathArt.LightningEffect</code>. The frame sets the position and size
             of the bolt. Set <code>Lightning::fadesAtEdges</code> to <code>true</code> to soften

@@ -15,5 +15,6 @@ namespace ClaFi::PathArt
         float seed{ 0.0f }; // shifts where the drops are, so two sets over one frame differ
     };
 
-    export void drawRain(const SceneFrame&, float cycleTime, const Rain&, ParticlePositions* = nullptr);
+    export void drawRain(const SceneFrame&, float cycleTime, const Rain&,
+        ParticlePositions* = nullptr, IntSize grid = { 1, 1 });
 }
