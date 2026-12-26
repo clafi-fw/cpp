@@ -674,11 +674,7 @@ namespace ClaFi::PathArt
         const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
         const float signalPhase = signal.cycleTime;
         const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
-        const bool isNight = street.theme == HighWireTheme::Night;
-        if (isNight)
-        {
-            drawCrosswalkReflections(street, ground, signalPhase, crowd.crosswalk.greenStart);
-        }
+        drawCrosswalkReflections(street, ground, signalPhase, crowd.crosswalk.greenStart);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         if (city.pavement && city.pavementBackend == frame.canvas.backend()->type())
         {
@@ -720,7 +716,7 @@ namespace ClaFi::PathArt
                 }
             }
         });
-        const bool hasWalkLight = isNight && isWalkPhase(signalPhase);
+        const bool hasWalkLight = street.theme == HighWireTheme::Night && isWalkPhase(signalPhase);
         PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths, hasWalkLight };
         people.draw(k_tunnelDepth);
         const BridgeShadow projection{ street };

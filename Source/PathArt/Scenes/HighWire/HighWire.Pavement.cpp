@@ -37,10 +37,6 @@ namespace ClaFi::PathArt::HighWire
 
     void drawVinylReflection(const Avenue& avenue, const SceneFrame& ground)
     {
-        if (avenue.theme != HighWireTheme::Night)
-        {
-            return;
-        }
         constexpr float k_depth = 1.25f * k_crosswalkMiddle;
         const FloatPoint center = avenue.roadPoint(k_depth, -.89f * avenue.roadHalfWidth);
         const float scale = k_depth * avenue.roadHalfWidth / k_roadHalfWidth;
