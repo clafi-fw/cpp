@@ -1587,15 +1587,17 @@ namespace ClaFi::PathArt::HighWire
         const Color moonRim = twilight ? 0xFFFFE6C6 : 0xFFDCF1FF;
         const float moonExposure = twilight ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
         const auto& palette = cityPalette(avenue.theme);
-        const Color sunRim = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset
-            ? palette.sunGlow : palette.sunDisk;
+        const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
+        const Color sunRim = warmSun ? palette.sunGlow : palette.sunDisk;
+        const float sunExposure = warmSun ? std::lerp(.665f, .30f, strength * strength)
+            : std::lerp(1.0f, .50f, strength);
         const Color rim = moonlit ? moonRim : sunRim;
         // Keep some daylight on the figure even as she crosses the sun.
         const Backlight backlight{
             avenue.frame.toCanvas.transform(source),
             k_backlightRadius / crossing.scale,
             rim.withOpacity((moonlit ? .48f : .64f) * strength),
-            moonlit ? moonExposure : std::lerp(1.0f, .50f, strength),
+            moonlit ? moonExposure : sunExposure,
             moonlit
         };
         drawWalker(figure, wire, crossing.pass, pose, crossing.seconds, 4 * k_2Pi * cycle,
