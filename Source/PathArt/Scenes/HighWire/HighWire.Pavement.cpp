@@ -374,6 +374,36 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void drawSideStreetSpill(const Avenue& avenue, const SceneFrame& ground, const float farWall, const float nearWall)
+    {
+        // The hidden cafe lights the near sidewalk and the road up to the opposite curb.
+        const float road = avenue.roadHalfWidth;
+        const float curb = k_curbHeightFraction * road;
+        const float offset = -(k_buildingOffset + .12f) * road;
+        const FloatPoint base = avenue.roadPoint(nearWall, offset, curb);
+        const FloatPoint across = avenue.roadPoint(farWall, offset, curb) - base;
+        const FloatPoint center = base + across * .37f;
+        const FloatPoint reach = across * .51f;
+        const SceneFrame spill = ground.within({
+            .a = .44f * road * nearWall,
+            .c = reach.x,
+            .d = reach.y,
+            .e = center.x,
+            .f = center.y
+        });
+        const Color light = shopWindowLight(avenue.theme, k_sideStreetCafeWindowLight);
+        spill.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
+            .offset = { 0, -.49f },
+            .radiusX = 1,
+            .radiusY = 1,
+            .stops = {
+                { 0, light.withOpacity(.40f) },
+                { .55f, light.withOpacity(.18f) },
+                { 1, light.withOpacity(0) }
+            }
+        });
+    }
+
     void drawShopLights(const Avenue& avenue, const SceneFrame& ground)
     {
         const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
@@ -548,6 +578,7 @@ namespace ClaFi::PathArt::HighWire
         };
         drawCurbs(avenue, ground, street);
         drawShopLights(avenue, ground);
+        drawSideStreetSpill(avenue, ground, farWall, nearWall);
         drawStreetLampPools(avenue, ground, k_groundPool);
         drawCrosswalkLights(avenue, ground, stripes);
         drawRoadworks(avenue, ground, street);

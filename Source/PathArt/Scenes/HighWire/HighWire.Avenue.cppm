@@ -98,6 +98,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopSignProjection{ 13 };
     export inline constexpr Color k_recordShopWindowLight{ 0xFFABCDBF };
     export inline constexpr Color k_iceCreamWindowLight{ 0xFFE6B4C8 };
+    export inline constexpr Color k_sideStreetCafeWindowLight{ 0xFF64E9D1 };
     export inline constexpr Color k_opticianWindowLight{ 0xFFB1C6DF };
 
     // A lit window's halo, as a share of the window's shorter side.

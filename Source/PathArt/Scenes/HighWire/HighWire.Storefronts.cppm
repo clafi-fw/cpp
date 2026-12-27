@@ -100,5 +100,5 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawStorefront(const Avenue&, const SceneFrame& frame, const Building&,
         float ground, float story, const Shop&, Color streetPaint,
-        Color endPaint, Color endGlass);
+        Color endPaint, Color endGlass, float archDrop = 0);
 }

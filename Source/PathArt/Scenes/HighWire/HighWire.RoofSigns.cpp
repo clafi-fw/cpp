@@ -244,7 +244,7 @@ namespace ClaFi::PathArt::HighWire
         bottomLetters.lineTo(face.point(99, 17));
     }
 
-    NeonTubes rooftopNeonTubes(const RooftopNeonFace& face, const int buildingIndex)
+    NeonTubes rooftopNeonTubes(const RooftopNeonFace& face, const int buildingIndex, const FloatPoint lowerLineOffset)
     {
         if (buildingIndex == k_iceCreamRooftopBuilding)
         {
@@ -255,6 +255,10 @@ namespace ClaFi::PathArt::HighWire
             auto& ice = tubes[2];
             auto& cream = tubes[3];
             addIceCreamNeon(face, cone.path, scoops.path, ice.path, cream.path);
+            if (lowerLineOffset != FloatPoint{})
+            {
+                cream.path.transform(Matrix3x2::Translation(lowerLineOffset));
+            }
             cone.emission = 0xFFFFC578;
             scoops.emission = 0xFFFF79AA;
             ice.emission = k_mint;
