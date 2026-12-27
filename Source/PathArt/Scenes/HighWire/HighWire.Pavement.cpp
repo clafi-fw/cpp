@@ -513,7 +513,26 @@ namespace ClaFi::PathArt::HighWire
         drawHardHat(head, paint(0xFFFFE984), paint(0xFFE88B12), paint(0xFFFFBE32), tape);
     }
 
-    void drawForeman(const SceneFrame& figure, const auto& paint)
+    constexpr int k_drillingRunsPerCycle{ 10 };
+
+    [[nodiscard]] float foremanGlance(const float cycle, const float facing)
+    {
+        const float runs = k_drillingRunsPerCycle * cycle;
+        const int pause = static_cast<int>(runs + .5f);
+        const int pauseInGroup = pause % 5;
+        if (pauseInGroup != 1 && pauseInGroup != 3)
+        {
+            return 0;
+        }
+
+        // The foremen take turns looking up first. Zero seconds marks the drill restarting.
+        const float firstFacing = pauseInGroup == 1 ? 1.0f : -1.0f;
+        const float delay = facing == firstFacing ? 0.0f : .12f;
+        const float seconds = (runs - pause) * k_sceneSeconds / k_drillingRunsPerCycle - delay;
+        return smoothStep(-.52f, -.32f, seconds) * (1 - smoothStep(.60f, .84f, seconds));
+    }
+
+    void drawForeman(const SceneFrame& figure, const float cycle, const float facing, const auto& paint)
     {
         const SolidColor navy = { paint(0xFF29344C) };
         const SolidColor trousers = { paint(0xFF415370) };
@@ -541,7 +560,10 @@ namespace ClaFi::PathArt::HighWire
         figure.drawLine({ -2.69f, -12.46f }, { 2.87f, -14.11f }, skin, 1.7f);
         figure.fillRoundedRectangle({ 2.3f, -15.08f, 4.12f, -13.6f }, .52f, skin);
 
-        const SceneFrame head = figure.within(Matrix3x2::Translation(.92f, -19.65f) * Matrix3x2::Rotation(.34f));
+        const float glance = foremanGlance(cycle, facing);
+        const float tilt = std::lerp(.34f, -.075f * facing, glance);
+        const SceneFrame head = figure.within(Matrix3x2::Translation(.92f - .42f * glance, -19.65f - .6f * glance)
+            * Matrix3x2::Rotation(tilt));
         head.fillRoundedRectangle({ -1.7f, -1, 1.66f, 2.24f }, .76f, skin);
         head.fillCircle({ 1.63f, .99f }, .38f, skin);
         head.fillRoundedRectangle({ -.12f, .15f, 1.96f, .94f }, .3f, navy);
@@ -586,7 +608,7 @@ namespace ClaFi::PathArt::HighWire
 
     [[nodiscard]] float jackhammerPressure(const float cycle)
     {
-        const float phase = fractionalPart(10 * cycle);
+        const float phase = fractionalPart(k_drillingRunsPerCycle * cycle);
         return smoothStep(0, .13f, phase) * (1 - smoothStep(.72f, .9f, phase));
     }
 
@@ -648,6 +670,10 @@ namespace ClaFi::PathArt::HighWire
                 puff({ drift, -rise }, radius, .31f * opacity);
                 puff({ drift - side * .84f * radius, -.81f * rise }, .88f * radius, .19f * opacity);
                 puff({ drift + side * .68f * radius, -.77f * rise }, .63f * radius, .18f * opacity);
+                if (side < 0)
+                {
+                    puff({ drift - 20 * spread, -.86f * rise }, 1.08f * radius, .30f * opacity);
+                }
             }
         }
     }
@@ -668,14 +694,14 @@ namespace ClaFi::PathArt::HighWire
                 .within(Matrix3x2::Scale(facing, 1));
             if (isVisible(foreman, { -6, -23, 6, 2 }))
             {
-                drawForeman(foreman, paint);
+                drawForeman(foreman, cycle, facing, paint);
             }
         };
         placeForeman({ 13.35f, -7.05f }, .95f);
         placeForeman({ -17.5f, -4.5f }, .97f);
 
         const SceneFrame worker = avenue.uprightAt(ground, site.tip, site.scale);
-        if (!isVisible(worker, { -23, -38, 41, 5 }))
+        if (!isVisible(worker, { -40, -38, 41, 5 }))
         {
             return;
         }
