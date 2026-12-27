@@ -76,6 +76,7 @@ namespace ClaFi::PathArt::HighWire
         float radiusInFigure{};
         Color rimColor{};
         float exposure{};
+        bool moonlit{};
 
         [[nodiscard]] Color shade(Color base) const;
         void drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge = nullptr) const;
@@ -578,8 +579,13 @@ namespace ClaFi::PathArt::HighWire
             eye.cubicTo(upperInner, upperOuter, outer);
             eye.cubicTo(lowerOuter, lowerInner, inner);
             eye.close();
+            const auto eyeWhite = [&](const Color base, const float moonlight) {
+                const Color shaded = backlight.shade(base);
+                const Color white = backlight.moonlit ? Color::between(shaded, 0xFFF2F8FF, moonlight) : shaded;
+                return white.withOpacity(visibility);
+            };
             frame.fillPath(eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
-                ink(0xFFBD9E98).color, ink(0xFFFFEFDA).color));
+                eyeWhite(0xFFBD9E98, .36f), eyeWhite(0xFFFFEFDA, .56f)));
 
             // The lids slide over the iris as she blinks.
             const ScopedCanvasClip lids{ frame.canvas, eye, &frame.toCanvas };
@@ -1584,7 +1590,8 @@ namespace ClaFi::PathArt::HighWire
             avenue.frame.toCanvas.transform(source),
             k_backlightRadius / crossing.scale,
             rim.withOpacity((moonlit ? .48f : .64f) * strength),
-            moonlit ? -.30f * strength : std::lerp(1.0f, .50f, strength)
+            moonlit ? -.30f * strength : std::lerp(1.0f, .50f, strength),
+            moonlit
         };
         drawWalker(figure, wire, crossing.pass, pose, crossing.seconds, 4 * k_2Pi * cycle,
             crossing.direction, avenue.theme, backlight);
