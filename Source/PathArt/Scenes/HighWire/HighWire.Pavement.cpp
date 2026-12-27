@@ -661,12 +661,18 @@ namespace ClaFi::PathArt::HighWire
             const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);
             return haze(roadworkColor(lit));
         };
-        const FloatPoint feet = site.tip + FloatPoint{ 13.35f, -7.05f } * site.scale;
-        const SceneFrame foreman = avenue.uprightAt(ground, feet, .95f * site.scale).within(Matrix3x2::Scale(-1, 1));
-        if (isVisible(foreman, { -6, -23, 6, 2 }))
-        {
-            drawForeman(foreman, paint);
-        }
+        const auto placeForeman = [&](const FloatPoint offset, const float scale) {
+            const FloatPoint feet = site.tip + offset * site.scale;
+            const float facing = offset.x < 0 ? 1.0f : -1.0f;
+            const SceneFrame foreman = avenue.uprightAt(ground, feet, scale * site.scale)
+                .within(Matrix3x2::Scale(facing, 1));
+            if (isVisible(foreman, { -6, -23, 6, 2 }))
+            {
+                drawForeman(foreman, paint);
+            }
+        };
+        placeForeman({ 13.35f, -7.05f }, .95f);
+        placeForeman({ -17.5f, -4.5f }, .97f);
 
         const SceneFrame worker = avenue.uprightAt(ground, site.tip, site.scale);
         if (!isVisible(worker, { -23, -38, 41, 5 }))
