@@ -1,6 +1,7 @@
 export module ClaFi.PathArt.HighWire.Pavement;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
 
@@ -21,5 +22,5 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawStreetDetails(const Avenue&, const SceneFrame& ground);
 
-    export void drawRoadCrew(const Avenue&, const SceneFrame& ground, float cycle);
+    export void drawRoadCrew(const Avenue&, const SceneFrame& ground, SceneTime time);
 }

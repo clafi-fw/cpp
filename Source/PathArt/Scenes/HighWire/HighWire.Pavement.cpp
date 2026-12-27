@@ -3,6 +3,7 @@ module ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
+import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -532,7 +533,33 @@ namespace ClaFi::PathArt::HighWire
         return smoothStep(-.52f, -.32f, seconds) * (1 - smoothStep(.60f, .84f, seconds));
     }
 
-    void drawForeman(const SceneFrame& figure, const float cycle, const float facing, const auto& paint)
+    [[nodiscard]] float foremanNod(const SceneTime time, const float facing)
+    {
+        constexpr int k_seedCount{ 4096 };
+        const float runs = k_drillingRunsPerCycle * time.cycleTime;
+        const int run = static_cast<int>(time.cyclesPassed % k_seedCount) * k_drillingRunsPerCycle
+            + static_cast<int>(runs);
+        const int seed = 2 * run + (facing > 0 ? 0 : 1);
+        if (pseudoRandom(seed, 31) >= .35f)
+        {
+            return 0;
+        }
+
+        // Separate the two chances to nod while both foremen are watching the drill.
+        const float firstFacing = pseudoRandom(run, 41) < .5f ? 1.0f : -1.0f;
+        const float start = (facing == firstFacing ? 1.05f : 2.15f) + .55f * pseudoRandom(seed, 37);
+        const float duration = std::lerp(.22f, .26f, pseudoRandom(seed, 43));
+        const float seconds = fractionalPart(runs) * k_sceneSeconds / k_drillingRunsPerCycle;
+        const float phase = (seconds - start) / duration;
+        if (phase <= 0 || phase >= 2)
+        {
+            return 0;
+        }
+        const float dip = std::sin(std::numbers::pi_v<float> * phase);
+        return (phase < 1 ? 1.0f : .8f) * dip * dip;
+    }
+
+    void drawForeman(const SceneFrame& figure, const SceneTime time, const float facing, const auto& paint)
     {
         const SolidColor navy = { paint(0xFF29344C) };
         const SolidColor trousers = { paint(0xFF415370) };
@@ -560,10 +587,14 @@ namespace ClaFi::PathArt::HighWire
         figure.drawLine({ -2.69f, -12.46f }, { 2.87f, -14.11f }, skin, 1.7f);
         figure.fillRoundedRectangle({ 2.3f, -15.08f, 4.12f, -13.6f }, .52f, skin);
 
-        const float glance = foremanGlance(cycle, facing);
-        const float tilt = std::lerp(.34f, -.075f * facing, glance);
-        const SceneFrame head = figure.within(Matrix3x2::Translation(.92f - .42f * glance, -19.65f - .6f * glance)
-            * Matrix3x2::Rotation(tilt));
+        const float glance = foremanGlance(time.cycleTime, facing);
+        const float nod = foremanNod(time, facing);
+        const float tilt = std::lerp(.34f, -.075f * facing, glance) + .30f * nod;
+        const FloatPoint origin = {
+            .92f - .42f * glance + .28f * nod,
+            -19.65f - .6f * glance + .34f * nod
+        };
+        const SceneFrame head = figure.within(Matrix3x2::Translation(origin) * Matrix3x2::Rotation(tilt));
         head.fillRoundedRectangle({ -1.7f, -1, 1.66f, 2.24f }, .76f, skin);
         head.fillCircle({ 1.63f, .99f }, .38f, skin);
         head.fillRoundedRectangle({ -.12f, .15f, 1.96f, .94f }, .3f, navy);
@@ -678,7 +709,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawRoadCrew(const Avenue& avenue, const SceneFrame& ground, const float cycle)
+    void drawRoadCrew(const Avenue& avenue, const SceneFrame& ground, const SceneTime time)
     {
         const DrillSite site = drillSite(avenue);
         const AvenueHaze haze = avenue.streetHaze(site.depth);
@@ -694,7 +725,7 @@ namespace ClaFi::PathArt::HighWire
                 .within(Matrix3x2::Scale(facing, 1));
             if (isVisible(foreman, { -6, -23, 6, 2 }))
             {
-                drawForeman(foreman, cycle, facing, paint);
+                drawForeman(foreman, time, facing, paint);
             }
         };
         placeForeman({ 13.35f, -7.05f }, .95f);
@@ -705,6 +736,7 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
+        const float cycle = time.cycleTime;
         const float pressure = jackhammerPressure(cycle);
         const float strikes = k_strikesPerCycle * cycle;
         const float stroke = fractionalPart(strikes);

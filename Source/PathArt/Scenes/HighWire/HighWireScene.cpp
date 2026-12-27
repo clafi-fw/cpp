@@ -783,7 +783,7 @@ namespace ClaFi::PathArt
         {
             drawStreetDetails(street, ground);
         }
-        drawRoadCrew(street, ground, cycle);
+        drawRoadCrew(street, ground, animation.time);
         const Traffic traffic = m_traffic.trafficAt(street, signal, crowd.crosswalk);
         drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
