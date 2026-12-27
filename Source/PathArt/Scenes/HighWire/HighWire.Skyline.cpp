@@ -500,7 +500,7 @@ namespace ClaFi::PathArt::HighWire
         skyline.fillRectangle({ 29, -26, 31.5f, 0 }, concrete);
         for (const float x : { 20.5f, 23.5f, 26.5f, 32.5f })
         {
-            const float top = x < 26 ? -22 : -25;
+            const float top = x < 26 ? -22.0f : -25.0f;
             skyline.fillRectangle({ x, top, x + .48f, 0 }, concrete);
         }
         for (const float y : { -21.25f, -18.5f, -15.75f, -13.0f })
