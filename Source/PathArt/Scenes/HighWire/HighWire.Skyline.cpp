@@ -157,6 +157,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr std::array<float, 2> k_skylineSpacing{ 11, 18 };
     constexpr std::array<float, 2> k_skylineDepths{ .018f, .036f };
     constexpr float k_skylineTowerDepth{ .065f };
+    constexpr float k_cupolaX{ -90 };
     constexpr Color k_farSkylineStone{ 0xFF92645D };
     constexpr Color k_nearSkylineStone{ 0xFF785353 };
     constexpr Color k_skylineAmberWindow{ 0xFFD5A783 };
@@ -399,6 +400,122 @@ namespace ClaFi::PathArt::HighWire
         storefront(k_left + k_width, k_sideWidth, 1);
     }
 
+    void drawTowerCrane(const SceneFrame& crane, const HighWireTheme theme, const AtmosphericHaze& haze,
+        const float trolley, const float drop)
+    {
+        const SolidColor steel{ haze(ambientColor(theme, 0xFF493C44)) };
+        constexpr FloatPoint k_peak{ 0, -10 };
+        constexpr float k_counterEnd{ -13 };
+        constexpr float k_jibEnd{ 39 };
+        constexpr float k_chord{ -1.65f };
+        constexpr float k_halfWidth{ 1.1f };
+        constexpr float k_bayHeight{ 2.5f };
+        constexpr int k_mastBays{ 22 };
+        constexpr int k_jibBays{ 26 };
+
+        // The mast continues behind the roof as the foreground moves with the camera.
+        PixelPath frame;
+        for (const float x : { -k_halfWidth, k_halfWidth })
+        {
+            frame.moveTo(x, k_mastBays * k_bayHeight);
+            frame.lineTo(x, 0);
+            frame.lineTo(k_peak);
+        }
+        frame.moveTo(k_counterEnd, 0);
+        frame.lineTo(k_counterEnd, k_chord);
+        frame.lineTo(k_jibEnd, k_chord);
+        frame.lineTo(k_jibEnd, 0);
+        frame.close();
+        crane.drawPath(frame, steel, .46f);
+
+        PixelPath braces;
+        braces.moveTo(-k_halfWidth, 0);
+        for (int bay = 1; bay <= k_mastBays; ++bay)
+        {
+            braces.lineTo(bay % 2 == 0 ? -k_halfWidth : k_halfWidth, bay * k_bayHeight);
+        }
+        braces.moveTo(k_counterEnd, 0);
+        for (int bay = 1; bay <= k_jibBays; ++bay)
+        {
+            const float x = std::lerp(k_counterEnd, k_jibEnd, static_cast<float>(bay) / k_jibBays);
+            braces.lineTo(x, bay % 2 == 0 ? 0 : k_chord);
+        }
+        crane.drawPath(braces, steel, .29f);
+
+        PixelPath cables;
+        cables.moveTo(-11, k_chord);
+        cables.lineTo(k_peak);
+        cables.lineTo(16, k_chord);
+        cables.moveTo(k_peak);
+        cables.lineTo(33, k_chord);
+        cables.moveTo(trolley - .32f, 0);
+        cables.lineTo(trolley, drop);
+        cables.lineTo(trolley + .32f, 0);
+        crane.drawPath(cables, steel, .25f);
+
+        crane.fillRectangle({ k_counterEnd, -2.2f, -9.5f, 1.85f }, steel);
+        crane.fillRectangle({ -8.7f, -2.6f, -4.5f, 0 }, steel);
+        crane.fillRectangle({ -1.85f, -1.8f, 1.85f, 1.25f }, steel);
+        crane.fillRectangle({ 1, -.65f, 3.65f, 2.1f }, steel);
+        crane.fillRectangle({ trolley - 1, 0, trolley + 1, .7f }, steel);
+        crane.fillRectangle({ trolley - .5f, drop - .6f, trolley + .5f, drop + .65f }, steel);
+        PixelPath hook;
+        hook.moveTo(trolley, drop);
+        hook.lineTo(trolley, drop + 1);
+        hook.cubicTo({ trolley + 1.1f, drop + 1.7f }, { trolley - .65f, drop + 2.4f },
+            { trolley - .65f, drop + 1.5f });
+        crane.drawPath(hook, steel, .32f);
+        drawRoofLight(crane, k_peak, haze.glowing(k_roofLightColor), k_distantRoofLightRadius);
+    }
+
+    void drawWestCranes(const Avenue& avenue)
+    {
+        forEachBuilding(avenue, 0, 1, [&](const Building& building) {
+            if (building.index != k_westCellTowerBuilding - 1)
+            {
+                return;
+            }
+            const FloatPoint corner = building.wallPoint(avenue, building.front, building.roof - k_atticHeight,
+                building.faceWidth);
+            // In narrow views the antennas take up more of the gap between the west roof and the cupola.
+            const float scale = (k_cupolaX - corner.x) / 126;
+            const FloatPoint origin = corner + FloatPoint{ 46, -20 } * (1 - scale);
+            const SceneFrame site = avenue.frame.within(Matrix3x2::Translation(origin) * Matrix3x2::Scale(scale));
+            const SceneFrame far = site.within(Matrix3x2::Translation(84, -21) * Matrix3x2::Scale(-.76f, .76f));
+            const SceneFrame near = site.within(Matrix3x2::Translation(14, -31));
+            drawTowerCrane(far, avenue.theme, avenue.streetHaze(k_skylineDepths.front()), 24, 12);
+            drawTowerCrane(near, avenue.theme, avenue.streetHaze(k_skylineDepths.back()), 31, 16);
+        });
+    }
+
+    void drawDistantConstruction(const SceneFrame& skyline, const Avenue& avenue)
+    {
+        // The site is beyond both rows of roofs, in the gap beside the music shop.
+        AtmosphericHaze haze = avenue.streetHaze(.012f);
+        haze.air = Color::between(haze.air, skyColors(avenue.theme).horizon, .23f);
+        const SceneFrame crane = skyline.within(Matrix3x2::Translation(37, -37) * Matrix3x2::Scale(-.5f, .5f));
+        drawTowerCrane(crane, avenue.theme, haze, 25, 16);
+
+        const SolidColor concrete{ haze(ambientColor(avenue.theme, k_farSkylineStone)) };
+        skyline.fillRectangle({ 29, -26, 31.5f, 0 }, concrete);
+        for (const float x : { 20.5f, 23.5f, 26.5f, 32.5f })
+        {
+            const float top = x < 26 ? -22 : -25;
+            skyline.fillRectangle({ x, top, x + .48f, 0 }, concrete);
+        }
+        for (const float y : { -21.25f, -18.5f, -15.75f, -13.0f })
+        {
+            skyline.fillRectangle({ 20, y, 33.5f, y + .55f }, concrete);
+        }
+        skyline.fillRectangle({ 26, -24, 33.5f, -23.45f }, concrete);
+        const Color workLight = haze.glowing(k_skylineAmberWindow);
+        for (const FloatPoint lamp : { FloatPoint{ 28, -23 }, FloatPoint{ 22, -20.25f } })
+        {
+            skyline.drawGlow(lamp, 1.25f, workLight.withOpacity(.40f));
+            skyline.fillCircle(lamp, .29f, SolidColor{ workLight });
+        }
+    }
+
     void drawWestSkyline(const SceneFrame& skyline, const Avenue& avenue)
     {
         constexpr FloatPoint k_farRoofline[] = {
@@ -453,7 +570,9 @@ namespace ClaFi::PathArt::HighWire
 
     void drawDistantRoofs(const Avenue& avenue)
     {
+        drawWestCranes(avenue);
         const SceneFrame skyline = avenue.frame.within(Matrix3x2::Translation(0, avenue.horizon));
+        drawDistantConstruction(skyline, avenue);
         const SceneFrame west = skyline.within(Matrix3x2::Translation(107, -23.32f + avenue.westSkylineOffset())
             * Matrix3x2::Scale(.90f));
         drawWestSkyline(west, avenue);
@@ -537,7 +656,7 @@ namespace ClaFi::PathArt::HighWire
             }
         }
         constexpr float k_towerScale{ .70f };
-        const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(-90, avenue.horizon)
+        const SceneFrame tower = avenue.frame.within(Matrix3x2::Translation(k_cupolaX, avenue.horizon)
             * Matrix3x2::Scale(k_towerScale));
         constexpr float k_top{ -65 };
         constexpr FloatPoint k_tip{ 0, k_top - 21 };
