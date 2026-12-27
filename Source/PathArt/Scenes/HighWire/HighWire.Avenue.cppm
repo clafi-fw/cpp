@@ -272,6 +272,11 @@ namespace ClaFi::PathArt::HighWire
             return index + 1 == k_openLot;
         }
 
+        [[nodiscard]] constexpr bool isLastInRow() const
+        {
+            return index == (side < 0 ? k_lastLeftBuilding : k_lastRightBuilding);
+        }
+
         [[nodiscard]] constexpr FloatPoint wallPoint(const Avenue&, float depth, float elevation, float setback = 0.0f) const;
     };
 

@@ -353,6 +353,57 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void drawRentalNotice(const SceneFrame& frame, const FloatRect& glass, const bool firstWord, const DisplayPaint& paint)
+    {
+        PixelPath letters;
+        const auto addR = [&](const float x) {
+            letters.moveTo(x, 6);
+            letters.lineTo(x, 21);
+            letters.moveTo(x, 14);
+            letters.quadTo({ x, 6 }, { x + 7, 6 });
+        };
+        if (firstWord)
+        {
+            // For
+            letters.moveTo(13, 0);
+            letters.lineTo(0, 0);
+            letters.lineTo(0, 21);
+            letters.moveTo(0, 10);
+            letters.lineTo(10, 10);
+            letters.addCubicEllipse({ 23.5f, 13.5f }, 6.5f, 7.5f);
+            addR(37);
+        }
+        else
+        {
+            // rent
+            addR(0);
+            letters.moveTo(13.5f, 12.5f);
+            letters.lineTo(26.5f, 12.5f);
+            letters.cubicTo({ 26.5f, 3.5f }, { 13.5f, 3.5f }, { 13.5f, 13 });
+            letters.cubicTo({ 13.5f, 21 }, { 20, 23 }, { 25.5f, 19 });
+            letters.moveTo(33, 6);
+            letters.lineTo(33, 21);
+            letters.moveTo(33, 13);
+            letters.cubicTo({ 33, 4 }, { 46, 3 }, { 46, 12 });
+            letters.lineTo(46, 21);
+            letters.moveTo(57, 1);
+            letters.lineTo(57, 16);
+            letters.quadTo({ 57, 22 }, { 63, 20.5f });
+            letters.moveTo(52.5f, 6);
+            letters.lineTo(63, 6);
+        }
+
+        // Keep the baselines level across the door even when the panes have different widths.
+        const float width = firstWord ? 44.0f : 63.0f;
+        const float heightScale = .60f * glass.height() / 26;
+        const float widthScale = std::min(.81f * glass.width() / (width + 4), 1.08f * heightScale);
+        const SceneFrame sign = frame.within(Matrix3x2::Translation(glass.center())
+            * Matrix3x2::Scale(widthScale, heightScale) * Matrix3x2::Translation(-.5f * width, -10.5f));
+        const Color enamel = Color::between(paint.ivory, 0xFFFFFBF2, .75f);
+        sign.drawPath(letters, SolidColor{ paint.haze(paint.ink) }, 4.3f, StrokeCap::Round, Matrix3x2::Translation(.4f, .8f));
+        sign.drawPath(letters, SolidColor{ paint.haze(enamel) }, 3.8f);
+    }
+
     void drawDoorCanopy(const SceneFrame& frame, const auto& wall, const auto& edge, const DisplayPaint& paint)
     {
         constexpr float k_start = k_shopDoorStart - .025f;
@@ -544,6 +595,28 @@ namespace ClaFi::PathArt::HighWire
                     } });
             }
 
+            PixelPath fittings;
+            const auto finishWindows = [&] {
+                forEachWindow(cornerDisplay, [&](const float start, const float end) {
+                    addPanel(fittings, start, end, transom, transomTop);
+                    displayWindows.moveTo(atHeight(start, transomCenter));
+                    displayWindows.lineTo(atHeight(end, transomCenter));
+                });
+                frame.fillPath(fittings, SolidColor{ haze(ink) });
+                frame.drawPath(displayWindows, { shopWindowGlow(displayLight, std::abs(top.y - bottom.y)) });
+            };
+            if (!isAvenueFace && building.isLastInRow())
+            {
+                frame.fillPath(displayWindows, SolidColor{ haze(ink).withOpacity(.52f) });
+                const float doorX = atHeight(k_shopDoorCenter, 0).x;
+                forEachDisplayBay([&](const float start, const float end) {
+                    const FloatRect glass = FloatRect::FromPoints(atHeight(start, transom), atHeight(end, windowSill));
+                    drawRentalNotice(frame, glass, glass.center().x < doorX, display);
+                });
+                finishWindows();
+                return;
+            }
+
             const bool hasRaisedCounter = cornerDisplay || shop.kind == ShopKind::Glasses;
             const float counterHeight = hasRaisedCounter ? .46f : .25f;
             const FloatPoint farCounter = atHeight(.57f, counterHeight);
@@ -552,7 +625,6 @@ namespace ClaFi::PathArt::HighWire
             const float upright = (atHeight(.76f, 0).y - atHeight(.76f, 1).y) / 25;
             const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
                 .e = farCounter.x, .f = farCounter.y });
-            PixelPath fittings;
             PixelPath brass;
             {
                 const ScopedCanvasClip clipScope{ frame.canvas, displayWindows, &frame.toCanvas };
@@ -623,13 +695,8 @@ namespace ClaFi::PathArt::HighWire
                     fillPanel(start, end, windowSill, counterHeight, SolidColor{ haze(ink).withOpacity(.22f) });
                 }
                 addPanel(fittings, start, end, hasRaisedCounter ? counterHeight - .05f : windowSill, counterHeight);
-                addPanel(fittings, start, end, transom, transomTop);
-                displayWindows.moveTo(atHeight(start, transomCenter));
-                displayWindows.lineTo(atHeight(end, transomCenter));
             });
-            frame.fillPath(fittings, SolidColor{ haze(ink) });
-            frame.drawPath(displayWindows, { shopWindowGlow(displayLight, std::abs(top.y - bottom.y)) });
-
+            finishWindows();
             frame.fillPath(brass, SolidColor{ haze.glowing(ivory) });
             if (!cornerDisplay)
             {
