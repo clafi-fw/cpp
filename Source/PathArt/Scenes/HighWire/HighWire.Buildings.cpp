@@ -444,7 +444,15 @@ namespace ClaFi::PathArt::HighWire
             const SceneFrame forepaws = perch(building.back, k_atticHeight, 5, leftRoof ? .80f : 1);
             drawRooftopCat(forepaws.within(Matrix3x2::Translation(-6, 0)), material(0xFF443C45), true,
                 avenue.streetHaze(building.back));
-            drawDormerBird(leftRoof ? 0 : 1);
+            if (leftRoof)
+            {
+                drawDormerBird(0);
+            }
+            else
+            {
+                drawDormerBird(1);
+                drawDormerBird(2);
+            }
         }
     }
 
