@@ -43,13 +43,14 @@ namespace ClaFi::PathArt::HighWire
         case HighWireTheme::Night:
             return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFFB7CCE2, 0x9DB9D9F0, 0x201A2444 };
         case HighWireTheme::Dawn:
-            return { 0xFFC3A0D4, 0xFFFFD6AF, 0xFFEDB5B1, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
+            return { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
         case HighWireTheme::Midday:
             return { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
         case HighWireTheme::Twilight:
-            return { 0xFF563685, 0xFFB6559E, 0xFFFF927B, 0xFF512C66, 0xFFFCC7D4, 0xBDFFC0CF, 0x352D256D };
+            return { k_twilightUpperSky, 0xFF943F84, 0xFFE3726C, 0xFF512C66,
+                0xFFEBBAC6, 0xBDFFC0CF, 0x352D256D };
         case HighWireTheme::Snowfall:
-            return { 0xFF819FBA, 0xFFDAE4E7, 0xFFCEDDE1, 0xFF78899D, 0xBEE8F8FF, 0x88F9FFFF, 0x3891A6C3 };
+            return { 0xFF5D7999, 0xFFB6CBD6, 0xFFB0C7D3, 0xFF78899D, 0xBEE8F8FF, 0x88F9FFFF, 0x3891A6C3 };
         }
         noReach("Unknown city sky");
     }

@@ -107,6 +107,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopWindowGlowOpacity{ .30f };
     export inline constexpr float k_atticHeight{ 9 };
     export inline constexpr Color k_cityShadow{ 0xFF1D192A };
+    export inline constexpr Color k_twilightUpperSky{ 0xFF42286C };
     export inline constexpr float k_chimneyHeight{ 17 };
     inline constexpr float k_tvAntennaHalfSpan{ 15 };
     export inline constexpr float k_cellTowerHeight{ 67 };
@@ -342,8 +343,7 @@ namespace ClaFi::PathArt::HighWire
         case HighWireTheme::Night:
             return ambientColor(theme, 0xFFB78773);
         case HighWireTheme::Twilight:
-            // The towers rise above the bright orange horizon into a darker band of sky.
-            return 0xFFA85B8A;
+            return Color::between(k_twilightUpperSky, 0xFFA85B8A, .75f);
         default:
             return cityPalette(theme).skyBottom;
         }
