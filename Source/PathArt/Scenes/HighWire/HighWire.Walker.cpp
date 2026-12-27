@@ -1584,7 +1584,10 @@ namespace ClaFi::PathArt::HighWire
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
         const Color moonRim = avenue.theme == HighWireTheme::Twilight ? 0xFFFFE6C6 : 0xFFDCF1FF;
-        const Color rim = moonlit ? moonRim : cityPalette(avenue.theme).sunDisk;
+        const auto& palette = cityPalette(avenue.theme);
+        const Color sunRim = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset
+            ? palette.sunGlow : palette.sunDisk;
+        const Color rim = moonlit ? moonRim : sunRim;
         // Keep some daylight on the figure even as she crosses the sun.
         const Backlight backlight{
             avenue.frame.toCanvas.transform(source),
