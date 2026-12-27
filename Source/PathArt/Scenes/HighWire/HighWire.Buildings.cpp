@@ -809,7 +809,7 @@ namespace ClaFi::PathArt::HighWire
             const Shop shop = shopAt(avenue.theme, source.index);
             const Color paint = ambientColor(avenue.theme, shop.lacquer);
             const ScopedCanvasClip clip{ frame.canvas, panes, &frame.toCanvas };
-            const ScopedCanvasOpacity opacity{ frame.canvas, .80f };
+            const ScopedCanvasOpacity opacity{ frame.canvas, .68f };
 
             // The pavement glow follows the foot of the reflected storefront.
             const FloatPoint base = source.wallPoint(avenue, depth, ground);
@@ -831,7 +831,7 @@ namespace ClaFi::PathArt::HighWire
             drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint);
             for (ShopSign sign : signs)
             {
-                sign.depth *= .90f;
+                sign.depth *= 1.2f;
                 drawNeonShopSign(avenue, mirror, shop, sign);
             }
         });
@@ -1364,9 +1364,9 @@ namespace ClaFi::PathArt::HighWire
             }
             if (index == k_grayCatBuilding && !streetWindows.unlit.isEmpty())
             {
-                // Center the cone in the pane to the left of the mullion.
-                const float depth = bayDepth(k_iceCreamReflectionBay, -.5f * k_streetWindowHalfWidth);
-                const float row = windowCenter(k_iceCreamReflectionFloor, upperFloors);
+                // Let the mullion cut through the cone and the top frame hide part of the sign.
+                const float depth = bayDepth(k_iceCreamReflectionBay, .25f * k_streetWindowHalfWidth);
+                const float row = windowCenter(k_iceCreamReflectionFloor, upperFloors) - .18f * k_windowHeightInStories;
                 drawIceCreamReflection(avenue, frame, streetWindows.unlit, wall(depth, roof + row * story), endGlass);
             }
             if (!curtains.openings.isEmpty())
