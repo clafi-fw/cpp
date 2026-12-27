@@ -69,6 +69,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_backlightRadius{ 3.375f * k_moonHaloRadius };
+    constexpr float k_rimReach{ 1.65f };
     constexpr Color k_walkerShadow{ 0xFF0C0E20 };
 
     struct Backlight
@@ -87,7 +88,7 @@ namespace ClaFi::PathArt::HighWire
 
         [[nodiscard]] Color shade(Color base) const;
         void drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge = nullptr,
-            const PixelPath* shadowOutline = nullptr) const;
+            const PixelPath* shadowOutline = nullptr, float shadowReach = k_rimReach) const;
     };
 
     Color Backlight::shade(const Color base) const
@@ -104,33 +105,31 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void Backlight::drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge,
-        const PixelPath* shadowOutline) const
+        const PixelPath* shadowOutline, const float shadowReach) const
     {
         if (!hasRim())
         {
             return;
         }
 
-        const auto bounds = outline.controlBounds();
+        const PixelPath& silhouette = shadowOutline ? *shadowOutline : outline;
+        const auto bounds = silhouette.controlBounds();
         if (!bounds)
         {
             return;
         }
         const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
-        constexpr float k_reach{ 1.65f };
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
         if (!shadowColor.isTransparent())
         {
             // Move the cutout toward the light to shade the opposite edge inside the silhouette.
             const FloatPoint towardLight = source - bounds->center();
-            const FloatPoint offset = towardLight * (.58f * k_reach / std::max(1.0f, towardLight.length()));
-            PixelPath outside = shadowOutline ? *shadowOutline : outline;
+            const FloatPoint offset = towardLight * (.58f * k_rimReach / std::max(1.0f, towardLight.length()));
+            PixelPath outside = silhouette;
             outside.setFillRule(FillRule::EvenOdd);
-            outside.addRect(bounds->inflated(3 * k_reach));
-            frame.drawPath(outside, { PathDrawLayer{
-                .geometry = { .mode = PathRenderMode::Shadow, .strokeWidth = k_reach, .falloff = GlowFalloff::Smooth },
-                .brush = SolidColor{ shadowColor }
-            } }, Matrix3x2::Translation(offset));
+            outside.addRect(bounds->inflated(3 * shadowReach));
+            frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
+                Matrix3x2::Translation(offset));
         }
         if (rimColor.isTransparent())
         {
@@ -139,11 +138,11 @@ namespace ClaFi::PathArt::HighWire
 
         // Keep the rim within half its reach of the silhouette, even at the corner farthest from the source.
         const FloatPoint farthest = (bounds->bottomRight() - source).componentMax(source - bounds->topLeft());
-        const float expansion = std::min(.006f, .5f * k_reach / std::max(1.0f, farthest.length()));
+        const float expansion = std::min(.006f, .5f * k_rimReach / std::max(1.0f, farthest.length()));
         const Matrix3x2 rim = Matrix3x2::Translation(source * -expansion) * Matrix3x2::Scale(1 + expansion);
         constexpr float k_diskEdge = k_sunRadius / k_backlightRadius;
         frame.drawPath(edge ? *edge : outline, { PathDrawLayer{
-            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = k_reach },
+            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = k_rimReach },
             .brush = RadialGradient{
                 .center = source,
                 .radiusX = radiusInFigure,
@@ -660,16 +659,17 @@ namespace ClaFi::PathArt::HighWire
 
     struct HeadRim
     {
-        PixelPath outline;
+        PixelPath face;
+        PixelPath hair;
         PixelPath edge;
         PixelPath shadowOutline;
     };
 
-    // The full outline clips both rims. Their broad strokes stop where the jaw taper takes over.
+    // Trace one silhouette so the face and hair share a rim without outlining their common edge.
     [[nodiscard]] HeadRim headOutline(const PixelPath& neck, const PixelPath& face, const PixelPath& ridge,
-        const PixelPath& hair, const FloatPoint bunCenter, const bool mirrored, const float jawShare)
+        const PixelPath& hair, const PixelPath& bun, const bool mirrored, const bool bunInFront, const float jawShare)
     {
-        const auto contour = [](const PixelPath& path, const bool reverse) {
+        const auto contour = [](const PixelPath& path, const bool reverse, PixelPath* clip = nullptr) {
             Cpu::BakedPixelPath baked;
             baked.bake(path, Cpu::CurveQuality::VeryHigh);
             std::vector<FloatPoint> points;
@@ -685,20 +685,27 @@ namespace ClaFi::PathArt::HighWire
             {
                 std::ranges::reverse(points);
             }
+            // The common winding keeps overlapping parts of a layer inside its clip.
+            if (clip)
+            {
+                clip->moveTo(points.front());
+                for (std::size_t i = 1; i < points.size(); ++i)
+                {
+                    clip->lineTo(points[i]);
+                }
+                clip->close();
+            }
             return points;
         };
-        PixelPath bun;
-        bun.addCubicEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY);
         // Follow the contours clockwise, starting on the neck below the jaw.
+        HeadRim rim;
         const std::array contours = {
-            contour(neck, mirrored), contour(face, false), contour(ridge, mirrored),
-            contour(hair, !mirrored), contour(bun, false)
+            contour(neck, mirrored), contour(face, false, &rim.face), contour(ridge, mirrored, &rim.face),
+            contour(hair, !mirrored, &rim.hair), contour(bun, false, bunInFront ? &rim.hair : nullptr)
         };
         std::size_t part = 0;
         std::size_t edge = 1;
         FloatPoint start = contours[0].front();
-        HeadRim rim;
-        rim.outline.moveTo(start);
         rim.edge.moveTo(start);
         rim.shadowOutline.moveTo(start);
         const float jawY = std::lerp(-118.0f, -120.3f, jawShare);
@@ -743,7 +750,6 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
             const FloatPoint end = nextPart == part ? contours[part][edge] : start + step * fraction;
-            rim.outline.lineTo(end);
 
             const bool throat = part == 0 && (mirrored ? start.x < 0 : start.x > 0);
             const auto clearance = [&](const FloatPoint point) {
@@ -779,7 +785,6 @@ namespace ClaFi::PathArt::HighWire
             {
                 if (part == 0)
                 {
-                    rim.outline.close();
                     rim.shadowOutline.close();
                     return rim;
                 }
@@ -789,9 +794,9 @@ namespace ClaFi::PathArt::HighWire
         return {};
     }
 
-    std::pair<PixelPath, PixelPath> drawFaceAndNeck(const SceneFrame& frame, const PixelPath& neck,
-        const float heading, const float facingViewer, const float blink, const Color skin,
-        const Backlight& backlight, const float jawShare)
+    [[nodiscard]] HeadRim drawFaceAndNeck(const SceneFrame& frame, const PixelPath& neck, const PixelPath& hair,
+        const FloatPoint bunCenter, const float heading, const float facingViewer, const float blink, const Color skin,
+        const Backlight& backlight)
     {
         const auto project = [&](float across, float forward, float y) {
             return FloatPoint{ across * facingViewer + forward * heading, y };
@@ -816,11 +821,6 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint chin = project(0, 10.05f - 1.9f * oblique, -118.15f - .65f * oblique);
         const auto [leftChin, rightChin] = section(4.3f, 1.2f + 1.55f * oblique, 11.57f - 1.25f * oblique, chin.y);
 
-        frame.fillPath(neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
-            Color::between(skin, backlight.shade(0xFF49343D), .40f * (1 - smoothStep(0, .65f, -facingViewer))), skin));
-
-        const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
-            skin, Color::between(skin, backlight.shade(0xFF412731), .13f * front));
         PixelPath face;
         face.moveTo(leftBrow);
         face.cubicTo({ leftBrow.x, -138 }, { rightBrow.x, -138 }, rightBrow);
@@ -829,7 +829,6 @@ namespace ClaFi::PathArt::HighWire
         face.cubicTo(leftChin, leftJaw, leftCheek);
         face.cubicTo(leftSocket, leftTemple, leftBrow);
         face.close();
-        frame.fillPath(face, complexion);
 
         const auto mouth = [&](float depth, float y) {
             return project(0, depth - 1.3f * oblique, y);
@@ -852,7 +851,31 @@ namespace ClaFi::PathArt::HighWire
         ridge.lineTo(project(0, 7, -119.9f));
         ridge.lineTo(project(0, 7, -131.5f));
         ridge.close();
+
+        const float jawShare = smoothStep(.4f, .9f, std::abs(heading));
+        HeadRim head;
+        if (backlight.hasRim())
+        {
+            PixelPath bun;
+            bun.addCubicEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY);
+            const bool bunInFront = facingViewer < 0;
+            head = headOutline(neck, face, ridge, hair, bun, heading < 0, bunInFront, jawShare);
+            if (!bunInFront)
+            {
+                backlight.drawRim(frame, bun, &head.edge, &head.shadowOutline);
+            }
+        }
+
+        // The face covers the top of the neck rim, right up to the jaw.
+        frame.fillPath(neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
+            Color::between(skin, backlight.shade(0xFF49343D), .40f * (1 - smoothStep(0, .65f, -facingViewer))), skin));
+        backlight.drawRim(frame, neck);
+
+        const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
+            skin, Color::between(skin, backlight.shade(0xFF412731), .13f * front));
+        frame.fillPath(face, complexion);
         frame.fillPath(ridge, complexion);
+
         // Both rims narrow from the chin to a fine line where the jaw crosses the neck.
         for (const Color color : { backlight.shadowColor, backlight.rimColor })
         {
@@ -959,7 +982,13 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint outer = eyePoint(temple, 6.45f, k_eyeY - .16f);
             drawEye(frame, inner, outer, side, heading, blink, backlight);
         }
-        return { std::move(face), std::move(ridge) };
+        if (backlight.hasRim())
+        {
+            Backlight faceLight = backlight;
+            faceLight.shadowColor = backlight.shadowColor.faded(.60f);
+            faceLight.drawRim(frame, head.face, &head.edge, &head.shadowOutline, 2.30f);
+        }
+        return head;
     }
 
     void drawHead(const SceneFrame& upper, const Neckline& neckline, const float yaw, const float breeze,
@@ -1031,8 +1060,6 @@ namespace ClaFi::PathArt::HighWire
         neck.lineTo(throat + FloatPoint{ 0, 5 });
         neck.lineTo(nape + FloatPoint{ 0, 5 });
         neck.close();
-        const float jawShare = smoothStep(.4f, .9f, std::abs(c));
-        const auto [face, ridge] = drawFaceAndNeck(f, neck, c, facingViewer, blink, skin, backlight, jawShare);
 
         const float threeQuarterView = 2 * c * facingViewer;
         const FloatPoint farEdge = point(12, -134, 11.5f, -128.7f) +
@@ -1078,6 +1105,7 @@ namespace ClaFi::PathArt::HighWire
             hair.quadTo(farFringe(11.5f, -127.5f), farEdge);
         }
         hair.close();
+        const HeadRim rim = drawFaceAndNeck(f, neck, hair, bunCenter, c, facingViewer, blink, skin, backlight);
         f.fillPath(hair, SolidColor{ hairLight.shade(0xFF382C35) });
 
         if (back > 0)
@@ -1087,8 +1115,7 @@ namespace ClaFi::PathArt::HighWire
         }
         if (backlight.hasRim())
         {
-            const HeadRim rim = headOutline(neck, face, ridge, hair, bunCenter, c < 0, jawShare);
-            backlight.drawRim(f, rim.outline, &rim.edge, &rim.shadowOutline);
+            backlight.drawRim(f, rim.hair, &rim.edge, &rim.shadowOutline);
         }
     }
 
