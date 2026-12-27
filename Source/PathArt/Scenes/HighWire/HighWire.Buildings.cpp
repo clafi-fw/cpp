@@ -767,7 +767,8 @@ namespace ClaFi::PathArt::HighWire
         // The side street occupies a lot but has no sign in the alternating row.
         const bool pastSideStreet = building.side < 0 && building.index >= k_loungingCatBuilding;
         const int position = building.index - (pastSideStreet ? 1 : 0);
-        const ShopSignKind kind = position % 2 == 1 ? ShopSignKind::Hours : ShopSignKind::DownArrow;
+        const bool showsHours = building.side < 0 ? position % 2 == 0 : position % 2 == 1;
+        const ShopSignKind kind = showsHours ? ShopSignKind::Hours : ShopSignKind::DownArrow;
         return { sign(ShopSignKind::Emblem, k_windowBays - 2), sign(kind, 0) };
     }
 
