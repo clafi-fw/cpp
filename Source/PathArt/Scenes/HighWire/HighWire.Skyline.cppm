@@ -33,6 +33,6 @@ namespace ClaFi::PathArt::HighWire
     public:
         void draw(const Avenue&, double seconds);
     private:
-        std::array<SceneLayer, 9> m_layers;
+        std::array<SceneLayer, 11> m_layers;
     };
 }

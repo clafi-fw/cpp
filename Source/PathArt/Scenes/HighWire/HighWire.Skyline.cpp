@@ -102,12 +102,14 @@ namespace ClaFi::PathArt::HighWire
         float x;
         float heightAboveRoof;
         float speed; // cloud units per second
+        float size{ 1 };
     };
 
     constexpr CloudBank k_cloudBanks[] = {
         { -440, 48, 1.2f }, { -294, 100, 1.2f }, { -207, 60, 1.0f },
         { -126, 174, 1.4f }, { -38, 60, 1.0f }, { 68, 16, .9f },
-        { 159, 147, 1.4f }, { 266, 20, 1.0f }, { 374, 134, 1.4f }
+        { 159, 147, 1.4f }, { 266, 19, 1.0f, .58f }, { 374, 134, 1.4f },
+        { 208, 38, .94f, .48f }, { 298, 44, 1.06f, .50f }
     };
     const FloatRect k_cloudBounds{ -153, -12, 153, 22 };
 
@@ -792,7 +794,7 @@ namespace ClaFi::PathArt::HighWire
             const float opacity = 1 - smoothStep(300, k_halfSpan, std::abs(x));
             // Measure the roof at the starting position so the cloud travels level.
             const float y = skylineY(avenue, bank.x * scale) - bank.heightAboveRoof;
-            const SceneFrame cloud = frame.within(Matrix3x2::Translation(x * scale, y) * Matrix3x2::Scale(scale));
+            const SceneFrame cloud = frame.within(Matrix3x2::Translation(x * scale, y) * Matrix3x2::Scale(scale * bank.size));
             if (opacity <= 0 || !isVisible(cloud, k_cloudBounds))
             {
                 continue;
