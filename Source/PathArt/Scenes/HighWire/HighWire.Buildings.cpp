@@ -1168,8 +1168,9 @@ namespace ClaFi::PathArt::HighWire
         const float ambientShade = std::lerp(.16f, .38f, std::min(front * .92f, 1.0f));
         const float facadeShade = avenueShadeAtDepth(front, .30f);
         const float materialShade = std::lerp(ambientShade, 1.0f, facadeShade);
+        const Color materialShadow = avenue.theme == HighWireTheme::Dawn ? 0xFF0A071A : k_cityShadow;
         const auto shadedMaterial = [&](const Color color) {
-            return ambientColor(avenue.theme, Color::between(color, k_cityShadow, materialShade));
+            return ambientColor(avenue.theme, Color::between(color, materialShadow, materialShade));
         };
         // Each street wall catches the part of the sun's disc across from its vanishing point.
         const float sunAcrossStreet = std::clamp((sunPosition(avenue).x - vanishingX) / k_sunRadius, -1.0f, 1.0f);
@@ -1392,10 +1393,10 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(shopBand, SolidColor{ haze(shop.joineryColor(streetPaint)) });
         frame.fillPath(balconies.slabs, SolidColor{ haze(sillStone) });
         frame.fillPath(balconies.ends, SolidColor{ haze(endLedgeColor) });
-        const SolidColor iron{ haze(Color::between(charcoal, k_cityShadow, .60f)) };
+        const SolidColor iron{ haze(Color::between(charcoal, light, .28f)) };
         frame.fillPath(balconies.postsAndReturns, iron);
         frame.fillPath(balconies.frontRails, iron);
-        frame.fillPath(balconies.highlights, SolidColor{ haze(Color::between(sillStone, light, .34f)) });
+        frame.fillPath(balconies.highlights, SolidColor{ haze(Color::between(sillStone, light, .50f)) });
         // Light scattered in the air veils the glass, mullions and ironwork together.
         const float opacity = k_windowGlowOpacity * std::min(lampExposure(avenue.theme), 1.0f);
         const Color glow = windowGlow(avenue.theme, haze, light).withOpacity(opacity);
