@@ -98,7 +98,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const float wallX = side * k_shopSignProjection;
-        const AvenueHaze haze = avenue.streetHaze(depth);
+        const AtmosphericHaze haze = avenue.streetHaze(depth);
         const SolidColor enamel{ haze(0xFF352D39) };
         const SolidColor bracket{ haze(0xFF52454B) };
         sign.drawLine({ wallX, -4 }, { 0, -4 }, bracket, 1.1f);
@@ -146,7 +146,7 @@ namespace ClaFi::PathArt::HighWire
         Color ink;
         Color accent;
         Color ivory;
-        AvenueHaze haze;
+        AtmosphericHaze haze;
     };
 
     void drawVinylRecord(const SceneFrame& display, const FloatPoint center, const float radius, const DisplayPaint& paint)
@@ -227,19 +227,20 @@ namespace ClaFi::PathArt::HighWire
             }
             case ShopKind::Glasses:
             {
+                constexpr float k_lensY{ -11 };
                 shelf.fillRectangle({ 5, -1.1f, 25, 0 }, accent);
-                shelf.fillRectangle({ 14.5f, -4.8f, 15.5f, -.8f }, accent);
+                shelf.fillRectangle({ 14.5f, k_lensY - 1, 15.5f, -.8f }, accent);
                 PixelPath spectacles;
                 for (const float x : { 10.1f, 19.9f })
                 {
-                    spectacles.addCubicEllipse({ x, -5.7f }, 3.8f, 2.7f);
+                    spectacles.addCubicEllipse({ x, k_lensY }, 3.8f, 2.7f);
                 }
-                spectacles.moveTo(13.9f, -6);
-                spectacles.quadTo({ 15, -7.4f }, { 16.1f, -6 });
-                spectacles.moveTo(6.4f, -6.5f);
-                spectacles.lineTo(4, -7.7f);
-                spectacles.moveTo(23.6f, -6.5f);
-                spectacles.lineTo(26, -7.7f);
+                spectacles.moveTo(13.9f, k_lensY - .3f);
+                spectacles.quadTo({ 15, k_lensY - 1.7f }, { 16.1f, k_lensY - .3f });
+                spectacles.moveTo(6.4f, k_lensY - .8f);
+                spectacles.lineTo(4, k_lensY - 2);
+                spectacles.moveTo(23.6f, k_lensY - .8f);
+                spectacles.lineTo(26, k_lensY - 2);
                 shelf.drawPath(spectacles, ink, 1.15f);
                 break;
             }
@@ -405,7 +406,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_transomTop = k_transom + .028f;
 
     LinearGradient shopWindowGradient(const FloatPoint top, const FloatPoint bottom,
-        const Shop& shop, const Color paint, const AvenueHaze& haze)
+        const Shop& shop, const Color paint, const AtmosphericHaze& haze)
     {
         return { top, bottom, {
             { 0, haze.glowing(Color::between(shop.windowLight, paint, .51f)) },
@@ -421,7 +422,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawDistantStorefront(const SceneFrame& frame, const FloatRect& face, const Shop& shop,
-        const Color paint, const AvenueHaze& haze)
+        const Color paint, const AtmosphericHaze& haze)
     {
         const float story = face.height() / k_shopFacadeFloors;
         const auto atHeight = [&](const float along, const float height) -> FloatPoint {
@@ -451,7 +452,7 @@ namespace ClaFi::PathArt::HighWire
         const auto depthAt = [&](const float along) {
             return std::lerp(building.back, building.front, along);
         };
-        const AvenueHaze haze = avenue.streetHaze(building.front);
+        const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const Color displayLight = haze.glowing(shop.windowLight);
         const Color accent = shop.accentColor();
         const Color ivory = Color::between(shop.windowLight, 0xFFFFEED0, .66f);
@@ -543,7 +544,8 @@ namespace ClaFi::PathArt::HighWire
                     } });
             }
 
-            const float counterHeight = cornerDisplay ? .46f : .25f;
+            const bool hasRaisedCounter = cornerDisplay || shop.kind == ShopKind::Glasses;
+            const float counterHeight = hasRaisedCounter ? .46f : .25f;
             const FloatPoint farCounter = atHeight(.57f, counterHeight);
             const FloatPoint nearCounter = atHeight(.95f, counterHeight);
             const FloatPoint shelfAxis = (nearCounter - farCounter) * (1.0f / 30);
@@ -616,11 +618,11 @@ namespace ClaFi::PathArt::HighWire
             }
 
             forEachWindow(cornerDisplay, [&](const float start, const float end) {
-                if (cornerDisplay)
+                if (hasRaisedCounter)
                 {
                     fillPanel(start, end, windowSill, counterHeight, SolidColor{ haze(ink).withOpacity(.22f) });
                 }
-                addPanel(fittings, start, end, cornerDisplay ? counterHeight - .05f : windowSill, counterHeight);
+                addPanel(fittings, start, end, hasRaisedCounter ? counterHeight - .05f : windowSill, counterHeight);
                 addPanel(fittings, start, end, transom, transomTop);
                 displayWindows.moveTo(atHeight(start, transomCenter));
                 displayWindows.lineTo(atHeight(end, transomCenter));

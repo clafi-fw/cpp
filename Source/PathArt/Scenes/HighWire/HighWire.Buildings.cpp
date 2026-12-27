@@ -36,10 +36,13 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr Color k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_cellTowerSetback{ .36f };
+    constexpr float k_cellTowerPanelRadius{ .8f };
+    constexpr int k_opticianBirdBay{ 2 };
 
-    const FloatRect k_cellTowerLeftPanel{ -8.2f, -66, -4.7f, -50 };
+    // Panel positions are measured down from the tip of the mast.
+    const FloatRect k_cellTowerLeftPanel{ -8.2f, 9, -4.7f, 25 };
 
-    const FloatRect k_cellTowerRightPanel{ 4.4f, -68, 8.6f, -51.5f };
+    const FloatRect k_cellTowerRightPanel{ 4.4f, 7, 8.6f, 23.5f };
 
     constexpr float k_dormerRidgeHeight{ 12.2f };
 
@@ -103,12 +106,12 @@ namespace ClaFi::PathArt::HighWire
     void drawTvAntenna(const SceneFrame& frame, const Building& building, const Avenue& avenue, const Color metal)
     {
         const bool isByCat = building.index == k_loungingCatBuilding;
-        const bool isByBird = building.index == k_antennaBirdBuilding;
-        const float depth = std::lerp(building.back, building.front, isByCat || isByBird ? .395f : .60f);
+        const bool onOptician = building.index == k_nearOpticianBuilding;
+        const float depth = std::lerp(building.back, building.front, onOptician ? .21f : isByCat ? .395f : .60f);
         const float ridge = building.roof - k_atticHeight;
         const FloatPoint base = building.wallPoint(avenue, depth, ridge, 5);
         const SceneFrame antenna = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(depth));
-        const int antennaSeed = building.hasCellTower ? building.index + 1 : building.index;
+        const int antennaSeed = building.index == k_westCellTowerBuilding ? building.index + 1 : building.index;
         const float mastHeight = tvAntennaHeight(building.index) - 6 - 5 * pseudoRandom(antennaSeed, 13);
         const Matrix3x2 lean = isByCat ? Matrix3x2::RotationDeg(6) : Matrix3x2::Identity();
         const FloatPoint mastTop = lean.transform({ 0, -mastHeight });
@@ -153,34 +156,39 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawCellTowerWires(const SceneFrame& frame, const Avenue& avenue, const Building& mast, const FloatPoint base)
+    void drawCellTowerWires(const SceneFrame& frame, const Avenue& avenue, const Building& mast,
+        const Matrix3x2& mount, const AtmosphericHaze& haze)
     {
         const float ridge = mast.roof - k_atticHeight;
-        const float scale = mast.front;
-        const FloatPoint eave = mast.wallPoint(avenue, mast.front, ridge, mast.faceWidth - 5);
-        const FloatPoint dormer = mast.wallPoint(avenue, std::midpoint(mast.back, mast.front), ridge, 3.5f);
+        const float scale = mount.d;
+        const bool west = mast.index == k_westCellTowerBuilding;
+        const FloatPoint eave = mast.wallPoint(avenue, mast.front, ridge, west ? mast.faceWidth - 5 : 19.5f);
+        const float anchorDepth = std::lerp(mast.back, mast.front, west ? .50f : .365f);
+        const FloatPoint dormer = mast.wallPoint(avenue, anchorDepth, ridge, west ? 3.5f : 7.0f);
         PixelPath wires;
         const auto addWire = [&](const FloatPoint joint, const FloatPoint anchor, const float firstDrop, const float secondDrop) {
-            const FloatPoint start = base + joint * scale;
+            const FloatPoint start = mount.transform(joint);
             wires.moveTo(start);
             wires.cubicTo({ std::lerp(start.x, anchor.x, 1.0f / 3), std::lerp(start.y, anchor.y, firstDrop) },
                 { std::lerp(start.x, anchor.x, 2.0f / 3), std::lerp(start.y, anchor.y, secondDrop) }, anchor);
         };
-        addWire({ -3.2f, -53.5f }, eave, .67f, .74f);
-        addWire({ 4.3f, -49.5f }, dormer, .52f, .76f);
-        const AvenueHaze haze = avenue.streetHaze(mast.front);
-        const Color wire = ambientColor(avenue.theme, Color::between(0xFF362F3B, k_cityShadow, avenueShadeAtDepth(mast.front)));
+        addWire({ -3.2f, 21.5f }, eave, .67f, .74f);
+        addWire({ 4.3f, 25.5f }, dormer, .52f, .76f);
+        const Color wire = ambientColor(avenue.theme, Color::between(0xFF362F3B, k_cityShadow, avenueShadeAtDepth(scale)));
         frame.drawPath(wires, SolidColor{ haze(wire).withOpacity(.85f) }, .32f * scale);
     }
 
-    void drawCellTower(const SceneFrame& tower, const Color steel, const Color panel)
+    void drawCellTowerMast(const SceneFrame& head, const Color steel, const Color panel)
     {
         constexpr float k_baseHalfWidth = 17.5f;
         constexpr float k_topHalfWidth = 2.5f;
         constexpr std::array<float, 5> k_braceHeights = { 0, 20, 36, 48, 56 };
+        constexpr float k_headHeight{ 19 };
+        constexpr float k_scale = (k_cellTowerHeight - k_headHeight) / k_braceHeights.back();
+        const SceneFrame tower = head.within(Matrix3x2::Translation(0, k_cellTowerHeight) * Matrix3x2::Scale(k_scale));
         const SolidColor frameColor{ steel };
         const SolidColor shadedMetal{ Color::between(steel, panel, .36f) };
-        tower.drawLine({ 3, 0 }, { 0, -k_cellTowerHeight }, shadedMetal, .95f);
+        head.drawLine({ 3, k_cellTowerHeight }, { 0, 0 }, shadedMetal, .95f);
         PixelPath braces;
         float lowerWidth = k_baseHalfWidth;
         for (std::size_t i = 1; i < k_braceHeights.size(); ++i)
@@ -201,18 +209,18 @@ namespace ClaFi::PathArt::HighWire
             tower.drawLine({ foot, 0 }, { side * k_topHalfWidth, -k_braceHeights.back() }, frameColor, 1.35f);
             tower.fillRectangle({ foot - 2.1f, -1.2f, foot + 2.1f, 1 }, frameColor);
         }
-        for (const float y : { -54.0f, -63.0f })
+        for (const float y : { 21.0f, 12.0f })
         {
-            tower.drawLine({ -6, y + 1 }, { 5.7f, y }, frameColor, 1.1f);
+            head.drawLine({ -6, y + 1 }, { 5.7f, y }, frameColor, 1.1f);
         }
-        tower.fillRoundedRectangle(k_cellTowerLeftPanel, .8f, shadedMetal);
-        tower.fillRoundedRectangle({ -7.7f, k_cellTowerLeftPanel.top, -5.6f, -50.4f }, .6f, SolidColor{ panel });
-        tower.fillRoundedRectangle(k_cellTowerRightPanel, .8f, shadedMetal);
-        tower.fillRoundedRectangle({ 5.1f, k_cellTowerRightPanel.top, k_cellTowerRightPanel.right, -52 },
+        head.fillRoundedRectangle(k_cellTowerLeftPanel, k_cellTowerPanelRadius, shadedMetal);
+        head.fillRoundedRectangle({ -7.7f, k_cellTowerLeftPanel.top, -5.6f, 24.6f }, .6f, SolidColor{ panel });
+        head.fillRoundedRectangle(k_cellTowerRightPanel, k_cellTowerPanelRadius, shadedMetal);
+        head.fillRoundedRectangle({ 5.1f, k_cellTowerRightPanel.top, k_cellTowerRightPanel.right, 23 },
             .6f, SolidColor{ panel });
     }
 
-    void drawCatHead(const SceneFrame& head, const Color coat, const AvenueHaze& haze)
+    void drawCatHead(const SceneFrame& head, const Color coat, const AtmosphericHaze& haze)
     {
         PixelPath face;
         face.moveTo(-1.3f, -6.95f);
@@ -238,7 +246,7 @@ namespace ClaFi::PathArt::HighWire
         head.drawPath(whiskers, SolidColor{ haze(Color::between(coat, 0xFF737178, .25f)) }, .14f);
     }
 
-    void drawRooftopCat(const SceneFrame& cat, const Color coat, const bool crouching, const AvenueHaze& haze)
+    void drawRooftopCat(const SceneFrame& cat, const Color coat, const bool crouching, const AtmosphericHaze& haze)
     {
         const SolidColor fur{ haze(coat) };
         PixelPath tail;
@@ -276,7 +284,7 @@ namespace ClaFi::PathArt::HighWire
         drawCatHead(head, coat, haze);
     }
 
-    void drawCatAtEave(const SceneFrame& cat, const Color coat, const Color tailTip, const AvenueHaze& haze)
+    void drawCatAtEave(const SceneFrame& cat, const Color coat, const Color tailTip, const AtmosphericHaze& haze)
     {
         PixelPath body;
         body.moveTo(-4.7f, -.2f);
@@ -310,7 +318,8 @@ namespace ClaFi::PathArt::HighWire
         drawCatHead(head, coat, haze);
     }
 
-    void drawPerchedBird(const SceneFrame& bird, const Color plumage, const AvenueHaze& haze)
+    void drawPerchedBird(const SceneFrame& bird, const Color plumage, const AtmosphericHaze& haze,
+        const RadialGradient* spill = nullptr)
     {
         const SolidColor feathers{ haze(plumage) };
         PixelPath legs;
@@ -339,6 +348,18 @@ namespace ClaFi::PathArt::HighWire
         wing.quadTo({ .7f, -2.6f }, { -2.3f, -2.2f });
         wing.close();
         bird.fillPath(wing, SolidColor{ haze(Color::between(plumage, 0xFFA59180, .44f)) });
+        if (spill)
+        {
+            // Shift the silhouette away from the beacon so only the feathers facing it catch the light.
+            constexpr float k_expansion{ .045f };
+            const Matrix3x2 shadow = Matrix3x2::Translation(spill->center * -k_expansion)
+                * Matrix3x2::Scale(1 + k_expansion);
+            const ScopedCanvasClip clip{ bird.canvas, body, &bird.toCanvas };
+            bird.drawPath(body, { PathDrawLayer{
+                .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = .85f },
+                .brush = *spill
+            } }, shadow);
+        }
     }
 
     float dormerDepth(const Building& building, const int bay)
@@ -346,10 +367,51 @@ namespace ClaFi::PathArt::HighWire
         return std::lerp(building.back, building.front, (bay + .5f) / 3);
     }
 
+    void drawCellTower(const SceneFrame& frame, const Avenue& avenue, const Building& building,
+        const auto& material, const Color plumage)
+    {
+        const bool west = building.index == k_westCellTowerBuilding;
+        const float depth = west ? building.front : std::lerp(building.back, building.front, .24f);
+        const float elevation = building.roof - k_atticHeight - k_cellTowerHeight;
+        FloatPoint tip = building.wallPoint(avenue, depth, elevation, building.faceWidth * k_cellTowerSetback);
+        if (!west)
+        {
+            // Keep the mast clear of the perched bird as the street narrows in portrait views.
+            const float birdDepth = dormerDepth(building, k_opticianBirdBay);
+            tip.x = building.wallPoint(avenue, birdDepth, building.roof, 1).x - 16 * depth;
+        }
+        const Matrix3x2 mount = Matrix3x2::Translation(tip) * Matrix3x2::Scale(-building.side * depth, depth);
+        const AtmosphericHaze haze = avenue.streetHaze(depth);
+        drawCellTowerWires(frame, avenue, building, mount, haze);
+        const SceneFrame head = frame.within(mount);
+        drawCellTowerMast(head, haze(material(0xFF554B53)), haze(material(0xFFABA09A)));
+        const Color beacon = haze.glowing(k_roofLightColor);
+        for (const FloatRect& panel : { k_cellTowerLeftPanel, k_cellTowerRightPanel })
+        {
+            const FloatPoint panelTop = panel.topCenter();
+            head.fillRoundedRectangle(panel, k_cellTowerPanelRadius, RadialGradient{
+                .center = { .85f * panelTop.x, panelTop.y },
+                .radiusX = 1.25f * panel.width(), .radiusY = 3,
+                .stops = { { 0, beacon.withOpacity(.30f) }, { .30f, beacon.withOpacity(.15f) },
+                    { 1, beacon.withAlpha(0) } }
+            });
+            if (west)
+            {
+                constexpr float k_perchScale{ .85f };
+                const SceneFrame perch = head.within(Matrix3x2::Translation(panelTop) * Matrix3x2::Scale(k_perchScale));
+                const RadialGradient spill = RadialGradient::Simple(-panelTop / k_perchScale, 12 / k_perchScale,
+                    beacon.withOpacity(.90f), beacon.withAlpha(0));
+                drawPerchedBird(perch, plumage, haze, &spill);
+            }
+        }
+        head.drawGlow({ 0, 0 }, 17, beacon.withOpacity(.16f));
+        drawRoofLight(head, { 0, 0 }, beacon, 1.05f, 7.5f);
+    }
+
     void drawRooftopAnimals(const Avenue& avenue, const SceneFrame& frame, const Building& building,
         const auto& material, const Color plumage)
     {
-        const AvenueHaze haze = avenue.streetHaze(building.front);
+        const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const auto perch = [&](const float depth, const float height, const float setback, const float size) {
             const FloatPoint feet = building.wallPoint(avenue, depth, building.roof - height, setback);
             return frame.within(Matrix3x2::Translation(feet)
@@ -361,15 +423,18 @@ namespace ClaFi::PathArt::HighWire
         };
         if (building.hasCellTower)
         {
+            drawPerchedBird(perch(building.front, k_chimneyHeight, 19.5f, .85f), plumage, haze);
+        }
+        if (building.index == k_westCellTowerBuilding)
+        {
             const float seatedCatSetback = std::lerp(5.0f, building.faceWidth - 5, .66f);
             drawCatAtEave(perch(building.front, k_atticHeight, seatedCatSetback, .90f),
                 material(0xFF3E3946), material(0xFFA09A99), haze);
             drawRooftopCat(perch(building.front, k_atticHeight, 34, 1), material(0xFF754B44), false, haze);
-            drawPerchedBird(perch(building.front, k_chimneyHeight, 19.5f, .85f), plumage, haze);
         }
-        else if (building.index == k_antennaBirdBuilding)
+        else if (building.index == k_nearOpticianBuilding)
         {
-            drawDormerBird(2);
+            drawDormerBird(k_opticianBirdBay);
         }
         else if (building.index == k_grayCatBuilding || building.index == k_loungingCatBuilding)
         {
@@ -464,7 +529,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const float depth = dormerDepth(building, bay);
-        const AvenueHaze haze = avenue.streetHaze(depth);
+        const AtmosphericHaze haze = avenue.streetHaze(depth);
         const FloatPoint center = building.wallPoint(avenue, depth, building.roof - 5.8f, 1);
         const SceneFrame eyes = avenue.frame.within(Matrix3x2::Translation(center + layerShift * (1 / avenue.scale))
             * Matrix3x2::Scale(depth));
@@ -545,7 +610,7 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(light, k_roomLights[lightIndex], .55f);
     }
 
-    Color windowGlow(const HighWireTheme theme, const AvenueHaze& haze, const Color light)
+    Color windowGlow(const HighWireTheme theme, const AtmosphericHaze& haze, const Color light)
     {
         if (theme == HighWireTheme::Sunset)
         {
@@ -649,7 +714,7 @@ namespace ClaFi::PathArt::HighWire
             });
             PixelPath surround;
             panel(surround, 0, 1, height - k_shopFacadeFloors, height);
-            const AvenueHaze haze = avenue.streetHaze(building.front);
+            const AtmosphericHaze haze = avenue.streetHaze(building.front);
             const auto material = [&](const Color color) {
                 return LinearLight::From(Color::between(tint, haze(ambientColor(avenue.theme, color)), projection.reflectance));
             };
@@ -835,7 +900,7 @@ namespace ClaFi::PathArt::HighWire
     {
         std::vector<ReflectedTube> tubes;
         const auto add = [&](NeonTubes sign, const Matrix3x2& transform, const float width, const float depth) {
-            const AvenueHaze haze = avenue.streetHaze(depth);
+            const AtmosphericHaze haze = avenue.streetHaze(depth);
             for (NeonTube& tube : sign)
             {
                 tube.path.transform(transform);
@@ -929,7 +994,7 @@ namespace ClaFi::PathArt::HighWire
         const auto& palette = cityPalette(avenue.theme);
         const CitySky sky = skyColors(avenue.theme);
         const Color lowSky = isMoonlit(avenue.theme) ? sky.lower : palette.skyBottom;
-        const AvenueHaze haze = avenue.streetHaze(building.front);
+        const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const float ground = avenue.height - avenue.horizon;
         const float span = ground * building.front;
         const float reflectance = isEndWall ? .47f : .70f;
@@ -1087,7 +1152,7 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const AvenueHaze haze = avenue.streetHaze(front);
+        const AtmosphericHaze haze = avenue.streetHaze(front);
         const Color stone = Color::between(0xFF8E6568, 0xFFD8A17D, pseudoRandom(index, 2.5f));
         const float ambientShade = std::lerp(.16f, .38f, std::min(front * .92f, 1.0f));
         const float facadeShade = avenueShadeAtDepth(front, .30f);
@@ -1113,6 +1178,10 @@ namespace ClaFi::PathArt::HighWire
         const Color trimHighlight = shadedMaterial(light);
         const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
         const float eaves = roof + 3.5f;
+        if (hasCellTower)
+        {
+            drawCellTower(frame, avenue, building, shadedMaterial, charcoal);
+        }
         PixelPath sideWall;
         addQuad(sideWall, wall(back, roof), wall(front, roof), wall(front, ground), wall(back, ground));
         frame.fillPath(sideWall, SolidColor{ haze(sideColor) });
@@ -1329,18 +1398,6 @@ namespace ClaFi::PathArt::HighWire
         for (int bay = 0; bay < k_windowBays; ++bay)
         {
             spillLight(streetGlows[bay], litStreetGlowReaches[bay]);
-        }
-        if (hasCellTower)
-        {
-            const FloatPoint base = wall(front, roof - k_atticHeight, faceWidth * k_cellTowerSetback);
-            drawCellTowerWires(frame, avenue, building, base);
-            const SceneFrame tower = frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(front));
-            drawCellTower(tower, haze(shadedMaterial(0xFF554B53)), haze(shadedMaterial(0xFFABA09A)));
-            for (const FloatPoint panelTop : { k_cellTowerLeftPanel.topCenter(), k_cellTowerRightPanel.topCenter() })
-            {
-                const SceneFrame perch = tower.within(Matrix3x2::Translation(panelTop) * Matrix3x2::Scale(.85f));
-                drawPerchedBird(perch, charcoal, haze);
-            }
         }
         if (hasTvAntenna)
         {

@@ -19,7 +19,7 @@ namespace ClaFi::PathArt::HighWire
     export struct GantryLights
     {
         SceneFrame gantry;
-        AvenueHaze haze;
+        AtmosphericHaze haze;
         float phase;
         float greenStart;
 

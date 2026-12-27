@@ -290,7 +290,7 @@ namespace ClaFi::PathArt::HighWire
         return tubes;
     }
 
-    void drawNeonTube(const SceneFrame& frame, const NeonTube& tube, const float scale, const AvenueHaze& haze)
+    void drawNeonTube(const SceneFrame& frame, const NeonTube& tube, const float scale, const AtmosphericHaze& haze)
     {
         const Color glass = haze.glowing(tube.emission);
         const Color core = haze.glowing(Color::between(tube.emission, 0xFFFFF4DC, .75f));
@@ -345,8 +345,15 @@ namespace ClaFi::PathArt::HighWire
         return digits;
     }
 
+    void drawRoofLight(const SceneFrame& frame, const FloatPoint center, const Color emission, const float radius,
+        const float haloScale)
+    {
+        frame.drawGlow(center, haloScale * radius, emission.withOpacity(.43f));
+        frame.fillCircle(center, radius, SolidColor{ emission });
+    }
+
     void drawSkylineSigns(const SceneFrame& frame, const FloatPoint leftRoof, const FloatPoint rightRoof,
-        const FloatPoint entrance, const float width, const Color metal, const AvenueHaze& haze)
+        const FloatPoint entrance, const float width, const Color metal, const AtmosphericHaze& haze)
     {
         const float scale = width / 44;
         const float baseY = std::min(leftRoof.y, rightRoof.y) - 1.5f * scale;
@@ -376,7 +383,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex,
-        const AvenueHaze& haze)
+        const AtmosphericHaze& haze)
     {
         const float scale = std::midpoint(face.leftScale, face.rightScale);
         PixelPath rack;

@@ -1341,7 +1341,7 @@ namespace ClaFi::PathArt::HighWire
         const float signalLight = hasWalkLight ? .63f * walkSignalIllumination(person) : 0;
         const float illumination = std::max(whiteLight, .45f * signalLight);
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
-        const AvenueHaze haze = avenue.streetHaze(person.depth);
+        const AtmosphericHaze haze = avenue.streetHaze(person.depth);
         const auto surfaceColor = [&](const Color color, const float exposure) {
             const Color shaded = Color::between(color, k_cityShadow, shade);
             const Color lit = Color::between(ambientColor(avenue.theme, shaded), shaded, illumination);

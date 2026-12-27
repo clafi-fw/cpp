@@ -177,7 +177,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const float back = avenue.tunnelBackDepth();
         const auto shade = [&](const float position, const Color color) {
-            const AvenueHaze haze = avenue.streetHaze(std::lerp(back, k_tunnelDepth, position));
+            const AtmosphericHaze haze = avenue.streetHaze(std::lerp(back, k_tunnelDepth, position));
             return GradientStop{ position, haze(ambientColor(avenue.theme, color)) };
         };
         bridge.fillRectangle({ -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
@@ -200,7 +200,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const ScopedCanvasClip clip{ bridge.canvas, bridge.toCanvas.mapRect(span) };
-        const AvenueHaze haze = avenue.streetHaze(k_tunnelDepth);
+        const AtmosphericHaze haze = avenue.streetHaze(k_tunnelDepth);
         const auto surface = [&](const Color color) {
             return haze(ambientColor(avenue.theme, color));
         };
@@ -270,7 +270,7 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const AvenueHaze haze = avenue.streetHaze(k_tunnelDepth);
+        const AtmosphericHaze haze = avenue.streetHaze(k_tunnelDepth);
         const auto material = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };

@@ -42,7 +42,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_depth = 1.25f * k_crosswalkMiddle;
         const FloatPoint center = avenue.roadPoint(k_depth, -.89f * avenue.roadHalfWidth);
         const float scale = k_depth * avenue.roadHalfWidth / k_roadHalfWidth;
-        const AvenueHaze haze = avenue.streetHaze(k_depth);
+        const AtmosphericHaze haze = avenue.streetHaze(k_depth);
         const Color rim = haze.glowing(k_vinylNeon);
         ground.drawGlow(center, 16 * scale, rim.withOpacity(.11f), 1.9f);
         for (const int side : { -1, 1 })
@@ -425,7 +425,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const float road = avenue.roadHalfWidth;
         const float middle = std::midpoint(street.farCurb, street.nearCurb);
-        const AvenueHaze haze = avenue.streetHaze(middle);
+        const AtmosphericHaze haze = avenue.streetHaze(middle);
         const auto paint = [&](const Color color) {
             const Color shaded = Color::between(color, k_cityShadow, .5f * avenueShadeAtDepth(middle));
             return haze(Color::between(shaded, ambientColor(avenue.theme, shaded), .35f));
@@ -738,7 +738,7 @@ namespace ClaFi::PathArt::HighWire
     void drawRoadCrew(const Avenue& avenue, const SceneFrame& ground, const SceneTime time)
     {
         const DrillSite site = drillSite(avenue);
-        const AvenueHaze haze = avenue.streetHaze(site.depth);
+        const AtmosphericHaze haze = avenue.streetHaze(site.depth);
         const auto paint = [&](const Color color) {
             const Color shaded = Color::between(color, k_cityShadow, .24f * avenueShadeAtDepth(site.depth));
             const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);

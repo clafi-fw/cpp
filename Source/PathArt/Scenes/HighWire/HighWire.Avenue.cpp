@@ -50,12 +50,12 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
-    LinearLight AvenueHaze::scatteredLight(const float exposure) const
+    LinearLight AtmosphericHaze::scatteredLight(const float exposure) const
     {
         return LinearLight::From(air, amount * exposure);
     }
 
-    Color AvenueHaze::glowing(const Color color) const
+    Color AtmosphericHaze::glowing(const Color color) const
     {
         return addLight(color, scatteredLight());
     }
@@ -104,7 +104,7 @@ namespace ClaFi::PathArt::HighWire
 
     float Avenue::westSkylineOffset() const
     {
-        const Building& lot = buildingRow(-1)[k_cellTowerBuilding];
+        const Building& lot = buildingRow(-1)[k_westCellTowerBuilding];
         return roofOffset(lot, height - horizon) * lot.front;
     }
 
@@ -268,11 +268,11 @@ namespace ClaFi::PathArt::HighWire
     {
         switch (index)
         {
-            case k_cellTowerBuilding:
+            case k_westCellTowerBuilding:
                 return -55.685f;
             case k_loungingCatBuilding:
                 return -62.76f;
-            case k_antennaBirdBuilding:
+            case k_nearOpticianBuilding:
                 return -84.28f;
             case k_rightCafeBuilding:
                 return -37.00f;
@@ -310,8 +310,8 @@ namespace ClaFi::PathArt::HighWire
                 .floors = floors,
                 .heightInStories = depthToShopBand + k_shopHeightToBand,
                 .faceWidth = 125 + 80 * pseudoRandom(index, 11),
-                .hasCellTower = index == k_cellTowerBuilding,
-                .hasTvAntenna = index == k_cellTowerBuilding || index == k_loungingCatBuilding
+                .hasCellTower = index == k_westCellTowerBuilding || index == k_nearOpticianBuilding,
+                .hasTvAntenna = index == k_westCellTowerBuilding || index == k_loungingCatBuilding
                     || index == k_grayCatBuilding || pseudoRandom(index, 150) < .40f
             };
             // Adjoining walls meet at the same corner. The side street keeps its full width.

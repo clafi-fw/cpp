@@ -112,7 +112,7 @@ namespace ClaFi::PathArt::HighWire
         path.close();
     }
 
-    export void drawDistantStorefront(const SceneFrame&, const FloatRect&, const Shop&, Color paint, const AvenueHaze&);
+    export void drawDistantStorefront(const SceneFrame&, const FloatRect&, const Shop&, Color paint, const AtmosphericHaze&);
 
     export void drawStorefront(const Avenue&, const SceneFrame& frame, const Building&,
         float ground, float story, const Shop&, Color streetPaint,

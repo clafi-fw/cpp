@@ -133,7 +133,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawPedestrianSignal(const SceneFrame& pole, const int side, const Color light,
-        const float phase, const AvenueHaze& haze)
+        const float phase, const AtmosphericHaze& haze)
     {
         constexpr float k_lensRadius{ 3.05f };
         constexpr float k_bodyHalfWidth{ 4.25f };
@@ -171,7 +171,7 @@ namespace ClaFi::PathArt::HighWire
         drawSignalHalo(pole, center, k_lensRadius, light);
     }
 
-    void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AvenueHaze& haze)
+    void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AtmosphericHaze& haze)
     {
         const Color light = haze.glowing(emission);
         fixture.drawGlow({ 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f);
@@ -187,7 +187,7 @@ namespace ClaFi::PathArt::HighWire
         Brush brush;
     };
 
-    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AvenueHaze& haze,
+    StreetPole streetPole(const SceneFrame& post, const float halfWidth, const int side, const AtmosphericHaze& haze,
         const Color windowLight, const Color shadow = k_unlitSteel)
     {
         constexpr float k_minWidthPixels = 1.5f;
@@ -227,7 +227,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawStreetLamps(const Avenue& avenue, const SceneFrame& ground, const float depth)
     {
-        const AvenueHaze haze = avenue.streetHaze(depth);
+        const AtmosphericHaze haze = avenue.streetHaze(depth);
         const float scale = depth * avenue.roadHalfWidth / k_roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
         const Color light = haze.glowing(k_streetLampLight);
@@ -281,7 +281,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart, const AvenueHaze& haze)
+    void drawVehicleSignal(const SceneFrame& head, const float phase, const float greenStart, const AtmosphericHaze& haze)
     {
         constexpr float k_lensRadius{ 3.4f };
         const SignalLamps lamps = vehicleSignalLamps(phase, greenStart);
@@ -308,7 +308,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     // The reflective paint catches the light. The dark ink takes the full street haze.
-    void drawCrosswalkSign(const SceneFrame& sign, const AvenueHaze& haze)
+    void drawCrosswalkSign(const SceneFrame& sign, const AtmosphericHaze& haze)
     {
         sign.fillRoundedRectangle({ -5.3f, -5.3f, 5.3f, 5.3f }, .7f, SolidColor{ haze.reflective(0xFFBEB9AF) });
         sign.fillRoundedRectangle({ -4.9f, -4.9f, 4.9f, 4.9f }, .5f, SolidColor{ haze.reflective(0xFF41657E) });
@@ -335,7 +335,7 @@ namespace ClaFi::PathArt::HighWire
         sign.drawPath(figure, ink, .72f);
     }
 
-    void drawTwoWayTrafficSign(const SceneFrame& sign, const AvenueHaze& haze)
+    void drawTwoWayTrafficSign(const SceneFrame& sign, const AtmosphericHaze& haze)
     {
         const SceneFrame diamond = sign.within(Matrix3x2::Rotation(k_2Pi / 8));
         const SolidColor ink{ haze(0xFF3E3536) };
@@ -380,7 +380,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_top{ -46 };
         constexpr float k_signY = std::midpoint(k_top, k_lowerRailY);
         constexpr int k_braceCount{ 24 };
-        const AvenueHaze haze = avenue.streetHaze(k_signalDepth);
+        const AtmosphericHaze haze = avenue.streetHaze(k_signalDepth);
         const SceneFrame gantry = gantryFrame(avenue, ground);
         if (!isVisible(gantry, { -k_gantryHalfSpan - 14, k_top - 6, k_gantryHalfSpan + 14, 2 }))
         {

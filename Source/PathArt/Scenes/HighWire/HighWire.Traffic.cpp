@@ -637,7 +637,7 @@ namespace ClaFi::PathArt::HighWire
                     * Matrix3x2::Rotation(.22f * bearing);
                 const SceneFrame fixture = glass.within(toPane);
                 const SceneFrame bulb = lights.within(toPane);
-                const AvenueHaze haze = avenue.streetHaze(depth);
+                const AtmosphericHaze haze = avenue.streetHaze(depth);
                 const SolidColor metal{ haze(ambientColor(avenue.theme, 0xFF51474A)) };
                 if (hasPost)
                 {
@@ -1353,7 +1353,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void lightRearPanel(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view, const Vehicle& follower,
-        const HighWireTheme theme, const AvenueHaze& haze, const float roadScale, PixelPath& path)
+        const HighWireTheme theme, const AtmosphericHaze& haze, const float roadScale, PixelPath& path)
     {
         const HeadlightBeams beams = beamsFrom(follower, theme);
         const float fraction = (follower.farBumper - vehicle.depth) / beams.reach;
@@ -1376,7 +1376,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawRiderHelmet(const SceneFrame& head, const MotorcycleModel model, const bool approaching,
-        const float detail, const AvenueHaze& haze, const Color shell, const Color dark, const Color sky)
+        const float detail, const AtmosphericHaze& haze, const Color shell, const Color dark, const Color sky)
     {
         const auto oval = [&](const FloatPoint center, const float width, const float height, const Color color) {
             head.fillEllipse(center, width, height, SolidColor{ haze(color) });
@@ -1420,7 +1420,7 @@ namespace ClaFi::PathArt::HighWire
     // Return the lamp frame so the lens follows the bike even when drawn after the bridge shadow.
     Matrix3x2 drawMotorcycle(const SceneFrame& road, const VehicleView& view, const MotorcycleProfile& profile,
         const Vehicle& vehicle, const float turn, const Color paint, const Color reflectedLight,
-        const Avenue& avenue, const AvenueHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
+        const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
         const HighWireTheme theme = avenue.theme;
         constexpr std::array<Color, 6> k_helmets{
@@ -1737,7 +1737,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
         const WindowReflections::Direction& reflections, const SceneFrame& roadLayer, const SceneFrame& endGlass,
-        const SceneFrame& sideGlass, const Color paint, const Avenue& avenue, const AvenueHaze& haze, PixelPath& path,
+        const SceneFrame& sideGlass, const Color paint, const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path,
         const std::span<CarLamps> lampsBehind)
     {
         const bool isBus = vehicle.isBus;
@@ -3715,7 +3715,7 @@ namespace ClaFi::PathArt::HighWire
                     : 1.0f;
                 const CarProfile& profile = view.profile;
                 const std::span<CarLamps> lampsBehind = batch.lamps;
-                const AvenueHaze haze = avenue.streetHaze(depth);
+                const AtmosphericHaze haze = avenue.streetHaze(depth);
                 const float offset = vehicle.lampOffset();
                 const Color rearLight = hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
                 const Color emission = haze.glowing(approaching ? Color{ 0xFFFFFBF1 } : rearLight);

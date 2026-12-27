@@ -109,9 +109,9 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr Color k_cityShadow{ 0xFF1D192A };
     export inline constexpr float k_chimneyHeight{ 17 };
     inline constexpr float k_tvAntennaHalfSpan{ 15 };
-    export inline constexpr float k_cellTowerHeight{ 75 };
-    inline constexpr int k_cellTowerBuilding{ 6 };
-    inline constexpr int k_openLot{ k_cellTowerBuilding + 1 };
+    export inline constexpr float k_cellTowerHeight{ 67 };
+    export inline constexpr int k_westCellTowerBuilding{ 6 };
+    inline constexpr int k_openLot{ k_westCellTowerBuilding + 1 };
     export inline constexpr int k_loungingCatBuilding{ k_openLot + 1 };
     inline constexpr int k_leftCafeBuilding{ 4 };
     export inline constexpr int k_rightCafeBuilding{ 68 };
@@ -119,7 +119,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
     export inline constexpr int k_musicRooftopBuilding{ 65 };
     export inline constexpr float k_rooftopSignHeight{ 50 };
-    export inline constexpr int k_antennaBirdBuilding{ k_rightCafeBuilding - 1 };
+    export inline constexpr int k_nearOpticianBuilding{ k_rightCafeBuilding - 1 };
     export inline constexpr int k_grayCatBuilding{ 69 };
     inline constexpr int k_lastLeftBuilding{ k_loungingCatBuilding };
     inline constexpr int k_lastRightBuilding{ k_grayCatBuilding };
@@ -160,7 +160,7 @@ namespace ClaFi::PathArt::HighWire
 
     export Color addLight(Color base, LinearLight light);
 
-    export struct AvenueHaze
+    export struct AtmosphericHaze
     {
         Color air;
         float amount;
@@ -235,7 +235,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] FloatPoint lanePoint(float depth, float offset) const;
         void addLaneMark(PixelPath& path, float start, float end, float offset, float width) const;
         void addRoadStrip(PixelPath& path, float start, float end, FloatPoint inner, FloatPoint outer) const;
-        [[nodiscard]] constexpr AvenueHaze streetHaze(float depth) const;
+        [[nodiscard]] constexpr AtmosphericHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
         [[nodiscard]] LinearGradient asphaltGradient() const;
@@ -318,12 +318,12 @@ namespace ClaFi::PathArt::HighWire
         return buildingIndex == k_rightCafeBuilding ? 48.0f : 28.0f;
     }
 
-    constexpr Color AvenueHaze::operator()(const Color color) const
+    constexpr Color AtmosphericHaze::operator()(const Color color) const
     {
         return Color::between(color, air, amount).withAlpha(color.alpha);
     }
 
-    constexpr Color AvenueHaze::reflective(const Color color) const
+    constexpr Color AtmosphericHaze::reflective(const Color color) const
     {
         constexpr float k_reflectorHazeShare{ .10f };
         return Color::between(color, air, amount * k_reflectorHazeShare).withAlpha(color.alpha);
@@ -359,7 +359,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     // At a given distance the same share of every surface color gives way to the air.
-    constexpr AvenueHaze Avenue::streetHaze(const float depth) const
+    constexpr AtmosphericHaze Avenue::streetHaze(const float depth) const
     {
         constexpr float k_halfContrastDistance{ 7.5f };
         constexpr float k_nearPlaneDistance{ .20f };
