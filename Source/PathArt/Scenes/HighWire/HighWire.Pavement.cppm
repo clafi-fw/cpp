@@ -20,4 +20,6 @@ namespace ClaFi::PathArt::HighWire
     export void drawReflectedRoad(const Avenue&, const SceneFrame& ground, const FloatRect& bounds);
 
     export void drawStreetDetails(const Avenue&, const SceneFrame& ground);
+
+    export void drawRoadCrew(const Avenue&, const SceneFrame& ground, float cycle);
 }

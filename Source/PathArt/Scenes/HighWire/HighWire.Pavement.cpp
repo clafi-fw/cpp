@@ -7,6 +7,7 @@ import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -345,6 +346,62 @@ namespace ClaFi::PathArt::HighWire
         sign.fillPath(earth, ink);
     }
 
+    struct DrillSite
+    {
+        FloatPoint tip;
+        float scale;
+        float depth;
+    };
+
+    [[nodiscard]] DrillSite drillSite(const Avenue& avenue)
+    {
+        const auto [farWall, nearWall] = sideStreetWallDepths();
+        const float depth = std::lerp(farWall, nearWall, .40f);
+        return {
+            .tip = avenue.roadPoint(depth, -1.47f * avenue.roadHalfWidth),
+            .scale = .52f * depth * avenue.roadHalfWidth / k_roadHalfWidth,
+            .depth = depth
+        };
+    }
+
+    void drawCrackedAsphalt(const SceneFrame& surface, const auto& paint)
+    {
+        const SolidColor shadow = { 0x80060916 };
+        surface.fillEllipse({ -7, -.5f }, 7.3f, 1.65f, shadow, -.08f);
+        surface.fillEllipse({ -.4f, 0 }, 3.2f, .9f, shadow);
+
+        const SolidColor edge = { paint(0xFFA0CECB).withOpacity(.74f) };
+        const auto fissure = [&](const FloatPoint start, const std::initializer_list<FloatPoint> outline) {
+            PixelPath crack;
+            crack.moveTo(start);
+            for (const FloatPoint point : outline)
+            {
+                crack.lineTo(point);
+            }
+            crack.close();
+            surface.fillPath(crack, edge, Matrix3x2::Translation(0, .37f));
+            surface.fillPath(crack, SolidColor{ 0xF5070914 });
+        };
+        fissure({ -30, 7 }, {
+            { -21, 5.6f }, { -17, 3 }, { -10, 3.6f }, { -5, .95f }, { -3.4f, 1.2f }, { -1.4f, -.85f },
+            { 4, -1.1f }, { 6, -3.4f }, { 12, -2.7f }, { 15, -5 }, { 23, -6.5f }, { 15.4f, -4.6f },
+            { 12, -2 }, { 7, -2.3f }, { 4.5f, -.24f }, { 1, .9f }, { -4.9f, 2.15f }, { -9.7f, 4.55f },
+            { -17, 3.6f }, { -20.5f, 6 }
+        });
+        fissure({ -10, 4 }, {
+            { -7, 5.4f }, { -8, 6.8f }, { -3, 10.2f }, { -8.8f, 7 }, { -8.1f, 5.8f }
+        });
+        fissure({ 2, .15f }, {
+            { 4, -.35f }, { 8, 1.8f }, { 13, 1.65f }, { 17, 4 }, { 12.9f, 2.2f }, { 7, 2.5f }
+        });
+        for (const FloatPoint chip : { FloatPoint{ -3, .25f }, { -2, 2.4f }, { .6f, 1.4f },
+            { 2.3f, -1.8f }, { 3.6f, .5f }, { 5.7f, 1.6f } })
+        {
+            surface.fillEllipse(chip, .82f, .42f, shadow);
+            surface.drawLine(chip + FloatPoint{ -.4f, -.14f }, chip + FloatPoint{ .15f, -.44f }, edge, .48f);
+        }
+    }
+
     void drawRoadworks(const Avenue& avenue, const SceneFrame& ground, const SideStreet street)
     {
         const float road = avenue.roadHalfWidth;
@@ -360,6 +417,9 @@ namespace ClaFi::PathArt::HighWire
             const float scale = size * depth * road / k_roadHalfWidth;
             return avenue.uprightAt(ground, base, scale);
         };
+        const DrillSite site = drillSite(avenue);
+        const SceneFrame surface = ground.within(Matrix3x2::Translation(site.tip) * Matrix3x2::Scale(site.scale));
+        drawCrackedAsphalt(surface, paint);
         constexpr float k_signSetback{ 1.235f };
         const FloatPoint along = avenue.roadPoint(street.farCurb, -k_signSetback * road)
             - avenue.roadPoint(street.nearCurb, -k_signSetback * road);
@@ -371,6 +431,193 @@ namespace ClaFi::PathArt::HighWire
         {
             const float across = std::lerp(.13f, .90f, static_cast<float>(index) / (k_coneCount - 1));
             drawTrafficCone(place(across, 1.10f, .81f), paint);
+        }
+    }
+
+    void drawWorkBoot(const SceneFrame& figure, const FloatPoint heel, const auto& paint)
+    {
+        const SceneFrame shoe = figure.within(Matrix3x2::Translation(heel));
+        const SolidColor leather = { paint(0xFF86604B) };
+        shoe.fillRoundedRectangle({ -.9f, -2.35f, 1, -.4f }, .32f, leather);
+        shoe.fillRoundedRectangle({ -.9f, -1.32f, 2.45f, 0 }, .58f, leather);
+        shoe.drawLine({ -.75f, -.16f }, { 2.3f, -.16f }, SolidColor{ paint(0xFF211E2A) }, .54f);
+    }
+
+    void drawWorkBootsAndLegs(const SceneFrame& worker, const auto& paint)
+    {
+        const SolidColor denim = { paint(0xFF455672) };
+        const SolidColor shade = { paint(0xFF293650) };
+        drawWorkBoot(worker, { -4.4f, -1 }, paint);
+        worker.drawLine({ -6, -9.5f }, { -3.75f, -6.3f }, shade, 3.2f);
+        worker.drawLine({ -3.75f, -6.3f }, { -4.4f, -3.3f }, shade, 2.6f);
+        drawWorkBoot(worker, { -10, .45f }, paint);
+        worker.drawLine({ -7, -9.5f }, { -8, -5.8f }, denim, 3.55f);
+        worker.drawLine({ -8, -5.8f }, { -9.8f, -2 }, denim, 2.9f);
+        worker.drawLine({ -9.3f, -6.2f }, { -10.9f, -2.6f }, SolidColor{ paint(0xFF629094) }, .4f);
+        worker.fillRoundedRectangle({ -9.6f, -8.7f, -7, -6.4f }, .32f, shade);
+    }
+
+    void drawHardHat(const SceneFrame& head, const Color crown, const Color shade, const Color brim, const SolidColor ridge)
+    {
+        PixelPath helmet;
+        helmet.moveTo(-2.1f, -.16f);
+        helmet.cubicTo({ -2.15f, -3.15f }, { 1.9f, -3.15f }, { 2.15f, -.16f });
+        helmet.close();
+        head.fillPath(helmet, LinearGradient::Simple({ -1.7f, -2 }, { 1.5f, .2f }, crown, shade));
+        head.drawLine({ -2.15f, -.16f }, { 2.8f, -.16f }, SolidColor{ brim }, .65f);
+        head.drawLine({ -.45f, -2.28f }, { -.7f, -1 }, ridge, .45f);
+    }
+
+    void drawSafetyVestAndHelmet(const SceneFrame& body, const auto& paint)
+    {
+        const SolidColor collar = { paint(0xFF24304A) };
+        const SolidColor tape = { paint(0xFFFFF2AE) };
+        PixelPath vest;
+        vest.moveTo(-9.4f, -9.4f);
+        vest.quadTo({ -8.7f, -14.1f }, { -6.2f, -16.3f });
+        vest.quadTo({ -4.4f, -17.8f }, { -2.4f, -15.85f });
+        vest.lineTo(-2.95f, -13.1f);
+        vest.lineTo(-4.8f, -8.6f);
+        vest.quadTo({ -7.4f, -8.5f }, { -9.4f, -9.4f });
+        vest.close();
+        body.fillPath(vest, LinearGradient::Simple({ -9, -13 }, { -3, -11 }, paint(0xFFFF923F), paint(0xFFC94323)));
+        body.drawLine({ -8.8f, -10.9f }, { -4.45f, -10.1f }, tape, .89f);
+        body.drawLine({ -7.55f, -10.8f }, { -5.45f, -16.15f }, tape, .75f);
+        body.drawLine({ -4.55f, -16.1f }, { -3, -17.35f }, collar, 2.6f);
+
+        const SceneFrame head = body.within(Matrix3x2::Translation(-2.05f, -17.9f) * Matrix3x2::Rotation(.38f));
+        const SolidColor skin = { paint(0xFFDB9166) };
+        head.fillRoundedRectangle({ -1.6f, -1, 1.65f, 2.12f }, .84f, skin);
+        head.fillCircle({ 1.55f, .98f }, .37f, skin);
+        head.fillRoundedRectangle({ .1f, .13f, 1.9f, .86f }, .25f, collar);
+        head.fillCircle({ -.9f, .67f }, .93f, collar);
+        head.fillCircle({ -.9f, .67f }, .58f, SolidColor{ paint(0xFFC94827) });
+        drawHardHat(head, paint(0xFFFFE984), paint(0xFFE88B12), paint(0xFFFFBE32), tape);
+    }
+
+    void drawForeman(const SceneFrame& figure, const auto& paint)
+    {
+        const SolidColor navy = { paint(0xFF29344C) };
+        const SolidColor trousers = { paint(0xFF415370) };
+        const SolidColor shirt = { paint(0xFF6386A5) };
+        const SolidColor tape = { paint(0xFFF9F7DE) };
+        const SolidColor skin = { paint(0xFFD69264) };
+        figure.fillEllipse({ 0, -.2f }, 5.9f, 1.22f, SolidColor{ 0x80060916 }, -.08f);
+        drawWorkBoot(figure, { 1.95f, -.55f }, paint);
+        figure.drawLine({ .8f, -10.2f }, { 2.35f, -6.2f }, navy, 3.1f);
+        figure.drawLine({ 2.35f, -6.2f }, { 1.95f, -2.8f }, navy, 2.65f);
+        drawWorkBoot(figure, { -2.25f, .35f }, paint);
+        figure.drawLine({ -1.35f, -9.85f }, { -2.25f, -2.05f }, trousers, 3.15f);
+        figure.fillRoundedRectangle({ -3.3f, -9.35f, -.7f, -7.1f }, .32f, navy);
+        figure.drawLine({ -3, -8.7f }, { -1, -8.7f }, shirt, .29f);
+
+        figure.drawLine({ 0, -18.9f }, { 0, -16.8f }, navy, 2.5f);
+        figure.fillRoundedRectangle({ -3.3f, -17.8f, 2.9f, -9.65f }, .95f,
+            LinearGradient::Simple({ -3, -14 }, { 3, -14 }, paint(0xFF8DA145), paint(0xFFE4EC59)));
+        figure.drawLine({ -2.92f, -10.95f }, { 2.55f, -10.95f }, tape, .85f);
+        figure.drawLine({ -.83f, -17.3f }, { -.83f, -11.1f }, tape, .7f);
+        figure.drawLine({ 1.67f, -17.32f }, { 1.67f, -11.1f }, tape, .7f);
+        figure.drawLine({ 2.6f, -16.55f }, { 3.53f, -13.6f }, trousers, 2.14f);
+        figure.drawLine({ 3.54f, -12.64f }, { -1.6f, -14.1f }, SolidColor{ paint(0xFF9C5C48) }, 1.65f);
+        figure.drawLine({ -2.36f, -16.53f }, { -2.59f, -13.54f }, shirt, 2.45f);
+        figure.drawLine({ -2.69f, -12.46f }, { 2.87f, -14.11f }, skin, 1.7f);
+        figure.fillRoundedRectangle({ 2.3f, -15.08f, 4.12f, -13.6f }, .52f, skin);
+
+        const SceneFrame head = figure.within(Matrix3x2::Translation(.92f, -19.65f) * Matrix3x2::Rotation(.34f));
+        head.fillRoundedRectangle({ -1.7f, -1, 1.66f, 2.24f }, .76f, skin);
+        head.fillCircle({ 1.63f, .99f }, .38f, skin);
+        head.fillRoundedRectangle({ -.12f, .15f, 1.96f, .94f }, .3f, navy);
+        head.fillRoundedRectangle({ -1.98f, -.3f, -.47f, 1.32f }, .48f, navy);
+        head.fillCircle({ -.7f, .79f }, .44f, skin);
+        drawHardHat(head, paint(0xFFFFFFFF), paint(0xFFB2C7D9), paint(0xFFE6F0F7), tape);
+    }
+
+    [[nodiscard]] constexpr FloatPoint jackhammerGrip(const int side)
+    {
+        return {
+            2.45f * side,
+            -10.55f - .3f * side
+        };
+    }
+
+    void drawJackhammer(const SceneFrame& worker, const float recoil, const auto& paint)
+    {
+        const SolidColor steel = { paint(0xFFB2C7CE) };
+        const SolidColor rubber = { paint(0xFF202338) };
+        worker.drawLine({ 0, 0 }, { 0, -3.5f }, steel, .62f);
+        const SceneFrame tool = worker.within(Matrix3x2::Translation(0, -recoil));
+        tool.fillRoundedRectangle({ -.82f, -6, .82f, -2.3f }, .27f, rubber);
+        tool.drawLine({ -.73f, -2.85f }, { .73f, -2.85f }, steel, .48f);
+        tool.fillRoundedRectangle({ -1.23f, -9.9f, 1.23f, -4.3f }, .55f,
+            LinearGradient::Simple({ -1.23f, -7 }, { 1.23f, -7 }, paint(0xFFFFD35A), paint(0xFFCB6614)));
+        for (const float height : { -8.6f, -7.8f, -7.0f })
+        {
+            tool.drawLine({ -.35f, height }, { .95f, height }, rubber, .36f);
+        }
+        tool.fillRoundedRectangle({ -1.4f, -11.1f, 1.4f, -9.35f }, .42f, rubber);
+        tool.drawLine({ -3.3f, -10.15f }, { 3.3f, -10.95f }, steel, .8f);
+        for (const int side : { -1, 1 })
+        {
+            const FloatPoint grip = jackhammerGrip(side);
+            tool.fillRoundedRectangle(FloatRect::FromCenter(grip, { 1.25f, .56f }), .27f, rubber);
+            tool.fillRoundedRectangle(FloatRect::FromCenter(grip, { .83f, .83f }), .39f, SolidColor{ paint(0xFFDDAB6D) });
+        }
+    }
+
+    void drawRoadCrew(const Avenue& avenue, const SceneFrame& ground, const float cycle)
+    {
+        const DrillSite site = drillSite(avenue);
+        const AvenueHaze haze = avenue.streetHaze(site.depth);
+        const auto paint = [&](const Color color) {
+            const Color shaded = Color::between(color, k_cityShadow, .24f * avenueShadeAtDepth(site.depth));
+            return haze(Color::between(shaded, ambientColor(avenue.theme, shaded), .25f));
+        };
+        const FloatPoint feet = site.tip + FloatPoint{ 13.35f, -7.05f } * site.scale;
+        const SceneFrame foreman = avenue.uprightAt(ground, feet, .95f * site.scale).within(Matrix3x2::Scale(-1, 1));
+        if (isVisible(foreman, { -6, -23, 6, 2 }))
+        {
+            drawForeman(foreman, paint);
+        }
+
+        const SceneFrame worker = avenue.uprightAt(ground, site.tip, site.scale);
+        if (!isVisible(worker, { -12, -23, 8, 3 }))
+        {
+            return;
+        }
+        const float phase = fractionalPart(10 * cycle);
+        const float pressure = smoothStep(0, .13f, phase) * (1 - smoothStep(.72f, .9f, phase));
+        const float stroke = fractionalPart(9 * k_sceneSeconds * cycle);
+        const float recoil = pressure * .42f * std::sin(std::numbers::pi_v<float> * stroke);
+        // The worker leans at the hips while the chisel stays in the crack.
+        const FloatPoint hips = { -6.8f, -9.4f };
+        const float lean = -.16f * (1 - pressure) - .035f * recoil;
+        const Matrix3x2 pose = Matrix3x2::Translation(hips) * Matrix3x2::Rotation(lean)
+            * Matrix3x2::Translation(-hips.x, -hips.y);
+        const auto drawSleeve = [&](const int side, const FloatPoint shoulder, const float length, const Color cloth) {
+            const SolidColor sleeve = { paint(cloth) };
+            const FloatPoint joint = pose.transform(shoulder);
+            const FloatPoint hand = jackhammerGrip(side) - FloatPoint{ 0, recoil };
+            const FloatPoint span = hand - joint;
+            const FloatPoint normal = { span.y, -span.x };
+            const float bend = std::sqrt(std::max(0.0f, length * length / span.lengthSquared() - .25f));
+            const FloatPoint elbow = joint + span * .5f + normal * (side * bend);
+            worker.drawLine(joint, elbow, sleeve, 1.9f);
+            worker.drawLine(elbow, hand, sleeve, 1.53f);
+        };
+        drawWorkBootsAndLegs(worker, paint);
+        drawSleeve(1, { -3.65f, -15.1f }, 4.46f, 0xFF354360);
+        drawSafetyVestAndHelmet(worker.within(pose), paint);
+        drawSleeve(-1, { -5.4f, -15.2f }, 3.83f, 0xFF576682);
+        drawJackhammer(worker, recoil, paint);
+        for (int index = 0; index < 5; ++index)
+        {
+            const float flight = fractionalPart(3 * k_sceneSeconds * cycle + (index % 3) / 3.0f);
+            const float lift = pressure * 4 * flight * (1 - flight);
+            const FloatPoint chip = {
+                (index % 2 == 0 ? 1 : -1) * (1 + index) * flight,
+                -(1.25f + .46f * index) * lift
+            };
+            worker.fillCircle(chip, .32f * lift, SolidColor{ paint(0xFF9AB4BA) });
         }
     }
 
