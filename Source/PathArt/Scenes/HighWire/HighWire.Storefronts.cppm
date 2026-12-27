@@ -77,9 +77,25 @@ namespace ClaFi::PathArt::HighWire
         return shop;
     }
 
-    export NeonTubes shopNeonTubes(const Shop&);
+    // The emblem hangs at the near end of each wall. Hours and arrows alternate at the far end.
+    export enum class ShopSignKind
+    {
+        Emblem,
+        Hours,
+        DownArrow
+    };
 
-    export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, int side, float depth, FloatPoint center);
+    export struct ShopSign
+    {
+        ShopSignKind kind;
+        int side;
+        float depth;
+        FloatPoint center;
+    };
+
+    export NeonTubes shopNeonTubes(const Shop&, const ShopSign&);
+
+    export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, const ShopSign&);
 
     export void addArchedWindow(PixelPath& path, const auto& point, const float left, const float right,
         const float sill, const float spring, const float crown)

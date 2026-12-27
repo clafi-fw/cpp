@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Storefronts;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.RoofSigns;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -15,8 +16,20 @@ namespace ClaFi::PathArt::HighWire
     // A storefront's halo, as a share of its display glass height.
     constexpr float k_displayGlowShare{ .04f };
 
-    NeonTubes shopNeonTubes(const Shop& shop)
+    NeonTubes shopNeonTubes(const Shop& shop, const ShopSign& fixture)
     {
+        if (fixture.kind != ShopSignKind::Emblem)
+        {
+            // The right wall mirrors the skyline arrow. The digits face the viewer on both sides.
+            constexpr FloatPoint k_skylineEntrance{ 75.5f, 114 };
+            const bool arrow = fixture.kind == ShopSignKind::DownArrow;
+            NeonTubes tubes;
+            NeonTube& tube = tubes.emplace_back(arrow ? entranceArrow(k_skylineEntrance) : rooftop24());
+            const float across = arrow ? -.31f * fixture.side : .31f;
+            tube.path.transform(Matrix3x2::Scale(across, .31f) * Matrix3x2::Translation(0, 19.25f));
+            return tubes;
+        }
+
         NeonTubes tubes(2);
         tubes.front().emission = shop.neon;
         tubes.back().emission = k_shopNeonAccent;
@@ -76,9 +89,9 @@ namespace ClaFi::PathArt::HighWire
         return tubes;
     }
 
-    void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const int side,
-        const float depth, const FloatPoint center)
+    void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const ShopSign& fixture)
     {
+        const auto& [kind, side, depth, center] = fixture;
         const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(depth));
         if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, { -15, -12, 15, 12 }))
         {
@@ -91,22 +104,33 @@ namespace ClaFi::PathArt::HighWire
         sign.drawLine({ wallX, -4 }, { 0, -4 }, bracket, 1.1f);
         sign.drawLine({ wallX, 1.8f }, { 0, -4 }, bracket, .8f);
 
-        switch (shop.kind)
+        if (kind == ShopSignKind::Hours)
         {
-            case ShopKind::Coffee:
-                sign.fillRoundedRectangle({ -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
-                break;
-            case ShopKind::Records:
-                sign.fillCircle({}, 7.4f, enamel);
-                break;
-            case ShopKind::IceCream:
-                sign.fillRoundedRectangle({ -6.3f, -8, 6.3f, 8 }, 5, enamel);
-                break;
-            case ShopKind::Glasses:
-                sign.fillRoundedRectangle({ -9, -4.7f, 9, 4.7f }, 3.5f, enamel);
-                break;
+            sign.fillRoundedRectangle({ -8.7f, -6.3f, 8.7f, 6.3f }, 2.5f, enamel);
         }
-        for (const NeonTube& tube : shopNeonTubes(shop))
+        else if (kind == ShopSignKind::DownArrow)
+        {
+            sign.fillRoundedRectangle({ -7.35f, -7.2f, 7.35f, 7.2f }, 2.5f, enamel);
+        }
+        else
+        {
+            switch (shop.kind)
+            {
+                case ShopKind::Coffee:
+                    sign.fillRoundedRectangle({ -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
+                    break;
+                case ShopKind::Records:
+                    sign.fillCircle({}, 7.4f, enamel);
+                    break;
+                case ShopKind::IceCream:
+                    sign.fillRoundedRectangle({ -6.3f, -8, 6.3f, 8 }, 5, enamel);
+                    break;
+                case ShopKind::Glasses:
+                    sign.fillRoundedRectangle({ -9, -4.7f, 9, 4.7f }, 3.5f, enamel);
+                    break;
+            }
+        }
+        for (const NeonTube& tube : shopNeonTubes(shop, fixture))
         {
             const Color glass = haze.glowing(tube.emission);
             sign.drawPath(tube.path, {
