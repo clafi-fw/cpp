@@ -483,8 +483,8 @@ namespace ClaFi::PathArt::HighWire
             const float scale = (k_cupolaX - corner.x) / 126;
             const FloatPoint origin = corner + FloatPoint{ 46, -20 } * (1 - scale);
             const SceneFrame site = avenue.frame.within(Matrix3x2::Translation(origin) * Matrix3x2::Scale(scale));
-            const SceneFrame far = site.within(Matrix3x2::Translation(84, -21) * Matrix3x2::Scale(-.76f, .76f));
-            const SceneFrame near = site.within(Matrix3x2::Translation(14, -31));
+            const SceneFrame far = site.within(Matrix3x2::Translation(84, -17) * Matrix3x2::Scale(-.76f, .76f));
+            const SceneFrame near = site.within(Matrix3x2::Translation(14, -27));
             drawTowerCrane(far, avenue.theme, avenue.streetHaze(k_skylineDepths.front()), 24, 12);
             drawTowerCrane(near, avenue.theme, avenue.streetHaze(k_skylineDepths.back()), 31, 16);
         });
