@@ -1589,8 +1589,7 @@ namespace ClaFi::PathArt::HighWire
         const auto& palette = cityPalette(avenue.theme);
         const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
         const Color sunRim = warmSun ? palette.sunGlow : palette.sunDisk;
-        const float sunExposure = warmSun ? std::lerp(.665f, .30f, strength * strength)
-            : std::lerp(1.0f, .50f, strength);
+        const float sunExposure = std::lerp(.665f, .30f, strength * strength);
         const Color rim = moonlit ? moonRim : sunRim;
         // Keep some daylight on the figure even as she crosses the sun.
         const Backlight backlight{
