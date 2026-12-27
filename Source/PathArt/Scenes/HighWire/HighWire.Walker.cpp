@@ -428,7 +428,7 @@ namespace ClaFi::PathArt::HighWire
                 0x19131D40, 0x56133356, 0x78123857, 0xFF114465
             },
             { // Twilight
-                0xFF49204E, 0xFFB05D73, 0xEAE7957D, 0xE6FFDA9D,
+                0xFF703572, 0xFFB05D73, 0xEAE7957D, 0xE6FFDA9D,
                 0x1967386A, 0x56A55661, 0x78BA6962, 0xFF863F5E
             },
             { // Snowfall
@@ -1583,7 +1583,9 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint nearest{ onWire.x, std::clamp(source.y, crown, onWire.y) };
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
-        const Color moonRim = avenue.theme == HighWireTheme::Twilight ? 0xFFFFE6C6 : 0xFFDCF1FF;
+        const bool twilight = avenue.theme == HighWireTheme::Twilight;
+        const Color moonRim = twilight ? 0xFFFFE6C6 : 0xFFDCF1FF;
+        const float moonExposure = twilight ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
         const auto& palette = cityPalette(avenue.theme);
         const Color sunRim = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset
             ? palette.sunGlow : palette.sunDisk;
@@ -1593,7 +1595,7 @@ namespace ClaFi::PathArt::HighWire
             avenue.frame.toCanvas.transform(source),
             k_backlightRadius / crossing.scale,
             rim.withOpacity((moonlit ? .48f : .64f) * strength),
-            moonlit ? -.30f * strength : std::lerp(1.0f, .50f, strength),
+            moonlit ? moonExposure : std::lerp(1.0f, .50f, strength),
             moonlit
         };
         drawWalker(figure, wire, crossing.pass, pose, crossing.seconds, 4 * k_2Pi * cycle,
