@@ -199,6 +199,10 @@ namespace ClaFi::PathArt::HighWire
 
     LinearGradient Avenue::asphaltGradient() const
     {
+        if (theme == HighWireTheme::Midday)
+        {
+            return pavementGradient(0xFF765F52, 0xFF03030A);
+        }
         return pavementGradient(0xFFA98673, 0xFF0E0E18);
     }
 

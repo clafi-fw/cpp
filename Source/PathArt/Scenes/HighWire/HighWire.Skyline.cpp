@@ -45,7 +45,7 @@ namespace ClaFi::PathArt::HighWire
         case HighWireTheme::Dawn:
             return { 0xFFC3A0D4, 0xFFFFD6AF, 0xFFEDB5B1, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
         case HighWireTheme::Midday:
-            return { 0xFF3EB5E3, 0xFFD8F6F5, 0xFFFFF2CC, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
+            return { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
         case HighWireTheme::Twilight:
             return { 0xFF563685, 0xFFB6559E, 0xFFFF927B, 0xFF512C66, 0xFFFCC7D4, 0xBDFFC0CF, 0x352D256D };
         case HighWireTheme::Snowfall:

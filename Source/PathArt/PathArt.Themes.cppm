@@ -118,8 +118,8 @@ namespace ClaFi::PathArt::Themes
         },
         SceneTheme{
             .name = L"Midday",
-            .skyTop = 0xFF197AC6,
-            .skyBottom = 0xFF94E2F3,
+            .skyTop = 0xFF115B9C,
+            .skyBottom = 0xFF63BADB,
             .sunDisk = 0xFFFFFFFF,
             .sunGlow = 0x96FFFBD7,
             .cloud = 0xA8FFFFFF,
