@@ -487,7 +487,7 @@ namespace ClaFi::PathArt::HighWire
         head.drawLine({ -.45f, -2.28f }, { -.7f, -1 }, ridge, .45f);
     }
 
-    void drawSafetyVestAndHelmet(const SceneFrame& body, const auto& paint)
+    void drawSafetyVestAndHelmet(const SceneFrame& body, const float lean, const float lift, const auto& paint)
     {
         const SolidColor collar = { paint(0xFF24304A) };
         const SolidColor tape = { paint(0xFFFFF2AE) };
@@ -504,7 +504,10 @@ namespace ClaFi::PathArt::HighWire
         body.drawLine({ -7.55f, -10.8f }, { -5.45f, -16.15f }, tape, .75f);
         body.drawLine({ -4.55f, -16.1f }, { -3, -17.35f }, collar, 2.6f);
 
-        const SceneFrame head = body.within(Matrix3x2::Translation(-2.05f, -17.9f) * Matrix3x2::Rotation(.38f));
+        // Keep the foreman in sight as the worker leans back into the drill.
+        const float tilt = std::lerp(.38f, -.44f - lean, lift);
+        const FloatPoint origin = { -2.05f - .55f * lift, -17.9f - .95f * lift };
+        const SceneFrame head = body.within(Matrix3x2::Translation(origin) * Matrix3x2::Rotation(tilt));
         const SolidColor skin = { paint(0xFFDB9166) };
         head.fillRoundedRectangle({ -1.6f, -1, 1.65f, 2.12f }, .84f, skin);
         head.fillCircle({ 1.55f, .98f }, .37f, skin);
@@ -516,29 +519,52 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr int k_drillingRunsPerCycle{ 10 };
 
-    [[nodiscard]] float foremanGlance(const float cycle, const float facing)
+    [[nodiscard]] int drillingSeed(const SceneTime time, const int run)
     {
-        const float runs = k_drillingRunsPerCycle * cycle;
+        constexpr int k_cycleCount{ 4096 };
+        const int cycle = static_cast<int>(time.cyclesPassed % k_cycleCount);
+        return (cycle * k_drillingRunsPerCycle + run) % (k_cycleCount * k_drillingRunsPerCycle);
+    }
+
+    struct CrewGlances
+    {
+        float leftForeman{};
+        float rightForeman{};
+        float workerLift{};
+    };
+
+    [[nodiscard]] CrewGlances crewGlancesAt(const SceneTime time)
+    {
+        const float runs = k_drillingRunsPerCycle * time.cycleTime;
         const int pause = static_cast<int>(runs + .5f);
+        const float seconds = (runs - pause) * k_sceneSeconds / k_drillingRunsPerCycle;
         const int pauseInGroup = pause % 5;
-        if (pauseInGroup != 1 && pauseInGroup != 3)
+        if (pauseInGroup == 1 || pauseInGroup == 3)
         {
-            return 0;
+            // The foremen take turns looking up first. Zero seconds marks the drill restarting.
+            const auto glance = [](const float elapsed) {
+                return smoothStep(-.52f, -.32f, elapsed) * (1 - smoothStep(.60f, .84f, elapsed));
+            };
+            const float first = glance(seconds);
+            const float second = glance(seconds - .12f);
+            return pauseInGroup == 1 ? CrewGlances{ first, second } : CrewGlances{ second, first };
         }
 
-        // The foremen take turns looking up first. Zero seconds marks the drill restarting.
-        const float firstFacing = pauseInGroup == 1 ? 1.0f : -1.0f;
-        const float delay = facing == firstFacing ? 0.0f : .12f;
-        const float seconds = (runs - pause) * k_sceneSeconds / k_drillingRunsPerCycle - delay;
-        return smoothStep(-.52f, -.32f, seconds) * (1 - smoothStep(.60f, .84f, seconds));
+        const float lift = smoothStep(-.65f, -.35f, seconds) * (1 - smoothStep(.85f, 1.15f, seconds));
+        if (lift == 0)
+        {
+            return {};
+        }
+
+        // Both sides of the scene boundary belong to the same pause.
+        const float choice = pseudoRandom(drillingSeed(time, pause), 67);
+        return { .workerLift = choice > .80f ? lift : 0 };
     }
 
     [[nodiscard]] float foremanNod(const SceneTime time, const float facing)
     {
-        constexpr int k_seedCount{ 4096 };
         const float runs = k_drillingRunsPerCycle * time.cycleTime;
-        const int run = static_cast<int>(time.cyclesPassed % k_seedCount) * k_drillingRunsPerCycle
-            + static_cast<int>(runs);
+        const int run = drillingSeed(time, static_cast<int>(runs));
         const int seed = 2 * run + (facing > 0 ? 0 : 1);
         if (pseudoRandom(seed, 31) >= .35f)
         {
@@ -559,7 +585,8 @@ namespace ClaFi::PathArt::HighWire
         return (phase < 1 ? 1.0f : .8f) * dip * dip;
     }
 
-    void drawForeman(const SceneFrame& figure, const SceneTime time, const float facing, const auto& paint)
+    void drawForeman(const SceneFrame& figure, const SceneTime time, const float facing, const float glance,
+        const auto& paint)
     {
         const SolidColor navy = { paint(0xFF29344C) };
         const SolidColor trousers = { paint(0xFF415370) };
@@ -587,7 +614,6 @@ namespace ClaFi::PathArt::HighWire
         figure.drawLine({ -2.69f, -12.46f }, { 2.87f, -14.11f }, skin, 1.7f);
         figure.fillRoundedRectangle({ 2.3f, -15.08f, 4.12f, -13.6f }, .52f, skin);
 
-        const float glance = foremanGlance(time.cycleTime, facing);
         const float nod = foremanNod(time, facing);
         const float tilt = std::lerp(.34f, -.075f * facing, glance) + .30f * nod;
         const FloatPoint origin = {
@@ -718,18 +744,19 @@ namespace ClaFi::PathArt::HighWire
             const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);
             return haze(roadworkColor(lit));
         };
-        const auto placeForeman = [&](const FloatPoint offset, const float scale) {
+        const CrewGlances glances = crewGlancesAt(time);
+        const auto placeForeman = [&](const FloatPoint offset, const float scale, const float glance) {
             const FloatPoint feet = site.tip + offset * site.scale;
             const float facing = offset.x < 0 ? 1.0f : -1.0f;
             const SceneFrame foreman = avenue.uprightAt(ground, feet, scale * site.scale)
                 .within(Matrix3x2::Scale(facing, 1));
             if (isVisible(foreman, { -6, -23, 6, 2 }))
             {
-                drawForeman(foreman, time, facing, paint);
+                drawForeman(foreman, time, facing, glance, paint);
             }
         };
-        placeForeman({ 13.35f, -7.05f }, .95f);
-        placeForeman({ -17.5f, -4.5f }, .97f);
+        placeForeman({ 13.35f, -7.05f }, .95f, glances.rightForeman);
+        placeForeman({ -17.5f, -4.5f }, .97f, glances.leftForeman);
 
         const SceneFrame worker = avenue.uprightAt(ground, site.tip, site.scale);
         if (!isVisible(worker, { -40, -38, 41, 5 }))
@@ -759,7 +786,7 @@ namespace ClaFi::PathArt::HighWire
         };
         drawWorkBootsAndLegs(worker, paint);
         drawSleeve(1, { -3.65f, -15.1f }, 4.46f, 0xFF354360);
-        drawSafetyVestAndHelmet(worker.within(pose), paint);
+        drawSafetyVestAndHelmet(worker.within(pose), lean, glances.workerLift, paint);
         drawSleeve(-1, { -5.4f, -15.2f }, 3.83f, 0xFF576682);
         drawJackhammer(worker, recoil, paint);
         drawJackhammerDust(worker, strikes, paint(0xFFB8E8D9));
