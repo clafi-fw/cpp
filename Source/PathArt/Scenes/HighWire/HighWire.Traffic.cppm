@@ -60,6 +60,7 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export [[nodiscard]] WindowReflections makeWindowReflections(HighWireTheme);
+    export [[nodiscard]] float trafficEntryDepth(const Avenue&);
 
     inline constexpr float k_busHalfWidth{ 7.2f };
     inline constexpr float k_carHalfWidth{ 5.9f };

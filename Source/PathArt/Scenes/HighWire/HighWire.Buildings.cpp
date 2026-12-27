@@ -1195,7 +1195,15 @@ namespace ClaFi::PathArt::HighWire
             drawCellTower(frame, avenue, building, shadedMaterial, charcoal);
         }
         PixelPath sideWall;
-        addQuad(sideWall, wall(back, roof), wall(front, roof), wall(front, ground), wall(back, ground));
+        // Overlap the end wall by one preview pixel even on the smallest buildings near the bridge.
+        const float overlap = std::min(faceWidth, 4 / (avenue.scale * front));
+        sideWall.moveTo(wall(back, roof));
+        sideWall.lineTo(wall(front, roof));
+        sideWall.lineTo(wall(front, roof + 2, overlap));
+        sideWall.lineTo(wall(front, ground - 2, overlap));
+        sideWall.lineTo(wall(front, ground));
+        sideWall.lineTo(wall(back, ground));
+        sideWall.close();
         frame.fillPath(sideWall, SolidColor{ haze(sideColor) });
         const auto endPanel = [&](const float top, const float bottom, const float inset = 0.0f) {
             return FloatRect::FromPoints(wall(front, top, inset), wall(front, bottom, faceWidth));
@@ -1420,10 +1428,11 @@ namespace ClaFi::PathArt::HighWire
             drawRooftopNeon(frame, rooftopNeonFace(avenue, building), haze(charcoal), index, haze);
         }
         PixelPath attic;
-        addQuad(attic, wall(back, roof), wall(front, roof), wall(front, roof - k_atticHeight, 5),
-            wall(back, roof - k_atticHeight, 5));
-        addQuad(attic, wall(front, roof), wall(front, roof, faceWidth), wall(front, roof - k_atticHeight, faceWidth - 5),
-            wall(front, roof - k_atticHeight, 5));
+        const float ridge = roof - k_atticHeight;
+        addQuad(attic, wall(back, roof), wall(front, roof), wall(front, ridge, k_atticSetback),
+            wall(back, ridge, k_atticSetback));
+        addQuad(attic, wall(front, roof), wall(front, roof, faceWidth), wall(front, ridge, faceWidth - k_atticSetback),
+            wall(front, ridge, k_atticSetback));
         addQuad(attic, wall(front, roof - 8, 17), wall(front, roof - 8, 22),
             wall(front, roof - k_chimneyHeight, 22), wall(front, roof - k_chimneyHeight, 17));
         const Color slate = shadedMaterial(0xFF544655);

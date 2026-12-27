@@ -81,6 +81,8 @@ namespace ClaFi::PathArt::HighWire
         return edges;
     }();
 
+    export inline constexpr float k_cameraTravelScale{ .65f };
+    export inline constexpr float k_cityParallax{ .5f };
     export inline constexpr float k_horizonParallax{ 0.36f };
     export inline constexpr float k_tunnelDepth{ k_buildingLayerEdges[1] };
     inline constexpr float k_bendStartDepth{ .52f };
@@ -106,6 +108,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_windowGlowOpacity{ .50f };
     export inline constexpr float k_shopWindowGlowOpacity{ .30f };
     export inline constexpr float k_atticHeight{ 9 };
+    export inline constexpr float k_atticSetback{ 5 };
     export inline constexpr Color k_cityShadow{ 0xFF1D192A };
     export inline constexpr Color k_twilightUpperSky{ 0xFF42286C };
     export inline constexpr float k_chimneyHeight{ 17 };
@@ -236,6 +239,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] FloatPoint lanePoint(float depth, float offset) const;
         void addLaneMark(PixelPath& path, float start, float end, float offset, float width) const;
         void addRoadStrip(PixelPath& path, float start, float end, FloatPoint inner, FloatPoint outer) const;
+        void addAsphalt(PixelPath& path, float nearDepth) const;
         [[nodiscard]] constexpr AtmosphericHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;

@@ -158,6 +158,9 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr std::array<float, 2> k_skylineSpacing{ 11, 18 };
+    // Both rows end at the stepped towers above the music and ice cream shops.
+    constexpr std::array<int, 2> k_eastEnd{ 9, 5 };
+    constexpr float k_eastWall{ 125 };
     constexpr std::array<float, 2> k_skylineDepths{ .018f, .036f };
     constexpr float k_skylineTowerDepth{ .065f };
     constexpr float k_cupolaX{ -90 };
@@ -190,11 +193,59 @@ namespace ClaFi::PathArt::HighWire
         std::vector<SkylineSpire> spires;
     };
 
+    struct SkylineWall
+    {
+        FloatRect bounds;
+        float cornerX;
+        float slope;
+
+        [[nodiscard]] bool covers(const FloatRect& roof, const FloatPoint tip) const
+        {
+            if (!bounds.containsRect(roof) || tip.y < bounds.top)
+            {
+                return false;
+            }
+            // The ridge slopes down toward the avenue. Check the spire separately from the roof corners.
+            const float edge = slope < 0 ? roof.left : roof.right;
+            return roof.top >= bounds.top + slope * (edge - cornerX)
+                && tip.y >= bounds.top + slope * (tip.x - cornerX);
+        }
+    };
+
+    std::vector<SkylineWall> skylineCover(const Avenue& avenue)
+    {
+        // Allow for the nearest layer's sway, the roof lights and half a pixel of the quarter-size preview.
+        const float travel = maxCameraTravel({ avenue.layoutWidth, avenue.height }) * k_cameraTravelScale;
+        const float sway = travel * k_viewFraction * k_cityParallax * k_buildingDepths.back();
+        const float margin = sway + 5 * k_distantRoofLightRadius + 2 / avenue.scale;
+        std::vector<SkylineWall> walls;
+        const float ground = avenue.height - avenue.horizon;
+        forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            const float ridge = building.roof - k_atticHeight;
+            const FloatPoint back = building.wallPoint(avenue, building.back, ridge, k_atticSetback);
+            const FloatPoint front = building.wallPoint(avenue, building.front, ridge, k_atticSetback);
+            if (front.y + margin >= avenue.horizon || front.x == back.x)
+            {
+                return;
+            }
+            const float outer = building.wallPoint(avenue, building.front, ridge, building.faceWidth - k_atticSetback).x;
+            const float bottom = building.wallPoint(avenue, building.back, ground).y;
+            const FloatRect bounds = FloatRect::FromPoints({ back.x, front.y }, { outer, bottom });
+            const float slope = (front.y - back.y) / (front.x - back.x);
+            walls.push_back({ bounds.inflated(-margin), front.x + building.side * margin, slope });
+            // Below the attic the end wall reaches the full width of the building.
+            const FloatRect end = FloatRect::FromPoints(building.wallPoint(avenue, building.front, building.roof),
+                building.wallPoint(avenue, building.front, ground, building.faceWidth));
+            walls.push_back({ end.inflated(-margin), 0, 0 });
+        });
+        return walls;
+    }
+
     void addDistantRoof(SkylineRoofs& row, const int layer, const int lot, const float horizon, const float bottom,
-        const bool allowSpire = true)
+        const bool allowSpire = true, const std::span<const SkylineWall> walls = {})
     {
         PixelPath& roofs = row.silhouette;
-        if (layer == 0 && ((lot >= 1 && lot <= 3) || lot == 7 || lot == 9))
+        if (layer == 0 && ((lot >= 1 && lot <= 3) || lot == 7))
         {
             return;
         }
@@ -227,14 +278,20 @@ namespace ClaFi::PathArt::HighWire
         const auto at = [&](const float across, const float y) -> FloatPoint {
             return { x + spacing * across, y };
         };
-        addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
         const bool isFlat = behindCafe || (layer == 0 && lot == k_westLot) || (layer == 1 && lot == 1);
         const int index = roofLot + 1500 * (layer + 1);
-        if (allowSpire && !isFlat && pseudoRandom(index, 4.0f) > 0.62f)
+        const bool hasSpire = allowSpire && !isFlat && pseudoRandom(index, 4.0f) > 0.62f;
+        const FloatPoint tip = at(k_distantSpireCenter, hasSpire ? top - lift * 0.64f : top);
+        const FloatRect bounds = { x, top, x + spacing, bottom };
+        if (std::ranges::any_of(walls, [&](const SkylineWall& wall) { return wall.covers(bounds, tip); }))
+        {
+            return;
+        }
+        addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
+        if (hasSpire)
         {
             const float shoulderY = top - lift * 0.28f;
-            const FloatPoint tip = at(k_distantSpireCenter, top - lift * 0.64f);
-            row.spires.push_back({ tip, { x, top, x + spacing, bottom } });
+            row.spires.push_back({ tip, bounds });
             roofs.moveTo(at(k_distantSpireCenter - 0.285f, top));
             roofs.lineTo(at(k_distantSpireCenter - 0.12f, shoulderY));
             roofs.lineTo(at(k_distantSpireCenter - 0.045f, shoulderY));
@@ -585,8 +642,8 @@ namespace ClaFi::PathArt::HighWire
         };
         // Carry the east wall behind the avenue eaves above the ice cream sign.
         constexpr float k_eastRoof{ -42.5f };
-        skyline.fillRectangle({ 108.2f, k_eastRoof, 125, 0 }, surface(0xFFC49780));
-        skyline.fillRectangle({ 117, k_eastRoof, 125, 0 }, surface(0xFFB98D79));
+        skyline.fillRectangle({ 108.2f, k_eastRoof, k_eastWall, 0 }, surface(0xFFC49780));
+        skyline.fillRectangle({ 117, k_eastRoof, k_eastWall, 0 }, surface(0xFFB98D79));
         for (const float x : { 110.0f, 112.5f, 115.0f })
         {
             skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, 0 }, surface(0xFFBC907C));
@@ -598,7 +655,7 @@ namespace ClaFi::PathArt::HighWire
             skyline.fillRectangle({ 99.6f, lintel, 108.8f, lintel + .8f }, surface(0xFFC69981));
         }
         const Color roofLight = haze.glowing(k_roofLightColor);
-        drawRoofCornerLights(skyline, 108.2f, 125, k_eastRoof, roofLight);
+        drawRoofCornerLights(skyline, 108.2f, k_eastWall, k_eastRoof, roofLight);
         drawSkylineRooms(skyline, haze, {
             { 111.55f, -39.5f }, { 119, -36.5f }, { 114.05f, -30.5f }, { 102, -32 }, { 106, -28.4f }
         }, {
@@ -606,12 +663,13 @@ namespace ClaFi::PathArt::HighWire
         });
         const float bridgeX = avenue.roadCenterX(k_tunnelDepth);
         const float opening = k_buildingOffset * avenue.roadHalfWidth * k_tunnelDepth;
+        const std::vector<SkylineWall> walls = skylineCover(avenue);
         for (int layer = 0; layer < std::ssize(k_skylineSpacing); ++layer)
         {
             const float spacing = k_skylineSpacing[layer];
             const int count = static_cast<int>(std::floor(avenue.halfWidth / spacing));
             const int first = std::max(-count, static_cast<int>(std::floor(avenue.sceneryBounds.left / spacing)));
-            const int pastLast = std::min(count, static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
+            const int pastLast = std::min(k_eastEnd[layer], static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
             const float base = avenue.horizon + layer * 6;
             const Color stone = ambientColor(avenue.theme, layer == 0 ? k_farSkylineStone : k_nearSkylineStone);
             const AtmosphericHaze layerHaze = avenue.streetHaze(k_skylineDepths[layer]);
@@ -627,10 +685,11 @@ namespace ClaFi::PathArt::HighWire
                 else
                 {
                     const float spireX = (i + k_distantSpireCenter) * spacing;
-                    addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, std::abs(spireX - bridgeX) > opening);
+                    const bool allowSpire = std::abs(spireX - bridgeX) > opening;
+                    addDistantRoof(roofs, layer, i, avenue.horizon, base + 9, allowSpire, walls);
                 }
                 // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
-                if ((i - first + 1) % 96 == 0 || i + 1 == pastLast)
+                if (((i - first + 1) % 96 == 0 || i + 1 == pastLast) && !roofs.silhouette.isEmpty())
                 {
                     drawSkylineRoofs(avenue.frame, avenue.theme, layerHaze, roofs, masonry);
                     roofs.silhouette.clear();
@@ -691,20 +750,14 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void drawRoadSurface(const Avenue& avenue)
+    void drawRoadSurface(const Avenue& avenue, const float nearDepth)
     {
-        const float base = avenue.horizon;
-        const float height = avenue.height;
-        const float road = avenue.roadHalfWidth;
-        const float padding = maxCameraTravel({ 2 * avenue.halfWidth, height }) * k_viewFraction;
-        const float bottom = std::max(height, avenue.sceneryBounds.bottom) + padding;
-        const float bottomDepth = (bottom - base) / (height - base);
-        const float halfAsphalt = road + padding + road * padding / (height - base);
-        avenue.frame.fillRectangle({ -avenue.halfWidth, base, avenue.halfWidth, bottom },
-            avenue.pavementGradient(0xFFB98B76, 0xFF201D2A));
-        const float backDepth = avenue.tunnelBackDepth();
+        // The narrow strip between the skyline and the tunnel is visible through the bridge.
+        const float tunnelY = avenue.roadPoint(k_tunnelDepth, 0).y + 4 / avenue.scale;
+        const Color pavement = avenue.streetHaze(avenue.tunnelBackDepth())(ambientColor(avenue.theme, 0xFFB98B76));
+        avenue.frame.fillRectangle({ k_cupolaX, avenue.horizon, k_eastWall, tunnelY }, SolidColor{ pavement });
         PixelPath asphalt;
-        avenue.addRoadStrip(asphalt, backDepth, bottomDepth, { -halfAsphalt, 0 }, { halfAsphalt, 0 });
+        avenue.addAsphalt(asphalt, nearDepth);
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
@@ -741,6 +794,13 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    float skyBottom(const Avenue& avenue)
+    {
+        // Overlap the moving horizon by one pixel of the sky preview.
+        const float travel = maxCameraTravel({ avenue.layoutWidth, avenue.height }) * k_cameraTravelScale;
+        return avenue.horizon + travel * k_viewFraction * k_cityParallax * k_horizonParallax + 8 / avenue.scale;
+    }
+
     void drawSky(const Avenue& avenue)
     {
         const SceneFrame& sky = avenue.frame;
@@ -748,9 +808,38 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint sun = sunPosition(avenue);
         const SceneTheme& palette = cityPalette(avenue.theme);
         const CitySky colors = skyColors(avenue.theme);
+        const auto fillSky = [&](const LinearGradient& paint) {
+            FloatRect upper = avenue.sceneryBounds;
+            upper.bottom = skyBottom(avenue);
+            sky.fillRectangle(upper, paint);
+            // A wide view can look past the outside walls on either side of the city.
+            const float margin = 8 / avenue.scale + maxCameraTravel({ avenue.layoutWidth, height }) * k_viewFraction;
+            forEachBuilding(avenue, k_buildingLayerEdges[k_buildingDepths.size() - 1],
+                std::numeric_limits<float>::infinity(), [&](const Building& building) {
+                    if (!building.isLastInRow())
+                    {
+                        return;
+                    }
+                    const float edge = building.wallPoint(avenue, building.front, 0, building.faceWidth).x;
+                    FloatRect side = avenue.sceneryBounds;
+                    side.top = upper.bottom - 8 / avenue.scale;
+                    if (building.side < 0)
+                    {
+                        side.right = edge + margin;
+                    }
+                    else
+                    {
+                        side.left = edge - margin;
+                    }
+                    if (!side.empty() && isVisible(sky, side))
+                    {
+                        sky.fillRectangle(side, paint);
+                    }
+                });
+        };
         if (isMoonlit(avenue.theme))
         {
-            sky.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
+            fillSky(LinearGradient{ { 0, 0 }, { 0, height }, {
                 { 0, palette.skyTop }, { k_nightSkyTop, palette.skyTop },
                 { .32f, colors.upper }, { .50f, colors.lower },
                 { .65f, colors.horizon }, { 1, colors.base }
@@ -760,7 +849,7 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            sky.fillRectangle(avenue.sceneryBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
+            fillSky(LinearGradient{ { 0, 0 }, { 0, height }, {
                 { 0, palette.skyTop }, { .19f, colors.upper }, { .405f, palette.skyBottom },
                 { .55f, colors.lower }, { .70f, colors.horizon }, { 1, colors.base }
             } });

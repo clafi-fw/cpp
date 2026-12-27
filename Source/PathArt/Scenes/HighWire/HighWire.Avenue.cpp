@@ -85,7 +85,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_aimAmplitude{ .007f };
         const float yaw = k_aimAmplitude * (.72f * std::sin(3 * phase + .25f) + .28f * std::sin(phase - .55f));
         const float pitch = k_aimAmplitude * (.72f * std::sin(2 * phase - .55f) + .28f * std::sin(3 * phase + .8f));
-        const float travel = maxCameraTravel({ width, height }) * (.65f * strength);
+        const float travel = maxCameraTravel({ width, height }) * (k_cameraTravelScale * strength);
         return {
             { focalLength * std::tan(yaw), focalLength * std::tan(pitch) },
             { travel * (.75f * std::sin(3 * phase) + .25f * std::sin(5 * phase)),
@@ -185,6 +185,20 @@ namespace ClaFi::PathArt::HighWire
     {
         addProjectedStrip(path, start, end, inner, outer, [&](const FloatPoint offset, const float depth) {
             return roadPoint(depth, offset.x, offset.y);
+        });
+    }
+
+    void Avenue::addAsphalt(PixelPath& path, const float nearDepth) const
+    {
+        const float travel = maxCameraTravel({ 2 * halfWidth, height }) * k_viewFraction;
+        const float extraDepth = travel / (height - horizon);
+        const float width = roadHalfWidth * (1 + extraDepth) + travel;
+        // The curb and asphalt previews sample different grids. Keep their overlap even at the tunnel.
+        const float overlap = 12 / scale;
+        addProjectedStrip(path, tunnelBackDepth(), nearDepth + extraDepth, -1, 1, [&](const int side, const float depth) {
+            FloatPoint edge = roadPoint(depth, side * width);
+            edge.x += side * overlap;
+            return edge;
         });
     }
 

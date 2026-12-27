@@ -20,10 +20,11 @@ namespace ClaFi::PathArt::HighWire
 
     export CitySky skyColors(HighWireTheme theme);
 
-    export void drawRoadSurface(const Avenue&);
+    export void drawRoadSurface(const Avenue&, float nearDepth);
 
     export void drawNightStars(const Avenue&, float cycleTime);
 
+    export float skyBottom(const Avenue&);
     export void drawSky(const Avenue&);
 
     export class CloudBanks
