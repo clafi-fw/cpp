@@ -273,11 +273,18 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr Color k_roadworkLight = Color::between(k_sideStreetCafeWindowLight, 0xFF00A191, .5f);
+
     void drawTrafficCone(const SceneFrame& cone, const auto& paint)
     {
         cone.fillEllipse({ -.6f, .2f }, 3.1f, 1.05f, SolidColor{ 0x60080714 });
-        cone.fillRoundedRectangle({ -2.35f, -.9f, 2.35f, .55f }, .32f, SolidColor{ paint(0xFF151622) });
-        cone.fillRoundedRectangle({ -2.35f, -1.2f, 2.35f, .16f }, .32f, SolidColor{ paint(0xFF45414A) });
+        // The left side faces the cafe and the right side faces the avenue.
+        const auto base = [&](const Color rubber, const float light) {
+            const Color back = Color::between(rubber, k_roadworkLight, light);
+            return LinearGradient::Simple({ -2.35f, 0 }, { .65f, 0 }, paint(back), paint(rubber));
+        };
+        cone.fillRoundedRectangle({ -2.35f, -.9f, 2.35f, .55f }, .32f, base(0xFF151622, .10f));
+        cone.fillRoundedRectangle({ -2.35f, -1.2f, 2.35f, .16f }, .32f, base(0xFF45414A, .28f));
         const auto band = [](PixelPath& path, const float bottom, const float top) {
             const float wide = 1.8f - .23f * bottom;
             const float narrow = 1.8f - .23f * top;
@@ -290,14 +297,17 @@ namespace ClaFi::PathArt::HighWire
         PixelPath body;
         band(body, .6f, 6.5f);
         cone.fillPath(body, LinearGradient{ { -1.5f, -1 }, { 1.5f, -1 }, {
-            { 0, paint(0xFF9D372C) }, { .65f, paint(0xFFFF642B) }, { 1, paint(0xFFFF9952) }
+            { 0, paint(Color::between(0xFF9D372C, k_roadworkLight, .62f)) },
+            { .65f, paint(0xFFFF642B) },
+            { 1, paint(0xFFFF9952) }
         } });
-        cone.fillEllipse({ 0, -6.5f }, .31f, .09f, SolidColor{ paint(0xFFFFAB69) });
+        cone.fillEllipse({ 0, -6.5f }, .31f, .09f,
+            LinearGradient::Simple({ -.31f, 0 }, { .31f, 0 }, paint(k_roadworkLight), paint(0xFFFFAB69)));
         PixelPath stripes;
         band(stripes, 2, 3.05f);
         band(stripes, 3.95f, 4.9f);
-        cone.fillPath(stripes, LinearGradient{ { -1.4f, -1 }, { .8f, -1 }, {
-            { 0, paint(0xFF918693) }, { 1, paint(0xFFFFF3D9) }
+        cone.fillPath(stripes, LinearGradient{ { -1.0f, -1 }, { .8f, -1 }, {
+            { 0, paint(k_roadworkLight) }, { 1, paint(0xFFFFF3D9) }
         } });
     }
 
@@ -364,13 +374,21 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
+    [[nodiscard]] Color roadworkColor(const Color color)
+    {
+        // The orange vest reflects less turquoise light than its pale stripes.
+        const float reflectance = std::min(color.green, color.blue) / 255.0f;
+        const Color reflected = Color::between(0xFF000000, k_roadworkLight, reflectance);
+        return Color::between(color, reflected, .25f);
+    }
+
     void drawCrackedAsphalt(const SceneFrame& surface, const auto& paint)
     {
         const SolidColor shadow = { 0x80060916 };
         surface.fillEllipse({ -7, -.5f }, 7.3f, 1.65f, shadow, -.08f);
         surface.fillEllipse({ -.4f, 0 }, 3.2f, .9f, shadow);
 
-        const SolidColor edge = { paint(0xFFA0CECB).withOpacity(.74f) };
+        const SolidColor edge = { roadworkColor(paint(0xFFA0CECB)).withOpacity(.74f) };
         const auto fissure = [&](const FloatPoint start, const std::initializer_list<FloatPoint> outline) {
             PixelPath crack;
             crack.moveTo(start);
@@ -564,13 +582,84 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr int k_strikesPerCycle{ 9 * k_sceneSeconds };
+
+    [[nodiscard]] float jackhammerPressure(const float cycle)
+    {
+        const float phase = fractionalPart(10 * cycle);
+        return smoothStep(0, .13f, phase) * (1 - smoothStep(.72f, .9f, phase));
+    }
+
+    void drawJackhammerDust(const SceneFrame& worker, const float strikes, const Color dust)
+    {
+        const auto puff = [&](const FloatPoint center, const float radius, const float opacity) {
+            const float height = .89f * radius;
+            worker.fillEllipse(center, radius, height, RadialGradient{
+                .radiusX = radius,
+                .radiusY = height,
+                .stops = {
+                    { 0, dust.withOpacity(opacity) },
+                    { .45f, dust.withOpacity(.84f * opacity) },
+                    { .74f, dust.withOpacity(.30f * opacity) },
+                    { 1, dust.withOpacity(0) }
+                }
+            });
+        };
+
+        // Carry the last strikes across the scene loop while their dust is still aloft.
+        constexpr int k_puffLifetime{ 5 };
+        constexpr int k_cloudLifetime{ 33 };
+        for (int previous = 0; previous < k_cloudLifetime; ++previous)
+        {
+            const int impact = (static_cast<int>(strikes) - previous + k_strikesPerCycle) % k_strikesPerCycle;
+            const bool feedsCloud = impact % 3 == 2;
+            if (previous >= k_puffLifetime && !feedsCloud)
+            {
+                continue;
+            }
+            const float elapsed = previous + fractionalPart(strikes);
+            const float pressure = jackhammerPressure(static_cast<float>(impact) / k_strikesPerCycle);
+            if (pressure == 0)
+            {
+                continue;
+            }
+
+            if (previous < k_puffLifetime)
+            {
+                const float age = elapsed / k_puffLifetime;
+                const float spread = age * (2 - age);
+                const float opacity = pressure * smoothStep(0, .22f, age) * (1 - smoothStep(.22f, 1, age));
+                const float drift = spread * (impact % 3 == 0 ? -4.2f : 6.2f);
+                const float rise = spread * std::lerp(7.5f, 11.5f, pseudoRandom(impact, 11));
+                puff({ drift, -rise }, 1.5f + 4.6f * spread, .29f * opacity);
+            }
+
+            // One billow takes over as each group of three fresh puffs disperses.
+            if (feedsCloud)
+            {
+                const float age = elapsed / k_cloudLifetime;
+                const float spread = age * (2 - age);
+                const float opacity = pressure * smoothStep(0, .14f, age) * (1 - smoothStep(.31f, 1, age));
+                const float side = impact % 2 == 0 ? -1.0f : 1.0f;
+                const float curl = side * spread * std::lerp(5.0f, 12.0f, pseudoRandom(impact, 15));
+                const float drift = 2 + 5 * age + curl;
+                const float rise = 3 + spread * std::lerp(14.0f, 23.0f, pseudoRandom(impact, 19));
+                const float radius = 3.5f + 9 * spread;
+                puff({ drift, -rise }, radius, .31f * opacity);
+                puff({ drift - side * .84f * radius, -.81f * rise }, .88f * radius, .19f * opacity);
+                puff({ drift + side * .68f * radius, -.77f * rise }, .63f * radius, .18f * opacity);
+            }
+        }
+    }
+
     void drawRoadCrew(const Avenue& avenue, const SceneFrame& ground, const float cycle)
     {
         const DrillSite site = drillSite(avenue);
         const AvenueHaze haze = avenue.streetHaze(site.depth);
         const auto paint = [&](const Color color) {
             const Color shaded = Color::between(color, k_cityShadow, .24f * avenueShadeAtDepth(site.depth));
-            return haze(Color::between(shaded, ambientColor(avenue.theme, shaded), .25f));
+            const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);
+            return haze(roadworkColor(lit));
         };
         const FloatPoint feet = site.tip + FloatPoint{ 13.35f, -7.05f } * site.scale;
         const SceneFrame foreman = avenue.uprightAt(ground, feet, .95f * site.scale).within(Matrix3x2::Scale(-1, 1));
@@ -580,13 +669,13 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const SceneFrame worker = avenue.uprightAt(ground, site.tip, site.scale);
-        if (!isVisible(worker, { -12, -23, 8, 3 }))
+        if (!isVisible(worker, { -23, -38, 41, 5 }))
         {
             return;
         }
-        const float phase = fractionalPart(10 * cycle);
-        const float pressure = smoothStep(0, .13f, phase) * (1 - smoothStep(.72f, .9f, phase));
-        const float stroke = fractionalPart(9 * k_sceneSeconds * cycle);
+        const float pressure = jackhammerPressure(cycle);
+        const float strikes = k_strikesPerCycle * cycle;
+        const float stroke = fractionalPart(strikes);
         const float recoil = pressure * .42f * std::sin(std::numbers::pi_v<float> * stroke);
         // The worker leans at the hips while the chisel stays in the crack.
         const FloatPoint hips = { -6.8f, -9.4f };
@@ -609,6 +698,8 @@ namespace ClaFi::PathArt::HighWire
         drawSafetyVestAndHelmet(worker.within(pose), paint);
         drawSleeve(-1, { -5.4f, -15.2f }, 3.83f, 0xFF576682);
         drawJackhammer(worker, recoil, paint);
+        drawJackhammerDust(worker, strikes, paint(0xFFB8E8D9));
+        const Color spark = haze.glowing(0xFFFFF6D6);
         for (int index = 0; index < 5; ++index)
         {
             const float flight = fractionalPart(3 * k_sceneSeconds * cycle + (index % 3) / 3.0f);
@@ -617,7 +708,8 @@ namespace ClaFi::PathArt::HighWire
                 (index % 2 == 0 ? 1 : -1) * (1 + index) * flight,
                 -(1.25f + .46f * index) * lift
             };
-            worker.fillCircle(chip, .32f * lift, SolidColor{ paint(0xFF9AB4BA) });
+            worker.drawGlow(chip, 1.25f * lift, Color{ 0xFFFFB960 }.withOpacity(.65f * lift));
+            worker.fillCircle(chip, .36f * lift, SolidColor{ spark });
         }
     }
 
@@ -638,7 +730,7 @@ namespace ClaFi::PathArt::HighWire
             .e = center.x,
             .f = center.y
         });
-        const Color light = shopWindowLight(avenue.theme, k_sideStreetCafeWindowLight);
+        const Color light = shopWindowLight(avenue.theme, k_roadworkLight);
         spill.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
             .offset = { 0, -.49f },
             .radiusX = 1,
