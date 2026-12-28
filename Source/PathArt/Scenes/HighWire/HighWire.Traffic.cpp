@@ -349,30 +349,17 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void clipLampsBehind(const std::span<CarLamps> lampsBehind, const Matrix3x2& toCanvas,
-        const PixelPath& body, const float bodyTop, const float cabinTop, const auto& addCabin)
+    void clipLampsBehind(const std::span<CarLamps> lampsBehind, const Matrix3x2& toCanvas, const PixelPath& body)
     {
-        for (CarLamps& lamps : lampsBehind | std::views::reverse)
+        const auto bounds = body.controlBounds(&toCanvas);
+        for (CarLamps& lamps : lampsBehind)
         {
-            if (lamps.bounds.bottom < std::min(bodyTop, cabinTop))
+            if (bounds && lamps.bounds.intersects(*bounds))
             {
-                break;
-            }
-            const auto exclude = [&](PixelPath& outline) {
+                PixelPath& outline = lamps.clips.emplace_back(body);
                 outline.transform(toCanvas);
                 outline.addRect(lamps.bounds.inflated(1));
                 outline.setFillRule(FillRule::EvenOdd);
-            };
-            // Separate holes keep the overlap between the cabin and the body opaque.
-            if (lamps.bounds.bottom >= bodyTop)
-            {
-                exclude(lamps.clips.emplace_back(body));
-            }
-            if (lamps.bounds.bottom >= cabinTop)
-            {
-                PixelPath& cabin = lamps.clips.emplace_back();
-                addCabin(cabin);
-                exclude(cabin);
             }
         }
     }
@@ -1510,12 +1497,10 @@ namespace ClaFi::PathArt::HighWire
         if (!lampsBehind.empty())
         {
             addCurvedPanel(path, {}, farOffset + FloatPoint{ 0, -3 }, .9f, 1.1f);
-            const auto upperBody = [&](PixelPath& outline) {
-                addCurvedPanel(outline, point(0, .52f, 2.8f), head - FloatPoint{ 0, 1.45f }, shoulderWidth, 1.5f);
-            };
-            const float bodyTop = bike.toCanvas.transform(farOffset + FloatPoint{ 0, -3 }).y;
-            const float headTop = bike.toCanvas.transform(head - FloatPoint{ 0, 1.45f }).y;
-            clipLampsBehind(lampsBehind, bike.toCanvas, path, bodyTop, headTop, upperBody);
+            clipLampsBehind(lampsBehind, bike.toCanvas, path);
+            path.clear();
+            addCurvedPanel(path, point(0, .52f, 2.8f), head - FloatPoint{ 0, 1.45f }, shoulderWidth, 1.5f);
+            clipLampsBehind(lampsBehind, bike.toCanvas, path);
             path.clear();
         }
         constexpr float k_lampInset = .09f;
@@ -1864,10 +1849,14 @@ namespace ClaFi::PathArt::HighWire
         };
         if (!lampsBehind.empty())
         {
-            const float bodyTop = car.toCanvas.transform(point(0, 1, shoulder)).y;
-            const float cabinTop = isBus ? std::numeric_limits<float>::infinity()
-                : car.toCanvas.transform(point(0, roofEnd, roofHeight)).y;
-            clipLampsBehind(lampsBehind, car.toCanvas, path, bodyTop, cabinTop, addCabin);
+            clipLampsBehind(lampsBehind, car.toCanvas, path);
+            if (!isBus)
+            {
+                // Separate holes keep the overlap between the cabin and the body opaque.
+                PixelPath cabin;
+                addCabin(cabin);
+                clipLampsBehind(lampsBehind, car.toCanvas, cabin);
+            }
         }
         const float reflectionPresence = smoothStep(k_reflectionStartWidth, 28, pixelWidth);
         const float gloss = reflectionPresence * (isBus ? .24f : .36f) * (1 - haze.amount) * paintShare;
@@ -3303,6 +3292,32 @@ namespace ClaFi::PathArt::HighWire
         {
             target.merge = { rear->index, followingLimit(*car, *rear, target.direction), car->speed };
         }
+        // A slowdown can close the gap to a rider after the driver starts crossing the divider.
+        if (change.steeringDistance > 0)
+        {
+            const int side = firstLane / 3;
+            const int inner = laneFromCenter(side, 0);
+            const int divider = change.from == inner || change.to == inner ? 1 : 2;
+            Lane& riders = m_riders[side];
+            for (const Driver& rider : riders.drivers)
+            {
+                const RiderPath& path = rider.path;
+                if (path.gap != divider || (!path.isPassing && path.steeringDistance == 0))
+                {
+                    continue;
+                }
+                if (rider.position < car->position)
+                {
+                    riders.merge = { rider.index, followingLimit(*car, rider, riders.direction), car->speed };
+                    break;
+                }
+                const float limit = followingLimit(rider, *car, source.direction);
+                if (source.merge.follower < 0 || limit < source.merge.position)
+                {
+                    source.merge = { car->index, limit, rider.speed };
+                }
+            }
+        }
     }
 
     void TrafficFlow::advance(Lane& lane, const std::span<const int> riderStops, const int tick,
@@ -3650,7 +3665,6 @@ namespace ClaFi::PathArt::HighWire
 
     struct TrafficBatch
     {
-        int lane;
         std::vector<ProjectedVehicle> vehicles{};
         IntRect bounds{};
         std::optional<PixelView> pixels{};
@@ -3680,12 +3694,10 @@ namespace ClaFi::PathArt::HighWire
         const IntRect screen = IntRect::FromSize(ground.canvas.size());
         std::vector<TrafficBatch> batches;
         std::vector<std::pair<ProjectedVehicle, IntRect>> visible;
+        int lampBottom = 0;
         for (int lane = 0; lane < std::ssize(traffic.lanes); ++lane)
         {
             const bool approaching = lane < 3;
-            visible.clear();
-            int lampBottom = 0;
-            std::size_t maskedCount = 0;
             const std::vector<Vehicle>& vehicles = traffic.lanes[lane];
             for (std::size_t i = 0; i < vehicles.size(); ++i)
             {
@@ -3749,37 +3761,42 @@ namespace ClaFi::PathArt::HighWire
                     bus || isMotorcycle ? CarProfile{} : carProfile(index), bus ? busProfile(index) : BusProfile{} };
                 visible.emplace_back(ProjectedVehicle{ i, car.toCanvas, view, proximity, radius, reach, deferLamps },
                     bounds);
-                // A tall bus can still mask a deferred lamp after a shorter car has cleared it.
                 if (deferLamps)
                 {
                     lampBottom = std::max(lampBottom, bounds.bottom);
                 }
-                if (!useBatches || bounds.top < lampBottom)
-                {
-                    maskedCount = visible.size();
-                }
             }
-            // Keep the lane together through the last body that can mask a lamp. Beyond it,
-            // combine small neighbors so distant traffic needs fewer workers and uploads.
-            constexpr int k_distantBatchPixels = 24000;
-            for (std::size_t i = 0; i < visible.size(); ++i)
+        }
+
+        // A rider and a merging car can cover each other while assigned to different lanes.
+        std::ranges::stable_sort(visible, {}, [](const auto& item) { return item.first.view.depth; });
+        // Keep the deferred lamps with every body that can mask them, including tall buses.
+        std::size_t maskedCount = visible.size();
+        if (useBatches)
+        {
+            while (maskedCount > 0 && visible[maskedCount - 1].second.top >= lampBottom)
             {
-                const auto& [vehicle, bounds] = visible[i];
-                bool startBatch = i == 0;
-                if (i > 0 && i >= maskedCount)
-                {
-                    IntRect combined = batches.back().bounds;
-                    combined.unionWith(bounds);
-                    startBatch = !canDefer || combined.width() * combined.height() > k_distantBatchPixels;
-                }
-                if (startBatch)
-                {
-                    batches.push_back({ lane });
-                }
-                TrafficBatch& batch = batches.back();
-                batch.vehicles.push_back(vehicle);
-                batch.bounds.unionWith(bounds);
+                --maskedCount;
             }
+        }
+        constexpr int k_distantBatchPixels = 24000;
+        for (std::size_t i = 0; i < visible.size(); ++i)
+        {
+            const auto& [vehicle, bounds] = visible[i];
+            bool startBatch = i == 0;
+            if (i > 0 && i >= maskedCount)
+            {
+                IntRect combined = batches.back().bounds;
+                combined.unionWith(bounds);
+                startBatch = !canDefer || combined.width() * combined.height() > k_distantBatchPixels;
+            }
+            if (startBatch)
+            {
+                batches.emplace_back();
+            }
+            TrafficBatch& batch = batches.back();
+            batch.vehicles.push_back(vehicle);
+            batch.bounds.unionWith(bounds);
         }
         return batches;
     }
@@ -3835,12 +3852,12 @@ namespace ClaFi::PathArt::HighWire
 
         // Direct2D can draw a large close-up faster than it can be rasterized and uploaded.
         constexpr int k_vehiclePixelLimit = 128000;
-        constexpr int k_lanePixelLimit = 256000;
+        constexpr int k_batchPixelLimit = 256000;
         std::vector<TrafficBatch*> toPaint;
         for (TrafficBatch& batch : batches)
         {
             const IntSize size = batch.bounds.dimensions();
-            const int limit = batch.vehicles.size() == 1 ? k_vehiclePixelLimit : k_lanePixelLimit;
+            const int limit = batch.vehicles.size() == 1 ? k_vehiclePixelLimit : k_batchPixelLimit;
             const bool useWorker = useRows || (useBatches && size.x * size.y <= limit);
             if (useWorker)
             {
@@ -3850,11 +3867,11 @@ namespace ClaFi::PathArt::HighWire
             const BackendType target = useWorker ? BackendType::Cpu : backend;
             WindowReflections::Set& layers = target == BackendType::Cpu
                 ? windowReflections.cpu : windowReflections.device;
-            WindowReflections::Direction& direction = batch.lane < 3 ? layers.approaching : layers.receding;
-            direction.paintSpill.prepare({ .bounds = FloatRect::FromSize(k_reflectionSize), .backend = target });
             for (const ProjectedVehicle& item : batch.vehicles)
             {
-                const Vehicle& vehicle = traffic.lanes[batch.lane][item.position];
+                WindowReflections::Direction& direction = item.view.isApproaching ? layers.approaching : layers.receding;
+                direction.paintSpill.prepare({ .bounds = FloatRect::FromSize(k_reflectionSize), .backend = target });
+                const Vehicle& vehicle = traffic.lanes[item.view.lane][item.position];
                 const float width = 2 * vehicle.halfWidth() * item.view.pixelsPerUnit;
                 if (!vehicle.isMotorcycle && width > k_reflectionStartWidth)
                 {
@@ -3865,20 +3882,12 @@ namespace ClaFi::PathArt::HighWire
 
         const auto drawBatch = [&](TrafficBatch& batch, Canvas& canvas) {
             PixelPath path;
-            const int lane = batch.lane;
-            const bool approaching = lane < 3;
             const WindowReflections::Set& set = canvas.backend()->type() == BackendType::Cpu
                 ? windowReflections.cpu : windowReflections.device;
-            const WindowReflections::Direction& layers = approaching ? set.approaching : set.receding;
-            const FloatRect road = reflectionBounds(avenue, approaching ? -1 : 1);
-            const SceneFrame reflection = {
-                canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
-                canvas.transform() * ground.toCanvas * Matrix3x2::FromExtent({}, k_reflectionSize, road)
-            };
-            const float laneX = laneCenter(avenue, lane);
-            const std::vector<Vehicle>& vehicles = traffic.lanes[lane];
             for (const auto& [i, transform, view, proximity, radius, reach, deferLamps] : batch.vehicles)
             {
+                const bool approaching = view.isApproaching;
+                const std::vector<Vehicle>& vehicles = traffic.lanes[view.lane];
                 const Vehicle& vehicle = vehicles[i];
                 const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights, steering, turnSignal,
                     headlightFlash, isMotorcycle, footDown, widthAxis, lean] = vehicle;
@@ -3944,6 +3953,13 @@ namespace ClaFi::PathArt::HighWire
                 }
                 else
                 {
+                    const WindowReflections::Direction& layers = approaching ? set.approaching : set.receding;
+                    const FloatRect road = reflectionBounds(avenue, approaching ? -1 : 1);
+                    const SceneFrame reflection = {
+                        canvas, k_reflectionSize.x, k_reflectionSize.y, 1,
+                        canvas.transform() * ground.toCanvas * Matrix3x2::FromExtent({}, k_reflectionSize, road)
+                    };
+                    const float laneX = laneCenter(avenue, view.lane);
                     const float laneScale = avenue.laneScale(depth);
                     const float projectedLane = lateral * laneScale + avenue.roadCenterX(depth) / depth;
                     const float laneOffset = (projectedLane - laneX) * slopeScale;
@@ -4022,7 +4038,7 @@ namespace ClaFi::PathArt::HighWire
                 paintTrafficBatch(*toPaint[i], m_canvases[i], drawBatch);
             });
         }
-        // Composite in lane and depth order, including riders passing between lanes.
+        // Workers finish out of order. Composite their batches from far to near.
         std::vector<PixelView> views;
         if (useRows)
         {
