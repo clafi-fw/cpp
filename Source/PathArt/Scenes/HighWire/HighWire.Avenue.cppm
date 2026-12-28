@@ -239,7 +239,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] FloatPoint lanePoint(float depth, float offset) const;
         void addLaneMark(PixelPath& path, float start, float end, float offset, float width) const;
         void addRoadStrip(PixelPath& path, float start, float end, FloatPoint inner, FloatPoint outer) const;
-        void addAsphalt(PixelPath& path, float nearDepth) const;
+        void addAsphalt(PixelPath& path) const;
         [[nodiscard]] constexpr AtmosphericHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;

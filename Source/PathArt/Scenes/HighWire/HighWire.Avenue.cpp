@@ -188,14 +188,15 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void Avenue::addAsphalt(PixelPath& path, const float nearDepth) const
+    void Avenue::addAsphalt(PixelPath& path) const
     {
         const float travel = maxCameraTravel({ 2 * halfWidth, height }) * k_viewFraction;
-        const float extraDepth = travel / (height - horizon);
-        const float width = roadHalfWidth * (1 + extraDepth) + travel;
+        const float groundHeight = height - horizon;
+        const float bottomDepth = (sceneryBounds.bottom - horizon + travel) / groundHeight;
+        const float width = roadHalfWidth * (1 + travel / groundHeight) + travel;
         // The curb and asphalt previews sample different grids. Keep their overlap even at the tunnel.
         const float overlap = 12 / scale;
-        addProjectedStrip(path, tunnelBackDepth(), nearDepth + extraDepth, -1, 1, [&](const int side, const float depth) {
+        addProjectedStrip(path, tunnelBackDepth(), bottomDepth, -1, 1, [&](const int side, const float depth) {
             FloatPoint edge = roadPoint(depth, side * width);
             edge.x += side * overlap;
             return edge;

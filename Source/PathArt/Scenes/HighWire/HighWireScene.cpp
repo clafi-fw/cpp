@@ -295,7 +295,7 @@ namespace ClaFi::PathArt
             if (layer == 0)
             {
                 drawDistantRoofs(avenue);
-                drawRoadSurface(avenue, trafficEntryDepth(avenue));
+                drawRoadSurface(avenue);
                 const float trackY = avenue.roadPoint(k_tunnelDepth, 0).y
                     + trackBaseY(projection.distanceToHorizon) * projection.scale;
                 drawSkylineBlock(avenue, trackY);
@@ -330,12 +330,8 @@ namespace ClaFi::PathArt
 
         FloatRect cameraTargets(const Avenue& layout, const FloatPoint center, const FloatPoint citySize)
         {
-            const float depth = trafficEntryDepth(layout);
-            const float travel = maxCameraTravel({ layout.layoutWidth, layout.height }) * k_cameraTravelScale;
-            const float sway = travel * k_viewFraction * k_cityParallax * (k_horizonParallax + depth);
-            const float roadEnd = layout.roadPoint(depth, 0).y - sway - 1 / layout.scale;
             // The outside walls can extend beyond the ends of the wire.
-            FloatRect city = { -layout.halfWidth, 0, layout.halfWidth, roadEnd };
+            FloatRect city = { -layout.halfWidth, 0, layout.halfWidth, layout.sceneryBounds.bottom };
             forEachBuilding(layout, 0, std::numeric_limits<float>::infinity(), [&](const Building& building) {
                 const float edge = building.wallPoint(layout, building.front, building.roof, building.faceWidth).x;
                 city.left = std::min(city.left, edge);
@@ -410,8 +406,6 @@ namespace ClaFi::PathArt
     {
         const FloatPoint viewHalf = bounds.dimensions() / citySizeAtUnitZoom * (.5f / zoom);
         const FloatPoint travel = safeHalfSize - viewHalf;
-        const float bottom = std::min(targets.bottom, safeHalfSize.y);
-        const float lowestCenter = bottom - viewHalf.y;
         FloatRect visibleCenters = targets;
         if (zoom < k_unitFraming.zoom)
         {
@@ -420,13 +414,13 @@ namespace ClaFi::PathArt
             const float share = (1 / zoom - 1 / k_unitFraming.zoom) / (1 / fit - 1 / k_unitFraming.zoom);
             const FloatPoint overview = {
                 targets.centerX(),
-                bottom - bounds.height() / (2 * fit * citySizeAtUnitZoom.y)
+                safeHalfSize.y - bounds.height() / (2 * fit * citySizeAtUnitZoom.y)
             };
             visibleCenters = FloatRect::FromPoints(FloatPoint::between(targets.topLeft(), overview, share),
                 FloatPoint::between(targets.bottomRight(), overview, share));
         }
         const float sideLimit = std::max(0.0f, travel.x);
-        visibleCenters.clipTo({ -sideLimit, std::min(-travel.y, lowestCenter), sideLimit, lowestCenter });
+        visibleCenters.clipTo({ -sideLimit, -std::abs(travel.y), sideLimit, travel.y });
         return FloatRect::FromPoints(centerBeforePan - visibleCenters.bottomRight(),
             centerBeforePan - visibleCenters.topLeft());
     }
@@ -611,12 +605,7 @@ namespace ClaFi::PathArt
     {
         static constexpr auto k_drawings = cityThemeTable([]<HighWireTheme lighting>() {
             return +[](const SceneFrame& frame) {
-                Avenue avenue = avenueIn(frame, lighting, k_wideCameraCoverage, k_turnSideMargin);
-                if constexpr (drawLayer == drawSky)
-                {
-                    avenue.sceneryBounds.bottom = avenue.roadPoint(trafficEntryDepth(avenue), 0).y;
-                }
-                drawLayer(avenue);
+                drawLayer(avenueIn(frame, lighting, k_wideCameraCoverage, k_turnSideMargin));
                 if constexpr (drawLayer != drawPavement)
                 {
                     frame.canvas.backend()->tintCachedDrawing(cityVignette(frame), frame.canvas.transform() * frame.toCanvas);
@@ -719,10 +708,8 @@ namespace ClaFi::PathArt
         const FloatPoint citySway = camera.travel * k_cityParallax;
         const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         const FloatPoint distantShift = citySway * k_horizonParallax;
-        const FloatRect pane = frame.canvas.clipBox();
         const float bottom = street.frame.toCanvas.transform({ 0, skyBottom(street) }).y;
-        const float sideMargin = 8 * frame.toCanvas.getScaleFactor() + 2;
-        if (bottom > pane.top || pane.left < weather.bounds.left + sideMargin || pane.right > weather.bounds.right - sideMargin)
+        if (bottom > frame.canvas.clipBox().top)
         {
             // In a tall window the whole city can fit below the top of the cached sky.
             const float skyTop = frame.toCanvas.f;

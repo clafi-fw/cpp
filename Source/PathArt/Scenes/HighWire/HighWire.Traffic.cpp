@@ -95,17 +95,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr int k_busInterval{ 6 };
-    constexpr float k_doubleDeckerHeight{ 20.6f };
     constexpr float k_busWindowTop{ 12.1f };
-
-    float trafficEntryDepth(const Avenue& avenue)
-    {
-        // The far end of a double-decker's roof reaches farthest into the picture on arrival.
-        const float depth = roadDepthAtDistance(0);
-        const float scale = avenue.depthFractionPerRoadUnit();
-        const float farBumper = depth * (1 - carLength(true, depth) * scale);
-        return farBumper * (1 - k_doubleDeckerHeight * scale);
-    }
 
     enum class BusModel
     {
@@ -146,7 +136,7 @@ namespace ClaFi::PathArt::HighWire
                 };
             case 4:
                 return {
-                    .model = BusModel::DoubleDecker, .height = k_doubleDeckerHeight, .windowTop = 10.4f,
+                    .model = BusModel::DoubleDecker, .height = 20.6f, .windowTop = 10.4f,
                     .sideSill = 5.4f, .bays = 5,
                     .headlights = { 1.13f, .86f }, .taillights = { .76f, 1.42f }
                 };

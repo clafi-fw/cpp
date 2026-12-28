@@ -750,14 +750,14 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void drawRoadSurface(const Avenue& avenue, const float nearDepth)
+    void drawRoadSurface(const Avenue& avenue)
     {
         // The narrow strip between the skyline and the tunnel is visible through the bridge.
         const float tunnelY = avenue.roadPoint(k_tunnelDepth, 0).y + 4 / avenue.scale;
         const Color pavement = avenue.streetHaze(avenue.tunnelBackDepth())(ambientColor(avenue.theme, 0xFFB98B76));
         avenue.frame.fillRectangle({ k_cupolaX, avenue.horizon, k_eastWall, tunnelY }, SolidColor{ pavement });
         PixelPath asphalt;
-        avenue.addAsphalt(asphalt, nearDepth);
+        avenue.addAsphalt(asphalt);
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
@@ -810,32 +810,10 @@ namespace ClaFi::PathArt::HighWire
         const CitySky colors = skyColors(avenue.theme);
         const auto fillSky = [&](const LinearGradient& paint) {
             FloatRect upper = avenue.sceneryBounds;
-            upper.bottom = skyBottom(avenue);
+            upper.bottom = avenue.horizon;
             sky.fillRectangle(upper, paint);
-            // A wide view can look past the outside walls on either side of the city.
-            const float margin = 8 / avenue.scale + maxCameraTravel({ avenue.layoutWidth, height }) * k_viewFraction;
-            forEachBuilding(avenue, k_buildingLayerEdges[k_buildingDepths.size() - 1],
-                std::numeric_limits<float>::infinity(), [&](const Building& building) {
-                    if (!building.isLastInRow())
-                    {
-                        return;
-                    }
-                    const float edge = building.wallPoint(avenue, building.front, 0, building.faceWidth).x;
-                    FloatRect side = avenue.sceneryBounds;
-                    side.top = upper.bottom - 8 / avenue.scale;
-                    if (building.side < 0)
-                    {
-                        side.right = edge + margin;
-                    }
-                    else
-                    {
-                        side.left = edge - margin;
-                    }
-                    if (!side.empty() && isVisible(sky, side))
-                    {
-                        sky.fillRectangle(side, paint);
-                    }
-                });
+            const float overlap = skyBottom(avenue) - avenue.horizon;
+            sky.fillRectangle({ k_cupolaX, avenue.horizon - overlap, k_eastWall, avenue.horizon + overlap }, paint);
         };
         if (isMoonlit(avenue.theme))
         {
