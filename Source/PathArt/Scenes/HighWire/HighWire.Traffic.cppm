@@ -78,6 +78,7 @@ namespace ClaFi::PathArt::HighWire
         float headlightFlash;
         bool isMotorcycle{};
         float footDown{};
+        FloatPoint widthAxis{ 1, 0 };
 
         [[nodiscard]] constexpr float halfWidth() const
         {
@@ -160,9 +161,13 @@ namespace ClaFi::PathArt::HighWire
             int elapsed{};
             int steeringStart{};
             int duration{};
+            float startPosition{};
+            float steeringDistance{};
             int yieldingDriver{ -1 };
             float yieldSpeed{};
             bool isOvertaking{};
+
+            void steer(Vehicle&, const Avenue&, float position, float lengthShare) const;
         };
 
         struct MergeLimit
