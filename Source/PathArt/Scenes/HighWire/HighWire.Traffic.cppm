@@ -119,6 +119,7 @@ namespace ClaFi::PathArt::HighWire
         {
             int index{};
             bool isBus{};
+            bool blocksCurb{};
             float lateralOffset{};
             RiderPath path{};
             float reaction{};
@@ -192,7 +193,7 @@ namespace ClaFi::PathArt::HighWire
         };
     private:
         void fill(const Avenue&, SceneTime signal);
-        void admit(Lane&, int laneIndex, bool isFilling);
+        void admit(Lane&, int laneIndex, bool isFilling, float roadScale);
         void stopAtAmber(Lane&) const;
         void advanceCars(Lane&, int tick, float greenStart, float leadStart) const;
         void filterTraffic(int side, float seconds, const std::vector<PedestrianCrossing>&, float roadScale);
