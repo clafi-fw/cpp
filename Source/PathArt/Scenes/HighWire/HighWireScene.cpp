@@ -1025,7 +1025,7 @@ namespace ClaFi::PathArt
         {
             noReach("HighWireScene offers no such switch");
         }
-        return L"Follow the tightrope walker";
+        return L"Follow Grace as she walks along the wire";
     }
 
     bool HighWireScene::showsSwitchOnCanvas(const std::size_t index) const
