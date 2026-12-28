@@ -53,10 +53,14 @@ namespace ClaFi::PathArt::HighWire
         ground.drawGlow(center, 6 * scale, haze.glowing(k_shopNeonAccent).withOpacity(.10f), 2.4f);
     }
 
-    [[nodiscard]] PixelPath drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
+    struct RoadPaint
     {
-        const float road = avenue.roadHalfWidth;
-        const float backDepth = avenue.tunnelBackDepth();
+        Brush white;
+        Brush yellow;
+    };
+
+    RoadPaint roadPaint(const Avenue& avenue, const float opacity)
+    {
         const bool isNight = avenue.theme == HighWireTheme::Night;
         const Color white = isMoonlit(avenue.theme) ? Color{ 0xFF8493A8 } : k_crosswalkPaint;
         const Color farPaint = Color::between(ambientColor(avenue.theme, 0xFFF9D7B5), white, .50f);
@@ -67,22 +71,36 @@ namespace ClaFi::PathArt::HighWire
         const Color yellow = isMoonlit(avenue.theme) ? moonlitYellow : daylightYellow;
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
-                return avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
+                const Color paint = avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
+                return paint.withOpacity(opacity);
             });
         };
         const float lightShare = isNight ? .34f : 0.0f;
-        const Brush whitePaint = linePaint(Color::between(farPaint, k_crosswalkLight, lightShare),
-            Color::between(nearPaint, k_crosswalkLight, lightShare));
-        const Brush centerPaint = linePaint(Color::between(farPaint, yellow, .65f), yellow);
+        return {
+            linePaint(Color::between(farPaint, k_crosswalkLight, lightShare),
+                Color::between(nearPaint, k_crosswalkLight, lightShare)),
+            linePaint(Color::between(farPaint, yellow, .65f), yellow)
+        };
+    }
+
+    enum class RoadMark
+    {
+        Lane,
+        Center,
+        Stop,
+        Crosswalk
+    };
+
+    void forEachRoadMark(const Avenue& avenue, const auto& visit)
+    {
+        const float road = avenue.roadHalfWidth;
+        const float backDepth = avenue.tunnelBackDepth();
         const float lineWidth = road * .009f;
         const float centerStripeWidth = .85f * lineWidth;
         const float centerStripeGap = .2506913f * lineWidth;
         const float centerStripeOffset = .5f * (centerStripeWidth + centerStripeGap);
-        PixelPath line;
-        const auto drawLine = [&](const float x, const float start, const float end, const Brush& paint, const float width) {
-            line.clear();
-            avenue.addLaneMark(line, start, end, x, width);
-            ground.fillPath(line, paint);
+        const auto line = [&](const RoadMark mark, const float x, const float start, const float end, const float width) {
+            visit(mark, start, end, x - .5f * width, x + .5f * width);
         };
 
         constexpr float k_farEdge = k_signalCrossingDepth;
@@ -103,8 +121,8 @@ namespace ClaFi::PathArt::HighWire
             const float innerEdge = depthFromCrosswalk(k_stopLineOffset - .5f * k_stopLineWidth);
             const float outerEdge = depthFromCrosswalk(k_stopLineOffset + .5f * k_stopLineWidth);
             const float roadEnd = side < 0 ? backDepth : roadDepthAtDistance(0);
-            drawLine(-centerStripeOffset, innerEdge, roadEnd, centerPaint, centerStripeWidth);
-            drawLine(centerStripeOffset, innerEdge, roadEnd, centerPaint, centerStripeWidth);
+            line(RoadMark::Center, -centerStripeOffset, innerEdge, roadEnd, centerStripeWidth);
+            line(RoadMark::Center, centerStripeOffset, innerEdge, roadEnd, centerStripeWidth);
 
             for (int dash = 1; ; ++dash)
             {
@@ -119,29 +137,50 @@ namespace ClaFi::PathArt::HighWire
                 for (int lane = 1; lane < 3; ++lane)
                 {
                     const float x = side * road * lane / 3;
-                    drawLine(-x, start, end, whitePaint, lineWidth);
+                    line(RoadMark::Lane, -x, start, end, lineWidth);
                     if (dash >= k_solidLengthInDashes)
                     {
-                        drawLine(x, dash == k_solidLengthInDashes ? stop : start, end, whitePaint, lineWidth);
+                        line(RoadMark::Lane, x, dash == k_solidLengthInDashes ? stop : start, end, lineWidth);
                     }
                 }
             }
-            line.clear();
-            avenue.addRoadStrip(line, innerEdge, outerEdge,
-                { side * 2.5f * lineWidth, 0 }, { side * (road - lineWidth), 0 });
-            ground.fillPath(line, whitePaint);
+            visit(RoadMark::Stop, innerEdge, outerEdge, side * 2.5f * lineWidth, side * (road - lineWidth));
         }
 
-        PixelPath stripes;
         constexpr float k_stripeExtension = 1.8419741f * (k_nearEdge - k_farEdge);
         const float stripeWidth = 1.3225f * road / 17;
         for (int stripe = -8; stripe < 8; ++stripe)
         {
             const float center = road * (stripe + .5f) / 8;
-            avenue.addRoadStrip(stripes, k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension,
-                { center - .5f * stripeWidth, 0 }, { center + .5f * stripeWidth, 0 });
+            line(RoadMark::Crosswalk, center, k_farEdge - k_stripeExtension, k_nearEdge + k_stripeExtension, stripeWidth);
         }
-        ground.fillPath(stripes, whitePaint);
+    }
+
+    [[nodiscard]] PixelPath drawRoadMarks(const Avenue& avenue, const SceneFrame& ground)
+    {
+        const RoadPaint paint = roadPaint(avenue, 1);
+        const LaneProjection lanes{ avenue };
+        PixelPath line;
+        PixelPath stripes;
+        forEachRoadMark(avenue, [&](const RoadMark mark, const float start, const float end,
+            const float inner, const float outer) {
+            if (mark == RoadMark::Crosswalk)
+            {
+                avenue.addRoadStrip(stripes, start, end, { inner, 0 }, { outer, 0 });
+                return;
+            }
+            line.clear();
+            if (mark == RoadMark::Stop)
+            {
+                avenue.addRoadStrip(line, start, end, { inner, 0 }, { outer, 0 });
+            }
+            else
+            {
+                lanes.addStrip(line, start, end, inner, outer);
+            }
+            ground.fillPath(line, mark == RoadMark::Center ? paint.yellow : paint.white);
+        });
+        ground.fillPath(stripes, paint.white);
         return stripes;
     }
 
@@ -986,6 +1025,32 @@ namespace ClaFi::PathArt::HighWire
         asphalt.setFillRule(FillRule::EvenOdd);
         lightCrosswalk(asphalt, k_crosswalkPool.light);
         lightCrosswalk(stripes, k_crosswalkLight.withOpacity(.50f));
+    }
+
+    ReflectedRoadMarks reflectRoadMarks(const Avenue& avenue, const int side)
+    {
+        ReflectedRoadMarks marks;
+        const LaneProjection lanes{ avenue, side };
+        forEachRoadMark(avenue, [&](const RoadMark mark, const float start, const float end,
+            const float inner, const float outer) {
+            PixelPath& path = mark == RoadMark::Center ? marks.center
+                : mark == RoadMark::Crosswalk ? marks.crossing : marks.lanes;
+            lanes.addStrip(path, start, end, inner, outer);
+        });
+        return marks;
+    }
+
+    void drawReflectedRoadMarks(const Avenue& avenue, const SceneFrame& frame, const ReflectedRoadMarks& marks,
+        const float reflectance)
+    {
+        const float opacity = .65f * reflectance;
+        const RoadPaint paint = roadPaint(avenue, opacity);
+        frame.fillPath(marks.center, paint.yellow);
+        frame.fillPath(marks.lanes, paint.white);
+        const float light = isMoonlit(avenue.theme) ? .45f : 0.0f;
+        const Color crossing = Color::between(k_crosswalkPaint, k_crosswalkLight, light);
+        const Color stripes = avenue.streetHaze(k_crosswalkMiddle).reflective(crossing);
+        frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(opacity) });
     }
 
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)

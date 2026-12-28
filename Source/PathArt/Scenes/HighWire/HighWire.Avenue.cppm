@@ -237,13 +237,33 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] constexpr FloatPoint roadPoint(float depth, float offset, float elevation = 0) const;
         [[nodiscard]] float laneScale(float depth) const;
         [[nodiscard]] FloatPoint lanePoint(float depth, float offset) const;
-        void addLaneMark(PixelPath& path, float start, float end, float offset, float width) const;
         void addRoadStrip(PixelPath& path, float start, float end, FloatPoint inner, FloatPoint outer) const;
         void addAsphalt(PixelPath& path) const;
         [[nodiscard]] constexpr AtmosphericHaze streetHaze(float depth) const;
         [[nodiscard]] LinearGradient pavementGradient(const auto& colorAt) const;
         [[nodiscard]] LinearGradient pavementGradient(Color farColor, Color nearColor) const;
         [[nodiscard]] LinearGradient asphaltGradient() const;
+    };
+
+    export struct ProjectedLanePoint
+    {
+        FloatPoint point;
+        float scale;
+        float distanceScale;
+    };
+
+    export class LaneProjection
+    {
+    public:
+        explicit LaneProjection(const Avenue&, int mirrorSide = 0);
+        [[nodiscard]] ProjectedLanePoint at(float depth, float lateral) const;
+        void addStrip(PixelPath&, float start, float end, float inner, float outer) const;
+    private:
+        const Avenue& m_avenue;
+        float m_wall;
+        float m_wallDistance;
+        float m_farCurb;
+        float m_farScale;
     };
 
     export Avenue avenueIn(const SceneFrame& frame, HighWireTheme theme,

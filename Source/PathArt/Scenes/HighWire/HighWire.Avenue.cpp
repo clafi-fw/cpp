@@ -173,13 +173,6 @@ namespace ClaFi::PathArt::HighWire
         path.close();
     }
 
-    void Avenue::addLaneMark(PixelPath& path, const float start, const float end,
-        const float offset, const float width) const
-    {
-        addProjectedStrip(path, start, end, offset - .5f * width, offset + .5f * width,
-            [&](const float x, const float depth) { return lanePoint(depth, x); });
-    }
-
     void Avenue::addRoadStrip(PixelPath& path, const float start, const float end,
         const FloatPoint inner, const FloatPoint outer) const
     {
@@ -219,6 +212,40 @@ namespace ClaFi::PathArt::HighWire
             return pavementGradient(0xFF765F52, 0xFF03030A);
         }
         return pavementGradient(0xFFA98673, 0xFF0E0E18);
+    }
+
+    LaneProjection::LaneProjection(const Avenue& avenue, const int mirrorSide)
+        :
+        m_avenue{ avenue },
+        m_wall{ mirrorSide * k_buildingOffset * avenue.roadHalfWidth },
+        m_wallDistance{ std::hypot(avenue.height - avenue.horizon, m_wall) },
+        m_farCurb{ 2 * m_wall + mirrorSide * avenue.roadHalfWidth },
+        m_farScale{ m_wallDistance / std::hypot(avenue.height - avenue.horizon, m_farCurb) }
+    {
+    }
+
+    ProjectedLanePoint LaneProjection::at(const float depth, const float lateral) const
+    {
+        const float laneScale = m_avenue.laneScale(depth);
+        const float offset = lateral * laneScale;
+        if (m_wall == 0)
+        {
+            return { m_avenue.roadPoint(depth, offset), depth * laneScale, 1 };
+        }
+        // A vertical mirror preserves road depth. Measure across the reflected road from the
+        // far curb, using the average scale across that span to keep the distant lanes closer.
+        const float reflected = 2 * m_wall - offset;
+        const float distance = std::hypot(m_avenue.height - m_avenue.horizon, reflected);
+        const float ratio = m_wallDistance / distance;
+        const float across = std::lerp(m_farCurb, reflected, std::midpoint(m_farScale, ratio));
+        return { m_avenue.roadPoint(depth, across), depth * laneScale * ratio, ratio };
+    }
+
+    void LaneProjection::addStrip(PixelPath& path, const float start, const float end,
+        const float inner, const float outer) const
+    {
+        addProjectedStrip(path, start, end, inner, outer,
+            [&](const float x, const float depth) { return at(depth, x).point; });
     }
 
     Avenue avenueIn(const SceneFrame& frame, const HighWireTheme theme,

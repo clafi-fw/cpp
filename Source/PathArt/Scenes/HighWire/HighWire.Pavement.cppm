@@ -3,6 +3,7 @@ export module ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
 namespace ClaFi::PathArt::HighWire
@@ -17,6 +18,16 @@ namespace ClaFi::PathArt::HighWire
     export Color lampLitPaint(const Avenue&, float depth, float lateral, Color paint);
 
     export void drawPaintLighting(const Avenue&, const SceneFrame& ground);
+
+    export struct ReflectedRoadMarks
+    {
+        Graphics::PixelPath lanes;
+        Graphics::PixelPath center;
+        Graphics::PixelPath crossing;
+    };
+
+    export ReflectedRoadMarks reflectRoadMarks(const Avenue&, int side);
+    export void drawReflectedRoadMarks(const Avenue&, const SceneFrame&, const ReflectedRoadMarks&, float reflectance);
 
     export void drawReflectedRoad(const Avenue&, const SceneFrame& ground, const FloatRect& bounds);
 

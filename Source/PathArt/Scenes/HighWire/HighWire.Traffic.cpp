@@ -3669,13 +3669,6 @@ namespace ClaFi::PathArt::HighWire
             : s_carPaint[(vehicle.index + 2 * entryLane) % s_carPaint.size()];
     }
 
-    struct ProjectedBumper
-    {
-        FloatPoint point;
-        float depth;
-        float scale;
-    };
-
     struct ProjectedVehicle
     {
         std::size_t position;
@@ -3712,23 +3705,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const float groundHeight = avenue.height - avenue.horizon;
         const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
-        const float wall = mirrorSide * k_buildingOffset * avenue.roadHalfWidth;
-        const float wallDistance = std::hypot(groundHeight, wall);
-        const auto projectBumper = [&](const float depth, const float lateral) -> ProjectedBumper {
-            const float laneScale = avenue.laneScale(depth);
-            const float offset = lateral * laneScale;
-            if (mirrorSide == 0)
-            {
-                return { avenue.roadPoint(depth, offset), depth, depth * laneScale };
-            }
-            // The virtual lane lies as far behind the glass as the real lane lies in front.
-            // Shorten the gaps between cars in the same proportion as the cars themselves.
-            const float reflectedOffset = 2 * wall - offset;
-            const float ratio = wallDistance / std::hypot(groundHeight, reflectedOffset);
-            const float projectedDepth = depth * ratio;
-            const FloatPoint point = avenue.roadPoint(depth, reflectedOffset * ratio, groundHeight * (1 - ratio));
-            return { point, projectedDepth, projectedDepth * laneScale };
-        };
+        const LaneProjection lanes{ avenue, mirrorSide };
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const FloatRect clip = ground.canvas.clipBox();
         const float groundScale = ground.toCanvas.getScaleFactor();
@@ -3755,13 +3732,15 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const ProjectedBumper nearEnd = projectBumper(depth, lateral);
-                const ProjectedBumper farEnd = projectBumper(farBumper, lateral + steering);
+                const ProjectedLanePoint nearEnd = lanes.at(depth, lateral);
+                // Shorten the reflected body about its near bumper without moving it off its lane.
+                const float endDepth = std::lerp(depth, farBumper, nearEnd.distanceScale);
+                const ProjectedLanePoint farEnd = lanes.at(endDepth, lateral + steering);
                 const float taper = 1 - farEnd.scale / nearEnd.scale;
                 const float scale = nearEnd.scale * roadScale;
                 // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
                 FloatPoint farOffset = (farEnd.point - nearEnd.point) * (1 / scale);
-                farOffset.x -= roadShiftX * (nearEnd.depth - farEnd.depth) / scale;
+                farOffset.x -= roadShiftX * (depth - endDepth) / scale;
                 SceneFrame car = ground.within(Matrix3x2::Translation(nearEnd.point) * Matrix3x2::Scale(scale));
                 car.toCanvas.c = 0;
                 float visibleSide = mirrorSide == 0 ? (approaching ? 1.0f : -1.0f) : std::copysign(1.0f, farOffset.x);
@@ -3800,7 +3779,7 @@ namespace ClaFi::PathArt::HighWire
                     }
                 }
                 const bool deferLamps = canDefer && nearEnd.point.y + (k_lensY - reach) * scale <= shadowEdge;
-                const VehicleView view = { farOffset, taper, approaching, visibleSide, pixelsPerUnit, lane, nearEnd.depth,
+                const VehicleView view = { farOffset, taper, approaching, visibleSide, pixelsPerUnit, lane, depth,
                     bus || isMotorcycle ? CarProfile{} : carProfile(index), bus ? busProfile(index) : BusProfile{} };
                 visible.emplace_back(ProjectedVehicle{ i, car.toCanvas, view, proximity, radius, reach, deferLamps },
                     bounds);
@@ -4002,8 +3981,8 @@ namespace ClaFi::PathArt::HighWire
     void filterWindowReflection(const ReflectionBand& band, const HighWireTheme theme)
     {
         const auto& [traffic, origin, mask, toMask, area, firstRow, reflection] = band;
-        const float dark = isMoonlit(theme) ? .64f : .45f;
-        const float lit = theme == HighWireTheme::Midday ? .27f : .16f;
+        const float dark = streetWindowReflectance(theme, false);
+        const float lit = streetWindowReflectance(theme, true);
         const int endRow = std::min(firstRow + k_reflectionRows, area.bottom);
         for (int y = firstRow; y < endRow; ++y)
         {
