@@ -739,8 +739,8 @@ namespace ClaFi::PathArt
             }
             drawCityLightning(street, weather.bounds, m_themes.worn(), cycle);
         }
-        city.clouds.draw(street, animation.time.seconds(cycleDuration()));
         city.buildings.front().draw(frame, distantShift, viewDetail);
+        city.clouds.draw(street, animation.time.seconds(cycleDuration()));
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
         const float signalPhase = signal.cycleTime;
