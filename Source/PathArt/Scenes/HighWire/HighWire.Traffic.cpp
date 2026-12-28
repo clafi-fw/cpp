@@ -213,6 +213,8 @@ namespace ClaFi::PathArt::HighWire
     constexpr Color k_turnSignalColor{ 0xFFFF970C };
     constexpr float k_turnSignalOffset{ .48f };
     constexpr float k_turnSignalHalo{ 4.2f };
+    constexpr float k_bikeSignalOffset{ 2.35f };
+    constexpr float k_bikeSignalScale{ .59f };
 
     struct HeadlightBeams
     {
@@ -232,7 +234,7 @@ namespace ClaFi::PathArt::HighWire
     float beamCenter(const Vehicle& vehicle, const float depth)
     {
         const float front = vehicle.lateral + vehicle.steeringOffset;
-        if (vehicle.steeringOffset == 0 || vehicle.isMotorcycle)
+        if (vehicle.steeringOffset == 0)
         {
             return front;
         }
@@ -271,16 +273,18 @@ namespace ClaFi::PathArt::HighWire
         {
             car.canvas.pushClip(clip);
         }
+        const auto drawSignal = [&](const float side, const float scale) {
+            const FloatPoint corner = car.toCanvas.transform({ side, k_lensY });
+            const float radius = car.toCanvas.getScaleFactor() * size.x * k_turnSignalHalo * scale;
+            haloFrame.drawGlow(corner, radius, signalGlow);
+            const FloatPoint indicator = FloatPoint{ 1.16f * size.x, 1.42f * size.y } * scale;
+            car.fillRoundedRectangle(FloatRect::FromCenter({ side, k_lensY }, indicator), indicator.y,
+                SolidColor{ signalLens });
+        };
         forEachLamp(offset, [&](const float x) {
             if (x * turnSignal > 0)
             {
-                const float side = x + k_turnSignalOffset * turnSignal;
-                const FloatPoint corner = car.toCanvas.transform({ side, k_lensY });
-                const float radius = car.toCanvas.getScaleFactor() * size.x * k_turnSignalHalo;
-                haloFrame.drawGlow(corner, radius, signalGlow.withOpacity(.645f * presence));
-                const FloatPoint indicator = { 1.16f * size.x, 1.42f * size.y };
-                car.fillRoundedRectangle(FloatRect::FromCenter({ side, k_lensY }, indicator), indicator.y,
-                    SolidColor{ signalLens.withOpacity(presence) });
+                drawSignal(x + k_turnSignalOffset * turnSignal, 1);
                 return;
             }
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
@@ -296,6 +300,11 @@ namespace ClaFi::PathArt::HighWire
                 car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, lens), cornerRadius, cornerRadius, light);
             }
         });
+        if (offset == 0 && turnSignal != 0)
+        {
+            // The bike keeps its single headlight or taillight on between the indicators.
+            drawSignal(k_bikeSignalOffset * turnSignal, k_bikeSignalScale);
+        }
         for (std::size_t i = 0; i < clips.size(); ++i)
         {
             car.canvas.popClip();
@@ -1430,9 +1439,15 @@ namespace ClaFi::PathArt::HighWire
         return (isMoonlit(theme) ? .68f : 1.0f) * (1 - .63f * shade);
     }
 
+    struct SignalSpill
+    {
+        Color reflection;
+        Color farGlow;
+    };
+
     // Return the lamp frame so the lens follows the bike even when drawn after the bridge shadow.
     Matrix3x2 drawMotorcycle(const SceneFrame& road, const VehicleView& view, const MotorcycleProfile& profile,
-        const Vehicle& vehicle, const float turn, const Color paint, const Color reflectedLight,
+        const Vehicle& vehicle, const Color paint, const Color reflectedLight, const SignalSpill signal,
         const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
         const HighWireTheme theme = avenue.theme;
@@ -1467,8 +1482,7 @@ namespace ClaFi::PathArt::HighWire
         const Color rim = Color::between(enamel, sky, .5f);
         const Color steel = Color::between(dark, sky, .38f);
         const Color leather = Color::between(dark, sky, .13f);
-        const float turnLean = std::copysign(.39f * smoothStep(0, 4.1f, std::abs(turn)), turn);
-        const float lean = std::lerp(turnLean, view.isApproaching ? -.036f : .036f, footDown);
+        const float lean = std::lerp(vehicle.lean, view.isApproaching ? -.036f : .036f, footDown);
         const Matrix3x2 bank = Matrix3x2::Rotation(lean);
         const SceneFrame bike = road.within(bank);
         // Keep both tire contacts on the road as the bike banks around the wheelbase.
@@ -1510,6 +1524,15 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint lens = bank.transformVector(lamp);
         const float roadY = k_lampInset * view.farOffset.y;
         road.drawGlow({ lens.x, 2 * roadY - lens.y }, 5.0f, reflectedLight, 2.4f);
+        if (vehicle.turnSignal != 0)
+        {
+            const float side = vehicle.turnSignal * k_bikeSignalOffset;
+            const FloatPoint indicator = bank.transformVector(lamp + FloatPoint{ side, 0 });
+            road.drawGlow({ indicator.x, 2 * roadY - indicator.y }, 4.65f * k_bikeSignalScale, signal.reflection, 2.4f);
+            const float height = view.isApproaching ? profile.taillightHeight : profile.headlightHeight;
+            const FloatPoint corner = point(view.isApproaching ? side : -side, view.isApproaching ? 1.0f : 0.0f, height);
+            bike.drawGlow(corner, 3.8f * k_bikeSignalScale * (1 - view.taper), signal.farGlow);
+        }
         if (detail > 0)
         {
             const float rearWidth = isTouring ? 2.45f : isCourier || isScooter ? 1.92f : 1.42f;
@@ -2270,11 +2293,15 @@ namespace ClaFi::PathArt::HighWire
         return smoothStep(0, .15f, progress) * (1 - smoothStep(.65f, 1, progress));
     }
 
-    void TrafficFlow::LaneChange::steer(Vehicle& vehicle, const Avenue& avenue, const float position,
-        const float lengthShare) const
+    int TrafficFlow::Driver::turnSignal() const
+    {
+        return signalTicks % k_blinkTicks >= k_blinkTicks / 2 ? signalDirection : 0;
+    }
+
+    void steerVehicle(Vehicle& vehicle, const Avenue& avenue, const float position, const float startPosition,
+        const float steeringDistance, const float shift, const float lengthShare, const float speed = 0)
     {
         const float progress = std::clamp((position - startPosition) / steeringDistance, 0.0f, 1.0f);
-        const float shift = laneCenter(avenue, to) - laneCenter(avenue, from);
         // The quintic and its first two derivatives join the straight lanes smoothly.
         const float blend = progress * progress * progress * (10 + progress * (6 * progress - 15));
         const float turn = progress * (1 - progress);
@@ -2284,18 +2311,26 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_carRoadLength{ 4 * k_carHalfWidth };
         const float depth = vehicle.depth;
         const float foreshortening = carLength(false, depth) / k_carRoadLength;
-        const float body = k_carRoadLength * lengthShare * avenue.roadHalfWidth / k_roadHalfWidth;
+        const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
+        const float body = k_carRoadLength * lengthShare * roadScale;
         const float forward = steeringDistance * inverseDepthSlope(std::abs(position)) * depth
             * (avenue.height - avenue.horizon) / (avenue.laneScale(depth) * foreshortening);
         // The point on the path moves from the rear bumper to the nose over the turn.
         const float tangent = std::hypot(forward + body, across);
         const float cosine = (forward + body) / tangent;
-        const float sine = (from < 3 ? -across : across) / tangent;
-        const float pivot = from < 3 ? 1 - progress : progress;
+        const float sine = (position < 0 ? -across : across) / tangent;
+        const float pivot = position < 0 ? 1 - progress : progress;
         vehicle.widthAxis = { cosine, sine * foreshortening };
         vehicle.steeringOffset = body * sine;
         vehicle.lateral += shift * blend - pivot * vehicle.steeringOffset;
         vehicle.farBumper = std::lerp(depth, vehicle.farBumper, cosine);
+        if (vehicle.isMotorcycle)
+        {
+            // Bank into the first curve and back the other way as the bike straightens.
+            const float rate = speed / steeringDistance;
+            const float acceleration = shift / roadScale * 60 * turn * (1 - 2 * progress) * rate * rate;
+            vehicle.lean = .26f * std::atan(acceleration / 45);
+        }
     }
 
     Traffic TrafficFlow::trafficAt(const Avenue& avenue, const SceneTime signal, const CrosswalkTraffic& crosswalk)
@@ -2355,16 +2390,16 @@ namespace ClaFi::PathArt::HighWire
                         : carProfile(car.index).lengthShare;
                     const float length = carLength(car.isBus, depth) * lengthShare * m_bodyScale;
                     const float farBumper = depth * (1 - length * avenue.laneScale(depth));
-                    const int turnSignal = car.signalTicks % k_blinkTicks >= k_blinkTicks / 2
-                        ? car.signalDirection : 0;
                     const float flash = car.flashTicks > 0
                         ? headlightFlash(car.index, k_flashPairTicks - car.flashTicks + fraction) : 0;
                     const bool brakeLights = lane.direction > 0 && (car.isBraking || car.brakeLightTicks > 0);
                     vehicles.push_back({ car.index, car.isBus, depth, farBumper, laneX + car.lateralOffset,
-                        brakeLights, 0, turnSignal, flash });
+                        brakeLights, 0, car.turnSignal(), flash });
                     if (car.index == change.driver && change.steeringDistance > 0)
                     {
-                        change.steer(vehicles.back(), avenue, position, lengthShare);
+                        const float shift = laneCenter(avenue, change.to) - laneX;
+                        steerVehicle(vehicles.back(), avenue, position, change.startPosition, change.steeringDistance,
+                            shift, lengthShare);
                     }
                 }
             }
@@ -2380,7 +2415,8 @@ namespace ClaFi::PathArt::HighWire
             const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
             for (const Driver& rider : riders.drivers)
             {
-                const float distance = riders.direction * std::lerp(rider.previous, rider.position, fraction);
+                const float position = std::lerp(rider.previous, rider.position, fraction);
+                const float distance = riders.direction * position;
                 if (rider.path.isArriving || distance < 0 || distance >= 1)
                 {
                     continue;
@@ -2389,18 +2425,23 @@ namespace ClaFi::PathArt::HighWire
                 const float length = carLength(false, depth) * k_bikeLengthShare * m_bodyScale;
                 const float farBumper = depth * (1 - length * avenue.laneScale(depth));
                 const RiderPath& path = rider.path;
-                const float offset = std::lerp(path.previous, path.x, fraction);
-                const float steering = std::clamp(path.velocity * .084f, -4.5f, 4.5f) * roadScale;
-                // Keep the travel direction even when a rider briefly crosses the center line.
-                const int lane = laneFromCenter(side, std::clamp(static_cast<int>(offset / k_roadLaneWidth), 0, 2));
-                std::vector<Vehicle>& vehicles = traffic.lanes[lane];
-                const Vehicle bike = {
+                Vehicle bike = {
                     .index = rider.index, .isBus = false, .depth = depth, .farBumper = farBumper,
-                    .lateral = riders.direction * offset * roadScale - .5f * steering,
+                    .lateral = riders.direction * path.start * roadScale,
                     .hasVisibleBrakeLights = riders.direction > 0 && (rider.isBraking || rider.brakeLightTicks > 0),
-                    .steeringOffset = steering, .turnSignal = 0, .headlightFlash = 0,
+                    .steeringOffset = 0, .turnSignal = rider.turnSignal(), .headlightFlash = 0,
                     .isMotorcycle = true, .footDown = 1 - smoothStep(0, .025f, rider.speed)
                 };
+                if (path.steeringDistance > 0 && path.leadTicks == 0)
+                {
+                    const float shift = riders.direction * (path.target - path.start) * roadScale;
+                    steerVehicle(bike, avenue, position, path.startPosition, path.steeringDistance,
+                        shift, k_bikeLengthShare, rider.speed);
+                }
+                // Keep the travel direction even when a rider briefly crosses the center line.
+                const float offset = riders.direction * (bike.lateral + .5f * bike.steeringOffset) / roadScale;
+                const int lane = laneFromCenter(side, std::clamp(static_cast<int>(offset / k_roadLaneWidth), 0, 2));
+                std::vector<Vehicle>& vehicles = traffic.lanes[lane];
                 const auto next = std::ranges::lower_bound(vehicles, depth, std::less{}, &Vehicle::depth);
                 vehicles.insert(next, bike);
             }
@@ -2659,9 +2700,13 @@ namespace ClaFi::PathArt::HighWire
     void TrafficFlow::filterTraffic(const int side, const float seconds,
         const std::vector<PedestrianCrossing>& crossings, const float roadScale)
     {
-        constexpr int k_passTicks{ 32 };
-        constexpr float k_halfPassSeconds = .5f * k_passTicks / k_trafficSteps;
-        constexpr float k_returnClearanceSeconds{ 1.18f };
+        constexpr float k_passSeconds{ 1.25f };
+        constexpr float k_passClearance = k_blinkSeconds + k_passSeconds + .5f;
+        constexpr float k_minReturnSeconds{ 1.6f };
+        constexpr float k_returnClearance = 2 * k_blinkSeconds + k_minReturnSeconds + k_passClearance;
+        constexpr float k_centerSeconds{ .85f };
+        const float untilAmber = (k_amberStart - 1) * k_signalCycleSeconds - seconds;
+        const bool approachingAmber = untilAmber >= 0 && untilAmber <= k_returnClearance;
         Lane& riders = m_riders[side];
         const float direction = riders.direction;
         const LaneChange& change = m_changes[side];
@@ -2672,18 +2717,22 @@ namespace ClaFi::PathArt::HighWire
         {
             RiderPath& path = rider.path;
             const int previousGap = path.gap;
-            path.previous = path.x;
-            const auto targetPosition = [&]() {
-                return path.isPassing ? passingPosition(path.gap, rider.lateralOffset, roadScale)
-                    : (path.lane + .5f) * k_roadLaneWidth + rider.lateralOffset;
+            const auto lanePosition = [&]() {
+                return (path.lane + .5f) * k_roadLaneWidth + rider.lateralOffset;
+            };
+            const auto steerTo = [&](const float target, const float duration, const int leadTicks) {
+                path.target = target;
+                path.leadTicks = leadTicks;
+                path.startPosition = rider.position;
+                path.steeringDistance = duration * rider.cruise;
+                rider.signalDirection = direction * (target - path.start) > 0 ? 1 : -1;
+                rider.signalTicks = 2 * k_blinkTicks;
             };
             const auto beginPass = [&](const int gap) {
                 path.gap = gap;
                 path.isPassing = true;
-                path.start = path.x;
-                path.elapsed = 0;
-                path.duration = k_passTicks;
                 path.hasCrossedLine = false;
+                steerTo(passingPosition(gap, rider.lateralOffset, roadScale), k_passSeconds, k_blinkTicks);
             };
 
             // A rider returning to a lane joins the queue for that lane's divider.
@@ -2698,22 +2747,25 @@ namespace ClaFi::PathArt::HighWire
                 const Driver& front = isAhead ? other : rider;
                 const Driver& rear = isAhead ? rider : other;
                 const float closing = std::max(0.0f, rear.cruise - front.speed);
-                if (followingLimit(front, rear, direction) - rear.position < k_returnClearanceSeconds * closing)
+                if (followingLimit(front, rear, direction) - rear.position < k_passClearance * closing)
                 {
                     blockedGaps[other.path.gap] = true;
                 }
             }
 
-            // Reserve enough room to steer clear before the next vehicle draws alongside.
+            // A car falling behind can clear the rider while the indicator is still blinking.
+            const int leadTicks = path.isPassing ? k_advanceSignalTicks : path.leadTicks;
+            const float lead = static_cast<float>(leadTicks) / k_trafficSteps;
             std::array<float, 3> room;
             room.fill(std::numeric_limits<float>::infinity());
             for (int lane = 0; lane < std::ssize(room); ++lane)
             {
                 const int index = laneFromCenter(side, lane);
-                for (const Driver& car : m_lanes[index].drivers)
+                const Lane& traffic = m_lanes[index];
+                for (const Driver& car : traffic.drivers)
                 {
                     const float ahead = car.position - rider.position;
-                    if (std::abs(ahead) > .25f)
+                    if (std::abs(ahead) > k_returnClearance * rider.cruise)
                     {
                         continue;
                     }
@@ -2721,12 +2773,15 @@ namespace ClaFi::PathArt::HighWire
                     const float distance = direction * std::max(car.position, rider.position);
                     const float body = bumperSpacing(distance, direction, isNearerCar && car.isBus,
                         2, m_bodyScale, isNearerCar ? 1 : k_bikeLengthShare);
-                    // A braking car can close the gap before the rider has finished moving across.
-                    const float pace = car.isBraking ? std::max(0.0f, car.speed - car.acceleration * k_halfPassSeconds)
+                    // A car headed for the red light can join the queue before the rider finishes merging.
+                    const bool willStop = (approachingAmber || traffic.waitingIndex >= 0) && car.position <= traffic.stopLine;
+                    const float pace = car.isBraking ? std::max(0.0f, car.speed - car.acceleration * .5f * k_passSeconds)
                         : car.speed;
-                    const float closing = ahead > 0 ? rider.cruise - pace : car.speed - rider.speed;
-                    const float margin = std::abs(ahead) - body;
-                    const float time = (margin - .003f) / std::max(.006f, closing);
+                    const float followingSpeed = std::max(car.speed, car.cruise);
+                    const float closing = ahead > 0 ? rider.cruise - (willStop ? 0 : pace) : followingSpeed - rider.speed;
+                    const float gain = ahead < 0 ? std::max(0.0f, -closing) * lead : 0;
+                    const float margin = std::abs(ahead) - body + gain;
+                    const float time = (margin - .003f) / std::max(.0015f, closing);
                     room[lane] = std::min(room[lane], time);
                     if (car.index == change.driver)
                     {
@@ -2749,7 +2804,7 @@ namespace ClaFi::PathArt::HighWire
             if (path.isArriving)
             {
                 const int preferred = path.lane;
-                for (int offset = 1; offset <= 2 && room[path.lane] < .72f; ++offset)
+                for (int offset = 1; offset <= 2 && room[path.lane] < k_passClearance; ++offset)
                 {
                     const int alternative = (preferred + offset) % 3;
                     if (room[alternative] > room[path.lane])
@@ -2758,26 +2813,48 @@ namespace ClaFi::PathArt::HighWire
                     }
                 }
                 path.gap = dividerForLane(path.lane);
-                path.isPassing = room[path.lane] < .72f;
-                path.x = targetPosition();
-                path.previous = path.x;
+                path.isPassing = room[path.lane] < k_passClearance;
+                path.start = path.isPassing ? passingPosition(path.gap, rider.lateralOffset, roadScale) : lanePosition();
+                path.target = path.start;
                 path.isArriving = false;
             }
             if (path.isCommitted && rider.position >= riders.crosswalkExit)
             {
                 path.isCommitted = false;
             }
-            if (!path.isPassing && room[path.lane] < .72f && !isStopped)
+            if (path.leadTicks > 0)
             {
-                // If a gap closes mid-merge, return to the same divider.
-                if (path.duration > 0)
+                --path.leadTicks;
+                path.startPosition = rider.position;
+                // A short opening can close again while the rider is still signaling on the divider.
+                if (!path.isPassing && room[path.lane] < k_passClearance + path.steeringDistance / rider.cruise)
                 {
-                    beginPass(path.gap);
+                    path.isPassing = true;
+                    path.target = path.start;
+                    path.steeringDistance = 0;
+                    path.leadTicks = 0;
+                    rider.signalTicks %= k_blinkTicks;
                 }
-                else if (path.lane == 0)
+            }
+            if (path.steeringDistance > 0 && rider.position - path.startPosition >= path.steeringDistance)
+            {
+                path.start = path.target;
+                path.steeringDistance = 0;
+                if (!path.isPassing)
                 {
-                    const bool useCenter = !blockedGaps[0] && room[1] < .72f && pseudoRandom(rider.index, 63) < .35f
-                        && canCrossCenter(side, rider, 1.5f, roadScale);
+                    path.gap = dividerForLane(path.lane);
+                }
+                else if (path.target == k_centerPass)
+                {
+                    steerTo(passingPosition(0, rider.lateralOffset, roadScale), k_centerSeconds, 0);
+                }
+            }
+            if (path.steeringDistance == 0 && !path.isPassing && room[path.lane] < k_passClearance && !isStopped)
+            {
+                if (path.lane == 0)
+                {
+                    const bool useCenter = !blockedGaps[0] && room[1] < k_passClearance
+                        && pseudoRandom(rider.index, 63) < .35f && canCrossCenter(side, rider, k_passClearance, roadScale);
                     beginPass(useCenter ? 0 : 1);
                 }
                 else
@@ -2785,59 +2862,37 @@ namespace ClaFi::PathArt::HighWire
                     beginPass(path.lane == 2 || room[2] > room[0] ? 2 : 1);
                 }
             }
-            else if (path.isPassing && path.duration == 0 && canReturn)
+            else if (path.isPassing && path.steeringDistance == 0 && rider.signalTicks == 0 && canReturn)
             {
-                // Stay between vehicles until there is room to hold a lane for more than a moment.
+                // Leave room to hold the lane after merging, even if the next car is slower.
                 const int other = path.lane < path.gap ? path.gap : path.gap - 1;
-                if (other >= 0 && room[other] > room[path.lane] && room[other] > k_returnClearanceSeconds)
+                if (other >= 0 && room[other] > room[path.lane] && room[other] > k_returnClearance)
                 {
                     path.lane = other;
                 }
-                if (room[path.lane] > k_returnClearanceSeconds)
+                if (room[path.lane] > k_returnClearance)
                 {
+                    const float open = smoothStep(k_returnClearance, k_returnClearance + 3, room[path.lane]);
                     path.isPassing = false;
-                    path.start = path.x;
-                    path.elapsed = 0;
-                    path.duration = 39;
+                    steerTo(lanePosition(), std::lerp(k_minReturnSeconds, 2.6f, open), k_advanceSignalTicks);
                 }
                 else if (path.gap == 0 && !path.hasCrossedLine && rider.speed > .04f
                     && (toStop > .12f || rider.position > riders.crosswalkExit)
-                    && canCrossCenter(side, rider, .75f, roadScale))
+                    && canCrossCenter(side, rider, k_blinkSeconds + 2 * k_centerSeconds, roadScale))
                 {
                     path.hasCrossedLine = true;
-                    path.start = path.x;
-                    path.elapsed = 0;
-                    path.duration = 43;
+                    steerTo(k_centerPass, k_centerSeconds, k_blinkTicks);
                 }
             }
-            const float target = targetPosition();
-            if (path.duration > 0)
+            if (path.steeringDistance > 0 && rider.signalTicks <= k_blinkTicks)
             {
-                // Steering slows with the wheels and stops when the rider puts a foot down.
-                path.elapsed += smoothStep(.004f, .018f, rider.speed);
-                const float progress = std::min(1.0f, path.elapsed / path.duration);
-                if (path.hasCrossedLine && path.isPassing)
-                {
-                    path.x = progress < .5f ? std::lerp(path.start, k_centerPass, smoothStep(0, .5f, progress))
-                        : std::lerp(k_centerPass, target, smoothStep(.5f, 1, progress));
-                }
-                else
-                {
-                    path.x = std::lerp(path.start, target, smoothStep(0, 1, progress));
-                }
-                if (path.elapsed >= path.duration)
-                {
-                    path.duration = 0;
-                    if (!path.isPassing)
-                    {
-                        path.gap = dividerForLane(path.lane);
-                    }
-                }
+                rider.signalTicks += k_blinkTicks;
             }
-            path.velocity = (path.x - path.previous) * k_trafficSteps;
 
             // Compare the time the whole bike needs on the crossing with each walker's route.
-            if (waitingIndices[path.gap] < 0 && !path.isCommitted && toStop >= 0 && toStop < .18f && !crossings.empty())
+            const float lookAhead = rider.cruise * (k_passClearance + 1.25f);
+            if (waitingIndices[path.gap] < 0 && !path.isCommitted && toStop >= 0 && toStop < lookAhead
+                && !crossings.empty())
             {
                 const auto travelTime = [&](const float distance) {
                     const float acceleration = rider.acceleration;
@@ -2852,12 +2907,12 @@ namespace ClaFi::PathArt::HighWire
                 // Walkers can lose time steering around one another or take a diagonal off the stripes.
                 const float arrival = seconds + travelTime(toStop) - .32f;
                 const float departure = seconds + travelTime(riders.crosswalkExit - rider.position) + .45f;
-                if (walkersInPath(crossings, direction * target, arrival, departure))
+                if (walkersInPath(crossings, direction * path.target, arrival, departure))
                 {
                     const int gap = dividerForLane(path.lane);
                     const float pass = passingPosition(gap, rider.lateralOffset, roadScale);
-                    if (!path.isPassing && path.duration == 0 && !isStopped && !isFollowing
-                        && arrival - seconds > .3f && arrival - seconds < 1.2f
+                    if (!path.isPassing && path.steeringDistance == 0 && !isStopped && !isFollowing
+                        && arrival - seconds > k_passClearance && arrival - seconds < k_passClearance + .9f
                         && !walkersInPath(crossings, direction * pass, arrival, departure))
                     {
                         beginPass(gap);
@@ -2894,7 +2949,9 @@ namespace ClaFi::PathArt::HighWire
         {
             const float ahead = rider.position + rider.speed * wait - start;
             const float closing = ahead > 0 ? std::max(car.cruise, car.speed) - rider.speed : rider.cruise - car.speed;
-            if (std::abs(ahead) < .035f + std::max(0.0f, closing) * duration)
+            // A rider can reach the divider sooner if the merging driver has to slow down.
+            const float reserve = ahead < 0 ? rider.cruise * car.reaction : 0;
+            if (std::abs(ahead) < .035f + reserve + std::max(0.0f, closing) * duration)
             {
                 return true;
             }
@@ -3574,7 +3631,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 const Vehicle& vehicle = vehicles[i];
                 const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights, steering, turnSignal,
-                    headlightFlash, isMotorcycle, footDown, widthAxis] = vehicle;
+                    headlightFlash, isMotorcycle, footDown, widthAxis, lean] = vehicle;
                 if (depth < farDepth || depth >= nearDepth)
                 {
                     continue;
@@ -3616,8 +3673,8 @@ namespace ClaFi::PathArt::HighWire
                 const float lens = lensHalfWidth(1 - proximity);
                 const float rearRadius = hasVisibleBrakeLights ? 5.4f : 3.2f;
                 const float radius = (approaching ? 4.2f + 2.6f * headlightFlash : rearRadius) * lens;
-                const float reach = turnSignal == 0 ? radius
-                    : std::max(radius, k_turnSignalHalo * lens + k_turnSignalOffset);
+                const float signalOffset = isMotorcycle ? k_bikeSignalOffset : k_turnSignalOffset;
+                const float reach = turnSignal == 0 ? radius : std::max(radius, k_turnSignalHalo * lens + signalOffset);
                 IntRect bounds{};
                 if (useBatches)
                 {
@@ -3764,7 +3821,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 const Vehicle& vehicle = vehicles[i];
                 const auto& [index, bus, depth, farBumper, lateral, hasVisibleBrakeLights, steering, turnSignal,
-                    headlightFlash, isMotorcycle, footDown, widthAxis] = vehicle;
+                    headlightFlash, isMotorcycle, footDown, widthAxis, lean] = vehicle;
                 SceneFrame car = { canvas, ground.width, ground.height, ground.unit, transform };
                 // Lamps drawn after the tunnel's shade fade in across its solid share.
                 const float lampPresence = deferredLamps
@@ -3793,17 +3850,24 @@ namespace ClaFi::PathArt::HighWire
                 }
                 Color signalGlow;
                 Color signalLens;
+                SignalSpill signal{};
                 if (turnSignal != 0)
                 {
-                    signalGlow = haze.glowing(k_turnSignalColor);
-                    signalLens = haze.glowing(0xFFFFB31C);
-                    const float x = turnSignal * (offset + k_turnSignalOffset);
-                    const Color amber = signalGlow.withOpacity(1.75f * reflectance * proximity * lampPresence);
-                    car.drawGlow({ x, -k_lensY }, 4.65f, amber, 2.4f);
-                    // The body hides the far indicator and leaves its glow around the corner.
-                    const float farScale = 1 - view.taper;
-                    const FloatPoint corner = view.farOffset + FloatPoint{ x, k_lensY } * farScale;
-                    car.drawGlow(corner, 3.8f * farScale, signalGlow.withOpacity(.48f * lampPresence));
+                    const Color amber = haze.glowing(k_turnSignalColor);
+                    const float glow = isMotorcycle ? .65f * lampPresence : lampPresence;
+                    signalGlow = amber.withOpacity(.645f * glow);
+                    signalLens = haze.glowing(0xFFFFB31C).withOpacity(isMotorcycle ? .85f * lampPresence : lampPresence);
+                    signal.reflection = amber.withOpacity(1.75f * reflectance * proximity * glow);
+                    signal.farGlow = amber.withOpacity(.48f * glow);
+                    if (!isMotorcycle)
+                    {
+                        const float x = turnSignal * (offset + k_turnSignalOffset);
+                        car.drawGlow({ x, -k_lensY }, 4.65f, signal.reflection, 2.4f);
+                        // The body hides the far indicator and leaves its glow around the corner.
+                        const float farScale = 1 - view.taper;
+                        const FloatPoint corner = view.farOffset + FloatPoint{ x, k_lensY } * farScale;
+                        car.drawGlow(corner, 3.8f * farScale, signal.farGlow);
+                    }
                 }
                 // The seed identifies the entry lane even after a lane change.
                 const int entryLane = index / k_driverSeedCount;
@@ -3814,9 +3878,8 @@ namespace ClaFi::PathArt::HighWire
                 if (isMotorcycle)
                 {
                     const MotorcycleProfile motorcycle = motorcycleProfile(index + entryLane);
-                    const float turn = (approaching ? -steering : steering) / roadScale;
-                    car.toCanvas = drawMotorcycle(car, view, motorcycle, vehicle, turn, paint,
-                        reflectedLight, avenue, haze, path, lampsBehind);
+                    car.toCanvas = drawMotorcycle(car, view, motorcycle, vehicle, paint, reflectedLight, signal,
+                        avenue, haze, path, lampsBehind);
                     lensScale = approaching ? motorcycle.headlight : motorcycle.taillight;
                 }
                 else

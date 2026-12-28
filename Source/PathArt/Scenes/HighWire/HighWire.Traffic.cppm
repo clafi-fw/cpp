@@ -79,6 +79,7 @@ namespace ClaFi::PathArt::HighWire
         bool isMotorcycle{};
         float footDown{};
         FloatPoint widthAxis{ 1, 0 };
+        float lean{};
 
         [[nodiscard]] constexpr float halfWidth() const
         {
@@ -101,14 +102,13 @@ namespace ClaFi::PathArt::HighWire
         struct RiderPath
         {
             // Lateral positions are in road units measured outward from the double line.
-            float previous{};
-            float x{};
             float start{};
-            float velocity{};
+            float target{};
+            float startPosition{};
+            float steeringDistance{};
             int lane{};
             int gap{};
-            float elapsed{};
-            int duration{};
+            int leadTicks{};
             bool isArriving{ true };
             bool hasCrossedLine{};
             bool isPassing{};
@@ -141,6 +141,8 @@ namespace ClaFi::PathArt::HighWire
             int flashTicks{};
             int signalDirection{};
             int signalTicks{};
+
+            [[nodiscard]] int turnSignal() const;
         };
 
         struct PassingRoom
@@ -166,8 +168,6 @@ namespace ClaFi::PathArt::HighWire
             int yieldingDriver{ -1 };
             float yieldSpeed{};
             bool isOvertaking{};
-
-            void steer(Vehicle&, const Avenue&, float position, float lengthShare) const;
         };
 
         struct MergeLimit
