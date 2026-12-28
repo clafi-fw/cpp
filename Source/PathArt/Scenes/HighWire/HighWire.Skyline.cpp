@@ -761,10 +761,15 @@ namespace ClaFi::PathArt::HighWire
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
-    void drawNightStars(const Avenue& avenue, const float cycleTime, const float top)
+    float skyHalfWidth(const Avenue& avenue)
     {
         // In a wide window the sky extends past the rooftops.
-        const float halfWidth = std::max(avenue.halfWidth, avenue.layoutWidth * .5f);
+        return std::max(avenue.halfWidth, avenue.layoutWidth * .5f);
+    }
+
+    void drawNightStars(const Avenue& avenue, const float cycleTime, const float top)
+    {
+        const float halfWidth = skyHalfWidth(avenue);
         const FloatRect bounds{ -halfWidth, 0, halfWidth, avenue.height };
         SceneFrame sky = SceneFrame::FromBounds(avenue.frame.canvas, bounds);
         sky.toCanvas = avenue.frame.toCanvas * sky.toCanvas;
@@ -800,9 +805,8 @@ namespace ClaFi::PathArt::HighWire
         const SceneTheme& palette = cityPalette(avenue.theme);
         const CitySky colors = skyColors(avenue.theme);
         const auto fillSky = [&](const LinearGradient& paint) {
-            FloatRect upper = avenue.sceneryBounds;
-            upper.bottom = avenue.horizon;
-            sky.fillRectangle(upper, paint);
+            const float halfWidth = skyHalfWidth(avenue);
+            sky.fillRectangle({ -halfWidth, avenue.sceneryBounds.top, halfWidth, avenue.horizon }, paint);
             const float overlap = skyBottom(avenue) - avenue.horizon;
             sky.fillRectangle({ k_cupolaX, avenue.horizon - overlap, k_eastWall, avenue.horizon + overlap }, paint);
         };

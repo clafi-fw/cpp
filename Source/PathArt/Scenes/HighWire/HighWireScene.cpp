@@ -725,7 +725,10 @@ namespace ClaFi::PathArt
             const float skyTop = frame.toCanvas.f;
             if (skyTop > bounds.top)
             {
-                frame.canvas.fillRectangle({ bounds.left, bounds.top, bounds.right, skyTop + 1 },
+                const float center = street.frame.toCanvas.e;
+                const float halfWidth = skyHalfWidth(street) * street.frame.toCanvas.a;
+                const FloatRect extension{ center - halfWidth, bounds.top, center + halfWidth, skyTop + 1 };
+                frame.canvas.fillRectangle(FloatRect::intersection(bounds, extension),
                     SolidColor{ Color::between(cityPalette(city.lighting).skyTop,
                         k_outerVignette.fullyOpaque(), k_outerVignette.opacity()) });
             }
