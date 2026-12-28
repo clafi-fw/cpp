@@ -500,7 +500,9 @@ scene.wearTheme(themeIndex);</code></pre>
             in avenue coordinates, excluding the extra scenery. On the extended wire, the walker leaves
             three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
             <p>Draw the sky with <code>HighWire::drawSky(avenue)</code>. For a moonlit theme,
-            draw <code>HighWire::drawNightStars(avenue, cycleTime)</code> over it on each frame.
+            draw <code>HighWire::drawNightStars(avenue, cycleTime, top)</code> over it on each frame.
+            Set <code>top</code> to the upper edge of the opening view in avenue coordinates.
+            The star field extends down to the center of the moon.
             Keep one <code>HighWire::CloudBanks clouds{ theme };</code> per theme.
             Call <code>clouds.draw(avenue, seconds)</code> after the sky
             and any stars, before the buildings. Pass <code>time.seconds(cycleDuration())</code>

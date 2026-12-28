@@ -63,6 +63,7 @@ namespace ClaFi::PathArt
 
             [[nodiscard]] float scale() const;
             [[nodiscard]] Graphics::Matrix3x2 transform(FloatPoint citySize, const Graphics::Matrix3x2& pose) const;
+            [[nodiscard]] FloatRect viewInCity(FloatPoint citySize) const;
             void store(Dom::Section&) const;
             [[nodiscard]] static CameraFraming restored(const Dom::Section&);
         };
@@ -123,6 +124,7 @@ namespace ClaFi::PathArt
             void forEachLayer(Visit&&);
         };
     private:
+        [[nodiscard]] static float openingViewTop(const HighWire::Avenue&);
         [[nodiscard]] static Graphics::RadialGradient cityVignette(const SceneFrame&);
         template<void (*drawLayer)(const HighWire::Avenue&)>
         static ProgressiveSceneLayer cityLayer(HighWire::HighWireTheme, float resolution = 1.0f);

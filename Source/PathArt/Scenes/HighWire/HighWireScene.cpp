@@ -361,6 +361,15 @@ namespace ClaFi::PathArt
         return Matrix3x2::Translation(center) * Matrix3x2::Scale(scale()) * pose * Matrix3x2::Translation(-center);
     }
 
+    FloatRect HighWireScene::CameraFraming::viewInCity(const FloatPoint citySize) const
+    {
+        const FloatRect unit = FloatRect::FromSize({ 1, 1 });
+        const FloatPoint viewSize = citySize / cameraBounds(wideCameraBounds(unit), k_turnSideMargin).dimensions();
+        const FloatRect view = FloatRect::FromCenter(citySize * .5f, viewSize * .5f);
+        const Matrix3x2 camera = transform(citySize, cameraTurn(aim, view));
+        return camera.inverse().mapRect(view);
+    }
+
     void HighWireScene::CameraFraming::store(Dom::Section& view) const
     {
         (view / k_aimXNode).set(aim.x);
@@ -577,16 +586,17 @@ namespace ClaFi::PathArt
         m_lastCameraFrame = now;
     }
 
+    float HighWireScene::openingViewTop(const Avenue& avenue)
+    {
+        const FloatPoint size = { avenue.frame.width, avenue.frame.height };
+        const float top = k_defaultFraming.viewInCity(size).top;
+        return avenue.sceneryBounds.centerY() + (top - size.y * .5f) / avenue.scale;
+    }
+
     RadialGradient HighWireScene::cityVignette(const SceneFrame& frame)
     {
         // Keep the vignette at unit zoom so the wider opening view shows its darker edges.
-        const FloatPoint citySize{ frame.width, frame.height };
-        const FloatRect unit = FloatRect::FromSize({ 1, 1 });
-        const FloatPoint viewSize = citySize / cameraBounds(wideCameraBounds(unit), k_turnSideMargin).dimensions();
-        const FloatRect view = FloatRect::FromCenter(citySize * .5f, viewSize * .5f);
-        const Matrix3x2 turn = cameraTurn(k_unitFraming.aim, view);
-        const Matrix3x2 camera = k_unitFraming.transform(citySize, turn);
-        const FloatRect window = camera.inverse().mapRect(view);
+        const FloatRect window = k_unitFraming.viewInCity({ frame.width, frame.height });
         constexpr float k_extent{ 1.6f }; // in radii from the center to a corner at unit zoom
         const FloatPoint radii = window.dimensions() * (k_extent / std::numbers::sqrt2_v<float>);
         return {
@@ -722,7 +732,7 @@ namespace ClaFi::PathArt
             city.sky.draw(frame, {}, viewDetail);
             if (isMoonlit(city.lighting))
             {
-                drawNightStars(street, cycle);
+                drawNightStars(street, cycle, openingViewTop(street));
             }
             drawCityLightning(street, weather.bounds, m_themes.worn(), cycle);
         }

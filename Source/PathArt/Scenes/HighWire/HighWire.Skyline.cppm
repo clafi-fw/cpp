@@ -22,7 +22,7 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawRoadSurface(const Avenue&);
 
-    export void drawNightStars(const Avenue&, float cycleTime);
+    export void drawNightStars(const Avenue&, float cycleTime, float top);
 
     export float skyBottom(const Avenue&);
     export void drawSky(const Avenue&);

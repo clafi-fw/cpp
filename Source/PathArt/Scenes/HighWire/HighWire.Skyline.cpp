@@ -761,34 +761,23 @@ namespace ClaFi::PathArt::HighWire
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
     }
 
-    // The opening view starts about 15% down the avenue. Keep the sky fixed there through pans and zooms.
-    constexpr float k_nightSkyTop{ .15f };
-
-    void drawNightStars(const Avenue& avenue, const float cycleTime)
+    void drawNightStars(const Avenue& avenue, const float cycleTime, const float top)
     {
-        const FloatRect bounds{ -avenue.halfWidth, 0, avenue.halfWidth, avenue.height };
+        // In a wide window the sky extends past the rooftops.
+        const float halfWidth = std::max(avenue.halfWidth, avenue.layoutWidth * .5f);
+        const FloatRect bounds{ -halfWidth, 0, halfWidth, avenue.height };
         SceneFrame sky = SceneFrame::FromBounds(avenue.frame.canvas, bounds);
         sky.toCanvas = avenue.frame.toCanvas * sky.toCanvas;
         const FloatRect visible = sky.visibleBounds().inflated(3 * sky.unit);
-        const float top = k_nightSkyTop * avenue.height;
-        const float bottom = .63f * avenue.height;
-        // Continue the field above the opening view at the same density.
-        if (visible.top < top && visible.bottom > 0)
-        {
-            drawStars(sky, cycleTime, StarField{
-                .count = 75,
-                .bottom = top,
-                .drift = { .5f, .5f }
-            });
-        }
-        if (visible.top < bottom && visible.bottom > top)
+        const FloatPoint moon = sunPosition(avenue) - bounds.topLeft();
+        if (top < moon.y && visible.top < moon.y && visible.bottom > top)
         {
             drawStars(sky, cycleTime, StarField{
                 .count = 240,
                 .top = top,
-                .bottom = bottom,
+                .bottom = moon.y,
                 .bottomBrightness = .15f,
-                .occluderCenter = sunPosition(avenue) - bounds.topLeft(),
+                .occluderCenter = moon,
                 .occluderRadius = k_sunRadius
             });
         }
@@ -800,6 +789,8 @@ namespace ClaFi::PathArt::HighWire
         const float travel = maxCameraTravel({ avenue.layoutWidth, avenue.height }) * k_cameraTravelScale;
         return avenue.horizon + travel * k_viewFraction * k_cityParallax * k_horizonParallax + 8 / avenue.scale;
     }
+
+    constexpr float k_nightSkyTop{ .15f };
 
     void drawSky(const Avenue& avenue)
     {
