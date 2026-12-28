@@ -13,10 +13,19 @@ namespace ClaFi::PathArt::HighWire
 
     export inline constexpr float k_shopWindowSill{ .15f };
 
+    struct DisplayBay
+    {
+        float start;
+        float end;
+    };
+
+    inline constexpr DisplayBay k_counterBay{ .05f, .36f };
+    inline constexpr DisplayBay k_shelfBay{ .57f, .95f };
+
     export void forEachDisplayBay(const auto& visit)
     {
-        visit(.05f, .36f);
-        visit(.57f, .95f);
+        visit(k_counterBay.start, k_counterBay.end);
+        visit(k_shelfBay.start, k_shelfBay.end);
     }
 
     // A storefront's sign and merchandise follow its trade.
@@ -116,5 +125,5 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawStorefront(const Avenue&, const SceneFrame& frame, const Building&,
         float ground, float story, const Shop&, Color streetPaint,
-        Color endPaint, Color endGlass, float archDrop = 0);
+        Color endPaint, Color endGlass, const FloatRect& coveredEndWall, float archDrop = 0);
 }

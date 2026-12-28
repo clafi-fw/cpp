@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Buildings;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Railway;
 import ClaFi.PathArt.HighWire.RoofSigns;
 import ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Storefronts;
@@ -828,7 +829,7 @@ namespace ClaFi::PathArt::HighWire
                 .radiusY = 1,
                 .stops = { { 0, shop.neon.withOpacity(strength) }, { 1, shop.neon.withOpacity(0) } }
             });
-            drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint);
+            drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint, {});
             for (ShopSign sign : signs)
             {
                 sign.depth *= 1.2f;
@@ -896,7 +897,7 @@ namespace ClaFi::PathArt::HighWire
         }
         const SceneFrame mirror = frame.within(Matrix3x2::Translation(corner.x, corner.y - avenue.horizon));
         // The arches reach halfway up the fourth row of glass above the ice cream shop.
-        drawStorefront(avenue, mirror, opposite, 0, 1.42f * story, cafe, paint, paint, tint, .14f);
+        drawStorefront(avenue, mirror, opposite, 0, 1.42f * story, cafe, paint, paint, tint, {}, .14f);
     }
 
     struct ReflectedTube
@@ -1138,7 +1139,13 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    FloatRect endWallCover(const Avenue& avenue, const Building& nearer)
+    struct EndWallCover
+    {
+        FloatRect upperFloors{};
+        FloatRect storefront{};
+    };
+
+    EndWallCover endWallCover(const Avenue& avenue, const Building& building, const Building& nearer)
     {
         const float ground = avenue.height - avenue.horizon;
         const FloatPoint back = nearer.wallPoint(avenue, nearer.back, ground);
@@ -1147,10 +1154,31 @@ namespace ClaFi::PathArt::HighWire
         // The street wall and the end wall cover the full width only below both roof corners.
         cover.top = std::max(front.y, nearer.wallPoint(avenue, nearer.back, nearer.roof).y);
         const float travel = maxCameraTravel({ avenue.layoutWidth, avenue.height }) * k_cameraTravelScale;
-        const float sway = travel * k_viewFraction * k_cityParallax * k_buildingDepths.back();
+        const float sway = travel * k_viewFraction * k_cityParallax;
         // Adjacent layers move separately. Bilinear filtering samples both edges in the cached images.
         const float scale = (avenue.frame.canvas.transform() * avenue.frame.toCanvas).getScaleFactor();
-        return cover.inflated(-sway - 2 / scale);
+        const float margin = sway * k_buildingDepths.back() + 2 / scale;
+        EndWallCover result = { .upperFloors = cover.inflated(-margin) };
+
+        // The facades beside the bridge move with the road. Elsewhere only the difference in layer shifts matters.
+        const auto layerDepth = [](const Building& block) {
+            const float middle = std::midpoint(block.back, block.front);
+            const auto edge = std::ranges::upper_bound(k_buildingLayerEdges, middle);
+            const std::size_t layer = static_cast<std::size_t>(edge - k_buildingLayerEdges.begin() - 1);
+            return k_buildingDepths[layer];
+        };
+        const float shift = building.back < nearestBridgeShadowDepth() ? k_buildingDepths.back()
+            : layerDepth(nearer) - layerDepth(building);
+        const float shopMargin = shift == 0 ? 1 / scale : sway * shift + 2 / scale;
+        // The foot of the street wall slopes down toward the camera. Move along it until the doorway is covered.
+        const float depth = nearer.back + shopMargin / ground;
+        if (depth <= nearer.front)
+        {
+            const FloatPoint corner = nearer.wallPoint(avenue, depth, ground);
+            result.storefront = FloatRect::FromPoints(corner, { front.x, cover.top }).inflated(-shopMargin);
+            result.storefront.bottom = back.y;
+        }
+        return result;
     }
 
     void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
@@ -1235,22 +1263,23 @@ namespace ClaFi::PathArt::HighWire
         float windowGlowReach = 0;
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
+        const bool shouldDrawStorefront = shouldDraw(facadeBounds(shopTop, ground, overhang));
         const int upperFloors = floors - k_shopFacadeFloors;
         const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
         const bool hasWideBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop shop = shopAt(avenue.theme, index);
-        FloatRect coveredEndWall{};
+        EndWallCover cover;
         std::optional<RooftopNeonFace> neonInFront;
-        if (shouldDrawWindows && !building.facesSideStreet() && !building.isLastInRow())
+        if ((shouldDrawWindows || shouldDrawStorefront) && !building.facesSideStreet() && !building.isLastInRow())
         {
             forEachBuilding(avenue, front, std::numeric_limits<float>::infinity(), [&](const Building& nearer) {
                 if (nearer.index != index + 1)
                 {
                     return;
                 }
-                coveredEndWall = endWallCover(avenue, nearer);
-                if (hasRooftopNeon(nearer.index))
+                cover = endWallCover(avenue, building, nearer);
+                if (shouldDrawWindows && hasRooftopNeon(nearer.index))
                 {
                     neonInFront = rooftopNeonFace(avenue, nearer);
                 }
@@ -1259,9 +1288,9 @@ namespace ClaFi::PathArt::HighWire
         const Color shopPaint = Color::between(ambientColor(avenue.theme, shop.lacquer), shadow, .52f * materialShade);
         const Color streetPaint = Color::between(shopPaint, shadow, streetShade);
         const Color endPaint = Color::between(shopPaint, shadow, k_endShade);
-        if (shouldDraw(facadeBounds(shopTop, ground, overhang)))
+        if (shouldDrawStorefront)
         {
-            drawStorefront(avenue, frame, building, ground, story, shop, streetPaint, endPaint, endGlass);
+            drawStorefront(avenue, frame, building, ground, story, shop, streetPaint, endPaint, endGlass, cover.storefront);
         }
         const auto bayDepth = [&](const int bay, const float offset) {
             return std::lerp(back, front, bayPosition(bay, offset));
@@ -1273,7 +1302,7 @@ namespace ClaFi::PathArt::HighWire
             return bounds.inflated(k_jambWidthShare * std::max(bounds.width(), bounds.height()));
         };
         const auto shouldDrawEndWindow = [&](const FloatRect& bounds) {
-            return !coveredEndWall.containsRect(bounds) && shouldDraw(bounds);
+            return !cover.upperFloors.containsRect(bounds) && shouldDraw(bounds);
         };
         const int streetFacade = index + k_streetWindowSalt;
         for (int floor = 0; shouldDrawWindows && floor < upperFloors; ++floor)
