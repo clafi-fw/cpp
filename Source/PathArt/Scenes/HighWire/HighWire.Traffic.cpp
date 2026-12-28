@@ -3669,6 +3669,13 @@ namespace ClaFi::PathArt::HighWire
             : s_carPaint[(vehicle.index + 2 * entryLane) % s_carPaint.size()];
     }
 
+    struct ProjectedBumper
+    {
+        FloatPoint point;
+        float depth;
+        float scale;
+    };
+
     struct ProjectedVehicle
     {
         std::size_t position;
@@ -3705,14 +3712,22 @@ namespace ClaFi::PathArt::HighWire
     {
         const float groundHeight = avenue.height - avenue.horizon;
         const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
-        const auto lanePoint = [&](const float depth, const float lateral) {
+        const float wall = mirrorSide * k_buildingOffset * avenue.roadHalfWidth;
+        const float wallDistance = std::hypot(groundHeight, wall);
+        const auto projectBumper = [&](const float depth, const float lateral) -> ProjectedBumper {
+            const float laneScale = avenue.laneScale(depth);
+            const float offset = lateral * laneScale;
             if (mirrorSide == 0)
             {
-                return avenue.lanePoint(depth, lateral);
+                return { avenue.roadPoint(depth, offset), depth, depth * laneScale };
             }
-            // The wall follows the bend. Reflect the lane offset before projecting either bumper.
-            const float wall = mirrorSide * k_buildingOffset * avenue.roadHalfWidth;
-            return avenue.roadPoint(depth, 2 * wall - lateral * avenue.laneScale(depth));
+            // The virtual lane lies as far behind the glass as the real lane lies in front.
+            // Shorten the gaps between cars in the same proportion as the cars themselves.
+            const float reflectedOffset = 2 * wall - offset;
+            const float ratio = wallDistance / std::hypot(groundHeight, reflectedOffset);
+            const float projectedDepth = depth * ratio;
+            const FloatPoint point = avenue.roadPoint(depth, reflectedOffset * ratio, groundHeight * (1 - ratio));
+            return { point, projectedDepth, projectedDepth * laneScale };
         };
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const FloatRect clip = ground.canvas.clipBox();
@@ -3740,16 +3755,14 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const float nearScale = depth * avenue.laneScale(depth);
-                const float farScale = farBumper * avenue.laneScale(farBumper);
-                const float taper = 1 - farScale / nearScale;
-                const float scale = nearScale * roadScale;
-                const FloatPoint bumper = lanePoint(depth, lateral);
-                const FloatPoint farBumperPoint = lanePoint(farBumper, lateral + steering);
+                const ProjectedBumper nearEnd = projectBumper(depth, lateral);
+                const ProjectedBumper farEnd = projectBumper(farBumper, lateral + steering);
+                const float taper = 1 - farEnd.scale / nearEnd.scale;
+                const float scale = nearEnd.scale * roadScale;
                 // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
-                FloatPoint farOffset = (farBumperPoint - bumper) * (1 / scale);
-                farOffset.x -= roadShiftX * (depth - farBumper) / scale;
-                SceneFrame car = ground.within(Matrix3x2::Translation(bumper) * Matrix3x2::Scale(scale));
+                FloatPoint farOffset = (farEnd.point - nearEnd.point) * (1 / scale);
+                farOffset.x -= roadShiftX * (nearEnd.depth - farEnd.depth) / scale;
+                SceneFrame car = ground.within(Matrix3x2::Translation(nearEnd.point) * Matrix3x2::Scale(scale));
                 car.toCanvas.c = 0;
                 float visibleSide = mirrorSide == 0 ? (approaching ? 1.0f : -1.0f) : std::copysign(1.0f, farOffset.x);
                 if (widthAxis.y != 0)
@@ -3786,8 +3799,8 @@ namespace ClaFi::PathArt::HighWire
                         continue;
                     }
                 }
-                const bool deferLamps = canDefer && bumper.y + (k_lensY - reach) * scale <= shadowEdge;
-                const VehicleView view = { farOffset, taper, approaching, visibleSide, pixelsPerUnit, lane, depth,
+                const bool deferLamps = canDefer && nearEnd.point.y + (k_lensY - reach) * scale <= shadowEdge;
+                const VehicleView view = { farOffset, taper, approaching, visibleSide, pixelsPerUnit, lane, nearEnd.depth,
                     bus || isMotorcycle ? CarProfile{} : carProfile(index), bus ? busProfile(index) : BusProfile{} };
                 visible.emplace_back(ProjectedVehicle{ i, car.toCanvas, view, proximity, radius, reach, deferLamps },
                     bounds);
@@ -3898,15 +3911,23 @@ namespace ClaFi::PathArt::HighWire
             const float end = view.isApproaching ? profile.roofRear : 1 - profile.roofFront;
             addCarBody(path, point, width, 3.5f, .55f);
             fill(body);
-            panel(0, sill, 3.1f, 3.6f, width - .45f, roof);
-            addQuad(path, point(5.5f, sill, 3.4f), point(5.5f, farSill, 3.4f),
-                point(profile.roofHalfWidth, end, profile.roofHeight),
-                point(profile.roofHalfWidth, start, profile.roofHeight));
-            fill(body);
-            panel(sill, start, 3.5f, profile.roofHeight, profile.roofHalfWidth, glass);
+            // Keep the body, roof and lamps when the reflection is too small to resolve the windows.
+            const bool showWindows = 2 * width * view.pixelsPerUnit >= 6;
+            if (showWindows)
+            {
+                panel(0, sill, 3.1f, 3.6f, width - .45f, roof);
+                addQuad(path, point(5.5f, sill, 3.4f), point(5.5f, farSill, 3.4f),
+                    point(profile.roofHalfWidth, end, profile.roofHeight),
+                    point(profile.roofHalfWidth, start, profile.roofHeight));
+                fill(body);
+                panel(sill, start, 3.5f, profile.roofHeight, profile.roofHalfWidth, glass);
+            }
             panel(start, end, profile.roofHeight, profile.roofHeight, profile.roofHalfWidth, roof);
-            addCarSideWindows(path, point, view, sill, farSill, start, end);
-            fill(glass);
+            if (showWindows)
+            {
+                addCarSideWindows(path, point, view, sill, farSill, start, end);
+                fill(glass);
+            }
         }
         const Color rear = vehicle.hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
         const Color emission = haze.glowing(view.isApproaching ? k_headlightColor : rear);
