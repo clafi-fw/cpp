@@ -168,6 +168,7 @@ namespace ClaFi::PathArt
         HighWire::PedestrianFlow m_pedestrians{};
         HighWire::TrafficFlow m_traffic{};
         HighWire::TrafficDrawing m_trafficDrawing{};
+        HighWire::TrafficReflections m_trafficReflections{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
 }

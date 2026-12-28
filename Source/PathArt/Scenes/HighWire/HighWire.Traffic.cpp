@@ -206,6 +206,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr float k_bikeLampInset{ .09f };
     constexpr float k_lensY{ -1.875f };
     constexpr Color k_headlightColor{ 0xFFFFF8E5 };
     constexpr Color k_tailLightColor{ 0xFFD52B28 };
@@ -1503,11 +1504,10 @@ namespace ClaFi::PathArt::HighWire
             clipLampsBehind(lampsBehind, bike.toCanvas, path);
             path.clear();
         }
-        constexpr float k_lampInset = .09f;
-        const FloatPoint lamp = view.isApproaching ? point(0, k_lampInset, profile.headlightHeight)
-            : point(0, 1 - k_lampInset, profile.taillightHeight);
+        const FloatPoint lamp = view.isApproaching ? point(0, k_bikeLampInset, profile.headlightHeight)
+            : point(0, 1 - k_bikeLampInset, profile.taillightHeight);
         const FloatPoint lens = bank.transformVector(lamp);
-        const float roadY = k_lampInset * view.farOffset.y;
+        const float roadY = k_bikeLampInset * view.farOffset.y;
         road.drawGlow({ lens.x, 2 * roadY - lens.y }, 5.0f, reflectedLight, 2.4f);
         if (vehicle.turnSignal != 0)
         {
@@ -3652,6 +3652,23 @@ namespace ClaFi::PathArt::HighWire
         return Hsl{ hue, .82f, lightness }.toColor();
     }
 
+    Color vehiclePaint(const Vehicle& vehicle)
+    {
+        static const std::array<Color, 10> s_carPaint{
+            vehiclePaint(k_shops[0], .26f), vehiclePaint(k_shops[1], .64f), 0xFF000000,
+            vehiclePaint(k_shops[2], .69f), vehiclePaint(k_shops[3], .52f), vehiclePaint(k_shops[1], .30f),
+            vehiclePaint(k_shops[0], .58f), vehiclePaint(k_shops[3], .24f), vehiclePaint(k_shops[2], .31f), 0xFFFFFFFF
+        };
+        static const std::array<Color, 4> s_busPaint{
+            vehiclePaint(k_shops[1], .54f), vehiclePaint(k_shops[2], .62f),
+            vehiclePaint(k_shops[3], .48f), vehiclePaint(k_shops[0], .57f)
+        };
+        // The seed identifies the entry lane even after a lane change.
+        const int entryLane = vehicle.index / k_driverSeedCount;
+        return vehicle.isBus ? s_busPaint[(vehicle.index / k_busInterval) % s_busPaint.size()]
+            : s_carPaint[(vehicle.index + 2 * entryLane) % s_carPaint.size()];
+    }
+
     struct ProjectedVehicle
     {
         std::size_t position;
@@ -3683,10 +3700,20 @@ namespace ClaFi::PathArt::HighWire
     }
 
     std::vector<TrafficBatch> projectTraffic(const Avenue& avenue, const SceneFrame& ground,
-        const Traffic& traffic, const float farDepth, const float nearDepth, const bool canDefer, const bool useBatches)
+        const Traffic& traffic, const float farDepth, const float nearDepth, const bool canDefer, const bool useBatches,
+        const int mirrorSide = 0)
     {
         const float groundHeight = avenue.height - avenue.horizon;
         const float roadShiftX = groundHeight * ground.toCanvas.c / ground.toCanvas.a;
+        const auto lanePoint = [&](const float depth, const float lateral) {
+            if (mirrorSide == 0)
+            {
+                return avenue.lanePoint(depth, lateral);
+            }
+            // The wall follows the bend. Reflect the lane offset before projecting either bumper.
+            const float wall = mirrorSide * k_buildingOffset * avenue.roadHalfWidth;
+            return avenue.roadPoint(depth, 2 * wall - lateral * avenue.laneScale(depth));
+        };
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const FloatRect clip = ground.canvas.clipBox();
         const float groundScale = ground.toCanvas.getScaleFactor();
@@ -3717,18 +3744,21 @@ namespace ClaFi::PathArt::HighWire
                 const float farScale = farBumper * avenue.laneScale(farBumper);
                 const float taper = 1 - farScale / nearScale;
                 const float scale = nearScale * roadScale;
-                const FloatPoint bumper = avenue.lanePoint(depth, lateral);
-                const FloatPoint farBumperPoint = avenue.lanePoint(farBumper, lateral + steering);
+                const FloatPoint bumper = lanePoint(depth, lateral);
+                const FloatPoint farBumperPoint = lanePoint(farBumper, lateral + steering);
                 // Road parallax shifts the far bumper sideways with depth. Upright panels stay vertical.
                 FloatPoint farOffset = (farBumperPoint - bumper) * (1 / scale);
                 farOffset.x -= roadShiftX * (depth - farBumper) / scale;
                 SceneFrame car = ground.within(Matrix3x2::Translation(bumper) * Matrix3x2::Scale(scale));
                 car.toCanvas.c = 0;
-                float visibleSide = approaching ? 1.0f : -1.0f;
+                float visibleSide = mirrorSide == 0 ? (approaching ? 1.0f : -1.0f) : std::copysign(1.0f, farOffset.x);
                 if (widthAxis.y != 0)
                 {
                     // Turn the width of the car across the road while keeping its pillars upright.
-                    const Matrix3x2 heading = { .a = widthAxis.x, .b = widthAxis.y };
+                    const Matrix3x2 heading = {
+                        .a = widthAxis.x,
+                        .b = mirrorSide == 0 ? widthAxis.y : -widthAxis.y
+                    };
                     car.toCanvas = car.toCanvas * heading;
                     farOffset = heading.inverseAxes().transformVector(farOffset);
                     visibleSide = std::copysign(1.0f, farOffset.x);
@@ -3801,21 +3831,356 @@ namespace ClaFi::PathArt::HighWire
         return batches;
     }
 
+    void drawReflectedVehicle(const Avenue& avenue, const SceneFrame& car, const ProjectedVehicle& item,
+        const Vehicle& vehicle, PixelPath& path)
+    {
+        const VehicleView& view = item.view;
+        const AtmosphericHaze haze = avenue.streetHaze(vehicle.depth);
+        const float illumination = vehicleLight(avenue.theme, avenueShadeAtDepth(vehicle.depth));
+        const Color paint = Color::between(ambientColor(avenue.theme, k_cityShadow), vehiclePaint(vehicle),
+            illumination * vehiclePaintShare(avenue.theme));
+        const Color body = haze(paint);
+        const Color glass = haze(ambientColor(avenue.theme, k_cityShadow));
+        const Color roof = haze(Color::between(paint, reflectedSky(avenue.theme).highlight, .32f));
+        const float width = vehicle.halfWidth();
+        const auto scaleAt = [&](const float along) {
+            return 1 - along * view.taper;
+        };
+        const auto point = [&](const float across, const float along, const float height) {
+            return view.farOffset * along + FloatPoint{ view.visibleSide * across, -height } * scaleAt(along);
+        };
+        const auto fill = [&](const Color color) {
+            car.fillPath(path, SolidColor{ color });
+            path.clear();
+        };
+        const auto panel = [&](const float start, const float end, const float base, const float top,
+            const float halfWidth, const Color color) {
+            addCurvedPanel(path, point(0, start, base), point(0, end, top),
+                halfWidth * scaleAt(start), halfWidth * scaleAt(end));
+            fill(color);
+        };
+        SceneFrame lamps = car;
+        if (vehicle.isMotorcycle)
+        {
+            const MotorcycleProfile bike = motorcycleProfile(vehicle.index + vehicle.index / k_driverSeedCount);
+            const float height = view.isApproaching ? bike.headlightHeight : bike.taillightHeight;
+            panel(0, 1, .4f, bike.seatHeight, 1.6f, glass);
+            const float lean = std::lerp(vehicle.lean, view.isApproaching ? -.036f : .036f, vehicle.footDown);
+            const Matrix3x2 bank = Matrix3x2::Rotation(-lean);
+            const auto upright = [&](const float along, const float elevation) {
+                return view.farOffset * along + bank.transformVector({ 0, -elevation * scaleAt(along) });
+            };
+            car.drawLine(upright(.58f, bike.seatHeight), upright(.52f, 8), SolidColor{ body }, 3.8f);
+            car.fillCircle(upright(.52f, 10.4f), 1.65f, SolidColor{ roof });
+            const FloatPoint lens = upright(k_bikeLampInset, height);
+            lamps.toCanvas = car.toCanvas * Matrix3x2::Translation(lens - FloatPoint{ 0, k_lensY });
+        }
+        else if (vehicle.isBus)
+        {
+            const BusProfile& bus = view.bus;
+            addBusBody(path, point, width, bus.height, .85f);
+            fill(body);
+            panel(0, 1, bus.height, bus.height, width - .4f, roof);
+            panel(0, 0, bus.sideSill, bus.windowTop, width - .7f, glass);
+            if (bus.model == BusModel::DoubleDecker)
+            {
+                panel(0, 0, 13.2f, 19.1f, width - .7f, glass);
+            }
+            addBusSideWindows(path, point, bus, false);
+            fill(Color::between(glass, roof, .47f));
+        }
+        else
+        {
+            const CarProfile& profile = view.profile;
+            const float sill = view.isApproaching ? profile.frontSill : 1 - profile.rearSill;
+            const float farSill = view.isApproaching ? profile.rearSill : 1 - profile.frontSill;
+            const float start = view.isApproaching ? profile.roofFront : 1 - profile.roofRear;
+            const float end = view.isApproaching ? profile.roofRear : 1 - profile.roofFront;
+            addCarBody(path, point, width, 3.5f, .55f);
+            fill(body);
+            panel(0, sill, 3.1f, 3.6f, width - .45f, roof);
+            addQuad(path, point(5.5f, sill, 3.4f), point(5.5f, farSill, 3.4f),
+                point(profile.roofHalfWidth, end, profile.roofHeight),
+                point(profile.roofHalfWidth, start, profile.roofHeight));
+            fill(body);
+            panel(sill, start, 3.5f, profile.roofHeight, profile.roofHalfWidth, glass);
+            panel(start, end, profile.roofHeight, profile.roofHeight, profile.roofHalfWidth, roof);
+            addCarSideWindows(path, point, view, sill, farSill, start, end);
+            fill(glass);
+        }
+        const Color rear = vehicle.hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
+        const Color emission = haze.glowing(view.isApproaching ? k_headlightColor : rear);
+        const float flash = view.isApproaching ? vehicle.headlightFlash : 0;
+        const float presence = smoothStep(k_tunnelDepth, k_tunnelDepth * 1.35f, vehicle.depth);
+        const float strength = isMoonlit(avenue.theme) ? 1.0f : .65f;
+        const Color amber = haze.glowing(k_turnSignalColor);
+        const CarLamps reflected = {
+            .car = lamps,
+            .offset = vehicle.lampOffset(),
+            .distance = 1 - item.proximity,
+            .isApproaching = view.isApproaching,
+            .emission = emission,
+            .haloRadius = item.radius * view.pixelsPerUnit,
+            .presence = presence * strength,
+            .turnSignal = -vehicle.turnSignal,
+            .signalGlow = amber.withOpacity(.65f * strength * presence),
+            .signalLens = amber.withOpacity(strength * presence),
+            .headlightFlash = flash,
+            .lensScale = { 1.2f, 1.5f }
+        };
+        reflected.draw();
+    }
+
+    Bitmap streetWindowMask(const Avenue& avenue, const Building& building, const Matrix3x2& toMask, const IntSize size)
+    {
+        const Cpu::HeldRasterClip heldClip{};
+        Canvas canvas{ std::make_unique<Cpu::CpuBackend>(size) };
+        const IntRect whole = IntRect::FromSize(size);
+        canvas.beginPaint(nullptr, whole);
+        const SceneFrame frame = { canvas, avenue.frame.width, avenue.frame.height, avenue.scale, toMask };
+        drawStreetWindowMask(avenue, frame, building);
+        Bitmap* pixels = nullptr;
+        canvas.endPaint(nullptr, whole, pixels);
+        return std::move(*pixels);
+    }
+
+    int windowReflectance(const Bitmap& mask, const FloatPoint window, const float dark, const float lit)
+    {
+        const float u = window.x - .5f;
+        const float v = window.y - .5f;
+        if (u < 0 || v < 0 || u >= mask.width() - 1 || v >= mask.height() - 1)
+        {
+            return 0;
+        }
+        const int x = static_cast<int>(u);
+        const int y = static_cast<int>(v);
+        const Color* upper = mask.pixel(x, y);
+        const Color* lower = upper + mask.stride();
+        const auto weight = [&](const Color& pane) {
+            return dark * pane.red + lit * pane.green;
+        };
+        const auto across = [&](const Color* row) {
+            return weight(row[0]) * (1 - (u - x)) + weight(row[1]) * (u - x);
+        };
+        return static_cast<int>(across(upper) * (1 - (v - y)) + across(lower) * (v - y));
+    }
+
+    struct ReflectionBand
+    {
+        const Bitmap& traffic;
+        IntPoint origin;
+        const Bitmap& mask;
+        Matrix3x2 toMask;
+        IntRect area;
+        int firstRow;
+        Bitmap& reflection;
+    };
+
+    constexpr int k_reflectionRows = 32;
+
+    void filterWindowReflection(const ReflectionBand& band, const HighWireTheme theme)
+    {
+        const auto& [traffic, origin, mask, toMask, area, firstRow, reflection] = band;
+        const float dark = isMoonlit(theme) ? .64f : .45f;
+        const float lit = theme == HighWireTheme::Midday ? .27f : .16f;
+        const int endRow = std::min(firstRow + k_reflectionRows, area.bottom);
+        for (int y = firstRow; y < endRow; ++y)
+        {
+            Color* row = reflection.pixel(0, y - area.top);
+            // The one-texel border holds both samples even at the edge of the viewport.
+            const int top = (y + 1) / 2 - 1 - origin.y;
+            const Color* upper = traffic.pixel(0, top);
+            const Color* lower = upper + traffic.stride();
+            const int bottomWeight = y % 2 == 0 ? 192 : 64;
+            for (int x = area.left; x < area.right; ++x)
+            {
+                const int left = (x + 1) / 2 - 1 - origin.x;
+                Color& pixel = row[x - area.left];
+                if (!(upper[left].alpha | upper[left + 1].alpha | lower[left].alpha | lower[left + 1].alpha))
+                {
+                    pixel = k_noColor;
+                    continue;
+                }
+                const FloatPoint window = toMask.transform({ x + .5f, y + .5f });
+                const int weight = windowReflectance(mask, window, dark, lit);
+                pixel = k_noColor;
+                if (weight > 0)
+                {
+                    const int rightWeight = x % 2 == 0 ? 192 : 64;
+                    Color above = upper[left];
+                    Color below = lower[left];
+                    above.blend0256(upper[left + 1], rightWeight);
+                    below.blend0256(lower[left + 1], rightWeight);
+                    above.blend0256(below, bottomWeight);
+                    // The source is premultiplied. Scale all four channels together.
+                    pixel.blend0256(above, weight);
+                }
+            }
+        }
+    }
+
+    Canvas& trafficBuffer(std::unique_ptr<Canvas>& buffer, const IntSize size)
+    {
+        if (!buffer)
+        {
+            buffer = std::make_unique<Canvas>(std::make_unique<Cpu::CpuBackend>(size));
+            buffer->backend()->setTransparentBase(true);
+        }
+        else if (buffer->size() != size)
+        {
+            buffer->resize(size);
+        }
+        return *buffer;
+    }
+
+    void TrafficReflections::layoutWindows(const Avenue& avenue)
+    {
+        m_layoutSize = { avenue.frame.width, avenue.frame.height };
+        m_facades.clear();
+        const BridgeShadow bridge{ avenue };
+        forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
+            const float middle = std::midpoint(building.back, building.front);
+            const auto edge = std::ranges::upper_bound(k_buildingLayerEdges, middle);
+            const std::size_t layer = bridge.reachesBuilding(building.back) ? 0
+                : static_cast<std::size_t>(edge - k_buildingLayerEdges.begin() - 1);
+            const float height = avenue.height - avenue.horizon;
+            const float story = (height - building.roof) / building.heightInStories;
+            const FloatRect panes = FloatRect::FromPoints(building.wallPoint(avenue, building.back, 0),
+                building.wallPoint(avenue, building.front, height - k_shopFacadeFloors * story));
+            m_facades.push_back({ building, layer, panes });
+        });
+    }
+
+    void TrafficReflections::prepare(const Avenue& avenue, const SceneFrame& ground, const Traffic& traffic,
+        const FloatPoint citySway)
+    {
+        if (m_layoutSize != FloatPoint{ avenue.frame.width, avenue.frame.height })
+        {
+            layoutWindows(avenue);
+        }
+        const Matrix3x2 device = ground.canvas.transform();
+        const IntRect screen = IntRect::FromSize(ground.canvas.size());
+        const IntRect clip = device == Matrix3x2::Identity()
+            ? IntRect::intersection(ground.canvas.clipBox().roundedOut(), screen) : screen;
+        const auto placement = [&](const Facade& facade) {
+            if (facade.layer == 0)
+            {
+                return device * ground.toCanvas;
+            }
+            const FloatPoint shift = citySway * ((k_horizonParallax + k_buildingDepths[facade.layer]) / avenue.scale);
+            return device * avenue.frame.toCanvas * Matrix3x2::Translation(shift);
+        };
+        std::array<std::vector<ReflectionBand>, 2> bands;
+        spreadOverCores(2, [&](const int index) {
+            const int side = index == 0 ? -1 : 1;
+            IntRect visible{};
+            for (Facade& facade : m_facades)
+            {
+                if (facade.building.side != side)
+                {
+                    continue;
+                }
+                facade.area = placement(facade).mapRect(facade.bounds).roundedOut();
+                if (facade.area.intersectWith(clip))
+                {
+                    visible.unionWith(facade.area);
+                }
+            }
+            if (visible.empty())
+            {
+                return;
+            }
+            // Keep the half-resolution sampling grid fixed to the screen as the camera moves.
+            const IntRect region = Matrix3x2::Scale(.5f).mapRect(visible.toFloat()).inflated(1).roundedOut();
+            const Matrix3x2 toTraffic = Matrix3x2::Translation(-region.topLeft().toFloat()) * Matrix3x2::Scale(.5f);
+            const IntRect whole = IntRect::FromSize(region.dimensions());
+            const Cpu::HeldRasterClip heldClip{};
+            Canvas& canvas = trafficBuffer(m_canvases[index], whole.dimensions());
+            canvas.beginPaint(nullptr, whole);
+            const SceneFrame road = {
+                canvas, ground.width, ground.height, ground.unit, toTraffic * device * ground.toCanvas
+            };
+            const std::vector<TrafficBatch> batches = projectTraffic(avenue, road, traffic, k_tunnelDepth,
+                std::numeric_limits<float>::infinity(), false, true, side);
+            PixelPath path;
+            for (const TrafficBatch& batch : batches)
+            {
+                for (const ProjectedVehicle& item : batch.vehicles)
+                {
+                    const Vehicle& vehicle = traffic.lanes[item.view.lane][item.position];
+                    const SceneFrame car = { canvas, road.width, road.height, road.unit, item.transform };
+                    drawReflectedVehicle(avenue, car, item, vehicle, path);
+                }
+            }
+            Bitmap* pixels = nullptr;
+            canvas.endPaint(nullptr, whole, pixels);
+
+            const Matrix3x2 fromTraffic = toTraffic.inverse();
+            for (Facade& facade : m_facades)
+            {
+                if (facade.building.side != side || facade.area.empty())
+                {
+                    continue;
+                }
+                IntRect occupied{};
+                for (const TrafficBatch& batch : batches)
+                {
+                    IntRect bounds = fromTraffic.mapRect(batch.bounds.toFloat()).roundedOut();
+                    if (bounds.intersectWith(facade.area))
+                    {
+                        occupied.unionWith(bounds);
+                    }
+                }
+                facade.area = occupied;
+                if (occupied.empty())
+                {
+                    continue;
+                }
+                const Matrix3x2 wall = placement(facade);
+                const float detail = wall.getScaleFactor() > 1.5f * avenue.scale ? 2.5f : 1.0f;
+                const FloatPoint extent = facade.bounds.dimensions();
+                constexpr float k_maxMaskSide = 2048;
+                const float scale = std::min(avenue.scale * detail, k_maxMaskSide / std::max(extent.x, extent.y));
+                const IntSize size = (extent * scale).rounded().componentMax({ 1, 1 }) + IntSize{ 2, 2 };
+                const Matrix3x2 toMask = Matrix3x2::FromExtent(facade.bounds.topLeft(), extent,
+                    FloatRect::FromSize(size.toFloat()).inflated(-1));
+                if (facade.mask.size() != size)
+                {
+                    facade.mask = streetWindowMask(avenue, facade.building, toMask, size);
+                }
+                facade.reflection.resize(occupied.dimensions());
+                const Matrix3x2 pixelsToMask = toMask * wall.inverse();
+                for (int y = occupied.top; y < occupied.bottom; y += k_reflectionRows)
+                {
+                    bands[index].push_back({ *pixels, region.topLeft(), facade.mask, pixelsToMask,
+                        occupied, y, facade.reflection });
+                }
+            }
+        });
+        const int leftCount = static_cast<int>(bands.front().size());
+        spreadOverCores(leftCount + static_cast<int>(bands.back().size()), [&](const int i) {
+            filterWindowReflection(i < leftCount ? bands.front()[i] : bands.back()[i - leftCount], avenue.theme);
+        });
+    }
+
+    void TrafficReflections::draw(Canvas& canvas, const std::size_t layer) const
+    {
+        const ScopedCanvasTransform devicePixels{ canvas };
+        for (const Facade& facade : m_facades)
+        {
+            if (facade.layer == layer && !facade.area.empty())
+            {
+                canvas.drawBitmap(facade.reflection, facade.area.topLeft().toFloat());
+            }
+        }
+    }
+
     void paintTrafficBatch(TrafficBatch& batch, std::unique_ptr<Canvas>& buffer, const auto& draw)
     {
         const IntRect whole = IntRect::FromSize(batch.bounds.dimensions());
         const FloatPoint origin = batch.bounds.topLeft().toFloat();
         const Cpu::HeldRasterClip heldClip{};
-        if (!buffer)
-        {
-            buffer = std::make_unique<Canvas>(std::make_unique<Cpu::CpuBackend>(whole.dimensions()));
-            buffer->backend()->setTransparentBase(true);
-        }
-        else if (buffer->size() != whole.dimensions())
-        {
-            buffer->resize(whole.dimensions());
-        }
-        Canvas& canvas = *buffer;
+        Canvas& canvas = trafficBuffer(buffer, whole.dimensions());
         canvas.beginPaint(nullptr, whole);
         // Keep lamp masks in screen coordinates for the pass after the bridge shadow.
         canvas.setTransform(Matrix3x2::Translation(-origin.x, -origin.y));
@@ -3829,15 +4194,6 @@ namespace ClaFi::PathArt::HighWire
         const Traffic& traffic, const float farDepth, const float nearDepth,
         std::vector<CarLamps>* deferredLamps)
     {
-        static const std::array<Color, 10> s_carPaint{
-            vehiclePaint(k_shops[0], .26f), vehiclePaint(k_shops[1], .64f), 0xFF000000,
-            vehiclePaint(k_shops[2], .69f), vehiclePaint(k_shops[3], .52f), vehiclePaint(k_shops[1], .30f),
-            vehiclePaint(k_shops[0], .58f), vehiclePaint(k_shops[3], .24f), vehiclePaint(k_shops[2], .31f), 0xFFFFFFFF
-        };
-        static const std::array<Color, 4> s_busPaint{
-            vehiclePaint(k_shops[1], .54f), vehiclePaint(k_shops[2], .62f),
-            vehiclePaint(k_shops[3], .48f), vehiclePaint(k_shops[0], .57f)
-        };
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
         const float cameraHeight = (avenue.height - avenue.horizon) / roadScale;
@@ -3938,15 +4294,12 @@ namespace ClaFi::PathArt::HighWire
                         car.drawGlow(corner, 3.8f * farScale, signal.farGlow);
                     }
                 }
-                // The seed identifies the entry lane even after a lane change.
-                const int entryLane = index / k_driverSeedCount;
-                const Color paint = bus ? s_busPaint[(index / k_busInterval) % s_busPaint.size()]
-                    : s_carPaint[(index + 2 * entryLane) % s_carPaint.size()];
+                const Color paint = vehiclePaint(vehicle);
                 FloatPoint lensScale = approaching ? profile.headlights : profile.taillights;
                 const float lampScale = car.toCanvas.getScaleFactor();
                 if (isMotorcycle)
                 {
-                    const MotorcycleProfile motorcycle = motorcycleProfile(index + entryLane);
+                    const MotorcycleProfile motorcycle = motorcycleProfile(index + index / k_driverSeedCount);
                     car.toCanvas = drawMotorcycle(car, view, motorcycle, vehicle, paint, reflectedLight, signal,
                         avenue, haze, path, lampsBehind);
                     lensScale = approaching ? motorcycle.headlight : motorcycle.taillight;

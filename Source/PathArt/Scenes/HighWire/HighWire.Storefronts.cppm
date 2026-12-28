@@ -104,6 +104,9 @@ namespace ClaFi::PathArt::HighWire
 
     export NeonTubes shopNeonTubes(const Shop&, const ShopSign&);
 
+    export void drawShopSignBacking(const SceneFrame& sign, const Shop&, const ShopSign& fixture,
+        const SolidColor& enamel, const SolidColor& bracket);
+
     export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, const ShopSign&);
 
     export void addArchedWindow(PixelPath& path, const auto& point, const float left, const float right,

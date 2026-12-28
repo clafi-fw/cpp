@@ -217,6 +217,29 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawHeadlightBeams(const Avenue&, const SceneFrame& ground, const Traffic&);
 
+    export class TrafficReflections
+    {
+    public:
+        void prepare(const Avenue&, const SceneFrame& ground, const Traffic&, FloatPoint citySway);
+        void draw(Graphics::Canvas&, std::size_t layer) const;
+    private:
+        struct Facade
+        {
+            Building building;
+            std::size_t layer{};
+            FloatRect bounds{};
+            Graphics::Bitmap mask{};
+            Graphics::Bitmap reflection{};
+            IntRect area{};
+        };
+    private:
+        void layoutWindows(const Avenue&);
+    private:
+        FloatPoint m_layoutSize{};
+        std::vector<Facade> m_facades{};
+        std::array<std::unique_ptr<Graphics::Canvas>, 2> m_canvases{};
+    };
+
     export class TrafficDrawing
     {
     public:

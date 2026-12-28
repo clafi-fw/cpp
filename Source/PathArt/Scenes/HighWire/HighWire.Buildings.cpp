@@ -1206,6 +1206,205 @@ namespace ClaFi::PathArt::HighWire
         return result;
     }
 
+    struct BuildingWindows
+    {
+        Windows street{};
+        Windows end{};
+        std::array<PixelPath, k_windowBays> streetGlows{};
+        std::array<float, k_windowBays> streetGlowReaches{};
+        PixelPath endGlows{};
+        Curtains curtains{};
+        Balconies balconies{};
+        float endGlowReach{};
+    };
+
+    void collectWindows(BuildingWindows& geometry, const Avenue& avenue, const Building& building,
+        const float story, const bool isStreetOnly, const auto& shouldDraw)
+    {
+        auto& [streetWindows, endWindows, streetGlows, litStreetGlowReaches, litEndWindows,
+            curtains, balconies, windowGlowReach] = geometry;
+        const auto& [side, index, back, front, curb, vanishingX, centerSlope, roof, floors, heightInStories, faceWidth,
+            hasCellTower, hasTvAntenna] = building;
+        const float ground = avenue.height - avenue.horizon;
+        const auto wall = [&](const float depth, const float elevation, const float setback = 0.0f) {
+            return building.wallPoint(avenue, depth, elevation, setback);
+        };
+        const int upperFloors = floors - k_shopFacadeFloors;
+        const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
+        const bool hasWideBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
+        const int balconyBay = side < 0 ? 2 : 1 + index % 3;
+        std::vector<EndWallCover> covers;
+        const bool hasExposedEnd = building.facesSideStreet() || building.isLastInRow();
+        std::optional<RooftopNeonFace> neonInFront;
+        if (!isStreetOnly && !hasExposedEnd)
+        {
+            const BridgeShadow bridge{ avenue };
+            const float outer = wall(front, roof, faceWidth).x;
+            forEachBuilding(avenue, front, std::numeric_limits<float>::infinity(), [&](const Building& nearer) {
+                // A taller roof can hide windows above the adjoining building.
+                if (nearer.side != side || side * (nearer.wallPoint(avenue, nearer.back, ground).x - outer) >= 0)
+                {
+                    return;
+                }
+                covers.push_back(endWallCover(avenue, bridge, building, nearer));
+                if (nearer.index == index + 1 && hasRooftopNeon(nearer.index))
+                {
+                    neonInFront = rooftopNeonFace(avenue, nearer);
+                }
+            });
+        }
+        const auto bayDepth = [&](const int bay, const float offset) {
+            return std::lerp(back, front, bayPosition(bay, offset));
+        };
+        const auto endWall = [&](const float across, const float elevation) {
+            return wall(front, elevation, across);
+        };
+        const auto framedPane = [](const FloatRect& bounds) {
+            return bounds.inflated(k_jambWidthShare * std::max(bounds.width(), bounds.height()));
+        };
+        const auto shouldDrawEndWindow = [&](const FloatRect& bounds) {
+            return std::ranges::none_of(covers, [&](const EndWallCover& cover) {
+                return cover.coversWindow(bounds);
+            }) && shouldDraw(bounds);
+        };
+        const int streetFacade = index + k_streetWindowSalt;
+        for (int floor = 0; floor < upperFloors; ++floor)
+        {
+            // The walls are drawn from the roof down. Count the arches from the street up.
+            const int storyNumber = floors - floor;
+            const bool arched = hasArchedWindows(storyNumber);
+            const float sill = roof + windowSillInStories(floor, upperFloors) * story;
+            const float lintel = sill - k_windowHeightInStories * story;
+            const float spring = std::lerp(lintel, sill, .43f);
+            const float streetLitShare = litRoomShare(streetFacade, floor);
+            const float endLitShare = litRoomShare(index, floor);
+            const auto addWindow = [&](PixelPath& openings, const auto& point, const float start, const float end,
+                const float trim = 0.0f) {
+                const float top = lintel - trim;
+                const float bottom = sill + trim;
+                if (arched)
+                {
+                    addArchedWindow(openings, point, start, end, bottom, spring, top);
+                }
+                else
+                {
+                    addQuad(openings, point(start, top), point(end, top), point(end, bottom), point(start, bottom));
+                }
+            };
+            const auto addFrame = [&](Windows& windows, const auto& point, const float start, const float end) {
+                const float jamb = (end - start) * k_jambWidthShare;
+                addWindow(windows.surrounds, point, start - jamb, end + jamb, .035f * (sill - lintel));
+                const float middle = std::midpoint(start, end);
+                const float halfBar = (end - start) * .03f;
+                addQuad(windows.mullions, point(middle - halfBar, lintel), point(middle + halfBar, lintel),
+                    point(middle + halfBar, sill), point(middle - halfBar, sill));
+            };
+            for (int bay = 0; bay < k_windowBays; ++bay)
+            {
+                const float farEdge = bayDepth(bay, -k_streetWindowHalfWidth);
+                const float nearEdge = bayDepth(bay, k_streetWindowHalfWidth);
+                const auto addStreetWindow = [&](PixelPath& openings) {
+                    addWindow(openings, wall, farEdge, nearEdge);
+                };
+                FloatRect streetPane = FloatRect::FromPoints(wall(farEdge, lintel), wall(nearEdge, sill));
+                streetPane.unionWith(FloatRect::FromPoints(wall(farEdge, sill), wall(nearEdge, lintel)));
+                const bool shouldDrawStreetPane = shouldDraw(framedPane(streetPane));
+                const bool reflectsIceCream = index == k_grayCatBuilding && bay == k_iceCreamReflectionBay
+                    && (floor == k_iceCreamReflectionFloor || floor == k_iceCreamReflectionFloor + 1);
+                const Room streetRoom = roomAt(streetFacade, floor, bay, reflectsIceCream ? 0 : streetLitShare,
+                    shouldDrawStreetPane);
+                const auto hangCurtains = [&](const Room& room, const auto& point, const float start, const float end) {
+                    if (room.curtainOpening > k_curtainShare)
+                    {
+                        return;
+                    }
+                    addWindow(curtains.openings, point, start, end);
+                    addCurtains(curtains, room, [&](const float across, const float down) {
+                        return point(std::lerp(start, end, across), std::lerp(lintel, sill, down));
+                    });
+                };
+                if (!isStreetOnly)
+                {
+                    hangCurtains(streetRoom, wall, farEdge, nearEdge);
+                }
+                if (shouldDrawStreetPane)
+                {
+                    addFrame(streetWindows, wall, farEdge, nearEdge);
+                    addStreetWindow(roomPanes(streetWindows, streetRoom));
+                }
+                if (!isStreetOnly && streetRoom.isLit)
+                {
+                    addStreetWindow(streetGlows[bay]);
+                    litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
+                        * std::midpoint(farEdge, nearEdge);
+                }
+                const bool isWide = hasWideBalcony && floor == balconyFloor && bay == balconyBay;
+                if (floor % 3 == 1 || isWide)
+                {
+                    const float halfSpan = isWide ? .39f : .34f;
+                    addBalcony(balconies, wall, bayDepth(bay, -halfSpan), bayDepth(bay, halfSpan),
+                        sill, story, isWide);
+                }
+
+                if (isStreetOnly)
+                {
+                    continue;
+                }
+                const float left = faceWidth * bayPosition(bay, -k_endWindowHalfWidth);
+                const float right = faceWidth * bayPosition(bay, k_endWindowHalfWidth);
+                const FloatRect pane = FloatRect::FromPoints(endWall(left, lintel), endWall(right, sill));
+                const bool shouldDrawEndPane = shouldDrawEndWindow(framedPane(pane));
+                const float glowReach = k_windowGlowShare * pane.shortSide();
+                // The glow can reach past the nearer wall even when the frame is hidden.
+                if (!shouldDrawEndPane && !shouldDrawEndWindow(pane.inflated(2 * glowReach)))
+                {
+                    continue;
+                }
+                const Room endRoom = roomAt(index, floor, bay, endLitShare, shouldDrawEndPane);
+                const bool behindNeon = endRoom.isLit && neonInFront && neonInFront->overlaps(pane);
+                if (shouldDrawEndPane)
+                {
+                    hangCurtains(endRoom, endWall, left, right);
+                    addFrame(endWindows, endWall, left, right);
+                    addWindow(behindNeon ? endWindows.behindNeon : roomPanes(endWindows, endRoom), endWall, left, right);
+                }
+                if (endRoom.isLit && !behindNeon)
+                {
+                    addWindow(litEndWindows, endWall, left, right);
+                    windowGlowReach = glowReach;
+                }
+            }
+        }
+    }
+
+    void drawStreetWindowMask(const Avenue& avenue, const SceneFrame& frame, const Building& building)
+    {
+        const float story = (avenue.height - avenue.horizon - building.roof) / building.heightInStories;
+        BuildingWindows windows;
+        collectWindows(windows, avenue, building, story, true, [&](const FloatRect& bounds) {
+            return isVisible(frame, bounds);
+        });
+        // Separate channels let the same mask serve every lighting theme.
+        frame.fillPath(windows.street.unlit, SolidColor{ 0xFFFF0000 });
+        for (const PixelPath& panes : windows.street.lit)
+        {
+            frame.fillPath(panes, SolidColor{ 0xFF00FF00 });
+        }
+        const SolidColor opaque{ 0xFF000000 };
+        frame.fillPath(windows.street.mullions, opaque);
+        frame.fillPath(windows.balconies.slabs, opaque);
+        frame.fillPath(windows.balconies.ends, opaque);
+        frame.fillPath(windows.balconies.postsAndReturns, opaque);
+        frame.fillPath(windows.balconies.frontRails, opaque);
+        frame.fillPath(windows.balconies.highlights, opaque);
+        const Shop shop = shopAt(avenue.theme, building.index);
+        for (const ShopSign& fixture : shopSigns(avenue, building))
+        {
+            const SceneFrame sign = frame.within(Matrix3x2::Translation(fixture.center) * Matrix3x2::Scale(fixture.depth));
+            drawShopSignBacking(sign, shop, fixture, opaque, opaque);
+        }
+    }
+
     void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
     {
         const auto& [side, index, back, front, curb, vanishingX, centerSlope, roof, floors, heightInStories, faceWidth,
@@ -1278,42 +1477,12 @@ namespace ClaFi::PathArt::HighWire
         };
         frame.fillRectangle(endPanel(roof, ground), SolidColor{ haze(endColor) });
         PixelPath streetBands;
-        Windows streetWindows;
-        Windows endWindows;
-        std::array<PixelPath, k_windowBays> streetGlows;
-        std::array<float, k_windowBays> litStreetGlowReaches{};
-        PixelPath litEndWindows;
-        Curtains curtains;
-        Balconies balconies;
-        float windowGlowReach = 0;
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
         const bool shouldDrawStorefront = shouldDraw(facadeBounds(shopTop, ground, overhang));
         const int upperFloors = floors - k_shopFacadeFloors;
-        const int balconyFloor = side < 0 ? 1 : (index % 3 == 0 ? 0 : 2);
-        const bool hasWideBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
-        const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop shop = shopAt(avenue.theme, index);
-        std::vector<EndWallCover> covers;
         const bool hasExposedEnd = building.facesSideStreet() || building.isLastInRow();
-        std::optional<RooftopNeonFace> neonInFront;
-        if (shouldDrawWindows && !hasExposedEnd)
-        {
-            const BridgeShadow bridge{ avenue };
-            const float outer = wall(front, roof, faceWidth).x;
-            forEachBuilding(avenue, front, std::numeric_limits<float>::infinity(), [&](const Building& nearer) {
-                // A taller roof can hide windows above the adjoining building.
-                if (nearer.side != side || side * (nearer.wallPoint(avenue, nearer.back, ground).x - outer) >= 0)
-                {
-                    return;
-                }
-                covers.push_back(endWallCover(avenue, bridge, building, nearer));
-                if (nearer.index == index + 1 && hasRooftopNeon(nearer.index))
-                {
-                    neonInFront = rooftopNeonFace(avenue, nearer);
-                }
-            });
-        }
         const Color shopPaint = Color::between(ambientColor(avenue.theme, shop.lacquer), shadow, .52f * materialShade);
         const Color streetPaint = Color::between(shopPaint, shadow, streetShade);
         const Color endPaint = Color::between(shopPaint, shadow, k_endShade);
@@ -1321,123 +1490,12 @@ namespace ClaFi::PathArt::HighWire
         {
             drawStorefront(avenue, frame, building, ground, story, shop, streetPaint, endPaint, endGlass, hasExposedEnd);
         }
-        const auto bayDepth = [&](const int bay, const float offset) {
-            return std::lerp(back, front, bayPosition(bay, offset));
-        };
-        const auto endWall = [&](const float across, const float elevation) {
-            return wall(front, elevation, across);
-        };
-        const auto framedPane = [](const FloatRect& bounds) {
-            return bounds.inflated(k_jambWidthShare * std::max(bounds.width(), bounds.height()));
-        };
-        const auto shouldDrawEndWindow = [&](const FloatRect& bounds) {
-            return std::ranges::none_of(covers, [&](const EndWallCover& cover) {
-                return cover.coversWindow(bounds);
-            }) && shouldDraw(bounds);
-        };
-        const int streetFacade = index + k_streetWindowSalt;
-        for (int floor = 0; shouldDrawWindows && floor < upperFloors; ++floor)
-        {
-            // The walls are drawn from the roof down. Count the arches from the street up.
-            const int storyNumber = floors - floor;
-            const bool arched = hasArchedWindows(storyNumber);
-            const float sill = roof + windowSillInStories(floor, upperFloors) * story;
-            const float lintel = sill - k_windowHeightInStories * story;
-            const float spring = std::lerp(lintel, sill, .43f);
-            const float streetLitShare = litRoomShare(streetFacade, floor);
-            const float endLitShare = litRoomShare(index, floor);
-            const auto addWindow = [&](PixelPath& openings, const auto& point, const float start, const float end,
-                const float trim = 0.0f) {
-                const float top = lintel - trim;
-                const float bottom = sill + trim;
-                if (arched)
-                {
-                    addArchedWindow(openings, point, start, end, bottom, spring, top);
-                }
-                else
-                {
-                    addQuad(openings, point(start, top), point(end, top), point(end, bottom), point(start, bottom));
-                }
-            };
-            const auto addFrame = [&](Windows& windows, const auto& point, const float start, const float end) {
-                const float jamb = (end - start) * k_jambWidthShare;
-                addWindow(windows.surrounds, point, start - jamb, end + jamb, .035f * (sill - lintel));
-                const float middle = std::midpoint(start, end);
-                const float halfBar = (end - start) * .03f;
-                addQuad(windows.mullions, point(middle - halfBar, lintel), point(middle + halfBar, lintel),
-                    point(middle + halfBar, sill), point(middle - halfBar, sill));
-            };
-            for (int bay = 0; bay < k_windowBays; ++bay)
-            {
-                const float farEdge = bayDepth(bay, -k_streetWindowHalfWidth);
-                const float nearEdge = bayDepth(bay, k_streetWindowHalfWidth);
-                const auto addStreetWindow = [&](PixelPath& openings) {
-                    addWindow(openings, wall, farEdge, nearEdge);
-                };
-                FloatRect streetPane = FloatRect::FromPoints(wall(farEdge, lintel), wall(nearEdge, sill));
-                streetPane.unionWith(FloatRect::FromPoints(wall(farEdge, sill), wall(nearEdge, lintel)));
-                const bool shouldDrawStreetPane = shouldDraw(framedPane(streetPane));
-                const bool reflectsIceCream = index == k_grayCatBuilding && bay == k_iceCreamReflectionBay
-                    && (floor == k_iceCreamReflectionFloor || floor == k_iceCreamReflectionFloor + 1);
-                const Room streetRoom = roomAt(streetFacade, floor, bay, reflectsIceCream ? 0 : streetLitShare,
-                    shouldDrawStreetPane);
-                const auto hangCurtains = [&](const Room& room, const auto& point, const float start, const float end) {
-                    if (room.curtainOpening > k_curtainShare)
-                    {
-                        return;
-                    }
-                    addWindow(curtains.openings, point, start, end);
-                    addCurtains(curtains, room, [&](const float across, const float down) {
-                        return point(std::lerp(start, end, across), std::lerp(lintel, sill, down));
-                    });
-                };
-                hangCurtains(streetRoom, wall, farEdge, nearEdge);
-                if (shouldDrawStreetPane)
-                {
-                    addFrame(streetWindows, wall, farEdge, nearEdge);
-                    addStreetWindow(roomPanes(streetWindows, streetRoom));
-                }
-                if (streetRoom.isLit)
-                {
-                    addStreetWindow(streetGlows[bay]);
-                    litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
-                        * std::midpoint(farEdge, nearEdge);
-                }
-                const bool isWide = hasWideBalcony && floor == balconyFloor && bay == balconyBay;
-                if (floor % 3 == 1 || isWide)
-                {
-                    const float halfSpan = isWide ? .39f : .34f;
-                    addBalcony(balconies, wall, bayDepth(bay, -halfSpan), bayDepth(bay, halfSpan),
-                        sill, story, isWide);
-                }
-
-                const float left = faceWidth * bayPosition(bay, -k_endWindowHalfWidth);
-                const float right = faceWidth * bayPosition(bay, k_endWindowHalfWidth);
-                const FloatRect pane = FloatRect::FromPoints(endWall(left, lintel), endWall(right, sill));
-                const bool shouldDrawEndPane = shouldDrawEndWindow(framedPane(pane));
-                const float glowReach = k_windowGlowShare * pane.shortSide();
-                // The glow can reach past the nearer wall even when the frame is hidden.
-                if (!shouldDrawEndPane && !shouldDrawEndWindow(pane.inflated(2 * glowReach)))
-                {
-                    continue;
-                }
-                const Room endRoom = roomAt(index, floor, bay, endLitShare, shouldDrawEndPane);
-                const bool behindNeon = endRoom.isLit && neonInFront && neonInFront->overlaps(pane);
-                if (shouldDrawEndPane)
-                {
-                    hangCurtains(endRoom, endWall, left, right);
-                    addFrame(endWindows, endWall, left, right);
-                    addWindow(behindNeon ? endWindows.behindNeon : roomPanes(endWindows, endRoom), endWall, left, right);
-                }
-                if (endRoom.isLit && !behindNeon)
-                {
-                    addWindow(litEndWindows, endWall, left, right);
-                    windowGlowReach = glowReach;
-                }
-            }
-        }
+        BuildingWindows geometry;
+        const auto& [streetWindows, endWindows, streetGlows, litStreetGlowReaches, litEndWindows,
+            curtains, balconies, windowGlowReach] = geometry;
         if (shouldDrawWindows)
         {
+            collectWindows(geometry, avenue, building, story, false, shouldDraw);
             const Color trim = ambientColor(avenue.theme, 0xFFE6DFD2);
             const float trimShare = avenue.theme == HighWireTheme::Night ? .42f : .25f;
             const SolidColor streetFrame{ haze(Color::between(sideColor, trim, trimShare)) };
@@ -1453,7 +1511,8 @@ namespace ClaFi::PathArt::HighWire
             if (index == k_grayCatBuilding && !streetWindows.unlit.isEmpty())
             {
                 // Let the mullion cut through the cone and the top frame hide part of the sign.
-                const float depth = bayDepth(k_iceCreamReflectionBay, .25f * k_streetWindowHalfWidth);
+                const float depth = std::lerp(back, front,
+                    bayPosition(k_iceCreamReflectionBay, .25f * k_streetWindowHalfWidth));
                 const float row = windowCenter(k_iceCreamReflectionFloor, upperFloors) - .18f * k_windowHeightInStories;
                 drawIceCreamReflection(avenue, frame, streetWindows.unlit, wall(depth, roof + row * story), endGlass);
             }

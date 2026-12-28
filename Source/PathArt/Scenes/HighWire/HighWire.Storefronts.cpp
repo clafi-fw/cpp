@@ -89,26 +89,18 @@ namespace ClaFi::PathArt::HighWire
         return tubes;
     }
 
-    void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const ShopSign& fixture)
+    void drawShopSignBacking(const SceneFrame& sign, const Shop& shop, const ShopSign& fixture,
+        const SolidColor& enamel, const SolidColor& bracket)
     {
-        const auto& [kind, side, depth, center] = fixture;
-        const SceneFrame sign = frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(depth));
-        if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, { -15, -12, 15, 12 }))
-        {
-            return;
-        }
-        const float wallX = side * k_shopSignProjection;
-        const AtmosphericHaze haze = avenue.streetHaze(depth);
-        const SolidColor enamel{ haze(0xFF352D39) };
-        const SolidColor bracket{ haze(0xFF52454B) };
+        const float wallX = fixture.side * k_shopSignProjection;
         sign.drawLine({ wallX, -4 }, { 0, -4 }, bracket, 1.1f);
         sign.drawLine({ wallX, 1.8f }, { 0, -4 }, bracket, .8f);
 
-        if (kind == ShopSignKind::Hours)
+        if (fixture.kind == ShopSignKind::Hours)
         {
             sign.fillRoundedRectangle({ -8.7f, -6.3f, 8.7f, 6.3f }, 2.5f, enamel);
         }
-        else if (kind == ShopSignKind::DownArrow)
+        else if (fixture.kind == ShopSignKind::DownArrow)
         {
             sign.fillRoundedRectangle({ -7.35f, -7.2f, 7.35f, 7.2f }, 2.5f, enamel);
         }
@@ -130,6 +122,19 @@ namespace ClaFi::PathArt::HighWire
                     break;
             }
         }
+    }
+
+    void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const ShopSign& fixture)
+    {
+        const SceneFrame sign = frame.within(Matrix3x2::Translation(fixture.center) * Matrix3x2::Scale(fixture.depth));
+        if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, { -15, -12, 15, 12 }))
+        {
+            return;
+        }
+        const AtmosphericHaze haze = avenue.streetHaze(fixture.depth);
+        const SolidColor enamel{ haze(0xFF352D39) };
+        const SolidColor bracket{ haze(0xFF52454B) };
+        drawShopSignBacking(sign, shop, fixture, enamel, bracket);
         for (const NeonTube& tube : shopNeonTubes(shop, fixture))
         {
             const Color glass = haze.glowing(tube.emission);
