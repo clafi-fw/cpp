@@ -1138,6 +1138,21 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    FloatRect endWallCover(const Avenue& avenue, const Building& nearer)
+    {
+        const float ground = avenue.height - avenue.horizon;
+        const FloatPoint back = nearer.wallPoint(avenue, nearer.back, ground);
+        const FloatPoint front = nearer.wallPoint(avenue, nearer.front, nearer.roof, nearer.faceWidth);
+        FloatRect cover = FloatRect::FromPoints(back, front);
+        // The street wall and the end wall cover the full width only below both roof corners.
+        cover.top = std::max(front.y, nearer.wallPoint(avenue, nearer.back, nearer.roof).y);
+        const float travel = maxCameraTravel({ avenue.layoutWidth, avenue.height }) * k_cameraTravelScale;
+        const float sway = travel * k_viewFraction * k_cityParallax * k_buildingDepths.back();
+        // Adjacent layers move separately. Bilinear filtering samples both edges in the cached images.
+        const float scale = (avenue.frame.canvas.transform() * avenue.frame.toCanvas).getScaleFactor();
+        return cover.inflated(-sway - 2 / scale);
+    }
+
     void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
     {
         const auto& [side, index, back, front, curb, vanishingX, centerSlope, roof, floors, heightInStories, faceWidth,
@@ -1225,11 +1240,17 @@ namespace ClaFi::PathArt::HighWire
         const bool hasWideBalcony = balconyFloor < upperFloors && front > .65f && back < 1.35f && index % 2 == 0;
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop shop = shopAt(avenue.theme, index);
+        FloatRect coveredEndWall{};
         std::optional<RooftopNeonFace> neonInFront;
-        if (shouldDrawWindows && hasRooftopNeon(index + 1))
+        if (shouldDrawWindows && !building.facesSideStreet() && !building.isLastInRow())
         {
             forEachBuilding(avenue, front, std::numeric_limits<float>::infinity(), [&](const Building& nearer) {
-                if (nearer.index == index + 1)
+                if (nearer.index != index + 1)
+                {
+                    return;
+                }
+                coveredEndWall = endWallCover(avenue, nearer);
+                if (hasRooftopNeon(nearer.index))
                 {
                     neonInFront = rooftopNeonFace(avenue, nearer);
                 }
@@ -1248,8 +1269,11 @@ namespace ClaFi::PathArt::HighWire
         const auto endWall = [&](const float across, const float elevation) {
             return wall(front, elevation, across);
         };
-        const auto shouldDrawPane = [&](const FloatRect& bounds) {
-            return shouldDraw(bounds.inflated(k_jambWidthShare * std::max(bounds.width(), bounds.height())));
+        const auto framedPane = [](const FloatRect& bounds) {
+            return bounds.inflated(k_jambWidthShare * std::max(bounds.width(), bounds.height()));
+        };
+        const auto shouldDrawEndWindow = [&](const FloatRect& bounds) {
+            return !coveredEndWall.containsRect(bounds) && shouldDraw(bounds);
         };
         const int streetFacade = index + k_streetWindowSalt;
         for (int floor = 0; shouldDrawWindows && floor < upperFloors; ++floor)
@@ -1287,24 +1311,16 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float farEdge = bayDepth(bay, -k_streetWindowHalfWidth);
                 const float nearEdge = bayDepth(bay, k_streetWindowHalfWidth);
-                const float left = faceWidth * bayPosition(bay, -k_endWindowHalfWidth);
-                const float right = faceWidth * bayPosition(bay, k_endWindowHalfWidth);
                 const auto addStreetWindow = [&](PixelPath& openings) {
                     addWindow(openings, wall, farEdge, nearEdge);
                 };
-                const auto addEndWindow = [&](PixelPath& openings) {
-                    addWindow(openings, endWall, left, right);
-                };
                 FloatRect streetPane = FloatRect::FromPoints(wall(farEdge, lintel), wall(nearEdge, sill));
                 streetPane.unionWith(FloatRect::FromPoints(wall(farEdge, sill), wall(nearEdge, lintel)));
-                const FloatRect pane = FloatRect::FromPoints(endWall(left, lintel), endWall(right, sill));
-                const bool shouldDrawStreetPane = shouldDrawPane(streetPane);
-                const bool shouldDrawEndPane = shouldDrawPane(pane);
+                const bool shouldDrawStreetPane = shouldDraw(framedPane(streetPane));
                 const bool reflectsIceCream = index == k_grayCatBuilding && bay == k_iceCreamReflectionBay
                     && (floor == k_iceCreamReflectionFloor || floor == k_iceCreamReflectionFloor + 1);
                 const Room streetRoom = roomAt(streetFacade, floor, bay, reflectsIceCream ? 0 : streetLitShare,
                     shouldDrawStreetPane);
-                const Room endRoom = roomAt(index, floor, bay, endLitShare, shouldDrawEndPane);
                 const auto hangCurtains = [&](const Room& room, const auto& point, const float start, const float end) {
                     if (room.curtainOpening > k_curtainShare)
                     {
@@ -1316,7 +1332,6 @@ namespace ClaFi::PathArt::HighWire
                     });
                 };
                 hangCurtains(streetRoom, wall, farEdge, nearEdge);
-                hangCurtains(endRoom, endWall, left, right);
                 if (shouldDrawStreetPane)
                 {
                     addFrame(streetWindows, wall, farEdge, nearEdge);
@@ -1328,23 +1343,36 @@ namespace ClaFi::PathArt::HighWire
                     litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
                         * std::midpoint(farEdge, nearEdge);
                 }
-                const bool behindNeon = endRoom.isLit && neonInFront && neonInFront->overlaps(pane);
-                if (shouldDrawEndPane)
-                {
-                    addFrame(endWindows, endWall, left, right);
-                    addEndWindow(behindNeon ? endWindows.behindNeon : roomPanes(endWindows, endRoom));
-                }
-                if (endRoom.isLit && !behindNeon)
-                {
-                    addEndWindow(litEndWindows);
-                    windowGlowReach = k_windowGlowShare * pane.shortSide();
-                }
                 const bool isWide = hasWideBalcony && floor == balconyFloor && bay == balconyBay;
                 if (floor % 3 == 1 || isWide)
                 {
                     const float halfSpan = isWide ? .39f : .34f;
                     addBalcony(balconies, wall, bayDepth(bay, -halfSpan), bayDepth(bay, halfSpan),
                         sill, story, isWide);
+                }
+
+                const float left = faceWidth * bayPosition(bay, -k_endWindowHalfWidth);
+                const float right = faceWidth * bayPosition(bay, k_endWindowHalfWidth);
+                const FloatRect pane = FloatRect::FromPoints(endWall(left, lintel), endWall(right, sill));
+                const bool shouldDrawEndPane = shouldDrawEndWindow(framedPane(pane));
+                const float glowReach = k_windowGlowShare * pane.shortSide();
+                // The glow can reach past the nearer wall even when the frame is hidden.
+                if (!shouldDrawEndPane && !shouldDrawEndWindow(pane.inflated(2 * glowReach)))
+                {
+                    continue;
+                }
+                const Room endRoom = roomAt(index, floor, bay, endLitShare, shouldDrawEndPane);
+                const bool behindNeon = endRoom.isLit && neonInFront && neonInFront->overlaps(pane);
+                if (shouldDrawEndPane)
+                {
+                    hangCurtains(endRoom, endWall, left, right);
+                    addFrame(endWindows, endWall, left, right);
+                    addWindow(behindNeon ? endWindows.behindNeon : roomPanes(endWindows, endRoom), endWall, left, right);
+                }
+                if (endRoom.isLit && !behindNeon)
+                {
+                    addWindow(litEndWindows, endWall, left, right);
+                    windowGlowReach = glowReach;
                 }
             }
         }
