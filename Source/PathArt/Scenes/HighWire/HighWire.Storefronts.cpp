@@ -499,7 +499,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawStorefront(const Avenue& avenue, const SceneFrame& frame, const Building& building,
         const float ground, const float story, const Shop& shop, const Color streetPaint,
-        const Color endPaint, const Color endGlass, const FloatRect& coveredEndWall, const float archDrop)
+        const Color endPaint, const Color endGlass, const bool hasEndStorefront, const float archDrop)
     {
         const auto depthAt = [&](const float along) {
             return std::lerp(building.back, building.front, along);
@@ -514,6 +514,13 @@ namespace ClaFi::PathArt::HighWire
         const float transom = k_transom - archDrop;
         const float transomTop = k_transomTop - archDrop;
         const float transomCenter = std::midpoint(transom, transomTop);
+        const auto forEachWindow = [](const bool cornerDisplay, const auto& visit) {
+            forEachDisplayBay(visit);
+            if (cornerDisplay)
+            {
+                visit(k_shopDoorStart, k_shopDoorEnd);
+            }
+        };
         const auto drawFace = [&](const auto& atHeight, const auto& canopyEdge, const Color paint, const bool cornerDisplay) {
             if (frame.canvas.backend()->type() == BackendType::Cpu)
             {
@@ -550,63 +557,22 @@ namespace ClaFi::PathArt::HighWire
                 frame.fillPath(panel, brush);
             };
             fillPanel(0, 1, 0, k_shopFacadeFloors, SolidColor{ haze(paint) });
-            const float windowSill = cornerDisplay ? .045f : k_shopWindowSill;
-            const float glow = 2 * k_displayGlowShare * (crown - windowSill) * story * building.front;
-            const auto shouldDrawBay = [&](const float start, const float end) {
-                if (isAvenueFace || coveredEndWall.empty())
-                {
-                    return true;
-                }
-                const FloatRect glass = FloatRect::FromPoints(atHeight(start, crown), atHeight(end, windowSill));
-                FloatRect bounds = glass.inflated(glow);
-                bounds.unionWith(FloatRect::FromPoints(atHeight(start - .015f, windowSill - .04f),
-                    atHeight(end + .015f, windowSill)));
-                return !coveredEndWall.containsRect(bounds);
-            };
-            const bool shouldDrawCounter = shouldDrawBay(k_counterBay.start, k_counterBay.end);
-            const bool shouldDrawShelf = shouldDrawBay(k_shelfBay.start, k_shelfBay.end);
-            const bool shouldDrawDoor = !cornerDisplay && (shouldDrawBay(k_shopDoorStart, k_shopDoorEnd)
-                || !coveredEndWall.containsRect(FloatRect::FromPoints(atHeight(k_canopyStart, 0),
-                    canopyEdge(k_canopyEnd, k_canopyTop))));
-            if (!shouldDrawCounter && !shouldDrawShelf && !shouldDrawDoor)
-            {
-                return;
-            }
-            const auto forEachVisibleWindow = [&](const auto& visit) {
-                if (shouldDrawCounter)
-                {
-                    visit(k_counterBay.start, k_counterBay.end);
-                }
-                if (shouldDrawShelf)
-                {
-                    visit(k_shelfBay.start, k_shelfBay.end);
-                }
-                if (cornerDisplay)
-                {
-                    visit(k_shopDoorStart, k_shopDoorEnd);
-                }
-            };
             const SolidColor joinery = { haze(shop.joineryColor(paint)) };
             const Color ink = Color::between(paint, shop.windowLight, .19f);
             const DisplayPaint display{ ink, accent, ivory, haze };
-            if (shouldDrawCounter)
-            {
-                fillPanel(.035f, .37f, windowSill - .04f, windowSill, joinery);
-            }
-            if (shouldDrawShelf)
-            {
-                fillPanel(.56f, .965f, windowSill - .04f, windowSill, joinery);
-            }
+            const float windowSill = cornerDisplay ? .045f : k_shopWindowSill;
+            fillPanel(.035f, .37f, windowSill - .04f, windowSill, joinery);
+            fillPanel(.56f, .965f, windowSill - .04f, windowSill, joinery);
             if (cornerDisplay)
             {
                 fillPanel(k_shopDoorStart, k_shopDoorEnd, windowSill - .04f, windowSill, joinery);
             }
 
             PixelPath displayWindows;
-            forEachVisibleWindow([&](const float start, const float end) {
+            forEachWindow(cornerDisplay, [&](const float start, const float end) {
                 addArchedWindow(displayWindows, atHeight, start, end, windowSill, transomTop, crown);
             });
-            if (shouldDrawDoor)
+            if (!cornerDisplay)
             {
                 addArchedWindow(displayWindows, atHeight, k_shopDoorStart, k_shopDoorEnd, .78f, transomTop, crown);
             }
@@ -616,7 +582,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint bottom = top + normal * ((atHeight(.5f, windowSill).y - top.y) * normal.y);
             frame.fillPath(displayWindows, shopWindowGradient(top, bottom, shop, paint, haze));
 
-            if (shouldDrawDoor)
+            if (!cornerDisplay)
             {
                 constexpr float k_doorGlassHead{ k_doorHeight - .035f };
                 fillPanel(k_shopDoorStart, k_shopDoorEnd, 0, k_doorHeight,
@@ -632,7 +598,7 @@ namespace ClaFi::PathArt::HighWire
 
             PixelPath fittings;
             const auto finishWindows = [&] {
-                forEachVisibleWindow([&](const float start, const float end) {
+                forEachWindow(cornerDisplay, [&](const float start, const float end) {
                     addPanel(fittings, start, end, transom, transomTop);
                     displayWindows.moveTo(atHeight(start, transomCenter));
                     displayWindows.lineTo(atHeight(end, transomCenter));
@@ -654,14 +620,16 @@ namespace ClaFi::PathArt::HighWire
 
             const bool hasRaisedCounter = cornerDisplay || shop.kind == ShopKind::Glasses;
             const float counterHeight = hasRaisedCounter ? .46f : .25f;
+            const FloatPoint farCounter = atHeight(k_shelfBay.start, counterHeight);
+            const FloatPoint nearCounter = atHeight(k_shelfBay.end, counterHeight);
+            const FloatPoint shelfAxis = (nearCounter - farCounter) * (1.0f / 30);
+            const float upright = (atHeight(.76f, 0).y - atHeight(.76f, 1).y) / 25;
+            const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
+                .e = farCounter.x, .f = farCounter.y });
             PixelPath brass;
             {
                 const ScopedCanvasClip clipScope{ frame.canvas, displayWindows, &frame.toCanvas };
                 const auto addPendant = [&](const float x, const float lampHeight) {
-                    if (x < k_shopDoorCenter ? !shouldDrawCounter : !shouldDrawShelf)
-                    {
-                        return;
-                    }
                     addPanel(fittings, x - .002f, x + .002f, lampHeight, transom);
                     addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
                         atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
@@ -695,36 +663,24 @@ namespace ClaFi::PathArt::HighWire
                         addPendant(x, k_transom - .30f);
                     }
                 }
-                if (shouldDrawShelf)
-                {
-                    const FloatPoint farCounter = atHeight(k_shelfBay.start, counterHeight);
-                    const FloatPoint nearCounter = atHeight(k_shelfBay.end, counterHeight);
-                    const FloatPoint shelfAxis = (nearCounter - farCounter) * (1.0f / 30);
-                    const float upright = (atHeight(.76f, 0).y - atHeight(.76f, 1).y) / 25;
-                    const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
-                        .e = farCounter.x, .f = farCounter.y });
-                    drawShopMerchandise(shelf, shop.kind, display);
-                }
+                drawShopMerchandise(shelf, shop.kind, display);
 
-                if (shouldDrawCounter)
+                const FloatPoint counterCenter = atHeight(.205f, counterHeight);
+                const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
+                const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
+                FloatPoint counterAxis{ counterWidth / 23, 0 };
+                if (isAvenueFace || cafe)
                 {
-                    const FloatPoint counterCenter = atHeight(.205f, counterHeight);
-                    const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
-                    const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
-                    FloatPoint counterAxis{ counterWidth / 23, 0 };
-                    if (isAvenueFace || cafe)
-                    {
-                        const FloatPoint alongStreet = counterCenter - FloatPoint{ building.vanishingX, avenue.horizon };
-                        counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
-                    }
-                    else if (shop.kind == ShopKind::Records)
-                    {
-                        counterAxis.x *= building.side;
-                    }
-                    const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
-                        .e = counterCenter.x, .f = counterCenter.y });
-                    drawCounterDisplay(counter, shop.kind, display);
+                    const FloatPoint alongStreet = counterCenter - FloatPoint{ building.vanishingX, avenue.horizon };
+                    counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
                 }
+                else if (shop.kind == ShopKind::Records)
+                {
+                    counterAxis.x *= building.side;
+                }
+                const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
+                    .e = counterCenter.x, .f = counterCenter.y });
+                drawCounterDisplay(counter, shop.kind, display);
                 if (cornerDisplay)
                 {
                     const FloatPoint base = atHeight(k_shopDoorCenter, counterHeight);
@@ -734,7 +690,7 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
 
-            forEachVisibleWindow([&](const float start, const float end) {
+            forEachWindow(cornerDisplay, [&](const float start, const float end) {
                 if (hasRaisedCounter)
                 {
                     fillPanel(start, end, windowSill, counterHeight, SolidColor{ haze(ink).withOpacity(.22f) });
@@ -743,28 +699,30 @@ namespace ClaFi::PathArt::HighWire
             });
             finishWindows();
             frame.fillPath(brass, SolidColor{ haze.glowing(ivory) });
-            if (shouldDrawDoor)
+            if (!cornerDisplay)
             {
                 drawDoorCanopy(frame, atHeight, canopyEdge, display);
             }
         };
         if (building.facesSideStreet())
         {
-            const auto drawWindowGlow = [&](const float start, const float end) {
+            forEachWindow(true, [&](const float start, const float end) {
                 const float center = building.faceWidth * std::midpoint(start, end);
                 const FloatPoint base = building.wallPoint(avenue, building.front, ground, center);
                 const float spread = .77f * story;
                 const float width = building.faceWidth * (end - start);
                 frame.drawGlow(base, spread * building.front, displayLight.withOpacity(.46f), spread / width);
-            };
-            forEachDisplayBay(drawWindowGlow);
-            drawWindowGlow(k_shopDoorStart, k_shopDoorEnd);
+            });
         }
         drawFace([&](const float along, const float height) {
             return building.wallPoint(avenue, depthAt(along), ground - height * story);
         }, [&](const float along, const float height) {
             return building.wallPoint(avenue, depthAt(along), ground - height * story, -.38f * story);
         }, streetPaint, false);
+        if (!hasEndStorefront)
+        {
+            return;
+        }
         // The end canopy extends toward the camera. Depth is the reciprocal of distance.
         const float edgeDepth = 1 / (1 / building.front - .014f);
         drawFace([&](const float along, const float height) {

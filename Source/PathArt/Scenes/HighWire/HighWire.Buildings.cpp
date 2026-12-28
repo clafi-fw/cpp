@@ -829,7 +829,7 @@ namespace ClaFi::PathArt::HighWire
                 .radiusY = 1,
                 .stops = { { 0, shop.neon.withOpacity(strength) }, { 1, shop.neon.withOpacity(0) } }
             });
-            drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint, {});
+            drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint, true);
             for (ShopSign sign : signs)
             {
                 sign.depth *= 1.2f;
@@ -897,7 +897,7 @@ namespace ClaFi::PathArt::HighWire
         }
         const SceneFrame mirror = frame.within(Matrix3x2::Translation(corner.x, corner.y - avenue.horizon));
         // The arches reach halfway up the fourth row of glass above the ice cream shop.
-        drawStorefront(avenue, mirror, opposite, 0, 1.42f * story, cafe, paint, paint, tint, {}, .14f);
+        drawStorefront(avenue, mirror, opposite, 0, 1.42f * story, cafe, paint, paint, tint, true, .14f);
     }
 
     struct ReflectedTube
@@ -1142,7 +1142,6 @@ namespace ClaFi::PathArt::HighWire
     struct EndWallCover
     {
         FloatRect upperFloors{};
-        FloatRect storefront{};
         FloatRect belowRidge{};
         FloatPoint ridgeCorner{};
         float ridgeSlope{};
@@ -1203,14 +1202,6 @@ namespace ClaFi::PathArt::HighWire
             // Inside the wall bounds, leave one pixel along the sloping edge for antialiasing.
             const float ridgeMargin = sway * shift + 1 / scale;
             result.ridgeCorner = { nearRidge.x - std::copysign(ridgeMargin, result.ridgeSlope), nearRidge.y + ridgeMargin };
-        }
-        // The foot of the street wall slopes down toward the camera. Move along it until the doorway is covered.
-        const float depth = nearer.back + margin / ground;
-        if (depth <= nearer.front)
-        {
-            const FloatPoint corner = nearer.wallPoint(avenue, depth, ground);
-            result.storefront = FloatRect::FromPoints(corner, { front.x, cover.top }).inflated(-margin);
-            result.storefront.bottom = back.y;
         }
         return result;
     }
@@ -1304,9 +1295,9 @@ namespace ClaFi::PathArt::HighWire
         const int balconyBay = side < 0 ? 2 : 1 + index % 3;
         const Shop shop = shopAt(avenue.theme, index);
         std::vector<EndWallCover> covers;
-        FloatRect storefrontCover{};
+        const bool hasExposedEnd = building.facesSideStreet() || building.isLastInRow();
         std::optional<RooftopNeonFace> neonInFront;
-        if ((shouldDrawWindows || shouldDrawStorefront) && !building.facesSideStreet() && !building.isLastInRow())
+        if (shouldDrawWindows && !hasExposedEnd)
         {
             const BridgeShadow bridge{ avenue };
             const float outer = wall(front, roof, faceWidth).x;
@@ -1317,12 +1308,7 @@ namespace ClaFi::PathArt::HighWire
                     return;
                 }
                 covers.push_back(endWallCover(avenue, bridge, building, nearer));
-                if (nearer.index != index + 1)
-                {
-                    return;
-                }
-                storefrontCover = covers.back().storefront;
-                if (shouldDrawWindows && hasRooftopNeon(nearer.index))
+                if (nearer.index == index + 1 && hasRooftopNeon(nearer.index))
                 {
                     neonInFront = rooftopNeonFace(avenue, nearer);
                 }
@@ -1333,7 +1319,7 @@ namespace ClaFi::PathArt::HighWire
         const Color endPaint = Color::between(shopPaint, shadow, k_endShade);
         if (shouldDrawStorefront)
         {
-            drawStorefront(avenue, frame, building, ground, story, shop, streetPaint, endPaint, endGlass, storefrontCover);
+            drawStorefront(avenue, frame, building, ground, story, shop, streetPaint, endPaint, endGlass, hasExposedEnd);
         }
         const auto bayDepth = [&](const int bay, const float offset) {
             return std::lerp(back, front, bayPosition(bay, offset));
