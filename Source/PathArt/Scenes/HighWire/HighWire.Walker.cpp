@@ -1698,14 +1698,16 @@ namespace ClaFi::PathArt::HighWire
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
         const CityColors colors = { avenue.theme };
+        const bool night = avenue.theme == HighWireTheme::Night;
         const bool twilight = avenue.theme == HighWireTheme::Twilight;
         const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFDCF1FF, 0xFFF9F9F9, 0xFFC7FF81 });
-        const float moonExposure = twilight ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
+        const float moonExposure = night || twilight
+            ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
         const auto& palette = cityPalette(avenue.theme);
         const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
         const Color sunRim = warmSun ? palette.sunGlow : palette.sunDisk;
         const float sunExposure = std::lerp(.665f, .30f, strength * strength);
-        const Color rim = avenue.theme == HighWireTheme::Night
+        const Color rim = night
             ? Color{ 0xFFB5E2FF }.withOpacity(std::lerp(.65f, .78f, strength))
             : (moonlit ? moonRim : sunRim).withOpacity((moonlit ? .48f : .64f) * strength);
         // Keep some daylight on the figure even as she crosses the sun.
