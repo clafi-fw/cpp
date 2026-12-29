@@ -6,6 +6,7 @@ import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.Buildings;
 import ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Railway;
+import ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneLayer;
@@ -492,17 +493,14 @@ namespace ClaFi::PathArt::HighWire
         constexpr FloatPoint k_center{ 24, 100 };
         sky.drawGlow(k_center, 42, colors.halo);
         sky.drawGlow(k_center, 16, colors.glow);
-        sky.fillCircle(k_center, 7.6f, LinearGradient::Simple({ 24, 92 }, { 24, 108 }, colors.diskTop, colors.diskBottom));
         if (night)
         {
-            PixelPath maria;
-            maria.moveTo(20, 96);
-            maria.cubicTo({ 22, 94 }, { 25, 96 }, { 23, 98 });
-            maria.quadTo({ 20, 100 }, { 22, 104 });
-            maria.cubicTo({ 18, 104 }, { 17, 99 }, { 20, 96 });
-            maria.close();
-            sky.fillPath(maria, SolidColor{ 0x355276A1 });
-            sky.fillCircle({ 26, 103 }, 1.4f, SolidColor{ 0x30466798 });
+            Moon::drawSurface(sky, k_center, 7.6f, Color::between(colors.diskBottom, colors.top, .60f), colors.diskTop);
+        }
+        else
+        {
+            sky.fillCircle(k_center, 7.6f, LinearGradient::Simple(
+                { 24, 92 }, { 24, 108 }, colors.diskTop, colors.diskBottom));
         }
 
         // Each bank spans a fraction of its depth. A negative width reverses the trailing edge.

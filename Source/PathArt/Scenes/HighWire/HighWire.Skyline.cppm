@@ -2,6 +2,7 @@ export module ClaFi.PathArt.HighWire.Skyline;
 
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneLayer;
+import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -27,6 +28,17 @@ namespace ClaFi::PathArt::HighWire
 
     export float skyBottom(const Avenue&);
     export void drawSky(const Avenue&);
+
+    export class Moon
+    {
+    public:
+        explicit Moon(HighWireTheme);
+    public:
+        void draw(const Avenue&);
+        static void drawSurface(const SceneFrame& frame, FloatPoint center, float radius, Color shade, Color highlight);
+    private:
+        SceneLayer m_surface;
+    };
 
     export class CloudBanks
     {

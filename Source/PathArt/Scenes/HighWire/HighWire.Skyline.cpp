@@ -55,46 +55,166 @@ namespace ClaFi::PathArt::HighWire
         noReach("Unknown city sky");
     }
 
-    void drawSunOrMoon(const Avenue& avenue)
+    namespace
     {
-        const SceneFrame& frame = avenue.frame;
-        const FloatPoint sun = sunPosition(avenue);
-        const SceneTheme& palette = cityPalette(avenue.theme);
-        const CitySky colors = skyColors(avenue.theme);
-        frame.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
-            { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
-            palette.sunDisk, colors.diskBottom));
-        if (isMoonlit(avenue.theme) && isVisible(frame, FloatRect::FromCenter(sun, FloatPoint{ k_sunRadius })))
+        std::uint32_t lunarCell(const int x, const int y)
         {
-            constexpr float k_moonDrawingRadius{ 34 };
-            const SceneFrame moon = frame.within(Matrix3x2::Translation(sun)
-                * Matrix3x2::Scale(k_sunRadius / k_moonDrawingRadius));
-            PixelPath maria;
-            maria.moveTo(-26, -8);
-            maria.cubicTo({ -26, -16 }, { -17, -23 }, { -12, -20 });
-            maria.quadTo({ -9, -23 }, { -5, -17 });
-            maria.cubicTo({ -5, -12 }, { -9, -9 }, { -7, -5 });
-            maria.quadTo({ -2, -2 }, { -5, 3 });
-            maria.cubicTo({ -9, 6 }, { -9, 14 }, { -16, 13 });
-            maria.quadTo({ -23, 9 }, { -22, 3 });
-            maria.quadTo({ -29, -1 }, { -26, -8 });
-            maria.close();
-            maria.moveTo(1, -14);
-            maria.cubicTo({ 2, -19 }, { 10, -20 }, { 12, -16 });
-            maria.quadTo({ 13, -11 }, { 18, -9 });
-            maria.cubicTo({ 23, -5 }, { 18, 1 }, { 13, -2 });
-            maria.quadTo({ 8, -3 }, { 8, -7 });
-            maria.quadTo({ 0, -6 }, { 1, -14 });
-            maria.close();
-            moon.fillPath(maria, LinearGradient::Simple({ -22, -18 }, { 10, 15 }, 0x327B92AA, 0x127B92AA));
-            for (int crater = 0; crater < 24; ++crater)
+            std::uint32_t bits = static_cast<std::uint32_t>(x) * 0x9E3779B1u
+                + static_cast<std::uint32_t>(y) * 0x85EBCA77u;
+            bits = (bits ^ (bits >> 16)) * 0x7FEB352Du;
+            return (bits ^ (bits >> 15)) * 0x846CA68Bu;
+        }
+
+        float lunarNoise(const FloatPoint point)
+        {
+            const IntPoint cell = point.flooredToInt();
+            const FloatPoint offset = point - cell.toFloat();
+            const auto corner = [](const int x, const int y) {
+                return static_cast<float>(lunarCell(x, y) >> 8) / 8388608.0f - 1;
+            };
+            const float across = smoothStep(0, 1, offset.x);
+            const float down = smoothStep(0, 1, offset.y);
+            return std::lerp(
+                std::lerp(corner(cell.x, cell.y), corner(cell.x + 1, cell.y), across),
+                std::lerp(corner(cell.x, cell.y + 1), corner(cell.x + 1, cell.y + 1), across), down);
+        }
+
+        // The near side faces the viewer with north up. Distances are in lunar radii.
+        float lunarBasinDistanceSquared(const FloatPoint point)
+        {
+            struct Basin
             {
-                const float angle = k_2Pi * pseudoRandom(crater, 74);
-                const float distance = 31 * std::sqrt(pseudoRandom(crater, 57));
-                const float radius = .55f + 1.65f * pseudoRandom(crater, 36);
-                const FloatPoint center = pointOnCircle({}, distance, angle);
-                moon.fillEllipse(center, radius, .78f * radius, SolidColor{ 0x2574839E });
+                FloatPoint center;
+                FloatSize radii;
+            };
+            constexpr Basin k_basins[] = {
+                { { -.23f, -.55f }, { .31f, .25f } }, // Imbrium
+                { { -.46f, -.64f }, { .09f, .08f } },
+                { { -.09f, -.85f }, { .46f, .047f } }, // Frigoris
+                { { -.52f, -.39f }, { .21f, .27f } }, // Procellarum
+                { { -.72f, -.27f }, { .135f, .31f } },
+                { { -.85f, -.12f }, { .062f, .25f } },
+                { { -.87f, .09f }, { .031f, .067f } }, // Grimaldi
+                { { -.65f, .02f }, { .225f, .25f } },
+                { { -.40f, .09f }, { .18f, .17f } },
+                { { -.27f, .33f }, { .202f, .178f } }, // Nubium
+                { { -.58f, .40f }, { .12f, .12f } }, // Humorum
+                { { -.18f, -.075f }, { .18f, .12f } },
+                { { .017f, -.017f }, { .094f, .052f } },
+                { { .06f, -.24f }, { .09f, .075f } }, // Vaporum
+                { { .26f, -.45f }, { .19f, .175f } }, // Serenitatis
+                { { .46f, -.15f }, { .20f, .195f } }, // Tranquillitatis
+                { { .39f, -.275f }, { .13f, .12f } },
+                { { .64f, -.05f }, { .14f, .092f } },
+                { { .71f, .065f }, { .125f, .205f } }, // Fecunditatis
+                { { .55f, .255f }, { .11f, .123f } }, // Nectaris
+                { { .81f, -.295f }, { .088f, .14f } } // Crisium
+            };
+            float distanceSquared = 2;
+            for (const Basin& basin : k_basins)
+            {
+                const FloatPoint offset = (point - basin.center) / basin.radii;
+                distanceSquared = std::min(distanceSquared, offset.lengthSquared());
             }
+            return distanceSquared;
+        }
+
+        float craterRelief(const FloatPoint surface)
+        {
+            const IntPoint cell = surface.flooredToInt();
+            const std::uint32_t bits = lunarCell(cell.x, cell.y);
+            const FloatPoint center = {
+                .25f + (bits & 255) / 512.0f,
+                .25f + ((bits >> 8) & 255) / 512.0f
+            };
+            const float size = ((bits >> 16) & 255) / 255.0f;
+            const float radius = .045f + .15f * size * size;
+            const FloatPoint offset = (surface - cell.toFloat() - center) / radius;
+            const float distance = std::sqrt(offset.lengthSquared());
+            const float wall = 1 - smoothStep(0, .34f, std::abs(distance - .88f));
+            const float floor = 1 - smoothStep(.55f, .85f, distance);
+            const float slope = offset.dot({ .8f, .6f });
+            return wall * (.17f - .16f * slope) + floor * (.21f * slope - .12f);
+        }
+
+        float craterRays(const FloatPoint point, const float depth, const FloatPoint center,
+            const float radius, const float reach)
+        {
+            // Rays follow great circles across the surface.
+            const float centerDepth = std::sqrt(1 - center.lengthSquared());
+            const FloatPoint offset = point - center;
+            const float distance = std::sqrt(offset.lengthSquared() + (depth - centerDepth) * (depth - centerDepth));
+            if (distance >= reach)
+            {
+                return 0;
+            }
+            const float rim = distance / radius;
+            const FloatPoint tangent = point * centerDepth - center * depth;
+            const FloatPoint direction = tangent / std::max(radius, std::sqrt(tangent.lengthSquared()));
+            const float streaks = lunarNoise(direction * 13 + center) + .55f * lunarNoise(direction * 38);
+            const float rays = smoothStep(.24f, 1.10f, streaks) * (1 - smoothStep(0, reach, distance));
+            const float ejecta = 1 - smoothStep(0, 6, rim);
+            const float wall = 1 - smoothStep(.88f, 1.32f, rim);
+            const float floor = 1 - smoothStep(.44f, .76f, rim);
+            return .39f * wall - .43f * floor + .16f * ejecta + .24f * rays;
+        }
+
+        Color lunarColor(const FloatPoint point, const Color shade, const Color highlight)
+        {
+            const float depth = std::sqrt(std::max(0.0f, 1 - point.lengthSquared()));
+            // The equal-area projection foreshortens small craters at the limb.
+            const FloatPoint surface = point / std::sqrt(.5f + .5f * depth);
+            const FloatPoint tilted = {
+                .8f * surface.x - .6f * surface.y,
+                .6f * surface.x + .8f * surface.y
+            };
+            const float broad = lunarNoise(surface * 8);
+            const float hills = lunarNoise(tilted * 23);
+            const float rock = lunarNoise(surface * 64);
+            const float grain = lunarNoise(tilted * 135);
+            const FloatPoint coast = {
+                .048f * broad + .023f * hills + .016f * rock + .009f * grain,
+                .046f * lunarNoise(tilted * 10) + .027f * lunarNoise(surface * 32) + .016f * lunarNoise(tilted * 90)
+            };
+            const float distanceSquared = lunarBasinDistanceSquared(point + coast);
+            const float plains = 1 - .8f * smoothStep(.82f, 1.08f, distanceSquared)
+                - .2f * smoothStep(.14f, 1.6f, distanceSquared);
+            const float elevation = .063f * broad;
+            const float relief = elevation + .067f * hills + .078f * rock + .091f * grain
+                + craterRelief(surface * 5) + .86f * craterRelief(tilted * 12) + .65f * craterRelief(surface * 31);
+            const FloatPoint terrain = point + coast * .079f;
+            const float tycho = craterRays(terrain, depth, { -.14f, .685f }, .027f, 1.38f);
+            const float copernicus = craterRays(terrain, depth, { -.335f, -.17f }, .029f, .54f);
+            const float kepler = craterRays(terrain, depth, { -.61f, -.14f }, .013f, .32f);
+            const float aristarchus = craterRays(terrain, depth, { -.696f, -.4f }, .014f, .18f);
+            const float basalt = .42f + .13f * lunarNoise(tilted * 4);
+            const auto groundAlbedo = [basalt](const float coverage, const float height) {
+                return .865f - basalt * coverage + height * (1 - .42f * coverage);
+            };
+            const float albedo = groundAlbedo(plains, relief)
+                + (tycho + copernicus + kepler + aristarchus) * (.89f + .58f * rock);
+            const float incidence = depth - .26f * point.x - .085f * point.y + .07f * relief;
+            const float light = .78f + .22f * smoothStep(.03f, .89f, incidence)
+                - .39f * (1 - smoothStep(-.16f, .15f, incidence));
+            const float brightness = std::min(1.0f, light * albedo - .074f * point.y);
+
+            // Set the exposure from the broad terrain so crater rims and shadows share it.
+            const float basin = 1 - smoothStep(0, 2, distanceSquared);
+            const float ground = groundAlbedo(basin, elevation);
+            const float base = light * ground - .074f * point.y;
+            const float dimming = std::max(smoothStep(.50f, .87f, base), 2.5f * (brightness - .68f));
+            Color color = Color::between(shade, highlight, brightness - .18f * dimming);
+            color.blend(0xFF000000, .0975f * dimming);
+            return color;
+        }
+
+        template<HighWireTheme theme>
+        void drawMoonLayer(const SceneFrame& frame)
+        {
+            const Color shade = Color::between(skyColors(theme).diskBottom, cityPalette(theme).skyTop, .60f);
+            const Color highlight = Color::between(cityPalette(theme).sunDisk, 0xFFFFFFFF, .53f);
+            const float radius = frame.width * .5f;
+            Moon::drawSurface(frame, FloatPoint{ radius }, radius, shade, highlight);
         }
     }
 
@@ -828,8 +948,78 @@ namespace ClaFi::PathArt::HighWire
             } });
             sky.drawGlow(sun, 205, palette.sunGlow, 0.78f);
             sky.drawGlow(sun, 96, colors.innerGlow);
+            sky.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
+                { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
+                palette.sunDisk, colors.diskBottom));
         }
-        drawSunOrMoon(avenue);
+    }
+
+    Moon::Moon(const HighWireTheme theme)
+        :
+        m_surface{ theme == HighWireTheme::Twilight ? drawMoonLayer<HighWireTheme::Twilight>
+            : drawMoonLayer<HighWireTheme::Night>, SceneLayer::Sampling::Bilinear }
+    {
+    }
+
+    void Moon::draw(const Avenue& avenue)
+    {
+        const SceneFrame& frame = avenue.frame;
+        const FloatRect disk = FloatRect::FromCenter(sunPosition(avenue), FloatPoint{ k_sunRadius });
+        if (!isVisible(frame, disk))
+        {
+            return;
+        }
+
+        // Keep the rim at full resolution while the sky and halo use the half-size cache.
+        const float diameter = disk.width() * frame.toCanvas.getScaleFactor();
+        const float side = std::exp2(.5f * std::ceil(2 * std::log2(diameter)));
+        const FloatSize size = { side, side };
+        m_surface.prepare(SceneParams::FromCanvas(frame.canvas, FloatRect::FromSize(size)));
+        const SceneFrame moon = {
+            frame.canvas,
+            side,
+            side,
+            1,
+            frame.toCanvas * Matrix3x2::FromExtent({}, size, disk)
+        };
+        m_surface.draw(moon, {}, SceneLayer::ZoomDetail::Prepared);
+    }
+
+    void Moon::drawSurface(const SceneFrame& frame, const FloatPoint center, const float radius,
+        const Color shade, const Color highlight)
+    {
+        const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas
+            * Matrix3x2::Translation(center) * Matrix3x2::Scale(radius);
+        const Matrix3x2 toMoon = Matrix3x2::RotationDeg(-22) * toPixels.inverse();
+        const float pixelRadius = toPixels.getScaleFactor();
+        const FloatRect bounds = toPixels.mapRect({ -1, -1, 1, 1 });
+        const ScopedCanvasTransform pixels{ frame.canvas };
+        frame.canvas.stagingDraw(bounds, [&](const PixelView view, const Matrix3x2&) {
+            const IntRect area = view.clippedPixels();
+            if (area.empty())
+            {
+                return;
+            }
+            constexpr int k_bandHeight{ 32 };
+            spreadOverCores((area.height() + k_bandHeight - 1) / k_bandHeight, [&](const int band) {
+                const int top = area.top + band * k_bandHeight;
+                const int bottom = std::min(top + k_bandHeight, area.bottom);
+                for (int y = top; y < bottom; ++y)
+                {
+                    Color* pixel = view.scanLineAbs(IntPoint{ area.left, y });
+                    for (int x = area.left; x < area.right; ++x, ++pixel)
+                    {
+                        const FloatPoint point = toMoon.transform({ x + .5f, y + .5f });
+                        const float coverage = .5f + pixelRadius * (1 - std::sqrt(point.lengthSquared()));
+                        if (coverage > 0)
+                        {
+                            const Color color = lunarColor(point, shade, highlight);
+                            *pixel = Color::between(*pixel, color, coverage);
+                        }
+                    }
+                }
+            });
+        });
     }
 
     CloudBanks::CloudBanks(const HighWireTheme theme)

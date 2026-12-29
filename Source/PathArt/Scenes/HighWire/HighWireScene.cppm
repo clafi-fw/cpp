@@ -113,6 +113,7 @@ namespace ClaFi::PathArt
 
             HighWire::HighWireTheme lighting;
             ProgressiveSceneLayer sky;
+            HighWire::Moon moon;
             HighWire::CloudBanks clouds;
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;

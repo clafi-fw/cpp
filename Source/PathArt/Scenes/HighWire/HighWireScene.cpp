@@ -453,6 +453,7 @@ namespace ClaFi::PathArt
         :
         lighting{ theme },
         sky{ cityLayer<drawSky>(theme, 0.5f) },
+        moon{ theme },
         clouds{ theme },
         buildings{
             cityLayer<drawBuildings<0>>(theme), cityLayer<drawBuildings<1>>(theme),
@@ -736,6 +737,7 @@ namespace ClaFi::PathArt
             if (isMoonlit(city.lighting))
             {
                 drawNightStars(street, cycle, openingViewTop(street));
+                city.moon.draw(street);
             }
             drawCityLightning(street, weather.bounds, m_themes.worn(), cycle);
         }
