@@ -1673,12 +1673,12 @@ namespace ClaFi::PathArt::HighWire
             .radiusX = std::abs(near.x - corner.x) * 1.30f,
             .radiusY = 7.6f * story * building.back,
             .stops = {
-                { 0, light(stone, .58f) }, { .27f, light(stone, .43f) },
-                { .64f, light(stone, .15f) }, { 1, light(stone, 0) }
+                { 0, light(stone, .36f) }, { .27f, light(stone, .27f) },
+                { .64f, light(stone, .09f) }, { 1, light(stone, 0) }
             }
         });
         frame.fillRectangle(endWall, LinearGradient::Simple(near, wall(building.front, building.roof + 5.5f * story),
-            light(0xFF648BB6, .10f), light(0xFF648BB6, 0)));
+            light(0xFF648BB6, .06f), light(0xFF648BB6, 0)));
         drawStrip(eaves, eaves + 2.4f, 0, SolidColor{ shade.withOpacity(.48f) });
         drawStrip(eaves + 2.4f, eaves + 3.8f, 0, SolidColor{ shade.withOpacity(.17f) });
         frame.fillRectangle(FloatRect::FromPoints(wall(building.front, eaves),
