@@ -2059,16 +2059,17 @@ namespace ClaFi::PathArt::HighWire
         const auto& [streetWindows, endWindows, streetGlows, litStreetGlowReaches, litEndWindows,
             curtains, balconies, windowGlowReach] = geometry;
         const float exposure = lampExposure(avenue.theme);
-        const float opacity = k_windowGlowOpacity * std::min(exposure, 1.0f);
+        const float baseOpacity = k_windowGlowOpacity * std::min(exposure, 1.0f);
         PaneLights lights;
         if (shouldDrawWindows)
         {
-            const Color tint = windowGlow(avenue.theme, haze, light).withOpacity(opacity);
+            const Color tint = windowGlow(avenue.theme, haze, light).withOpacity(baseOpacity);
             const LinearLight scattered = haze.scatteredLight(exposure);
             for (std::size_t i = 0; i < lights.size(); ++i)
             {
                 lights[i] = { LinearLight::From(roomLight(colors, light, i), exposure) + scattered };
                 lights[i].color.paintOverOpaque(tint);
+                lights[i].color.blend(0xFF000000, .08f);
             }
             collectWindows(geometry, avenue, building, story, false, shouldDraw, &lighting.windows);
             const Color trim = ambientColor(avenue.theme, colors(0xFFE6DFD2));
@@ -2135,7 +2136,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 if (!panes[i].isEmpty())
                 {
-                    const Color glow = lights[i].color.withOpacity(opacity);
+                    const Color glow = lights[i].color.withOpacity(1.2f * baseOpacity);
                     frame.drawPath(panes[i], { PathDrawLayer::Shadow(glow, reach) });
                 }
             }
