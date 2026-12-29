@@ -104,7 +104,7 @@ namespace ClaFi::PathArt::HighWire
         Sale
     };
 
-    export inline constexpr float k_saleSignTop{ -31 };
+    export inline constexpr float k_saleSignTop{ -33 };
 
     export struct ShopSign
     {

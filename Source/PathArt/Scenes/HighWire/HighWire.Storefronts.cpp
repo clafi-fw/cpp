@@ -19,24 +19,24 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_displayGlowShare{ .04f };
 
     constexpr float k_pawSignRadius{ 7.4f };
-    constexpr float k_saleSignTip{ 36 };
+    constexpr float k_saleSignTip{ 38 };
     constexpr float k_saleSignRim{ 1.2f };
 
     PixelPath saleSignOutline()
     {
-        constexpr float k_edge = k_pawSignRadius - .5f * k_saleSignRim;
+        constexpr float k_edge{ 9 };
         PixelPath outline;
-        outline.moveTo(-4.5f, k_saleSignTop);
-        outline.lineTo(4.5f, k_saleSignTop);
-        outline.quadTo({ k_edge, k_saleSignTop }, { k_edge, -27 });
-        outline.lineTo(k_edge, 27);
-        outline.quadTo({ k_edge, 30 }, { 5.8f, 31 });
+        outline.moveTo(-5.5f, k_saleSignTop);
+        outline.lineTo(5.5f, k_saleSignTop);
+        outline.quadTo({ k_edge, k_saleSignTop }, { k_edge, -29 });
+        outline.lineTo(k_edge, 28);
+        outline.quadTo({ k_edge, 31 }, { 7.6f, 32 });
         outline.lineTo(.5f, k_saleSignTip - .4f);
         outline.quadTo({ 0, k_saleSignTip }, { -.5f, k_saleSignTip - .4f });
-        outline.lineTo(-5.8f, 31);
-        outline.quadTo({ -k_edge, 30 }, { -k_edge, 27 });
-        outline.lineTo(-k_edge, -27);
-        outline.quadTo({ -k_edge, k_saleSignTop }, { -4.5f, k_saleSignTop });
+        outline.lineTo(-7.6f, 32);
+        outline.quadTo({ -k_edge, 31 }, { -k_edge, 28 });
+        outline.lineTo(-k_edge, -29);
+        outline.quadTo({ -k_edge, k_saleSignTop }, { -5.5f, k_saleSignTop });
         outline.close();
         return outline;
     }

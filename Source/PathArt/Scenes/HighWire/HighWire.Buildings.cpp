@@ -941,7 +941,8 @@ namespace ClaFi::PathArt::HighWire
         visit(farSign);
         if (building.index == k_westPetShopBuilding)
         {
-            const float top = building.roof + 12;
+            const float story = (avenue.height - avenue.horizon - building.roof) / building.heightInStories;
+            const float top = building.roof + story + 10;
             const float centerY = avenue.horizon + (top - k_saleSignTop) * emblem.depth;
             visit(ShopSign{ ShopSignKind::Sale, building.side, emblem.depth, { emblem.center.x, centerY } });
         }
