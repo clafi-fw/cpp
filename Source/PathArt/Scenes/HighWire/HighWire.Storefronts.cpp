@@ -51,12 +51,11 @@ namespace ClaFi::PathArt::HighWire
                 accent.cubicTo({ .8f, -3.4f }, { -2.4f, -3.7f }, { -.4f, -5.2f });
                 break;
             }
-            case ShopKind::Records:
+            case ShopKind::Pets:
             {
-                tube.addCubicEllipse({}, 5.6f, 5.6f);
-                tube.moveTo(-3.9f, -.5f);
-                tube.quadTo({ -3.5f, -3.0f }, { -1.4f, -3.6f });
-                accent.addCubicEllipse({}, 1.5f, 1.5f);
+                addPawPrint(tube, accent, [](const float x, const float y) {
+                    return FloatPoint{ x, y };
+                });
                 break;
             }
             case ShopKind::IceCream:
@@ -111,7 +110,7 @@ namespace ClaFi::PathArt::HighWire
                 case ShopKind::Coffee:
                     sign.fillRoundedRectangle({ -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
                     break;
-                case ShopKind::Records:
+                case ShopKind::Pets:
                     sign.fillCircle({}, 7.4f, enamel);
                     break;
                 case ShopKind::IceCream:

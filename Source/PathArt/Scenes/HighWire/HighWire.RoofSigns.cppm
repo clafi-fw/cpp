@@ -2,6 +2,7 @@ export module ClaFi.PathArt.HighWire.RoofSigns;
 
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
 namespace ClaFi::PathArt::HighWire
@@ -20,6 +21,31 @@ namespace ClaFi::PathArt::HighWire
     export RooftopNeonFace rooftopNeonFace(const Avenue&, const Building&);
 
     export NeonTubes rooftopNeonTubes(CityColors, const RooftopNeonFace&, int buildingIndex, FloatPoint lowerLineOffset = {});
+
+    // The hanging sign and the roof project the same paw onto different planes.
+    export void addPawPrint(Graphics::PixelPath& pad, Graphics::PixelPath& toes, const auto& point)
+    {
+        pad.moveTo(point(0, -.55f));
+        pad.cubicTo(point(1.6f, -.55f), point(1.85f, .9f), point(3.1f, 2));
+        pad.cubicTo(point(4.6f, 3.45f), point(3.45f, 5.55f), point(1.75f, 5));
+        pad.quadTo(point(0, 4.4f), point(-1.75f, 5));
+        pad.cubicTo(point(-3.45f, 5.55f), point(-4.6f, 3.45f), point(-3.1f, 2));
+        pad.cubicTo(point(-1.85f, .9f), point(-1.6f, -.55f), point(0, -.55f));
+        pad.close();
+
+        const auto toe = [&](const float x, const float y, const float lean) {
+            toes.moveTo(point(x + lean, y - 1.28f));
+            toes.cubicTo(point(x + lean + 1.22f, y - 1.28f), point(x - lean + 1.22f, y + 1.28f),
+                point(x - lean, y + 1.28f));
+            toes.cubicTo(point(x - lean - 1.22f, y + 1.28f), point(x + lean - 1.22f, y - 1.28f),
+                point(x + lean, y - 1.28f));
+            toes.close();
+        };
+        toe(-4.7f, -1.35f, -.48f);
+        toe(-1.75f, -3.92f, -.17f);
+        toe(1.75f, -3.92f, .17f);
+        toe(4.7f, -1.35f, .48f);
+    }
 
     export NeonTube entranceArrow(CityColors, FloatPoint entrance);
 

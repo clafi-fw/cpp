@@ -287,7 +287,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr std::array<float, 2> k_skylineSpacing{ 11, 18 };
-    // Both rows end at the stepped towers above the music and ice cream shops.
+    // Both rows end at the stepped towers above the pet and ice cream shops.
     constexpr std::array<int, 2> k_eastEnd{ 9, 5 };
     constexpr float k_eastWall{ 125 };
     constexpr std::array<float, 2> k_skylineDepths{ .018f, .036f };
@@ -299,7 +299,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr CitySwatch k_skylineGoldWindow{ 0xFFE6BE91 };
     constexpr float k_distantRoofLightRadius{ .34f };
     constexpr float k_towerLightRadius{ .54f };
-    constexpr std::array k_spireWindowLights{ k_opticianWindowLight, k_iceCreamWindowLight, k_recordShopWindowLight };
+    constexpr std::array k_spireWindowLights{ k_opticianWindowLight, k_iceCreamWindowLight, k_petShopWindowLight };
     constexpr int k_skylineTowerLayer{ 1 };
     constexpr int k_skylineTowerLot{ 0 };
     constexpr float k_distantSpireCenter{ .475f };
@@ -400,10 +400,10 @@ namespace ClaFi::PathArt::HighWire
         const float x = lot * spacing;
         const bool behindCafe = layer == 1 && lot == -4;
         // The west roof stays flat. Its spire belongs to the far skyline between the two stepped roofs.
-        const bool behindMusic = layer == 0 && lot == 8;
-        const int roofLot = behindMusic ? k_westLot : lot;
+        const bool behindPetShop = layer == 0 && lot == 8;
+        const int roofLot = behindPetShop ? k_westLot : lot;
         const float lift = behindCafe ? 34.0f : distantRoofLift(layer, roofLot);
-        const float top = behindMusic ? horizon - 42 : horizon + layer * 6 - lift;
+        const float top = behindPetShop ? horizon - 42 : horizon + layer * 6 - lift;
         const auto at = [&](const float across, const float y) -> FloatPoint {
             return { x + spacing * across, y };
         };
@@ -682,7 +682,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawDistantConstruction(const SceneFrame& skyline, const Avenue& avenue)
     {
-        // The site is beyond both rows of roofs, in the gap beside the music shop.
+        // The site is beyond both rows of roofs, in the gap beside the pet shop.
         AtmosphericHaze haze = avenue.streetHaze(.012f);
         haze.air = Color::between(haze.air, skyColors(avenue.theme).horizon, .23f);
         const SceneFrame crane = skyline.within(Matrix3x2::Translation(37, -37) * Matrix3x2::Scale(-.5f, .5f));
@@ -758,7 +758,7 @@ namespace ClaFi::PathArt::HighWire
         };
         drawWindow(-65, colors(k_opticianWindowLight));
         drawWindow(-60.5f, colors(k_iceCreamWindowLight));
-        drawWindow(-56, colors(k_recordShopWindowLight));
+        drawWindow(-56, colors(k_petShopWindowLight));
     }
 
     void drawDistantRoofs(const Avenue& avenue)
@@ -874,9 +874,9 @@ namespace ClaFi::PathArt::HighWire
             const float center = arch * 4.0f;
             drawSpireWindow(tower, avenue.theme, towerHaze, arch, { center - 1, k_top + 4, center + 1, k_top + 11 }, 1);
         }
-        constexpr float k_musicBackdropRoof{ -31.5f };
-        skyline.fillRectangle({ 65, k_musicBackdropRoof, 89, 0 }, surface(colors(0xFFA87C6E)));
-        skyline.fillRectangle({ 85.5f, k_musicBackdropRoof, 89, 0 }, surface(colors(0xFF9F7469)));
+        constexpr float k_petShopBackdropRoof{ -31.5f };
+        skyline.fillRectangle({ 65, k_petShopBackdropRoof, 89, 0 }, surface(colors(0xFFA87C6E)));
+        skyline.fillRectangle({ 85.5f, k_petShopBackdropRoof, 89, 0 }, surface(colors(0xFF9F7469)));
         drawSkylineRooms(skyline, haze, {
             { 74, -29 }, { 82, -26.5f }, { 78, -21.5f }
         }, {

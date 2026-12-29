@@ -426,7 +426,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(colors(0x423E3339)) });
-            const Color shopLight = side < 0 ? colors(k_recordShopWindowLight) : colors(k_iceCreamWindowLight);
+            const Color shopLight = side < 0 ? colors(k_petShopWindowLight) : colors(k_iceCreamWindowLight);
             const Color windowLight = shopWindowLight(avenue.theme, shopLight);
             const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight, poleShadow);
             const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight, poleShadow);

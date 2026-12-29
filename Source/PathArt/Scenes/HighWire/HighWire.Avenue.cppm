@@ -168,7 +168,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
     export inline constexpr float k_shopSignProjection{ 13 };
-    export inline constexpr CitySwatch k_recordShopWindowLight{ 0xFFABCDBF, 0xFFCBCBCB, 0xFF85C689 };
+    export inline constexpr CitySwatch k_petShopWindowLight{ 0xFFABCDBF, 0xFFCBCBCB, 0xFF85C689 };
     export inline constexpr CitySwatch k_iceCreamWindowLight{ 0xFFE6B4C8, 0xFFB9B9B9, 0xFFC7D568 };
     export inline constexpr CitySwatch k_sideStreetCafeWindowLight{ 0xFF64E9D1, 0xFFDCDCDC, 0xFF62F7C2 };
     export inline constexpr CitySwatch k_opticianWindowLight{ 0xFFB1C6DF, 0xFFAAAAAA, 0xFF97D6A9 };
@@ -191,7 +191,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr int k_rightCafeBuilding{ 68 };
     inline constexpr int k_opticianRooftopBuilding{ 63 };
     export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
-    export inline constexpr int k_musicRooftopBuilding{ 65 };
+    export inline constexpr int k_petShopRooftopBuilding{ 65 };
     export inline constexpr float k_rooftopSignHeight{ 50 };
     export inline constexpr int k_nearOpticianBuilding{ k_rightCafeBuilding - 1 };
     export inline constexpr int k_grayCatBuilding{ 69 };
@@ -419,7 +419,7 @@ namespace ClaFi::PathArt::HighWire
     export constexpr bool hasRooftopNeon(const int index)
     {
         return hasCafeNeon(index) || index == k_opticianRooftopBuilding
-            || index == k_iceCreamRooftopBuilding || index == k_musicRooftopBuilding;
+            || index == k_iceCreamRooftopBuilding || index == k_petShopRooftopBuilding;
     }
 
     [[nodiscard]] std::span<const Building> buildingRow(int side);

@@ -131,29 +131,33 @@ namespace ClaFi::PathArt::HighWire
         letters.cubicTo(face.point(90, 19), face.point(97, 17), face.point(100, 23));
     }
 
-    void addMusicNeon(const RooftopNeonFace& face, PixelPath& letters)
+    void addPetsNeon(const RooftopNeonFace& face, PixelPath& paw, PixelPath& letters)
     {
-        letters.moveTo(face.point(2, 20));
-        letters.lineTo(face.point(2, 47));
-        letters.lineTo(face.point(14, 32));
-        letters.lineTo(face.point(26, 47));
-        letters.lineTo(face.point(26, 20));
-        letters.moveTo(face.point(33, 37));
-        letters.lineTo(face.point(33, 26));
-        letters.cubicTo(face.point(33, 17), face.point(49, 18), face.point(49, 27));
-        letters.moveTo(face.point(49, 37));
-        letters.lineTo(face.point(49, 20));
-        letters.moveTo(face.point(70, 35));
-        letters.cubicTo(face.point(64, 40), face.point(54, 37), face.point(55, 32));
-        letters.cubicTo(face.point(56, 27), face.point(70, 31), face.point(70, 25));
-        letters.cubicTo(face.point(70, 19), face.point(61, 18), face.point(55, 22));
-        letters.moveTo(face.point(77, 20));
-        letters.lineTo(face.point(77, 37));
-        letters.moveTo(face.point(77, 42));
-        letters.lineTo(face.point(77, 44));
-        letters.moveTo(face.point(99, 34.5f));
-        letters.cubicTo(face.point(93, 41), face.point(84, 36), face.point(84, 28.5f));
-        letters.cubicTo(face.point(84, 21), face.point(93, 16), face.point(99, 22.5f));
+        addPawPrint(paw, paw, [&](const float x, const float y) {
+            return face.point(15 + 2.4f * x, 33 - 2.45f * y);
+        });
+
+        letters.moveTo(face.point(34, 20));
+        letters.lineTo(face.point(34, 47));
+        letters.lineTo(face.point(43, 47));
+        letters.cubicTo(face.point(54, 47), face.point(54, 31), face.point(43, 31));
+        letters.lineTo(face.point(34, 31));
+
+        letters.moveTo(face.point(53, 29));
+        letters.lineTo(face.point(68, 29));
+        letters.cubicTo(face.point(68, 41), face.point(53, 41), face.point(53, 29));
+        letters.cubicTo(face.point(53, 19), face.point(62, 18), face.point(67, 22));
+
+        letters.moveTo(face.point(75, 44));
+        letters.lineTo(face.point(75, 25));
+        letters.quadTo(face.point(75, 18), face.point(82, 21));
+        letters.moveTo(face.point(71, 37));
+        letters.lineTo(face.point(81, 37));
+
+        letters.moveTo(face.point(99, 35));
+        letters.cubicTo(face.point(93, 40), face.point(83, 37), face.point(84, 32));
+        letters.cubicTo(face.point(85, 27), face.point(99, 31), face.point(99, 25));
+        letters.cubicTo(face.point(99, 19), face.point(90, 18), face.point(84, 22));
     }
 
     void addIceCreamNeon(const RooftopNeonFace& face, PixelPath& cone, PixelPath& scoops,
@@ -265,17 +269,16 @@ namespace ClaFi::PathArt::HighWire
             cream.emission = mint;
             return tubes;
         }
-        if (buildingIndex == k_musicRooftopBuilding)
-        {
-            NeonTubes tubes(1);
-            addMusicNeon(face, tubes.front().path);
-            tubes.front().emission = colors({ 0xFFC164FF, 0xFFACACAC, 0xFF5DFBAB });
-            return tubes;
-        }
         NeonTubes tubes(2);
         auto& emblem = tubes.front();
         auto& letters = tubes.back();
-        if (hasCafeNeon(buildingIndex))
+        if (buildingIndex == k_petShopRooftopBuilding)
+        {
+            addPetsNeon(face, emblem.path, letters.path);
+            emblem.emission = colors({ 0xFF76F5C7, 0xFFDDDDDD, 0xFFB3FF44 });
+            letters.emission = colors({ 0xFFC164FF, 0xFFACACAC, 0xFF5DFBAB });
+        }
+        else if (hasCafeNeon(buildingIndex))
         {
             addCafeNeon(face, emblem.path, letters.path);
             emblem.emission = colors({ 0xFFFFB574, 0xFFEEEEEE, 0xFFE8FF74 });
@@ -411,7 +414,7 @@ namespace ClaFi::PathArt::HighWire
         {
             backing(colors(0xFF5C4A51), 3.2f);
         }
-        else if (buildingIndex == k_musicRooftopBuilding)
+        else if (buildingIndex == k_petShopRooftopBuilding)
         {
             backing(colors(0xFF666C65), 3.4f);
         }

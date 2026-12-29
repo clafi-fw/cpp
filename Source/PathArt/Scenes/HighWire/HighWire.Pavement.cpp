@@ -37,20 +37,21 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Translation(-avenueToLayer.e, -avenueToLayer.f));
     }
 
-    void drawVinylReflection(const Avenue& avenue, const SceneFrame& ground)
+    void drawPetShopReflection(const Avenue& avenue, const SceneFrame& ground)
     {
         constexpr float k_depth = 1.25f * k_crosswalkMiddle;
         const FloatPoint center = avenue.roadPoint(k_depth, -.89f * avenue.roadHalfWidth);
         const float scale = k_depth * avenue.roadHalfWidth / k_roadHalfWidth;
         const AtmosphericHaze haze = avenue.streetHaze(k_depth);
-        const Color rim = haze.glowing(haze.colors(k_vinylNeon));
-        ground.drawGlow(center, 16 * scale, rim.withOpacity(.11f), 1.9f);
+        const Color pad = haze.glowing(haze.colors(k_petShopNeon));
+        const Color toes = haze.glowing(haze.colors(k_shopNeonAccent));
+        ground.drawGlow(center, 16 * scale, pad.withOpacity(.11f), 1.9f);
+        ground.drawGlow(center, 11 * scale, pad.withOpacity(.09f), 2.8f);
         for (const int side : { -1, 1 })
         {
-            const FloatPoint edge{ center.x + side * 2.2f * scale, center.y };
-            ground.drawGlow(edge, 12 * scale, rim.withOpacity(.07f), 3.3f);
+            const FloatPoint edge{ center.x + side * 3.1f * scale, center.y + 3 * scale };
+            ground.drawGlow(edge, 7 * scale, toes.withOpacity(.065f), 2.8f);
         }
-        ground.drawGlow(center, 6 * scale, haze.glowing(haze.colors(k_shopNeonAccent)).withOpacity(.10f), 2.4f);
     }
 
     struct RoadPaint
@@ -1299,7 +1300,7 @@ namespace ClaFi::PathArt::HighWire
     [[nodiscard]] PixelPath drawPaintedAsphalt(const Avenue& avenue, const SceneFrame& ground)
     {
         drawAsphaltWear(avenue, ground, { -1, 1 / roadDepthAtDistance(0), 1, 3.5f }, 1);
-        drawVinylReflection(avenue, ground);
+        drawPetShopReflection(avenue, ground);
         return drawRoadMarks(avenue, ground);
     }
 
