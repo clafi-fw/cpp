@@ -498,32 +498,6 @@ namespace ClaFi::PathArt::HighWire
             k_displayGlowShare * height, StrokeCap::Round, GlowFalloff::Smooth);
     }
 
-    void drawPlainWindows(const SceneFrame& frame, const auto& atHeight, const Shop& shop, const Color paint,
-        const AtmosphericHaze& haze, const float crown, const bool hasTransoms, const std::initializer_list<DisplayBay> bays)
-    {
-        const float transom = crown - k_archRise;
-        const float transomTop = transom + k_transomHeight;
-        PixelPath windows;
-        PixelPath transoms;
-        for (const auto& [start, end] : bays)
-        {
-            addArchedWindow(windows, atHeight, start, end, k_shopWindowSill, transomTop, crown);
-            if (hasTransoms)
-            {
-                addQuad(transoms, atHeight(start, transomTop), atHeight(end, transomTop),
-                    atHeight(end, transom), atHeight(start, transom));
-            }
-        }
-        const FloatPoint top = atHeight(.5f, crown);
-        const FloatPoint bottom = atHeight(.5f, k_shopWindowSill);
-        frame.fillPath(windows, shopWindowGradient(top, bottom, shop, paint, haze));
-        if (hasTransoms)
-        {
-            frame.fillPath(transoms, SolidColor{ haze(displayPaint(shop, paint, haze).ink) });
-        }
-        frame.drawPath(windows, { shopWindowGlow(haze.glowing(shop.windowLight), bottom.y - top.y) });
-    }
-
     void drawDistantStorefront(const SceneFrame& frame, const FloatRect& face, const Shop& shop,
         const Color paint, const AtmosphericHaze& haze)
     {
@@ -532,7 +506,21 @@ namespace ClaFi::PathArt::HighWire
             return { std::lerp(face.left, face.right, along), face.bottom - height * story };
         };
         frame.fillRectangle(face, SolidColor{ haze(paint) });
-        drawPlainWindows(frame, atHeight, shop, paint, haze, k_archCrown, true, { { .05f, .48f }, { .52f, .95f } });
+        constexpr float k_transomTop = k_transom + k_transomHeight;
+        PixelPath windows;
+        PixelPath transoms;
+        const auto addWindow = [&](const float start, const float end) {
+            addArchedWindow(windows, atHeight, start, end, k_shopWindowSill, k_transomTop, k_archCrown);
+            addQuad(transoms, atHeight(start, k_transomTop), atHeight(end, k_transomTop),
+                atHeight(end, k_transom), atHeight(start, k_transom));
+        };
+        addWindow(.05f, .48f);
+        addWindow(.52f, .95f);
+        const FloatPoint top = atHeight(.5f, k_archCrown);
+        const FloatPoint bottom = atHeight(.5f, k_shopWindowSill);
+        frame.fillPath(windows, shopWindowGradient(top, bottom, shop, paint, haze));
+        frame.fillPath(transoms, SolidColor{ haze(displayPaint(shop, paint, haze).ink) });
+        frame.drawPath(windows, { shopWindowGlow(haze.glowing(shop.windowLight), bottom.y - top.y) });
     }
 
     void drawStorefront(const Avenue& avenue, const SceneFrame& frame, const Building& building,
@@ -635,7 +623,7 @@ namespace ClaFi::PathArt::HighWire
                     { 0, shade.withOpacity(.50f) }, { 1, shade.withOpacity(0) }
                 } });
 
-                // The inner display fits below the street transom and extends behind the near jamb.
+                // The awning hides the head of the inner window. Only the outer arch clips the glass.
                 const ScopedCanvasClip clip{ frame.canvas, opening, &frame.toCanvas };
                 const auto onWall = [&](const float along, const float height) {
                     return FloatPoint{ std::lerp(farJamb.x, nearJamb.x, along), atHeight(k_shopDoorStart, height).y };
@@ -649,7 +637,12 @@ namespace ClaFi::PathArt::HighWire
                     frame.fillRectangle(panel, SolidColor{ color });
                 };
                 innerPanel(sillBase, windowSill, haze(shop.joineryColor(wall)));
-                drawPlainWindows(frame, onWall, shop, endPaint, haze, transom, false, { { k_jambWidth, 1.25f } });
+                const FloatPoint top = onWall(k_jambWidth, transom);
+                const FloatPoint bottom = onWall(k_jambWidth, windowSill);
+                PixelPath glass;
+                addQuad(glass, onWall(k_jambWidth, crown), onWall(1, crown), onWall(1, windowSill), bottom);
+                frame.fillPath(glass, shopWindowGradient(top, bottom, shop, endPaint, haze));
+                frame.drawPath(glass, { shopWindowGlow(displayLight, bottom.y - top.y) });
                 const Color innerInk = haze(displayPaint(shop, endPaint, haze).ink);
                 if (hasRaisedCounter)
                 {
