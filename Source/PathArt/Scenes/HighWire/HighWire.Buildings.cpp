@@ -795,8 +795,9 @@ namespace ClaFi::PathArt::HighWire
             // The bracket projects from the shop wall toward the center of the avenue.
             const float depth = shopSignDepth(source, k_windowBays - 2);
             source.curb = target.x / depth + k_shopSignProjection;
-            const auto signs = shopSigns(avenue, source);
-            const FloatPoint center = signs.front().center;
+            // The emblem's center sets the placement of the reflected storefront and arrow.
+            auto [emblem, arrow] = shopSigns(avenue, source);
+            const FloatPoint center = emblem.center;
             const float slope = (target.y - center.y) / target.x;
             const SceneFrame mirror = frame.within(Matrix3x2{ .a = -1, .b = -slope });
 
@@ -831,11 +832,8 @@ namespace ClaFi::PathArt::HighWire
                 .stops = { { 0, shop.neon.withOpacity(strength) }, { 1, shop.neon.withOpacity(0) } }
             });
             drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint, true);
-            for (ShopSign sign : signs)
-            {
-                sign.depth *= 1.2f;
-                drawNeonShopSign(avenue, mirror, shop, sign);
-            }
+            arrow.depth *= 1.2f;
+            drawNeonShopSign(avenue, mirror, shop, arrow);
         });
     }
 
@@ -1517,7 +1515,6 @@ namespace ClaFi::PathArt::HighWire
             }
             if (index == k_grayCatBuilding && !streetWindows.unlit.isEmpty())
             {
-                // Let the mullion cut through the cone and the top frame hide part of the sign.
                 const float depth = std::lerp(back, front,
                     bayPosition(k_iceCreamReflectionBay, .25f * k_streetWindowHalfWidth));
                 const float row = windowCenter(k_iceCreamReflectionFloor, upperFloors) - .18f * k_windowHeightInStories;
