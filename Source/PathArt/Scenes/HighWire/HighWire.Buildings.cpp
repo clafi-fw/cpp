@@ -1604,6 +1604,7 @@ namespace ClaFi::PathArt::HighWire
         const Building& building;
         AtmosphericHaze haze;
         float exposure;
+        float wearStrength;
         Color stone;
         Color edge;
         Color shade;
@@ -1618,6 +1619,7 @@ namespace ClaFi::PathArt::HighWire
         void drawWindowTrim() const;
         void drawLedges(float story, float eaves) const;
         void drawRoof() const;
+        void drawRoofWear(bool isEndSlope) const;
         void drawChimney() const;
     };
 
@@ -1630,6 +1632,7 @@ namespace ClaFi::PathArt::HighWire
         building{ facade },
         haze{ atmosphericHaze },
         exposure{ .85f - .26f * facade.side * sunAcrossStreet },
+        wearStrength{ std::clamp((facade.front - .30f) * 1.6f, 0.0f, 1.0f) },
         stone{ Color::between(0xFF89B6EA, masonry, .22f) },
         edge{ haze(0xFFC6E6FF) },
         shade{ haze(0xFF090E20) }
@@ -1690,8 +1693,7 @@ namespace ClaFi::PathArt::HighWire
 
     void BuildingMoonlight::drawWallWear(const float story, const bool isEndWall) const
     {
-        const float strength = std::clamp((building.front - .30f) * 1.6f, 0.0f, 1.0f);
-        if (strength == 0)
+        if (wearStrength == 0)
         {
             return;
         }
@@ -1770,9 +1772,9 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        frame.fillPath(stains, SolidColor{ shade.withOpacity(.21f * strength) });
-        frame.fillPath(flakes, SolidColor{ light(stone, (isEndWall ? .06f : .095f) * strength) });
-        frame.drawPath(cracks, SolidColor{ shade.withOpacity(.54f * strength) }, .28f * building.front);
+        frame.fillPath(stains, SolidColor{ shade.withOpacity(.21f * wearStrength) });
+        frame.fillPath(flakes, SolidColor{ light(stone, (isEndWall ? .06f : .095f) * wearStrength) });
+        frame.drawPath(cracks, SolidColor{ shade.withOpacity(.54f * wearStrength) }, .28f * building.front);
     }
 
     void BuildingMoonlight::drawWindowTrim() const
@@ -1816,6 +1818,7 @@ namespace ClaFi::PathArt::HighWire
         addQuad(pitch, wall(back, roof), wall(front, roof), nearRidge, farRidge);
         frame.fillPath(pitch, LinearGradient::Simple(farRidge, { nearRidge.x, farRidge.y },
             light(0xFF86ABD6, .51f), light(0xFF6285BB, .055f)));
+        drawRoofWear(false);
         PixelPath lip;
         addQuad(lip, wall(back, roof), wall(front, roof), wall(front, roof, -2), wall(back, roof, -2));
         frame.fillPath(lip, highlight(.62f));
@@ -1828,7 +1831,81 @@ namespace ClaFi::PathArt::HighWire
         addQuad(endSlope, nearRidge, outerRidge, wall(front, roof, building.faceWidth), wall(front, roof));
         frame.fillPath(endSlope, LinearGradient::Simple(nearRidge, wall(front, roof),
             light(0xFF6587B3, .15f), light(0xFF6587B3, .02f)));
+        drawRoofWear(true);
         drawChimney();
+    }
+
+    void BuildingMoonlight::drawRoofWear(const bool isEndSlope) const
+    {
+        if (wearStrength == 0)
+        {
+            return;
+        }
+        constexpr int k_courses{ 4 };
+        const int columns = isEndSlope ? static_cast<int>(building.faceWidth / 4.5f) : 28;
+        const int firstSeed = (2 * building.index + static_cast<int>(isEndSlope)) * 256;
+        // The end slope widens towards the gutter. The street slope recedes along the avenue.
+        const auto point = [&](const float column, const float row) {
+            const float across = column / columns;
+            const float rise = 1 - row / k_courses;
+            const float elevation = building.roof - rise * k_atticHeight;
+            const float inset = rise * k_atticSetback;
+            return isEndSlope ? wall(building.front, elevation, std::lerp(inset, building.faceWidth - inset, across))
+                : wall(std::lerp(building.back, building.front, across), elevation, inset);
+        };
+        PixelPath dark;
+        PixelPath faded;
+        PixelPath chippedEdges;
+        for (int row = 0; row < k_courses; ++row)
+        {
+            const bool staggered = row % 2 != 0;
+            const int count = staggered ? columns - 1 : columns;
+            for (int column = 0; column < count; ++column)
+            {
+                const int seed = firstSeed + row * columns + column;
+                const float tone = pseudoRandom(seed, 1);
+                if (tone > .38f)
+                {
+                    continue;
+                }
+                const float start = column + (staggered ? .52f : .02f);
+                const float end = start + .96f;
+                const float top = row + .06f;
+                const float bottom = row + .84f + .14f * pseudoRandom(seed, 2);
+                const float nick = start + .18f + .60f * pseudoRandom(seed, 3);
+                const float depth = .32f * pseudoRandom(seed, 4);
+                const float cut = nick + .04f + .13f * pseudoRandom(seed, 8);
+                PixelPath& slate = tone < .23f ? dark : faded;
+                slate.moveTo(point(start, top));
+                slate.lineTo(point(end, top));
+                slate.lineTo(point(end, bottom - .04f));
+                slate.lineTo(point(cut, bottom));
+                slate.lineTo(point(nick, bottom - depth));
+                slate.lineTo(point(nick - .10f, bottom));
+                slate.lineTo(point(start, bottom));
+                slate.close();
+                if (depth > .18f)
+                {
+                    const float glint = pseudoRandom(seed, 9);
+                    addQuad(chippedEdges, point(nick, bottom - depth), point(cut, bottom - .09f),
+                        point(std::lerp(cut, end, glint), bottom - .04f * glint), point(cut, bottom));
+                }
+            }
+        }
+        // Thin rain stains run down the pitch from the ridge flashing.
+        for (int i = 0; i < 9; ++i)
+        {
+            const int seed = firstSeed + i;
+            const float start = .25f + (columns - .5f) * pseudoRandom(seed, 5);
+            const float width = .04f + .18f * pseudoRandom(seed, 6);
+            const float length = .7f + 2.8f * pseudoRandom(seed, 7);
+            addQuad(dark, point(start, .24f), point(start + width, .24f),
+                point(start + .04f, length), point(start, length));
+        }
+        const float strength = wearStrength * (isEndSlope ? .58f : 1.0f);
+        frame.fillPath(dark, SolidColor{ shade.withOpacity(.22f * strength) });
+        frame.fillPath(faded, SolidColor{ light(0xFF86ABD6, .10f * strength) });
+        frame.fillPath(chippedEdges, SolidColor{ edge.withOpacity(.24f * exposure * strength) });
     }
 
     void BuildingMoonlight::drawChimney() const
