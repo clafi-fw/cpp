@@ -323,6 +323,433 @@ namespace ClaFi::PathArt::HighWire
         return depth / (1 + depth * k_storyDepth * stories);
     }
 
+    Color sampleColor(const DisplayPaint& paint, const CitySwatch color)
+    {
+        return paint.haze(Color::between(paint.haze.colors(color), paint.ivory, .055f));
+    }
+
+    RadialGradient roundFinish(const DisplayPaint& paint, const Color color, const FloatPoint center,
+        const float radiusX, const float radiusY)
+    {
+        return { .center = center, .offset = { -.36f * radiusX, -.48f * radiusY },
+            .radiusX = radiusX, .radiusY = radiusY, .stops = {
+                { 0, Color::between(color, paint.ivory, .42f) }, { .43f, color },
+                { .93f, Color::between(color, paint.ink, .51f) }, { 1, Color::between(color, paint.ink, .36f) }
+            } };
+    }
+
+    LinearGradient turnedFinish(const DisplayPaint& paint, const Color color, const float left, const float right)
+    {
+        const Color shade = Color::between(color, paint.ink, .64f);
+        return { { left, 0 }, { right, 0 }, {
+            { 0, Color::between(color, paint.ink, .30f) }, { .23f, Color::between(color, paint.ivory, .48f) },
+            { .47f, color }, { .91f, shade }, { 1, Color::between(color, paint.ivory, .16f) }
+        } };
+    }
+
+    void drawDisplayShadow(const SceneFrame& frame, const DisplayPaint& paint, const float base, const float radius)
+    {
+        const Color dark = paint.ink;
+        frame.fillEllipse({ 2, base }, radius, 8, RadialGradient{
+            .radiusX = radius, .radiusY = 8,
+            .stops = { { 0, dark.withOpacity(.77f) }, { .45f, dark.withOpacity(.48f) }, { 1, dark.withOpacity(0) } }
+        });
+    }
+
+    void drawCherry(const SceneFrame& frame, const DisplayPaint& paint)
+    {
+        PixelPath stem;
+        stem.moveTo(0, .5f);
+        stem.quadTo({ 1, -11 }, { 11, -14 });
+        frame.drawPath(stem, SolidColor{ sampleColor(paint, 0xFF532937) }, 2.2f);
+        const Color red = sampleColor(paint, 0xFFFB0B27);
+        frame.fillCircle({}, 9.2f, roundFinish(paint, red, {}, 9.2f, 9.2f));
+        frame.fillEllipse({ -3, -3.4f }, 2.7f, 1.9f, SolidColor{ paint.ivory }, -.48f);
+    }
+
+    void drawIceCreamCone(const SceneFrame& frame, const DisplayPaint& paint, const bool mint)
+    {
+        drawDisplayShadow(frame, paint, 49, 26);
+        const Color wafer = sampleColor(paint, 0xFFE29943);
+        const Color crust = sampleColor(paint, 0xFF873D23);
+        PixelPath cone;
+        cone.moveTo(-26, -5);
+        cone.lineTo(26, -5);
+        cone.lineTo(1.6f, 48);
+        cone.quadTo({ 0, 51 }, { -1.6f, 48 });
+        cone.close();
+        frame.fillPath(cone, turnedFinish(paint, wafer, -24, 24));
+        {
+            const ScopedCanvasClip clip{ frame.canvas, cone, &frame.toCanvas };
+            PixelPath lattice;
+            for (const int side : { -1, 1 })
+            {
+                for (int row = -3; row <= 5; ++row)
+                {
+                    const float y = row * 10.0f;
+                    lattice.moveTo(-26.0f * side, y);
+                    lattice.quadTo({ 0, y + 34 }, { 26.0f * side, y + 42 });
+                }
+            }
+            frame.drawPath(lattice, SolidColor{ paint.ivory.withOpacity(.50f) }, 1.9f, StrokeCap::Round,
+                Matrix3x2::Translation(0, 1.4f));
+            frame.drawPath(lattice, SolidColor{ crust.withOpacity(.67f) }, 1.9f);
+            frame.fillEllipse({ 0, -4 }, 30, 14, SolidColor{ crust.withOpacity(.56f) });
+        }
+        const Color cream = sampleColor(paint, 0xFFFFE6A6);
+        const Color flavor = mint ? sampleColor(paint, 0xFF5BEAC2) : sampleColor(paint, 0xFFFF5786);
+        frame.fillEllipse({ 0, -5 }, 30, 13, roundFinish(paint, cream, {}, 30, 13));
+        PixelPath scoop;
+        scoop.moveTo(-31, -8);
+        scoop.cubicTo({ -29, -44 }, { 26, -50 }, { 31, -10 });
+        scoop.cubicTo({ 35, -1 }, { 27, 3 }, { 21, -1 });
+        scoop.cubicTo({ 17, -3 }, { 21, 12 }, { 14, 11 });
+        scoop.cubicTo({ 8, 10 }, { 14, 1 }, { 7, 2 });
+        scoop.cubicTo({ 0, 5 }, { -7, 4 }, { -12, 0 });
+        scoop.cubicTo({ -17, -3 }, { -17, 7 }, { -24, 4 });
+        scoop.cubicTo({ -28, 2 }, { -34, 1 }, { -31, -8 });
+        scoop.close();
+        frame.fillPath(scoop, roundFinish(paint, flavor, { 0, -13 }, 32, 24));
+        PixelPath syrup;
+        syrup.moveTo(-28, -19);
+        syrup.cubicTo({ -18, -42 }, { 13, -43 }, { 25, -24 });
+        syrup.cubicTo({ 13, -29 }, { 16, -16 }, { 9, -17 });
+        syrup.cubicTo({ 4, -18 }, { 7, -23 }, { 1, -22 });
+        syrup.cubicTo({ -6, -21 }, { -2, -10 }, { -9, -11 });
+        syrup.cubicTo({ -15, -12 }, { -9, -25 }, { -21, -20 });
+        syrup.quadTo({ -25, -18 }, { -28, -19 });
+        syrup.close();
+        frame.fillPath(syrup, turnedFinish(paint, sampleColor(paint, 0xFF58212C), -28, 25));
+        PixelPath shine;
+        shine.moveTo(-20, -24);
+        shine.quadTo({ -17, -29 }, { -11, -30 });
+        frame.drawPath(shine, SolidColor{ paint.ivory.withOpacity(.55f) }, 2.4f);
+        frame.drawLine({ -20, -12 }, { -17, -9 }, SolidColor{ paint.ivory }, 2.3f);
+        frame.drawLine({ 0, -7 }, { 3, -9 }, SolidColor{ cream }, 2.3f);
+        frame.drawLine({ 20, -15 }, { 19, -12 }, SolidColor{ cream }, 2.3f);
+        drawCherry(frame.within(Matrix3x2::Translation(-2, -39)), paint);
+    }
+
+    void drawSundae(const SceneFrame& frame, const DisplayPaint& paint)
+    {
+        drawDisplayShadow(frame, paint, 44, 37);
+        const Color glass = sampleColor(paint, 0xFF64B9BD);
+        const Color rim = Color::between(glass, paint.ivory, .69f);
+        frame.fillEllipse({ 0, 43 }, 24, 5, turnedFinish(paint, glass, -24, 24));
+        frame.fillEllipse({ 0, 41 }, 22, 4, SolidColor{ rim });
+        frame.fillRoundedRectangle({ -6, 14, 6, 43 }, 3, turnedFinish(paint, glass, -6, 6));
+        frame.fillEllipse({ 0, -6 }, 45, 11, SolidColor{ Color::between(glass, paint.ink, .65f) });
+        const auto scoop = [&](const FloatPoint center, const CitySwatch flavor) {
+            frame.fillCircle(center, 20, roundFinish(paint, sampleColor(paint, flavor), center, 20, 20));
+        };
+        scoop({ -22, -13 }, 0xFF713536);
+        scoop({ 22, -13 }, 0xFFEE6981);
+        scoop({ 0, -22 }, 0xFFFFE5A8);
+        drawCherry(frame.within(Matrix3x2::Translation(0, -40)), paint);
+        PixelPath bowl;
+        bowl.moveTo(-45, -6);
+        bowl.cubicTo({ -34, 34 }, { 34, 34 }, { 45, -6 });
+        bowl.cubicTo({ 36, 6 }, { -36, 6 }, { -45, -6 });
+        bowl.close();
+        frame.fillPath(bowl, turnedFinish(paint, glass, -45, 45));
+        PixelPath lip;
+        lip.moveTo(-45, -6);
+        lip.cubicTo({ -36, 6 }, { 36, 6 }, { 45, -6 });
+        frame.drawPath(lip, SolidColor{ rim }, 4);
+        frame.drawLine({ -31, 4 }, { -24, 11 }, SolidColor{ paint.ivory.withOpacity(.85f) }, 3.2f);
+    }
+
+    void drawIcePop(const SceneFrame& frame, const DisplayPaint& paint)
+    {
+        drawDisplayShadow(frame, paint, 47, 21);
+        frame.fillRoundedRectangle({ -6, 14, 6, 48 }, 5, turnedFinish(paint, sampleColor(paint, 0xFFEDB773), -6, 6));
+        frame.fillRoundedRectangle({ -25, -48, 25, 27 }, 15, turnedFinish(paint, sampleColor(paint, 0xFFF34D67), -25, 25));
+        PixelPath dip;
+        dip.moveTo(-25, -25);
+        dip.lineTo(-25, -33);
+        dip.cubicTo({ -25, -51 }, { -9, -49 }, { 0, -49 });
+        dip.cubicTo({ 12, -49 }, { 25, -50 }, { 25, -33 });
+        dip.lineTo(25, -25);
+        dip.cubicTo({ 18, -36 }, { 18, -19 }, { 12, -20 });
+        dip.cubicTo({ 6, -21 }, { 7, -33 }, { -1, -27 });
+        dip.cubicTo({ -9, -23 }, { -8, -31 }, { -14, -25 });
+        dip.quadTo({ -19, -20 }, { -25, -25 });
+        dip.close();
+        frame.fillPath(dip, turnedFinish(paint, sampleColor(paint, 0xFF612434), -25, 25));
+        for (const float x : { -9.0f, 8.0f })
+        {
+            frame.fillRoundedRectangle({ x - 4, -19, x + 4, 17 }, 4, SolidColor{ paint.ivory.withOpacity(.35f) });
+            frame.fillRoundedRectangle({ x - 4, -20, x + 4, 15 }, 4, SolidColor{ paint.ink.withOpacity(.28f) });
+        }
+        frame.drawLine({ -18, -37 }, { -18, -32 }, SolidColor{ paint.ivory.withOpacity(.60f) }, 3);
+    }
+
+    void drawCoffeeCup(const SceneFrame& frame, const DisplayPaint& paint)
+    {
+        const Color glaze = sampleColor(paint, 0xFFA52D34);
+        const Color china = sampleColor(paint, 0xFFFFF1CF);
+        const Color espresso = sampleColor(paint, 0xFF4D211D);
+        drawDisplayShadow(frame, paint, 33, 54);
+        frame.fillEllipse({ -2, 30 }, 48, 11, turnedFinish(paint, glaze, -48, 48));
+        frame.fillEllipse({ -2, 27 }, 48, 11, turnedFinish(paint, china, -48, 48));
+        frame.fillEllipse({ -4, 27 }, 32, 7, SolidColor{ paint.ink.withOpacity(.55f) });
+
+        PixelPath handle;
+        handle.moveTo(24, -10);
+        handle.cubicTo({ 59, -23 }, { 52, 16 }, { 18, 15 });
+        frame.drawPath(handle, SolidColor{ Color::between(glaze, paint.ink, .58f) }, 10);
+        frame.drawPath(handle, SolidColor{ glaze }, 7, StrokeCap::Round, Matrix3x2::Translation(0, -1.5f));
+        frame.drawPath(handle, SolidColor{ china.withOpacity(.63f) }, 2, StrokeCap::Round, Matrix3x2::Translation(0, -3.4f));
+
+        PixelPath cup;
+        cup.moveTo(-41, -15);
+        cup.cubicTo({ -41, 12 }, { -29, 28 }, { -6, 28 });
+        cup.cubicTo({ 17, 28 }, { 29, 12 }, { 29, -15 });
+        cup.close();
+        frame.fillPath(cup, roundFinish(paint, glaze, { -6, -8 }, 36, 36));
+        frame.fillEllipse({ -6, -15 }, 35, 13, SolidColor{ china });
+        frame.fillEllipse({ -6, -15 }, 31.5f, 10.1f, turnedFinish(paint, espresso, -32, 32));
+        frame.fillEllipse({ -6, -14 }, 29, 8.8f, SolidColor{ espresso });
+        PixelPath foam;
+        foam.moveTo(-6, -8);
+        foam.cubicTo({ -36, -16 }, { -16, -24 }, { -6, -17 });
+        foam.cubicTo({ 4, -24 }, { 24, -16 }, { -6, -8 });
+        frame.fillPath(foam, SolidColor{ china });
+        PixelPath shine;
+        shine.moveTo(-34, -4);
+        shine.quadTo({ -33, 4 }, { -28, 9 });
+        frame.drawPath(shine, SolidColor{ china.withOpacity(.74f) }, 3.8f);
+        PixelPath steam;
+        steam.moveTo(-13, -32);
+        steam.cubicTo({ -6, -40 }, { -21, -43 }, { -12, -54 });
+        steam.moveTo(1, -32);
+        steam.cubicTo({ 7, -39 }, { -4, -41 }, { 2, -48 });
+        frame.drawPath(steam, SolidColor{ china.withOpacity(.80f) }, 4.5f);
+    }
+
+    void drawTakeawayCup(const SceneFrame& frame, const DisplayPaint& paint)
+    {
+        const Color lid = sampleColor(paint, 0xFF372236);
+        const Color paper = sampleColor(paint, 0xFFFFEAC4);
+        const Color sleeve = sampleColor(paint, 0xFFAD3032);
+        drawDisplayShadow(frame, paint, 45, 37);
+        PixelPath cup;
+        cup.moveTo(-31, -30);
+        cup.lineTo(31, -30);
+        cup.lineTo(22, 43);
+        cup.cubicTo({ 17, 49 }, { -17, 49 }, { -22, 43 });
+        cup.close();
+        frame.fillPath(cup, turnedFinish(paint, paper, -28, 28));
+        PixelPath wrap;
+        wrap.moveTo(-30, -14);
+        wrap.cubicTo({ -16, -8 }, { 16, -8 }, { 30, -14 });
+        wrap.lineTo(25, 26);
+        wrap.cubicTo({ 16, 32 }, { -16, 32 }, { -25, 26 });
+        wrap.close();
+        frame.fillPath(wrap, turnedFinish(paint, sleeve, -28, 28));
+        frame.fillEllipse({ 0, 9 }, 10, 15, SolidColor{ paper }, .57f);
+        PixelPath seam;
+        seam.moveTo(7, -4);
+        seam.cubicTo({ -7, 5 }, { 6, 12 }, { -8, 22 });
+        frame.drawPath(seam, SolidColor{ sleeve }, 2.4f);
+        frame.fillRoundedRectangle({ -30, -44, 30, -29 }, 4, turnedFinish(paint, lid, -30, 30));
+        frame.fillEllipse({ 0, -43 }, 29, 6, SolidColor{ lid });
+        frame.fillEllipse({ 0, -43 }, 23, 3.5f, SolidColor{ paper.withOpacity(.15f) });
+        frame.fillEllipse({ 0, -30 }, 34, 7, SolidColor{ lid });
+        frame.fillRoundedRectangle({ -34, -35, 34, -28 }, 3, turnedFinish(paint, lid, -34, 34));
+    }
+
+    void drawPetFigure(const SceneFrame& frame, const DisplayPaint& paint, const bool kitten)
+    {
+        const Color fur = kitten ? sampleColor(paint, 0xFFFF9A37) : sampleColor(paint, 0xFFFFD894);
+        const Color spot = kitten ? sampleColor(paint, 0xFFB34325) : sampleColor(paint, 0xFF824027);
+        const Color biscuit = sampleColor(paint, 0xFFFFF1D6);
+        const Color black = sampleColor(paint, 0xFF221421);
+        const auto oval = [&](const FloatPoint center, const float x, const float y, const Color color,
+            const float tilt = 0.0f) {
+            frame.fillEllipse(center, x, y, roundFinish(paint, color, {}, x, y), tilt);
+        };
+        drawDisplayShadow(frame, paint, 45, 37);
+        if (kitten)
+        {
+            PixelPath tail;
+            tail.moveTo(12, 38);
+            tail.cubicTo({ 45, 46 }, { 46, 22 }, { 37, 13 });
+            frame.drawPath(tail, SolidColor{ spot }, 13);
+            frame.drawPath(tail, SolidColor{ fur }, 9, StrokeCap::Round, Matrix3x2::Translation(0, -2));
+            oval({ 37, 13 }, 6.5f, 8, biscuit, -.53f);
+        }
+        oval({ 3, 23 }, 25, 23, fur);
+        oval({ 0, 27 }, 15, 18, biscuit);
+        for (const float side : { -1.0f, 1.0f })
+        {
+            oval({ 13 * side, 41 }, 11, 8, biscuit);
+        }
+        const Color collar = kitten ? sampleColor(paint, 0xFF13988B) : sampleColor(paint, 0xFFCF263F);
+        oval({ 0, 11 }, 22, 8, collar);
+        oval({ 0, 19 }, 5, 5, sampleColor(paint, 0xFFFFB322));
+        frame.fillCircle({ -1, 17 }, 1.4f, SolidColor{ biscuit });
+
+        if (kitten)
+        {
+            for (const float side : { -1.0f, 1.0f })
+            {
+                PixelPath ear;
+                ear.moveTo(7 * side, -32);
+                ear.quadTo({ 28 * side, -56 }, { 29 * side, -47 });
+                ear.lineTo(31 * side, -12);
+                ear.close();
+                frame.fillPath(ear, turnedFinish(paint, fur, 7 * side, 30 * side));
+                PixelPath pink;
+                pink.moveTo(16 * side, -30);
+                pink.lineTo(25 * side, -42);
+                pink.lineTo(26 * side, -21);
+                pink.close();
+                frame.fillPath(pink, SolidColor{ sampleColor(paint, 0xFFDB6053) });
+            }
+        }
+        oval({ 0, -12 }, 33, kitten ? 26.0f : 30.0f, fur);
+        if (kitten)
+        {
+            for (const float x : { -9.0f, 0.0f, 9.0f })
+            {
+                oval({ x, -31 }, 2.7f, 6, spot, x * .027f);
+            }
+        }
+        else
+        {
+            oval({ 14, -17 }, 14, 18, spot, -.38f);
+            for (const float side : { -1.0f, 1.0f })
+            {
+                oval({ 32 * side, -21 }, 12, 24, spot, -.45f * side);
+            }
+        }
+        for (const float side : { -1.0f, 1.0f })
+        {
+            oval({ 14 * side, -13 }, 6, 7, black);
+            frame.fillCircle({ 14 * side - 1.6f, -15.5f }, 2.2f, SolidColor{ biscuit });
+            oval({ 5 * side, 1 }, 9, 8, biscuit);
+        }
+        if (kitten)
+        {
+            oval({ 0, -4 }, 4, 3, spot);
+            for (const float side : { -1.0f, 1.0f })
+            {
+                frame.drawLine({ 19 * side, -2 }, { 37 * side, -5 }, SolidColor{ black }, 1.6f);
+                frame.drawLine({ 18 * side, 1 }, { 34 * side, 6 }, SolidColor{ black }, 1.6f);
+            }
+        }
+        else
+        {
+            oval({ 0, -5 }, 8, 6, black);
+            oval({ 0, 7 }, 4, 5, sampleColor(paint, 0xFFEF6072));
+        }
+    }
+
+    void drawSpectacles(const SceneFrame& frame, const DisplayPaint& paint, const bool shades, const float slope)
+    {
+        const Color gold = sampleColor(paint, 0xFFE7A13F);
+        const Color black = sampleColor(paint, 0xFF171529);
+        const Color rim = shades ? black : sampleColor(paint, 0xFF952B28);
+        const Color glass = sampleColor(paint, 0xFF468FBA);
+        const Color glint = Color::between(glass, paint.ivory, .84f);
+        drawDisplayShadow(frame, paint, 37, 28);
+        frame.fillEllipse({ 0, 37 }, 19, 5, turnedFinish(paint, gold, -19, 19));
+        frame.fillEllipse({ 0, 35 }, 19, 4, SolidColor{ gold });
+        frame.fillRoundedRectangle({ -2.5f, -7, 2.5f, 35 }, 2, turnedFinish(paint, gold, -2.5f, 2.5f));
+
+        const SceneFrame pair = frame.within(Matrix3x2::Translation(0, -1) * Matrix3x2::Rotation(.63f * std::atan(slope)));
+        PixelPath arms;
+        PixelPath lenses;
+        PixelPath reflections;
+        for (const float side : { -1.0f, 1.0f })
+        {
+            arms.moveTo(44 * side, -9);
+            arms.lineTo(30 * side, -26);
+            arms.quadTo({ 27 * side, -30 }, { 19 * side, -24 });
+            const float x = 24 * side;
+            if (shades)
+            {
+                lenses.moveTo(5 * side, -10);
+                lenses.cubicTo({ 7 * side, -18 }, { 41 * side, -18 }, { 44 * side, -14 });
+                lenses.cubicTo({ 46 * side, 3 }, { 41 * side, 16 }, { 29 * side, 16 });
+                lenses.cubicTo({ 12 * side, 17 }, { 7 * side, 9 }, { 5 * side, -10 });
+                lenses.close();
+            }
+            else
+            {
+                lenses.addCubicEllipse({ x, 1 }, 19, 20);
+            }
+            reflections.moveTo(x - 12, 3);
+            reflections.lineTo(x - 3, -9);
+            reflections.moveTo(x - 5, 6);
+            reflections.lineTo(x - 1, 1);
+        }
+        pair.drawPath(arms, SolidColor{ rim }, 5);
+        pair.drawPath(arms, SolidColor{ gold }, 1.5f, StrokeCap::Round, Matrix3x2::Translation(0, -1.6f));
+        PixelPath bridge;
+        bridge.moveTo(-7, -4);
+        bridge.quadTo({ 0, -10 }, { 7, -4 });
+        pair.drawPath(bridge, SolidColor{ shades ? black : gold }, 6);
+        pair.drawPath(lenses, SolidColor{ black }, 6, StrokeCap::Round, Matrix3x2::Translation(1, 2));
+        pair.fillPath(lenses, LinearGradient{ { 0, -16 }, { 0, 18 }, {
+            { 0, shades ? glass : glint }, { .46f, shades ? black : glass },
+            { 1, shades ? Color::between(black, glass, .61f) : glint }
+        } });
+        pair.drawPath(lenses, SolidColor{ rim }, 5);
+        pair.drawPath(reflections, SolidColor{ glint }, 3.5f);
+        for (const float side : { -1.0f, 1.0f })
+        {
+            pair.fillCircle({ 44 * side, -9 }, 2.7f, SolidColor{ gold });
+        }
+    }
+
+    void drawShopSample(const SceneFrame& frame, const DisplayPaint& paint, const ShopKind kind,
+        const bool isAvenueFace, const float bayStart, const FloatPoint base, const float width, const float height,
+        const float slope)
+    {
+        const bool primary = bayStart == (isAvenueFace ? k_shelfBay.start : k_counterBay.start);
+        // Keep the sample upright. A sloping sill needs extra clearance under wide details such as the saucer.
+        const auto model = [&](const float breadth, const float rise, const float overhang) {
+            const float scale = std::min(width / breadth, height / (rise + std::abs(slope) * overhang));
+            const FloatPoint center{ base.x, base.y - .48f * height };
+            return frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(scale));
+        };
+        switch (kind)
+        {
+            case ShopKind::IceCream:
+                if (bayStart == k_shopDoorStart)
+                {
+                    drawIcePop(model(55, 108, 0), paint);
+                }
+                else if (primary)
+                {
+                    drawIceCreamCone(model(68, 111, 11), paint, isAvenueFace);
+                }
+                else
+                {
+                    drawSundae(model(96, 114, 23), paint);
+                }
+                break;
+            case ShopKind::Coffee:
+                if (primary)
+                {
+                    drawCoffeeCup(model(104, 93, 47), paint);
+                }
+                else
+                {
+                    drawTakeawayCup(model(74, 103, 44), paint);
+                }
+                break;
+            case ShopKind::Pets:
+                drawPetFigure(model(94, 103, primary ? 40.0f : 52.0f), paint, !primary);
+                break;
+            case ShopKind::Glasses:
+                drawSpectacles(model(104, 85, 36), paint, primary, slope);
+                break;
+        }
+    }
+
     void drawStorefront(const Avenue& avenue, const SceneFrame& frame, const Building& building,
         const float ground, const float story, const Shop& shop, const Color streetPaint,
         const Color endPaint, const Color endGlass, const bool hasEndStorefront, const float archDrop)
@@ -555,6 +982,25 @@ namespace ClaFi::PathArt::HighWire
                     drawRoom(false, ink);
                 }
                 drawRoom(true, ink);
+
+                // Only the strip visible through both faces of the jamb can frame the display.
+                forEachWindow(cornerDisplay, [&](const float start, const float end) {
+                    const FloatPoint far = back(start, k_sillTop);
+                    const FloatPoint near = back(end, k_sillTop);
+                    const float left = isAvenueFace ? far.x : atHeight(start, k_sillTop).x;
+                    const float right = isAvenueFace ? atHeight(end, k_sillTop).x : near.x;
+                    const float width = (right - left) * building.side;
+                    if (width <= 0)
+                    {
+                        return;
+                    }
+                    const float x = std::midpoint(left, right);
+                    const float along = std::lerp(start, end, (x - far.x) / (near.x - far.x));
+                    const FloatPoint base = back(along, k_sillTop);
+                    const float height = base.y - back(along, crown).y;
+                    const float slope = (near.y - far.y) / (near.x - far.x);
+                    drawShopSample(frame, display, shop.kind, isAvenueFace, start, base, width, height, slope);
+                });
             }
             frame.fillPath(ledges, SolidColor{ Color::between(ink, displayLight, .40f) });
             frame.fillPath(lips, SolidColor{ haze(shop.joineryColor(paint)) });
