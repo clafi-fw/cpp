@@ -56,6 +56,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr CitySwatch k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_cellTowerSetback{ .36f };
     constexpr float k_cellTowerPanelRadius{ .8f };
+    constexpr int k_dormerCount{ 3 };
     constexpr int k_opticianBirdBay{ 2 };
 
     // Panel positions are measured down from the tip of the mast.
@@ -448,7 +449,14 @@ namespace ClaFi::PathArt::HighWire
 
     float dormerDepth(const Building& building, const int bay)
     {
-        return std::lerp(building.back, building.front, (bay + .5f) / 3);
+        return std::lerp(building.back, building.front, (bay + .5f) / k_dormerCount);
+    }
+
+    bool hasDormerBird(const Building& building, const int bay)
+    {
+        return (building.index == k_loungingCatBuilding && bay == 0)
+            || (building.index == k_grayCatBuilding && (bay == 1 || bay == 2))
+            || (building.index == k_nearOpticianBuilding && bay == k_opticianBirdBay);
     }
 
     bool hasRidgeCat(const Building& building)
@@ -486,6 +494,12 @@ namespace ClaFi::PathArt::HighWire
             });
             if (west)
             {
+                if (avenue.theme == HighWireTheme::Night)
+                {
+                    const float top = panel.top + .20f;
+                    head.drawLine({ panel.left + k_cellTowerPanelRadius, top }, { panel.right - k_cellTowerPanelRadius, top },
+                        SolidColor{ haze(0xFF090E20).withOpacity(.80f) }, .40f);
+                }
                 constexpr float k_perchScale{ .85f };
                 const SceneFrame perch = head.within(Matrix3x2::Translation(panelTop) * Matrix3x2::Scale(k_perchScale));
                 const RadialGradient spill = RadialGradient::Simple(-panelTop / k_perchScale, 12 / k_perchScale,
@@ -506,10 +520,6 @@ namespace ClaFi::PathArt::HighWire
             return frame.within(Matrix3x2::Translation(feet)
                 * Matrix3x2::Scale(-building.side * depth * size, depth * size));
         };
-        const auto drawDormerBird = [&](const int bay) {
-            const float depth = dormerDepth(building, bay);
-            drawPerchedBird(perch(depth, k_dormerRidgeHeight - .5f, 1, .93f), plumage, avenue.streetHaze(depth));
-        };
         if (building.hasCellTower)
         {
             drawPerchedBird(perch(building.front, k_chimneyHeight, 19.5f, .85f), plumage, haze);
@@ -520,10 +530,6 @@ namespace ClaFi::PathArt::HighWire
             drawCatAtEave(perch(building.front, k_atticHeight, seatedCatSetback, .90f),
                 material(haze.colors(0xFF3E3946)), material(haze.colors(0xFFA09A99)), haze);
             drawRooftopCat(perch(building.front, k_atticHeight, 34, 1), material(haze.colors(0xFF754B44)), false, haze);
-        }
-        else if (building.index == k_nearOpticianBuilding)
-        {
-            drawDormerBird(k_opticianBirdBay);
         }
         else if (hasRidgeCat(building))
         {
@@ -537,14 +543,13 @@ namespace ClaFi::PathArt::HighWire
             const Matrix3x2 pose = Matrix3x2::Rotation(angle) * Matrix3x2::Translation(-6, 0);
             drawRooftopCat(forepaws.within(pose), material(haze.colors(0xFF443C45)), true,
                 avenue.streetHaze(building.back));
-            if (leftRoof)
+        }
+        for (int bay = 0; bay < k_dormerCount; ++bay)
+        {
+            if (hasDormerBird(building, bay))
             {
-                drawDormerBird(0);
-            }
-            else
-            {
-                drawDormerBird(1);
-                drawDormerBird(2);
+                const float depth = dormerDepth(building, bay);
+                drawPerchedBird(perch(depth, k_dormerRidgeHeight - .5f, 1, .93f), plumage, avenue.streetHaze(depth));
             }
         }
     }
@@ -556,7 +561,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_capThickness{ .45f };
         constexpr float k_baseHeight{ k_atticHeight / 5 };
         constexpr float k_wallTop{ std::lerp(k_dormerRidgeHeight, k_atticHeight, k_faceHalfWidth) };
-        for (int bay = 0; bay < 3; ++bay)
+        for (int bay = 0; bay < k_dormerCount; ++bay)
         {
             const float depth = dormerDepth(building, bay);
             const float halfDepth = std::min(k_dormerHalfWidth * depth / (building.curb + 1),
@@ -611,8 +616,14 @@ namespace ClaFi::PathArt::HighWire
             if (avenue.theme == HighWireTheme::Night)
             {
                 const SolidColor highlight = { sunlitSlate };
-                frame.drawLine(farEave, ridge, highlight, .82f * depth);
-                frame.drawLine(ridge, backRidge, highlight, .52f * depth);
+                const bool perched = hasDormerBird(building, bay);
+                const Color ridgeColor = perched ? slate : sunlitSlate;
+                // The front foot rests just below the peak on the sloping trim.
+                const Brush trim = perched ? Brush{ LinearGradient::Simple(
+                    FloatPoint::between(farEave, ridge, .62f), FloatPoint::between(farEave, ridge, .88f),
+                    sunlitSlate, slate) } : Brush{ highlight };
+                frame.drawLine(farEave, ridge, trim, .82f * depth);
+                frame.drawLine(ridge, backRidge, SolidColor{ ridgeColor }, .52f * depth);
                 frame.drawLine(at(-k_faceHalfWidth, k_baseHeight), at(-k_faceHalfWidth, k_wallTop),
                     highlight, .60f * depth);
             }
@@ -1943,9 +1954,16 @@ namespace ClaFi::PathArt::HighWire
         panel(17, 22, k_chimneyHeight - 1, k_chimneyHeight - 2, SolidColor{ shade.withOpacity(.55f) });
         panel(16.55f, 22.45f, k_chimneyHeight, k_chimneyHeight - 1.15f, SolidColor{ haze(0xFF353546) });
         panel(16.55f, 18.5f, k_chimneyHeight, k_chimneyHeight - 1.15f, SolidColor{ light(stone, .96f) });
-        panel(16.55f, 22.45f, k_chimneyHeight, k_chimneyHeight - .37f, LinearGradient::Simple(
-            point(16.55f, k_chimneyHeight), point(22.45f, k_chimneyHeight),
-            edge.withOpacity(.94f), edge.withOpacity(.36f)));
+        if (building.hasCellTower)
+        {
+            panel(16.55f, 22.45f, k_chimneyHeight, k_chimneyHeight - .37f, SolidColor{ shade.withOpacity(.80f) });
+        }
+        else
+        {
+            panel(16.55f, 22.45f, k_chimneyHeight, k_chimneyHeight - .37f, LinearGradient::Simple(
+                point(16.55f, k_chimneyHeight), point(22.45f, k_chimneyHeight),
+                edge.withOpacity(.94f), edge.withOpacity(.36f)));
+        }
     }
 
     void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
