@@ -24,7 +24,7 @@ namespace ClaFi::PathArt::HighWire
         float depth{};
         float stride{};
         int crossingDirection{};
-        float opacity{ 1 };
+        std::optional<FloatPoint> doorJamb{};
         bool walkingPastDisplay{};
         bool isWalkingAway{};
         std::array<Foot, 2> feet{};
