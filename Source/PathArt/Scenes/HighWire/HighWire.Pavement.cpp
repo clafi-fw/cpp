@@ -191,12 +191,22 @@ namespace ClaFi::PathArt::HighWire
         float nearCurb;
     };
 
+    struct SidewalkSlabs
+    {
+        PixelPath joints;
+        PixelPath bevels;
+        PixelPath faded;
+        PixelPath stains;
+        PixelPath flecks;
+        PixelPath cracks;
+    };
+
     struct CurbPaths
     {
         PixelPath sidewalk;
         PixelPath face;
         PixelPath cap;
-        PixelPath joints;
+        SidewalkSlabs slabs;
     };
 
     struct CurbEdge
@@ -211,7 +221,124 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_sidewalkBack{ 1.45f };
     constexpr float k_sideStreetEnd{ 2.2f }; // behind the nearest block
     constexpr float k_jointSpacing{ .24f };
-    constexpr float k_jointWidth{ .008f };
+    constexpr float k_jointWidth{ .0065f };
+    constexpr float k_sideStreetJointWidth{ .011f };
+    constexpr float k_jointFadeDepth{ .16f };
+
+    void addSlabWear(SidewalkSlabs& slabs, const int seed, const auto& point)
+    {
+        if (pseudoRandom(seed, 5) < .50f)
+        {
+            addQuad(slabs.faded, point(.06f, 0), point(1, 0), point(1, 1), point(.06f, 1));
+        }
+        // A worn patch leaves a few loose specks of aggregate around its edge.
+        constexpr int k_patchCount{ 10 };
+        for (int i = 0; i < k_patchCount; ++i)
+        {
+            const int patch = k_patchCount * seed + i;
+            const float x = .15f + .66f * pseudoRandom(patch, 20);
+            const float y = .14f + .74f * pseudoRandom(patch, 21);
+            const float radius = .005f + .031f * pseudoRandom(patch, 22);
+            const float stretch = .55f + .95f * pseudoRandom(patch, 23);
+            const auto mark = [&](const float u, const float v) {
+                return point(x + radius * u, y + radius * stretch * v);
+            };
+            PixelPath& path = pseudoRandom(patch, 24) < .57f ? slabs.stains : slabs.flecks;
+            path.moveTo(mark(.76f, 0));
+            for (int j = 1; j < 11; ++j)
+            {
+                const float angle = j * (k_2Pi / 11);
+                const float r = .32f + .68f * pseudoRandom(patch, 24.0f + j);
+                path.lineTo(mark(r * std::cos(angle), r * std::sin(angle)));
+            }
+            path.close();
+            for (int j = 0; j < 3; ++j)
+            {
+                const float u = 2.6f * pseudoRandom(patch, 35.0f + j) - 1.3f;
+                const float v = 2.4f * pseudoRandom(patch, 38.0f + j) - 1.2f;
+                const float size = .08f + .12f * pseudoRandom(patch, 41.0f + j);
+                addQuad(path, mark(u - size, v), mark(u, v - size), mark(u + size, v), mark(u, v + size));
+            }
+        }
+
+        if (pseudoRandom(seed, 46) < .27f)
+        {
+            const float start = .15f + .54f * pseudoRandom(seed, 10);
+            const float run = start < .40f ? .22f : -.22f;
+            const float length = .20f + .32f * pseudoRandom(seed, 11);
+            FloatPoint left = point(start, 0);
+            FloatPoint right = point(start + .006f, 0);
+            for (int step = 1; step <= 8; ++step)
+            {
+                const float t = step / 8.0f;
+                const float x = start + run * t + .074f * (pseudoRandom(seed, 11.0f + step) - .5f);
+                const float y = length * t;
+                const FloatPoint nextLeft = point(x, y);
+                const FloatPoint nextRight = point(x + .006f * (1 - t), y);
+                addQuad(slabs.cracks, left, nextLeft, nextRight, right);
+                left = nextLeft;
+                right = nextRight;
+            }
+        }
+    }
+
+    // The local coordinates run from the curb to the wall and from this joint to the next.
+    void addSidewalkSlab(SidewalkSlabs& slabs, const int seed, const float depth, const float width, const auto& point)
+    {
+        const float recess = .64f * width;
+        const float nick = .12f + .54f * pseudoRandom(seed, 1);
+        const float span = .012f + .026f * pseudoRandom(seed, 2);
+        const float chip = .017f * pseudoRandom(seed, 3);
+        const std::array<FloatPoint, 5> chipEdge{
+            FloatPoint{ nick - span, 0 }, { nick - .35f * span, chip * .38f }, { nick, chip },
+            { nick + .41f * span, chip * .87f }, { nick + span, 0 }
+        };
+        slabs.joints.moveTo(point(0, 0));
+        slabs.joints.lineTo(point(0, recess));
+        slabs.bevels.moveTo(point(0, width));
+        for (const FloatPoint p : chipEdge)
+        {
+            slabs.joints.lineTo(point(p.x, recess + p.y));
+            slabs.bevels.lineTo(point(p.x, width + p.y));
+        }
+        slabs.joints.lineTo(point(1, recess));
+        slabs.joints.lineTo(point(1, 0));
+        slabs.joints.close();
+        slabs.bevels.lineTo(point(1, width));
+        slabs.bevels.lineTo(point(1, recess));
+        for (const FloatPoint p : std::views::reverse(chipEdge))
+        {
+            slabs.bevels.lineTo(point(p.x, recess + p.y));
+        }
+        slabs.bevels.lineTo(point(0, recess));
+        slabs.bevels.close();
+        if (depth > .28f)
+        {
+            addSlabWear(slabs, seed, point);
+        }
+    }
+
+    void drawSidewalkDetails(const Avenue& avenue, const SceneFrame& ground, const std::array<CurbPaths, 2>& curbs)
+    {
+        const CityColors colors{ avenue.theme };
+        const Color shade = colors(0xFF040511);
+        const Color light = isMoonlit(avenue.theme) ? colors(0xFFBCCFED) : colors(0xFFFFE6BC);
+        const auto paint = [&](const Color color, const float opacity) {
+            return avenue.pavementGradient([&](const float depth, float) {
+                return color.withOpacity(opacity * smoothStep(k_jointFadeDepth, .55f, depth));
+            });
+        };
+        for (const CurbPaths& paths : curbs)
+        {
+            const SidewalkSlabs& slabs = paths.slabs;
+            ground.fillPath(slabs.faded, paint(light, .038f));
+            ground.fillPath(slabs.stains, paint(shade, .20f));
+            ground.fillPath(slabs.flecks, paint(light, .065f));
+            ground.fillPath(slabs.bevels, paint(light, .085f));
+            ground.fillPath(slabs.joints, paint(shade, .26f));
+            ground.fillPath(slabs.cracks, paint(shade, .48f));
+        }
+    }
 
     [[nodiscard]] float addCurbCorner(const Avenue& avenue, CurbPaths& paths, const float depth, const int direction)
     {
@@ -251,16 +378,25 @@ namespace ClaFi::PathArt::HighWire
         paths.sidewalk.lineTo(avenue.roadPoint(back, -k_sidewalkBack * road, height));
         paths.sidewalk.lineTo(avenue.roadPoint(tangent, -k_sidewalkBack * road, height));
         paths.sidewalk.close();
-        for (float offset = 1 + k_jointSpacing; offset < k_sideStreetEnd; offset += k_jointSpacing)
+        constexpr int k_sideStreetSeed{ 101 };
+        // The first side street seam meets the corner of the shop.
+        for (int i = 0; k_buildingOffset + i * k_jointSpacing < k_sideStreetEnd; ++i)
         {
-            avenue.addRoadStrip(paths.joints, back, depth,
-                { -offset * road, height }, { -(offset + k_jointWidth) * road, height });
+            const float offset = k_buildingOffset + i * k_jointSpacing;
+            const float length = std::min(k_jointSpacing, k_sideStreetEnd - offset);
+            const float width = k_sideStreetJointWidth / k_jointSpacing;
+            addSidewalkSlab(paths.slabs, direction * (k_sideStreetSeed + i), depth, width,
+                [&](const float across, const float along) {
+                    return avenue.roadPoint(std::lerp(depth, back, across), -(offset + along * length) * road, height);
+                });
         }
         return tangent;
     }
 
-    void drawCurbs(const Avenue& avenue, const SceneFrame& ground, const SideStreet street)
+    [[nodiscard]] std::array<CurbPaths, 2> drawCurbs(const Avenue& avenue, const SceneFrame& ground,
+        const SideStreet street)
     {
+        std::array<CurbPaths, 2> curbs;
         const float road = avenue.roadHalfWidth;
         const float curbHeight = k_curbHeightFraction * road;
         const float curbBack = (1 + k_curbWidthFraction) * road;
@@ -270,23 +406,33 @@ namespace ClaFi::PathArt::HighWire
         const Brush sidewalkPaint = avenue.pavementGradient(colors(0xFFBE9B84), colors(0xFF211F2C));
         const Brush facePaint = avenue.pavementGradient(colors(0xFF9B7867), colors(0xFF12111E));
         const Brush capPaint = avenue.pavementGradient(colors(0xFFCEAB91), colors(0xFF383138));
-        const Brush jointPaint = avenue.pavementGradient(colors(0x50201C26), colors(0x50201C26));
         // Each curb has its own paths so their raster bounds stop at that side of the road.
         for (const int side : { -1, 1 })
         {
             const FloatPoint rim = { side * road, curbHeight };
             const FloatPoint walk = { side * sidewalkBack, curbHeight };
-            CurbPaths paths;
+            CurbPaths& paths = curbs[side < 0 ? 0 : 1];
             const auto addStraight = [&](const float start, const float end) {
                 avenue.addRoadStrip(paths.sidewalk, start, end, rim, walk);
                 avenue.addRoadStrip(paths.face, start, end, { side * road, 0 }, rim);
                 avenue.addRoadStrip(paths.cap, start, end, rim, { side * curbBack, curbHeight });
-                for (float distance = k_nearestJointDistance; distance < 1 / start; distance += k_jointSpacing)
+                // Space the slabs in street distance so the same joint keeps its wear when the camera moves.
+                const float farDistance = 1 / std::max(start, k_jointFadeDepth);
+                for (int i = 0; k_nearestJointDistance + i * k_jointSpacing < farDistance; ++i)
                 {
-                    if (distance >= 1 / end)
+                    const float distance = k_nearestJointDistance + i * k_jointSpacing;
+                    if (distance < 1 / end)
                     {
-                        avenue.addRoadStrip(paths.joints, 1 / (distance + k_jointWidth), 1 / distance, rim, walk);
+                        continue;
                     }
+                    const float length = std::min(k_jointSpacing, farDistance - distance);
+                    // Compensate for foreshortening until the joints start to fade.
+                    const float width = k_jointWidth * std::min(distance, 2.0f) / k_jointSpacing;
+                    addSidewalkSlab(paths.slabs, side * (i + 1), 1 / distance, width,
+                        [&](const float across, const float along) {
+                            return avenue.roadPoint(1 / (distance + along * length),
+                                std::lerp(rim.x, walk.x, across), curbHeight);
+                        });
                 }
             };
             if (side < 0)
@@ -311,8 +457,8 @@ namespace ClaFi::PathArt::HighWire
                 ground.fillPath(paths.face, facePaint);
             }
             ground.fillPath(paths.cap, capPaint);
-            ground.fillPath(paths.joints, jointPaint);
         }
+        return curbs;
     }
 
     constexpr Color roadworkLight(const CityColors colors)
@@ -1079,11 +1225,12 @@ namespace ClaFi::PathArt::HighWire
             std::lerp(farWall, nearWall, .18f),
             std::lerp(farWall, nearWall, .77f)
         };
-        drawCurbs(avenue, ground, street);
+        const auto curbs = drawCurbs(avenue, ground, street);
         drawShopLights(avenue, ground);
         drawSideStreetSpill(avenue, ground, farWall, nearWall);
         drawStreetLampPools(avenue, ground, k_groundPool);
         drawCrosswalkLights(avenue, ground, stripes);
+        drawSidewalkDetails(avenue, ground, curbs);
         drawRoadworks(avenue, ground, street);
     }
 }
