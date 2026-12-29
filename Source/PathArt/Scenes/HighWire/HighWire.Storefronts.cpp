@@ -272,10 +272,8 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_archCrown = k_shopFacadeFloors - k_shopWindowHeadInset;
-    constexpr float k_archRise{ .34f };
-    constexpr float k_transomHeight{ .028f };
+    constexpr float k_archRise{ .312f };
     constexpr float k_sillThickness{ .04f };
-    constexpr float k_transom = k_archCrown - k_archRise;
 
     LinearGradient shopWindowGradient(const FloatPoint top, const FloatPoint bottom,
         const Shop& shop, const Color paint, const AtmosphericHaze& haze)
@@ -301,20 +299,13 @@ namespace ClaFi::PathArt::HighWire
             return { std::lerp(face.left, face.right, along), face.bottom - height * story };
         };
         frame.fillRectangle(face, SolidColor{ haze(paint) });
-        constexpr float k_transomTop = k_transom + k_transomHeight;
+        constexpr float k_spring = k_archCrown - k_archRise;
         PixelPath windows;
-        PixelPath transoms;
-        const auto addWindow = [&](const float start, const float end) {
-            addArchedWindow(windows, atHeight, start, end, k_shopWindowSill, k_transomTop, k_archCrown);
-            addQuad(transoms, atHeight(start, k_transomTop), atHeight(end, k_transomTop),
-                atHeight(end, k_transom), atHeight(start, k_transom));
-        };
-        addWindow(.05f, .48f);
-        addWindow(.52f, .95f);
+        addArchedWindow(windows, atHeight, .05f, .48f, k_shopWindowSill, k_spring, k_archCrown);
+        addArchedWindow(windows, atHeight, .52f, .95f, k_shopWindowSill, k_spring, k_archCrown);
         const FloatPoint top = atHeight(.5f, k_archCrown);
         const FloatPoint bottom = atHeight(.5f, k_shopWindowSill);
         frame.fillPath(windows, shopWindowGradient(top, bottom, shop, paint, haze));
-        frame.fillPath(transoms, SolidColor{ haze(displayPaint(shop, paint, haze).ink) });
         frame.drawPath(windows, { shopWindowGlow(haze.glowing(shop.windowLight), bottom.y - top.y) });
     }
 
@@ -339,9 +330,7 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const Color displayLight = haze.glowing(shop.windowLight);
         const float crown = k_archCrown - archDrop;
-        const float transom = k_transom - archDrop;
-        const float transomTop = transom + k_transomHeight;
-        const float transomCenter = std::midpoint(transom, transomTop);
+        const float spring = crown - k_archRise;
         const auto forEachWindow = [](const bool cornerDisplay, const auto& visit) {
             forEachDisplayBay(visit);
             if (cornerDisplay)
@@ -417,7 +406,7 @@ namespace ClaFi::PathArt::HighWire
             const auto addPanel = [&](PixelPath& path, const float start, const float end, const float sill, const float head) {
                 addQuad(path, atHeight(start, head), atHeight(end, head), atHeight(end, sill), atHeight(start, sill));
             };
-            const FloatPoint across = atHeight(1, transom) - atHeight(0, transom);
+            const FloatPoint across = atHeight(1, spring) - atHeight(0, spring);
             if (across.x == 0)
             {
                 return;
@@ -465,20 +454,18 @@ namespace ClaFi::PathArt::HighWire
             PixelPath sills;
             PixelPath ledges;
             PixelPath trim;
-            PixelPath transoms;
             PixelPath interior;
             PixelPath lips;
             forEachWindow(cornerDisplay, [&](const float start, const float end) {
                 addPanel(trim, start, end, k_sillBase, k_shopWindowSill);
                 addPanel(sills, start, end, k_shopWindowSill, k_sillTop);
-                addArchedWindow(openings, atHeight, start, end, k_sillTop, transomTop, crown);
-                addArchedWindow(windows, pane, start, end, k_sillTop, transomTop, crown);
-                addQuad(transoms, pane(start, transomTop), pane(end, transomTop), pane(end, transom), pane(start, transom));
+                addArchedWindow(openings, atHeight, start, end, k_sillTop, spring, crown);
+                addArchedWindow(windows, pane, start, end, k_sillTop, spring, crown);
                 addQuad(ledges, atHeight(start, k_sillTop), atHeight(end, k_sillTop),
                     back(end, k_sillTop), back(start, k_sillTop));
                 addQuad(lips, atHeight(start, k_sillTop), atHeight(end, k_sillTop),
                     pane(end, k_sillTop), pane(start, k_sillTop));
-                addArchedWindow(interior, back, start, end, k_sillTop, transomTop, crown);
+                addArchedWindow(interior, back, start, end, k_sillTop, spring, crown);
             });
             frame.fillPath(trim, SolidColor{ haze(shop.joineryColor(paint)) });
             frame.fillPath(sills, SolidColor{ ink });
@@ -490,7 +477,7 @@ namespace ClaFi::PathArt::HighWire
                     return FloatPoint{ point.x, std::min(point.y, farJamb.y) };
                 };
                 PixelPath opening;
-                addArchedWindow(opening, openingPoint, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
+                addArchedWindow(opening, openingPoint, k_shopDoorStart, k_shopDoorEnd, 0, spring, crown);
                 const FloatPoint corner{ nearJamb.x, farJamb.y };
                 const FloatPoint shadowEnd{ nearJamb.x, std::lerp(farJamb.y, nearJamb.y, .12f) };
                 const Color shade = haze(Color::between(endGlass, haze.colors(0xFF040511), .65f));
@@ -511,7 +498,7 @@ namespace ClaFi::PathArt::HighWire
                 const Color innerInk = haze(displayPaint(shop, endPaint, haze).ink);
                 innerPanel(k_sillBase, k_shopWindowSill, haze(shop.joineryColor(wall)));
                 innerPanel(k_shopWindowSill, k_sillTop, innerInk);
-                const FloatPoint top = onWall(k_jambWidth, transom);
+                const FloatPoint top = onWall(k_jambWidth, spring);
                 const FloatPoint bottom = onWall(k_jambWidth, k_sillTop);
                 PixelPath glass;
                 addQuad(glass, onWall(k_jambWidth, crown), onWall(1, crown), onWall(1, k_sillTop), bottom);
@@ -531,9 +518,9 @@ namespace ClaFi::PathArt::HighWire
             }
             else if (!cornerDisplay)
             {
-                addArchedWindow(openings, atHeight, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
-                addArchedWindow(windows, pane, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
-                addArchedWindow(interior, back, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
+                addArchedWindow(openings, atHeight, k_shopDoorStart, k_shopDoorEnd, 0, spring, crown);
+                addArchedWindow(windows, pane, k_shopDoorStart, k_shopDoorEnd, 0, spring, crown);
+                addArchedWindow(interior, back, k_shopDoorStart, k_shopDoorEnd, 0, spring, crown);
             }
 
             const FloatPoint top = atHeight(.5f, crown);
@@ -553,7 +540,7 @@ namespace ClaFi::PathArt::HighWire
                 frame.fillPath(windows, SolidColor{ ink.withOpacity(.52f) });
                 const float doorX = atHeight(k_shopDoorCenter, 0).x;
                 forEachDisplayBay([&](const float start, const float end) {
-                    const FloatRect glass = FloatRect::FromPoints(pane(start, transom), pane(end, k_sillTop));
+                    const FloatRect glass = FloatRect::FromPoints(pane(start, spring), pane(end, k_sillTop));
                     drawRentalNotice(frame, glass, glass.center().x < doorX, display);
                 });
             }
@@ -563,7 +550,7 @@ namespace ClaFi::PathArt::HighWire
                 if (isAvenueFace)
                 {
                     PixelPath farWindow;
-                    addArchedWindow(farWindow, back, k_counterBay.start, k_counterBay.end, k_sillTop, transomTop, crown);
+                    addArchedWindow(farWindow, back, k_counterBay.start, k_counterBay.end, k_sillTop, spring, crown);
                     const ScopedCanvasClip farClip{ frame.canvas, farWindow, &frame.toCanvas };
                     drawRoom(false, ink);
                 }
@@ -572,11 +559,6 @@ namespace ClaFi::PathArt::HighWire
             frame.fillPath(ledges, SolidColor{ Color::between(ink, displayLight, .40f) });
             frame.fillPath(lips, SolidColor{ haze(shop.joineryColor(paint)) });
             frame.drawPath(interior, SolidColor{ haze.glowing(display.ivory).withOpacity(.28f) }, .009f * story * building.front);
-            frame.fillPath(transoms, SolidColor{ ink });
-            forEachWindow(cornerDisplay, [&](const float start, const float end) {
-                windows.moveTo(pane(start, transomCenter));
-                windows.lineTo(pane(end, transomCenter));
-            });
             frame.drawPath(windows, { shopWindowGlow(displayLight, std::abs(top.y - bottom.y), .19f) });
         };
         if (building.facesSideStreet())
