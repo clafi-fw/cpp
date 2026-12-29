@@ -135,6 +135,9 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawDistantStorefront(const SceneFrame&, const FloatRect&, const Shop&, Color paint, const AtmosphericHaze&);
 
+    export void drawAvenueCanopy(const Avenue&, const SceneFrame& frame, const Building&,
+        float ground, float story, const Shop&, Color paint);
+
     export void drawStorefront(const Avenue&, const SceneFrame& frame, const Building&,
         float ground, float story, const Shop&, Color streetPaint,
         Color endPaint, Color endGlass, bool hasEndStorefront, float archDrop = 0);

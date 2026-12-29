@@ -919,14 +919,14 @@ namespace ClaFi::PathArt::HighWire
             const float slope = (target.y - center.y) / target.x;
             const SceneFrame mirror = frame.within(Matrix3x2{ .a = -1, .b = -slope });
 
-            // Foreshorten the display about the sign so the awning clears the balcony rail.
-            constexpr float k_displayScale{ .75f };
-            const SceneFrame display = mirror.within(Matrix3x2{
-                .d = k_displayScale,
-                .f = (1 - k_displayScale) * center.y
-            });
+            // Fit the reflected awning between the arch and the balcony rail.
             const float ground = avenue.height - avenue.horizon;
             const float story = (ground - source.roof) / source.heightInStories;
+            constexpr float k_displayScale{ .55f };
+            const SceneFrame display = mirror.within(Matrix3x2{
+                .d = k_displayScale,
+                .f = (1 - k_displayScale) * center.y + .70f * story * depth
+            });
             const Shop shop = shopAt(avenue.theme, source.index);
             const Color paint = ambientColor(avenue.theme, shop.lacquer);
             const ScopedCanvasClip clip{ frame.canvas, panes, &frame.toCanvas };
@@ -950,6 +950,7 @@ namespace ClaFi::PathArt::HighWire
                 .stops = { { 0, shop.neon.withOpacity(strength) }, { 1, shop.neon.withOpacity(0) } }
             });
             drawStorefront(avenue, display, source, ground, story, shop, paint, paint, tint, true);
+            drawAvenueCanopy(avenue, display, source, ground, story, shop, paint);
             arrow.depth *= 1.2f;
             drawNeonShopSign(avenue, mirror, shop, arrow);
         });
@@ -968,7 +969,7 @@ namespace ClaFi::PathArt::HighWire
         const float inset = .5f * building.faceWidth + k_shopDoorCenter * width;
         const FloatPoint corner = building.wallPoint(avenue, depth, base, inset);
 
-        // Equal depths leave only the opposite cafe's end wall, with the awning in the middle arch.
+        // Equal depths leave only the opposite cafe's end wall.
         const Building opposite{
             .side = 1,
             .index = k_loungingCatBuilding,
@@ -1014,8 +1015,8 @@ namespace ClaFi::PathArt::HighWire
             ground.drawLine({ joint, 0 }, { joint - .025f, k_curbTop }, SolidColor{ asphalt.withOpacity(.46f) }, .004f);
         }
         const SceneFrame mirror = frame.within(Matrix3x2::Translation(corner.x, corner.y - avenue.horizon));
-        // The arches reach halfway up the fourth row of glass above the ice cream shop.
-        drawStorefront(avenue, mirror, opposite, 0, 1.42f * story, cafe, paint, paint, tint, true, .14f);
+        // The awning falls in the fourth row of glass above the ice cream shop.
+        drawStorefront(avenue, mirror, opposite, 0, 1.16f * story, cafe, paint, paint, tint, true, .14f);
     }
 
     struct ReflectedTube
@@ -2157,6 +2158,10 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(streetBands, bandPaint(sideColor));
         frame.fillPath(shopBand, SolidColor{ haze(shop.joineryColor(streetPaint)) });
         lighting.drawLedges(story, eaves);
+        if (shouldDrawStorefront)
+        {
+            drawAvenueCanopy(avenue, frame, building, ground, story, shop, streetPaint);
+        }
         frame.fillPath(balconies.slabs, SolidColor{ haze(sillStone) });
         frame.fillPath(balconies.ends, SolidColor{ haze(endLedgeColor) });
         const SolidColor iron{ haze(Color::between(charcoal, light, .28f)) };
