@@ -176,5 +176,5 @@ namespace ClaFi::PathArt::Themes
     };
 
     export inline constexpr ThemeSet countryside{ L"SceneTheme", k_countrysidePalettes };
-    export inline constexpr ThemeSet highWire{ L"HighWireTheme", k_cityPalettes, 1 };
+    export inline constexpr ThemeSet highWire{ L"HighWireTheme", k_cityPalettes, 2 };
 }

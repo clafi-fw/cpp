@@ -56,21 +56,12 @@ namespace ClaFi::PathArt
 
         constexpr auto k_themes = cityThemeTable([]<HighWireTheme theme>() { return cityPalette(theme).name; });
         constexpr auto k_themeIcons = cityThemeTable([]<HighWireTheme theme>() { return drawCityThemeIcon<theme>; });
-        constexpr std::array<std::wstring_view, k_cityThemeCount> k_themeTooltips{
-            L"Watch the city at sunset",
-            L"Watch the moonlit city with ivory and pale blue windows",
-            L"Watch the moonlit city with amber and coral windows",
-            L"Watch the city at dawn", L"Watch the city at midday",
-            L"Watch the city at twilight", L"Watch the city in winter",
-            L"Watch the moonlit city in black, white and red", L"Watch the city in green rain and lightning"
-        };
 
         constexpr std::wstring_view k_cameraGroupName{ L"Camera" };
         constexpr std::size_t k_themeChoice{ 0 };
         constexpr std::size_t k_followWalkerSwitch{ 0 };
         constexpr std::array k_choices{
-            SceneChoice{ .name = L"Theme", .options = k_themes, .optionTooltips = k_themeTooltips,
-                .optionIcons = k_themeIcons, .selectsTheme = true },
+            SceneChoice{ .name = L"Theme", .options = k_themes, .optionIcons = k_themeIcons, .selectsTheme = true },
             SceneChoice{ .name = L"Sway", .options = k_cameraSwayOptions,
                 .tooltip = L"Adds subtle camera motion. Turn it off if you experience motion sickness.",
                 .checkboxSwitch = k_followWalkerSwitch, .groupName = k_cameraGroupName, .showsCameraReset = true }
