@@ -1114,9 +1114,18 @@ namespace ClaFi::PathArt::HighWire
             }
             const float depth = nextToPassage ? nearDepth : building.back;
             const float front = nextToPassage ? building.front : farDepth;
-            // At a glazed end wall the partition meets the first mullion.
-            const float corner = nextToPassage && hasEndStorefront
-                ? std::max(k_passageLength, building.faceWidth * k_counterBay.end / passageWidth) : k_passageLength;
+            const bool isShowroom = nextToPassage && building.facesSideStreet();
+            float corner = k_passageLength;
+            if (isShowroom)
+            {
+                // The back wall spans the full view through all three side-street windows.
+                const FloatPoint outer = building.wallPoint(avenue, front, ground, building.faceWidth);
+                corner = std::abs(outer.x - nearJamb.x) / (nearDepth * passageWidth);
+            }
+            else if (nextToPassage && hasEndStorefront)
+            {
+                corner = std::max(k_passageLength, building.faceWidth * k_counterBay.end / passageWidth);
+            }
             const auto onWall = [&](const float along, const float height, const float inset = 0.0f) {
                 return building.wallPoint(avenue, recessedDepth(depth, -inset), ground - height * story, along * passageWidth);
             };
@@ -1134,8 +1143,11 @@ namespace ClaFi::PathArt::HighWire
                 addQuad(side, onWall(corner, low), onWall(corner, high), atBack(high), atBack(low));
                 frame.fillPath(side, SolidColor{ color });
             };
-            sidePanel(0, k_shopFacadeFloors, ink.withOpacity(.075f));
-            sidePanel(0, k_sillBase, ink.withOpacity(.085f));
+            if (!isShowroom)
+            {
+                sidePanel(0, k_shopFacadeFloors, ink.withOpacity(.075f));
+                sidePanel(0, k_sillBase, ink.withOpacity(.085f));
+            }
             wallPanel(0, corner, 0, k_shopFacadeFloors, ink.withOpacity(nextToPassage ? .18f : .12f));
             wallPanel(0, corner, 0, k_sillBase, ink.withOpacity(.08f));
             if (!nextToPassage)
@@ -1333,7 +1345,6 @@ namespace ClaFi::PathArt::HighWire
 
                 const DisplayPaint samples = samplePaint(display, shop);
                 const bool sideDisplay = cornerDisplay && shop.kind == ShopKind::IceCream;
-                const float inset = sideDisplay ? k_innerEdge + .36f : k_innerEdge;
                 const bool hasAnimatedPuppy = shop.kind == ShopKind::Pets && building.isLastInRow();
                 // Only the strip visible through both faces of the jamb can frame the display.
                 forEachWindow(cornerDisplay, [&](const float start, const float end) {
@@ -1366,6 +1377,11 @@ namespace ClaFi::PathArt::HighWire
                         return;
                     }
                     const float along = std::lerp(start, end, (x - far.x) / (near.x - far.x));
+                    float inset = k_innerEdge;
+                    if (sideDisplay)
+                    {
+                        inset += start == k_shopDoorStart ? .17f : start == k_counterBay.start ? .36f : .50f;
+                    }
                     const float base = inside(along, k_sillTop, inset).y;
                     const float height = base - inside(along, crown, inset).y;
                     const float slope = (near.y - far.y) / (near.x - far.x);
