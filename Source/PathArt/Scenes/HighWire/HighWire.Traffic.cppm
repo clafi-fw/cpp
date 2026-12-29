@@ -77,7 +77,7 @@ namespace ClaFi::PathArt::HighWire
         int turnSignal;
         float headlightFlash;
         bool isMotorcycle{};
-        float footDown{};
+        float riderSpeed{};
         FloatPoint widthAxis{ 1, 0 };
         float lean{};
 
