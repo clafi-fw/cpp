@@ -498,7 +498,7 @@ namespace ClaFi::PathArt::HighWire
 
         PixelPath handle;
         handle.moveTo(24, -10);
-        handle.cubicTo({ 59, -23 }, { 52, 16 }, { 18, 15 });
+        handle.cubicTo({ 70, -26 }, { 62, 18 }, { 18, 15 });
         frame.drawPath(handle, SolidColor{ Color::between(glaze, paint.ink, .58f) }, 10);
         frame.drawPath(handle, SolidColor{ glaze }, 7, StrokeCap::Round, Matrix3x2::Translation(0, -1.5f));
         frame.drawPath(handle, SolidColor{ china.withOpacity(.63f) }, 2, StrokeCap::Round, Matrix3x2::Translation(0, -3.4f));
@@ -736,7 +736,9 @@ namespace ClaFi::PathArt::HighWire
             case ShopKind::Coffee:
                 if (primary)
                 {
-                    drawCoffeeCup(model(104, 93, 47), paint);
+                    const float towardAvenue = slope > 0 ? -1.0f : 1.0f;
+                    const Matrix3x2 pose = Matrix3x2::Translation(0, 23) * Matrix3x2::Scale(towardAvenue, 1);
+                    drawCoffeeCup(model(104, 93, 47).within(pose), paint);
                 }
                 else
                 {
@@ -963,6 +965,12 @@ namespace ClaFi::PathArt::HighWire
             frame.fillPath(windows, light);
             frame.fillPath(windows, SolidColor{ ink.withOpacity(.36f) });
             frame.fillPath(interior, light);
+            const auto drawInnerFrame = [&] {
+                frame.fillPath(ledges, SolidColor{ Color::between(ink, displayLight, .40f) });
+                frame.fillPath(lips, SolidColor{ haze(shop.joineryColor(paint)) });
+                frame.drawPath(interior, SolidColor{ haze.glowing(display.ivory).withOpacity(.28f) }, .009f * story * building.front);
+            };
+            const bool cafe = isAvenueFace && shop.kind == ShopKind::Coffee;
             const bool vacant = !isAvenueFace && building.isLastInRow();
             if (vacant)
             {
@@ -975,7 +983,7 @@ namespace ClaFi::PathArt::HighWire
             }
             else
             {
-                const ScopedCanvasClip clipScope{ frame.canvas, interior, &frame.toCanvas };
+                std::optional<ScopedCanvasClip> roomClip{ std::in_place, frame.canvas, interior, &frame.toCanvas };
                 if (isAvenueFace)
                 {
                     PixelPath farWindow;
@@ -984,35 +992,61 @@ namespace ClaFi::PathArt::HighWire
                     drawRoom(false, ink);
                 }
                 drawRoom(true, ink);
+                if (cafe)
+                {
+                    roomClip.reset();
+                    drawInnerFrame();
+                }
 
                 const DisplayPaint samples{ Color::between(display.ink, display.accent, .37f), display.accent,
                     Color::between(display.ivory, shop.windowLight, .82f), haze };
                 const bool sideDisplay = cornerDisplay && shop.kind == ShopKind::IceCream;
                 const float inset = sideDisplay ? k_innerEdge + .36f : k_innerEdge;
-                const float size = sideDisplay ? .88f : 1.0f;
+                const bool nearPets = shop.kind == ShopKind::Pets && building.isLastInRow();
                 // Only the strip visible through both faces of the jamb can frame the display.
                 forEachWindow(cornerDisplay, [&](const float start, const float end) {
                     const FloatPoint far = back(start, k_sillTop);
                     const FloatPoint near = back(end, k_sillTop);
                     const float left = isAvenueFace ? far.x : atHeight(start, k_sillTop).x;
                     const float right = isAvenueFace ? atHeight(end, k_sillTop).x : near.x;
-                    const float width = (right - left) * building.side;
+                    const bool puppy = nearPets && start == k_counterBay.start;
+                    float x = std::midpoint(left, right);
+                    float width = (right - left) * building.side;
+                    if (cafe)
+                    {
+                        // Depth is reciprocal distance. The midpoint on the shop floor divides the projected bay unevenly.
+                        const float first = std::lerp(building.back, building.front, start);
+                        const float last = std::lerp(building.back, building.front, end);
+                        x = std::lerp(far.x, near.x, first / (first + last));
+                        width = 2 * std::min((x - left) * building.side, (right - x) * building.side);
+                    }
+                    else if (puppy)
+                    {
+                        x = std::lerp(left, right, .35f);
+                    }
                     if (width <= 0)
                     {
                         return;
                     }
-                    const float x = std::midpoint(left, right);
                     const float along = std::lerp(start, end, (x - far.x) / (near.x - far.x));
                     const float base = inside(along, k_sillTop, inset).y;
                     const float height = base - inside(along, crown, inset).y;
                     const float slope = (near.y - far.y) / (near.x - far.x);
-                    drawShopSample(frame, samples, shop.kind, isAvenueFace, start, { x, base },
+                    // Set the nearest puppy back so its paws meet the lower edge of the opening shot.
+                    const float size = puppy || sideDisplay ? .88f : 1.0f;
+                    const float y = puppy ? base - .12f * height : base;
+                    if (cafe && start == k_shelfBay.start)
+                    {
+                        x = pane(along, k_sillTop).x;
+                    }
+                    drawShopSample(frame, samples, shop.kind, isAvenueFace, start, { x, y },
                         size * width, size * height, slope);
                 });
             }
-            frame.fillPath(ledges, SolidColor{ Color::between(ink, displayLight, .40f) });
-            frame.fillPath(lips, SolidColor{ haze(shop.joineryColor(paint)) });
-            frame.drawPath(interior, SolidColor{ haze.glowing(display.ivory).withOpacity(.28f) }, .009f * story * building.front);
+            if (!cafe)
+            {
+                drawInnerFrame();
+            }
             frame.drawPath(windows, { shopWindowGlow(displayLight, std::abs(top.y - bottom.y), .19f) });
         };
         if (building.facesSideStreet())
