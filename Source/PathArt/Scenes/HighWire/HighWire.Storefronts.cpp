@@ -2,6 +2,7 @@ module ClaFi.PathArt.HighWire.Storefronts;
 
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.HighWire.RoofSigns;
+import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
@@ -209,6 +210,12 @@ namespace ClaFi::PathArt::HighWire
     {
         return { Color::between(paint, shop.windowLight, .19f), shop.accentColor(),
             Color::between(shop.windowLight, haze.colors(0xFFFFEED0), .66f), haze };
+    }
+
+    DisplayPaint samplePaint(const DisplayPaint& display, const Shop& shop)
+    {
+        return { Color::between(display.ink, display.accent, .37f), display.accent,
+            Color::between(display.ivory, shop.windowLight, .82f), display.haze };
     }
 
     constexpr float k_canopyStart = k_shopDoorStart - .025f;
@@ -562,7 +569,93 @@ namespace ClaFi::PathArt::HighWire
         frame.fillRoundedRectangle({ -34, -35, 34, -28 }, 3, turnedFinish(paint, lid, -34, 34));
     }
 
-    void drawPetFigure(const SceneFrame& frame, const DisplayPaint& paint, const bool kitten)
+    struct PuppyPose
+    {
+        float blink{};
+        float earLift{};
+    };
+
+    PuppyPose puppyPose(const float seconds)
+    {
+        PuppyPose pose;
+        for (const float start : { 2.4f, 8.7f, 14.2f, 14.65f, 22.8f, 29.1f, 36.3f })
+        {
+            const float elapsed = seconds - start;
+            if (elapsed >= 0 && elapsed < .30f)
+            {
+                pose.blink = smoothStep(0, .09f, elapsed) - smoothStep(.15f, .30f, elapsed);
+                break;
+            }
+        }
+        for (const float start : { 4.1f, 17.6f, 28.5f, 37.8f })
+        {
+            const float elapsed = seconds - start;
+            if (elapsed >= 0 && elapsed < .44f)
+            {
+                pose.earLift = .22f * smoothStep(0, .09f, elapsed) - .27f * smoothStep(.10f, .25f, elapsed)
+                    + .05f * smoothStep(.25f, .44f, elapsed);
+                break;
+            }
+        }
+        return pose;
+    }
+
+    void drawPetExpression(const SceneFrame& frame, const DisplayPaint& paint, const bool kitten,
+        const PuppyPose pose, const float shade)
+    {
+        const auto tinted = [&](const Color color) {
+            return Color::between(color, 0xFF000000, shade);
+        };
+        const Color biscuit = tinted(sampleColor(paint, 0xFFFFF1D6));
+        const Color black = sampleColor(paint, 0xFF221421);
+        const auto oval = [&](const FloatPoint center, const float x, const float y, const Color color,
+            const float tilt = 0.0f) {
+            RadialGradient finish = roundFinish(paint, color, {}, x, y);
+            for (GradientStop& stop : finish.stops)
+            {
+                stop.color = tinted(stop.color);
+            }
+            frame.fillEllipse(center, x, y, finish, tilt);
+        };
+        if (!kitten)
+        {
+            const Color spot = sampleColor(paint, 0xFF824027);
+            constexpr FloatPoint k_pivot{ -14, -27 };
+            const FloatPoint center = k_pivot + Matrix3x2::Rotation(pose.earLift).transform({ -18, 6 });
+            oval(center, 12, 24, spot, .45f + pose.earLift);
+        }
+        for (const float side : { -1.0f, 1.0f })
+        {
+            const float x = 14 * side;
+            const auto eye = [&] {
+                oval({ x, -13 }, 6, 7, black);
+                frame.fillCircle({ x - 1.6f, -15.5f }, 2.2f, SolidColor{ biscuit });
+            };
+            if (pose.blink == 0)
+            {
+                eye();
+            }
+            else
+            {
+                PixelPath lids;
+                const float top = std::lerp(-22.0f, -13.0f, pose.blink);
+                lids.moveTo(x - 6, top);
+                lids.quadTo({ x, top + 3 }, { x + 6, top });
+                frame.drawPath(lids, SolidColor{ tinted(black).withOpacity(pose.blink) }, 2.3f, StrokeCap::Round);
+                if (pose.blink < 1)
+                {
+                    const float bottom = std::lerp(-6.0f, -13.0f, pose.blink);
+                    lids.lineTo(x + 6, bottom);
+                    lids.quadTo({ x, bottom + 3 }, { x - 6, bottom });
+                    lids.close();
+                    const ScopedCanvasClip clip{ frame.canvas, lids, &frame.toCanvas };
+                    eye();
+                }
+            }
+        }
+    }
+
+    void drawPetFigure(const SceneFrame& frame, const DisplayPaint& paint, const bool kitten, const bool hasAnimatedFace = false)
     {
         const Color fur = kitten ? sampleColor(paint, 0xFFFF9A37) : sampleColor(paint, 0xFFFFD894);
         const Color spot = kitten ? sampleColor(paint, 0xFFB34325) : sampleColor(paint, 0xFF824027);
@@ -622,15 +715,14 @@ namespace ClaFi::PathArt::HighWire
         else
         {
             oval({ 14, -17 }, 14, 18, spot, -.38f);
-            for (const float side : { -1.0f, 1.0f })
-            {
-                oval({ 32 * side, -21 }, 12, 24, spot, -.45f * side);
-            }
+            oval({ 32, -21 }, 12, 24, spot, -.45f);
+        }
+        if (!hasAnimatedFace)
+        {
+            drawPetExpression(frame, paint, kitten, {}, 0);
         }
         for (const float side : { -1.0f, 1.0f })
         {
-            oval({ 14 * side, -13 }, 6, 7, black);
-            frame.fillCircle({ 14 * side - 1.6f, -15.5f }, 2.2f, SolidColor{ biscuit });
             oval({ 5 * side, 1 }, 9, 8, biscuit);
         }
         if (kitten)
@@ -748,6 +840,18 @@ namespace ClaFi::PathArt::HighWire
         return { base, width, (crown - k_sillTop) * story * depth, (near.y - far.y) / (near.x - far.x) };
     }
 
+    PixelPath displayArch(const Avenue& avenue, const Building& building, const DisplayBay bay, const float inset)
+    {
+        const float ground = avenue.height - avenue.horizon;
+        const float story = (ground - building.roof) / building.heightInStories;
+        PixelPath arch;
+        addArchedWindow(arch, [&](const float along, const float height) {
+            const float depth = std::lerp(building.back, building.front, along);
+            return building.wallPoint(avenue, depth, ground - story * height, story * inset);
+        }, bay.start, bay.end, k_sillTop, k_archCrown - k_archRise, k_archCrown);
+        return arch;
+    }
+
     void drawCoffeeSteam(const Avenue& avenue, const Building& building, const FloatPoint layerShift, const float cycle)
     {
         const float ground = avenue.height - avenue.horizon;
@@ -764,11 +868,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
 
-        PixelPath arch;
-        addArchedWindow(arch, [&](const float along, const float height) {
-            const float depth = std::lerp(building.back, building.front, along);
-            return building.wallPoint(avenue, depth, ground - story * height, story * k_glassInset);
-        }, k_shelfBay.start, k_shelfBay.end, k_sillTop, k_archCrown - k_archRise, k_archCrown);
+        const PixelPath arch = displayArch(avenue, building, k_shelfBay, k_glassInset);
         const ScopedCanvasClip clip{ wall.canvas, arch, &wall.toCanvas };
         const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const Color light = shopAt(avenue.theme, building.index).windowLight;
@@ -809,6 +909,66 @@ namespace ClaFi::PathArt::HighWire
                 cup.fillEllipse(center, mist.radiusX, mist.radiusY, brush, tilt);
             }
         }
+    }
+
+    Matrix3x2 puppyModel(const Avenue& avenue, const Building& building)
+    {
+        const float ground = avenue.height - avenue.horizon;
+        const float story = (ground - building.roof) / building.heightInStories;
+        const auto sill = [&](const float depth, const float inset) {
+            return building.wallPoint(avenue, depth, ground - k_sillTop * story, inset * story);
+        };
+        const float first = std::lerp(building.back, building.front, k_counterBay.start);
+        const float last = std::lerp(building.back, building.front, k_counterBay.end);
+        const FloatPoint far = sill(first, k_innerEdge);
+        const FloatPoint near = sill(last, k_innerEdge);
+        const float right = sill(last, 0).x;
+        // Set the puppy back so its paws meet the lower edge of the opening shot.
+        const float x = std::lerp(far.x, right, .35f);
+        const float depth = std::lerp(first, last, (x - far.x) / (near.x - far.x));
+        const float width = (right - far.x) * building.side;
+        const float height = (k_archCrown - k_sillTop) * story * depth;
+        const float base = sill(depth, k_innerEdge).y;
+        const DisplaySpace window{ { x, base - .12f * height }, .88f * width, .88f * height,
+            (near.y - far.y) / (near.x - far.x) };
+        return window.model(94, 103, 40);
+    }
+
+    float vignetteShade(const Avenue& avenue, const RadialGradient& vignette, const FloatPoint point)
+    {
+        const FloatPoint size{ avenue.frame.width, avenue.frame.height };
+        const FloatPoint position = size * .5f + (point - avenue.sceneryBounds.center()) * avenue.scale;
+        const float radius = ((position - vignette.center) / FloatPoint{ vignette.radiusX, vignette.radiusY }).length();
+        for (std::size_t i = 1; i < vignette.stops.size(); ++i)
+        {
+            const GradientStop& inner = vignette.stops[i - 1];
+            const GradientStop& outer = vignette.stops[i];
+            if (radius <= outer.position)
+            {
+                return std::lerp(inner.color.opacity(), outer.color.opacity(),
+                    (radius - inner.position) / (outer.position - inner.position));
+            }
+        }
+        return vignette.stops.back().color.opacity();
+    }
+
+    void drawPuppyExpression(const Avenue& avenue, const Building& building, const FloatPoint layerShift,
+        const Color streetPaint, const float cycle, const RadialGradient& vignette)
+    {
+        const Matrix3x2 model = puppyModel(avenue, building);
+        const SceneFrame wall = avenue.frame.within(Matrix3x2::Translation(layerShift * (1 / avenue.scale)));
+        const SceneFrame puppy = wall.within(model);
+        if (model.a <= 0 || !isVisible(puppy, { -55, -46, 22, -4 }))
+        {
+            return;
+        }
+        // The facade cache already carries the vignette. Sample it at the eyes for the moving parts.
+        const float shade = vignetteShade(avenue, vignette, model.transform({ 0, -13 }));
+        const PixelPath arch = displayArch(avenue, building, k_counterBay, k_innerEdge);
+        const ScopedCanvasClip clip{ wall.canvas, arch, &wall.toCanvas };
+        const Shop shop = shopAt(avenue.theme, building.index);
+        const DisplayPaint display = displayPaint(shop, streetPaint, avenue.streetHaze(building.front));
+        drawPetExpression(puppy, samplePaint(display, shop), false, puppyPose(cycle * k_sceneSeconds), shade);
     }
 
     void drawShopSample(const SceneFrame& frame, const DisplayPaint& paint, const ShopKind kind,
@@ -1097,13 +1257,21 @@ namespace ClaFi::PathArt::HighWire
                     drawInnerFrame();
                 }
 
-                const DisplayPaint samples{ Color::between(display.ink, display.accent, .37f), display.accent,
-                    Color::between(display.ivory, shop.windowLight, .82f), haze };
+                const DisplayPaint samples = samplePaint(display, shop);
                 const bool sideDisplay = cornerDisplay && shop.kind == ShopKind::IceCream;
                 const float inset = sideDisplay ? k_innerEdge + .36f : k_innerEdge;
-                const bool nearPets = shop.kind == ShopKind::Pets && building.isLastInRow();
+                const bool hasAnimatedPuppy = shop.kind == ShopKind::Pets && building.isLastInRow();
                 // Only the strip visible through both faces of the jamb can frame the display.
                 forEachWindow(cornerDisplay, [&](const float start, const float end) {
+                    if (hasAnimatedPuppy && start == k_counterBay.start)
+                    {
+                        const Matrix3x2 model = puppyModel(avenue, building);
+                        if (model.a > 0)
+                        {
+                            drawPetFigure(frame.within(model), samples, false, true);
+                        }
+                        return;
+                    }
                     if (cafe)
                     {
                         const DisplaySpace window = cafeWindow(avenue, building, ground, story, crown, { start, end });
@@ -1117,8 +1285,7 @@ namespace ClaFi::PathArt::HighWire
                     const FloatPoint near = back(end, k_sillTop);
                     const float left = isAvenueFace ? far.x : atHeight(start, k_sillTop).x;
                     const float right = isAvenueFace ? atHeight(end, k_sillTop).x : near.x;
-                    const bool puppy = nearPets && start == k_counterBay.start;
-                    const float x = puppy ? std::lerp(left, right, .35f) : std::midpoint(left, right);
+                    const float x = std::midpoint(left, right);
                     const float width = (right - left) * building.side;
                     if (width <= 0)
                     {
@@ -1128,11 +1295,9 @@ namespace ClaFi::PathArt::HighWire
                     const float base = inside(along, k_sillTop, inset).y;
                     const float height = base - inside(along, crown, inset).y;
                     const float slope = (near.y - far.y) / (near.x - far.x);
-                    // Set the nearest puppy back so its paws meet the lower edge of the opening shot.
-                    const float size = puppy || sideDisplay ? .88f : 1.0f;
-                    const float y = puppy ? base - .12f * height : base;
+                    const float size = sideDisplay ? .88f : 1.0f;
                     drawShopSample(frame, samples, shop.kind, isAvenueFace, start,
-                        { { x, y }, size * width, size * height, slope });
+                        { { x, base }, size * width, size * height, slope });
                 });
             }
             if (!cafe)

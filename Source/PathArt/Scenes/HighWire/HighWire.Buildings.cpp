@@ -1988,6 +1988,42 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr float k_endShade{ .77f };
+
+    struct FacadePaint
+    {
+        float ambientShade;
+        float facadeShade;
+        float sunAcrossStreet;
+        float streetShade;
+        Color shadow;
+        Color streetPaint;
+        Color endPaint;
+        Color materialShadow;
+        float materialShade;
+    };
+
+    FacadePaint facadePaint(const Avenue& avenue, const Building& building, const Shop& shop)
+    {
+        const CityColors colors{ avenue.theme };
+        const float ambientShade = std::lerp(.16f, .38f, std::min(building.front * .92f, 1.0f));
+        const float facadeShade = avenueShadeAtDepth(building.front, .30f);
+        const float materialShade = std::lerp(ambientShade, 1.0f, facadeShade);
+        const Color materialShadow = avenue.theme == HighWireTheme::Dawn ? colors(0xFF0A071A) : colors(k_cityShadow);
+        const Color shadow = ambientColor(avenue.theme, Color::between(colors(k_wallShadow), materialShadow, materialShade));
+        // Each street wall catches the part of the sun's disc across from its vanishing point.
+        const float sunAcrossStreet = std::clamp((sunPosition(avenue).x - building.vanishingX) / k_sunRadius, -1.0f, 1.0f);
+        const float streetShade = .29f + .25f * building.side * sunAcrossStreet;
+        const Color paint = Color::between(ambientColor(avenue.theme, shop.lacquer), shadow, .52f * materialShade);
+        return { ambientShade, facadeShade, sunAcrossStreet, streetShade, shadow, Color::between(paint, shadow, streetShade),
+            Color::between(paint, shadow, k_endShade), materialShadow, materialShade };
+    }
+
+    Color shopStreetPaint(const Avenue& avenue, const Building& building)
+    {
+        return facadePaint(avenue, building, shopPaint(avenue.theme, building.index)).streetPaint;
+    }
+
     void drawBuilding(const Avenue& avenue, const SceneFrame& frame, const Building& building)
     {
         const auto& [side, index, back, front, curb, vanishingX, centerSlope, roof, floors, heightInStories, faceWidth,
@@ -2016,18 +2052,12 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(front);
         const CityColors colors = { avenue.theme };
         const Color stone = Color::between(colors(0xFF8E6568), colors(0xFFD8A17D), pseudoRandom(index, 2.5f));
-        const float ambientShade = std::lerp(.16f, .38f, std::min(front * .92f, 1.0f));
-        const float facadeShade = avenueShadeAtDepth(front, .30f);
-        const float materialShade = std::lerp(ambientShade, 1.0f, facadeShade);
-        const Color materialShadow = avenue.theme == HighWireTheme::Dawn ? colors(0xFF0A071A) : colors(k_cityShadow);
+        const Shop shop = shopAt(avenue.theme, index);
+        const auto [ambientShade, facadeShade, sunAcrossStreet, streetShade, shadow, streetPaint, endPaint,
+            materialShadow, materialShade] = facadePaint(avenue, building, shop);
         const auto shadedMaterial = [&](const Color color) {
             return ambientColor(avenue.theme, Color::between(color, materialShadow, materialShade));
         };
-        // Each street wall catches the part of the sun's disc across from its vanishing point.
-        const float sunAcrossStreet = std::clamp((sunPosition(avenue).x - vanishingX) / k_sunRadius, -1.0f, 1.0f);
-        const float streetShade = .29f + .25f * side * sunAcrossStreet;
-        constexpr float k_endShade{ .77f };
-        const Color shadow = shadedMaterial(colors(k_wallShadow));
         const Color masonry = shadedMaterial(stone);
         const Color sideColor = Color::between(masonry, shadow, streetShade);
         const Color endColor = Color::between(masonry, shadow, k_endShade);
@@ -2069,11 +2099,7 @@ namespace ClaFi::PathArt::HighWire
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
         const bool shouldDrawStorefront = shouldDraw(facadeBounds(shopTop, ground, overhang));
         const int upperFloors = floors - k_shopFacadeFloors;
-        const Shop shop = shopAt(avenue.theme, index);
         const bool hasExposedEnd = building.facesSideStreet() || building.isLastInRow();
-        const Color shopPaint = Color::between(ambientColor(avenue.theme, shop.lacquer), shadow, .52f * materialShade);
-        const Color streetPaint = Color::between(shopPaint, shadow, streetShade);
-        const Color endPaint = Color::between(shopPaint, shadow, k_endShade);
         if (shouldDrawStorefront)
         {
             drawStorefront(avenue, frame, building, ground, story, shop, streetPaint, endPaint, endGlass, hasExposedEnd);

@@ -843,9 +843,19 @@ namespace ClaFi::PathArt
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
             city.buildings[layer].draw(frame, layerShift, viewDetail);
             forEachBuilding(street, k_buildingLayerEdges[layer], k_buildingLayerEdges[layer + 1], [&](const Building& building) {
-                if (shopPaint(city.lighting, building.index).kind == ShopKind::Coffee && !projection.reachesBuilding(building.back))
+                if (projection.reachesBuilding(building.back))
+                {
+                    return;
+                }
+                const ShopKind kind = shopPaint(city.lighting, building.index).kind;
+                if (kind == ShopKind::Coffee)
                 {
                     drawCoffeeSteam(street, building, layerShift, cycle);
+                }
+                else if (kind == ShopKind::Pets && building.isLastInRow())
+                {
+                    drawPuppyExpression(street, building, layerShift, shopStreetPaint(street, building),
+                        cycle, cityVignette(frame));
                 }
             });
             city.trafficReflections.draw(frame.canvas, layer);

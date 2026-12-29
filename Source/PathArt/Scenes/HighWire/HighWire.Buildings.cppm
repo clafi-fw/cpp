@@ -24,6 +24,8 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawBuilding(const Avenue&, const SceneFrame& frame, const Building&);
 
+    export Color shopStreetPaint(const Avenue&, const Building&);
+
     export struct WindowProjection
     {
         int buildingSide;

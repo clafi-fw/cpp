@@ -149,6 +149,9 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawCoffeeSteam(const Avenue&, const Building&, FloatPoint layerShift, float cycle);
 
+    export void drawPuppyExpression(const Avenue&, const Building&, FloatPoint layerShift,
+        Color streetPaint, float cycle, const RadialGradient& vignette);
+
     export void drawAvenueCanopy(const Avenue&, const SceneFrame& frame, const Building&,
         float ground, float story, const Shop&, Color paint);
 
