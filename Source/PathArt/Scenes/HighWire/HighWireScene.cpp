@@ -47,7 +47,9 @@ namespace ClaFi::PathArt
             { .field = 0xFFFAD1D1, .series = 0xFF803B61, .ink = 0xFF352039 },
             { .field = 0xFFB0E8F4, .series = 0xFF175880, .ink = 0xFF132D49 },
             { .field = 0xFF442754, .series = 0xFFFFBCAC, .ink = 0xFFFFF0DE },
-            { .field = 0xFFC9DFEB, .series = 0xFF445B7B, .ink = 0xFF1E2A3F }
+            { .field = 0xFFC9DFEB, .series = 0xFF445B7B, .ink = 0xFF1E2A3F },
+            { .field = 0xFF232323, .series = 0xFFFF7777, .ink = 0xFFF9F9F9 },
+            { .field = 0xFF092C20, .series = 0xFFB4FF64, .ink = 0xFFE7FFCC }
         } };
 
         constexpr auto k_themes = cityThemeTable([]<HighWireTheme theme>() { return cityPalette(theme).name; });
@@ -55,7 +57,8 @@ namespace ClaFi::PathArt
         constexpr std::array<std::wstring_view, k_cityThemeCount> k_themeTooltips{
             L"Watch the city at sunset", L"Watch the city by moonlight",
             L"Watch the city at dawn", L"Watch the city at midday",
-            L"Watch the city at twilight", L"Watch the city in winter"
+            L"Watch the city at twilight", L"Watch the city in winter",
+            L"Watch the moonlit city in black, white and red", L"Watch the city in green rain and lightning"
         };
 
         constexpr std::wstring_view k_cameraGroupName{ L"Camera" };
@@ -149,15 +152,16 @@ namespace ClaFi::PathArt
             const SceneFrame icon = frame.within(Matrix3x2::Translation(frame.width * .5f, frame.height * .5f)
                 * Matrix3x2::Scale(frame.unit));
             constexpr const SceneTheme& palette = cityPalette(theme);
+            constexpr CityColors colors = { theme };
             icon.fillRoundedRectangle({ -19, -16, 19, 16 }, 4, LinearGradient::Simple({ 0, -16 }, { 0, 7 },
                 palette.skyTop, palette.skyBottom));
             if constexpr (isMoonlit(theme))
             {
                 icon.fillCircle({ 6, -7 }, 4.5f, SolidColor{ palette.sunDisk });
-                icon.fillCircle({ 4.8f, -7.7f }, 1.4f, SolidColor{ 0xFFD8CBB4 });
+                icon.fillCircle({ 4.8f, -7.7f }, 1.4f, SolidColor{ colors(0xFFD8CBB4) });
                 for (const FloatPoint star : { FloatPoint{ -13, -9 }, { -7, -5 }, { -2, -12 }, { 14, -2 } })
                 {
-                    icon.fillCircle(star, .75f, SolidColor{ 0xFFDCE7FC });
+                    icon.fillCircle(star, .75f, SolidColor{ colors(0xFFDCE7FC) });
                 }
             }
             else if constexpr (theme == HighWireTheme::Snowfall)
@@ -187,7 +191,7 @@ namespace ClaFi::PathArt
             roofs.lineTo(-15, 16);
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
-            icon.fillPath(roofs, SolidColor{ ambientColor(theme, 0xFF785458) });
+            icon.fillPath(roofs, SolidColor{ ambientColor(theme, colors(0xFF785458)) });
         }
 
         struct WeatherLayer

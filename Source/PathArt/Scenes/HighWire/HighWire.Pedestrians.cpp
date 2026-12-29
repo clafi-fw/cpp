@@ -1330,11 +1330,12 @@ namespace ClaFi::PathArt::HighWire
 
     void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const Avenue& avenue, const bool hasWalkLight)
     {
-        constexpr std::array<Color, 12> k_coats{ 0xFF315962, 0xFF98483C, 0xFF4E435F, 0xFFBA8353,
+        constexpr std::array<CitySwatch, 12> k_coats{ 0xFF315962, 0xFF98483C, 0xFF4E435F, 0xFFBA8353,
             0xFF465D7B, 0xFF79384A, 0xFF535D48, 0xFFB5947B, 0xFF353D54, 0xFF507B78, 0xFFA96560, 0xFF766488 };
-        constexpr std::array<Color, 5> k_trousers{ 0xFF413B45, 0xFF3B4B63, 0xFF67554A, 0xFF302E3C, 0xFF525563 };
-        constexpr std::array<Color, 6> k_hair{ 0xFF2C2533, 0xFF513835, 0xFFAD7B4B, 0xFF753D33, 0xFF37303B, 0xFF998782 };
-        constexpr std::array<Color, 5> k_skin{ 0xFFB97652, 0xFF835040, 0xFFE0A17A, 0xFF975C48, 0xFFD59069 };
+        constexpr std::array<CitySwatch, 5> k_trousers{ 0xFF413B45, 0xFF3B4B63, 0xFF67554A, 0xFF302E3C, 0xFF525563 };
+        constexpr std::array<CitySwatch, 6> k_hair{ 0xFF2C2533, 0xFF513835, 0xFFAD7B4B, 0xFF753D33, 0xFF37303B, 0xFF998782 };
+        constexpr std::array<CitySwatch, 5> k_skin{ 0xFFB97652, 0xFF835040, 0xFFE0A17A, 0xFF975C48, 0xFFD59069 };
+        const CityColors colors = { avenue.theme };
         const float windowLight = smoothStep(k_crosswalkMiddle, k_streetLampDepths.back(), person.depth)
             * .48f * smoothStep(.83f, 1.30f, person.roadOffset);
         const float whiteLight = std::max(crosswalkIllumination(person), windowLight);
@@ -1343,12 +1344,12 @@ namespace ClaFi::PathArt::HighWire
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
         const AtmosphericHaze haze = avenue.streetHaze(person.depth);
         const auto surfaceColor = [&](const Color color, const float exposure) {
-            const Color shaded = Color::between(color, k_cityShadow, shade);
+            const Color shaded = Color::between(color, colors(k_cityShadow), shade);
             const Color lit = Color::between(ambientColor(avenue.theme, shaded), shaded, illumination);
-            Color surface = Color::between(lit, k_crosswalkLight, exposure * whiteLight);
+            Color surface = Color::between(lit, colors(k_crosswalkLight), exposure * whiteLight);
             if (signalLight > 0)
             {
-                surface.blend(k_walkSignalGreen, signalLight * exposure);
+                surface.blend(colors(k_walkSignalGreen), signalLight * exposure);
             }
             return haze(surface).withOpacity(person.opacity);
         };
@@ -1362,12 +1363,12 @@ namespace ClaFi::PathArt::HighWire
         const bool isInProfile = person.crossingDirection != 0;
         const bool isByShop = person.walkingPastDisplay;
         const float direction = static_cast<float>(person.crossingDirection);
-        const SolidColor trousers = { surfaceColor(k_trousers[(index / 3) % k_trousers.size()], .07f) };
-        const SolidColor shoes = { surfaceColor(0xFF302938, .03f) };
+        const SolidColor trousers = { surfaceColor(colors(k_trousers[(index / 3) % k_trousers.size()]), .07f) };
+        const SolidColor shoes = { surfaceColor(colors(0xFF302938), .03f) };
         if (isByShop || windowLight > 0)
         {
             const float shadow = isByShop ? .48f : windowLight;
-            figure.fillEllipse({ 0, .28f }, 2.45f, .52f, SolidColor{ k_cityShadow.withOpacity(shadow * person.opacity) });
+            figure.fillEllipse({ 0, .28f }, 2.45f, .52f, SolidColor{ colors(k_cityShadow).withOpacity(shadow * person.opacity) });
         }
         drawWalkingLegs(figure, person, style, trousers, shoes, isDetailed);
 
@@ -1381,7 +1382,7 @@ namespace ClaFi::PathArt::HighWire
         const float top = style.hip - 3.17f + bob;
         const float shoulder = style.shoulder * (isInProfile ? .76f : 1);
         const float bottom = style.hip + bob + (hasCoat ? 1.99f : hasSkirt ? .12f : .65f);
-        const Color coat = k_coats[(index + index / 12) % k_coats.size()];
+        const Color coat = colors(k_coats[(index + index / 12) % k_coats.size()]);
         const Color hem = surfaceColor(coat, .12f);
         Brush coatBrush = SolidColor{ hem };
         if (illumination > 0)
@@ -1389,11 +1390,11 @@ namespace ClaFi::PathArt::HighWire
             const float highlight = signalLight * shoulder;
             coatBrush = LinearGradient::Simple({ highlight, top }, { -highlight, bottom }, surfaceColor(coat, .48f), hem);
         }
-        const SolidColor sleeves = { surfaceColor(Color::between(coat, 0xFF2A2330, .3f), .22f) };
-        const SolidColor accent = { surfaceColor(k_coats[(index / 4 + 3) % k_coats.size()], .26f) };
-        const SolidColor leather = { surfaceColor(index % 2 == 0 ? 0xFF43323A : 0xFF844E34, .1f) };
-        const SolidColor skin = { surfaceColor(k_skin[(index + index / 7) % k_skin.size()], .38f) };
-        const SolidColor hair = { surfaceColor(k_hair[(index + index / 8) % k_hair.size()], .19f) };
+        const SolidColor sleeves = { surfaceColor(Color::between(coat, colors(0xFF2A2330), .3f), .22f) };
+        const SolidColor accent = { surfaceColor(colors(k_coats[(index / 4 + 3) % k_coats.size()]), .26f) };
+        const SolidColor leather = { surfaceColor(index % 2 == 0 ? colors(0xFF43323A) : colors(0xFF844E34), .1f) };
+        const SolidColor skin = { surfaceColor(colors(k_skin[(index + index / 7) % k_skin.size()]), .38f) };
+        const SolidColor hair = { surfaceColor(colors(k_hair[(index + index / 8) % k_hair.size()]), .19f) };
 
         const float swing = person.stride * (isInProfile ? direction : person.isWalkingAway ? 1 : -1);
         const float lean = direction * (hasPack ? .27f : .13f) * std::abs(swing);

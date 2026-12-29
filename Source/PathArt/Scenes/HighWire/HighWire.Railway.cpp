@@ -175,14 +175,15 @@ namespace ClaFi::PathArt::HighWire
 
     void drawTunnelShade(const Avenue& avenue, const SceneFrame& bridge)
     {
+        const CityColors colors = { avenue.theme };
         const float back = avenue.tunnelBackDepth();
         const auto shade = [&](const float position, const Color color) {
             const AtmosphericHaze haze = avenue.streetHaze(std::lerp(back, k_tunnelDepth, position));
             return GradientStop{ position, haze(ambientColor(avenue.theme, color)) };
         };
         bridge.fillRectangle({ -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
-            shade(0, 0xFF06060D), shade(k_tunnelShadeSolidShare, 0xF81A1724),
-            shade(.72f, 0xC3322930), shade(1, 0x00322930)
+            shade(0, colors(0xFF06060D)), shade(k_tunnelShadeSolidShare, colors(0xF81A1724)),
+            shade(.72f, colors(0xC3322930)), shade(1, colors(0x00322930))
         } });
     }
 
@@ -208,11 +209,12 @@ namespace ClaFi::PathArt::HighWire
         const float bottom = span.bottom - 1.5f;
         const float middle = std::midpoint(top, bottom);
         const float laneWidth = .70f * (bottom - top) / 4;
-        bridge.fillRectangle(span, SolidColor{ surface(0xFFD8AE91) });
+        const CityColors colors = { avenue.theme };
+        bridge.fillRectangle(span, SolidColor{ surface(colors(0xFFD8AE91)) });
         bridge.fillRectangle({ span.left, top, span.right, bottom }, LinearGradient::Simple(
-            { 0, top }, { 0, bottom }, surface(0xFF796066), surface(0xFF3B3442)));
-        bridge.fillRectangle({ span.left, middle - .5f, span.right, middle + .5f }, SolidColor{ surface(0xFFD4A36B) });
-        const SolidColor paint{ surface(0xFFCCAFA1) };
+            { 0, top }, { 0, bottom }, surface(colors(0xFF796066)), surface(colors(0xFF3B3442))));
+        bridge.fillRectangle({ span.left, middle - .5f, span.right, middle + .5f }, SolidColor{ surface(colors(0xFFD4A36B)) });
+        const SolidColor paint{ surface(colors(0xFFCCAFA1)) };
         for (const float y : { middle - laneWidth, middle + laneWidth })
         {
             for (float x = -150; x < span.right; x += 24)
@@ -221,8 +223,8 @@ namespace ClaFi::PathArt::HighWire
             }
         }
 
-        const Color front = haze.glowing(0xFFFFF1CF);
-        const Color rear = haze.glowing(0xFFFF4631);
+        const Color front = haze.glowing(colors(0xFFFFF1CF));
+        const Color rear = haze.glowing(colors(0xFFFF4631));
         // Whole circuits keep the lights moving smoothly across the end of the scene cycle.
         constexpr float k_circuits{ 3 };
         constexpr float k_exposureSeconds{ .095f };
@@ -288,10 +290,11 @@ namespace ClaFi::PathArt::HighWire
             face.close();
             return face;
         };
-        bridge.fillPath(archFace(96, -50), material(0xFF514148));
-        bridge.fillPath(archFace(101, -54), material(0xFF70564F));
-        bridge.fillPath(archFace(107, -60), material(0xFF654D4B));
-        const SolidColor mortar = material(0xFF514043);
+        const CityColors colors = { avenue.theme };
+        bridge.fillPath(archFace(96, -50), material(colors(0xFF514148)));
+        bridge.fillPath(archFace(101, -54), material(colors(0xFF70564F)));
+        bridge.fillPath(archFace(107, -60), material(colors(0xFF654D4B)));
+        const SolidColor mortar = material(colors(0xFF514043));
         for (int stone = 1; stone < 12; ++stone)
         {
             const float angle = k_2Pi * stone / 24;
@@ -301,17 +304,17 @@ namespace ClaFi::PathArt::HighWire
         }
         PixelPath keystone;
         addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
-        bridge.fillPath(keystone, material(0xFF785D55));
+        bridge.fillPath(keystone, material(colors(0xFF785D55)));
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, trackY));
         const float paintShare = vehiclePaintShare(avenue.theme);
-        const SolidColor body = material(Color::between(k_cityShadow, 0xFF694441, paintShare));
-        const SolidColor roof = material(Color::between(k_cityShadow, 0xFF876557, paintShare));
+        const SolidColor body = material(Color::between(colors(k_cityShadow), colors(0xFF694441), paintShare));
+        const SolidColor roof = material(Color::between(colors(k_cityShadow), colors(0xFF876557), paintShare));
         struct CabinLight
         {
-            Color ceiling;
-            Color sill;
-            Color glow;
+            CitySwatch ceiling;
+            CitySwatch sill;
+            CitySwatch glow;
         };
         static constexpr std::array<CabinLight, k_coachCount> k_cabinLights{ {
             { 0xFFF3C987, 0xFFD5925B, 0x40F3AF67 },
@@ -329,17 +332,17 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                track.fillRectangle({ left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, material(0xFF514044));
+                track.fillRectangle({ left + 3, -8, right + (coach + 1 < k_coachCount ? 3 : -3), -5 }, material(colors(0xFF514044)));
                 for (const float wheel : { left + 11, left + 18, right - 18, right - 11 })
                 {
-                    track.fillCircle({ wheel, -5 }, 3.5f, material(0xFF433840));
+                    track.fillCircle({ wheel, -5 }, 3.5f, material(colors(0xFF433840)));
                 }
                 track.fillRoundedRectangle({ left, -25, right, -6 }, 3, body);
                 track.fillRoundedRectangle({ left + 1, k_coachRoofY, right - 1, -22 }, 2, roof);
                 const CabinLight& light = k_cabinLights[coach];
                 const LinearGradient cabinLight = LinearGradient::Simple({ 0, -18 }, { 0, -10 },
-                    haze.glowing(light.ceiling), haze.glowing(light.sill));
-                const SolidColor glow{ haze.glowing(light.glow) };
+                    haze.glowing(colors(light.ceiling)), haze.glowing(colors(light.sill)));
+                const SolidColor glow{ haze.glowing(colors(light.glow)) };
                 for (int window = 0; window < 7; ++window)
                 {
                     const float pane = left + 4 + 9.5f * window;
@@ -348,7 +351,7 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY - 1.5f, k_bridgeHalfSpan, k_deckY + 1.5f }, material(0xFF4F3F45));
-        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY + 1.5f, k_bridgeHalfSpan, k_deckY + 4.5f }, material(0xFF70564F));
+        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY - 1.5f, k_bridgeHalfSpan, k_deckY + 1.5f }, material(colors(0xFF4F3F45)));
+        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY + 1.5f, k_bridgeHalfSpan, k_deckY + 4.5f }, material(colors(0xFF70564F)));
     }
 }

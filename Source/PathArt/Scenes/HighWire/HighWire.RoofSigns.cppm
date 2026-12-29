@@ -19,13 +19,13 @@ namespace ClaFi::PathArt::HighWire
 
     export RooftopNeonFace rooftopNeonFace(const Avenue&, const Building&);
 
-    export NeonTubes rooftopNeonTubes(const RooftopNeonFace&, int buildingIndex, FloatPoint lowerLineOffset = {});
+    export NeonTubes rooftopNeonTubes(CityColors, const RooftopNeonFace&, int buildingIndex, FloatPoint lowerLineOffset = {});
 
-    export NeonTube entranceArrow(FloatPoint entrance);
+    export NeonTube entranceArrow(CityColors, FloatPoint entrance);
 
-    export NeonTube rooftop24();
+    export NeonTube rooftop24(CityColors);
 
-    export inline constexpr Color k_roofLightColor{ 0xFFFF2B28 };
+    export inline constexpr CitySwatch k_roofLightColor{ 0xFFFF2B28, 0xFFCC141B, 0xFFFF6420 };
 
     export void drawRoofLight(const SceneFrame& frame, FloatPoint center, Color emission, float radius,
         float haloScale = 4.5f);

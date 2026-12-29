@@ -9,7 +9,7 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    export inline constexpr Color k_walkSignalGreen{ 0xFF79DCAC };
+    export inline constexpr CitySwatch k_walkSignalGreen{ 0xFF79DCAC };
 
     export [[nodiscard]] bool isWalkPhase(float phase);
     export void drawCrosswalkReflections(const Avenue&, const SceneFrame& ground, float phase, float greenStart);

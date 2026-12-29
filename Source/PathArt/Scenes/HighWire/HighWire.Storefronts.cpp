@@ -16,7 +16,7 @@ namespace ClaFi::PathArt::HighWire
     // A storefront's halo, as a share of its display glass height.
     constexpr float k_displayGlowShare{ .04f };
 
-    NeonTubes shopNeonTubes(const Shop& shop, const ShopSign& fixture)
+    NeonTubes shopNeonTubes(const CityColors colors, const Shop& shop, const ShopSign& fixture)
     {
         if (fixture.kind != ShopSignKind::Emblem)
         {
@@ -24,7 +24,7 @@ namespace ClaFi::PathArt::HighWire
             constexpr FloatPoint k_skylineEntrance{ 75.5f, 114 };
             const bool arrow = fixture.kind == ShopSignKind::DownArrow;
             NeonTubes tubes;
-            NeonTube& tube = tubes.emplace_back(arrow ? entranceArrow(k_skylineEntrance) : rooftop24());
+            NeonTube& tube = tubes.emplace_back(arrow ? entranceArrow(colors, k_skylineEntrance) : rooftop24(colors));
             const float across = arrow ? -.31f * fixture.side : .31f;
             tube.path.transform(Matrix3x2::Scale(across, .31f) * Matrix3x2::Translation(0, 19.25f));
             return tubes;
@@ -32,7 +32,7 @@ namespace ClaFi::PathArt::HighWire
 
         NeonTubes tubes(2);
         tubes.front().emission = shop.neon;
-        tubes.back().emission = k_shopNeonAccent;
+        tubes.back().emission = colors(k_shopNeonAccent);
         PixelPath& tube = tubes.front().path;
         PixelPath& accent = tubes.back().path;
         switch (shop.kind)
@@ -132,16 +132,16 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const AtmosphericHaze haze = avenue.streetHaze(fixture.depth);
-        const SolidColor enamel{ haze(0xFF352D39) };
-        const SolidColor bracket{ haze(0xFF52454B) };
+        const SolidColor enamel{ haze(haze.colors(0xFF352D39)) };
+        const SolidColor bracket{ haze(haze.colors(0xFF52454B)) };
         drawShopSignBacking(sign, shop, fixture, enamel, bracket);
-        for (const NeonTube& tube : shopNeonTubes(shop, fixture))
+        for (const NeonTube& tube : shopNeonTubes(haze.colors, shop, fixture))
         {
             const Color glass = haze.glowing(tube.emission);
             sign.drawPath(tube.path, {
                 PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glass, 1.3f),
-                PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, 0xFFFFF3DE, .65f)), .48f)
+                PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f)
             });
         }
     }
@@ -157,7 +157,7 @@ namespace ClaFi::PathArt::HighWire
     void drawVinylRecord(const SceneFrame& display, const FloatPoint center, const float radius, const DisplayPaint& paint)
     {
         const SceneFrame record = display.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(radius));
-        const Color vinyl = Color::between(paint.ink, 0xFF24222D, .84f);
+        const Color vinyl = Color::between(paint.ink, paint.haze.colors(0xFF24222D), .84f);
         record.fillCircle({}, 1, SolidColor{ paint.haze(vinyl) });
         PixelPath grooves;
         grooves.moveTo(.22f, -.80f);
@@ -167,7 +167,7 @@ namespace ClaFi::PathArt::HighWire
         grooves.moveTo(.73f, .26f);
         grooves.quadTo({ .59f, .66f }, { .23f, .75f });
         record.drawPath(grooves, SolidColor{ paint.haze(Color::between(vinyl, paint.ivory, .49f)) }, .06f);
-        record.fillCircle({}, .35f, SolidColor{ paint.haze(Color::between(paint.ivory, 0xFFF5AC59, .85f)) });
+        record.fillCircle({}, .35f, SolidColor{ paint.haze(Color::between(paint.ivory, paint.haze.colors(0xFFF5AC59), .85f)) });
         record.fillCircle({}, .095f, SolidColor{ paint.haze(vinyl) });
     }
 
@@ -255,8 +255,8 @@ namespace ClaFi::PathArt::HighWire
     void drawIceCreamCone(const SceneFrame& display, const DisplayPaint& paint)
     {
         const SolidColor ink{ paint.haze(paint.ink) };
-        const SolidColor berry{ paint.haze(Color::between(paint.accent, 0xFFBD496C, .70f)) };
-        const SolidColor wafer{ paint.haze(0xFFE5A560) };
+        const SolidColor berry{ paint.haze(Color::between(paint.accent, paint.haze.colors(0xFFBD496C), .70f)) };
+        const SolidColor wafer{ paint.haze(paint.haze.colors(0xFFE5A560)) };
         const SolidColor ivory{ paint.haze.glowing(paint.ivory) };
 
         display.fillEllipse({}, 3.8f, .52f, ink);
@@ -275,7 +275,7 @@ namespace ClaFi::PathArt::HighWire
             waffle.moveTo(side * .4f, -11);
             waffle.lineTo(-side * 2.6f, -8);
         }
-        display.drawPath(waffle, SolidColor{ paint.haze(0xFFB97448) }, .46f);
+        display.drawPath(waffle, SolidColor{ paint.haze(paint.haze.colors(0xFFB97448)) }, .46f);
         display.fillRoundedRectangle({ -2.4f, -4.8f, 2.4f, -3.9f }, .44f, ink);
         display.fillRoundedRectangle({ -4.6f, -12, 4.6f, -10.6f }, .55f, wafer);
 
@@ -317,7 +317,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 drawVinylRecord(counter, { 3.5f, -5.2f }, 6, paint);
                 const SceneFrame sleeve = counter.within(Matrix3x2::Translation(-9.4f, 0) * Matrix3x2::Rotation(-.06f));
-                const Color coverPaint = Color::between(paint.accent, 0xFFB75E4E, .85f);
+                const Color coverPaint = Color::between(paint.accent, paint.haze.colors(0xFFB75E4E), .85f);
                 sleeve.fillRectangle({ 0, -10.5f, 10.8f, 0 }, SolidColor{ paint.haze(coverPaint) });
                 PixelPath cover;
                 cover.moveTo(0, -.8f);
@@ -404,7 +404,7 @@ namespace ClaFi::PathArt::HighWire
         const float widthScale = std::min(.81f * glass.width() / (width + 4), 1.08f * heightScale);
         const SceneFrame sign = frame.within(Matrix3x2::Translation(glass.center())
             * Matrix3x2::Scale(widthScale, heightScale) * Matrix3x2::Translation(-.5f * width, -10.5f));
-        const Color enamel = Color::between(paint.ivory, 0xFFFFFBF2, .75f);
+        const Color enamel = Color::between(paint.ivory, paint.haze.colors(0xFFFFFBF2), .75f);
         sign.drawPath(letters, SolidColor{ paint.haze(paint.ink) }, 4.3f, StrokeCap::Round, Matrix3x2::Translation(.4f, .8f));
         sign.drawPath(letters, SolidColor{ paint.haze(enamel) }, 3.8f);
     }
@@ -512,7 +512,7 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const Color displayLight = haze.glowing(shop.windowLight);
         const Color accent = shop.accentColor();
-        const Color ivory = Color::between(shop.windowLight, 0xFFFFEED0, .66f);
+        const Color ivory = Color::between(shop.windowLight, haze.colors(0xFFFFEED0), .66f);
         const bool cafe = shop.kind == ShopKind::Coffee;
         constexpr float k_doorHeight{ .72f };
         const float crown = k_archCrown - archDrop;

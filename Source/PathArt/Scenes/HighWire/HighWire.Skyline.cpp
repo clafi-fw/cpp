@@ -38,19 +38,25 @@ namespace ClaFi::PathArt::HighWire
     {
         switch (theme)
         {
-        case HighWireTheme::Sunset:
-            return { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0xD8FFEBAB, 0x1ABC8491 };
-        case HighWireTheme::Night:
-            return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFFB7CCE2, 0x9DB9D9F0, 0x201A2444 };
-        case HighWireTheme::Dawn:
-            return { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
-        case HighWireTheme::Midday:
-            return { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
-        case HighWireTheme::Twilight:
-            return { k_twilightUpperSky, 0xFF943F84, 0xFFE3726C, 0xFF512C66,
-                0xFFEBBAC6, 0xBDFFC0CF, 0x352D256D };
-        case HighWireTheme::Snowfall:
-            return { 0xFF5D7999, 0xFFB6CBD6, 0xFFB0C7D3, 0xFF78899D, 0xBEE8F8FF, 0x88F9FFFF, 0x3891A6C3 };
+            case HighWireTheme::Sunset:
+                return { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0xD8FFEBAB, 0x1ABC8491 };
+            case HighWireTheme::Night:
+                return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFFB7CCE2, 0x9DB9D9F0, 0x201A2444 };
+            case HighWireTheme::Dawn:
+                return { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
+            case HighWireTheme::Midday:
+                return { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
+            case HighWireTheme::Twilight:
+                return { k_twilightUpperSky, 0xFF943F84, 0xFFE3726C, 0xFF512C66,
+                    0xFFEBBAC6, 0xBDFFC0CF, 0x352D256D };
+            case HighWireTheme::Snowfall:
+                return { 0xFF5D7999, 0xFFB6CBD6, 0xFFB0C7D3, 0xFF78899D, 0xBEE8F8FF, 0x88F9FFFF, 0x3891A6C3 };
+            case HighWireTheme::VintageNoir:
+                return { 0xFF232323, 0xFF4A4A4A, 0xFF777777, 0xFF303030,
+                    0xFFBFBFBF, 0x99D7D7D7, 0x2F181818 };
+            case HighWireTheme::ToxicWaste:
+                return { 0xFF092C20, 0xFF20502C, 0xFF54833B, 0xFF142C24,
+                    0xFF88C056, 0x98B7FF61, 0x36051E10 };
         }
         noReach("Unknown city sky");
     }
@@ -212,7 +218,7 @@ namespace ClaFi::PathArt::HighWire
         void drawMoonLayer(const SceneFrame& frame)
         {
             const Color shade = Color::between(skyColors(theme).diskBottom, cityPalette(theme).skyTop, .60f);
-            const Color highlight = Color::between(cityPalette(theme).sunDisk, 0xFFFFFFFF, .53f);
+            const Color highlight = Color::between(cityPalette(theme).sunDisk, CityColors{ theme }(0xFFFFFFFF), .53f);
             const float radius = frame.width * .5f;
             Moon::drawSurface(frame, FloatPoint{ radius }, radius, shade, highlight);
         }
@@ -284,10 +290,10 @@ namespace ClaFi::PathArt::HighWire
     constexpr std::array<float, 2> k_skylineDepths{ .018f, .036f };
     constexpr float k_skylineTowerDepth{ .065f };
     constexpr float k_cupolaX{ -90 };
-    constexpr Color k_farSkylineStone{ 0xFF92645D };
-    constexpr Color k_nearSkylineStone{ 0xFF785353 };
-    constexpr Color k_skylineAmberWindow{ 0xFFD5A783 };
-    constexpr Color k_skylineGoldWindow{ 0xFFE6BE91 };
+    constexpr CitySwatch k_farSkylineStone{ 0xFF92645D };
+    constexpr CitySwatch k_nearSkylineStone{ 0xFF785353 };
+    constexpr CitySwatch k_skylineAmberWindow{ 0xFFD5A783 };
+    constexpr CitySwatch k_skylineGoldWindow{ 0xFFE6BE91 };
     constexpr float k_distantRoofLightRadius{ .34f };
     constexpr float k_towerLightRadius{ .54f };
     constexpr std::array k_spireWindowLights{ k_opticianWindowLight, k_iceCreamWindowLight, k_recordShopWindowLight };
@@ -443,7 +449,7 @@ namespace ClaFi::PathArt::HighWire
     void drawSpireWindow(const SceneFrame& frame, const HighWireTheme theme, const AtmosphericHaze& haze,
         const int bay, const FloatRect& pane, const float radius = 0)
     {
-        const Color light = shopWindowLight(theme, k_spireWindowLights[bay + 1]);
+        const Color light = shopWindowLight(theme, haze.colors(k_spireWindowLights[bay + 1]));
         PixelPath glass;
         glass.drawRoundedRect(pane, radius, radius);
         drawSkylineGlass(frame, glass, haze.glowing(light), .65f * pane.width());
@@ -453,7 +459,7 @@ namespace ClaFi::PathArt::HighWire
         const SkylineRoofs& roofs, const SolidColor masonry, const float lightRadius = k_distantRoofLightRadius)
     {
         frame.fillPath(roofs.silhouette, masonry);
-        const Color emission = haze.glowing(k_roofLightColor);
+        const Color emission = haze.glowing(haze.colors(k_roofLightColor));
         for (const auto& [tip, wall] : roofs.spires)
         {
             const float height = wall.top - tip.y;
@@ -479,9 +485,10 @@ namespace ClaFi::PathArt::HighWire
     void drawSkylineWindows(const SceneFrame& frame, const AtmosphericHaze& haze, const float paneHeight,
         const PixelPath& amber, const PixelPath& gold)
     {
+        const CityColors colors = haze.colors;
         const float reach = k_windowGlowShare * paneHeight;
-        drawSkylineGlass(frame, amber, haze.glowing(k_skylineAmberWindow), reach);
-        drawSkylineGlass(frame, gold, haze.glowing(k_skylineGoldWindow), reach);
+        drawSkylineGlass(frame, amber, haze.glowing(colors(k_skylineAmberWindow)), reach);
+        drawSkylineGlass(frame, gold, haze.glowing(colors(k_skylineGoldWindow)), reach);
     }
 
     using RoomCenters = std::initializer_list<FloatPoint>;
@@ -525,8 +532,9 @@ namespace ClaFi::PathArt::HighWire
         };
         SkylineRoofs roofs;
         addDistantRoof(roofs, k_skylineTowerLayer, k_skylineTowerLot, roofBase, base);
-        drawSkylineRoofs(block, avenue.theme, haze, roofs, stone(k_nearSkylineStone), k_towerLightRadius);
-        const SolidColor unlit = stone(0xFF423545);
+        const CityColors colors = { avenue.theme };
+        drawSkylineRoofs(block, avenue.theme, haze, roofs, stone(colors(k_nearSkylineStone)), k_towerLightRadius);
+        const SolidColor unlit = stone(colors(0xFF423545));
         PixelPath amber;
         PixelPath gold;
         constexpr float k_paneHeightShare{ .45f };
@@ -562,8 +570,8 @@ namespace ClaFi::PathArt::HighWire
             windows(left, floors, k_sideBays, seed);
             return FloatPoint{ left + k_sideWidth * .5f, roof };
         };
-        const FloatPoint leftRoof = neighbor(k_left - k_sideWidth, towerFloors - 3, 0xFF674D54, 100);
-        const FloatPoint rightRoof = neighbor(k_left + k_width, towerFloors - 4, 0xFF8F6557, 200);
+        const FloatPoint leftRoof = neighbor(k_left - k_sideWidth, towerFloors - 3, colors(0xFF674D54), 100);
+        const FloatPoint rightRoof = neighbor(k_left + k_width, towerFloors - 4, colors(0xFF8F6557), 200);
         const FloatPoint entrance{ k_left + k_width * .5f, trackY };
         drawSkylineSigns(block, leftRoof, rightRoof, entrance, k_sideWidth * .68f, unlit.color, haze);
         windows(k_left, towerFloors, k_bays, 0);
@@ -583,7 +591,8 @@ namespace ClaFi::PathArt::HighWire
     void drawTowerCrane(const SceneFrame& crane, const HighWireTheme theme, const AtmosphericHaze& haze,
         const float trolley, const float drop)
     {
-        const SolidColor steel{ haze(ambientColor(theme, 0xFF493C44)) };
+        const CityColors colors = haze.colors;
+        const SolidColor steel{ haze(ambientColor(theme, colors(0xFF493C44))) };
         constexpr FloatPoint k_peak{ 0, -10 };
         constexpr float k_counterEnd{ -13 };
         constexpr float k_jibEnd{ 39 };
@@ -645,7 +654,7 @@ namespace ClaFi::PathArt::HighWire
         hook.cubicTo({ trolley + 1.1f, drop + 1.7f }, { trolley - .65f, drop + 2.4f },
             { trolley - .65f, drop + 1.5f });
         crane.drawPath(hook, steel, .32f);
-        drawRoofLight(crane, k_peak, haze.glowing(k_roofLightColor), k_distantRoofLightRadius);
+        drawRoofLight(crane, k_peak, haze.glowing(colors(k_roofLightColor)), k_distantRoofLightRadius);
     }
 
     void drawWestCranes(const Avenue& avenue)
@@ -676,7 +685,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame crane = skyline.within(Matrix3x2::Translation(37, -37) * Matrix3x2::Scale(-.5f, .5f));
         drawTowerCrane(crane, avenue.theme, haze, 25, 16);
 
-        const SolidColor concrete{ haze(ambientColor(avenue.theme, k_farSkylineStone)) };
+        const SolidColor concrete{ haze(ambientColor(avenue.theme, haze.colors(k_farSkylineStone))) };
         skyline.fillRectangle({ 29, -26, 31.5f, 0 }, concrete);
         for (const float x : { 20.5f, 23.5f, 26.5f, 32.5f })
         {
@@ -688,7 +697,7 @@ namespace ClaFi::PathArt::HighWire
             skyline.fillRectangle({ 20, y, 33.5f, y + .55f }, concrete);
         }
         skyline.fillRectangle({ 26, -24, 33.5f, -23.45f }, concrete);
-        const Color workLight = haze.glowing(k_skylineAmberWindow);
+        const Color workLight = haze.glowing(haze.colors(k_skylineAmberWindow));
         for (const FloatPoint lamp : { FloatPoint{ 28, -23 }, FloatPoint{ 22, -20.25f } })
         {
             skyline.drawGlow(lamp, 1.25f, workLight.withOpacity(.40f));
@@ -724,10 +733,11 @@ namespace ClaFi::PathArt::HighWire
         };
         const AtmosphericHaze far = avenue.streetHaze(k_skylineDepths.front());
         const AtmosphericHaze near = avenue.streetHaze(k_skylineDepths.back());
-        drawRow(k_farRoofline, k_farSkylineStone, far);
-        const Color stone = ambientColor(avenue.theme, Color::between(k_farSkylineStone, k_nearSkylineStone, .5f));
+        const CityColors colors = { avenue.theme };
+        drawRow(k_farRoofline, colors(k_farSkylineStone), far);
+        const Color stone = ambientColor(avenue.theme, Color::between(colors(k_farSkylineStone), colors(k_nearSkylineStone), .5f));
         skyline.fillRectangle({ -478, -88, -471, -60 }, SolidColor{ far(stone) });
-        const Color roofLight = far.glowing(k_roofLightColor);
+        const Color roofLight = far.glowing(colors(k_roofLightColor));
         drawRoofCornerLights(skyline, -485, -475, -95, roofLight);
         // Inset the right lamp to keep it clear of the mast brace.
         drawRoofCornerLights(skyline, -449, -432, -77, roofLight);
@@ -737,15 +747,15 @@ namespace ClaFi::PathArt::HighWire
         }, {
             { -479, -85 }, { -475, -79 }, { -483, -74 }, { -437, -74 }, { -405, -79 }, { -399, -73 }
         });
-        drawRow(k_nearRoofline, k_nearSkylineStone, near);
+        drawRow(k_nearRoofline, colors(k_nearSkylineStone), near);
         drawSkylineRooms(skyline, near, { { -418, -59 }, { -410, -56 } }, { { -416, -59 } });
         const auto drawWindow = [&](const float lintel, const Color light) {
             const Color glass = shopWindowLight(avenue.theme, light);
             skyline.fillRectangle({ -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(glass) });
         };
-        drawWindow(-65, k_opticianWindowLight);
-        drawWindow(-60.5f, k_iceCreamWindowLight);
-        drawWindow(-56, k_recordShopWindowLight);
+        drawWindow(-65, colors(k_opticianWindowLight));
+        drawWindow(-60.5f, colors(k_iceCreamWindowLight));
+        drawWindow(-56, colors(k_recordShopWindowLight));
     }
 
     void drawDistantRoofs(const Avenue& avenue)
@@ -757,24 +767,25 @@ namespace ClaFi::PathArt::HighWire
             * Matrix3x2::Scale(.90f));
         drawWestSkyline(west, avenue);
         const AtmosphericHaze haze = avenue.streetHaze(k_skylineDepths.back());
+        const CityColors colors = { avenue.theme };
         const auto surface = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
         // Carry the east wall behind the avenue eaves above the ice cream sign.
         constexpr float k_eastRoof{ -42.5f };
-        skyline.fillRectangle({ 108.2f, k_eastRoof, k_eastWall, 0 }, surface(0xFFC49780));
-        skyline.fillRectangle({ 117, k_eastRoof, k_eastWall, 0 }, surface(0xFFB98D79));
+        skyline.fillRectangle({ 108.2f, k_eastRoof, k_eastWall, 0 }, surface(colors(0xFFC49780)));
+        skyline.fillRectangle({ 117, k_eastRoof, k_eastWall, 0 }, surface(colors(0xFFB98D79)));
         for (const float x : { 110.0f, 112.5f, 115.0f })
         {
-            skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, 0 }, surface(0xFFBC907C));
+            skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, 0 }, surface(colors(0xFFBC907C)));
         }
-        skyline.fillRectangle({ 98.5f, -36.5f, 111.7f, 0 }, surface(0xFFB98C78));
-        skyline.fillRectangle({ 109.6f, -36.5f, 111.7f, 0 }, surface(0xFFAE8170));
+        skyline.fillRectangle({ 98.5f, -36.5f, 111.7f, 0 }, surface(colors(0xFFB98C78)));
+        skyline.fillRectangle({ 109.6f, -36.5f, 111.7f, 0 }, surface(colors(0xFFAE8170)));
         for (float lintel = -34.2f; lintel < -1; lintel += 3.6f)
         {
-            skyline.fillRectangle({ 99.6f, lintel, 108.8f, lintel + .8f }, surface(0xFFC69981));
+            skyline.fillRectangle({ 99.6f, lintel, 108.8f, lintel + .8f }, surface(colors(0xFFC69981)));
         }
-        const Color roofLight = haze.glowing(k_roofLightColor);
+        const Color roofLight = haze.glowing(colors(k_roofLightColor));
         drawRoofCornerLights(skyline, 108.2f, k_eastWall, k_eastRoof, roofLight);
         drawSkylineRooms(skyline, haze, {
             { 111.55f, -39.5f }, { 119, -36.5f }, { 114.05f, -30.5f }, { 102, -32 }, { 106, -28.4f }
@@ -791,7 +802,7 @@ namespace ClaFi::PathArt::HighWire
             const int first = std::max(-count, static_cast<int>(std::floor(avenue.sceneryBounds.left / spacing)));
             const int pastLast = std::min(k_eastEnd[layer], static_cast<int>(std::ceil(avenue.sceneryBounds.right / spacing)));
             const float base = avenue.horizon + layer * 6;
-            const Color stone = ambientColor(avenue.theme, layer == 0 ? k_farSkylineStone : k_nearSkylineStone);
+            const Color stone = ambientColor(avenue.theme, layer == 0 ? colors(k_farSkylineStone) : colors(k_nearSkylineStone));
             const AtmosphericHaze layerHaze = avenue.streetHaze(k_skylineDepths[layer]);
             const SolidColor masonry{ layerHaze(stone) };
             SkylineRoofs roofs;
@@ -818,7 +829,7 @@ namespace ClaFi::PathArt::HighWire
             }
             if (layer == 0)
             {
-                drawRoofCornerLights(skyline, 8.5f, 16, -24.5f, layerHaze.glowing(k_roofLightColor));
+                drawRoofCornerLights(skyline, 8.5f, 16, -24.5f, layerHaze.glowing(colors(k_roofLightColor)));
                 drawSkylineRooms(skyline, layerHaze, {
                     { 11, -22.25f }, { 7.5f, -18.5f }, { 16.25f, -16.25f }, { 21.5f, -14 },
                     { 36, -15.5f }, { 90.5f, -39.5f }, { 96.5f, -34.5f }, { 92.5f, -29.5f }
@@ -829,7 +840,7 @@ namespace ClaFi::PathArt::HighWire
             }
             else
             {
-                drawRoofCornerLights(skyline, -72, -54, -28, layerHaze.glowing(k_roofLightColor));
+                drawRoofCornerLights(skyline, -72, -54, -28, layerHaze.glowing(colors(k_roofLightColor)));
                 drawSkylineRooms(skyline, layerHaze, {
                     { -69, -25.5f }, { -63, -23 }, { -61, -23 }, { -57, -18 }
                 }, {
@@ -843,7 +854,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_top{ -65 };
         constexpr FloatPoint k_tip{ 0, k_top - 21 };
         const AtmosphericHaze towerHaze = avenue.streetHaze(k_skylineTowerDepth);
-        const SolidColor masonry{ towerHaze(ambientColor(avenue.theme, 0xFF875B53)) };
+        const SolidColor masonry{ towerHaze(ambientColor(avenue.theme, colors(0xFF875B53))) };
         tower.fillRectangle({ -8, k_top, 8, 0 }, masonry);
         tower.fillRectangle({ -11, k_top, 11, k_top + 3 }, masonry);
         PixelPath cupola;
@@ -854,15 +865,15 @@ namespace ClaFi::PathArt::HighWire
         cupola.quadTo({ 9, k_top - 7 }, { 9, k_top });
         cupola.close();
         tower.fillPath(cupola, masonry);
-        drawRoofLight(tower, k_tip, towerHaze.glowing(k_roofLightColor), k_towerLightRadius / k_towerScale);
+        drawRoofLight(tower, k_tip, towerHaze.glowing(colors(k_roofLightColor)), k_towerLightRadius / k_towerScale);
         for (int arch = -1; arch <= 1; ++arch)
         {
             const float center = arch * 4.0f;
             drawSpireWindow(tower, avenue.theme, towerHaze, arch, { center - 1, k_top + 4, center + 1, k_top + 11 }, 1);
         }
         constexpr float k_musicBackdropRoof{ -31.5f };
-        skyline.fillRectangle({ 65, k_musicBackdropRoof, 89, 0 }, surface(0xFFA87C6E));
-        skyline.fillRectangle({ 85.5f, k_musicBackdropRoof, 89, 0 }, surface(0xFF9F7469));
+        skyline.fillRectangle({ 65, k_musicBackdropRoof, 89, 0 }, surface(colors(0xFFA87C6E)));
+        skyline.fillRectangle({ 85.5f, k_musicBackdropRoof, 89, 0 }, surface(colors(0xFF9F7469)));
         drawSkylineRooms(skyline, haze, {
             { 74, -29 }, { 82, -26.5f }, { 78, -21.5f }
         }, {
@@ -874,7 +885,8 @@ namespace ClaFi::PathArt::HighWire
     {
         // The narrow strip between the skyline and the tunnel is visible through the bridge.
         const float tunnelY = avenue.roadPoint(k_tunnelDepth, 0).y + 4 / avenue.scale;
-        const Color pavement = avenue.streetHaze(avenue.tunnelBackDepth())(ambientColor(avenue.theme, 0xFFB98B76));
+        const AtmosphericHaze haze = avenue.streetHaze(avenue.tunnelBackDepth());
+        const Color pavement = haze(ambientColor(avenue.theme, haze.colors(0xFFB98B76)));
         avenue.frame.fillRectangle({ k_cupolaX, avenue.horizon, k_eastWall, tunnelY }, SolidColor{ pavement });
         PixelPath asphalt;
         avenue.addAsphalt(asphalt);
@@ -954,10 +966,13 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr auto k_moonDrawings = cityThemeTable([]<HighWireTheme theme>() {
+        return drawMoonLayer<theme>;
+    });
+
     Moon::Moon(const HighWireTheme theme)
         :
-        m_surface{ theme == HighWireTheme::Twilight ? drawMoonLayer<HighWireTheme::Twilight>
-            : drawMoonLayer<HighWireTheme::Night>, SceneLayer::Sampling::Bilinear }
+        m_surface{ k_moonDrawings[static_cast<std::size_t>(theme)], SceneLayer::Sampling::Bilinear }
     {
     }
 

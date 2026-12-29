@@ -411,11 +411,15 @@ scene.wearTheme(themeIndex);</code></pre>
             <p><code>--scene "High Wire"</code> shows Grace walking along a wire between two rooftops
             above the avenue.
             Choose <strong>Sunset</strong>, <strong>Night</strong> (the default), <strong>Dawn</strong>,
-            <strong>Midday</strong>, <strong>Twilight</strong>, or <strong>Snowfall</strong>.
+            <strong>Midday</strong>, <strong>Twilight</strong>, <strong>Snowfall</strong>,
+            <strong>Vintage Noir</strong> or <strong>Toxic Waste</strong>.
+            Vintage Noir shows a moonlit city in black and white with red accents.
+            Toxic Waste gives the moon and the city a green tint.
             To choose a theme, open <strong>Scene options</strong>
             in the canvas context menu or the dropdown on the High Wire tile. Hover over a theme to
             preview it, then click to save it or move away to restore the selection.
-            To open or render the sunset view from the command line, add <code>--theme Sunset</code>.</p>
+            To open or render one of these moonlit views from the command line, add
+            <code>--theme "Vintage Noir"</code> or <code>--theme "Toxic Waste"</code>.</p>
             <p><strong>Reset camera</strong> appears only when a camera setting differs from its default.
             Click it to restore the default zoom and position, <strong>Follow her</strong> on
             and <strong>Medium</strong> sway. The scene keeps playing with the same theme and weather.
@@ -500,6 +504,11 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>avenue.layoutWidth</code> and <code>avenue.height</code> give the layout dimensions
             in avenue coordinates, excluding the extra scenery. On the extended wire, the walker leaves
             three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
+            <p>For custom scenery, create <code>CityColors colors = { avenue.theme };</code> and
+            call <code>colors(0xFF695538)</code> to get a material color before applying light or haze.
+            To specify the colors for Vintage Noir and Toxic Waste, pass a
+            <code>CitySwatch{ original, vintageNoir, toxicWaste }</code> to <code>colors()</code>.
+            Use the same swatch for a surface and its reflection.</p>
             <p>Draw the sky with <code>HighWire::drawSky(avenue)</code>. For a moonlit theme,
             draw <code>HighWire::drawNightStars(avenue, cycleTime, top)</code> over it on each frame.
             Set <code>top</code> to the upper edge of the opening view in avenue coordinates.
@@ -630,8 +639,9 @@ scene.wearTheme(themeIndex);</code></pre>
             <p>MillScene shares weather overrides across Mill, Chase and High Wire.
             In <strong>Scene options</strong>, <strong>Particles</strong> and <strong>Lightning</strong>
             each show the selected palette's value under <strong>Theme default</strong>.
-            In High Wire, Dawn starts with falling petals and Snowfall with snow. The other four
-            themes start without particles. Lightning is off by default in all six.
+            In High Wire, Dawn starts with falling petals, Snowfall with snow, Vintage Noir with
+            blowing dust and Toxic Waste with rain. The other four themes start without particles.
+            Only Toxic Waste has lightning on by default.
             To see a storm over the city, set Particles to Rain and Lightning to On.
             Each bolt stays in place in the sky behind the skyline as the camera moves.
             Particles pass between buildings and on both sides of the wire. Each layer

@@ -1,5 +1,6 @@
 export module ClaFi.PathArt.HighWire.StreetLayout;
 
+import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -76,9 +77,9 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_streetLampHalfWidth{ 3.3f };
     export inline constexpr float k_crosswalkLampHeight{ 39 };
     export inline constexpr float k_crosswalkLampHalfWidth{ 3.7f };
-    export inline constexpr Color k_streetLampLight{ 0xFFFFD59A };
-    export inline constexpr Color k_crosswalkPaint{ 0xFFD4CCBE };
-    export inline constexpr Color k_crosswalkLight{ 0xFFEAF4FF };
+    export inline constexpr CitySwatch k_streetLampLight{ 0xFFFFD59A };
+    export inline constexpr CitySwatch k_crosswalkPaint{ 0xFFD4CCBE };
+    export inline constexpr CitySwatch k_crosswalkLight{ 0xFFEAF4FF };
     export inline constexpr float k_crosswalkLampOffset{ .48f }; // in road half-widths
     export inline constexpr float k_crosswalkLightHalfWidth{ .90f }; // in road half-widths
     export inline constexpr float k_crosswalkLightHalfDepth{ .12f }; // as a fraction of the crossing depth

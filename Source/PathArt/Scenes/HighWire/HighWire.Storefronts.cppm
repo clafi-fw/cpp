@@ -55,15 +55,24 @@ namespace ClaFi::PathArt::HighWire
         }
     };
 
-    export inline constexpr Color k_vinylNeon{ 0xFF95D0B9 };
-    export inline constexpr Color k_shopNeonAccent{ 0xFFFFCA7B };
+    export inline constexpr CitySwatch k_vinylNeon{ 0xFF95D0B9 };
+    export inline constexpr CitySwatch k_shopNeonAccent{ 0xFFFFCA7B };
 
-    export inline constexpr std::array k_shops{
-        Shop{ ShopKind::Coffee, 0xFF695538, 0xFFE1A299, 0xFFE8B870 },
-        Shop{ ShopKind::Records, 0xFF475F56, k_recordShopWindowLight, k_vinylNeon },
-        Shop{ ShopKind::IceCream, 0xFF6F4D5B, k_iceCreamWindowLight, 0xFFF6A4C8 },
-        Shop{ ShopKind::Glasses, 0xFF4C5A6A, k_opticianWindowLight, 0xFFA1C4E9 }
-    };
+    inline constexpr auto k_shops = cityThemeTable([]<HighWireTheme theme>() {
+        constexpr CityColors colors = { theme };
+        return std::array{
+            Shop{ ShopKind::Coffee, colors(0xFF695538), colors(0xFFE1A299), colors(0xFFE8B870) },
+            Shop{ ShopKind::Records, colors(0xFF475F56), colors(k_recordShopWindowLight), colors(k_vinylNeon) },
+            Shop{ ShopKind::IceCream, colors(0xFF6F4D5B), colors(k_iceCreamWindowLight), colors(0xFFF6A4C8) },
+            Shop{ ShopKind::Glasses, colors(0xFF4C5A6A), colors(k_opticianWindowLight), colors(0xFFA1C4E9) }
+        };
+    });
+
+    export constexpr const Shop& shopPaint(const HighWireTheme theme, const int index)
+    {
+        const auto& shops = k_shops[static_cast<std::size_t>(theme)];
+        return shops[index % shops.size()];
+    }
 
     export constexpr Color shopWindowLight(const HighWireTheme theme, const Color light)
     {
@@ -81,7 +90,7 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr Shop shopAt(const HighWireTheme theme, const int index)
     {
-        Shop shop = k_shops[index % k_shops.size()];
+        Shop shop = shopPaint(theme, index);
         shop.windowLight = shopWindowLight(theme, shop.windowLight);
         return shop;
     }
@@ -102,7 +111,7 @@ namespace ClaFi::PathArt::HighWire
         FloatPoint center;
     };
 
-    export NeonTubes shopNeonTubes(const Shop&, const ShopSign&);
+    export NeonTubes shopNeonTubes(CityColors, const Shop&, const ShopSign&);
 
     export void drawShopSignBacking(const SceneFrame& sign, const Shop&, const ShopSign& fixture,
         const SolidColor& enamel, const SolidColor& bracket);

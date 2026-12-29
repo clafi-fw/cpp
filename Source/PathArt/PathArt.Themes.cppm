@@ -147,7 +147,26 @@ namespace ClaFi::PathArt::Themes
             .petal1 = 0xFFFFC7D9,
             .petal2 = 0xFFDA6A98,
             .hasSnow = 1.0f
-        }
+        },
+        [] {
+            SceneTheme palette = VintageNoir{};
+            palette.skyTop = 0xFF0D0D0D;
+            palette.skyBottom = 0xFF777777;
+            palette.sunDisk = 0xFFF9F9F9;
+            palette.sunGlow = 0x55B1B1B1;
+            palette.cloud = 0x46A6A6A6;
+            palette.hasStars = 1.0f;
+            return palette;
+        }(),
+        [] {
+            SceneTheme palette = ToxicWaste{};
+            palette.skyTop = 0xFF020E0B;
+            palette.skyBottom = 0xFF54833B;
+            palette.sunGlow = 0x5696EC48;
+            palette.cloud = 0x4978A94F;
+            palette.hasStars = 1.0f;
+            return palette;
+        }()
     };
 
     export inline constexpr ThemeSet countryside{ L"SceneTheme", k_countrysidePalettes };

@@ -70,7 +70,7 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_backlightRadius{ 3.375f * k_moonHaloRadius };
     constexpr float k_rimReach{ 1.65f };
-    constexpr Color k_walkerShadow{ 0xFF0C0E20 };
+    constexpr CitySwatch k_walkerShadow{ 0xFF0C0E20 };
 
     struct Backlight
     {
@@ -80,6 +80,7 @@ namespace ClaFi::PathArt::HighWire
         Color shadowColor{};
         float exposure{};
         bool moonlit{};
+        CityColors colors{};
 
         [[nodiscard]] bool hasRim() const
         {
@@ -95,7 +96,7 @@ namespace ClaFi::PathArt::HighWire
     {
         if (exposure <= 0)
         {
-            return Color::between(base, k_walkerShadow.withAlpha(base.alpha), -exposure);
+            return Color::between(base, colors(k_walkerShadow).withAlpha(base.alpha), -exposure);
         }
         // Lift the midtones most, preserving the dark ink and the brightest highlights.
         const auto lift = [&](const ColorByte channel) {
@@ -460,6 +461,14 @@ namespace ClaFi::PathArt::HighWire
             { // Snowfall
                 0xFF401F37, 0xFF821938, 0xEAAF2544, 0xD3DD4658,
                 0x19501B30, 0x5666162E, 0x78771931, 0xFF66142B
+            },
+            { // Vintage Noir
+                0xFF42040B, 0xFF850610, 0xF5AE101D, 0xE2E22C32,
+                0x1931080D, 0x56570008, 0x7860000C, 0xFF51010A
+            },
+            { // Toxic Waste
+                0xFF491814, 0xFFB3380D, 0xF4FF7410, 0xE7FFCD36,
+                0x193E1108, 0x56892F08, 0x78BA3B00, 0xFF973408
             }
         } };
         const Fabric& fabric = k_fabrics[static_cast<std::size_t>(theme)];
@@ -577,6 +586,7 @@ namespace ClaFi::PathArt::HighWire
     void drawEye(const SceneFrame& frame, const FloatPoint inner, const FloatPoint outer,
         const float side, const float heading, const float blink, const Backlight& backlight)
     {
+        const CityColors colors = backlight.colors;
         const float width = side * (outer.x - inner.x);
         const float visibility = smoothStep(.36f, 1.85f, width);
         if (visibility <= 0)
@@ -607,25 +617,25 @@ namespace ClaFi::PathArt::HighWire
             eye.close();
             const auto eyeWhite = [&](const Color base, const float moonlight) {
                 const Color shaded = backlight.shade(base);
-                const Color white = backlight.moonlit ? Color::between(shaded, 0xFFF2F8FF, moonlight) : shaded;
+                const Color white = backlight.moonlit ? Color::between(shaded, colors(0xFFF2F8FF), moonlight) : shaded;
                 return white.withOpacity(visibility);
             };
             frame.fillPath(eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
-                eyeWhite(0xFFBD9E98, .36f), eyeWhite(0xFFFFEFDA, .56f)));
+                eyeWhite(colors(0xFFBD9E98), .36f), eyeWhite(colors(0xFFFFEFDA), .56f)));
 
             // The lids slide over the iris as she blinks.
             const ScopedCanvasClip lids{ frame.canvas, eye, &frame.toCanvas };
             const FloatPoint center = point(.48f + .19f * side * heading, -.33f * height);
             const float radius = std::min(1.52f - .32f * heading * heading, .30f * width);
-            frame.fillEllipse(center, radius, 1.52f, ink(0xFF39212C));
+            frame.fillEllipse(center, radius, 1.52f, ink(colors(0xFF39212C)));
             frame.fillEllipse(center, .85f * radius, 1.29f, LinearGradient::Simple({ 0, -.85f }, { 0, 1.20f },
-                ink(0xFF43202D).color, ink(0xFFFFBE58).color));
-            frame.fillEllipse(center, .56f * radius, .85f, ink(0xFF211824));
+                ink(colors(0xFF43202D)).color, ink(colors(0xFFFFBE58)).color));
+            frame.fillEllipse(center, .56f * radius, .85f, ink(colors(0xFF211824)));
 
             // The figure reverses at the end of the wire. The light stays on the same side.
             const float lightOffset = std::copysign(radius, frame.toCanvas.a);
-            frame.fillEllipse(center - FloatPoint{ .34f * lightOffset, .39f }, .22f * radius, .33f, ink(0xFFFFFBEC));
-            frame.fillEllipse(center + FloatPoint{ .39f * lightOffset, .70f }, .10f * radius, .15f, ink(0xFFFFDF9A));
+            frame.fillEllipse(center - FloatPoint{ .34f * lightOffset, .39f }, .22f * radius, .33f, ink(colors(0xFFFFFBEC)));
+            frame.fillEllipse(center + FloatPoint{ .39f * lightOffset, .70f }, .10f * radius, .15f, ink(colors(0xFFFFDF9A)));
         }
 
         const float wing = .13f * (1 - std::max(0.0f, side * heading));
@@ -638,12 +648,12 @@ namespace ClaFi::PathArt::HighWire
         lashes.quadTo(lid(.95f, -.03f, -.89f), lid(.80f, .12f, -1.46f));
         lashes.cubicTo(lid(.52f, .40f, -2.56f), lid(.16f, .38f, -2.40f), inner);
         lashes.close();
-        frame.fillPath(lashes, ink(0xFF30202B));
+        frame.fillPath(lashes, ink(colors(0xFF30202B)));
 
         PixelPath lowerLid;
         lowerLid.moveTo(inner);
         lowerLid.cubicTo(lowerInner, lowerOuter, outer);
-        frame.drawPath(lowerLid, ink(0xFF492934, .56f), .13f);
+        frame.drawPath(lowerLid, ink(colors(0xFF492934), .56f), .13f);
 
         PixelPath brow;
         brow.moveTo(point(.06f, -2.78f));
@@ -651,7 +661,7 @@ namespace ClaFi::PathArt::HighWire
         brow.quadTo(point(.62f, -2.85f), point(.12f, -2.30f));
         brow.quadTo(point(.01f, -2.20f), point(.06f, -2.78f));
         brow.close();
-        frame.fillPath(brow, ink(0xFF412A32, .87f));
+        frame.fillPath(brow, ink(colors(0xFF412A32), .87f));
     }
 
     constexpr float k_bunRadiusX{ 6 };
@@ -868,11 +878,11 @@ namespace ClaFi::PathArt::HighWire
 
         // The face covers the top of the neck rim, right up to the jaw.
         frame.fillPath(neck, LinearGradient::Simple({ 0, -120.7f }, { 0, -114.8f },
-            Color::between(skin, backlight.shade(0xFF49343D), .40f * (1 - smoothStep(0, .65f, -facingViewer))), skin));
+            Color::between(skin, backlight.shade(backlight.colors(0xFF49343D)), .40f * (1 - smoothStep(0, .65f, -facingViewer))), skin));
         backlight.drawRim(frame, neck);
 
         const auto complexion = LinearGradient::Simple({ 0, -126.5f }, { 0, chin.y },
-            skin, Color::between(skin, backlight.shade(0xFF412731), .13f * front));
+            skin, Color::between(skin, backlight.shade(backlight.colors(0xFF412731)), .13f * front));
         frame.fillPath(face, complexion);
         frame.fillPath(ridge, complexion);
 
@@ -906,7 +916,7 @@ namespace ClaFi::PathArt::HighWire
         const float noseVisibility = smoothStep(.2f, .74f, facingViewer);
         if (noseVisibility > 0)
         {
-            const Color shadow = Color::between(skin, backlight.shade(0xFF382632), .55f);
+            const Color shadow = Color::between(skin, backlight.shade(backlight.colors(0xFF382632)), .55f);
             const FloatPoint bridge = project(0, 10.82f, -128.8f);
             const FloatPoint tip = project(0, 13.36f, -126.08f);
             const FloatPoint radius{ .25f, 0 };
@@ -951,7 +961,7 @@ namespace ClaFi::PathArt::HighWire
             lips.quadTo(lipSeam + FloatPoint{ 0, .86f + .67f * front }, left);
             lips.close();
             // Match the profile color even as the shading beneath the lips changes.
-            const Color lipstick = Color::between(skin, backlight.shade(0xFF382632), .34f);
+            const Color lipstick = Color::between(skin, backlight.shade(backlight.colors(0xFF382632)), .34f);
             frame.fillPath(lips, SolidColor{ lipstick.withOpacity(lipVisibility) });
         }
 
@@ -995,6 +1005,7 @@ namespace ClaFi::PathArt::HighWire
                   const float profileTilt, const float stabilize, const float blink, const Color skin,
                   const Backlight& backlight, const Backlight& hairLight)
     {
+        const CityColors colors = backlight.colors;
         const float c = std::cos(yaw);
         const float side = c >= 0 ? 1.0f : -1.0f;
         const float profile = smoothStep(0, 1, std::abs(c));
@@ -1042,15 +1053,15 @@ namespace ClaFi::PathArt::HighWire
                 strand.cubicTo({ bunX - 4.6f * c, bunY - lift + 1.4f * i },
                                { bunX - 9.6f * c, bunY + drop + 1.4f * i },
                                { bunX - length * c, bunY - .4f + 1.7f * i + breeze * .25f });
-                drawStrand(strand, 0xFF5A3E41, .72f - .08f * i);
+                drawStrand(strand, colors(0xFF5A3E41), .72f - .08f * i);
             }
             PixelPath napeWisp;
             napeWisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
             napeWisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
                             { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
-            drawStrand(napeWisp, 0xFF4A343C, .5f);
+            drawStrand(napeWisp, colors(0xFF4A343C), .5f);
         }
-        const Color bun = hairLight.shade(0xFF44313A);
+        const Color bun = hairLight.shade(colors({ 0xFF44313A, 0xFF1F1F1F, 0xFF19231A }));
         f.fillEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY, SolidColor{ bun });
         PixelPath neck;
         neck.moveTo(nape);
@@ -1106,7 +1117,7 @@ namespace ClaFi::PathArt::HighWire
         }
         hair.close();
         const HeadRim rim = drawFaceAndNeck(f, neck, hair, bunCenter, c, facingViewer, blink, skin, backlight);
-        f.fillPath(hair, SolidColor{ hairLight.shade(0xFF382C35) });
+        f.fillPath(hair, SolidColor{ hairLight.shade(colors({ 0xFF382C35, 0xFF141414, 0xFF101712 })) });
 
         if (back > 0)
         {
@@ -1276,8 +1287,13 @@ namespace ClaFi::PathArt::HighWire
         };
         constexpr Skin k_day{ 0xFF966754, 0xFF7B554F, 0xFF744F49 };
         constexpr Skin k_night{ 0xFFAA8582, 0xFFAA8787, 0xFFA38386 };
+        constexpr Skin k_vintageNoir{ 0xFFABABAB, 0xFFA0A0A0, 0xFFC1C1C1 };
+        constexpr Skin k_toxicWaste{ 0xFFA59569, 0xFFA69470, 0xFFB7A378 };
         constexpr Skin k_twilight{ 0xFFF9C49C, 0xFFFFD1AD, 0xFFF0B596 };
-        const Skin base = theme == HighWireTheme::Twilight ? k_twilight : isMoonlit(theme) ? k_night : k_day;
+        constexpr std::array<Skin, k_cityThemeCount> k_skin{
+            k_day, k_night, k_day, k_day, k_twilight, k_day, k_vintageNoir, k_toxicWaste
+        };
+        const Skin& base = k_skin[static_cast<std::size_t>(theme)];
         const Skin skin = {
             backlight.shade(base.legs),
             backlight.shade(base.arms),
@@ -1342,7 +1358,8 @@ namespace ClaFi::PathArt::HighWire
         addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
         addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
         addSpan(wire.rightAnchor.x, wire.rightDeflection);
-        world.drawPath(cable, SolidColor{ isMoonlit(theme) ? 0xFF11162D : 0xFF544044 }, wire.thickness);
+        const Color cableColor = isMoonlit(theme) ? backlight.colors({ 0xFF11162D, 0xFF0B0B0B, 0xFF020B07 }) : 0xFF544044;
+        world.drawPath(cable, SolidColor{ cableColor }, wire.thickness);
 
         const auto topOfWire = [&](const float x) {
             return worldHeight(direction * x) - .5f * wire.thickness;
@@ -1650,8 +1667,9 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint nearest{ onWire.x, std::clamp(source.y, crown, onWire.y) };
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
+        const CityColors colors = { avenue.theme };
         const bool twilight = avenue.theme == HighWireTheme::Twilight;
-        const Color moonRim = twilight ? 0xFFFFE6C6 : 0xFFDCF1FF;
+        const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFDCF1FF, 0xFFF9F9F9, 0xFFC7FF81 });
         const float moonExposure = twilight ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
         const auto& palette = cityPalette(avenue.theme);
         const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
@@ -1663,9 +1681,10 @@ namespace ClaFi::PathArt::HighWire
             avenue.frame.toCanvas.transform(source),
             k_backlightRadius / crossing.scale,
             rim.withOpacity((moonlit ? .48f : .64f) * strength),
-            k_walkerShadow.withOpacity(.34f * smoothStep(.65f, .10f, strength)),
+            colors(k_walkerShadow).withOpacity(.34f * smoothStep(.65f, .10f, strength)),
             moonlit ? moonExposure : sunExposure,
-            moonlit
+            moonlit,
+            colors
         };
         drawWalker(figure, wire, crossing.pass, pose, crossing.seconds, 4 * k_2Pi * cycle,
             crossing.direction, avenue.theme, backlight);

@@ -40,6 +40,7 @@ namespace ClaFi::PathArt::Controls
         constexpr float k_sceneOptionsGroupSpacing{ 12.0f };
         constexpr std::size_t k_themeLaneSize{ 8 };
         constexpr float k_themeIconSize{ 24.0f };
+        constexpr float k_compactThemeIconSize{ 20.0f };
         constexpr std::array<std::optional<bool>, 3> k_lightningChoices{ std::nullopt, true, false };
         constexpr auto k_looks = enumNames(SceneLook{});
 
@@ -209,9 +210,11 @@ namespace ClaFi::PathArt::Controls
         const std::span<const SceneChoice> choices = m_scene.choices();
         const auto shortcut = std::ranges::find(choices, true, &SceneChoice::selectsTheme);
         const bool hasShortcut = shortcut != choices.end();
+        // Keep the theme buttons in two columns beside the camera controls.
+        const std::size_t themesPerColumn = hasShortcut ? (palettes.size() + 1) / 2 : k_themeLaneSize;
         StackPanel& row = column.add<StackPanel>(Orientation::Horizontal, Spacing{ 8.0f });
         SingleSelectionStackView& themes = addSection(row, L"Theme").createBody<SingleSelectionStackView>(
-            Orientation::VerticalWrap, LaneSize{ hasShortcut ? 3 : k_themeLaneSize },
+            Orientation::VerticalWrap, LaneSize{ themesPerColumn },
             hasShortcut ? ItemSizing::Equal : ItemSizing::Natural,
             hasShortcut ? VerticalAlign::Fill : VerticalAlign::Top,
             ItemPreviewMode::CurrentOrHoveredItem, CurrentItemSync::OnFocusLoss);
@@ -230,7 +233,8 @@ namespace ClaFi::PathArt::Controls
         for (std::size_t index = 0; index != palettes.size(); ++index)
         {
             Button& button = themes.add<ToolButton>(Text{ palettes[index].name }, MouseFocus::Self,
-                ButtonLayout::IconLeft, IconSize{ k_themeIconSize }, ShowSelectionOnSurface::Yes);
+                ButtonLayout::IconLeft, IconSize{ hasShortcut ? k_compactThemeIconSize : k_themeIconSize },
+                ShowSelectionOnSurface::Yes);
             button.setTag(Tag{ index });
             if (hasShortcut)
             {

@@ -35,11 +35,13 @@ namespace ClaFi::PathArt::HighWire
         Dawn,
         Midday,
         Twilight,
-        Snowfall
+        Snowfall,
+        VintageNoir,
+        ToxicWaste
     };
 
     export inline constexpr auto k_cityThemeCount = Themes::highWire.palettes.size();
-    static_assert(k_cityThemeCount == static_cast<std::size_t>(HighWireTheme::Snowfall) + 1);
+    static_assert(k_cityThemeCount == static_cast<std::size_t>(HighWireTheme::ToxicWaste) + 1);
 
     export constexpr const SceneTheme& cityPalette(const HighWireTheme theme)
     {
@@ -50,6 +52,69 @@ namespace ClaFi::PathArt::HighWire
     {
         return cityPalette(theme).hasStars > 0;
     }
+
+    export constexpr bool usesNightLighting(const HighWireTheme theme)
+    {
+        return theme == HighWireTheme::Night || theme == HighWireTheme::VintageNoir
+            || theme == HighWireTheme::ToxicWaste;
+    }
+
+    // Select the material color before mixing it with other surfaces, light or haze.
+    export struct CitySwatch
+    {
+        consteval CitySwatch(ColorAsUint value);
+        constexpr CitySwatch(Color original, Color vintageNoir, Color toxicWaste);
+
+        Color original;
+        Color vintageNoir;
+        Color toxicWaste;
+    };
+
+    consteval CitySwatch::CitySwatch(const ColorAsUint value)
+        :
+        original{ value },
+        vintageNoir{},
+        toxicWaste{}
+    {
+        const double gray = .299 * original.red + .587 * original.green + .114 * original.blue;
+        const auto channel = [](const double intensity) {
+            return static_cast<ColorByte>(std::min(255.0, intensity + .5));
+        };
+        const ColorByte shade = channel(gray);
+        vintageNoir = { shade, shade, shade, original.alpha };
+        toxicWaste = {
+            channel(.51 * gray + .33 * original.red),
+            channel(.85 * gray + .31 * original.green),
+            channel(.37 * gray + .40 * original.blue),
+            original.alpha
+        };
+    }
+
+    constexpr CitySwatch::CitySwatch(const Color original, const Color vintageNoir, const Color toxicWaste)
+        :
+        original{ original },
+        vintageNoir{ vintageNoir },
+        toxicWaste{ toxicWaste }
+    {
+    }
+
+    export struct CityColors
+    {
+        HighWireTheme theme{};
+
+        [[nodiscard]] constexpr Color operator()(const CitySwatch& swatch) const
+        {
+            switch (theme)
+            {
+                case HighWireTheme::VintageNoir:
+                    return swatch.vintageNoir;
+                case HighWireTheme::ToxicWaste:
+                    return swatch.toxicWaste;
+                default:
+                    return swatch.original;
+            }
+        }
+    };
 
     export constexpr float vehiclePaintShare(const HighWireTheme theme)
     {
@@ -98,10 +163,10 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
     export inline constexpr float k_shopSignProjection{ 13 };
-    export inline constexpr Color k_recordShopWindowLight{ 0xFFABCDBF };
-    export inline constexpr Color k_iceCreamWindowLight{ 0xFFE6B4C8 };
-    export inline constexpr Color k_sideStreetCafeWindowLight{ 0xFF64E9D1 };
-    export inline constexpr Color k_opticianWindowLight{ 0xFFB1C6DF };
+    export inline constexpr CitySwatch k_recordShopWindowLight{ 0xFFABCDBF, 0xFFCBCBCB, 0xFF85C689 };
+    export inline constexpr CitySwatch k_iceCreamWindowLight{ 0xFFE6B4C8, 0xFFB9B9B9, 0xFFC7D568 };
+    export inline constexpr CitySwatch k_sideStreetCafeWindowLight{ 0xFF64E9D1, 0xFFDCDCDC, 0xFF62F7C2 };
+    export inline constexpr CitySwatch k_opticianWindowLight{ 0xFFB1C6DF, 0xFFAAAAAA, 0xFF97D6A9 };
 
     // A lit window's halo, as a share of the window's shorter side.
     export inline constexpr float k_windowGlowShare{ .26f };
@@ -109,7 +174,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopWindowGlowOpacity{ .30f };
     export inline constexpr float k_atticHeight{ 9 };
     export inline constexpr float k_atticSetback{ 5 };
-    export inline constexpr Color k_cityShadow{ 0xFF1D192A };
+    export inline constexpr CitySwatch k_cityShadow{ 0xFF1D192A, 0xFF111111, 0xFF07120F };
     export inline constexpr Color k_twilightUpperSky{ 0xFF42286C };
     export inline constexpr float k_chimneyHeight{ 17 };
     inline constexpr float k_tvAntennaHalfSpan{ 15 };
@@ -168,6 +233,7 @@ namespace ClaFi::PathArt::HighWire
     {
         Color air;
         float amount;
+        CityColors colors;
 
         [[nodiscard]] constexpr Color operator()(Color color) const;
         [[nodiscard]] constexpr Color reflective(Color color) const;
@@ -199,20 +265,30 @@ namespace ClaFi::PathArt::HighWire
         };
         switch (theme)
         {
-        case HighWireTheme::Sunset:
-            return color;
-        case HighWireTheme::Night:
-            return lit((r + b) / 6, (3 * g + b) / 8, (r + 4 * b) / 6);
-        case HighWireTheme::Dawn:
-            return lit(16 + (6 * r + b) / 8, 8 + (5 * g + b) / 8, 27 + (2 * r + 5 * b) / 8);
-        case HighWireTheme::Midday:
-            return lit(8 + (6 * r + g) / 8, 24 + (r + 6 * g) / 8, 33 + (2 * r + 4 * b) / 7);
-        case HighWireTheme::Twilight:
-            return lit(7 + (3 * r + b) / 8, 3 + (2 * g + b) / 8, 15 + (2 * r + 5 * b) / 8);
-        case HighWireTheme::Snowfall:
-            return lit(15 + (2 * r + 3 * b) / 8, 28 + (r + 4 * g + b) / 8, 46 + (3 * r + 3 * b) / 8);
+            case HighWireTheme::Sunset:
+                return color;
+            case HighWireTheme::Night:
+                return lit((r + b) / 6, (3 * g + b) / 8, (r + 4 * b) / 6);
+            case HighWireTheme::Dawn:
+                return lit(16 + (6 * r + b) / 8, 8 + (5 * g + b) / 8, 27 + (2 * r + 5 * b) / 8);
+            case HighWireTheme::Midday:
+                return lit(8 + (6 * r + g) / 8, 24 + (r + 6 * g) / 8, 33 + (2 * r + 4 * b) / 7);
+            case HighWireTheme::Twilight:
+                return lit(7 + (3 * r + b) / 8, 3 + (2 * g + b) / 8, 15 + (2 * r + 5 * b) / 8);
+            case HighWireTheme::Snowfall:
+                return lit(15 + (2 * r + 3 * b) / 8, 28 + (r + 4 * g + b) / 8, 46 + (3 * r + 3 * b) / 8);
+            case HighWireTheme::VintageNoir:
+                return lit(r * 40 / 100, g * 40 / 100, b * 40 / 100);
+            case HighWireTheme::ToxicWaste:
+                return lit(r * 25 / 100, g * 40 / 100, b * 42 / 100);
         }
         noReach("Unknown city lighting");
+    }
+
+    export constexpr Color streetReflectionTint(const HighWireTheme theme)
+    {
+        const CityColors colors = { theme };
+        return ambientColor(theme, colors(0xFF242338));
     }
 
     export struct Avenue
@@ -363,13 +439,15 @@ namespace ClaFi::PathArt::HighWire
     {
         switch (theme)
         {
-        case HighWireTheme::Sunset:
-        case HighWireTheme::Night:
-            return ambientColor(theme, 0xFFB78773);
-        case HighWireTheme::Twilight:
-            return Color::between(k_twilightUpperSky, 0xFFA85B8A, .75f);
-        default:
-            return cityPalette(theme).skyBottom;
+            case HighWireTheme::Sunset:
+            case HighWireTheme::Night:
+            case HighWireTheme::VintageNoir:
+            case HighWireTheme::ToxicWaste:
+                return ambientColor(theme, CityColors{ theme }(0xFFB78773));
+            case HighWireTheme::Twilight:
+                return Color::between(k_twilightUpperSky, 0xFFA85B8A, .75f);
+            default:
+                return cityPalette(theme).skyBottom;
         }
     }
 
@@ -394,7 +472,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_nearPlaneDistance{ .20f };
         const float distance = depth > 0 ? std::max(1 / depth, k_nearPlaneDistance)
             : std::numeric_limits<float>::infinity();
-        return { streetAirColor(theme), 1 - k_halfContrastDistance / (k_halfContrastDistance + distance) };
+        return { streetAirColor(theme), 1 - k_halfContrastDistance / (k_halfContrastDistance + distance), { theme } };
     }
 
     LinearGradient Avenue::pavementGradient(const auto& colorAt) const

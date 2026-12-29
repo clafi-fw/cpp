@@ -214,10 +214,10 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_seatPosition{ .59f };
     constexpr float k_bikeLampInset{ .09f };
     constexpr float k_lensY{ -1.875f };
-    constexpr Color k_headlightColor{ 0xFFFFF8E5 };
-    constexpr Color k_tailLightColor{ 0xFFD52B28 };
-    constexpr Color k_brakeLightColor{ 0xFFFF503B };
-    constexpr Color k_turnSignalColor{ 0xFFFF970C };
+    constexpr CitySwatch k_headlightColor{ 0xFFFFF8E5, 0xFFFAFAFA, 0xFFF4FFD5 };
+    constexpr CitySwatch k_tailLightColor{ 0xFFD52B28, 0xFFB30F12, 0xFFFF4C22 };
+    constexpr CitySwatch k_brakeLightColor{ 0xFFFF503B, 0xFFEE3033, 0xFFFF7829 };
+    constexpr CitySwatch k_turnSignalColor{ 0xFFFF970C };
     constexpr float k_turnSignalOffset{ .48f };
     constexpr float k_turnSignalHalo{ 4.2f };
     constexpr float k_bikeSignalOffset{ 2.35f };
@@ -431,10 +431,11 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr ReflectedSky reflectedSky(const HighWireTheme theme)
     {
-        if (theme == HighWireTheme::Night)
+        if (usesNightLighting(theme))
         {
-            return { 0xFF485579, 0xFF283D68, 0xFF192748, 0xFF0A122C,
-                0x784D83CF, 0xAFB1D7FF, 0xFFF2F6FC, 0xFFAAC9F2, 0xFF728CC0 };
+            const CityColors colors = { theme };
+            return { colors(0xFF485579), colors(0xFF283D68), colors(0xFF192748), colors(0xFF0A122C),
+                colors(0x784D83CF), colors(0xAFB1D7FF), colors(0xFFF2F6FC), colors(0xFFAAC9F2), colors(0xFF728CC0) };
         }
         if (theme == HighWireTheme::Sunset)
         {
@@ -444,17 +445,19 @@ namespace ClaFi::PathArt::HighWire
         const SceneTheme& sky = cityPalette(theme);
         const Color middle = Color::between(sky.skyTop, sky.skyBottom, .5f);
         return {
-            Color::between(sky.skyBottom, k_cityShadow, .42f),
-            Color::between(sky.skyBottom, k_cityShadow, .24f),
-            Color::between(middle, k_cityShadow, .38f),
-            Color::between(sky.skyTop, k_cityShadow, .55f),
+            Color::between(sky.skyBottom, k_cityShadow.original, .42f),
+            Color::between(sky.skyBottom, k_cityShadow.original, .24f),
+            Color::between(middle, k_cityShadow.original, .38f),
+            Color::between(sky.skyTop, k_cityShadow.original, .55f),
             sky.sunGlow, sky.sunDisk.withAlpha(175), sky.sunDisk,
             Color::between(sky.sunDisk, sky.skyBottom, .58f), sky.skyBottom
         };
     }
 
-    void drawGlassCloud(const SceneFrame& cloud, const bool night)
+    void drawGlassCloud(const SceneFrame& cloud, const HighWireTheme theme)
     {
+        const CityColors colors = { theme };
+        const bool night = isMoonlit(theme);
         PixelPath bank;
         bank.moveTo(-1, .26f);
         bank.quadTo({ -.88f, .22f }, { -.73f, -.10f });
@@ -467,9 +470,9 @@ namespace ClaFi::PathArt::HighWire
         bank.quadTo({ -.77f, .53f }, { -1, .26f });
         bank.close();
         cloud.fillPath(bank, LinearGradient{ { 0, -.96f }, { 0, .50f }, {
-            { 0, night ? 0x5FB9D7FDu : 0x65FFE5ADu },
-            { .38f, night ? 0x597D98C9u : 0x5CECAD85u },
-            { 1, night ? 0x3F3C5088u : 0x4983526Cu }
+            { 0, night ? colors(0x5FB9D7FDu) : Color{ 0x65FFE5ADu } },
+            { .38f, night ? colors(0x597D98C9u) : Color{ 0x5CECAD85u } },
+            { 1, night ? colors(0x3F3C5088u) : Color{ 0x4983526Cu } }
         } });
         PixelPath wisp;
         wisp.moveTo(-.60f, .79f);
@@ -477,7 +480,7 @@ namespace ClaFi::PathArt::HighWire
         wisp.quadTo({ .18f, .68f }, { -.06f, .84f });
         wisp.quadTo({ -.40f, 1 }, { -.60f, .79f });
         wisp.close();
-        cloud.fillPath(wisp, SolidColor{ night ? 0x2E7D9ED7u : 0x39FFC18Eu });
+        cloud.fillPath(wisp, SolidColor{ night ? colors(0x2E7D9ED7u) : Color{ 0x39FFC18Eu } });
     }
 
     void drawGlassSky(const SceneFrame& glass, const Avenue& avenue)
@@ -527,7 +530,7 @@ namespace ClaFi::PathArt::HighWire
             drawGlassCloud(sky.within(Matrix3x2{
                 .a = cloud.width * cloud.y, .b = cloud.rise * cloud.y, .d = cloud.height * cloud.y,
                 .e = cloud.x * cloud.y, .f = cloud.y
-            }), night);
+            }), avenue.theme);
         }
     }
 
@@ -623,6 +626,7 @@ namespace ClaFi::PathArt::HighWire
     void drawReflectedLamps(const Avenue& avenue, const WindowProjection& projection, const SceneFrame& glass,
         const SceneFrame& lights)
     {
+        const CityColors colors = { avenue.theme };
         const int side = projection.buildingSide;
         constexpr float k_lampOffset = k_streetLampPostOffset - k_streetLampReach / k_roadHalfWidth;
         constexpr float k_glassCenterHeight{ 5.3f };
@@ -651,7 +655,7 @@ namespace ClaFi::PathArt::HighWire
                 const SceneFrame fixture = glass.within(toPane);
                 const SceneFrame bulb = lights.within(toPane);
                 const AtmosphericHaze haze = avenue.streetHaze(depth);
-                const SolidColor metal{ haze(ambientColor(avenue.theme, 0xFF51474A)) };
+                const SolidColor metal{ haze(ambientColor(avenue.theme, colors(0xFF51474A))) };
                 if (hasPost)
                 {
                     PixelPath arm;
@@ -662,7 +666,7 @@ namespace ClaFi::PathArt::HighWire
                     arm.quadTo({ reach, 1 }, { reach, 4 });
                     arm.lineTo(reach, height);
                     fixture.drawPath(arm, metal, 1.15f);
-                    fixture.drawPath(arm, SolidColor{ haze(0xFF9D8F80) }, .32f);
+                    fixture.drawPath(arm, SolidColor{ haze(colors(0xFF9D8F80)) }, .32f);
                 }
                 fixture.fillRoundedRectangle({ -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, metal);
                 const Color glow = haze.glowing(emission);
@@ -671,10 +675,10 @@ namespace ClaFi::PathArt::HighWire
             };
             for (const float depth : k_streetLampDepths)
             {
-                lamp(depth, k_lampOffset, k_streetLampHeight, k_streetLampHalfWidth, k_streetLampLight, true);
+                lamp(depth, k_lampOffset, k_streetLampHeight, k_streetLampHalfWidth, colors(k_streetLampLight), true);
             }
             lamp(k_signalDepth, k_crosswalkLampOffset, k_crosswalkLampHeight, k_crosswalkLampHalfWidth,
-                k_crosswalkLight, false);
+                colors(k_crosswalkLight), false);
         }
     }
 
@@ -684,7 +688,7 @@ namespace ClaFi::PathArt::HighWire
         // A live fallback fills only the clipped panel when the layer cannot be replayed.
         if (frame.toCanvas != Matrix3x2::Identity())
         {
-            frame.fillRectangle(FloatRect::FromSize(k_carLayerSize), SolidColor{ ambientColor(theme, 0xFF242338) });
+            frame.fillRectangle(FloatRect::FromSize(k_carLayerSize), SolidColor{ streetReflectionTint(theme) });
             return;
         }
         const IntSize size = k_carGlassSize.toInt();
@@ -889,7 +893,7 @@ namespace ClaFi::PathArt::HighWire
         const Avenue avenue = reflectionAvenue(frame, theme);
         const FloatRect road = reflectionBounds(avenue, roadSide);
         const Matrix3x2 toRoad = Matrix3x2::FromExtent({}, k_reflectionSize, road);
-        const Color tint = ambientColor(theme, 0xFF242338);
+        const Color tint = streetReflectionTint(theme);
         if (glass == RoadGlass::CarSide)
         {
             constexpr Matrix3x2 k_acrossRoad{ .a = -1, .e = k_reflectionSize.x };
@@ -1378,7 +1382,7 @@ namespace ClaFi::PathArt::HighWire
         // Project the lamps into the leading vehicle's coordinates, including each driver's lane offset.
         const float center = (beamCenter(follower, vehicle.depth) - vehicle.lateral) / roadScale;
         const float offset = follower.lampOffset();
-        const Color light = haze(k_headlightColor);
+        const Color light = haze(haze.colors(k_headlightColor));
         forEachLamp(offset, [&](const float x) {
             drawEndPanel(car, vehicle, view, path, RadialGradient{
                 .center = { center + x, k_lensY }, .radiusX = std::lerp(5.5f, 12.0f, fraction), .radiusY = 3.8f,
@@ -1481,11 +1485,12 @@ namespace ClaFi::PathArt::HighWire
         const Vehicle& vehicle, const Color paint, const Color reflectedLight, const SignalSpill signal,
         const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
+        const CityColors colors = haze.colors;
         const HighWireTheme theme = avenue.theme;
-        constexpr std::array<Color, 6> k_helmets{
+        constexpr std::array<CitySwatch, 6> k_helmets{
             0xFFFFEAD5, 0xFFEB7555, 0xFF648BBF, 0xFFEAC353, 0xFF393545, 0xFF8FCAA9
         };
-        constexpr std::array<Color, 8> k_jackets{
+        constexpr std::array<CitySwatch, 8> k_jackets{
             0xFFBF4E46, 0xFF354255, 0xFF487967, 0xFFCC9148, 0xFFE5DBC5, 0xFF413A4B, 0xFF5379A1, 0xFF955655
         };
         const bool isSport = profile.model == MotorcycleModel::Sport;
@@ -1495,16 +1500,16 @@ namespace ClaFi::PathArt::HighWire
         const int index = vehicle.index;
         const RiderPose pose = riderPose(vehicle, profile, view.isApproaching);
         const float shoulderWidth = pose.shoulderWidth;
-        const Color jacket = isCourier ? Color{ 0xFFF2BA42 } : k_jackets[index % k_jackets.size()];
+        const Color jacket = isCourier ? colors(0xFFF2BA42) : colors(k_jackets[index % k_jackets.size()]);
         const float detail = smoothStep(.9f, 3.8f, view.pixelsPerUnit);
         const float light = vehicleLight(theme, avenueShadeAtDepth(view.depth));
         const Color sky = reflectedSky(theme).highlight;
-        const Color dark = ambientColor(theme, 0xFF171827);
+        const Color dark = ambientColor(theme, colors(0xFF171827));
         const Color finish = Color::between(dark, paint, light * vehiclePaintShare(theme));
         const Color enamel = lampLitPaint(avenue, std::midpoint(vehicle.depth, vehicle.farBumper),
             vehicle.lateral + .5f * vehicle.steeringOffset, finish);
         const Color coat = Color::between(dark, jacket, light);
-        const Color shell = Color::between(dark, k_helmets[index % k_helmets.size()], light);
+        const Color shell = Color::between(dark, colors(k_helmets[index % k_helmets.size()]), light);
         const Color trim = Color::between(coat, sky, .76f);
         const Color rim = Color::between(enamel, sky, .5f);
         const Color steel = Color::between(dark, sky, .38f);
@@ -1815,6 +1820,7 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame& sideGlass, const Color paint, const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path,
         const std::span<CarLamps> lampsBehind)
     {
+        const CityColors colors = haze.colors;
         const bool isBus = vehicle.isBus;
         const HighWireTheme theme = avenue.theme;
         const WindowReflections::Glass& layers = isBus ? reflections.buses : reflections.cars;
@@ -1826,8 +1832,8 @@ namespace ClaFi::PathArt::HighWire
         const float shade = avenueShadeAtDepth(depth);
         const float paintShare = vehiclePaintShare(theme);
         const float paintLight = vehicleLight(theme, shade) * paintShare;
-        const Color body = Color::between(ambientColor(theme, k_cityShadow), paint, paintLight);
-        const Color glassShade = ambientColor(theme, Color::between(0xFF23263A, k_cityShadow, shade));
+        const Color body = Color::between(ambientColor(theme, colors(k_cityShadow)), paint, paintLight);
+        const Color glassShade = ambientColor(theme, Color::between(colors(0xFF23263A), colors(k_cityShadow), shade));
         const Color glass = Color::between(body, glassShade, .88f);
         const Color sky = reflectedSky(theme).highlight;
         const Color roof = Color::between(body, sky, .16f * paintShare);
@@ -1871,7 +1877,7 @@ namespace ClaFi::PathArt::HighWire
             const float shadowHalfWidth = halfWidth + .28f;
             addCurvedPanel(path, point(0, 0, -.42f), point(0, 1, 0), shadowHalfWidth,
                 shadowHalfWidth * scaleAt(1), isBus ? .10f : k_panelCornerShare);
-            const Color shadow = Color{ 0xFF090916 }.withOpacity(.34f * trim * (1 - haze.amount));
+            const Color shadow = colors(0xFF090916).withOpacity(.34f * trim * (1 - haze.amount));
             car.fillPath(path, SolidColor{ shadow });
             path.clear();
         }
@@ -2087,7 +2093,7 @@ namespace ClaFi::PathArt::HighWire
             if (profile.model == CarModel::Hatchback)
             {
                 const Color cap = paint.luminance() > .38f ? glass
-                    : Color::between(ambientColor(theme, k_cityShadow), 0xFFFFF1D9, paintLight);
+                    : Color::between(ambientColor(theme, colors(k_cityShadow)), colors(0xFFFFF1D9), paintLight);
                 accent = haze(cap).withOpacity(.59f * detail);
             }
             if (profile.model == CarModel::Coupe)
@@ -2176,7 +2182,7 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint center = isBus ? point(0, 0, busSill - .8f) :
                 hasHighBrakeLight ? point(0, roofStart, roofHeight - .8f) : point(0, sill + .016f, 4.1f);
             const float presence = smoothStep(7, 16, pixelWidth);
-            const Color light = haze.glowing(k_brakeLightColor);
+            const Color light = haze.glowing(colors(k_brakeLightColor));
             car.drawGlow(center, 2.4f, light.withOpacity(.64f * presence), .55f);
             const FloatRect lens = FloatRect::FromCenter(center, { 1.65f, .34f });
             car.fillRoundedRectangle(lens, .22f, SolidColor{ light.withOpacity(presence) });
@@ -2188,7 +2194,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatRect plate = { -1.13f, -2.23f, 1.13f, -1.52f };
         if (isBus)
         {
-            const Color cabin = isMoonlit(theme) ? Color{ 0xFFE2AC74 } : sky;
+            const Color cabin = isMoonlit(theme) ? colors(0xFFE2AC74) : sky;
             const Color cabinLight = haze.glowing(Color::between(glass, cabin, .34f)).withOpacity(detail);
             fillPanel(plate, cabinLight);
             if (view.isApproaching && hasRouteSign)
@@ -2201,7 +2207,7 @@ namespace ClaFi::PathArt::HighWire
             if (hasRouteSign)
             {
                 car.fillRoundedRectangle({ -3.2f, -signHeight - .3f, 3.2f, .3f - signHeight }, .25f,
-                    SolidColor{ haze.glowing(0xFFFFC67E).withOpacity(detail) });
+                    SolidColor{ haze.glowing(colors(0xFFFFC67E)).withOpacity(detail) });
             }
             drawBusRoofDetails(car, path, point, view, haze(roof), distantGlass,
                 haze(Color::between(glass, cabin, .34f)), highlight, detail);
@@ -3662,7 +3668,7 @@ namespace ClaFi::PathArt::HighWire
                 const float middleScale = std::midpoint(nearScale, farScale);
                 const float halfWidth = 10 * roadScale * middleScale;
                 const float intensity = .65f * beams.strength;
-                const Color light = avenue.streetHaze(nearDepth).glowing(k_headlightColor);
+                const Color light = avenue.streetHaze(nearDepth).glowing(CityColors{ avenue.theme }(k_headlightColor));
                 const RadialGradient beam{
                     .offset = { 0, .84f }, .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, light.withOpacity(intensity) }, { .20f, light.withOpacity(.60f * intensity) },
@@ -3698,27 +3704,36 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    Color vehiclePaint(const Shop& shop, const float lightness)
+    struct VehiclePaints
     {
-        const float hue = Hsl{ shop.windowLight }.hue;
-        return Hsl{ hue, .82f, lightness }.toColor();
-    }
+        std::array<Color, 10> cars;
+        std::array<Color, 4> buses;
+    };
 
-    Color vehiclePaint(const Vehicle& vehicle)
+    Color vehiclePaint(const HighWireTheme theme, const Vehicle& vehicle)
     {
-        static const std::array<Color, 10> s_carPaint{
-            vehiclePaint(k_shops[0], .26f), vehiclePaint(k_shops[1], .64f), 0xFF000000,
-            vehiclePaint(k_shops[2], .69f), vehiclePaint(k_shops[3], .52f), vehiclePaint(k_shops[1], .30f),
-            vehiclePaint(k_shops[0], .58f), vehiclePaint(k_shops[3], .24f), vehiclePaint(k_shops[2], .31f), 0xFFFFFFFF
-        };
-        static const std::array<Color, 4> s_busPaint{
-            vehiclePaint(k_shops[1], .54f), vehiclePaint(k_shops[2], .62f),
-            vehiclePaint(k_shops[3], .48f), vehiclePaint(k_shops[0], .57f)
-        };
+        static const auto s_paints = cityThemeTable([]<HighWireTheme lighting>() {
+            constexpr CityColors colors{ lighting };
+            constexpr float k_saturation = lighting == HighWireTheme::VintageNoir ? 0.0f
+                : lighting == HighWireTheme::ToxicWaste ? .46f : .82f;
+            const auto paint = [](const int shop, const float lightness) {
+                const float hue = Hsl{ shopPaint(lighting, shop).windowLight }.hue;
+                return Hsl{ hue, k_saturation, lightness }.toColor();
+            };
+            return VehiclePaints{
+                .cars = {
+                    paint(0, .26f), paint(1, .64f), 0xFF000000,
+                    paint(2, .69f), paint(3, .52f), paint(1, .30f),
+                    paint(0, .58f), paint(3, .24f), paint(2, .31f), colors(0xFFFFFFFF)
+                },
+                .buses = { paint(1, .54f), paint(2, .62f), paint(3, .48f), paint(0, .57f) }
+            };
+        });
+        const VehiclePaints& paints = s_paints[static_cast<std::size_t>(theme)];
         // The seed identifies the entry lane even after a lane change.
         const int entryLane = vehicle.index / k_driverSeedCount;
-        return vehicle.isBus ? s_busPaint[(vehicle.index / k_busInterval) % s_busPaint.size()]
-            : s_carPaint[(vehicle.index + 2 * entryLane) % s_carPaint.size()];
+        return vehicle.isBus ? paints.buses[(vehicle.index / k_busInterval) % paints.buses.size()]
+            : paints.cars[(vehicle.index + 2 * entryLane) % paints.cars.size()];
     }
 
     struct ProjectedVehicle
@@ -3881,10 +3896,10 @@ namespace ClaFi::PathArt::HighWire
         const VehicleView& view = item.view;
         const AtmosphericHaze haze = avenue.streetHaze(vehicle.depth);
         const float illumination = vehicleLight(avenue.theme, avenueShadeAtDepth(vehicle.depth));
-        const Color paint = Color::between(ambientColor(avenue.theme, k_cityShadow), vehiclePaint(vehicle),
+        const Color paint = Color::between(ambientColor(avenue.theme, haze.colors(k_cityShadow)), vehiclePaint(avenue.theme, vehicle),
             illumination * vehiclePaintShare(avenue.theme));
         const Color body = haze(paint);
-        const Color glass = haze(ambientColor(avenue.theme, k_cityShadow));
+        const Color glass = haze(ambientColor(avenue.theme, haze.colors(k_cityShadow)));
         const Color roof = haze(Color::between(paint, reflectedSky(avenue.theme).highlight, .32f));
         const float width = vehicle.halfWidth();
         const auto scaleAt = [&](const float along) {
@@ -3970,12 +3985,12 @@ namespace ClaFi::PathArt::HighWire
                 fill(glass);
             }
         }
-        const Color rear = vehicle.hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
-        const Color emission = haze.glowing(view.isApproaching ? k_headlightColor : rear);
+        const Color rear = vehicle.hasVisibleBrakeLights ? haze.colors(k_brakeLightColor) : haze.colors(k_tailLightColor);
+        const Color emission = haze.glowing(view.isApproaching ? haze.colors(k_headlightColor) : rear);
         const float flash = view.isApproaching ? vehicle.headlightFlash : 0;
         const float presence = smoothStep(k_tunnelDepth, k_tunnelDepth * 1.35f, vehicle.depth);
         const float strength = isMoonlit(avenue.theme) ? 1.0f : .65f;
-        const Color amber = haze.glowing(k_turnSignalColor);
+        const Color amber = haze.glowing(haze.colors(k_turnSignalColor));
         const CarLamps reflected = {
             .car = lamps,
             .offset = vehicle.lampOffset(),
@@ -4437,8 +4452,8 @@ namespace ClaFi::PathArt::HighWire
                 const std::span<CarLamps> lampsBehind = batch.lamps;
                 const AtmosphericHaze haze = avenue.streetHaze(depth);
                 const float offset = vehicle.lampOffset();
-                const Color rearLight = hasVisibleBrakeLights ? k_brakeLightColor : k_tailLightColor;
-                const Color emission = haze.glowing(approaching ? Color{ 0xFFFFFBF1 } : rearLight);
+                const Color rearLight = hasVisibleBrakeLights ? haze.colors(k_brakeLightColor) : haze.colors(k_tailLightColor);
+                const Color emission = haze.glowing(approaching ? haze.colors(0xFFFFFBF1) : rearLight);
                 // Mirror each lamp across the road before the body covers the top of its reflection.
                 const float reflectance = isMoonlit(avenue.theme) ? .13f : .085f;
                 const float flash = approaching ? headlightFlash : 0.0f;
@@ -4458,10 +4473,10 @@ namespace ClaFi::PathArt::HighWire
                 SignalSpill signal{};
                 if (turnSignal != 0)
                 {
-                    const Color amber = haze.glowing(k_turnSignalColor);
+                    const Color amber = haze.glowing(haze.colors(k_turnSignalColor));
                     const float glow = isMotorcycle ? .65f * lampPresence : lampPresence;
                     signalGlow = amber.withOpacity(.645f * glow);
-                    signalLens = haze.glowing(0xFFFFB31C).withOpacity(isMotorcycle ? .85f * lampPresence : lampPresence);
+                    signalLens = haze.glowing(haze.colors(0xFFFFB31C)).withOpacity(isMotorcycle ? .85f * lampPresence : lampPresence);
                     signal.reflection = amber.withOpacity(1.75f * reflectance * proximity * glow);
                     signal.farGlow = amber.withOpacity(.48f * glow);
                     if (!isMotorcycle)
@@ -4474,7 +4489,7 @@ namespace ClaFi::PathArt::HighWire
                         car.drawGlow(corner, 3.8f * farScale, signal.farGlow);
                     }
                 }
-                const Color paint = vehiclePaint(vehicle);
+                const Color paint = vehiclePaint(avenue.theme, vehicle);
                 FloatPoint lensScale = approaching ? profile.headlights : profile.taillights;
                 const float lampScale = car.toCanvas.getScaleFactor();
                 if (isMotorcycle)
