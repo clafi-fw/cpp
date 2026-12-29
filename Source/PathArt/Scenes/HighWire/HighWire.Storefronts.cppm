@@ -100,8 +100,11 @@ namespace ClaFi::PathArt::HighWire
     {
         Emblem,
         Hours,
-        DownArrow
+        DownArrow,
+        Sale
     };
+
+    export inline constexpr float k_saleSignTop{ -31 };
 
     export struct ShopSign
     {

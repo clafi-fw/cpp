@@ -18,6 +18,7 @@ namespace ClaFi::PathArt::HighWire
     using namespace ::ClaFi::Graphics;
 
     constexpr float k_shopSignCenterInStories{ 3.5f };
+    constexpr int k_westPetShopBuilding = k_westCellTowerBuilding - 1;
     constexpr int k_windowBays{ 5 };
     constexpr int k_iceCreamReflectionBay{ k_windowBays / 2 };
     constexpr int k_iceCreamReflectionFloor{ 6 };
@@ -886,7 +887,7 @@ namespace ClaFi::PathArt::HighWire
         return std::midpoint(depth(firstBay), depth(firstBay + 1));
     }
 
-    std::array<ShopSign, 2> shopSigns(const Avenue& avenue, const Building& building)
+    std::array<ShopSign, 2> lowerShopSigns(const Avenue& avenue, const Building& building)
     {
         const float story = (avenue.height - avenue.horizon - building.roof) / building.heightInStories;
         const float center = building.roof + (building.floors - k_shopSignCenterInStories) * story;
@@ -902,6 +903,19 @@ namespace ClaFi::PathArt::HighWire
         return { sign(ShopSignKind::Emblem, k_windowBays - 2), sign(kind, 0) };
     }
 
+    void forEachShopSign(const Avenue& avenue, const Building& building, const auto& visit)
+    {
+        const auto [emblem, farSign] = lowerShopSigns(avenue, building);
+        visit(emblem);
+        visit(farSign);
+        if (building.index == k_westPetShopBuilding)
+        {
+            const float top = building.roof + 12;
+            const float centerY = avenue.horizon + (top - k_saleSignTop) * emblem.depth;
+            visit(ShopSign{ ShopSignKind::Sale, building.side, emblem.depth, { emblem.center.x, centerY } });
+        }
+    }
+
     void drawIceCreamReflection(const Avenue& avenue, const SceneFrame& frame, const PixelPath& panes,
         const FloatPoint target, const Color tint)
     {
@@ -914,7 +928,7 @@ namespace ClaFi::PathArt::HighWire
             const float depth = shopSignDepth(source, k_windowBays - 2);
             source.curb = target.x / depth + k_shopSignProjection;
             // The emblem's center sets the placement of the reflected storefront and arrow.
-            auto [emblem, arrow] = shopSigns(avenue, source);
+            auto [emblem, arrow] = lowerShopSigns(avenue, source);
             const FloatPoint center = emblem.center;
             const float slope = (target.y - center.y) / target.x;
             const SceneFrame mirror = frame.within(Matrix3x2{ .a = -1, .b = -slope });
@@ -1037,7 +1051,7 @@ namespace ClaFi::PathArt::HighWire
                 tube.path.transform(transform);
                 const float exposure = .66f * lampExposure(avenue.theme);
                 const LinearLight light = LinearLight::From(tube.emission, exposure) + haze.scatteredLight(exposure);
-                tubes.push_back({ std::move(tube.path), light, width });
+                tubes.push_back({ std::move(tube.path), light, width * tube.widthScale });
             }
         };
         forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](Building source) {
@@ -1061,8 +1075,7 @@ namespace ClaFi::PathArt::HighWire
                         2.2f * scale, source.front);
                 }
             }
-            for (const ShopSign& sign : shopSigns(avenue, source))
-            {
+            forEachShopSign(avenue, source, [&](const ShopSign& sign) {
                 const float x = std::abs(sign.center.x);
                 if (x + 12 * sign.depth > farEdge && x - 12 * sign.depth < nearEdge)
                 {
@@ -1070,7 +1083,7 @@ namespace ClaFi::PathArt::HighWire
                     const Matrix3x2 placement = Matrix3x2::Translation(sign.center) * Matrix3x2::Scale(sign.depth);
                     add(shopNeonTubes({ avenue.theme }, shop, sign), project(sign.center) * placement, 1.6f * sign.depth, sign.depth);
                 }
-            }
+            });
         });
         return tubes;
     }
@@ -1251,13 +1264,12 @@ namespace ClaFi::PathArt::HighWire
             {
                 const Shop shop = shopAt(avenue.theme, building.index);
                 const ScopedCanvasOpacity opacity{ frame.canvas, signReflectance * exposure };
-                for (const ShopSign& sign : shopSigns(avenue, building))
-                {
+                forEachShopSign(avenue, building, [&](const ShopSign& sign) {
                     // Each bracket meets the glass halfway between the sign and its reflection.
                     const float wallX = sign.center.x + sign.side * k_shopSignProjection * sign.depth;
                     const SceneFrame reflected = frame.within({ .a = -1, .e = 2 * wallX });
                     drawNeonShopSign(avenue, reflected, shop, sign);
-                }
+                });
             }
         };
         draw(windows.unlit, {}, .68f);
@@ -1571,11 +1583,10 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(windows.balconies.frontRails, opaque);
         frame.fillPath(windows.balconies.highlights, opaque);
         const Shop shop = shopAt(avenue.theme, building.index);
-        for (const ShopSign& fixture : shopSigns(avenue, building))
-        {
+        forEachShopSign(avenue, building, [&](const ShopSign& fixture) {
             const SceneFrame sign = frame.within(Matrix3x2::Translation(fixture.center) * Matrix3x2::Scale(fixture.depth));
             drawShopSignBacking(sign, shop, fixture, opaque, opaque);
-        }
+        });
     }
 
     struct BuildingPalette
@@ -2235,9 +2246,8 @@ namespace ClaFi::PathArt::HighWire
         const Color gable = Color::between(sideColor, lighting.stone, .46f * lighting.exposure);
         const Color farPitch = Color::between(slate, lighting.stone, .72f * lighting.exposure);
         drawDormers(frame, building, avenue, haze(gable), haze(endColor), haze(slate), haze(farPitch), haze(endGlass));
-        for (const ShopSign& sign : shopSigns(avenue, building))
-        {
+        forEachShopSign(avenue, building, [&](const ShopSign& sign) {
             drawNeonShopSign(avenue, frame, shop, sign);
-        }
+        });
     }
 }

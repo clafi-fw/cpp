@@ -209,11 +209,12 @@ namespace ClaFi::PathArt::HighWire
         return std::lerp(distantShade, .57f, smoothStep(.16f, .50f, depth));
     }
 
-    // A sign and its reflection share the paths and colors of the luminous tubes.
+    // A sign and its reflection share the paths, colors and relative widths of the tubes.
     export struct NeonTube
     {
         PixelPath path;
         Color emission;
+        float widthScale{ 1 };
     };
 
     export using NeonTubes = std::vector<NeonTube>;

@@ -18,8 +18,66 @@ namespace ClaFi::PathArt::HighWire
     // A storefront's halo, as a share of its display glass height.
     constexpr float k_displayGlowShare{ .04f };
 
+    constexpr float k_pawSignRadius{ 7.4f };
+    constexpr float k_saleSignTip{ 36 };
+    constexpr float k_saleSignRim{ 1.2f };
+
+    PixelPath saleSignOutline()
+    {
+        constexpr float k_edge = k_pawSignRadius - .5f * k_saleSignRim;
+        PixelPath outline;
+        outline.moveTo(-4.5f, k_saleSignTop);
+        outline.lineTo(4.5f, k_saleSignTop);
+        outline.quadTo({ k_edge, k_saleSignTop }, { k_edge, -27 });
+        outline.lineTo(k_edge, 27);
+        outline.quadTo({ k_edge, 30 }, { 5.8f, 31 });
+        outline.lineTo(.5f, k_saleSignTip - .4f);
+        outline.quadTo({ 0, k_saleSignTip }, { -.5f, k_saleSignTip - .4f });
+        outline.lineTo(-5.8f, 31);
+        outline.quadTo({ -k_edge, 30 }, { -k_edge, 27 });
+        outline.lineTo(-k_edge, -27);
+        outline.quadTo({ -k_edge, k_saleSignTop }, { -4.5f, k_saleSignTop });
+        outline.close();
+        return outline;
+    }
+
     NeonTubes shopNeonTubes(const CityColors colors, const Shop& shop, const ShopSign& fixture)
     {
+        if (fixture.kind == ShopSignKind::Sale)
+        {
+            NeonTubes tubes(2);
+            tubes.front().path = saleSignOutline();
+            tubes.front().emission = colors({ 0xFF73E7C3, 0xFFADADAD, 0xFF82EB49 });
+            tubes.front().widthScale = .75f;
+            tubes.back().emission = colors({ 0xFFFF537E, 0xFFDEDEDE, 0xFFFFAB39 });
+            PixelPath& letters = tubes.back().path;
+            letters.moveTo(3.3f, -25.7f);
+            letters.cubicTo({ 1.2f, -28 }, { -3.6f, -27.3f }, { -3.6f, -24.5f });
+            letters.cubicTo({ -3.6f, -21 }, { 3.6f, -23 }, { 3.6f, -19.5f });
+            letters.cubicTo({ 3.6f, -16.7f }, { -1.2f, -16 }, { -3.6f, -18.3f });
+
+            letters.moveTo(-3.9f, -2.3f);
+            letters.lineTo(-.65f, -11.6f);
+            letters.quadTo({ 0, -13.1f }, { .65f, -11.6f });
+            letters.lineTo(3.9f, -2.3f);
+            letters.moveTo(-2.8f, -5.5f);
+            letters.lineTo(2.8f, -5.5f);
+
+            letters.moveTo(-3.3f, 2.3f);
+            letters.lineTo(-3.3f, 11.5f);
+            letters.quadTo({ -3.3f, 12.3f }, { -2.5f, 12.3f });
+            letters.lineTo(3.6f, 12.3f);
+
+            letters.moveTo(3.6f, 17);
+            letters.lineTo(-2.5f, 17);
+            letters.quadTo({ -3.3f, 17 }, { -3.3f, 17.8f });
+            letters.lineTo(-3.3f, 26.2f);
+            letters.quadTo({ -3.3f, 27 }, { -2.5f, 27 });
+            letters.lineTo(3.6f, 27);
+            letters.moveTo(-3.3f, 22);
+            letters.lineTo(2.5f, 22);
+            return tubes;
+        }
         if (fixture.kind != ShopSignKind::Emblem)
         {
             // The right wall mirrors the skyline arrow. The digits face the viewer on both sides.
@@ -94,8 +152,20 @@ namespace ClaFi::PathArt::HighWire
         const SolidColor& enamel, const SolidColor& bracket)
     {
         const float wallX = fixture.side * k_shopSignProjection;
-        sign.drawLine({ wallX, -4 }, { 0, -4 }, bracket, 1.1f);
-        sign.drawLine({ wallX, 1.8f }, { 0, -4 }, bracket, .8f);
+        const auto drawBracket = [&](const float y) {
+            sign.drawLine({ wallX, y }, { 0, y }, bracket, 1.1f);
+            sign.drawLine({ wallX, y + 5.8f }, { 0, y }, bracket, .8f);
+        };
+        if (fixture.kind == ShopSignKind::Sale)
+        {
+            drawBracket(-26);
+            drawBracket(25);
+            const PixelPath outline = saleSignOutline();
+            sign.fillPath(outline, enamel);
+            sign.drawPath(outline, bracket, k_saleSignRim);
+            return;
+        }
+        drawBracket(-4);
 
         if (fixture.kind == ShopSignKind::Hours)
         {
@@ -113,7 +183,7 @@ namespace ClaFi::PathArt::HighWire
                     sign.fillRoundedRectangle({ -8, -6.5f, 8, 6.5f }, 2.8f, enamel);
                     break;
                 case ShopKind::Pets:
-                    sign.fillCircle({}, 7.4f, enamel);
+                    sign.fillCircle({}, k_pawSignRadius, enamel);
                     break;
                 case ShopKind::IceCream:
                     sign.fillRoundedRectangle({ -6.3f, -8, 6.3f, 8 }, 5, enamel);
@@ -128,7 +198,10 @@ namespace ClaFi::PathArt::HighWire
     void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const ShopSign& fixture)
     {
         const SceneFrame sign = frame.within(Matrix3x2::Translation(fixture.center) * Matrix3x2::Scale(fixture.depth));
-        if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, { -15, -12, 15, 12 }))
+        const FloatRect bounds = fixture.kind == ShopSignKind::Sale
+            ? FloatRect{ -15, k_saleSignTop - 4, 15, k_saleSignTip + 4 }
+            : FloatRect{ -15, -12, 15, 12 };
+        if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, bounds))
         {
             return;
         }
@@ -138,11 +211,12 @@ namespace ClaFi::PathArt::HighWire
         drawShopSignBacking(sign, shop, fixture, enamel, bracket);
         for (const NeonTube& tube : shopNeonTubes(haze.colors, shop, fixture))
         {
+            const float scale = tube.widthScale;
             const Color glass = haze.glowing(tube.emission);
             sign.drawPath(tube.path, {
-                PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f, StrokeCap::Round, GlowFalloff::Smooth),
-                PathDrawLayer::Stroke(glass, 1.3f),
-                PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f)
+                PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f * scale, StrokeCap::Round, GlowFalloff::Smooth),
+                PathDrawLayer::Stroke(glass, 1.3f * scale),
+                PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f * scale)
             });
         }
     }
