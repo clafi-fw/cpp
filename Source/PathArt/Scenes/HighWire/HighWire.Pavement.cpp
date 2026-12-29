@@ -1125,14 +1125,16 @@ namespace ClaFi::PathArt::HighWire
             };
             if (building.facesSideStreet() && shop.kind == ShopKind::IceCream)
             {
-                const FloatPoint center = base(.36f);
-                const FloatPoint along = (base(1) - base(0)) * .60f;
-                const float reach = .76f * building.curb * std::lerp(building.back, building.front, .36f);
+                // Backlight the walkers between the two signal reflections.
+                constexpr float k_depth = 1.20f * k_crosswalkMiddle;
+                const FloatPoint center = avenue.roadPoint(k_depth, .95f * building.side * avenue.roadHalfWidth);
+                const FloatPoint along = (base(1) - base(0)) * .50f;
+                const float reach = .90f * avenue.roadHalfWidth * k_depth;
                 const SceneFrame spill = ground.within({ .a = reach, .c = along.x, .d = along.y,
                     .e = center.x, .f = center.y });
                 spill.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
                     .radiusX = 1, .radiusY = 1,
-                    .stops = { { 0, shop.neon.withOpacity(.23f) }, { .55f, shop.neon.withOpacity(.10f) },
+                    .stops = { { 0, shop.neon.withOpacity(.23f) }, { .55f, shop.neon.withOpacity(.125f) },
                         { 1, shop.neon.withOpacity(0) } }
                 });
             }
