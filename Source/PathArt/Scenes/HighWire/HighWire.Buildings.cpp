@@ -451,6 +451,11 @@ namespace ClaFi::PathArt::HighWire
         return std::lerp(building.back, building.front, (bay + .5f) / 3);
     }
 
+    bool hasRidgeCat(const Building& building)
+    {
+        return building.index == k_grayCatBuilding || building.index == k_loungingCatBuilding;
+    }
+
     void drawCellTower(const SceneFrame& frame, const Avenue& avenue, const Building& building,
         const auto& material, const Color plumage)
     {
@@ -520,7 +525,7 @@ namespace ClaFi::PathArt::HighWire
         {
             drawDormerBird(k_opticianBirdBay);
         }
-        else if (building.index == k_grayCatBuilding || building.index == k_loungingCatBuilding)
+        else if (hasRidgeCat(building))
         {
             const bool leftRoof = building.index == k_loungingCatBuilding;
             const SceneFrame forepaws = perch(building.back, k_atticHeight, k_atticSetback, leftRoof ? .80f : 1);
@@ -1822,10 +1827,20 @@ namespace ClaFi::PathArt::HighWire
         PixelPath lip;
         addQuad(lip, wall(back, roof), wall(front, roof), wall(front, roof, -2), wall(back, roof, -2));
         frame.fillPath(lip, highlight(.62f));
-        PixelPath flashing;
-        addQuad(flashing, farRidge, nearRidge, wall(front, ridge + .6f, k_atticSetback - .32f),
-            wall(back, ridge + .6f, k_atticSetback - .32f));
-        frame.fillPath(flashing, highlight(.95f));
+        const auto drawFlashing = [&](const float start, const float end, const Brush& paint) {
+            PixelPath flashing;
+            addQuad(flashing, wall(start, ridge, k_atticSetback), wall(end, ridge, k_atticSetback),
+                wall(end, ridge + .6f, k_atticSetback - .32f), wall(start, ridge + .6f, k_atticSetback - .32f));
+            frame.fillPath(flashing, paint);
+        };
+        float litStart = back;
+        if (hasRidgeCat(building))
+        {
+            // The first dormer hides the join between the cat's shadow and the moonlit ridge.
+            litStart = dormerDepth(building, 0);
+            drawFlashing(back, litStart, SolidColor{ shade.withOpacity(.80f) });
+        }
+        drawFlashing(litStart, front, highlight(.95f));
         frame.drawLine(nearRidge, outerRidge, SolidColor{ edge.withOpacity(.24f) }, .36f * front);
         PixelPath endSlope;
         addQuad(endSlope, nearRidge, outerRidge, wall(front, roof, building.faceWidth), wall(front, roof));
