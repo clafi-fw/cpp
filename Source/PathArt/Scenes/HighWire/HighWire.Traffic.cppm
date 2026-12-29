@@ -229,6 +229,8 @@ namespace ClaFi::PathArt::HighWire
             std::size_t layer{};
             FloatRect bounds{};
             Graphics::Bitmap mask{};
+            Graphics::Bitmap roadPaint{};
+            FloatRect paintBounds{};
             Graphics::Bitmap reflection{};
             IntRect area{};
         };

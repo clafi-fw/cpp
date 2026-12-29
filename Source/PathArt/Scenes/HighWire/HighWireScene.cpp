@@ -808,8 +808,8 @@ namespace ClaFi::PathArt
         drawRailwayBridge(street, bridge, projection.distanceToHorizon, trainX);
         drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        m_trafficReflections.prepare(street, ground, traffic, citySway);
-        m_trafficReflections.draw(frame.canvas, 0);
+        city.trafficReflections.prepare(street, ground, traffic, citySway);
+        city.trafficReflections.draw(frame.canvas, 0);
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
             k_streetWeather, weather.isBlending ? &weather.street : nullptr);
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
@@ -822,7 +822,7 @@ namespace ClaFi::PathArt
             }
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
             city.buildings[layer].draw(frame, layerShift, viewDetail);
-            m_trafficReflections.draw(frame.canvas, layer);
+            city.trafficReflections.draw(frame.canvas, layer);
             if (layer + 1 == city.buildings.size())
             {
                 for (const Dormer& dormer : dormers)

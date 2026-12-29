@@ -117,6 +117,7 @@ namespace ClaFi::PathArt
             std::array<ProgressiveSceneLayer, 5> buildings;
             ProgressiveSceneLayer bridgeFacades;
             HighWire::WindowReflections windowReflections;
+            HighWire::TrafficReflections trafficReflections{};
             std::optional<ProgressiveSceneLayer> pavement{};
             Graphics::BackendType pavementBackend{ Graphics::BackendType::Cpu };
 
@@ -168,7 +169,6 @@ namespace ClaFi::PathArt
         HighWire::PedestrianFlow m_pedestrians{};
         HighWire::TrafficFlow m_traffic{};
         HighWire::TrafficDrawing m_trafficDrawing{};
-        HighWire::TrafficReflections m_trafficReflections{};
         std::shared_ptr<const HighWire::WireWalk> m_wireWalk{};
     };
 }

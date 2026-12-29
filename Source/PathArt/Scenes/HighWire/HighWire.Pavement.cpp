@@ -1040,17 +1040,16 @@ namespace ClaFi::PathArt::HighWire
         return marks;
     }
 
-    void drawReflectedRoadMarks(const Avenue& avenue, const SceneFrame& frame, const ReflectedRoadMarks& marks,
-        const float reflectance)
+    void drawReflectedRoadMarks(const Avenue& avenue, const SceneFrame& frame, const ReflectedRoadMarks& marks)
     {
-        const float opacity = .65f * reflectance;
-        const RoadPaint paint = roadPaint(avenue, opacity);
+        constexpr float k_opacity = .65f;
+        const RoadPaint paint = roadPaint(avenue, k_opacity);
         frame.fillPath(marks.center, paint.yellow);
         frame.fillPath(marks.lanes, paint.white);
         const float light = isMoonlit(avenue.theme) ? .45f : 0.0f;
         const Color crossing = Color::between(k_crosswalkPaint, k_crosswalkLight, light);
         const Color stripes = avenue.streetHaze(k_crosswalkMiddle).reflective(crossing);
-        frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(opacity) });
+        frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(k_opacity) });
     }
 
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)

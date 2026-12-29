@@ -1,7 +1,6 @@
 module ClaFi.PathArt.HighWire.Buildings;
 
 import ClaFi.PathArt.HighWire.Avenue;
-import ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Railway;
 import ClaFi.PathArt.HighWire.RoofSigns;
 import ClaFi.PathArt.HighWire.Skyline;
@@ -1070,10 +1069,8 @@ namespace ClaFi::PathArt::HighWire
             [](FloatPoint) {
                 return Matrix3x2::Scale(-1, 1);
             }, lowerLineOffset);
-        // Bake the road paint into the glass at the neutral camera position. Traffic moves over it.
-        const ReflectedRoadMarks marks = isEndWall ? ReflectedRoadMarks{} : reflectRoadMarks(avenue, building.side);
         const LinearLight skyLight = LinearLight::From(haze(lowSky), reflectance);
-        const auto draw = [&](const PixelPath& panes, const LinearLight emission, const bool lit) {
+        const auto draw = [&](const PixelPath& panes, const LinearLight emission) {
             if (panes.isEmpty())
             {
                 return;
@@ -1083,10 +1080,6 @@ namespace ClaFi::PathArt::HighWire
             for (const Surface& surface : surfaces)
             {
                 mirror.fillPath(surface.path, SolidColor{ (surface.light + emission).displayColor() });
-            }
-            if (!isEndWall)
-            {
-                drawReflectedRoadMarks(avenue, frame, marks, streetWindowReflectance(avenue.theme, lit));
             }
             for (const ReflectedTube& tube : neon)
             {
@@ -1098,14 +1091,14 @@ namespace ClaFi::PathArt::HighWire
                 });
             }
         };
-        draw(windows.unlit, {}, false);
+        draw(windows.unlit, {});
         const float exposure = lampExposure(avenue.theme);
         const LinearLight scattered = haze.scatteredLight(exposure);
         for (std::size_t i = 0; i < windows.lit.size(); ++i)
         {
-            draw(windows.lit[i], LinearLight::From(roomLight(lamp, i), exposure) + scattered, true);
+            draw(windows.lit[i], LinearLight::From(roomLight(lamp, i), exposure) + scattered);
         }
-        draw(windows.behindNeon, LinearLight::From(lamp, .06f * exposure), true);
+        draw(windows.behindNeon, LinearLight::From(lamp, .06f * exposure));
     }
 
     struct Curtains

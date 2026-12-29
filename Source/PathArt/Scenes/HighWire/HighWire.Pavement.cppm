@@ -27,7 +27,7 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export ReflectedRoadMarks reflectRoadMarks(const Avenue&, int side);
-    export void drawReflectedRoadMarks(const Avenue&, const SceneFrame&, const ReflectedRoadMarks&, float reflectance);
+    export void drawReflectedRoadMarks(const Avenue&, const SceneFrame&, const ReflectedRoadMarks&);
 
     export void drawReflectedRoad(const Avenue&, const SceneFrame& ground, const FloatRect& bounds);
 

@@ -3933,26 +3933,27 @@ namespace ClaFi::PathArt::HighWire
         reflected.draw();
     }
 
-    Bitmap streetWindowMask(const Avenue& avenue, const Building& building, const Matrix3x2& toMask, const IntSize size)
+    [[nodiscard]] Bitmap windowLayer(const Avenue& avenue, const Matrix3x2& toMask, const IntSize size, const auto& draw)
     {
-        const Cpu::HeldRasterClip heldClip{};
         Canvas canvas{ std::make_unique<Cpu::CpuBackend>(size) };
+        canvas.backend()->setTransparentBase(true);
         const IntRect whole = IntRect::FromSize(size);
         canvas.beginPaint(nullptr, whole);
         const SceneFrame frame = { canvas, avenue.frame.width, avenue.frame.height, avenue.scale, toMask };
-        drawStreetWindowMask(avenue, frame, building);
+        draw(frame);
         Bitmap* pixels = nullptr;
         canvas.endPaint(nullptr, whole, pixels);
         return std::move(*pixels);
     }
 
-    int windowReflectance(const Bitmap& mask, const FloatPoint window, const float dark, const float lit)
+    [[nodiscard]] Color windowReflection(const Bitmap& mask, const Bitmap& roadPaint, const FloatPoint window,
+        const Color car, const float dark, const float lit)
     {
         const float u = window.x - .5f;
         const float v = window.y - .5f;
         if (u < 0 || v < 0 || u >= mask.width() - 1 || v >= mask.height() - 1)
         {
-            return 0;
+            return k_noColor;
         }
         const int x = static_cast<int>(u);
         const int y = static_cast<int>(v);
@@ -3964,7 +3965,31 @@ namespace ClaFi::PathArt::HighWire
         const auto across = [&](const Color* row) {
             return weight(row[0]) * (1 - (u - x)) + weight(row[1]) * (u - x);
         };
-        return static_cast<int>(across(upper) * (1 - (v - y)) + across(lower) * (v - y));
+        const int reflectance = static_cast<int>(across(upper) * (1 - (v - y)) + across(lower) * (v - y));
+        if (!reflectance)
+        {
+            return k_noColor;
+        }
+        // Composite the car over the paint before applying the glass reflectance to both.
+        Color surface = car;
+        if (!car.isFullyOpaque())
+        {
+            const Color* top = roadPaint.pixel(x, y);
+            const Color* bottom = top + roadPaint.stride();
+            if (top[0].alpha | top[1].alpha | bottom[0].alpha | bottom[1].alpha)
+            {
+                const int rightWeight = static_cast<int>((u - x) * 256);
+                surface = top[0];
+                surface.blend0256(top[1], rightWeight);
+                Color below = bottom[0];
+                below.blend0256(bottom[1], rightWeight);
+                surface.blend0256(below, static_cast<int>((v - y) * 256));
+                Cpu::compositePixel(surface, car, 256);
+            }
+        }
+        Color result = k_noColor;
+        result.blend0256(surface, reflectance);
+        return result;
     }
 
     struct ReflectionBand
@@ -3972,6 +3997,7 @@ namespace ClaFi::PathArt::HighWire
         const Bitmap& traffic;
         IntPoint origin;
         const Bitmap& mask;
+        const Bitmap& roadPaint;
         Matrix3x2 toMask;
         IntRect area;
         int firstRow;
@@ -3983,7 +4009,7 @@ namespace ClaFi::PathArt::HighWire
 
     void filterWindowReflection(const ReflectionBand& band, const HighWireTheme theme)
     {
-        const auto& [traffic, origin, mask, toMask, area, firstRow, reflection] = band;
+        const auto& [traffic, origin, mask, roadPaint, toMask, area, firstRow, reflection] = band;
         const float dark = streetWindowReflectance(theme, false);
         const float lit = streetWindowReflectance(theme, true);
         const int endRow = std::min(firstRow + k_reflectionRows, area.bottom);
@@ -3993,12 +4019,8 @@ namespace ClaFi::PathArt::HighWire
             const Color* cars = traffic.pixel(area.left - origin.x, y - origin.y);
             for (int x = 0; x < area.width(); ++x)
             {
-                row[x] = k_noColor;
-                if (!cars[x].isTransparent())
-                {
-                    const FloatPoint window = toMask.transform({ area.left + x + .5f, y + .5f });
-                    row[x].blend0256(cars[x], windowReflectance(mask, window, dark, lit));
-                }
+                const FloatPoint window = toMask.transform({ area.left + x + .5f, y + .5f });
+                row[x] = windowReflection(mask, roadPaint, window, cars[x], dark, lit);
             }
         }
     }
@@ -4007,6 +4029,33 @@ namespace ClaFi::PathArt::HighWire
     [[nodiscard]] IntRect reflectionBounds(const IntRect& area)
     {
         return Matrix3x2::Scale(1.0f / k_reflectionTexelSize).mapRect(area.toFloat()).inflated(1).roundedOut();
+    }
+
+    // A window can show road paint even when no vehicle passes its facade.
+    [[nodiscard]] IntRect paintArea(const Bitmap& pixels)
+    {
+        const IntRect area = IntRect::FromSize(pixels.size());
+        IntRect content{};
+        for (int y = area.top; y < area.bottom; ++y)
+        {
+            const Color* row = pixels.pixel(0, y);
+            int left = area.left;
+            while (left < area.right && row[left].isTransparent())
+            {
+                ++left;
+            }
+            if (left == area.right)
+            {
+                continue;
+            }
+            int right = area.right;
+            while (row[right - 1].isTransparent())
+            {
+                --right;
+            }
+            content.unionWith({ left, y, right, y + 1 });
+        }
+        return content;
     }
 
     void compositeReflection(const Bitmap& source, const IntPoint origin, const IntRect& bounds, const PixelView& target)
@@ -4165,7 +4214,32 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
+                const Matrix3x2 wall = placement(facade);
+                const float detail = wall.getScaleFactor() > 1.5f * avenue.scale ? 2.5f : 1.0f;
+                const FloatPoint extent = facade.bounds.dimensions();
+                constexpr float k_maxMaskSide = 2048;
+                const float scale = std::min(avenue.scale * detail / k_reflectionTexelSize,
+                    k_maxMaskSide / std::max(extent.x, extent.y));
+                const IntSize size = (extent * scale).rounded().componentMax({ 1, 1 }) + IntSize{ 2, 2 };
+                const Matrix3x2 toMask = Matrix3x2::FromExtent(facade.bounds.topLeft(), extent,
+                    FloatRect::FromSize(size.toFloat()).inflated(-1));
+                if (facade.mask.size() != size)
+                {
+                    facade.mask = windowLayer(avenue, toMask, size, [&](const SceneFrame& frame) {
+                        drawStreetWindowMask(avenue, frame, facade.building);
+                    });
+                    // The paint stays fixed on the wall as the camera moves.
+                    facade.roadPaint = windowLayer(avenue, toMask, size, [&](const SceneFrame& frame) {
+                        drawReflectedRoadMarks(avenue, frame, reflectRoadMarks(avenue, side));
+                    });
+                    const IntRect paint = paintArea(facade.roadPaint);
+                    facade.paintBounds = paint.empty() ? FloatRect{} : toMask.inverse().mapRect(paint.toFloat().inflated(.5f));
+                }
                 IntRect occupied{};
+                if (!facade.paintBounds.empty())
+                {
+                    occupied = IntRect::intersection(wall.mapRect(facade.paintBounds).roundedOut(), facade.area);
+                }
                 for (const TrafficBatch& batch : batches)
                 {
                     IntRect bounds = fromTraffic.mapRect(batch.bounds.toFloat()).roundedOut();
@@ -4179,26 +4253,13 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const Matrix3x2 wall = placement(facade);
-                const float detail = wall.getScaleFactor() > 1.5f * avenue.scale ? 2.5f : 1.0f;
-                const FloatPoint extent = facade.bounds.dimensions();
-                constexpr float k_maxMaskSide = 2048;
-                const float scale = std::min(avenue.scale * detail / k_reflectionTexelSize,
-                    k_maxMaskSide / std::max(extent.x, extent.y));
-                const IntSize size = (extent * scale).rounded().componentMax({ 1, 1 }) + IntSize{ 2, 2 };
-                const Matrix3x2 toMask = Matrix3x2::FromExtent(facade.bounds.topLeft(), extent,
-                    FloatRect::FromSize(size.toFloat()).inflated(-1));
-                if (facade.mask.size() != size)
-                {
-                    facade.mask = streetWindowMask(avenue, facade.building, toMask, size);
-                }
                 const IntRect samples = reflectionBounds(occupied);
                 facade.reflection.resize(samples.dimensions());
                 const Matrix3x2 texelsToMask = toMask * wall.inverse() * Matrix3x2::Scale(k_reflectionTexelSize);
                 for (int y = samples.top; y < samples.bottom; y += k_reflectionRows)
                 {
-                    bands[index].push_back({ *pixels, region.topLeft(), facade.mask, texelsToMask,
-                        samples, y, facade.reflection });
+                    bands[index].push_back({ *pixels, region.topLeft(), facade.mask, facade.roadPaint,
+                        texelsToMask, samples, y, facade.reflection });
                 }
             }
         });
