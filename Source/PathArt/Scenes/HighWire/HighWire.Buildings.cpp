@@ -1637,6 +1637,8 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] Color light(Color tint, float intensity) const;
         [[nodiscard]] LinearGradient highlight(float intensity) const;
         void drawStrip(float top, float bottom, float setback, const Brush&) const;
+        [[nodiscard]] RadialGradient streetWallLight(float story) const;
+        [[nodiscard]] LinearGradient endWallLight(float story) const;
         void drawWalls(const PixelPath& sideWall, const FloatRect& endWall, float story, float eaves) const;
         void drawWallWear(float story, bool isEndWall) const;
         void drawWindowTrim() const;
@@ -1691,12 +1693,11 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(strip, brush);
     }
 
-    void BuildingLighting::drawWalls(const PixelPath& sideWall, const FloatRect& endWall,
-        const float story, const float eaves) const
+    RadialGradient BuildingLighting::streetWallLight(const float story) const
     {
         const FloatPoint corner = wall(building.back, building.roof);
         const FloatPoint near = wall(building.front, building.roof);
-        frame.fillPath(sideWall, RadialGradient{
+        return {
             .center = corner,
             .radiusX = std::abs(near.x - corner.x) * 1.30f,
             .radiusY = 7.6f * story * building.back,
@@ -1704,9 +1705,21 @@ namespace ClaFi::PathArt::HighWire
                 { 0, light(stone, .36f) }, { .27f, light(stone, .27f) },
                 { .64f, light(stone, .09f) }, { 1, light(stone, 0) }
             }
-        });
-        frame.fillRectangle(endWall, LinearGradient::Simple(near, wall(building.front, building.roof + 5.5f * story),
-            light(palette.endWall, .06f), light(palette.endWall, 0)));
+        };
+    }
+
+    LinearGradient BuildingLighting::endWallLight(const float story) const
+    {
+        const FloatPoint near = wall(building.front, building.roof);
+        return LinearGradient::Simple(near, wall(building.front, building.roof + 5.5f * story),
+            light(palette.endWall, .06f), light(palette.endWall, 0));
+    }
+
+    void BuildingLighting::drawWalls(const PixelPath& sideWall, const FloatRect& endWall,
+        const float story, const float eaves) const
+    {
+        frame.fillPath(sideWall, streetWallLight(story));
+        frame.fillRectangle(endWall, endWallLight(story));
         drawWallWear(story, false);
         drawWallWear(story, true);
         drawStrip(eaves, eaves + 2.4f, 0, SolidColor{ shade.withOpacity(.48f) });
@@ -2081,9 +2094,22 @@ namespace ClaFi::PathArt::HighWire
             }
             collectWindows(geometry, avenue, building, story, false, shouldDraw, &lighting.windows);
             const Color trim = ambientColor(avenue.theme, colors(0xFFE6DFD2));
-            const float trimShare = usesNightLighting(avenue.theme) ? .42f : .25f;
-            const SolidColor streetFrame{ haze(Color::between(sideColor, trim, trimShare)) };
-            const SolidColor endFrame{ haze(Color::between(endColor, trim, trimShare)) };
+            const float trimShare = usesNightLighting(avenue.theme) ? .52f : .30f;
+            const Color litTrim = Color::between(masonry, trim, trimShare);
+            const Color shadedTrim = Color::between(shadow, trim, .5f * trimShare);
+            const auto framePaint = [&](const float wallShade, auto illumination) -> Brush {
+                const Color base = haze(Color::between(litTrim, shadedTrim, wallShade));
+                // Bake the wall light into the frame so the glass cannot show through the mullions.
+                for (GradientStop& stop : illumination.stops)
+                {
+                    Color paint = base;
+                    paint.paintOverOpaque(stop.color);
+                    stop.color = paint;
+                }
+                return illumination;
+            };
+            const Brush streetFrame = framePaint(streetShade, lighting.streetWallLight(story));
+            const Brush endFrame = framePaint(k_endShade, lighting.endWallLight(story));
             frame.fillPath(streetWindows.surrounds, streetFrame);
             frame.fillPath(endWindows.surrounds, endFrame);
             drawWindows(avenue, frame, building, streetWindows, light, lights, false);
