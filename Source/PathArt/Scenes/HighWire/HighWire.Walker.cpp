@@ -132,6 +132,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         const bool night = colors.theme == HighWireTheme::Night;
+        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
         if (night || !shadowColor.isTransparent())
         {
@@ -147,16 +148,25 @@ namespace ClaFi::PathArt::HighWire
             }
             if (night)
             {
-                // The shifted silhouette and its cutout split the faint rim from the moon-facing edge.
-                constexpr float k_width{ 1.05f };
                 const PixelPath& contour = edge ? *edge : outline;
+                // Moonlight fades both into the silhouette and along it with distance from the disk.
+                frame.drawPath(contour, { PathDrawLayer{
+                    .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = 2.65f, .falloff = GlowFalloff::Smooth },
+                    .brush = RadialGradient{
+                        .center = source,
+                        .radiusX = radiusInFigure,
+                        .radiusY = radiusInFigure,
+                        .stops = {
+                            { 0, rimColor.faded(.46f) }, { .20f, rimColor.faded(.31f) },
+                            { .50f, rimColor.faded(.20f) }, { 1, rimColor.faded(k_shadedRimShare) }
+                        }
+                    }
+                } });
+                // Only the edge facing the moon catches the narrow highlight.
+                constexpr float k_width{ 1.05f };
                 const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -k_width);
-                {
-                    const ScopedCanvasClip shadedEdge{ frame.canvas, silhouette, &cutout };
-                    frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor.faded(k_shadedRimShare), k_width) });
-                }
                 const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
-                frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_rimReach) });
+                frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_width) });
                 return;
             }
         }
@@ -166,7 +176,6 @@ namespace ClaFi::PathArt::HighWire
         }
 
         // Keep the rim within half its reach of the silhouette, even at the corner farthest from the source.
-        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
         const FloatPoint farthest = (bounds->bottomRight() - source).componentMax(source - bounds->topLeft());
         const float expansion = std::min(.006f, .5f * k_rimReach / std::max(1.0f, farthest.length()));
         const Matrix3x2 rim = Matrix3x2::Translation(source * -expansion) * Matrix3x2::Scale(1 + expansion);
