@@ -276,14 +276,19 @@ namespace ClaFi::PathArt::HighWire
             .6f, SolidColor{ panel });
     }
 
-    void drawMoonlitContour(const SceneFrame& frame, const PixelPath& outline, const AtmosphericHaze& haze,
+    Color buildingShade(const HighWireTheme theme)
+    {
+        return theme == HighWireTheme::Night ? Color{ 0xFF090E20 } : ambientColor(theme, CityColors{ theme }(0xFF090E20));
+    }
+
+    void drawRimLight(const SceneFrame& frame, const PixelPath& outline, const AtmosphericHaze& haze,
         const float strength)
     {
-        if (haze.colors.theme != HighWireTheme::Night || outline.isEmpty())
+        if (outline.isEmpty())
         {
             return;
         }
-        // The perch mirrors the east row so the moon is on the right in local coordinates.
+        // The perch mirrors the east row so the light comes from the right in local coordinates.
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
         PixelPath outside = outline;
         outside.setFillRule(FillRule::EvenOdd);
@@ -292,9 +297,12 @@ namespace ClaFi::PathArt::HighWire
             frame.fillPath(outside, SolidColor{ haze(color).withOpacity(strength * opacity) },
                 Matrix3x2::Translation(shift));
         };
-        fringe({ -.68f, .52f }, 0xFF7FA9E8, .15f);
-        fringe({ -.41f, .32f }, 0xFF98CBFF, .31f);
-        fringe({ -.22f, .15f }, 0xFFCCEDFF, .83f);
+        const HighWireTheme theme = haze.colors.theme;
+        const bool night = theme == HighWireTheme::Night;
+        const CitySky sky = skyColors(theme);
+        fringe({ -.68f, .52f }, night ? Color{ 0xFF7FA9E8 } : sky.lower, .15f);
+        fringe({ -.41f, .32f }, night ? Color{ 0xFF98CBFF } : sky.diskBottom, .31f);
+        fringe({ -.22f, .15f }, night ? Color{ 0xFFCCEDFF } : cityPalette(theme).sunDisk, .83f);
     }
 
     void drawCatHead(const SceneFrame& head, const Color coat, const AtmosphericHaze& haze)
@@ -314,7 +322,7 @@ namespace ClaFi::PathArt::HighWire
         face.quadTo({ .4f, -6.55f }, { -1.3f, -6.95f });
         face.close();
         head.fillPath(face, SolidColor{ haze(coat) });
-        drawMoonlitContour(head, face, haze, 1.0f);
+        drawRimLight(head, face, haze, 1.0f);
         head.fillEllipse({ 1.24f, -9.18f }, .52f, .35f, SolidColor{ haze(colors(0xFFB59872)) });
 
         PixelPath whiskers;
@@ -336,7 +344,7 @@ namespace ClaFi::PathArt::HighWire
         tail.quadTo({ -7.5f, .8f }, { -2, 0 });
         tail.close();
         cat.fillPath(tail, fur);
-        drawMoonlitContour(cat, tail, haze, .65f);
+        drawRimLight(cat, tail, haze, .65f);
 
         PixelPath body;
         body.moveTo(-3.8f, .2f);
@@ -359,7 +367,7 @@ namespace ClaFi::PathArt::HighWire
         }
         body.close();
         cat.fillPath(body, fur);
-        drawMoonlitContour(cat, body, haze, .85f);
+        drawRimLight(cat, body, haze, .85f);
 
         const SceneFrame head = cat.within(crouching ? Matrix3x2::Translation(2.4f, 2) : Matrix3x2{});
         drawCatHead(head, coat, haze);
@@ -383,7 +391,7 @@ namespace ClaFi::PathArt::HighWire
         body.quadTo({ -.6f, .3f }, { -4.7f, -.2f });
         body.close();
         cat.fillPath(body, SolidColor{ haze(coat) });
-        drawMoonlitContour(cat, body, haze, .85f);
+        drawRimLight(cat, body, haze, .85f);
 
         PixelPath tail;
         tail.moveTo(-4.75f, -1.9f);
@@ -395,7 +403,7 @@ namespace ClaFi::PathArt::HighWire
         tail.quadTo({ -6.6f, -.8f }, { -5.35f, -2.3f });
         tail.close();
         cat.fillPath(tail, LinearGradient::Simple({ 0, 3.4f }, { 0, 3.55f }, haze(coat), haze(tailTip)));
-        drawMoonlitContour(cat, tail, haze, .58f);
+        drawRimLight(cat, tail, haze, .58f);
         const SceneFrame head = cat.within(Matrix3x2::Translation(.9f, -9.55f)
             * Matrix3x2::RotationDeg(-12) * Matrix3x2::Translation(0, 8));
         drawCatHead(head, coat, haze);
@@ -431,8 +439,8 @@ namespace ClaFi::PathArt::HighWire
         wing.quadTo({ .7f, -2.6f }, { -2.3f, -2.2f });
         wing.close();
         bird.fillPath(wing, SolidColor{ haze(Color::between(plumage, haze.colors(0xFFA59180), .44f)) });
-        drawMoonlitContour(bird, body, haze, .92f);
-        drawMoonlitContour(bird, wing, haze, .23f);
+        drawRimLight(bird, body, haze, .92f);
+        drawRimLight(bird, wing, haze, .23f);
         if (spill)
         {
             // Shift the silhouette away from the beacon so only the feathers facing it catch the light.
@@ -494,12 +502,9 @@ namespace ClaFi::PathArt::HighWire
             });
             if (west)
             {
-                if (avenue.theme == HighWireTheme::Night)
-                {
-                    const float top = panel.top + .20f;
-                    head.drawLine({ panel.left + k_cellTowerPanelRadius, top }, { panel.right - k_cellTowerPanelRadius, top },
-                        SolidColor{ haze(0xFF090E20).withOpacity(.80f) }, .40f);
-                }
+                const float top = panel.top + .20f;
+                head.drawLine({ panel.left + k_cellTowerPanelRadius, top }, { panel.right - k_cellTowerPanelRadius, top },
+                    SolidColor{ haze(buildingShade(avenue.theme)).withOpacity(.80f) }, .40f);
                 constexpr float k_perchScale{ .85f };
                 const SceneFrame perch = head.within(Matrix3x2::Translation(panelTop) * Matrix3x2::Scale(k_perchScale));
                 const RadialGradient spill = RadialGradient::Simple(-panelTop / k_perchScale, 12 / k_perchScale,
@@ -575,13 +580,10 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint nearEave = at(1, k_atticHeight);
             const FloatPoint backFarEave = at(-1, k_atticHeight, 5);
             const FloatPoint backNearEave = at(1, k_atticHeight, 5);
-            if (avenue.theme == HighWireTheme::Night)
-            {
-                PixelPath shadow;
-                addQuad(shadow, at(.45f, k_atticHeight, k_atticSetback), at(2.5f, 7.7f, 4.2f),
-                    at(3.14f, k_baseHeight), at(.52f, k_baseHeight));
-                frame.fillPath(shadow, SolidColor{ atticInterior.withOpacity(.68f) });
-            }
+            PixelPath shadow;
+            addQuad(shadow, at(.45f, k_atticHeight, k_atticSetback), at(2.5f, 7.7f, 4.2f),
+                at(3.14f, k_baseHeight), at(.52f, k_baseHeight));
+            frame.fillPath(shadow, SolidColor{ atticInterior.withOpacity(.68f) });
             PixelPath soffit;
             addQuad(soffit, farEave, nearEave, backNearEave, backFarEave);
             frame.fillPath(soffit, SolidColor{ sideWall });
@@ -613,20 +615,17 @@ namespace ClaFi::PathArt::HighWire
             fascia.lineTo(at(-1, k_atticHeight - k_capThickness));
             fascia.close();
             frame.fillPath(fascia, SolidColor{ slate });
-            if (avenue.theme == HighWireTheme::Night)
-            {
-                const SolidColor highlight = { sunlitSlate };
-                const bool perched = hasDormerBird(building, bay);
-                const Color ridgeColor = perched ? slate : sunlitSlate;
-                // The front foot rests just below the peak on the sloping trim.
-                const Brush trim = perched ? Brush{ LinearGradient::Simple(
-                    FloatPoint::between(farEave, ridge, .62f), FloatPoint::between(farEave, ridge, .88f),
-                    sunlitSlate, slate) } : Brush{ highlight };
-                frame.drawLine(farEave, ridge, trim, .82f * depth);
-                frame.drawLine(ridge, backRidge, SolidColor{ ridgeColor }, .52f * depth);
-                frame.drawLine(at(-k_faceHalfWidth, k_baseHeight), at(-k_faceHalfWidth, k_wallTop),
-                    highlight, .60f * depth);
-            }
+            const SolidColor highlight = { sunlitSlate };
+            const bool perched = hasDormerBird(building, bay);
+            const Color ridgeColor = perched ? slate : sunlitSlate;
+            // The front foot rests just below the peak on the sloping trim.
+            const Brush trim = perched ? Brush{ LinearGradient::Simple(
+                FloatPoint::between(farEave, ridge, .62f), FloatPoint::between(farEave, ridge, .88f),
+                sunlitSlate, slate) } : Brush{ highlight };
+            frame.drawLine(farEave, ridge, trim, .82f * depth);
+            frame.drawLine(ridge, backRidge, SolidColor{ ridgeColor }, .52f * depth);
+            frame.drawLine(at(-k_faceHalfWidth, k_baseHeight), at(-k_faceHalfWidth, k_wallTop),
+                highlight, .60f * depth);
             constexpr float k_openingBase{ k_baseHeight + .9f };
             PixelPath opening;
             addQuad(opening, at(-.47f, 8.1f), at(.47f, 8.1f), at(.47f, k_openingBase), at(-.47f, k_openingBase));
@@ -1610,15 +1609,55 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    struct BuildingMoonlight
+    struct BuildingPalette
     {
-        BuildingMoonlight(const SceneFrame&, const Avenue&, const Building&, AtmosphericHaze,
+        Color masonry;
+        Color slate;
+        Color edge;
+        Color shade;
+        Color endWall;
+        Color nearRoof;
+        Color endRoof;
+        Color chimney;
+        Color cap;
+    };
+
+    BuildingPalette buildingPalette(const HighWireTheme theme)
+    {
+        if (theme == HighWireTheme::Night)
+        {
+            return {
+                .masonry = 0xFF89B6EA, .slate = 0xFF86ABD6, .edge = 0xFFC6E6FF, .shade = buildingShade(theme),
+                .endWall = 0xFF648BB6, .nearRoof = 0xFF6285BB, .endRoof = 0xFF6587B3,
+                .chimney = 0xFF242338, .cap = 0xFF353546
+            };
+        }
+        const CitySky sky = skyColors(theme);
+        const CityColors colors{ theme };
+        // Rough stone scatters the light of the disk. Slate also reflects the upper sky.
+        const Color disk = sky.diskBottom.withAlpha(255);
+        const Color reflected = Color::between(sky.upper, disk, .45f);
+        return {
+            .masonry = Color::between(disk, sky.lower, .36f),
+            .slate = Color::between(disk, sky.upper, .31f),
+            .edge = Color::between(cityPalette(theme).sunDisk, disk, .32f),
+            .shade = buildingShade(theme),
+            .endWall = reflected, .nearRoof = reflected, .endRoof = reflected,
+            .chimney = ambientColor(theme, colors(0xFF393043)),
+            .cap = ambientColor(theme, colors(0xFF514557))
+        };
+    }
+
+    struct BuildingLighting
+    {
+        BuildingLighting(const SceneFrame&, const Avenue&, const Building&, AtmosphericHaze,
             Color masonry, float sunAcrossStreet);
 
         const SceneFrame& frame;
         const Avenue& avenue;
         const Building& building;
         AtmosphericHaze haze;
+        BuildingPalette palette;
         float exposure;
         float wearStrength;
         Color stone;
@@ -1639,7 +1678,7 @@ namespace ClaFi::PathArt::HighWire
         void drawChimney() const;
     };
 
-    BuildingMoonlight::BuildingMoonlight(const SceneFrame& sceneFrame, const Avenue& street,
+    BuildingLighting::BuildingLighting(const SceneFrame& sceneFrame, const Avenue& street,
         const Building& facade, const AtmosphericHaze atmosphericHaze, const Color masonry,
         const float sunAcrossStreet)
         :
@@ -1647,25 +1686,26 @@ namespace ClaFi::PathArt::HighWire
         avenue{ street },
         building{ facade },
         haze{ atmosphericHaze },
+        palette{ buildingPalette(street.theme) },
         exposure{ .85f - .26f * facade.side * sunAcrossStreet },
         wearStrength{ std::clamp((facade.front - .30f) * 1.6f, 0.0f, 1.0f) },
-        stone{ Color::between(0xFF89B6EA, masonry, .22f) },
-        edge{ haze(0xFFC6E6FF) },
-        shade{ haze(0xFF090E20) }
+        stone{ Color::between(palette.masonry, masonry, .22f) },
+        edge{ haze(palette.edge) },
+        shade{ haze(palette.shade) }
     {
     }
 
-    FloatPoint BuildingMoonlight::wall(const float depth, const float elevation, const float setback) const
+    FloatPoint BuildingLighting::wall(const float depth, const float elevation, const float setback) const
     {
         return building.wallPoint(avenue, depth, elevation, setback);
     }
 
-    Color BuildingMoonlight::light(const Color tint, const float intensity) const
+    Color BuildingLighting::light(const Color tint, const float intensity) const
     {
         return haze(tint).withOpacity(std::min(exposure * intensity, 1.0f));
     }
 
-    LinearGradient BuildingMoonlight::highlight(const float intensity) const
+    LinearGradient BuildingLighting::highlight(const float intensity) const
     {
         const FloatPoint far = wall(building.back, building.roof);
         const FloatPoint near = wall(building.front, building.roof);
@@ -1674,7 +1714,7 @@ namespace ClaFi::PathArt::HighWire
             edge.withOpacity(opacity), edge.withOpacity(opacity * .17f));
     }
 
-    void BuildingMoonlight::drawStrip(const float top, const float bottom, const float setback,
+    void BuildingLighting::drawStrip(const float top, const float bottom, const float setback,
         const Brush& brush) const
     {
         PixelPath strip;
@@ -1683,7 +1723,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(strip, brush);
     }
 
-    void BuildingMoonlight::drawWalls(const PixelPath& sideWall, const FloatRect& endWall,
+    void BuildingLighting::drawWalls(const PixelPath& sideWall, const FloatRect& endWall,
         const float story, const float eaves) const
     {
         const FloatPoint corner = wall(building.back, building.roof);
@@ -1698,7 +1738,7 @@ namespace ClaFi::PathArt::HighWire
             }
         });
         frame.fillRectangle(endWall, LinearGradient::Simple(near, wall(building.front, building.roof + 5.5f * story),
-            light(0xFF648BB6, .06f), light(0xFF648BB6, 0)));
+            light(palette.endWall, .06f), light(palette.endWall, 0)));
         drawWallWear(story, false);
         drawWallWear(story, true);
         drawStrip(eaves, eaves + 2.4f, 0, SolidColor{ shade.withOpacity(.48f) });
@@ -1707,7 +1747,7 @@ namespace ClaFi::PathArt::HighWire
             wall(building.front, eaves + 2.5f, building.faceWidth)), SolidColor{ shade.withOpacity(.53f) });
     }
 
-    void BuildingMoonlight::drawWallWear(const float story, const bool isEndWall) const
+    void BuildingLighting::drawWallWear(const float story, const bool isEndWall) const
     {
         if (wearStrength == 0)
         {
@@ -1793,14 +1833,14 @@ namespace ClaFi::PathArt::HighWire
         frame.drawPath(cracks, SolidColor{ shade.withOpacity(.54f * wearStrength) }, .28f * building.front);
     }
 
-    void BuildingMoonlight::drawWindowTrim() const
+    void BuildingLighting::drawWindowTrim() const
     {
         frame.fillPath(windows.reveals, SolidColor{ shade.withOpacity(.34f) });
         frame.fillPath(windows.sillShadows, SolidColor{ shade.withOpacity(.45f) });
         frame.fillPath(windows.sillTops, highlight(.38f));
     }
 
-    void BuildingMoonlight::drawLedges(const float story, const float eaves) const
+    void BuildingLighting::drawLedges(const float story, const float eaves) const
     {
         const float roof = building.roof;
         const auto endPanel = [&](const float top, const float bottom, const float setback = 0.0f) {
@@ -1821,7 +1861,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(windows.balconyShadows, SolidColor{ shade.withOpacity(.42f) });
     }
 
-    void BuildingMoonlight::drawRoof() const
+    void BuildingLighting::drawRoof() const
     {
         const float roof = building.roof;
         const float ridge = roof - k_atticHeight;
@@ -1833,7 +1873,7 @@ namespace ClaFi::PathArt::HighWire
         PixelPath pitch;
         addQuad(pitch, wall(back, roof), wall(front, roof), nearRidge, farRidge);
         frame.fillPath(pitch, LinearGradient::Simple(farRidge, { nearRidge.x, farRidge.y },
-            light(0xFF86ABD6, .51f), light(0xFF6285BB, .055f)));
+            light(palette.slate, .51f), light(palette.nearRoof, .055f)));
         drawRoofWear(false);
         PixelPath lip;
         addQuad(lip, wall(back, roof), wall(front, roof), wall(front, roof, -2), wall(back, roof, -2));
@@ -1847,7 +1887,7 @@ namespace ClaFi::PathArt::HighWire
         float litStart = back;
         if (hasRidgeCat(building))
         {
-            // The first dormer hides the join between the cat's shadow and the moonlit ridge.
+            // The first dormer hides the join between the cat's shadow and the lit ridge.
             litStart = dormerDepth(building, 0);
             drawFlashing(back, litStart, SolidColor{ shade.withOpacity(.80f) });
         }
@@ -1856,12 +1896,12 @@ namespace ClaFi::PathArt::HighWire
         PixelPath endSlope;
         addQuad(endSlope, nearRidge, outerRidge, wall(front, roof, building.faceWidth), wall(front, roof));
         frame.fillPath(endSlope, LinearGradient::Simple(nearRidge, wall(front, roof),
-            light(0xFF6587B3, .15f), light(0xFF6587B3, .02f)));
+            light(palette.endRoof, .15f), light(palette.endRoof, .02f)));
         drawRoofWear(true);
         drawChimney();
     }
 
-    void BuildingMoonlight::drawRoofWear(const bool isEndSlope) const
+    void BuildingLighting::drawRoofWear(const bool isEndSlope) const
     {
         if (wearStrength == 0)
         {
@@ -1930,11 +1970,11 @@ namespace ClaFi::PathArt::HighWire
         }
         const float strength = wearStrength * (isEndSlope ? .58f : 1.0f);
         frame.fillPath(dark, SolidColor{ shade.withOpacity(.22f * strength) });
-        frame.fillPath(faded, SolidColor{ light(0xFF86ABD6, .10f * strength) });
+        frame.fillPath(faded, SolidColor{ light(palette.slate, .10f * strength) });
         frame.fillPath(chippedEdges, SolidColor{ edge.withOpacity(.24f * exposure * strength) });
     }
 
-    void BuildingMoonlight::drawChimney() const
+    void BuildingLighting::drawChimney() const
     {
         const auto point = [&](const float across, const float height) {
             return wall(building.front, building.roof - height, across);
@@ -1947,12 +1987,12 @@ namespace ClaFi::PathArt::HighWire
         addQuad(shadow, point(17, k_atticHeight), point(22, k_atticHeight), point(32, 4.7f), point(26, 4.7f));
         frame.fillPath(shadow, LinearGradient::Simple(point(19, k_atticHeight), point(29, 4.7f),
             shade.withOpacity(.90f), shade.withOpacity(.34f)));
-        panel(17, 22, k_chimneyHeight, 8.6f, SolidColor{ haze(0xFF242338) });
+        panel(17, 22, k_chimneyHeight, 8.6f, SolidColor{ haze(palette.chimney) });
         panel(17, 18.5f, k_chimneyHeight, 8.6f, LinearGradient::Simple(
             point(17, k_chimneyHeight), point(17, 8.6f), light(stone, .97f), light(stone, .56f)));
         panel(17, 17.38f, k_chimneyHeight, 8.6f, SolidColor{ edge.withOpacity(.84f) });
         panel(17, 22, k_chimneyHeight - 1, k_chimneyHeight - 2, SolidColor{ shade.withOpacity(.55f) });
-        panel(16.55f, 22.45f, k_chimneyHeight, k_chimneyHeight - 1.15f, SolidColor{ haze(0xFF353546) });
+        panel(16.55f, 22.45f, k_chimneyHeight, k_chimneyHeight - 1.15f, SolidColor{ haze(palette.cap) });
         panel(16.55f, 18.5f, k_chimneyHeight, k_chimneyHeight - 1.15f, SolidColor{ light(stone, .96f) });
         if (building.hasCellTower)
         {
@@ -2039,12 +2079,8 @@ namespace ClaFi::PathArt::HighWire
         };
         const FloatRect endWall = endPanel(roof, ground);
         frame.fillRectangle(endWall, SolidColor{ haze(endColor) });
-        std::optional<BuildingMoonlight> moonlight;
-        if (avenue.theme == HighWireTheme::Night)
-        {
-            moonlight.emplace(frame, avenue, building, haze, stone, sunAcrossStreet);
-            moonlight->drawWalls(sideWall, endWall, story, eaves);
-        }
+        BuildingLighting lighting{ frame, avenue, building, haze, stone, sunAcrossStreet };
+        lighting.drawWalls(sideWall, endWall, story, eaves);
         PixelPath streetBands;
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
@@ -2064,8 +2100,7 @@ namespace ClaFi::PathArt::HighWire
             curtains, balconies, windowGlowReach] = geometry;
         if (shouldDrawWindows)
         {
-            collectWindows(geometry, avenue, building, story, false, shouldDraw,
-                moonlight ? &moonlight->windows : nullptr);
+            collectWindows(geometry, avenue, building, story, false, shouldDraw, &lighting.windows);
             const Color trim = ambientColor(avenue.theme, colors(0xFFE6DFD2));
             const float trimShare = usesNightLighting(avenue.theme) ? .42f : .25f;
             const SolidColor streetFrame{ haze(Color::between(sideColor, trim, trimShare)) };
@@ -2093,10 +2128,7 @@ namespace ClaFi::PathArt::HighWire
             }
             frame.fillPath(streetWindows.mullions, streetFrame);
             frame.fillPath(endWindows.mullions, endFrame);
-            if (moonlight)
-            {
-                moonlight->drawWindowTrim();
-            }
+            lighting.drawWindowTrim();
         }
         PixelPath streetLedges;
         addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
@@ -2119,20 +2151,14 @@ namespace ClaFi::PathArt::HighWire
         });
         frame.fillPath(streetBands, bandPaint(sideColor));
         frame.fillPath(shopBand, SolidColor{ haze(shop.joineryColor(streetPaint)) });
-        if (moonlight)
-        {
-            moonlight->drawLedges(story, eaves);
-        }
+        lighting.drawLedges(story, eaves);
         frame.fillPath(balconies.slabs, SolidColor{ haze(sillStone) });
         frame.fillPath(balconies.ends, SolidColor{ haze(endLedgeColor) });
         const SolidColor iron{ haze(Color::between(charcoal, light, .28f)) };
         frame.fillPath(balconies.postsAndReturns, iron);
         frame.fillPath(balconies.frontRails, iron);
         frame.fillPath(balconies.highlights, SolidColor{ haze(Color::between(sillStone, light, .50f)) });
-        if (moonlight)
-        {
-            frame.fillPath(balconies.highlights, moonlight->highlight(.48f));
-        }
+        frame.fillPath(balconies.highlights, lighting.highlight(.48f));
         // Light scattered in the air veils the glass, mullions and ironwork together.
         const float opacity = .25f * k_windowGlowOpacity * std::min(lampExposure(avenue.theme), 1.0f);
         const Color glow = windowGlow(avenue.theme, haze, light).withOpacity(opacity);
@@ -2165,16 +2191,11 @@ namespace ClaFi::PathArt::HighWire
             wall(front, roof - k_chimneyHeight, 22), wall(front, roof - k_chimneyHeight, 17));
         const Color slate = shadedMaterial(colors(0xFF544655));
         frame.fillPath(attic, SolidColor{ haze(slate) });
-        if (moonlight)
-        {
-            moonlight->drawRoof();
-        }
+        lighting.drawRoof();
         drawRooftopAnimals(avenue, frame, building, shadedMaterial, charcoal);
-        const Color gable = moonlight ? Color::between(sideColor, moonlight->stone, .46f * moonlight->exposure) : sideColor;
-        const Color nearPitch = moonlight ? slate : Color::between(slate, ledgeColor, .14f);
-        const Color farPitch = moonlight ? Color::between(slate, moonlight->stone, .72f * moonlight->exposure)
-            : Color::between(slate, ledgeColor, .36f);
-        drawDormers(frame, building, avenue, haze(gable), haze(endColor), haze(nearPitch), haze(farPitch), haze(endGlass));
+        const Color gable = Color::between(sideColor, lighting.stone, .46f * lighting.exposure);
+        const Color farPitch = Color::between(slate, lighting.stone, .72f * lighting.exposure);
+        drawDormers(frame, building, avenue, haze(gable), haze(endColor), haze(slate), haze(farPitch), haze(endGlass));
         for (const ShopSign& sign : shopSigns(avenue, building))
         {
             drawNeonShopSign(avenue, frame, shop, sign);
