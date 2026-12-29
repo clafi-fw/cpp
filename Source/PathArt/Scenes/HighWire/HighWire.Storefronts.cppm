@@ -11,7 +11,7 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    export inline constexpr float k_shopWindowSill{ .15f };
+    export inline constexpr float k_shopWindowSill{ .02f };
 
     struct DisplayBay
     {
