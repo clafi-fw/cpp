@@ -70,6 +70,7 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_backlightRadius{ 3.375f * k_moonHaloRadius };
     constexpr float k_rimReach{ 1.65f };
+    constexpr float k_shadedRimShare{ .17f };
     constexpr CitySwatch k_walkerShadow{ 0xFF0C0E20 };
 
     struct Backlight
@@ -146,10 +147,16 @@ namespace ClaFi::PathArt::HighWire
             }
             if (night)
             {
-                // Slide the same cutout away from the moon to expose the edge facing it.
-                const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -1.05f);
+                // The shifted silhouette and its cutout split the faint rim from the moon-facing edge.
+                constexpr float k_width{ 1.05f };
+                const PixelPath& contour = edge ? *edge : outline;
+                const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -k_width);
+                {
+                    const ScopedCanvasClip shadedEdge{ frame.canvas, silhouette, &cutout };
+                    frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor.faded(k_shadedRimShare), k_width) });
+                }
                 const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
-                frame.drawPath(edge ? *edge : outline, { PathDrawLayer::OuterGlow(rimColor, k_rimReach) });
+                frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_rimReach) });
                 return;
             }
         }
@@ -913,7 +920,7 @@ namespace ClaFi::PathArt::HighWire
         if (backlight.colors.theme == HighWireTheme::Night)
         {
             const FloatPoint direction = backlight.lightDirection(frame, chin);
-            jawLight = jawLight.faded(std::clamp(direction.x * heading + direction.y, 0.0f, 1.0f));
+            jawLight = jawLight.faded(std::clamp(direction.x * heading + direction.y, k_shadedRimShare, 1.0f));
         }
         for (const Color color : { backlight.shadowColor, jawLight })
         {
