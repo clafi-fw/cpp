@@ -44,6 +44,7 @@ namespace ClaFi::PathArt
         constexpr std::array<SceneReadoutColors, k_cityThemeCount> k_readoutColors{ {
             { .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 },
             { .field = 0xFF243552, .series = 0xFFB4CFF1, .ink = 0xFFE6EEFC },
+            { .field = 0xFF243552, .series = 0xFFFFBF64, .ink = 0xFFE6EEFC },
             { .field = 0xFFFAD1D1, .series = 0xFF803B61, .ink = 0xFF352039 },
             { .field = 0xFFB0E8F4, .series = 0xFF175880, .ink = 0xFF132D49 },
             { .field = 0xFF442754, .series = 0xFFFFBCAC, .ink = 0xFFFFF0DE },
@@ -55,7 +56,9 @@ namespace ClaFi::PathArt
         constexpr auto k_themes = cityThemeTable([]<HighWireTheme theme>() { return cityPalette(theme).name; });
         constexpr auto k_themeIcons = cityThemeTable([]<HighWireTheme theme>() { return drawCityThemeIcon<theme>; });
         constexpr std::array<std::wstring_view, k_cityThemeCount> k_themeTooltips{
-            L"Watch the city at sunset", L"Watch the city by moonlight",
+            L"Watch the city at sunset",
+            L"Watch the moonlit city with ivory and pale blue windows",
+            L"Watch the moonlit city with amber and coral windows",
             L"Watch the city at dawn", L"Watch the city at midday",
             L"Watch the city at twilight", L"Watch the city in winter",
             L"Watch the moonlit city in black, white and red", L"Watch the city in green rain and lightning"
@@ -192,6 +195,16 @@ namespace ClaFi::PathArt
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
             icon.fillPath(roofs, SolidColor{ ambientColor(theme, colors(0xFF785458)) });
+            if constexpr (usesBlueMoonlight(theme))
+            {
+                constexpr bool k_amber = theme == HighWireTheme::AmberNight;
+                const SolidColor light{ k_amber ? 0xFFFFBF64 : 0xFFFFF1D2 };
+                const SolidColor accent{ k_amber ? 0xFFFF8787 : 0xFFC6DEFF };
+                icon.fillRectangle({ -11, 3, -8, 7 }, light);
+                icon.fillRectangle({ -16, 8, -13, 12 }, accent);
+                icon.fillRectangle({ 5, 8, 8, 12 }, light);
+                icon.fillRectangle({ 11, 5, 14, 9 }, accent);
+            }
         }
 
         struct WeatherLayer

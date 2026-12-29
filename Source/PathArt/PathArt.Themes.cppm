@@ -83,6 +83,21 @@ namespace ClaFi::PathArt::Themes
         CalmNight{},
     };
 
+    constexpr SceneTheme cityNight(const std::wstring_view name)
+    {
+        return SceneTheme{
+            .name = name,
+            .skyTop = 0xFF0B1028,
+            .skyBottom = 0xFF667493,
+            .sunDisk = 0xFFF4F6F1,
+            .sunGlow = 0x526E9BDE,
+            .cloud = 0x388998BC,
+            .petal1 = 0xFFFFDCEC,
+            .petal2 = 0xFFFFA1C9,
+            .hasStars = 1.0f
+        };
+    }
+
     inline constexpr std::array k_cityPalettes{
         SceneTheme{
             .name = L"Sunset",
@@ -94,17 +109,8 @@ namespace ClaFi::PathArt::Themes
             .petal1 = 0xFFFFDBE5,
             .petal2 = 0xFFEC87AB
         },
-        SceneTheme{
-            .name = L"Night",
-            .skyTop = 0xFF0B1028,
-            .skyBottom = 0xFF667493,
-            .sunDisk = 0xFFF4F6F1,
-            .sunGlow = 0x526E9BDE,
-            .cloud = 0x388998BC,
-            .petal1 = 0xFFFFDCEC,
-            .petal2 = 0xFFFFA1C9,
-            .hasStars = 1.0f
-        },
+        cityNight(L"Ivory Night"),
+        cityNight(L"Amber Night"),
         SceneTheme{
             .name = L"Dawn",
             .skyTop = 0xFF594E8C,

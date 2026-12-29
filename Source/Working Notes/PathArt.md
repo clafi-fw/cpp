@@ -30,7 +30,7 @@ changed places (Oj, 2026-11-10, "Swap Orrery and Chase"), and the Chase went to 
 Chase's view first and the Earth's before the Orrery's.
 
 **The default belongs to the scene's theme set.** Mill and Chase start with Fresh Morning.
-High Wire starts with Night. Look up a stored name with `ThemeSet::indexNamed()` and use the set's
+High Wire starts with Ivory Night. Look up a stored name with `ThemeSet::indexNamed()` and use the set's
 `defaultIndex` if the name is missing or unknown.
 
 **Scenes, sprites and effects stand in three folders** (Oj, 2026-11-07, "Make folders for scenes,

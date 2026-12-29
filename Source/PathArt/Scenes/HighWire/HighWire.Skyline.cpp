@@ -40,7 +40,8 @@ namespace ClaFi::PathArt::HighWire
         {
             case HighWireTheme::Sunset:
                 return { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0xD8FFEBAB, 0x1ABC8491 };
-            case HighWireTheme::Night:
+            case HighWireTheme::IvoryNight:
+            case HighWireTheme::AmberNight:
                 return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFF8FBBEC, 0x9D91C9FF, 0x201A2444 };
             case HighWireTheme::Dawn:
                 return { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
@@ -218,7 +219,7 @@ namespace ClaFi::PathArt::HighWire
         void drawMoonLayer(const SceneFrame& frame)
         {
             const Color shade = Color::between(skyColors(theme).diskBottom, cityPalette(theme).skyTop, .60f);
-            constexpr Color k_highlightTint = theme == HighWireTheme::Night
+            constexpr Color k_highlightTint = usesBlueMoonlight(theme)
                 ? Color{ 0xFFD0EAFF } : CityColors{ theme }(0xFFFFFFFF);
             const Color highlight = Color::between(cityPalette(theme).sunDisk, k_highlightTint, .53f);
             const float radius = frame.width * .5f;

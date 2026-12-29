@@ -31,7 +31,8 @@ namespace ClaFi::PathArt::HighWire
     export enum class HighWireTheme
     {
         Sunset,
-        Night,
+        IvoryNight,
+        AmberNight,
         Dawn,
         Midday,
         Twilight,
@@ -53,10 +54,14 @@ namespace ClaFi::PathArt::HighWire
         return cityPalette(theme).hasStars > 0;
     }
 
+    export constexpr bool usesBlueMoonlight(const HighWireTheme theme)
+    {
+        return theme == HighWireTheme::IvoryNight || theme == HighWireTheme::AmberNight;
+    }
+
     export constexpr bool usesNightLighting(const HighWireTheme theme)
     {
-        return theme == HighWireTheme::Night || theme == HighWireTheme::VintageNoir
-            || theme == HighWireTheme::ToxicWaste;
+        return usesBlueMoonlight(theme) || theme == HighWireTheme::VintageNoir || theme == HighWireTheme::ToxicWaste;
     }
 
     // Select the material color before mixing it with other surfaces, light or haze.
@@ -267,7 +272,8 @@ namespace ClaFi::PathArt::HighWire
         {
             case HighWireTheme::Sunset:
                 return color;
-            case HighWireTheme::Night:
+            case HighWireTheme::IvoryNight:
+            case HighWireTheme::AmberNight:
                 return lit((r + b) / 6, (3 * g + b) / 8, (r + 4 * b) / 6);
             case HighWireTheme::Dawn:
                 return lit(16 + (6 * r + b) / 8, 8 + (5 * g + b) / 8, 27 + (2 * r + 5 * b) / 8);
@@ -440,7 +446,8 @@ namespace ClaFi::PathArt::HighWire
         switch (theme)
         {
             case HighWireTheme::Sunset:
-            case HighWireTheme::Night:
+            case HighWireTheme::IvoryNight:
+            case HighWireTheme::AmberNight:
             case HighWireTheme::VintageNoir:
             case HighWireTheme::ToxicWaste:
                 return ambientColor(theme, CityColors{ theme }(0xFFB78773));

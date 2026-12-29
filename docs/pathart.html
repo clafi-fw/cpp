@@ -236,7 +236,7 @@ including either endpoint. A zero-length segment returns <code>false</code>.</p>
             Use <code>indexNamed()</code> to find a palette by name. An unknown name returns
             <code>std::nullopt</code>.</p>
             <p>Mill and Chase share <code>Themes::countryside</code>, which starts at Fresh Morning.
-            High Wire uses <code>Themes::highWire</code>, which starts at Night. Save the selected
+            High Wire uses <code>Themes::highWire</code>, which starts at Ivory Night. Save the selected
             palette name under the set's <code>key</code>. Each index belongs to its own set.</p>
             <pre><code>const auto themes = scene.themes();
 if (scene.offersThemes())
@@ -410,15 +410,20 @@ scene.wearTheme(themeIndex);</code></pre>
 
             <p><code>--scene "High Wire"</code> shows Grace walking along a wire between two rooftops
             above the avenue.
-            Choose <strong>Sunset</strong>, <strong>Night</strong> (the default), <strong>Dawn</strong>,
-            <strong>Midday</strong>, <strong>Twilight</strong>, <strong>Snowfall</strong>,
-            <strong>Vintage Noir</strong> or <strong>Toxic Waste</strong>.
+            Choose <strong>Sunset</strong>, <strong>Ivory Night</strong> (the default),
+            <strong>Amber Night</strong>, <strong>Dawn</strong>, <strong>Midday</strong>,
+            <strong>Twilight</strong>, <strong>Snowfall</strong>, <strong>Vintage Noir</strong>
+            or <strong>Toxic Waste</strong>.
+            Ivory Night and Amber Night share the same moonlit sky.
+            Ivory Night mixes warm whites and pale blue in the windows.
+            Amber Night uses amber and coral. Each lit room casts a halo in its own color.
             Vintage Noir shows a moonlit city in black and white with red accents.
             Toxic Waste gives the moon and the city a green tint.
             To choose a theme, open <strong>Scene options</strong>
             in the canvas context menu or the dropdown on the High Wire tile. Hover over a theme to
             preview it, then click to save it or move away to restore the selection.
             To open or render one of these moonlit views from the command line, add
+            <code>--theme "Ivory Night"</code>, <code>--theme "Amber Night"</code>,
             <code>--theme "Vintage Noir"</code> or <code>--theme "Toxic Waste"</code>.</p>
             <p><strong>Reset camera</strong> appears only when a camera setting differs from its default.
             Click it to restore the default zoom and position, <strong>Follow her</strong> on
@@ -640,7 +645,7 @@ scene.wearTheme(themeIndex);</code></pre>
             In <strong>Scene options</strong>, <strong>Particles</strong> and <strong>Lightning</strong>
             each show the selected palette's value under <strong>Theme default</strong>.
             In High Wire, Dawn starts with falling petals, Snowfall with snow, Vintage Noir with
-            blowing dust and Toxic Waste with rain. The other four themes start without particles.
+            blowing dust and Toxic Waste with rain. The other themes start without particles.
             Only Toxic Waste has lightning on by default.
             To see a storm over the city, set Particles to Rain and Lightning to On.
             Each bolt stays in place in the sky behind the skyline as the camera moves.

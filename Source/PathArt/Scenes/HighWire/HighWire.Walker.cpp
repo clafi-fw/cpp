@@ -449,15 +449,16 @@ namespace ClaFi::PathArt::HighWire
             Color upperPleat, middlePleat, lowerPleat;
             Color lining;
         };
+        static constexpr Fabric k_night{
+            0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
+            0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70
+        };
         static constexpr std::array<Fabric, k_cityThemeCount> k_fabrics{ {
             { // Sunset
                 0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
                 0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D
             },
-            { // Night
-                0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
-                0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70
-            },
+            k_night, k_night,
             { // Dawn
                 0xFF50243E, 0xFF8F3A62, 0xEAC05D80, 0xD3ED879E,
                 0x19542D46, 0x5661354D, 0x7878314A, 0xFF74304B
@@ -1307,7 +1308,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr Skin k_toxicWaste{ 0xFFA59569, 0xFFA69470, 0xFFB7A378 };
         constexpr Skin k_twilight{ 0xFFF9C49C, 0xFFFFD1AD, 0xFFF0B596 };
         constexpr std::array<Skin, k_cityThemeCount> k_skin{
-            k_day, k_night, k_day, k_day, k_twilight, k_day, k_vintageNoir, k_toxicWaste
+            k_day, k_night, k_night, k_day, k_day, k_twilight, k_day, k_vintageNoir, k_toxicWaste
         };
         const Skin& base = k_skin[static_cast<std::size_t>(theme)];
         const Skin skin = {
@@ -1684,7 +1685,7 @@ namespace ClaFi::PathArt::HighWire
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
         const CityColors colors = { avenue.theme };
-        const bool night = avenue.theme == HighWireTheme::Night;
+        const bool night = usesBlueMoonlight(avenue.theme);
         const bool twilight = avenue.theme == HighWireTheme::Twilight;
         const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFB5E2FF, 0xFFF9F9F9, 0xFFC7FF81 });
         const float moonExposure = night || twilight

@@ -40,6 +40,9 @@ namespace ClaFi::PathArt::HighWire
         CitySwatch{ 0xFFC6DEFF, 0xFFACACAC, 0xFF79F4BD }
     };
     constexpr std::size_t k_roomLightCount = k_roomLights.size();
+    constexpr std::array<Color, k_roomLightCount> k_amberRoomLights{
+        0xFFFF7846, 0xFFFF994D, 0xFFFFBF64, 0xFFFFDF9C, 0xFFFF8787
+    };
 
     constexpr CitySwatch k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_cellTowerSetback{ .36f };
@@ -266,7 +269,7 @@ namespace ClaFi::PathArt::HighWire
 
     Color buildingShade(const HighWireTheme theme)
     {
-        return theme == HighWireTheme::Night ? Color{ 0xFF090E20 } : ambientColor(theme, CityColors{ theme }(0xFF090E20));
+        return usesBlueMoonlight(theme) ? Color{ 0xFF090E20 } : ambientColor(theme, CityColors{ theme }(0xFF090E20));
     }
 
     void drawRimLight(const SceneFrame& frame, const PixelPath& outline, const AtmosphericHaze& haze,
@@ -286,7 +289,7 @@ namespace ClaFi::PathArt::HighWire
                 Matrix3x2::Translation(shift));
         };
         const HighWireTheme theme = haze.colors.theme;
-        const bool night = theme == HighWireTheme::Night;
+        const bool night = usesBlueMoonlight(theme);
         const CitySky sky = skyColors(theme);
         fringe({ -.68f, .52f }, night ? Color{ 0xFF7FA9E8 } : sky.lower, .15f);
         fringe({ -.41f, .32f }, night ? Color{ 0xFF98CBFF } : sky.diskBottom, .31f);
@@ -698,7 +701,8 @@ namespace ClaFi::PathArt::HighWire
         {
             case HighWireTheme::Sunset:
                 return 0xFFE6B07F;
-            case HighWireTheme::Night:
+            case HighWireTheme::IvoryNight:
+            case HighWireTheme::AmberNight:
                 return Color::between(0xFFF0AE73, 0xFFFFE3AD, warmth);
             case HighWireTheme::Dawn:
                 return Color::between(0xFFEDA2A5, 0xFFFFDCAE, warmth);
@@ -727,6 +731,10 @@ namespace ClaFi::PathArt::HighWire
 
     Color roomLight(const CityColors colors, const Color light, const std::size_t lightIndex)
     {
+        if (colors.theme == HighWireTheme::AmberNight)
+        {
+            return Color::between(light, k_amberRoomLights[lightIndex], .65f);
+        }
         return Color::between(light, colors(k_roomLights[lightIndex]), .55f);
     }
 
@@ -1584,7 +1592,7 @@ namespace ClaFi::PathArt::HighWire
 
     BuildingPalette buildingPalette(const HighWireTheme theme)
     {
-        if (theme == HighWireTheme::Night)
+        if (usesBlueMoonlight(theme))
         {
             return {
                 .masonry = 0xFF89B6EA, .slate = 0xFF86ABD6, .edge = 0xFFC6E6FF, .shade = buildingShade(theme),
