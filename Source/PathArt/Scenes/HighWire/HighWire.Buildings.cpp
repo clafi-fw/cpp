@@ -1614,6 +1614,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] LinearGradient highlight(float intensity) const;
         void drawStrip(float top, float bottom, float setback, const Brush&) const;
         void drawWalls(const PixelPath& sideWall, const FloatRect& endWall, float story, float eaves) const;
+        void drawWallWear(float story, bool isEndWall) const;
         void drawWindowTrim() const;
         void drawLedges(float story, float eaves) const;
         void drawRoof() const;
@@ -1679,10 +1680,99 @@ namespace ClaFi::PathArt::HighWire
         });
         frame.fillRectangle(endWall, LinearGradient::Simple(near, wall(building.front, building.roof + 5.5f * story),
             light(0xFF648BB6, .06f), light(0xFF648BB6, 0)));
+        drawWallWear(story, false);
+        drawWallWear(story, true);
         drawStrip(eaves, eaves + 2.4f, 0, SolidColor{ shade.withOpacity(.48f) });
         drawStrip(eaves + 2.4f, eaves + 3.8f, 0, SolidColor{ shade.withOpacity(.17f) });
         frame.fillRectangle(FloatRect::FromPoints(wall(building.front, eaves),
             wall(building.front, eaves + 2.5f, building.faceWidth)), SolidColor{ shade.withOpacity(.53f) });
+    }
+
+    void BuildingMoonlight::drawWallWear(const float story, const bool isEndWall) const
+    {
+        const float strength = std::clamp((building.front - .30f) * 1.6f, 0.0f, 1.0f);
+        if (strength == 0)
+        {
+            return;
+        }
+        // Measure the plaster in window bays and stories so the marks follow each wall's perspective.
+        const auto point = [&](const float across, const float down) {
+            const float position = across / k_windowBays;
+            const float elevation = building.roof + down * story;
+            return isEndWall ? wall(building.front, elevation, position * building.faceWidth)
+                : wall(std::lerp(building.back, building.front, position), elevation);
+        };
+        const int facade = isEndWall ? building.index : building.index + k_streetWindowSalt;
+        const int firstSeed = facade * 256;
+        const int rows = building.floors - k_shopFacadeFloors;
+        PixelPath stains;
+        PixelPath flakes;
+        PixelPath cracks;
+        for (int i = 0; i < rows * k_windowBays * 3; ++i)
+        {
+            const int seed = firstSeed + i;
+            const float x = .27f + (k_windowBays - .54f) * pseudoRandom(seed, 1);
+            const float y = .32f + (rows - .64f) * pseudoRandom(seed, 2);
+            const float width = .03f + .14f * pseudoRandom(seed, 3);
+            const float height = .02f + .09f * pseudoRandom(seed, 4);
+            PixelPath& patch = pseudoRandom(seed, 5) < .55f ? stains : flakes;
+            // A ragged patch breaks up into smaller chips at its edges.
+            const float slope = pseudoRandom(seed, 6) - .5f;
+            const auto chip = [&](const float u, const float v) {
+                return point(x + width * u, y + height * (v + u * slope));
+            };
+            patch.moveTo(chip(.72f, -.16f));
+            for (int vertex = 1; vertex < 16; ++vertex)
+            {
+                const float angle = vertex * (k_2Pi / 16);
+                const float radius = .37f + .63f * pseudoRandom(seed, 6.0f + vertex);
+                patch.lineTo(chip(radius * std::cos(angle), radius * std::sin(angle)));
+            }
+            patch.close();
+            for (int speck = 0; speck < 4; ++speck)
+            {
+                const float u = 2.6f * pseudoRandom(seed, 22.0f + speck) - 1.3f;
+                const float v = 2.6f * pseudoRandom(seed, 26.0f + speck) - 1.3f;
+                const float size = .05f + .14f * pseudoRandom(seed, 30.0f + speck);
+                addQuad(patch, chip(u - size, v), chip(u, v - size), chip(u + size, v), chip(u, v + .6f * size));
+            }
+        }
+        for (int floor = 0; floor < rows; ++floor)
+        {
+            const float sill = windowSillInStories(floor, rows);
+            for (int bay = 0; bay < k_windowBays; ++bay)
+            {
+                const int seed = firstSeed + floor * k_windowBays + bay;
+                const float side = pseudoRandom(seed, 34) < .5f ? -1.0f : 1.0f;
+                const float corner = windowCenter(bay, k_windowBays)
+                    + side * (isEndWall ? k_endWindowHalfWidth : k_streetWindowHalfWidth);
+                // Rain runs off the ends of the sill in tapering streaks.
+                if (pseudoRandom(seed, 35) < .42f)
+                {
+                    for (int drip = 0; drip < 3; ++drip)
+                    {
+                        const float x = corner - side * .06f * drip;
+                        const float width = .008f + .024f * pseudoRandom(seed, 36.0f + drip);
+                        const float length = .04f + .32f * pseudoRandom(seed, 39.0f + drip);
+                        addQuad(stains, point(x - width, sill), point(x + width, sill),
+                            point(x + .005f, sill + length), point(x - .005f, sill + length));
+                    }
+                }
+                if (pseudoRandom(seed, 42) < .055f)
+                {
+                    cracks.moveTo(point(corner, sill));
+                    const float length = .20f + .36f * pseudoRandom(seed, 43);
+                    for (int step = 1; step <= 7; ++step)
+                    {
+                        const float offset = .034f * step + .12f * (pseudoRandom(seed, 43.0f + step) - .5f);
+                        cracks.lineTo(point(corner + side * offset, sill + length * step / 7));
+                    }
+                }
+            }
+        }
+        frame.fillPath(stains, SolidColor{ shade.withOpacity(.21f * strength) });
+        frame.fillPath(flakes, SolidColor{ light(stone, (isEndWall ? .06f : .095f) * strength) });
+        frame.drawPath(cracks, SolidColor{ shade.withOpacity(.54f * strength) }, .28f * building.front);
     }
 
     void BuildingMoonlight::drawWindowTrim() const
