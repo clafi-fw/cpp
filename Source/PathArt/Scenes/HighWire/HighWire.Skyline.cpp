@@ -378,6 +378,16 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
+        if (layer == 0 && lot == -1)
+        {
+            roofs.moveTo(-13, bottom);
+            roofs.lineTo(-13, horizon - 23.6f);
+            roofs.lineTo(-5.5f, horizon - 23.6f);
+            roofs.lineTo(-2, horizon - 20.8f);
+            roofs.lineTo(-2, bottom);
+            roofs.close();
+            return;
+        }
         if (layer == 0 && lot == 0)
         {
             // Draw the four lots behind the optician as one silhouette to avoid seams at the setbacks.
@@ -576,7 +586,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint leftRoof = neighbor(k_left - k_sideWidth, towerFloors - 3, colors(0xFF674D54), 100);
         const FloatPoint rightRoof = neighbor(k_left + k_width, towerFloors - 4, colors(0xFF8F6557), 200);
         const FloatPoint entrance{ k_left + k_width * .5f, trackY };
-        drawSkylineSigns(block, leftRoof, rightRoof, entrance, k_sideWidth * .68f, unlit.color, haze);
+        drawSkylineSigns(block, leftRoof, rightRoof, entrance, k_sideWidth * .815f, unlit.color, haze);
         windows(k_left, towerFloors, k_bays, 0);
         drawSkylineWindows(block, haze, k_paneHeightShare * story, amber, gold);
 
@@ -814,7 +824,7 @@ namespace ClaFi::PathArt::HighWire
                 if (layer == k_skylineTowerLayer && i == k_skylineTowerLot)
                 {
                     // Overlap the far wall so the sky cannot show through the joint beside the 24.
-                    roofs.silhouette.addRect({ i * spacing - 2, avenue.horizon - 15, (i + 1) * spacing, base + 9 });
+                    roofs.silhouette.addRect({ i * spacing - 3, avenue.horizon - 15, (i + 1) * spacing, base + 9 });
                 }
                 else
                 {
@@ -834,10 +844,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 drawRoofCornerLights(skyline, 8.5f, 16, -24.5f, layerHaze.glowing(colors(k_roofLightColor)));
                 drawSkylineRooms(skyline, layerHaze, {
-                    { 11, -22.25f }, { 7.5f, -18.5f }, { 16.25f, -16.25f }, { 21.5f, -14 },
+                    { -11.5f, -17.25f }, { 11, -22.25f }, { 7.5f, -18.5f }, { 16.25f, -16.25f }, { 21.5f, -14 },
                     { 36, -15.5f }, { 90.5f, -39.5f }, { 96.5f, -34.5f }, { 92.5f, -29.5f }
                 }, {
-                    { 12.75f, -22.25f }, { 16.25f, -18.5f }, { 40, -13 },
+                    { -7.5f, -17.25f }, { 12.75f, -22.25f }, { 16.25f, -18.5f }, { 40, -13 },
                     { 92.5f, -39.5f }, { 96.5f, -37 }, { 90.5f, -32 }
                 });
             }
