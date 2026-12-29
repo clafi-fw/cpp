@@ -1,3 +1,5 @@
+module;
+#include "../../../Y-Core/Graphics/Graphics.Cpu_Simd.h"
 module ClaFi.PathArt.HighWire.Traffic;
 
 import ClaFi.PathArt.HighWire.Avenue;
@@ -3976,7 +3978,8 @@ namespace ClaFi::PathArt::HighWire
         Bitmap& reflection;
     };
 
-    constexpr int k_reflectionRows = 32;
+    constexpr int k_reflectionTexelSize = 4;
+    constexpr int k_reflectionRows = 12;
 
     void filterWindowReflection(const ReflectionBand& band, const HighWireTheme theme)
     {
@@ -3987,33 +3990,72 @@ namespace ClaFi::PathArt::HighWire
         for (int y = firstRow; y < endRow; ++y)
         {
             Color* row = reflection.pixel(0, y - area.top);
-            // The one-texel border holds both samples even at the edge of the viewport.
-            const int top = (y + 1) / 2 - 1 - origin.y;
-            const Color* upper = traffic.pixel(0, top);
-            const Color* lower = upper + traffic.stride();
-            const int bottomWeight = y % 2 == 0 ? 192 : 64;
-            for (int x = area.left; x < area.right; ++x)
+            const Color* cars = traffic.pixel(area.left - origin.x, y - origin.y);
+            for (int x = 0; x < area.width(); ++x)
             {
-                const int left = (x + 1) / 2 - 1 - origin.x;
-                Color& pixel = row[x - area.left];
-                if (!(upper[left].alpha | upper[left + 1].alpha | lower[left].alpha | lower[left + 1].alpha))
+                row[x] = k_noColor;
+                if (!cars[x].isTransparent())
                 {
-                    pixel = k_noColor;
+                    const FloatPoint window = toMask.transform({ area.left + x + .5f, y + .5f });
+                    row[x].blend0256(cars[x], windowReflectance(mask, window, dark, lit));
+                }
+            }
+        }
+    }
+
+    // One extra texel on each side supplies the neighbors used by linear filtering.
+    [[nodiscard]] IntRect reflectionBounds(const IntRect& area)
+    {
+        return Matrix3x2::Scale(1.0f / k_reflectionTexelSize).mapRect(area.toFloat()).inflated(1).roundedOut();
+    }
+
+    void compositeReflection(const Bitmap& source, const IntPoint origin, const IntRect& bounds, const PixelView& target)
+    {
+        const IntRect clip = IntRect::intersection(bounds, target.clippedPixels());
+        if (clip.empty())
+        {
+            return;
+        }
+        // Interpolate between texel centers, skipping blocks where all four samples are clear.
+        constexpr int k_weightStep = 256 / k_reflectionTexelSize;
+        for (int y = 0; y + 1 < source.height(); ++y)
+        {
+            const int top = origin.y + y * k_reflectionTexelSize + k_reflectionTexelSize / 2;
+            const int first = std::max(top, clip.top);
+            const int end = std::min(top + k_reflectionTexelSize, clip.bottom);
+            if (first >= end)
+            {
+                continue;
+            }
+            const Color* upper = source.pixel(0, y);
+            const Color* lower = upper + source.stride();
+            for (int x = 0; x + 1 < source.width(); ++x)
+            {
+                if (!(upper[x].alpha | upper[x + 1].alpha | lower[x].alpha | lower[x + 1].alpha))
+                {
                     continue;
                 }
-                const FloatPoint window = toMask.transform({ x + .5f, y + .5f });
-                const int weight = windowReflectance(mask, window, dark, lit);
-                pixel = k_noColor;
-                if (weight > 0)
+                const int left = origin.x + x * k_reflectionTexelSize + k_reflectionTexelSize / 2;
+                const int start = std::max(left, clip.left);
+                const int right = std::min(left + k_reflectionTexelSize, clip.right);
+                if (start >= right)
                 {
-                    const int rightWeight = x % 2 == 0 ? 192 : 64;
-                    Color above = upper[left];
-                    Color below = lower[left];
-                    above.blend0256(upper[left + 1], rightWeight);
-                    below.blend0256(lower[left + 1], rightWeight);
-                    above.blend0256(below, bottomWeight);
-                    // The source is premultiplied. Scale all four channels together.
-                    pixel.blend0256(above, weight);
+                    continue;
+                }
+                for (int row = first; row < end; ++row)
+                {
+                    Color leftColor = upper[x];
+                    Color rightColor = upper[x + 1];
+                    const int weight = (row - top) * k_weightStep + k_weightStep / 2;
+                    leftColor.blend0256(lower[x], weight);
+                    rightColor.blend0256(lower[x + 1], weight);
+                    Color* destination = target.scanLineAbs({ start, row });
+                    for (int column = start; column < right; ++column)
+                    {
+                        Color value = leftColor;
+                        value.blend0256(rightColor, (column - left) * k_weightStep + k_weightStep / 2);
+                        Cpu::compositePixel(destination[column - start], value, 256);
+                    }
                 }
             }
         }
@@ -4090,9 +4132,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 return;
             }
-            // Keep the half-resolution sampling grid fixed to the screen as the camera moves.
-            const IntRect region = Matrix3x2::Scale(.5f).mapRect(visible.toFloat()).inflated(1).roundedOut();
-            const Matrix3x2 toTraffic = Matrix3x2::Translation(-region.topLeft().toFloat()) * Matrix3x2::Scale(.5f);
+            // Keep the sampling grid fixed to the screen as the camera moves.
+            const Matrix3x2 trafficScale = Matrix3x2::Scale(1.0f / k_reflectionTexelSize);
+            const IntRect region = reflectionBounds(visible);
+            const Matrix3x2 toTraffic = Matrix3x2::Translation(-region.topLeft().toFloat()) * trafficScale;
             const IntRect whole = IntRect::FromSize(region.dimensions());
             const Cpu::HeldRasterClip heldClip{};
             Canvas& canvas = trafficBuffer(m_canvases[index], whole.dimensions());
@@ -4140,7 +4183,8 @@ namespace ClaFi::PathArt::HighWire
                 const float detail = wall.getScaleFactor() > 1.5f * avenue.scale ? 2.5f : 1.0f;
                 const FloatPoint extent = facade.bounds.dimensions();
                 constexpr float k_maxMaskSide = 2048;
-                const float scale = std::min(avenue.scale * detail, k_maxMaskSide / std::max(extent.x, extent.y));
+                const float scale = std::min(avenue.scale * detail / k_reflectionTexelSize,
+                    k_maxMaskSide / std::max(extent.x, extent.y));
                 const IntSize size = (extent * scale).rounded().componentMax({ 1, 1 }) + IntSize{ 2, 2 };
                 const Matrix3x2 toMask = Matrix3x2::FromExtent(facade.bounds.topLeft(), extent,
                     FloatRect::FromSize(size.toFloat()).inflated(-1));
@@ -4148,12 +4192,13 @@ namespace ClaFi::PathArt::HighWire
                 {
                     facade.mask = streetWindowMask(avenue, facade.building, toMask, size);
                 }
-                facade.reflection.resize(occupied.dimensions());
-                const Matrix3x2 pixelsToMask = toMask * wall.inverse();
-                for (int y = occupied.top; y < occupied.bottom; y += k_reflectionRows)
+                const IntRect samples = reflectionBounds(occupied);
+                facade.reflection.resize(samples.dimensions());
+                const Matrix3x2 texelsToMask = toMask * wall.inverse() * Matrix3x2::Scale(k_reflectionTexelSize);
+                for (int y = samples.top; y < samples.bottom; y += k_reflectionRows)
                 {
-                    bands[index].push_back({ *pixels, region.topLeft(), facade.mask, pixelsToMask,
-                        occupied, y, facade.reflection });
+                    bands[index].push_back({ *pixels, region.topLeft(), facade.mask, texelsToMask,
+                        samples, y, facade.reflection });
                 }
             }
         });
@@ -4170,7 +4215,21 @@ namespace ClaFi::PathArt::HighWire
         {
             if (facade.layer == layer && !facade.area.empty())
             {
-                canvas.drawBitmap(facade.reflection, facade.area.topLeft().toFloat());
+                const IntPoint origin = reflectionBounds(facade.area).topLeft() * k_reflectionTexelSize;
+                if (canvas.backend()->type() == BackendType::Cpu)
+                {
+                    const PixelView target = canvas.backend()->stagingView(facade.area.toFloat());
+                    compositeReflection(facade.reflection, origin, facade.area, target);
+                    canvas.backend()->commitStagingView(target);
+                }
+                else
+                {
+                    const ScopedCanvasClip clip{ canvas, facade.area.toFloat() };
+                    const ScopedCanvasTransform transform{ canvas, Matrix3x2::Translation(origin.toFloat())
+                        * Matrix3x2::Scale(k_reflectionTexelSize) };
+                    const FloatRect source = FloatRect::FromSize(facade.reflection.size().toFloat());
+                    canvas.drawPixelView(facade.reflection.pixelView({}, source));
+                }
             }
         }
     }
