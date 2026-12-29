@@ -523,8 +523,14 @@ namespace ClaFi::PathArt::HighWire
         else if (building.index == k_grayCatBuilding || building.index == k_loungingCatBuilding)
         {
             const bool leftRoof = building.index == k_loungingCatBuilding;
-            const SceneFrame forepaws = perch(building.back, k_atticHeight, 5, leftRoof ? .80f : 1);
-            drawRooftopCat(forepaws.within(Matrix3x2::Translation(-6, 0)), material(haze.colors(0xFF443C45)), true,
+            const SceneFrame forepaws = perch(building.back, k_atticHeight, k_atticSetback, leftRoof ? .80f : 1);
+            const float ridge = building.roof - k_atticHeight;
+            const FloatPoint alongRidge = building.wallPoint(avenue, building.back, ridge, k_atticSetback)
+                - building.wallPoint(avenue, building.front, ridge, k_atticSetback);
+            // The perch mirrors the east row. Turn the cat about its forepaws in that local frame.
+            const float angle = std::atan2(alongRidge.y, -building.side * alongRidge.x);
+            const Matrix3x2 pose = Matrix3x2::Rotation(angle) * Matrix3x2::Translation(-6, 0);
+            drawRooftopCat(forepaws.within(pose), material(haze.colors(0xFF443C45)), true,
                 avenue.streetHaze(building.back));
             if (leftRoof)
             {
