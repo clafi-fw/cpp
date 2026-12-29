@@ -1356,6 +1356,48 @@ namespace ClaFi::PathArt::HighWire
             4 * wire.sag * std::lerp(deflect(pose.farFoot) + deflect(pose.nearFoot), u * (1 - u), .12f);
     }
 
+    void drawWireRim(const SceneFrame& world, const WireSpan& wire, const PixelPath& cable, const Backlight& backlight)
+    {
+        if (backlight.rimColor.isTransparent())
+        {
+            return;
+        }
+        const FloatPoint depth = { 0, wire.thickness };
+        PixelPath surface = cable;
+        surface.lineBy(depth);
+        // The cable starts with a move. Its quadratic spans keep their controls when reversed.
+        const std::vector<PathCommand>& commands = cable.commands();
+        for (std::size_t i = commands.size() - 1; i > 0; --i)
+        {
+            const FloatPoint start = i == 1 ? wire.leftAnchor : commands[i - 1].p2;
+            surface.quadTo(commands[i].p1 + depth, start + depth);
+        }
+        surface.close();
+        const Matrix3x2 top = Matrix3x2::Translation(0, -.5f * wire.thickness);
+        const Matrix3x2 topToCanvas = world.toCanvas * top;
+        const ScopedCanvasClip clip{ world.canvas, surface, &topToCanvas };
+
+        const FloatPoint source = world.toCanvas.inverse().transform(backlight.centerOnCanvas);
+        const float span = wire.rightAnchor.x - wire.leftAnchor.x;
+        const Matrix3x2 toPixels = world.canvas.transform() * world.toCanvas;
+        const float reach = .66f * wire.thickness;
+        // Spread a subpixel rim over one pixel so it cannot fall between sample rows.
+        const float radius = std::max(reach, 1 / toPixels.transformVector({ 0, 1 }).length());
+        const Color rim = backlight.rimColor.withOpacity(reach / radius);
+        world.drawPath(cable, { PathDrawLayer{
+            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = radius },
+            .brush = RadialGradient{
+                .center = source,
+                .radiusX = .25f * span,
+                .radiusY = .40f * span,
+                .stops = {
+                    { 0, rim }, { .20f, rim.faded(.86f) }, { .53f, rim.faded(.36f) },
+                    { .82f, rim.faded(.06f) }, { 1, rim.withAlpha(0) }
+                }
+            }
+        } }, top);
+    }
+
     void drawWalker(const SceneFrame& world, const WireSpan& wire, const WirePass& pass, const WalkerPose& pose,
                     const float seconds, const float angle, const float direction, const HighWireTheme theme,
                     const Backlight& backlight)
@@ -1377,6 +1419,7 @@ namespace ClaFi::PathArt::HighWire
         addSpan(wire.rightAnchor.x, wire.rightDeflection);
         const Color cableColor = isMoonlit(theme) ? backlight.colors({ 0xFF11162D, 0xFF0B0B0B, 0xFF020B07 }) : 0xFF544044;
         world.drawPath(cable, SolidColor{ cableColor }, wire.thickness);
+        drawWireRim(world, wire, cable, backlight);
 
         const auto topOfWire = [&](const float x) {
             return worldHeight(direction * x) - .5f * wire.thickness;
