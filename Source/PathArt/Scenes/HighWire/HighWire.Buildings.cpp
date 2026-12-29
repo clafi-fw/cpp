@@ -2052,8 +2052,9 @@ namespace ClaFi::PathArt::HighWire
         sideWall.lineTo(wall(front, roof));
         sideWall.lineTo(wall(front, roof + 2, overlap));
         sideWall.lineTo(wall(front, ground - 2, overlap));
-        sideWall.lineTo(wall(front, ground));
-        sideWall.lineTo(wall(back, ground));
+        addShopBase(sideWall, [&](const float along) {
+            return wall(std::lerp(back, front, along), ground);
+        });
         sideWall.close();
         frame.fillPath(sideWall, SolidColor{ haze(sideColor) });
         const auto endPanel = [&](const float top, const float bottom, const float inset = 0.0f) {

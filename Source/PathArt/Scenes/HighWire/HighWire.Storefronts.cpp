@@ -583,7 +583,21 @@ namespace ClaFi::PathArt::HighWire
                 addPanel(panel, start, end, sill, head);
                 frame.fillPath(panel, brush);
             };
-            fillPanel(0, 1, 0, k_shopFacadeFloors, SolidColor{ haze(paint) });
+            if (isAvenueFace)
+            {
+                PixelPath facade;
+                facade.moveTo(atHeight(0, k_shopFacadeFloors));
+                facade.lineTo(atHeight(1, k_shopFacadeFloors));
+                addShopBase(facade, [&](const float along) {
+                    return atHeight(along, 0);
+                });
+                facade.close();
+                frame.fillPath(facade, SolidColor{ haze(paint) });
+            }
+            else
+            {
+                fillPanel(0, 1, 0, k_shopFacadeFloors, SolidColor{ haze(paint) });
+            }
             const SolidColor joinery = { haze(shop.joineryColor(paint)) };
             const DisplayPaint display = displayPaint(shop, paint, haze);
             const Color ink = display.ink;
@@ -615,14 +629,10 @@ namespace ClaFi::PathArt::HighWire
                 addArchedWindow(opening, openingPoint, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
                 const FloatPoint nearJamb = atHeight(k_shopDoorEnd, 0);
                 const FloatPoint corner{ nearJamb.x, farJamb.y };
-                PixelPath floor;
-                floor.moveTo(farJamb);
-                floor.lineTo(corner);
-                floor.lineTo(nearJamb);
-                floor.close();
-                const Color shade = haze(Color::between(paint, endGlass, .5f));
-                frame.fillPath(floor, LinearGradient{ corner, nearJamb, {
-                    { 0, shade }, { .08f, haze(ink) }, { 1, shade }
+                const FloatPoint shadowEnd{ nearJamb.x, std::lerp(farJamb.y, nearJamb.y, .12f) };
+                const Color shade = haze(Color::between(endGlass, haze.colors(0xFF040511), .65f));
+                frame.fillRectangle(FloatRect::FromPoints(farJamb, shadowEnd), LinearGradient{ corner, shadowEnd, {
+                    { 0, shade.withOpacity(.50f) }, { 1, shade.withOpacity(0) }
                 } });
 
                 // The inner display fits below the street transom and extends behind the near jamb.

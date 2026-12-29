@@ -118,6 +118,18 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, const ShopSign&);
 
+    // Both layers of the facade leave the pavement visible up to the inner wall.
+    export void addShopBase(PixelPath& path, const auto& atGround)
+    {
+        const FloatPoint nearJamb = atGround(k_shopDoorEnd);
+        const FloatPoint farJamb = atGround(k_shopDoorStart);
+        path.lineTo(atGround(1));
+        path.lineTo(nearJamb);
+        path.lineTo({ nearJamb.x, farJamb.y });
+        path.lineTo(farJamb);
+        path.lineTo(atGround(0));
+    }
+
     export void addArchedWindow(PixelPath& path, const auto& point, const float left, const float right,
         const float sill, const float spring, const float crown)
     {
