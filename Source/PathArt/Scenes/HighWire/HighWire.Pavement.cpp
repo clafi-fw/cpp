@@ -225,13 +225,114 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_sideStreetJointWidth{ .011f };
     constexpr float k_jointFadeDepth{ .16f };
 
+    // A worn patch leaves a few loose specks of aggregate around its edge.
+    void addPavementPatch(PixelPath& path, const int seed, const auto& mark)
+    {
+        path.moveTo(mark(.76f, 0));
+        for (int j = 1; j < 11; ++j)
+        {
+            const float angle = j * (k_2Pi / 11);
+            const float r = .32f + .68f * pseudoRandom(seed, 24.0f + j);
+            path.lineTo(mark(r * std::cos(angle), r * std::sin(angle)));
+        }
+        path.close();
+        for (int j = 0; j < 3; ++j)
+        {
+            const float u = 2.6f * pseudoRandom(seed, 35.0f + j) - 1.3f;
+            const float v = 2.4f * pseudoRandom(seed, 38.0f + j) - 1.2f;
+            const float size = .08f + .12f * pseudoRandom(seed, 41.0f + j);
+            addQuad(path, mark(u - size, v), mark(u, v - size), mark(u + size, v), mark(u, v + size));
+        }
+    }
+
+    void addAsphaltCrack(PixelPath& cracks, const int seed, const FloatPoint center, const auto& project)
+    {
+        const float angle = k_2Pi * pseudoRandom(seed, 3);
+        const float length = .055f + .085f * pseudoRandom(seed, 4);
+        const auto branch = [&](const float heading, const float reach, const float width, const int steps) {
+            const FloatPoint along{ std::cos(heading), std::sin(heading) };
+            const FloatPoint across{ -along.y, along.x };
+            FloatPoint left = project(center - across * width);
+            FloatPoint right = project(center + across * width);
+            for (int step = 1; step <= steps; ++step)
+            {
+                const float t = static_cast<float>(step) / steps;
+                const float offset = .14f * (pseudoRandom(seed, heading + step) - .5f);
+                const FloatPoint p = center + (along * t + across * offset) * reach;
+                const FloatPoint edge = across * (width * (1 - t));
+                const FloatPoint nextLeft = project(p - edge);
+                const FloatPoint nextRight = project(p + edge);
+                addQuad(cracks, left, nextLeft, nextRight, right);
+                left = nextLeft;
+                right = nextRight;
+            }
+        };
+        branch(angle, length, .0017f, 12);
+        branch(angle + .47f * k_2Pi, .78f * length, .0017f, 9);
+        if (pseudoRandom(seed, 5) < .57f)
+        {
+            branch(angle + .68f * k_2Pi, .44f * length, .0011f, 6);
+        }
+    }
+
+    // The surface runs across the road in half-widths and along it in inverse depth.
+    void drawAsphaltWear(const Avenue& avenue, const SceneFrame& ground, const FloatRect surface,
+        const int firstSeed)
+    {
+        const auto project = [&](const FloatPoint p) {
+            return avenue.roadPoint(1 / p.y, p.x * avenue.roadHalfWidth);
+        };
+        const auto location = [&](const int seed, const float margin) {
+            return FloatPoint{
+                std::lerp(surface.left + margin, surface.right - margin, pseudoRandom(seed, 1)),
+                std::lerp(surface.top + margin, surface.bottom - margin, pseudoRandom(seed, 2))
+            };
+        };
+        PixelPath stains;
+        PixelPath flecks;
+        PixelPath cracks;
+        const float area = surface.width() * surface.height();
+        const int patchCount = static_cast<int>(68 * area);
+        for (int i = 0; i < patchCount; ++i)
+        {
+            const int seed = firstSeed + i;
+            const FloatPoint center = location(seed, .04f);
+            const float size = pseudoRandom(seed, 3);
+            const float radius = .004f + .022f * size * size;
+            const float stretch = .25f + .55f * pseudoRandom(seed, 4);
+            PixelPath& patch = pseudoRandom(seed, 5) < .56f ? stains : flecks;
+            addPavementPatch(patch, seed, [&](const float u, const float v) {
+                return project({ center.x + u * radius, center.y + v * radius * stretch });
+            });
+        }
+        const int crackCount = static_cast<int>(3 * area);
+        for (int i = 0; i < crackCount; ++i)
+        {
+            const int seed = firstSeed + patchCount + i;
+            addAsphaltCrack(cracks, seed, location(seed, .15f), project);
+        }
+
+        const CityColors colors{ avenue.theme };
+        const Color shade = colors(0xFF010208);
+        const bool moonlit = isMoonlit(avenue.theme);
+        const Color light = moonlit ? colors(0xFFB7C7E4) : colors(0xFFEBDEC6);
+        const auto paint = [&](const Color color, const float opacity) {
+            return avenue.pavementGradient([&](const float depth, float) {
+                return color.withOpacity(opacity * smoothStep(.30f, .66f, depth));
+            });
+        };
+        ground.fillPath(stains, paint(shade, moonlit ? .40f : .20f));
+        ground.fillPath(flecks, paint(light, moonlit ? .056f : .037f));
+        ground.fillPath(cracks, paint(light, moonlit ? .075f : .045f), Matrix3x2::Translation(0, .42f));
+        ground.fillPath(cracks, paint(shade, moonlit ? .76f : .52f));
+    }
+
     void addSlabWear(SidewalkSlabs& slabs, const int seed, const auto& point)
     {
         if (pseudoRandom(seed, 5) < .50f)
         {
             addQuad(slabs.faded, point(.06f, 0), point(1, 0), point(1, 1), point(.06f, 1));
         }
-        // A worn patch leaves a few loose specks of aggregate around its edge.
         constexpr int k_patchCount{ 10 };
         for (int i = 0; i < k_patchCount; ++i)
         {
@@ -244,21 +345,7 @@ namespace ClaFi::PathArt::HighWire
                 return point(x + radius * u, y + radius * stretch * v);
             };
             PixelPath& path = pseudoRandom(patch, 24) < .57f ? slabs.stains : slabs.flecks;
-            path.moveTo(mark(.76f, 0));
-            for (int j = 1; j < 11; ++j)
-            {
-                const float angle = j * (k_2Pi / 11);
-                const float r = .32f + .68f * pseudoRandom(patch, 24.0f + j);
-                path.lineTo(mark(r * std::cos(angle), r * std::sin(angle)));
-            }
-            path.close();
-            for (int j = 0; j < 3; ++j)
-            {
-                const float u = 2.6f * pseudoRandom(patch, 35.0f + j) - 1.3f;
-                const float v = 2.4f * pseudoRandom(patch, 38.0f + j) - 1.2f;
-                const float size = .08f + .12f * pseudoRandom(patch, 41.0f + j);
-                addQuad(path, mark(u - size, v), mark(u, v - size), mark(u + size, v), mark(u, v + size));
-            }
+            addPavementPatch(path, patch, mark);
         }
 
         if (pseudoRandom(seed, 46) < .27f)
@@ -442,6 +529,8 @@ namespace ClaFi::PathArt::HighWire
                 PixelPath asphalt;
                 avenue.addRoadStrip(asphalt, farTurn, nearTurn, { -road, 0 }, { -k_sideStreetEnd * road, 0 });
                 ground.fillPath(asphalt, avenue.asphaltGradient());
+                const FloatRect surface{ -k_sideStreetEnd, 1 / street.nearCurb, -1, 1 / street.farCurb };
+                drawAsphaltWear(avenue, ground, surface, 700);
                 const float bottom = (avenue.sceneryBounds.bottom - avenue.horizon)
                     / (avenue.height - avenue.horizon - curbHeight);
                 addStraight(k_tunnelDepth, farTurn);
@@ -1207,19 +1296,24 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(k_opacity) });
     }
 
+    [[nodiscard]] PixelPath drawPaintedAsphalt(const Avenue& avenue, const SceneFrame& ground)
+    {
+        drawAsphaltWear(avenue, ground, { -1, 1 / roadDepthAtDistance(0), 1, 3.5f }, 1);
+        drawVinylReflection(avenue, ground);
+        return drawRoadMarks(avenue, ground);
+    }
+
     void drawReflectedRoad(const Avenue& avenue, const SceneFrame& ground, const FloatRect& bounds)
     {
         ground.fillRectangle(bounds, avenue.asphaltGradient());
-        drawVinylReflection(avenue, ground);
-        const PixelPath stripes = drawRoadMarks(avenue, ground);
+        const PixelPath stripes = drawPaintedAsphalt(avenue, ground);
         drawStreetLampPools(avenue, ground, k_reflectedPool);
         drawCrosswalkLights(avenue, ground, stripes);
     }
 
     void drawStreetDetails(const Avenue& avenue, const SceneFrame& ground)
     {
-        drawVinylReflection(avenue, ground);
-        const PixelPath stripes = drawRoadMarks(avenue, ground);
+        const PixelPath stripes = drawPaintedAsphalt(avenue, ground);
         const auto [farWall, nearWall] = sideStreetWallDepths();
         const SideStreet street = {
             std::lerp(farWall, nearWall, .18f),
