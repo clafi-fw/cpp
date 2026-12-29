@@ -325,7 +325,9 @@ namespace ClaFi::PathArt::HighWire
 
     Color sampleColor(const DisplayPaint& paint, const CitySwatch color)
     {
-        return paint.haze(Color::between(paint.haze.colors(color), paint.ivory, .055f));
+        const Color material = paint.haze.colors(color);
+        const Color tone = Color::between(paint.ink, paint.ivory, std::sqrt(material.luminance()));
+        return paint.haze(Color::between(material, tone, .59f));
     }
 
     RadialGradient roundFinish(const DisplayPaint& paint, const Color color, const FloatPoint center,
@@ -742,7 +744,7 @@ namespace ClaFi::PathArt::HighWire
                 }
                 break;
             case ShopKind::Pets:
-                drawPetFigure(model(94, 103, primary ? 40.0f : 52.0f), paint, !primary);
+                drawPetFigure(model(94, 103, primary ? 52.0f : 40.0f), paint, primary);
                 break;
             case ShopKind::Glasses:
                 drawSpectacles(model(104, 85, 36), paint, primary, slope);
@@ -983,6 +985,11 @@ namespace ClaFi::PathArt::HighWire
                 }
                 drawRoom(true, ink);
 
+                const DisplayPaint samples{ Color::between(display.ink, display.accent, .37f), display.accent,
+                    Color::between(display.ivory, shop.windowLight, .82f), haze };
+                const bool sideDisplay = cornerDisplay && shop.kind == ShopKind::IceCream;
+                const float inset = sideDisplay ? k_innerEdge + .36f : k_innerEdge;
+                const float size = sideDisplay ? .88f : 1.0f;
                 // Only the strip visible through both faces of the jamb can frame the display.
                 forEachWindow(cornerDisplay, [&](const float start, const float end) {
                     const FloatPoint far = back(start, k_sillTop);
@@ -996,10 +1003,11 @@ namespace ClaFi::PathArt::HighWire
                     }
                     const float x = std::midpoint(left, right);
                     const float along = std::lerp(start, end, (x - far.x) / (near.x - far.x));
-                    const FloatPoint base = back(along, k_sillTop);
-                    const float height = base.y - back(along, crown).y;
+                    const float base = inside(along, k_sillTop, inset).y;
+                    const float height = base - inside(along, crown, inset).y;
                     const float slope = (near.y - far.y) / (near.x - far.x);
-                    drawShopSample(frame, display, shop.kind, isAvenueFace, start, base, width, height, slope);
+                    drawShopSample(frame, samples, shop.kind, isAvenueFace, start, { x, base },
+                        size * width, size * height, slope);
                 });
             }
             frame.fillPath(ledges, SolidColor{ Color::between(ink, displayLight, .40f) });
