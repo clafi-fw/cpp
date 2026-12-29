@@ -111,10 +111,9 @@ namespace ClaFi::PathArt::HighWire
     {
         // The figure turns and the feet mirror independently. Project the light into each part's frame.
         const FloatPoint delta = frame.toCanvas.inverse().transform(centerOnCanvas) - point;
-        // Ease the offset through zero as a foot crosses the moon.
-        const float minimum = colors.theme == HighWireTheme::Night
-            ? radiusInFigure * (k_sunRadius / k_backlightRadius) : 1.0f;
-        return delta / std::max(minimum, delta.length());
+        // Ease the offset through zero as each part crosses the center of the disk.
+        const float diskRadius = radiusInFigure * (k_sunRadius / k_backlightRadius);
+        return delta / std::max({ 1.0f, diskRadius, delta.length() });
     }
 
     void Backlight::drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge,
@@ -131,67 +130,42 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const bool night = colors.theme == HighWireTheme::Night;
         const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
+        const FloatPoint direction = lightDirection(frame, bounds->center());
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
-        if (night || !shadowColor.isTransparent())
+        PixelPath outside = silhouette;
+        outside.setFillRule(FillRule::EvenOdd);
+        outside.addRect(bounds->inflated(3 * shadowReach));
+        if (!shadowColor.isTransparent())
         {
-            const FloatPoint direction = lightDirection(frame, bounds->center());
-            PixelPath outside = silhouette;
-            outside.setFillRule(FillRule::EvenOdd);
-            outside.addRect(bounds->inflated(3 * shadowReach));
-            if (!shadowColor.isTransparent())
-            {
-                // Move the cutout toward the light to shade the opposite edge inside the silhouette.
-                frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
-                    Matrix3x2::Translation(direction * (.58f * k_rimReach)));
-            }
-            if (night)
-            {
-                const PixelPath& contour = edge ? *edge : outline;
-                // Moonlight fades both into the silhouette and along it with distance from the disk.
-                frame.drawPath(contour, { PathDrawLayer{
-                    .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = 2.65f, .falloff = GlowFalloff::Smooth },
-                    .brush = RadialGradient{
-                        .center = source,
-                        .radiusX = radiusInFigure,
-                        .radiusY = radiusInFigure,
-                        .stops = {
-                            { 0, rimColor.faded(.46f) }, { .20f, rimColor.faded(.31f) },
-                            { .50f, rimColor.faded(.20f) }, { 1, rimColor.faded(k_shadedRimShare) }
-                        }
-                    }
-                } });
-                // Only the edge facing the moon catches the narrow highlight.
-                constexpr float k_width{ 1.05f };
-                const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -k_width);
-                const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
-                frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_width) });
-                return;
-            }
+            // Move the cutout toward the light to shade the opposite edge inside the silhouette.
+            frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
+                Matrix3x2::Translation(direction * (.58f * k_rimReach)));
         }
         if (rimColor.isTransparent())
         {
             return;
         }
 
-        // Keep the rim within half its reach of the silhouette, even at the corner farthest from the source.
-        const FloatPoint farthest = (bounds->bottomRight() - source).componentMax(source - bounds->topLeft());
-        const float expansion = std::min(.006f, .5f * k_rimReach / std::max(1.0f, farthest.length()));
-        const Matrix3x2 rim = Matrix3x2::Translation(source * -expansion) * Matrix3x2::Scale(1 + expansion);
-        constexpr float k_diskEdge = k_sunRadius / k_backlightRadius;
-        frame.drawPath(edge ? *edge : outline, { PathDrawLayer{
-            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = k_rimReach },
+        const PixelPath& contour = edge ? *edge : outline;
+        // The rim fades both into the silhouette and along it with distance from the disk.
+        frame.drawPath(contour, { PathDrawLayer{
+            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = 2.65f, .falloff = GlowFalloff::Smooth },
             .brush = RadialGradient{
                 .center = source,
                 .radiusX = radiusInFigure,
                 .radiusY = radiusInFigure,
                 .stops = {
-                    { 0, rimColor }, { k_diskEdge, rimColor },
-                    { .65f, rimColor.faded(.52f) }, { 1, rimColor.withAlpha(0) }
+                    { 0, rimColor.faded(.46f) }, { .20f, rimColor.faded(.31f) },
+                    { .50f, rimColor.faded(.20f) }, { 1, rimColor.faded(k_shadedRimShare) }
                 }
             }
-        } }, rim);
+        } });
+        // Only the edge facing the light catches the narrow highlight.
+        constexpr float k_width{ 1.05f };
+        const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -k_width);
+        const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
+        frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_width) });
     }
 
     struct Neckline
@@ -925,12 +899,9 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(ridge, complexion);
 
         // Both rims narrow from the chin to a fine line where the jaw crosses the neck.
-        Color jawLight = backlight.rimColor;
-        if (backlight.colors.theme == HighWireTheme::Night)
-        {
-            const FloatPoint direction = backlight.lightDirection(frame, chin);
-            jawLight = jawLight.faded(std::clamp(direction.x * heading + direction.y, k_shadedRimShare, 1.0f));
-        }
+        const FloatPoint direction = backlight.lightDirection(frame, chin);
+        const float jawExposure = std::clamp(direction.x * heading + direction.y, k_shadedRimShare, 1.0f);
+        const Color jawLight = backlight.rimColor.faded(jawExposure);
         for (const Color color : { backlight.shadowColor, jawLight })
         {
             if (jawShare == 0 || color.isTransparent())
@@ -1078,8 +1049,7 @@ namespace ClaFi::PathArt::HighWire
         if (std::abs(c) > .2f)
         {
             const Color strandRim = backlight.rimColor.faded(.42f);
-            const FloatPoint strandOffset = colors.theme == HighWireTheme::Night
-                ? backlight.lightDirection(f, bunCenter) * .27f : FloatPoint{ -.18f * c, -.2f };
+            const FloatPoint strandOffset = backlight.lightDirection(f, bunCenter) * .27f;
             const auto drawStrand = [&](const PixelPath& strand, const Color color, const float width) {
                 // Each strand is too thin for an inner rim. Lay the light behind it.
                 if (!strandRim.isTransparent())
@@ -1716,16 +1686,14 @@ namespace ClaFi::PathArt::HighWire
         const CityColors colors = { avenue.theme };
         const bool night = avenue.theme == HighWireTheme::Night;
         const bool twilight = avenue.theme == HighWireTheme::Twilight;
-        const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFDCF1FF, 0xFFF9F9F9, 0xFFC7FF81 });
+        const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFB5E2FF, 0xFFF9F9F9, 0xFFC7FF81 });
         const float moonExposure = night || twilight
             ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
         const auto& palette = cityPalette(avenue.theme);
         const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
-        const Color sunRim = warmSun ? palette.sunGlow : palette.sunDisk;
+        const Color sunRim = warmSun ? Color::between(palette.sunGlow, palette.sunDisk, .65f) : palette.sunDisk;
         const float sunExposure = std::lerp(.665f, .30f, strength * strength);
-        const Color rim = night
-            ? Color{ 0xFFB5E2FF }.withOpacity(std::lerp(.65f, .78f, strength))
-            : (moonlit ? moonRim : sunRim).withOpacity((moonlit ? .48f : .64f) * strength);
+        const Color rim = (moonlit ? moonRim : sunRim).withOpacity(std::lerp(.65f, .78f, strength));
         // Keep some daylight on the figure even as she crosses the sun.
         const Backlight backlight{
             avenue.frame.toCanvas.transform(source),
