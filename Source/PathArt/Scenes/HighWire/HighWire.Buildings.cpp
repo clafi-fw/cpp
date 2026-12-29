@@ -1041,7 +1041,9 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const float ground = avenue.height - avenue.horizon;
         const float span = ground * building.front;
-        const float reflectance = isEndWall ? .47f : .70f;
+        const bool isWestEnd = isEndWall && building.index == k_loungingCatBuilding;
+        const bool subdued = isEndWall && !isWestEnd;
+        const float reflectance = subdued ? .47f : .70f;
         const auto glass = [&](const LinearLight emission) {
             const auto reflected = [&](const Color color) {
                 return (LinearLight::From(haze(color), reflectance) + emission).displayColor();
@@ -1056,19 +1058,22 @@ namespace ClaFi::PathArt::HighWire
         const bool isLeftStreetWall = !isEndWall && building.side < 0;
         const float distance = isLeftStreetWall ? 1.75f : std::lerp(2.7f, 3.3f, pseudoRandom(building.index, 34));
         const int sourceSide = isEndWall ? building.side : -building.side;
-        const float curb = isEndWall ? 2.4f * building.faceWidth : distance * building.curb;
+        const float endCurb = (isWestEnd ? 1.75f : 2.4f) * building.faceWidth;
+        const float curb = isEndWall ? endCurb : distance * building.curb;
         const float slope = isLeftStreetWall ? 96.0f / curb : .11f * pseudoRandom(building.index, 9);
         const float horizonOffset = isLeftStreetWall ? -25.0f : 0.0f;
-        // On the end wall the reflected street recedes toward the outer edge.
-        const float front = isEndWall ? .72f * building.front : building.front / distance;
-        const float back = isEndWall ? front - building.faceWidth * building.front / curb : building.back / distance;
+        // The west end faces the occupied block across the side street.
+        const float endDepth = isWestEnd ? sideStreetWallDepths().first : building.front;
+        const float scale = isWestEnd ? building.front / endDepth : 1.0f;
+        const float front = isEndWall ? .72f * endDepth : building.front / distance;
+        const float back = isEndWall ? front - building.faceWidth * endDepth / curb : building.back / distance;
         const float corner = building.wallPoint(avenue, building.front, 0).x;
         const WindowProjection projection{
             .buildingSide = sourceSide,
             .alongStreet = { -sourceSide * curb, 0 },
             .downWall = { 0, ground },
             .curvature = 0,
-            .reflectance = isEndWall ? .34f : .42f
+            .reflectance = subdued ? .34f : .42f
         };
         struct Surface
         {
@@ -1077,15 +1082,16 @@ namespace ClaFi::PathArt::HighWire
         };
         std::vector<Surface> surfaces;
         const Color tint = haze(Color::between(sky.upper, lowSky, .46f));
-        projectStreet(avenue, projection, tint, isEndWall ? .10f : .20f, back, front,
+        projectStreet(avenue, projection, tint, subdued ? .10f : .20f, back, front,
             [&](PixelPath& path, const LinearLight light) {
                 surfaces.push_back({ std::move(path), light });
             });
         const SceneFrame reflection = frame.within(Matrix3x2{
-            .a = isEndWall ? 1 : 1 + building.side * building.centerSlope / building.curb,
-            .b = building.side * slope,
-            .e = isEndWall ? corner + building.side * curb * front : building.vanishingX,
-            .f = horizonOffset
+            .a = isEndWall ? scale : 1 + building.side * building.centerSlope / building.curb,
+            .b = isWestEnd ? 0.0f : building.side * slope,
+            .d = scale,
+            .e = isEndWall ? corner + building.side * curb * front * scale : building.vanishingX,
+            .f = isWestEnd ? 25.0f + (1 - scale) * avenue.horizon : horizonOffset
         });
         const SceneFrame mirror = reflection.within(Matrix3x2::Translation(0, avenue.horizon));
         FloatPoint lowerLineOffset = {};
