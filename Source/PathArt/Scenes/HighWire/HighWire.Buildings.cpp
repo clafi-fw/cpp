@@ -887,10 +887,15 @@ namespace ClaFi::PathArt::HighWire
         return std::midpoint(depth(firstBay), depth(firstBay + 1));
     }
 
-    std::array<ShopSign, 2> lowerShopSigns(const Avenue& avenue, const Building& building)
+    float shopSignElevation(const Avenue& avenue, const Building& building)
     {
         const float story = (avenue.height - avenue.horizon - building.roof) / building.heightInStories;
-        const float center = building.roof + (building.floors - k_shopSignCenterInStories) * story;
+        return building.roof + (building.floors - k_shopSignCenterInStories) * story;
+    }
+
+    std::array<ShopSign, 2> lowerShopSigns(const Avenue& avenue, const Building& building)
+    {
+        const float center = shopSignElevation(avenue, building);
         const auto sign = [&](const ShopSignKind kind, const int bay) {
             const float depth = shopSignDepth(building, bay);
             return ShopSign{ kind, building.side, depth, building.wallPoint(avenue, depth, center, -k_shopSignProjection) };
@@ -901,6 +906,35 @@ namespace ClaFi::PathArt::HighWire
         const bool showsHours = building.side < 0 ? position % 2 == 1 : position % 2 == 0;
         const ShopSignKind kind = showsHours ? ShopSignKind::Hours : ShopSignKind::DownArrow;
         return { sign(ShopSignKind::Emblem, k_windowBays - 2), sign(kind, 0) };
+    }
+
+    void drawSideStreetArrow(const Avenue& avenue, const SceneFrame& frame, const Building& building,
+        const bool isReflection)
+    {
+        const float elevation = shopSignElevation(avenue, building);
+        const float pier = building.faceWidth * std::midpoint(bayPosition(0, 0), bayPosition(1, 0));
+        const FloatPoint mount = building.wallPoint(avenue, building.front, elevation, pier);
+        // Both walls span five bays. The bracket runs parallel to the avenue, toward the camera.
+        const float extension = k_shopSignProjection * (building.front - building.back) / building.faceWidth;
+        const float depth = building.front + (isReflection ? -extension : extension);
+        const FloatPoint center = building.wallPoint(avenue, depth, elevation, pier);
+        const FloatPoint towardWall = (mount - center) * (1 / (k_shopSignProjection * depth));
+        const Matrix3x2 plane{ .a = towardWall.x, .b = towardWall.y, .e = center.x, .f = center.y };
+        const ShopSign arrow{ ShopSignKind::DownArrow, 1, depth, {} };
+        const Shop shop = shopAt(avenue.theme, building.index);
+        const AtmosphericHaze haze = avenue.streetHaze(depth);
+        const SolidColor metal{ haze(haze.colors(0xFF52454B)) };
+        const SolidColor edge{ haze(haze.colors(0xFF68565F)) };
+        const SceneFrame plate = frame.within(Matrix3x2::Translation(mount) * Matrix3x2::Scale(building.front));
+        plate.fillRoundedRectangle({ -1.4f, -5.8f, 1, 3.6f }, .45f, metal);
+        for (const float y : { -5.0f, 2.8f })
+        {
+            plate.fillCircle({ -.2f, y }, .32f, edge);
+        }
+        // The back of the case sits one unit farther down the side street.
+        const SceneFrame back = frame.within(Matrix3x2::Translation(-depth, 0) * plane * Matrix3x2::Scale(depth));
+        drawShopSignBacking(back, shop, arrow, edge, metal);
+        drawNeonShopSign(avenue, frame.within(plane), shop, arrow);
     }
 
     void forEachShopSign(const Avenue& avenue, const Building& building, const auto& visit)
@@ -1260,7 +1294,12 @@ namespace ClaFi::PathArt::HighWire
                     PathDrawLayer::Stroke(glow, tube.width)
                 });
             }
-            if (!isEndWall)
+            if (isEndWall && building.facesSideStreet())
+            {
+                const ScopedCanvasOpacity opacity{ frame.canvas, signReflectance * exposure };
+                drawSideStreetArrow(avenue, frame, building, true);
+            }
+            else if (!isEndWall)
             {
                 const Shop shop = shopAt(avenue.theme, building.index);
                 const ScopedCanvasOpacity opacity{ frame.canvas, signReflectance * exposure };
@@ -2249,5 +2288,9 @@ namespace ClaFi::PathArt::HighWire
         forEachShopSign(avenue, building, [&](const ShopSign& sign) {
             drawNeonShopSign(avenue, frame, shop, sign);
         });
+        if (building.facesSideStreet())
+        {
+            drawSideStreetArrow(avenue, frame, building, false);
+        }
     }
 }
