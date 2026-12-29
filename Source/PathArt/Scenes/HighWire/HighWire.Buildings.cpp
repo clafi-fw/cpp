@@ -1070,7 +1070,8 @@ namespace ClaFi::PathArt::HighWire
                 return Matrix3x2::Scale(-1, 1);
             }, lowerLineOffset);
         const LinearLight skyLight = LinearLight::From(haze(lowSky), reflectance);
-        const auto draw = [&](const PixelPath& panes, const LinearLight emission) {
+        const float exposure = lampExposure(avenue.theme);
+        const auto draw = [&](const PixelPath& panes, const LinearLight emission, const float signReflectance) {
             if (panes.isEmpty())
             {
                 return;
@@ -1090,15 +1091,26 @@ namespace ClaFi::PathArt::HighWire
                     PathDrawLayer::Stroke(glow, tube.width)
                 });
             }
+            if (!isEndWall)
+            {
+                const Shop shop = shopAt(avenue.theme, building.index);
+                const ScopedCanvasOpacity opacity{ frame.canvas, signReflectance * exposure };
+                for (const ShopSign& sign : shopSigns(avenue, building))
+                {
+                    // Each bracket meets the glass halfway between the sign and its reflection.
+                    const float wallX = sign.center.x + sign.side * k_shopSignProjection * sign.depth;
+                    const SceneFrame reflected = frame.within({ .a = -1, .e = 2 * wallX });
+                    drawNeonShopSign(avenue, reflected, shop, sign);
+                }
+            }
         };
-        draw(windows.unlit, {});
-        const float exposure = lampExposure(avenue.theme);
+        draw(windows.unlit, {}, .68f);
         const LinearLight scattered = haze.scatteredLight(exposure);
         for (std::size_t i = 0; i < windows.lit.size(); ++i)
         {
-            draw(windows.lit[i], LinearLight::From(roomLight(lamp, i), exposure) + scattered);
+            draw(windows.lit[i], LinearLight::From(roomLight(lamp, i), exposure) + scattered, .40f);
         }
-        draw(windows.behindNeon, LinearLight::From(lamp, .06f * exposure));
+        draw(windows.behindNeon, LinearLight::From(lamp, .06f * exposure), 0);
     }
 
     struct Curtains
