@@ -6,6 +6,7 @@ import ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Pedestrians;
 import ClaFi.PathArt.HighWire.Railway;
 import ClaFi.PathArt.HighWire.Skyline;
+import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.HighWire.StreetLights;
 import ClaFi.PathArt.HighWire.Traffic;
@@ -841,6 +842,12 @@ namespace ClaFi::PathArt
             }
             const FloatPoint layerShift = citySway * (k_horizonParallax + k_buildingDepths[layer]);
             city.buildings[layer].draw(frame, layerShift, viewDetail);
+            forEachBuilding(street, k_buildingLayerEdges[layer], k_buildingLayerEdges[layer + 1], [&](const Building& building) {
+                if (shopPaint(city.lighting, building.index).kind == ShopKind::Coffee && !projection.reachesBuilding(building.back))
+                {
+                    drawCoffeeSteam(street, building, layerShift, cycle);
+                }
+            });
             city.trafficReflections.draw(frame.canvas, layer);
             if (layer + 1 == city.buildings.size())
             {

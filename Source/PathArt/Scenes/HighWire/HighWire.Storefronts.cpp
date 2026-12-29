@@ -6,6 +6,7 @@ import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
+import ClaFi.Core.System.Utils;
 
 import ClaFi.StdLib;
 
@@ -492,9 +493,9 @@ namespace ClaFi::PathArt::HighWire
         const Color china = sampleColor(paint, 0xFFFFF1CF);
         const Color espresso = sampleColor(paint, 0xFF4D211D);
         drawDisplayShadow(frame, paint, 33, 54);
-        frame.fillEllipse({ -2, 30 }, 48, 11, turnedFinish(paint, glaze, -48, 48));
-        frame.fillEllipse({ -2, 27 }, 48, 11, turnedFinish(paint, china, -48, 48));
-        frame.fillEllipse({ -4, 27 }, 32, 7, SolidColor{ paint.ink.withOpacity(.55f) });
+        frame.fillEllipse({ -6, 30 }, 44, 11, turnedFinish(paint, glaze, -44, 44));
+        frame.fillEllipse({ -6, 27 }, 44, 11, turnedFinish(paint, china, -44, 44));
+        frame.fillEllipse({ -6, 27 }, 32, 7, SolidColor{ paint.ink.withOpacity(.55f) });
 
         PixelPath handle;
         handle.moveTo(24, -10);
@@ -706,16 +707,116 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawShopSample(const SceneFrame& frame, const DisplayPaint& paint, const ShopKind kind,
-        const bool isAvenueFace, const float bayStart, const FloatPoint base, const float width, const float height,
-        const float slope)
+    struct DisplaySpace
     {
-        const bool primary = bayStart == (isAvenueFace ? k_shelfBay.start : k_counterBay.start);
-        // Keep the sample upright. A sloping sill needs extra clearance under wide details such as the saucer.
-        const auto model = [&](const float breadth, const float rise, const float overhang) {
+        FloatPoint base;
+        float width;
+        float height;
+        float slope;
+
+        // A sloping sill needs extra clearance under wide details such as the saucer.
+        Matrix3x2 model(const float breadth, const float rise, const float overhang) const
+        {
             const float scale = std::min(width / breadth, height / (rise + std::abs(slope) * overhang));
             const FloatPoint center{ base.x, base.y - .48f * height };
-            return frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(scale));
+            return Matrix3x2::Translation(center) * Matrix3x2::Scale(scale);
+        }
+
+        Matrix3x2 mug() const
+        {
+            const float towardAvenue = slope > 0 ? -1.0f : 1.0f;
+            return model(104, 93, 47) * Matrix3x2::Translation(0, 31) * Matrix3x2::Scale(towardAvenue, 1);
+        }
+    };
+
+    // The cached cup and its animated steam share the same position in the window.
+    DisplaySpace cafeWindow(const Avenue& avenue, const Building& building, const float ground,
+        const float story, const float crown, const DisplayBay bay)
+    {
+        const float first = std::lerp(building.back, building.front, bay.start);
+        const float last = std::lerp(building.back, building.front, bay.end);
+        // Depth is reciprocal distance. Bisect the bay on the shop floor.
+        const float depth = 1 / std::midpoint(1 / first, 1 / last);
+        const auto sill = [&](const float position, const float inset) {
+            return building.wallPoint(avenue, position, ground - k_sillTop * story, inset * story);
+        };
+        const FloatPoint far = sill(first, k_innerEdge);
+        const FloatPoint near = sill(last, k_innerEdge);
+        const float x = sill(depth, k_innerEdge).x;
+        const float width = 2 * std::min((x - far.x) * building.side, (sill(last, 0).x - x) * building.side);
+        const FloatPoint base = sill(depth, bay.start == k_shelfBay.start ? k_glassInset : k_innerEdge);
+        return { base, width, (crown - k_sillTop) * story * depth, (near.y - far.y) / (near.x - far.x) };
+    }
+
+    void drawCoffeeSteam(const Avenue& avenue, const Building& building, const FloatPoint layerShift, const float cycle)
+    {
+        const float ground = avenue.height - avenue.horizon;
+        const float story = (ground - building.roof) / building.heightInStories;
+        const DisplaySpace window = cafeWindow(avenue, building, ground, story, k_archCrown, k_shelfBay);
+        if (window.width <= 0)
+        {
+            return;
+        }
+        const SceneFrame wall = avenue.frame.within(Matrix3x2::Translation(layerShift * (1 / avenue.scale)));
+        const SceneFrame cup = wall.within(window.mug());
+        if (!isVisible(cup, { -54, -114, 42, -12 }))
+        {
+            return;
+        }
+
+        PixelPath arch;
+        addArchedWindow(arch, [&](const float along, const float height) {
+            const float depth = std::lerp(building.back, building.front, along);
+            return building.wallPoint(avenue, depth, ground - story * height, story * k_glassInset);
+        }, k_shelfBay.start, k_shelfBay.end, k_sillTop, k_archCrown - k_archRise, k_archCrown);
+        const ScopedCanvasClip clip{ wall.canvas, arch, &wall.toCanvas };
+        const AtmosphericHaze haze = avenue.streetHaze(building.front);
+        const Color light = shopAt(avenue.theme, building.index).windowLight;
+        const Color vapor = haze(Color::between(haze.colors(0xFFFFF8E9), light, .21f));
+        const float phase = k_2Pi * cycle;
+        const float offset = building.index * 1.73f;
+
+        // Carry the bends and changes in density upward. The vapor spreads as it cools.
+        Brush brush = RadialGradient{
+            .stops = { { 0, vapor }, { .20f, vapor }, { .54f, vapor }, { 1, vapor.withOpacity(0) } }
+        };
+        auto& mist = std::get<RadialGradient>(brush);
+        for (const float side : { -1.0f, 1.0f })
+        {
+            const auto plume = [&](const float t) -> FloatPoint {
+                const float drift = std::sin(5 * t - 7 * phase + offset);
+                const float curl = std::sin(10 * t - 23 * phase + side * 1.2f + offset);
+                const float ripple = std::sin(18 * t - 41 * phase + side * 2.8f);
+                const float x = -6 + 6 * side + t * (12 * drift + 10 * curl + 3.8f * ripple);
+                return { x, -18 - 83 * t };
+            };
+            constexpr int k_samples{ 36 };
+            FloatPoint previous = plume(0);
+            for (int i = 1; i < k_samples; ++i)
+            {
+                const float t = static_cast<float>(i) / k_samples;
+                const FloatPoint center = plume(t);
+                const float tilt = std::atan2(center.x - previous.x, previous.y - center.y);
+                previous = center;
+                const float eddy = .5f + .5f * std::sin(13 * t - 29 * phase + side + offset);
+                const float density = smoothStep(0, .13f, t) * (1 - smoothStep(.43f, 1, t));
+                const float opacity = density * (.15f + .20f * eddy);
+                mist.radiusX = 3.5f + t * (4 + 8 * eddy);
+                mist.radiusY = 7 + 4 * t;
+                mist.stops[0].color = vapor.withOpacity(opacity);
+                mist.stops[1].color = vapor.withOpacity(.67f * opacity);
+                mist.stops[2].color = vapor.withOpacity(.18f * opacity);
+                cup.fillEllipse(center, mist.radiusX, mist.radiusY, brush, tilt);
+            }
+        }
+    }
+
+    void drawShopSample(const SceneFrame& frame, const DisplayPaint& paint, const ShopKind kind,
+        const bool isAvenueFace, const float bayStart, const DisplaySpace& space)
+    {
+        const bool primary = bayStart == (isAvenueFace ? k_shelfBay.start : k_counterBay.start);
+        const auto model = [&](const float breadth, const float rise, const float overhang) {
+            return frame.within(space.model(breadth, rise, overhang));
         };
         switch (kind)
         {
@@ -736,9 +837,7 @@ namespace ClaFi::PathArt::HighWire
             case ShopKind::Coffee:
                 if (primary)
                 {
-                    const float towardAvenue = slope > 0 ? -1.0f : 1.0f;
-                    const Matrix3x2 pose = Matrix3x2::Translation(0, 23) * Matrix3x2::Scale(towardAvenue, 1);
-                    drawCoffeeCup(model(104, 93, 47).within(pose), paint);
+                    drawCoffeeCup(frame.within(space.mug()), paint);
                 }
                 else
                 {
@@ -749,7 +848,7 @@ namespace ClaFi::PathArt::HighWire
                 drawPetFigure(model(94, 103, primary ? 52.0f : 40.0f), paint, primary);
                 break;
             case ShopKind::Glasses:
-                drawSpectacles(model(104, 85, 36), paint, primary, slope);
+                drawSpectacles(model(104, 85, 36), paint, primary, space.slope);
                 break;
         }
     }
@@ -1005,25 +1104,22 @@ namespace ClaFi::PathArt::HighWire
                 const bool nearPets = shop.kind == ShopKind::Pets && building.isLastInRow();
                 // Only the strip visible through both faces of the jamb can frame the display.
                 forEachWindow(cornerDisplay, [&](const float start, const float end) {
+                    if (cafe)
+                    {
+                        const DisplaySpace window = cafeWindow(avenue, building, ground, story, crown, { start, end });
+                        if (window.width > 0)
+                        {
+                            drawShopSample(frame, samples, shop.kind, isAvenueFace, start, window);
+                        }
+                        return;
+                    }
                     const FloatPoint far = back(start, k_sillTop);
                     const FloatPoint near = back(end, k_sillTop);
                     const float left = isAvenueFace ? far.x : atHeight(start, k_sillTop).x;
                     const float right = isAvenueFace ? atHeight(end, k_sillTop).x : near.x;
                     const bool puppy = nearPets && start == k_counterBay.start;
-                    float x = std::midpoint(left, right);
-                    float width = (right - left) * building.side;
-                    if (cafe)
-                    {
-                        // Depth is reciprocal distance. The midpoint on the shop floor divides the projected bay unevenly.
-                        const float first = std::lerp(building.back, building.front, start);
-                        const float last = std::lerp(building.back, building.front, end);
-                        x = std::lerp(far.x, near.x, first / (first + last));
-                        width = 2 * std::min((x - left) * building.side, (right - x) * building.side);
-                    }
-                    else if (puppy)
-                    {
-                        x = std::lerp(left, right, .35f);
-                    }
+                    const float x = puppy ? std::lerp(left, right, .35f) : std::midpoint(left, right);
+                    const float width = (right - left) * building.side;
                     if (width <= 0)
                     {
                         return;
@@ -1035,12 +1131,8 @@ namespace ClaFi::PathArt::HighWire
                     // Set the nearest puppy back so its paws meet the lower edge of the opening shot.
                     const float size = puppy || sideDisplay ? .88f : 1.0f;
                     const float y = puppy ? base - .12f * height : base;
-                    if (cafe && start == k_shelfBay.start)
-                    {
-                        x = pane(along, k_sillTop).x;
-                    }
-                    drawShopSample(frame, samples, shop.kind, isAvenueFace, start, { x, y },
-                        size * width, size * height, slope);
+                    drawShopSample(frame, samples, shop.kind, isAvenueFace, start,
+                        { { x, y }, size * width, size * height, slope });
                 });
             }
             if (!cafe)
