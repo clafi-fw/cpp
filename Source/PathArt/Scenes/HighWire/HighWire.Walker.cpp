@@ -88,6 +88,7 @@ namespace ClaFi::PathArt::HighWire
         }
 
         [[nodiscard]] Color shade(Color base) const;
+        [[nodiscard]] FloatPoint lightDirection(const SceneFrame& frame, FloatPoint point) const;
         void drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge = nullptr,
             const PixelPath* shadowOutline = nullptr, float shadowReach = k_rimReach) const;
     };
@@ -105,6 +106,16 @@ namespace ClaFi::PathArt::HighWire
         return { lift(base.red), lift(base.green), lift(base.blue), base.alpha };
     }
 
+    FloatPoint Backlight::lightDirection(const SceneFrame& frame, const FloatPoint point) const
+    {
+        // The figure turns and the feet mirror independently. Project the light into each part's frame.
+        const FloatPoint delta = frame.toCanvas.inverse().transform(centerOnCanvas) - point;
+        // Ease the offset through zero as a foot crosses the moon.
+        const float minimum = colors.theme == HighWireTheme::Night
+            ? radiusInFigure * (k_sunRadius / k_backlightRadius) : 1.0f;
+        return delta / std::max(minimum, delta.length());
+    }
+
     void Backlight::drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge,
         const PixelPath* shadowOutline, const float shadowReach) const
     {
@@ -119,18 +130,28 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
+        const bool night = colors.theme == HighWireTheme::Night;
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
-        if (!shadowColor.isTransparent())
+        if (night || !shadowColor.isTransparent())
         {
-            // Move the cutout toward the light to shade the opposite edge inside the silhouette.
-            const FloatPoint towardLight = source - bounds->center();
-            const FloatPoint offset = towardLight * (.58f * k_rimReach / std::max(1.0f, towardLight.length()));
+            const FloatPoint direction = lightDirection(frame, bounds->center());
             PixelPath outside = silhouette;
             outside.setFillRule(FillRule::EvenOdd);
             outside.addRect(bounds->inflated(3 * shadowReach));
-            frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
-                Matrix3x2::Translation(offset));
+            if (!shadowColor.isTransparent())
+            {
+                // Move the cutout toward the light to shade the opposite edge inside the silhouette.
+                frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
+                    Matrix3x2::Translation(direction * (.58f * k_rimReach)));
+            }
+            if (night)
+            {
+                // Slide the same cutout away from the moon to expose the edge facing it.
+                const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -1.05f);
+                const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
+                frame.drawPath(edge ? *edge : outline, { PathDrawLayer::OuterGlow(rimColor, k_rimReach) });
+                return;
+            }
         }
         if (rimColor.isTransparent())
         {
@@ -138,6 +159,7 @@ namespace ClaFi::PathArt::HighWire
         }
 
         // Keep the rim within half its reach of the silhouette, even at the corner farthest from the source.
+        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
         const FloatPoint farthest = (bounds->bottomRight() - source).componentMax(source - bounds->topLeft());
         const float expansion = std::min(.006f, .5f * k_rimReach / std::max(1.0f, farthest.length()));
         const Matrix3x2 rim = Matrix3x2::Translation(source * -expansion) * Matrix3x2::Scale(1 + expansion);
@@ -887,7 +909,13 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(ridge, complexion);
 
         // Both rims narrow from the chin to a fine line where the jaw crosses the neck.
-        for (const Color color : { backlight.shadowColor, backlight.rimColor })
+        Color jawLight = backlight.rimColor;
+        if (backlight.colors.theme == HighWireTheme::Night)
+        {
+            const FloatPoint direction = backlight.lightDirection(frame, chin);
+            jawLight = jawLight.faded(std::clamp(direction.x * heading + direction.y, 0.0f, 1.0f));
+        }
+        for (const Color color : { backlight.shadowColor, jawLight })
         {
             if (jawShare == 0 || color.isTransparent())
             {
@@ -1034,12 +1062,14 @@ namespace ClaFi::PathArt::HighWire
         if (std::abs(c) > .2f)
         {
             const Color strandRim = backlight.rimColor.faded(.42f);
+            const FloatPoint strandOffset = colors.theme == HighWireTheme::Night
+                ? backlight.lightDirection(f, bunCenter) * .27f : FloatPoint{ -.18f * c, -.2f };
             const auto drawStrand = [&](const PixelPath& strand, const Color color, const float width) {
                 // Each strand is too thin for an inner rim. Lay the light behind it.
                 if (!strandRim.isTransparent())
                 {
                     f.drawPath(strand, SolidColor{ strandRim }, width + .46f,
-                        StrokeCap::Round, Matrix3x2::Translation(-.18f * c, -.2f));
+                        StrokeCap::Round, Matrix3x2::Translation(strandOffset));
                 }
                 f.drawPath(strand, SolidColor{ hairLight.shade(color) }, width);
             };
@@ -1675,12 +1705,14 @@ namespace ClaFi::PathArt::HighWire
         const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
         const Color sunRim = warmSun ? palette.sunGlow : palette.sunDisk;
         const float sunExposure = std::lerp(.665f, .30f, strength * strength);
-        const Color rim = moonlit ? moonRim : sunRim;
+        const Color rim = avenue.theme == HighWireTheme::Night
+            ? Color{ 0xFFB5E2FF }.withOpacity(std::lerp(.65f, .78f, strength))
+            : (moonlit ? moonRim : sunRim).withOpacity((moonlit ? .48f : .64f) * strength);
         // Keep some daylight on the figure even as she crosses the sun.
         const Backlight backlight{
             avenue.frame.toCanvas.transform(source),
             k_backlightRadius / crossing.scale,
-            rim.withOpacity((moonlit ? .48f : .64f) * strength),
+            rim,
             colors(k_walkerShadow).withOpacity(.34f * smoothStep(.65f, .10f, strength)),
             moonlit ? moonExposure : sunExposure,
             moonlit,
