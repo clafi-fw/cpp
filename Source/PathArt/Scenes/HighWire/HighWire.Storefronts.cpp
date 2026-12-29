@@ -154,210 +154,6 @@ namespace ClaFi::PathArt::HighWire
         AtmosphericHaze haze;
     };
 
-    void drawVinylRecord(const SceneFrame& display, const FloatPoint center, const float radius, const DisplayPaint& paint)
-    {
-        const SceneFrame record = display.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(radius));
-        const Color vinyl = Color::between(paint.ink, paint.haze.colors(0xFF24222D), .84f);
-        record.fillCircle({}, 1, SolidColor{ paint.haze(vinyl) });
-        PixelPath grooves;
-        grooves.moveTo(.22f, -.80f);
-        grooves.quadTo({ .67f, -.69f }, { .81f, -.23f });
-        grooves.moveTo(.17f, -.64f);
-        grooves.quadTo({ .52f, -.55f }, { .65f, -.18f });
-        grooves.moveTo(.73f, .26f);
-        grooves.quadTo({ .59f, .66f }, { .23f, .75f });
-        record.drawPath(grooves, SolidColor{ paint.haze(Color::between(vinyl, paint.ivory, .49f)) }, .06f);
-        record.fillCircle({}, .35f, SolidColor{ paint.haze(Color::between(paint.ivory, paint.haze.colors(0xFFF5AC59), .85f)) });
-        record.fillCircle({}, .095f, SolidColor{ paint.haze(vinyl) });
-    }
-
-    void drawShopMerchandise(const SceneFrame& shelf, const ShopKind kind, const DisplayPaint& paint)
-    {
-        const SolidColor ink{ paint.haze(paint.ink) };
-        const SolidColor accent{ paint.haze(paint.accent) };
-        const SolidColor ivory{ paint.haze(paint.ivory) };
-        switch (kind)
-        {
-            case ShopKind::Coffee:
-            {
-                // Espresso machine and a grinder with a glass hopper.
-                shelf.fillRectangle({ 3, -5.4f, 5, 0 }, ink);
-                shelf.fillRoundedRectangle({ 2.4f, -7.5f, 16, -3.9f }, 1.0f, accent);
-                shelf.fillRectangle({ 3, -1, 16, 0 }, ink);
-                for (const float x : { 7.0f, 12.0f })
-                {
-                    shelf.fillRectangle({ x, -4, x + 1, -2.9f }, ink);
-                    shelf.fillRoundedRectangle({ x - 1, -2.7f, x + 1.8f, -.9f }, .6f, ivory);
-                }
-                PixelPath hopper;
-                addQuad(hopper, { 20, -8 }, { 26, -8 }, { 24.2f, -4 }, { 21.8f, -4 });
-                shelf.fillPath(hopper, accent);
-                shelf.fillRoundedRectangle({ 20.8f, -4.4f, 25.2f, 0 }, .6f, ink);
-                break;
-            }
-            case ShopKind::Records:
-            {
-                const SceneFrame sleeve = shelf.within(Matrix3x2::Translation(6, -.8f) * Matrix3x2::Rotation(-.08f));
-                drawVinylRecord(shelf, { 19, -5.5f }, 5.6f, paint);
-                sleeve.fillRectangle({ 0, -10.8f, 11.4f, 0 }, ivory);
-                PixelPath cover;
-                addQuad(cover, { 0, -3.7f }, { 11.4f, -9.5f }, { 11.4f, -6.6f }, { 0, -.8f });
-                sleeve.fillPath(cover, accent);
-                break;
-            }
-            case ShopKind::IceCream:
-            {
-                // The scoops sit behind the curved glass of the freezer.
-                PixelPath caseGlass;
-                caseGlass.moveTo(2, 0);
-                caseGlass.lineTo(2, -3.5f);
-                caseGlass.quadTo({ 2, -7.5f }, { 6, -7.5f });
-                caseGlass.lineTo(19, -7.5f);
-                caseGlass.lineTo(19, 0);
-                shelf.drawPath(caseGlass, ink, .65f);
-                shelf.fillEllipse({ 5.8f, -2.6f }, 2.5f, 1.9f, accent);
-                shelf.fillEllipse({ 10.7f, -2.6f }, 2.6f, 2.6f, ivory);
-                shelf.fillEllipse({ 15.8f, -2.6f }, 2.5f, 2.1f, accent);
-                shelf.fillRectangle({ 1.6f, -2.8f, 19.4f, 0 }, ink);
-                PixelPath cones;
-                for (const float x : { 23.0f, 26.5f })
-                {
-                    cones.moveTo(x - 1.7f, -6.2f);
-                    cones.lineTo(x, 0);
-                    cones.lineTo(x + 1.7f, -6.2f);
-                    cones.close();
-                }
-                shelf.fillPath(cones, accent);
-                break;
-            }
-            case ShopKind::Glasses:
-            {
-                constexpr float k_lensY{ -11 };
-                shelf.fillRectangle({ 5, -1.1f, 25, 0 }, accent);
-                shelf.fillRectangle({ 14.5f, k_lensY - 1, 15.5f, -.8f }, accent);
-                PixelPath spectacles;
-                for (const float x : { 10.1f, 19.9f })
-                {
-                    spectacles.addCubicEllipse({ x, k_lensY }, 3.8f, 2.7f);
-                }
-                spectacles.moveTo(13.9f, k_lensY - .3f);
-                spectacles.quadTo({ 15, k_lensY - 1.7f }, { 16.1f, k_lensY - .3f });
-                spectacles.moveTo(6.4f, k_lensY - .8f);
-                spectacles.lineTo(4, k_lensY - 2);
-                spectacles.moveTo(23.6f, k_lensY - .8f);
-                spectacles.lineTo(26, k_lensY - 2);
-                shelf.drawPath(spectacles, ink, 1.15f);
-                break;
-            }
-        }
-    }
-
-    void drawIceCreamCone(const SceneFrame& display, const DisplayPaint& paint)
-    {
-        const SolidColor ink{ paint.haze(paint.ink) };
-        const SolidColor berry{ paint.haze(Color::between(paint.accent, paint.haze.colors(0xFFBD496C), .70f)) };
-        const SolidColor wafer{ paint.haze(paint.haze.colors(0xFFE5A560)) };
-        const SolidColor ivory{ paint.haze.glowing(paint.ivory) };
-
-        display.fillEllipse({}, 3.8f, .52f, ink);
-        display.fillRectangle({ -.48f, -3.8f, .48f, 0 }, ink);
-        PixelPath cone;
-        cone.moveTo(-4.4f, -12);
-        cone.lineTo(0, -1.6f);
-        cone.lineTo(4.4f, -12);
-        cone.close();
-        display.fillPath(cone, wafer);
-        PixelPath waffle;
-        for (const float side : { -1.0f, 1.0f })
-        {
-            waffle.moveTo(side * 3.6f, -11);
-            waffle.lineTo(-side * 1.6f, -5.8f);
-            waffle.moveTo(side * .4f, -11);
-            waffle.lineTo(-side * 2.6f, -8);
-        }
-        display.drawPath(waffle, SolidColor{ paint.haze(paint.haze.colors(0xFFB97448)) }, .46f);
-        display.fillRoundedRectangle({ -2.4f, -4.8f, 2.4f, -3.9f }, .44f, ink);
-        display.fillRoundedRectangle({ -4.6f, -12, 4.6f, -10.6f }, .55f, wafer);
-
-        display.fillCircle({ -2.15f, -13.6f }, 3.25f, berry);
-        display.fillCircle({ 2.15f, -13.6f }, 3.25f, ink);
-        display.fillCircle({ 0, -17.5f }, 3.6f, ivory);
-        PixelPath stem;
-        stem.moveTo(0, -21);
-        stem.quadTo({ .2f, -22.6f }, { 1.7f, -23.2f });
-        display.drawPath(stem, ink, .42f);
-        display.fillCircle({ 0, -21 }, 1.15f, berry);
-    }
-
-    void drawCounterDisplay(const SceneFrame& counter, const ShopKind kind, const DisplayPaint& paint)
-    {
-        const SolidColor ink{ paint.haze(paint.ink) };
-        const SolidColor accent{ paint.haze(paint.accent) };
-        const SolidColor ivory{ paint.haze(paint.ivory) };
-        switch (kind)
-        {
-            case ShopKind::Coffee:
-            {
-                counter.fillEllipse({}, 3.7f, .7f, ink);
-                counter.fillRectangle({ -.55f, -6.5f, .55f, 0 }, ink);
-                counter.fillEllipse({ 0, -6.6f }, 7, 1, accent);
-                counter.fillRoundedRectangle({ -2.7f, -9.3f, 0, -7.3f }, .7f, ivory);
-                for (const float x : { -8.5f, 8.5f })
-                {
-                    const float outerLeg = x + std::copysign(2.3f, x);
-                    const float innerLeg = x - std::copysign(1.8f, x);
-                    counter.drawLine({ outerLeg, -6.7f }, { outerLeg, 0 }, ink, .58f);
-                    counter.drawLine({ innerLeg, -3.7f }, { innerLeg, 0 }, ink, .58f);
-                    counter.fillRoundedRectangle({ outerLeg - .8f, -7.4f, outerLeg + .8f, -5.3f }, .5f, accent);
-                    counter.fillEllipse({ x, -3.5f }, 2.9f, .9f, ink);
-                }
-                break;
-            }
-            case ShopKind::Records:
-            {
-                drawVinylRecord(counter, { 3.5f, -5.2f }, 6, paint);
-                const SceneFrame sleeve = counter.within(Matrix3x2::Translation(-9.4f, 0) * Matrix3x2::Rotation(-.06f));
-                const Color coverPaint = Color::between(paint.accent, paint.haze.colors(0xFFB75E4E), .85f);
-                sleeve.fillRectangle({ 0, -10.5f, 10.8f, 0 }, SolidColor{ paint.haze(coverPaint) });
-                PixelPath cover;
-                cover.moveTo(0, -.8f);
-                cover.lineTo(4.6f, -7.5f);
-                cover.lineTo(8.4f, -.8f);
-                cover.close();
-                sleeve.fillPath(cover, ivory);
-                break;
-            }
-            case ShopKind::IceCream:
-            {
-                counter.drawLine({ 1, -6 }, { 4.6f, -11 }, accent, 1.3f);
-                counter.fillCircle({ -2.2f, -6 }, 2.2f, accent);
-                counter.fillCircle({ 1.4f, -6.6f }, 2.5f, ivory);
-                PixelPath bowl;
-                bowl.moveTo(-5.5f, -6);
-                bowl.lineTo(5.5f, -6);
-                bowl.quadTo({ 4, -2.4f }, { .7f, -2 });
-                bowl.lineTo(.7f, -.9f);
-                bowl.lineTo(3.2f, 0);
-                bowl.lineTo(-3.2f, 0);
-                bowl.lineTo(-.7f, -.9f);
-                bowl.lineTo(-.7f, -2);
-                bowl.quadTo({ -4, -2.4f }, { -5.5f, -6 });
-                bowl.close();
-                counter.fillPath(bowl, ink);
-                break;
-            }
-            case ShopKind::Glasses:
-            {
-                counter.fillRectangle({ -3.5f, -5, -2.5f, -.7f }, ink);
-                counter.fillEllipse({ -3, -.6f }, 3.8f, .7f, ink);
-                counter.fillEllipse({ -3, -7.2f }, 3.4f, 4.1f, ink, -.18f);
-                counter.fillEllipse({ -3, -7.3f }, 2.7f, 3.4f, ivory, -.18f);
-                counter.fillRoundedRectangle({ 2.5f, -2.4f, 9.4f, 0 }, 1.1f, accent);
-                break;
-            }
-        }
-    }
-
     void drawRentalNotice(const SceneFrame& frame, const FloatRect& glass, const bool firstWord, const DisplayPaint& paint)
     {
         PixelPath letters;
@@ -492,9 +288,9 @@ namespace ClaFi::PathArt::HighWire
         } };
     }
 
-    PathDrawLayer shopWindowGlow(const Color light, const float height)
+    PathDrawLayer shopWindowGlow(const Color light, const float height, const float opacity = k_shopWindowGlowOpacity)
     {
-        return PathDrawLayer::OuterGlow(light.withOpacity(k_shopWindowGlowOpacity),
+        return PathDrawLayer::OuterGlow(light.withOpacity(opacity),
             k_displayGlowShare * height, StrokeCap::Round, GlowFalloff::Smooth);
     }
 
@@ -523,13 +319,26 @@ namespace ClaFi::PathArt::HighWire
         frame.drawPath(windows, { shopWindowGlow(haze.glowing(shop.windowLight), bottom.y - top.y) });
     }
 
+    constexpr float k_sillTop = k_shopWindowSill + .10f;
+    constexpr float k_sillBase = k_shopWindowSill - k_sillThickness;
+    constexpr float k_glassInset{ .047f };
+    constexpr float k_innerEdge{ .135f };
+    constexpr float k_jambWidth = (k_shopDoorStart - k_counterBay.end) / (k_shopDoorEnd - k_shopDoorStart);
+    constexpr float k_passageLength{ 2 };
+
+    float recessedDepth(const float depth, const float stories)
+    {
+        // The end wall and both sides of the passage recede toward the avenue's vanishing point.
+        constexpr float k_storyDepth{ .037f };
+        return depth / (1 + depth * k_storyDepth * stories);
+    }
+
     void drawStorefront(const Avenue& avenue, const SceneFrame& frame, const Building& building,
         const float ground, const float story, const Shop& shop, const Color streetPaint,
         const Color endPaint, const Color endGlass, const bool hasEndStorefront, const float archDrop)
     {
         const AtmosphericHaze haze = avenue.streetHaze(building.front);
         const Color displayLight = haze.glowing(shop.windowLight);
-        const bool cafe = shop.kind == ShopKind::Coffee;
         const float crown = k_archCrown - archDrop;
         const float transom = k_transom - archDrop;
         const float transomTop = transom + k_transomHeight;
@@ -540,6 +349,61 @@ namespace ClaFi::PathArt::HighWire
             {
                 visit(k_shopDoorStart, k_shopDoorEnd);
             }
+        };
+        const float farDepth = std::lerp(building.back, building.front, k_shopDoorStart);
+        const float nearDepth = std::lerp(building.back, building.front, k_shopDoorEnd);
+        const FloatPoint farJamb = building.wallPoint(avenue, farDepth, ground);
+        const FloatPoint nearJamb = building.wallPoint(avenue, nearDepth, ground);
+        const float passageWidth = std::abs(nearJamb.x - farJamb.x) / farDepth;
+        const auto drawRoom = [&](const bool nextToPassage, const Color ink) {
+            if (passageWidth == 0)
+            {
+                return;
+            }
+            const float depth = nextToPassage ? nearDepth : building.back;
+            const float front = nextToPassage ? building.front : farDepth;
+            // At a glazed end wall the partition meets the first mullion.
+            const float corner = nextToPassage && hasEndStorefront
+                ? std::max(k_passageLength, building.faceWidth * k_counterBay.end / passageWidth) : k_passageLength;
+            const auto onWall = [&](const float along, const float height, const float inset = 0.0f) {
+                return building.wallPoint(avenue, recessedDepth(depth, -inset), ground - height * story, along * passageWidth);
+            };
+            const auto wallPanel = [&](const float start, const float end, const float low, const float high,
+                const Color color, const float inset = 0.0f) {
+                const FloatRect panel = FloatRect::FromPoints(onWall(start, low, inset), onWall(end, high, inset));
+                frame.fillRectangle(panel, SolidColor{ color });
+            };
+            // Both views of the room share the corner where the skirting turns along the avenue.
+            const auto atBack = [&](const float height) {
+                return building.wallPoint(avenue, front, ground - height * story, passageWidth * corner);
+            };
+            const auto sidePanel = [&](const float low, const float high, const Color color) {
+                PixelPath side;
+                addQuad(side, onWall(corner, low), onWall(corner, high), atBack(high), atBack(low));
+                frame.fillPath(side, SolidColor{ color });
+            };
+            sidePanel(0, k_shopFacadeFloors, ink.withOpacity(.075f));
+            sidePanel(0, k_sillBase, ink.withOpacity(.085f));
+            wallPanel(0, corner, 0, k_shopFacadeFloors, ink.withOpacity(nextToPassage ? .18f : .12f));
+            wallPanel(0, corner, 0, k_sillBase, ink.withOpacity(.08f));
+            if (!nextToPassage)
+            {
+                return;
+            }
+
+            // The passage window is also visible from inside, through the nearer display glass.
+            constexpr float k_end = k_passageLength - k_jambWidth;
+            wallPanel(k_jambWidth, k_end, k_sillTop, crown, displayLight.withOpacity(.39f));
+            wallPanel(k_jambWidth, k_end, k_shopWindowSill, k_sillTop, ink.withOpacity(.30f), k_innerEdge);
+            wallPanel(k_jambWidth, k_end, k_sillBase, k_shopWindowSill, ink.withOpacity(.16f), k_innerEdge);
+            PixelPath sill;
+            addQuad(sill, onWall(k_jambWidth, k_sillTop), onWall(k_end, k_sillTop),
+                onWall(k_end, k_sillTop, k_innerEdge), onWall(k_jambWidth, k_sillTop, k_innerEdge));
+            frame.fillPath(sill, SolidColor{ ink.withOpacity(.15f) });
+            PixelPath post;
+            addQuad(post, onWall(k_end, k_sillTop), onWall(k_end, k_sillTop, k_innerEdge),
+                onWall(k_end, crown, k_innerEdge), onWall(k_end, crown));
+            frame.fillPath(post, SolidColor{ ink.withOpacity(.14f) });
         };
         const auto drawFace = [&](const auto& atHeight, const Color paint, const bool cornerDisplay) {
             if (frame.canvas.backend()->type() == BackendType::Cpu)
@@ -560,17 +424,6 @@ namespace ClaFi::PathArt::HighWire
                 return;
             }
             const bool isAvenueFace = across.y != 0;
-            const auto fillPanel = [&](const float start, const float end, const float sill, const float head,
-                const Brush& brush) {
-                if (!isAvenueFace)
-                {
-                    frame.fillRectangle(FloatRect::FromPoints(atHeight(start, head), atHeight(end, sill)), brush);
-                    return;
-                }
-                PixelPath panel;
-                addPanel(panel, start, end, sill, head);
-                frame.fillPath(panel, brush);
-            };
             if (isAvenueFace)
             {
                 PixelPath facade;
@@ -584,38 +437,61 @@ namespace ClaFi::PathArt::HighWire
             }
             else
             {
-                fillPanel(0, 1, 0, k_shopFacadeFloors, SolidColor{ haze(paint) });
+                const FloatRect face = FloatRect::FromPoints(atHeight(0, 0), atHeight(1, k_shopFacadeFloors));
+                frame.fillRectangle(face, SolidColor{ haze(paint) });
             }
-            const SolidColor joinery = { haze(shop.joineryColor(paint)) };
             const DisplayPaint display = displayPaint(shop, paint, haze);
-            const Color ink = display.ink;
-            const float windowSill = cornerDisplay ? .045f : k_shopWindowSill;
-            const float sillBase = windowSill - k_sillThickness;
-            const bool hasRaisedCounter = cornerDisplay || shop.kind == ShopKind::Glasses;
-            const float counterHeight = hasRaisedCounter ? .46f : .25f;
-            const float counterBase = hasRaisedCounter ? counterHeight - .05f : windowSill;
-            fillPanel(.035f, isAvenueFace ? k_counterBay.end : .37f, sillBase, windowSill, joinery);
-            fillPanel(isAvenueFace ? k_shelfBay.start : .56f, .965f, sillBase, windowSill, joinery);
-            if (cornerDisplay)
-            {
-                fillPanel(k_shopDoorStart, k_shopDoorEnd, sillBase, windowSill, joinery);
-            }
+            const Color ink = haze(display.ink);
+            const Color wall = Color::between(endPaint, shop.windowLight, .13f);
+            const Color reveal = haze(isAvenueFace ? wall : Color::between(streetPaint, shop.windowLight, .13f));
+            const auto inside = [&](const float along, const float height, const float inset) {
+                const FloatPoint point = atHeight(along, height);
+                if (!isAvenueFace)
+                {
+                    return building.wallPoint(avenue, recessedDepth(building.front, inset), ground - height * story,
+                        building.faceWidth * along);
+                }
+                const float depth = std::lerp(building.back, building.front, along);
+                return FloatPoint{ point.x + building.side * story * depth * inset, point.y };
+            };
+            const auto pane = [&](const float along, const float height) {
+                return inside(along, height, k_glassInset);
+            };
+            const auto back = [&](const float along, const float height) {
+                return inside(along, height, k_innerEdge);
+            };
 
-            PixelPath displayWindows;
+            PixelPath openings;
+            PixelPath windows;
+            PixelPath sills;
+            PixelPath ledges;
+            PixelPath trim;
+            PixelPath transoms;
+            PixelPath interior;
+            PixelPath lips;
             forEachWindow(cornerDisplay, [&](const float start, const float end) {
-                addArchedWindow(displayWindows, atHeight, start, end, windowSill, transomTop, crown);
+                addPanel(trim, start, end, k_sillBase, k_shopWindowSill);
+                addPanel(sills, start, end, k_shopWindowSill, k_sillTop);
+                addArchedWindow(openings, atHeight, start, end, k_sillTop, transomTop, crown);
+                addArchedWindow(windows, pane, start, end, k_sillTop, transomTop, crown);
+                addQuad(transoms, pane(start, transomTop), pane(end, transomTop), pane(end, transom), pane(start, transom));
+                addQuad(ledges, atHeight(start, k_sillTop), atHeight(end, k_sillTop),
+                    back(end, k_sillTop), back(start, k_sillTop));
+                addQuad(lips, atHeight(start, k_sillTop), atHeight(end, k_sillTop),
+                    pane(end, k_sillTop), pane(start, k_sillTop));
+                addArchedWindow(interior, back, start, end, k_sillTop, transomTop, crown);
             });
+            frame.fillPath(trim, SolidColor{ haze(shop.joineryColor(paint)) });
+            frame.fillPath(sills, SolidColor{ ink });
             if (isAvenueFace)
             {
                 // The inner wall meets the floor at the depth of the far jamb.
-                const FloatPoint farJamb = atHeight(k_shopDoorStart, 0);
                 const auto openingPoint = [&](const float along, const float height) {
                     const FloatPoint point = atHeight(along, height);
                     return FloatPoint{ point.x, std::min(point.y, farJamb.y) };
                 };
                 PixelPath opening;
                 addArchedWindow(opening, openingPoint, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
-                const FloatPoint nearJamb = atHeight(k_shopDoorEnd, 0);
                 const FloatPoint corner{ nearJamb.x, farJamb.y };
                 const FloatPoint shadowEnd{ nearJamb.x, std::lerp(farJamb.y, nearJamb.y, .12f) };
                 const Color shade = haze(Color::between(endGlass, haze.colors(0xFF040511), .65f));
@@ -628,139 +504,81 @@ namespace ClaFi::PathArt::HighWire
                 const auto onWall = [&](const float along, const float height) {
                     return FloatPoint{ std::lerp(farJamb.x, nearJamb.x, along), atHeight(k_shopDoorStart, height).y };
                 };
-                // Leave the same width of wall on each face of the corner.
-                constexpr float k_jambWidth = (k_shopDoorStart - k_counterBay.end) / (k_shopDoorEnd - k_shopDoorStart);
-                const Color wall = Color::between(endPaint, shop.windowLight, .13f);
                 frame.fillRectangle(FloatRect::FromPoints(farJamb, onWall(1, crown)), SolidColor{ haze(wall) });
                 const auto innerPanel = [&](const float low, const float high, const Color color) {
                     const FloatRect panel = FloatRect::FromPoints(onWall(k_jambWidth, low), onWall(1, high));
                     frame.fillRectangle(panel, SolidColor{ color });
                 };
-                innerPanel(sillBase, windowSill, haze(shop.joineryColor(wall)));
-                const FloatPoint top = onWall(k_jambWidth, transom);
-                const FloatPoint bottom = onWall(k_jambWidth, windowSill);
-                PixelPath glass;
-                addQuad(glass, onWall(k_jambWidth, crown), onWall(1, crown), onWall(1, windowSill), bottom);
-                frame.fillPath(glass, shopWindowGradient(top, bottom, shop, endPaint, haze));
-                frame.drawPath(glass, { shopWindowGlow(displayLight, bottom.y - top.y) });
                 const Color innerInk = haze(displayPaint(shop, endPaint, haze).ink);
-                if (hasRaisedCounter)
+                innerPanel(k_sillBase, k_shopWindowSill, haze(shop.joineryColor(wall)));
+                innerPanel(k_shopWindowSill, k_sillTop, innerInk);
+                const FloatPoint top = onWall(k_jambWidth, transom);
+                const FloatPoint bottom = onWall(k_jambWidth, k_sillTop);
+                PixelPath glass;
+                addQuad(glass, onWall(k_jambWidth, crown), onWall(1, crown), onWall(1, k_sillTop), bottom);
+                frame.fillPath(glass, shopWindowGradient(top, bottom, shop, endPaint, haze));
                 {
-                    innerPanel(windowSill, counterHeight, innerInk.withOpacity(.22f));
+                    const ScopedCanvasClip glassClip{ frame.canvas, glass, &frame.toCanvas };
+                    drawRoom(false, innerInk);
                 }
-                innerPanel(counterBase, counterHeight, innerInk);
+                const auto sillTop = [&](const float inset, const Color color) {
+                    const float depth = recessedDepth(farDepth, inset);
+                    const float y = building.wallPoint(avenue, depth, ground - k_sillTop * story).y;
+                    frame.fillRectangle(FloatRect::FromPoints(bottom, { nearJamb.x, y }), SolidColor{ color });
+                };
+                sillTop(k_innerEdge, Color::between(innerInk, displayLight, .40f));
+                sillTop(k_glassInset, haze(shop.joineryColor(wall)));
+                frame.drawPath(glass, { shopWindowGlow(displayLight, bottom.y - top.y) });
             }
             else if (!cornerDisplay)
             {
-                addArchedWindow(displayWindows, atHeight, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
+                addArchedWindow(openings, atHeight, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
+                addArchedWindow(windows, pane, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
+                addArchedWindow(interior, back, k_shopDoorStart, k_shopDoorEnd, 0, transomTop, crown);
             }
 
-            const FloatPoint top = atHeight(.5f, k_archCrown);
+            const FloatPoint top = atHeight(.5f, crown);
             const FloatPoint normal = FloatPoint{ -across.y, across.x } * (1 / across.length());
-            const FloatPoint bottom = top + normal * ((atHeight(.5f, windowSill).y - top.y) * normal.y);
-            frame.fillPath(displayWindows, shopWindowGradient(top, bottom, shop, paint, haze));
-
-            PixelPath fittings;
-            const auto finishWindows = [&] {
-                forEachWindow(cornerDisplay, [&](const float start, const float end) {
-                    addPanel(fittings, start, end, transom, transomTop);
-                    displayWindows.moveTo(atHeight(start, transomCenter));
-                    displayWindows.lineTo(atHeight(end, transomCenter));
-                });
-                frame.fillPath(fittings, SolidColor{ haze(ink) });
-                frame.drawPath(displayWindows, { shopWindowGlow(displayLight, std::abs(top.y - bottom.y)) });
-            };
-            if (!isAvenueFace && building.isLastInRow())
+            const FloatPoint bottom = top + normal * ((atHeight(.5f, k_sillTop).y - top.y) * normal.y);
+            frame.drawPath(openings, { shopWindowGlow(displayLight, .82f * std::abs(top.y - bottom.y)) });
+            frame.fillPath(openings, SolidColor{ reveal });
+            const ScopedCanvasClip outerClip{ frame.canvas, openings, &frame.toCanvas };
+            // The wall, glass and inside edge are three projections of the same arch.
+            const LinearGradient light = shopWindowGradient(top, bottom, shop, paint, haze);
+            frame.fillPath(windows, light);
+            frame.fillPath(windows, SolidColor{ ink.withOpacity(.36f) });
+            frame.fillPath(interior, light);
+            const bool vacant = !isAvenueFace && building.isLastInRow();
+            if (vacant)
             {
-                frame.fillPath(displayWindows, SolidColor{ haze(ink).withOpacity(.52f) });
+                frame.fillPath(windows, SolidColor{ ink.withOpacity(.52f) });
                 const float doorX = atHeight(k_shopDoorCenter, 0).x;
                 forEachDisplayBay([&](const float start, const float end) {
-                    const FloatRect glass = FloatRect::FromPoints(atHeight(start, transom), atHeight(end, windowSill));
+                    const FloatRect glass = FloatRect::FromPoints(pane(start, transom), pane(end, k_sillTop));
                     drawRentalNotice(frame, glass, glass.center().x < doorX, display);
                 });
-                finishWindows();
-                return;
             }
-
-            const FloatPoint farCounter = atHeight(k_shelfBay.start, counterHeight);
-            const FloatPoint nearCounter = atHeight(k_shelfBay.end, counterHeight);
-            const FloatPoint shelfAxis = (nearCounter - farCounter) * (1.0f / 30);
-            const float upright = (atHeight(.76f, 0).y - atHeight(.76f, 1).y) / 25;
-            const SceneFrame shelf = frame.within({ .a = shelfAxis.x, .b = shelfAxis.y, .d = upright,
-                .e = farCounter.x, .f = farCounter.y });
-            PixelPath brass;
+            else
             {
-                const ScopedCanvasClip clipScope{ frame.canvas, displayWindows, &frame.toCanvas };
-                const auto addPendant = [&](const float x, const float lampHeight) {
-                    addPanel(fittings, x - .002f, x + .002f, lampHeight, transom);
-                    addQuad(fittings, atHeight(x - .012f, lampHeight), atHeight(x + .012f, lampHeight),
-                        atHeight(x + .038f, lampHeight - .075f), atHeight(x - .038f, lampHeight - .075f));
-                    addPanel(brass, x - .033f, x + .033f, lampHeight - .087f, lampHeight - .075f);
-                    if (cafe || cornerDisplay)
-                    {
-                        const float lightHeight = lampHeight - .33f;
-                        const FloatPoint center = atHeight(x, lightHeight);
-                        const FloatPoint acrossLight = atHeight(x + .10f, lightHeight) - center;
-                        const float reach = atHeight(x, lightHeight - .42f).y - center.y;
-                        const SceneFrame pendant = frame.within({ .a = acrossLight.x, .b = acrossLight.y,
-                            .d = reach, .e = center.x, .f = center.y });
-                        pendant.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
-                            .offset = { 0, -.55f }, .radiusX = 1, .radiusY = 1,
-                            .stops = { { 0, haze.glowing(display.ivory).withOpacity(.72f) }, { .48f, displayLight.withOpacity(.32f) },
-                                { 1, displayLight.withOpacity(0) } }
-                        });
-                    }
-                };
-                if (cafe || cornerDisplay)
+                const ScopedCanvasClip clipScope{ frame.canvas, interior, &frame.toCanvas };
+                if (isAvenueFace)
                 {
-                    for (const int offset : { -2, -1, 1, 2 })
-                    {
-                        addPendant(k_shopDoorCenter + offset * .18f, k_transom - .20f);
-                    }
+                    PixelPath farWindow;
+                    addArchedWindow(farWindow, back, k_counterBay.start, k_counterBay.end, k_sillTop, transomTop, crown);
+                    const ScopedCanvasClip farClip{ frame.canvas, farWindow, &frame.toCanvas };
+                    drawRoom(false, ink);
                 }
-                else if (shop.kind != ShopKind::Records)
-                {
-                    for (const float x : { .14f, .27f })
-                    {
-                        addPendant(x, k_transom - .30f);
-                    }
-                }
-                drawShopMerchandise(shelf, shop.kind, display);
-
-                const FloatPoint counterCenter = atHeight(.205f, counterHeight);
-                const float counterUpright = (atHeight(.205f, 0).y - atHeight(.205f, 1).y) / 25;
-                const float counterWidth = std::min(std::abs(atHeight(.30f, 0).x - atHeight(.11f, 0).x), 23 * counterUpright);
-                FloatPoint counterAxis{ counterWidth / 23, 0 };
-                if (isAvenueFace || cafe)
-                {
-                    const FloatPoint alongStreet = counterCenter - FloatPoint{ building.vanishingX, avenue.horizon };
-                    counterAxis = alongStreet * (counterAxis.x / alongStreet.length());
-                }
-                else if (shop.kind == ShopKind::Records)
-                {
-                    counterAxis.x *= building.side;
-                }
-                const SceneFrame counter = frame.within({ .a = counterAxis.x, .b = counterAxis.y, .d = counterUpright,
-                    .e = counterCenter.x, .f = counterCenter.y });
-                drawCounterDisplay(counter, shop.kind, display);
-                if (cornerDisplay)
-                {
-                    const FloatPoint base = atHeight(k_shopDoorCenter, counterHeight);
-                    const float width = std::abs(across.x) * (k_shopDoorEnd - k_shopDoorStart);
-                    const float scale = std::min(width / 15, (base.y - atHeight(k_shopDoorCenter, transom).y) / 26);
-                    drawIceCreamCone(frame.within(Matrix3x2::Translation(base) * Matrix3x2::Scale(scale)), display);
-                }
+                drawRoom(true, ink);
             }
-
+            frame.fillPath(ledges, SolidColor{ Color::between(ink, displayLight, .40f) });
+            frame.fillPath(lips, SolidColor{ haze(shop.joineryColor(paint)) });
+            frame.drawPath(interior, SolidColor{ haze.glowing(display.ivory).withOpacity(.28f) }, .009f * story * building.front);
+            frame.fillPath(transoms, SolidColor{ ink });
             forEachWindow(cornerDisplay, [&](const float start, const float end) {
-                if (hasRaisedCounter)
-                {
-                    fillPanel(start, end, windowSill, counterHeight, SolidColor{ haze(ink).withOpacity(.22f) });
-                }
-                addPanel(fittings, start, end, counterBase, counterHeight);
+                windows.moveTo(pane(start, transomCenter));
+                windows.lineTo(pane(end, transomCenter));
             });
-            finishWindows();
-            frame.fillPath(brass, SolidColor{ haze.glowing(display.ivory) });
+            frame.drawPath(windows, { shopWindowGlow(displayLight, std::abs(top.y - bottom.y), .19f) });
         };
         if (building.facesSideStreet())
         {

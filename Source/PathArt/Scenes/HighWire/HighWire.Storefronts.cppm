@@ -28,7 +28,7 @@ namespace ClaFi::PathArt::HighWire
         visit(k_shelfBay.start, k_shelfBay.end);
     }
 
-    // A storefront's sign and merchandise follow its trade.
+    // The shop's trade determines its neon emblem.
     export enum class ShopKind
     {
         Coffee,
