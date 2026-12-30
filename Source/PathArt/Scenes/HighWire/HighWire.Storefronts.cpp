@@ -486,7 +486,7 @@ namespace ClaFi::PathArt::HighWire
         stem.moveTo(0, .5f);
         stem.quadTo({ 1, -11 }, { 11, -14 });
         frame.drawPath(stem, SolidColor{ sampleColor(paint, 0xFF532937) }, 2.2f);
-        const Color red = sampleColor(paint, 0xFFFB0B27);
+        const Color red = sampleColor(paint, { 0xFFFB0B27, 0xFFDC0C1C, 0xFF7F4C2F });
         frame.fillCircle({}, 9.2f, roundFinish(paint, red, {}, 9.2f, 9.2f));
         frame.fillEllipse({ -3, -3.4f }, 2.7f, 1.9f, SolidColor{ paint.ivory }, -.48f);
     }

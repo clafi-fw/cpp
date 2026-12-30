@@ -224,7 +224,7 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const Color front = haze.glowing(colors(0xFFFFF1CF));
-        const Color rear = haze.glowing(colors(0xFFFF4631));
+        const Color rear = haze.glowing(colors({ 0xFFFF4631, 0xFFEE3033, 0xFF937E41 }));
         // Whole circuits keep the lights moving smoothly across the end of the scene cycle.
         constexpr float k_circuits{ 3 };
         constexpr float k_exposureSeconds{ .095f };
