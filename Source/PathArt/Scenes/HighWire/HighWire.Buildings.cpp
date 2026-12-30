@@ -6,6 +6,7 @@ import ClaFi.PathArt.HighWire.RoofSigns;
 import ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Cpu.Canvas;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
@@ -740,17 +741,6 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(light, colors(k_roomLights[lightIndex]), .55f);
     }
 
-    Color windowGlow(const HighWireTheme theme, const AtmosphericHaze& haze, const Color light)
-    {
-        if (theme == HighWireTheme::Sunset)
-        {
-            return haze.glowing(0xFFFFE5A9);
-        }
-        const Color tint = theme == HighWireTheme::Midday ? 0xFFDBF5FF
-            : haze.colors({ 0xFFFFE6B9, 0xFFF0F0F0, 0xFFCAFF58 });
-        return haze.glowing(Color::between(light, tint, .45f));
-    }
-
     bool hasArchedWindows(const int storyNumber)
     {
         return storyNumber % 3 == 2;
@@ -776,8 +766,8 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void projectStreet(const Avenue& avenue, const WindowProjection& projection, const Color tint,
-        const float lightShare, const float back, const float front, const auto& paint)
+    void drawProjectedStreet(const Avenue& avenue, const SceneFrame& wall, const WindowProjection& projection,
+        const Color tint, const float lightShare, const float back, const float front)
     {
         const float ground = avenue.height - avenue.horizon;
         const float bend = projection.curvature;
@@ -848,36 +838,35 @@ namespace ClaFi::PathArt::HighWire
             panel(surround, 0, 1, height - k_shopFacadeFloors, height);
             const AtmosphericHaze haze = avenue.streetHaze(building.front);
             const auto material = [&](const Color color) {
-                return LinearLight::From(Color::between(tint, haze(ambientColor(avenue.theme, color)), projection.reflectance));
+                const Color paint = haze(ambientColor(avenue.theme, color));
+                const Color surface = Color::between(tint, paint, projection.reflectance);
+                return SolidColor{ LinearLight::From(surface).displayColor() };
             };
-            paint(facade, material(haze.colors(k_wallShadow)));
-            paint(surround, material(shop.lacquer));
-            paint(shopBand, material(shop.joineryColor(shop.lacquer)));
-            paint(ledges, material(haze.colors(0xFF956F64)));
+            wall.fillPath(facade, material(haze.colors(k_wallShadow)));
+            wall.fillPath(surround, material(shop.lacquer));
+            wall.fillPath(shopBand, material(shop.joineryColor(shop.lacquer)));
+            wall.fillPath(ledges, material(haze.colors(0xFF956F64)));
             const Color light = buildingLight(avenue.theme, building.index);
             const float exposure = lightShare * lampExposure(avenue.theme);
             const LinearLight background = LinearLight::From(tint) + haze.scatteredLight(exposure);
             const auto reflectedLight = [&](const Color color) {
-                return background + LinearLight::From(color, exposure);
+                return SolidColor{ (background + LinearLight::From(color, exposure)).displayColor() };
             };
             for (std::size_t i = 0; i < lights.size(); ++i)
             {
                 if (!lights[i].isEmpty())
                 {
-                    paint(lights[i], reflectedLight(roomLight(haze.colors, light, i)));
+                    wall.fillPath(lights[i], reflectedLight(roomLight(haze.colors, light, i)));
                 }
             }
-            paint(displays, reflectedLight(shop.windowLight));
+            wall.fillPath(displays, reflectedLight(shop.windowLight));
         });
     }
 
     void drawReflectedStreet(const Avenue& avenue, const SceneFrame& wall, const WindowProjection& projection)
     {
-        const Color tint = streetReflectionTint(avenue.theme);
-        projectStreet(avenue, projection, tint, .28f, 0, std::numeric_limits<float>::infinity(),
-            [&](const PixelPath& path, const LinearLight light) {
-                wall.fillPath(path, SolidColor{ light.displayColor() });
-            });
+        drawProjectedStreet(avenue, wall, projection, streetReflectionTint(avenue.theme), .28f, 0,
+            std::numeric_limits<float>::infinity());
     }
 
     float shopSignDepth(const Building& building, const int firstBay)
@@ -952,8 +941,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawIceCreamReflection(const Avenue& avenue, const SceneFrame& frame, const PixelPath& panes,
-        const FloatPoint target, const Color tint)
+    void drawIceCreamReflection(const Avenue& avenue, const SceneFrame& frame, const FloatPoint target, const Color tint)
     {
         forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](Building source) {
             if (!source.facesSideStreet())
@@ -979,8 +967,6 @@ namespace ClaFi::PathArt::HighWire
             });
             const Shop shop = shopAt(avenue.theme, source.index);
             const Color paint = ambientColor(avenue.theme, shop.lacquer);
-            const ScopedCanvasClip clip{ frame.canvas, panes, &frame.toCanvas };
-            const ScopedCanvasOpacity opacity{ frame.canvas, .68f };
 
             // The pavement glow follows the foot of the reflected storefront.
             const FloatPoint base = source.wallPoint(avenue, depth, ground);
@@ -1007,7 +993,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawSideStreetReflection(const Avenue& avenue, const SceneFrame& frame, const Building& building,
-        const PixelPath& panes, const float story, const Color tint)
+        const float story, const Color tint)
     {
         // The curb falls in the lowest row. The three rows above it share one storefront.
         const int rows = building.floors - k_shopFacadeFloors;
@@ -1032,8 +1018,6 @@ namespace ClaFi::PathArt::HighWire
         cafe.windowLight = shopWindowLight(avenue.theme, colors(k_sideStreetCafeWindowLight));
         cafe.lacquer = colors(0xFF326065);
         const Color paint = ambientColor(avenue.theme, cafe.lacquer);
-        const ScopedCanvasClip clip{ frame.canvas, panes, &frame.toCanvas };
-        const ScopedCanvasOpacity opacity{ frame.canvas, .74f };
 
         const SceneFrame ground = frame.within({
             .a = width * depth,
@@ -1069,25 +1053,19 @@ namespace ClaFi::PathArt::HighWire
         drawStorefront(avenue, mirror, opposite, 0, 1.16f * story, cafe, paint, paint, tint, true, .14f);
     }
 
-    struct ReflectedTube
+    void forEachReflectedTube(const Avenue& avenue, const int sourceSide, const float curb,
+        const float farEdge, const float nearEdge, const auto& project, const auto& draw,
+        const FloatPoint lowerLineOffset = {})
     {
-        PixelPath path;
-        LinearLight light;
-        float width;
-    };
-
-    std::vector<ReflectedTube> reflectedNeon(const Avenue& avenue, const int sourceSide, const float curb,
-        const float farEdge, const float nearEdge, const auto& project, const FloatPoint lowerLineOffset = {})
-    {
-        std::vector<ReflectedTube> tubes;
-        const auto add = [&](NeonTubes sign, const Matrix3x2& transform, const float width, const float depth) {
+        const float exposure = .66f * lampExposure(avenue.theme);
+        const auto drawSign = [&](NeonTubes sign, const Matrix3x2& transform, const float width, const float depth) {
             const AtmosphericHaze haze = avenue.streetHaze(depth);
+            const LinearLight scattered = haze.scatteredLight(exposure);
             for (NeonTube& tube : sign)
             {
                 tube.path.transform(transform);
-                const float exposure = .66f * lampExposure(avenue.theme);
-                const LinearLight light = LinearLight::From(tube.emission, exposure) + haze.scatteredLight(exposure);
-                tubes.push_back({ std::move(tube.path), light, width * tube.widthScale });
+                const LinearLight light = LinearLight::From(tube.emission, exposure) + scattered;
+                draw(tube.path, light.displayColor(), width * tube.widthScale);
             }
         };
         forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](Building source) {
@@ -1107,8 +1085,8 @@ namespace ClaFi::PathArt::HighWire
                 const float right = std::abs(face.rightEave.x);
                 if (std::min(left, right) < nearEdge + 5 * scale && std::max(left, right) > farEdge - 5 * scale)
                 {
-                    add(rooftopNeonTubes({ avenue.theme }, face, source.index, lowerLineOffset), project(face.point(50, 33)),
-                        2.2f * scale, source.front);
+                    drawSign(rooftopNeonTubes({ avenue.theme }, face, source.index, lowerLineOffset),
+                        project(face.point(50, 33)), 2.2f * scale, source.front);
                 }
             }
             forEachShopSign(avenue, source, [&](const ShopSign& sign) {
@@ -1117,11 +1095,11 @@ namespace ClaFi::PathArt::HighWire
                 {
                     const Shop& shop = shopPaint(avenue.theme, source.index);
                     const Matrix3x2 placement = Matrix3x2::Translation(sign.center) * Matrix3x2::Scale(sign.depth);
-                    add(shopNeonTubes({ avenue.theme }, shop, sign), project(sign.center) * placement, 1.6f * sign.depth, sign.depth);
+                    drawSign(shopNeonTubes({ avenue.theme }, shop, sign), project(sign.center) * placement,
+                        1.6f * sign.depth, sign.depth);
                 }
             });
         });
-        return tubes;
     }
 
     void drawReflectedNeon(const Avenue& avenue, const SceneFrame& lights, const WindowProjection& projection)
@@ -1137,22 +1115,20 @@ namespace ClaFi::PathArt::HighWire
             const Matrix3x2 tangent{ .b = -bend * point.x, .c = bend * point.y };
             return Matrix3x2::Translation(projection.curved(point)) * tangent * wall * Matrix3x2::Translation(-center);
         };
-        const auto neon = reflectedNeon(avenue, projection.buildingSide, curb, 0,
-            std::numeric_limits<float>::infinity(), project);
-        for (const ReflectedTube& tube : neon)
-        {
-            const float width = std::max(.0025f, 1.08f * tube.width / curb);
-            const Color glow = tube.light.displayColor();
-            lights.drawPath(tube.path, {
+        const auto draw = [&](const PixelPath& path, const Color glow, const float tubeWidth) {
+            const float width = std::max(.0025f, 1.08f * tubeWidth / curb);
+            lights.drawPath(path, {
                 PathDrawLayer::OuterGlow(glow.withOpacity(.68f), 3.2f * width, StrokeCap::Round, GlowFalloff::Smooth),
                 PathDrawLayer::Stroke(glow, width)
             });
-        }
+        };
+        forEachReflectedTube(avenue, projection.buildingSide, curb, 0,
+            std::numeric_limits<float>::infinity(), project, draw);
     }
 
     struct PaneLight
     {
-        Color color;
+        Color base;
         Color halo;
     };
 
@@ -1163,23 +1139,14 @@ namespace ClaFi::PathArt::HighWire
     {
         PixelPath surrounds;
         PixelPath mullions;
-        PixelPath unlit;
+        PixelPath panes;
+        PixelPath dim;
         LitPanes lit;
-        PixelPath behindNeon;
     };
 
-    PixelPath& roomPanes(Windows& windows, const Room& room)
+    void drawReflectedScene(const Avenue& avenue, const SceneFrame& frame, const Building& building,
+        const PixelPath& panes, const float story, const Color shopGlass, const bool isEndWall)
     {
-        return room.isLit ? windows.lit[room.lightIndex] : windows.unlit;
-    }
-
-    void drawWindows(const Avenue& avenue, const SceneFrame& frame, const Building& building,
-        const Windows& windows, const Color lamp, const PaneLights& lights, const bool isEndWall)
-    {
-        if (windows.surrounds.isEmpty())
-        {
-            return;
-        }
         const auto& palette = cityPalette(avenue.theme);
         const CitySky sky = skyColors(avenue.theme);
         const Color lowSky = isMoonlit(avenue.theme) ? sky.lower : palette.skyBottom;
@@ -1188,13 +1155,9 @@ namespace ClaFi::PathArt::HighWire
         const float span = ground * building.front;
         const bool isWestEnd = isEndWall && building.index == k_loungingCatBuilding;
         const bool subdued = isEndWall && !isWestEnd;
-        const float reflectance = subdued ? .47f : .70f;
-        const auto reflected = [&](const Color color) {
-            return LinearLight::From(haze(color), reflectance).displayColor();
-        };
-        const LinearGradient glass{ { 0, avenue.horizon - .5f * span }, { 0, avenue.horizon + span }, {
-            { 0, reflected(sky.upper) }, { 1.0f / 3, reflected(lowSky) },
-            { .56f, reflected(isMoonlit(avenue.theme) ? sky.horizon : sky.lower) }, { 1, reflected(sky.base) }
+        const LinearGradient reflectedSky = { { 0, avenue.horizon - .5f * span }, { 0, avenue.horizon + span }, {
+            { 0, haze(sky.upper) }, { 1.0f / 3, haze(lowSky) },
+            { .56f, haze(isMoonlit(avenue.theme) ? sky.horizon : sky.lower) }, { 1, haze(sky.base) }
         } };
 
         // The cafe and ice cream reflections start in the third row of windows on the left.
@@ -1218,17 +1181,8 @@ namespace ClaFi::PathArt::HighWire
             .curvature = 0,
             .reflectance = subdued ? .34f : .42f
         };
-        struct Surface
-        {
-            PixelPath path;
-            Color color;
-        };
-        std::vector<Surface> surfaces;
-        const Color tint = haze(Color::between(sky.upper, lowSky, .46f));
-        projectStreet(avenue, projection, tint, subdued ? .10f : .20f, back, front,
-            [&](PixelPath& path, const LinearLight light) {
-                surfaces.push_back({ std::move(path), light.displayColor() });
-            });
+        frame.fillPath(panes, reflectedSky);
+        const ScopedCanvasClip clip{ frame.canvas, panes, &frame.toCanvas };
         const SceneFrame reflection = frame.within(Matrix3x2{
             .a = isEndWall ? scale : 1 + building.side * building.centerSlope / building.curb,
             .b = isWestEnd ? 0.0f : building.side * slope,
@@ -1237,84 +1191,99 @@ namespace ClaFi::PathArt::HighWire
             .f = isWestEnd ? 25.0f + (1 - scale) * avenue.horizon : horizonOffset
         });
         const SceneFrame mirror = reflection.within(Matrix3x2::Translation(0, avenue.horizon));
+        const Color tint = haze(Color::between(sky.upper, lowSky, .46f));
+        drawProjectedStreet(avenue, mirror, projection, tint, subdued ? .10f : .20f, back, front);
         FloatPoint lowerLineOffset = {};
         if (isLeftStreetWall && building.facesSideStreet())
         {
-            // The dark arches below the sign sit half a bay to the right of the lower lettering.
+            // The arches below the sign sit half a bay to the right of the lower lettering.
             const float baySpacing = (bayPosition(1, 0) - bayPosition(0, 0)) * (building.front - building.back);
-            const float story = (ground - building.roof) / building.heightInStories;
             lowerLineOffset = {
                 -.5f * baySpacing * building.curb,
                 .5f * story
             };
         }
-        const auto neon = reflectedNeon(avenue, sourceSide, curb, curb * back, curb * front,
-            [](FloatPoint) {
-                return Matrix3x2::Scale(-1, 1);
-            }, lowerLineOffset);
-        const float exposure = lampExposure(avenue.theme);
-        const auto drawReflection = [&](const PixelPath& panes, const float streetShare, const float signShare) {
-            const auto attenuate = [streetShare](const Color color) {
-                return Color::between(0xFF000000, color, streetShare);
-            };
-            LinearGradient skyReflection = glass;
-            for (GradientStop& stop : skyReflection.stops)
-            {
-                stop.color = attenuate(stop.color);
-            }
-            frame.fillPath(panes, skyReflection);
-            const ScopedCanvasClip clip{ frame.canvas, panes, &frame.toCanvas };
-            for (const Surface& surface : surfaces)
-            {
-                mirror.fillPath(surface.path, SolidColor{ attenuate(surface.color) });
-            }
-            for (const ReflectedTube& tube : neon)
-            {
-                const Color glow = tube.light.displayColor();
-                reflection.drawPath(tube.path, {
-                    PathDrawLayer::OuterGlow(glow.withOpacity(.52f * signShare), 3 * tube.width, StrokeCap::Round,
-                        GlowFalloff::Smooth, BlendMode::Additive),
-                    PathDrawLayer::Stroke(glow.withOpacity(.88f * signShare), tube.width, BlendMode::Additive)
-                });
-            }
-            if (isEndWall && building.facesSideStreet())
-            {
-                const ScopedCanvasOpacity opacity{ frame.canvas, signShare * exposure };
-                drawSideStreetArrow(avenue, frame, building, true);
-            }
-            else if (!isEndWall)
-            {
-                const Shop shop = shopAt(avenue.theme, building.index);
-                const ScopedCanvasOpacity opacity{ frame.canvas, signShare * exposure };
-                forEachShopSign(avenue, building, [&](const ShopSign& sign) {
-                    // Each bracket meets the glass halfway between the sign and its reflection.
-                    const float wallX = sign.center.x + sign.side * k_shopSignProjection * sign.depth;
-                    const SceneFrame reflected = frame.within({ .a = -1, .e = 2 * wallX });
-                    drawNeonShopSign(avenue, reflected, shop, sign);
-                });
-            }
+        const auto project = [](FloatPoint) {
+            return Matrix3x2::Scale(-1, 1);
         };
-        if (!windows.unlit.isEmpty())
+        const auto draw = [&](const PixelPath& path, const Color glow, const float width) {
+            reflection.drawPath(path, {
+                PathDrawLayer::OuterGlow(glow.withOpacity(.52f), 3 * width,
+                    StrokeCap::Round, GlowFalloff::Smooth, BlendMode::Additive),
+                PathDrawLayer::Stroke(glow.withOpacity(.88f), width, BlendMode::Additive)
+            });
+        };
+        forEachReflectedTube(avenue, sourceSide, curb, curb * back, curb * front, project, draw, lowerLineOffset);
+        if (isEndWall && building.facesSideStreet())
         {
-            drawReflection(windows.unlit, 1, .68f);
+            drawSideStreetArrow(avenue, frame, building, true);
         }
-        // Reflected buildings hide the sky behind them. Add the room light once the street is complete.
-        const float streetShare = avenue.theme == HighWireTheme::Midday ? .55f : .16f;
-        for (std::size_t i = 0; i < windows.lit.size(); ++i)
+        else if (!isEndWall)
         {
-            const PixelPath& panes = windows.lit[i];
-            if (!panes.isEmpty())
+            const Shop shop = shopAt(avenue.theme, building.index);
+            forEachShopSign(avenue, building, [&](const ShopSign& sign) {
+                // Each bracket meets the glass halfway between the sign and its reflection.
+                const float wallX = sign.center.x + sign.side * k_shopSignProjection * sign.depth;
+                const SceneFrame reflected = frame.within({ .a = -1, .e = 2 * wallX });
+                drawNeonShopSign(avenue, reflected, shop, sign);
+            });
+        }
+        if (isEndWall && building.facesSideStreet())
+        {
+            drawSideStreetReflection(avenue, frame, building, story, shopGlass);
+        }
+        else if (!isEndWall && building.index == k_grayCatBuilding)
+        {
+            const float depth = std::lerp(building.back, building.front,
+                bayPosition(k_iceCreamReflectionBay, .25f * k_streetWindowHalfWidth));
+            const int upperFloors = building.floors - k_shopFacadeFloors;
+            const float row = windowCenter(k_iceCreamReflectionFloor, upperFloors) - .18f * k_windowHeightInStories;
+            const FloatPoint target = building.wallPoint(avenue, depth, building.roof + row * story);
+            drawIceCreamReflection(avenue, frame, target, shopGlass);
+        }
+    }
+
+    void drawWindows(const Avenue& avenue, const SceneFrame& frame, const Building& building,
+        const Windows& windows, const PaneLights& lights, const float story, const Color tint,
+        const Color shopGlass, const bool isEndWall)
+    {
+        if (windows.panes.isEmpty())
+        {
+            return;
+        }
+        frame.fillPath(windows.dim, SolidColor{ tint });
+        for (std::size_t i = 0; i < lights.size(); ++i)
+        {
+            if (!windows.lit[i].isEmpty())
             {
-                drawReflection(panes, streetShare, .40f);
-                frame.drawPath(panes, { PathDrawLayer::Fill(lights[i].color, BlendMode::Additive) });
+                frame.fillPath(windows.lit[i], SolidColor{ lights[i].base });
             }
         }
-        if (!windows.behindNeon.isEmpty())
+
+        // The opposite buildings occlude the sky before their combined reflection reaches the glass.
+        const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas;
+        const FloatRect bounds = windows.panes.controlBounds(&toPixels).value_or(FloatRect{});
+        const IntRect area = FloatRect::intersection(bounds, frame.canvas.backend()->clipBounds()).roundedOut();
+        if (area.empty())
         {
-            drawReflection(windows.behindNeon, 1, 0);
-            const Color backlight = LinearLight::From(lamp, .06f * exposure).displayColor();
-            frame.drawPath(windows.behindNeon, { PathDrawLayer::Fill(backlight, BlendMode::Additive) });
+            return;
         }
+        const FloatPoint origin = area.topLeft().toFloat();
+        const IntRect whole = IntRect::FromSize(area.dimensions());
+        Canvas reflection{ std::make_unique<Cpu::CpuBackend>(area.dimensions()) };
+        Bitmap* pixels = nullptr;
+        const ScopedCanvasTransform devicePixels{ frame.canvas };
+        {
+            // Popping the clip restores the outer canvas's rasterizer mask after the nested paint.
+            const ScopedCanvasClip clip{ frame.canvas, area.toFloat() };
+            reflection.beginPaint(nullptr, whole);
+            const SceneFrame mirror = {
+                reflection, frame.width, frame.height, frame.unit, Matrix3x2::Translation(-origin) * toPixels
+            };
+            drawReflectedScene(avenue, mirror, building, windows.panes, story, shopGlass, isEndWall);
+            reflection.endPaint(nullptr, whole, pixels);
+        }
+        frame.canvas.drawPixelView(pixels->pixelView(origin), k_buildingWindowReflectance, BlendMode::Additive);
     }
 
     struct Curtains
@@ -1433,7 +1402,7 @@ namespace ClaFi::PathArt::HighWire
     };
 
     void collectWindows(BuildingWindows& geometry, const Avenue& avenue, const Building& building,
-        const float story, const bool isStreetOnly, const auto& shouldDraw, WindowRelief* const relief = nullptr)
+        const float story, const bool isMask, const auto& shouldDraw, WindowRelief* const relief = nullptr)
     {
         auto& [streetWindows, endWindows, streetGlows, litStreetGlowReaches, litEndWindows,
             curtains, balconies, windowGlowReach] = geometry;
@@ -1450,7 +1419,7 @@ namespace ClaFi::PathArt::HighWire
         std::vector<EndWallCover> covers;
         const bool hasExposedEnd = building.facesSideStreet() || building.isLastInRow();
         std::optional<RooftopNeonFace> neonInFront;
-        if (!isStreetOnly && !hasExposedEnd)
+        if (!isMask && !hasExposedEnd)
         {
             const BridgeShadow bridge{ avenue };
             const float outer = wall(front, roof, faceWidth).x;
@@ -1490,8 +1459,8 @@ namespace ClaFi::PathArt::HighWire
             const float sill = roof + windowSillInStories(floor, upperFloors) * story;
             const float lintel = sill - k_windowHeightInStories * story;
             const float spring = std::lerp(lintel, sill, .43f);
-            const float streetLitShare = litRoomShare(streetFacade, floor);
-            const float endLitShare = litRoomShare(index, floor);
+            const float streetLitShare = isMask ? 0 : litRoomShare(streetFacade, floor);
+            const float endLitShare = isMask ? 0 : litRoomShare(index, floor);
             const auto addWindow = [&](PixelPath& openings, const auto& point, const float start, const float end,
                 const float trim = 0.0f) {
                 const float top = lintel - trim;
@@ -1505,9 +1474,13 @@ namespace ClaFi::PathArt::HighWire
                     addQuad(openings, point(start, top), point(end, top), point(end, bottom), point(start, bottom));
                 }
             };
-            const auto addFrame = [&](Windows& windows, const auto& point, const float start, const float end) {
-                const float jamb = (end - start) * k_jambWidthShare;
-                addWindow(windows.surrounds, point, start - jamb, end + jamb, .035f * (sill - lintel));
+            const auto addPane = [&](Windows& windows, const auto& point, const float start, const float end) {
+                addWindow(windows.panes, point, start, end);
+                if (!isMask)
+                {
+                    const float jamb = (end - start) * k_jambWidthShare;
+                    addWindow(windows.surrounds, point, start - jamb, end + jamb, .035f * (sill - lintel));
+                }
                 const float middle = std::midpoint(start, end);
                 const float halfBar = (end - start) * .03f;
                 addQuad(windows.mullions, point(middle - halfBar, lintel), point(middle + halfBar, lintel),
@@ -1517,46 +1490,18 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float farEdge = bayDepth(bay, -k_streetWindowHalfWidth);
                 const float nearEdge = bayDepth(bay, k_streetWindowHalfWidth);
-                const auto addStreetWindow = [&](PixelPath& openings) {
-                    addWindow(openings, wall, farEdge, nearEdge);
-                };
                 FloatRect streetPane = FloatRect::FromPoints(wall(farEdge, lintel), wall(nearEdge, sill));
                 streetPane.unionWith(FloatRect::FromPoints(wall(farEdge, sill), wall(nearEdge, lintel)));
                 const bool shouldDrawStreetPane = shouldDraw(framedPane(streetPane));
-                const bool reflectsIceCream = index == k_grayCatBuilding && bay == k_iceCreamReflectionBay
-                    && (floor == k_iceCreamReflectionFloor || floor == k_iceCreamReflectionFloor + 1);
-                const Room streetRoom = roomAt(streetFacade, floor, bay, reflectsIceCream ? 0 : streetLitShare,
-                    shouldDrawStreetPane);
-                const auto hangCurtains = [&](const Room& room, const auto& point, const float start, const float end) {
-                    if (room.curtainOpening > k_curtainShare)
-                    {
-                        return;
-                    }
-                    addWindow(curtains.openings, point, start, end);
-                    addCurtains(curtains, room, [&](const float across, const float down) {
-                        return point(std::lerp(start, end, across), std::lerp(lintel, sill, down));
-                    });
-                };
-                if (!isStreetOnly)
-                {
-                    hangCurtains(streetRoom, wall, farEdge, nearEdge);
-                }
                 const bool isWide = hasWideBalcony && floor == balconyFloor && bay == balconyBay;
                 const bool hasBalcony = floor % 3 == 1 || isWide;
                 if (shouldDrawStreetPane)
                 {
-                    addFrame(streetWindows, wall, farEdge, nearEdge);
-                    addStreetWindow(roomPanes(streetWindows, streetRoom));
+                    addPane(streetWindows, wall, farEdge, nearEdge);
                     if (relief)
                     {
                         addWindowRelief(*relief, wall, farEdge, nearEdge, arched ? spring : lintel, sill, hasBalcony);
                     }
-                }
-                if (!isStreetOnly && streetRoom.isLit)
-                {
-                    addStreetWindow(streetGlows[bay][streetRoom.lightIndex]);
-                    litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
-                        * std::midpoint(farEdge, nearEdge);
                 }
                 if (hasBalcony)
                 {
@@ -1565,9 +1510,31 @@ namespace ClaFi::PathArt::HighWire
                         sill, story, isWide, relief);
                 }
 
-                if (isStreetOnly)
+                if (isMask)
                 {
                     continue;
+                }
+                const auto addRoom = [&](Windows& windows, const Room& room, const auto& point,
+                    const float start, const float end) {
+                    addWindow(room.isLit ? windows.lit[room.lightIndex] : windows.dim, point, start, end);
+                    if (room.curtainOpening <= k_curtainShare)
+                    {
+                        addWindow(curtains.openings, point, start, end);
+                        addCurtains(curtains, room, [&](const float across, const float down) {
+                            return point(std::lerp(start, end, across), std::lerp(lintel, sill, down));
+                        });
+                    }
+                };
+                const Room streetRoom = roomAt(streetFacade, floor, bay, streetLitShare, shouldDrawStreetPane);
+                if (shouldDrawStreetPane)
+                {
+                    addRoom(streetWindows, streetRoom, wall, farEdge, nearEdge);
+                }
+                if (streetRoom.isLit)
+                {
+                    addWindow(streetGlows[bay][streetRoom.lightIndex], wall, farEdge, nearEdge);
+                    litStreetGlowReaches[bay] = k_windowGlowShare * (sill - lintel)
+                        * std::midpoint(farEdge, nearEdge);
                 }
                 const float left = faceWidth * bayPosition(bay, -k_endWindowHalfWidth);
                 const float right = faceWidth * bayPosition(bay, k_endWindowHalfWidth);
@@ -1579,15 +1546,14 @@ namespace ClaFi::PathArt::HighWire
                 {
                     continue;
                 }
-                const Room endRoom = roomAt(index, floor, bay, endLitShare, shouldDrawEndPane);
-                const bool behindNeon = endRoom.isLit && neonInFront && neonInFront->overlaps(pane);
+                const bool isBehindNeon = neonInFront && neonInFront->overlaps(pane);
+                const Room endRoom = roomAt(index, floor, bay, isBehindNeon ? 0 : endLitShare, shouldDrawEndPane);
                 if (shouldDrawEndPane)
                 {
-                    hangCurtains(endRoom, endWall, left, right);
-                    addFrame(endWindows, endWall, left, right);
-                    addWindow(behindNeon ? endWindows.behindNeon : roomPanes(endWindows, endRoom), endWall, left, right);
+                    addPane(endWindows, endWall, left, right);
+                    addRoom(endWindows, endRoom, endWall, left, right);
                 }
-                if (endRoom.isLit && !behindNeon)
+                if (endRoom.isLit)
                 {
                     addWindow(litEndWindows[endRoom.lightIndex], endWall, left, right);
                     windowGlowReach = glowReach;
@@ -1603,14 +1569,7 @@ namespace ClaFi::PathArt::HighWire
         collectWindows(windows, avenue, building, story, true, [&](const FloatRect& bounds) {
             return isVisible(frame, bounds);
         });
-        // windowReflection reads red as unlit coverage and green as lit coverage in every theme.
-        constexpr SolidColor k_unlitMask{ Color{ 255, 0, 0 } };
-        constexpr SolidColor k_litMask{ Color{ 0, 255, 0 } };
-        frame.fillPath(windows.street.unlit, k_unlitMask);
-        for (const PixelPath& panes : windows.street.lit)
-        {
-            frame.fillPath(panes, k_litMask);
-        }
+        frame.fillPath(windows.street.panes, SolidColor{ 0xFFFFFFFF });
         const SolidColor opaque{ 0xFF000000 };
         frame.fillPath(windows.street.mullions, opaque);
         frame.fillPath(windows.balconies.slabs, opaque);
@@ -2147,7 +2106,6 @@ namespace ClaFi::PathArt::HighWire
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
         const bool shouldDrawStorefront = shouldDraw(facadeBounds(shopTop, ground, overhang));
-        const int upperFloors = floors - k_shopFacadeFloors;
         const bool hasExposedEnd = building.facesSideStreet() || building.isLastInRow();
         if (shouldDrawStorefront)
         {
@@ -2156,22 +2114,19 @@ namespace ClaFi::PathArt::HighWire
         BuildingWindows geometry;
         const auto& [streetWindows, endWindows, streetGlows, litStreetGlowReaches, litEndWindows,
             curtains, balconies, windowGlowReach] = geometry;
-        const float exposure = lampExposure(avenue.theme);
-        const float baseOpacity = k_windowGlowOpacity * std::min(exposure, 1.0f);
-        PaneLights lights;
+        PaneLights lights = {};
         if (shouldDrawWindows)
         {
-            const Color tint = windowGlow(avenue.theme, haze, light).withOpacity(baseOpacity);
-            const LinearLight scattered = haze.scatteredLight(exposure);
+            const float haloOpacity = .71f * k_windowGlowOpacity * std::min(lampExposure(avenue.theme), 1.0f);
             for (std::size_t i = 0; i < lights.size(); ++i)
             {
-                const LinearLight room = LinearLight::From(roomLight(colors, light, i), exposure);
-                lights[i].color = (room + scattered).displayColor();
-                lights[i].color.paintOverOpaque(tint);
-                lights[i].color.blend(0xFF000000, .08f);
-                // The halo covers the glass too. Reserve that part of the room light for the last pass.
-                lights[i].halo = lights[i].color.withOpacity(.77f * baseOpacity);
-                lights[i].color.blend(0xFF000000, lights[i].halo.opacity());
+                const Color room = haze.glowing(roomLight(colors, light, i));
+                const Color halo = room.withOpacity(haloOpacity);
+                // The halo adds its share of the room color back over the pane.
+                lights[i] = {
+                    Color::between(room, 0xFF000000, halo.opacity()),
+                    halo
+                };
             }
             collectWindows(geometry, avenue, building, story, false, shouldDraw, &lighting.windows);
             const Color trim = ambientColor(avenue.theme, colors(0xFFE6DFD2));
@@ -2193,19 +2148,8 @@ namespace ClaFi::PathArt::HighWire
             const Brush endFrame = framePaint(k_endShade, lighting.endWallLight(story));
             frame.fillPath(streetWindows.surrounds, streetFrame);
             frame.fillPath(endWindows.surrounds, endFrame);
-            drawWindows(avenue, frame, building, streetWindows, light, lights, false);
-            drawWindows(avenue, frame, building, endWindows, light, lights, true);
-            if (building.facesSideStreet() && !endWindows.unlit.isEmpty())
-            {
-                drawSideStreetReflection(avenue, frame, building, endWindows.unlit, story, endGlass);
-            }
-            if (index == k_grayCatBuilding && !streetWindows.unlit.isEmpty())
-            {
-                const float depth = std::lerp(back, front,
-                    bayPosition(k_iceCreamReflectionBay, .25f * k_streetWindowHalfWidth));
-                const float row = windowCenter(k_iceCreamReflectionFloor, upperFloors) - .18f * k_windowHeightInStories;
-                drawIceCreamReflection(avenue, frame, streetWindows.unlit, wall(depth, roof + row * story), endGlass);
-            }
+            drawWindows(avenue, frame, building, streetWindows, lights, story, haze(windowTint), endGlass, false);
+            drawWindows(avenue, frame, building, endWindows, lights, story, haze(endGlass), endGlass, true);
             if (!curtains.openings.isEmpty())
             {
                 const ScopedCanvasClip clip{ frame.canvas, curtains.openings, &frame.toCanvas };

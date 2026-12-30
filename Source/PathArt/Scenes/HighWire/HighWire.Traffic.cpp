@@ -4120,7 +4120,6 @@ namespace ClaFi::PathArt::HighWire
         const Color emission = haze.glowing(view.isApproaching ? haze.colors(k_headlightColor) : rear);
         const float flash = view.isApproaching ? vehicle.headlightFlash : 0;
         const float presence = smoothStep(k_tunnelDepth, k_tunnelDepth * 1.35f, vehicle.depth);
-        const float strength = isMoonlit(avenue.theme) ? 1.0f : .65f;
         const Color amber = haze.glowing(haze.colors(k_turnSignalColor));
         const CarLamps reflected = {
             .car = lamps,
@@ -4129,10 +4128,10 @@ namespace ClaFi::PathArt::HighWire
             .isApproaching = view.isApproaching,
             .emission = emission,
             .haloRadius = item.radius * view.pixelsPerUnit,
-            .presence = presence * strength,
+            .presence = presence,
             .turnSignal = -vehicle.turnSignal,
-            .signalGlow = amber.withOpacity(.65f * strength * presence),
-            .signalLens = amber.withOpacity(strength * presence),
+            .signalGlow = amber.withOpacity(.65f * presence),
+            .signalLens = amber.withOpacity(presence),
             .headlightFlash = flash,
             .lensScale = { 1.2f, 1.5f }
         };
@@ -4165,15 +4164,13 @@ namespace ClaFi::PathArt::HighWire
         const int y = static_cast<int>(v);
         const Color* upper = mask.pixel(x, y);
         const Color* lower = upper + mask.stride();
-        const auto weight = [](const Color& pane) {
-            constexpr float k_unlitWindowReflectance{ .50f };
-            constexpr float k_litWindowReflectance{ .50f };
-            return k_unlitWindowReflectance * pane.red + k_litWindowReflectance * pane.green;
-        };
+        const float horizontal = u - x;
+        const float vertical = v - y;
         const auto across = [&](const Color* row) {
-            return weight(row[0]) * (1 - (u - x)) + weight(row[1]) * (u - x);
+            return row[0].red * (1 - horizontal) + row[1].red * horizontal;
         };
-        const int reflectance = static_cast<int>(across(upper) * (1 - (v - y)) + across(lower) * (v - y));
+        const float coverage = across(upper) * (1 - vertical) + across(lower) * vertical;
+        const int reflectance = static_cast<int>(coverage * (k_buildingWindowReflectance * 256 / 255) + .5f);
         if (!reflectance)
         {
             return k_noColor;
@@ -4186,12 +4183,12 @@ namespace ClaFi::PathArt::HighWire
             const Color* bottom = top + roadPaint.stride();
             if (top[0].alpha | top[1].alpha | bottom[0].alpha | bottom[1].alpha)
             {
-                const int rightWeight = static_cast<int>((u - x) * 256);
+                const int rightWeight = static_cast<int>(horizontal * 256);
                 surface = top[0];
                 surface.blend0256(top[1], rightWeight);
                 Color below = bottom[0];
                 below.blend0256(bottom[1], rightWeight);
-                surface.blend0256(below, static_cast<int>((v - y) * 256));
+                surface.blend0256(below, static_cast<int>(vertical * 256));
                 Cpu::compositePixel(surface, car, 256);
             }
         }
