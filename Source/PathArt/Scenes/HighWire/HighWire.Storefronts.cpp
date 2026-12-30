@@ -396,6 +396,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_jambWidth = (k_shopDoorStart - k_counterBay.end) / (k_shopDoorEnd - k_shopDoorStart);
     constexpr float k_passageLength{ 2 };
     constexpr float k_showroomScale{ .88f };
+    constexpr DisplayBay k_middleDisplay{ .36f, .64f };
 
     float recessedDepth(const float depth, const float stories)
     {
@@ -1134,7 +1135,7 @@ namespace ClaFi::PathArt::HighWire
                         * Matrix3x2::Translation(0, -size.foot));
                 });
             };
-            exhibit(.69f, .10f, Dessert::MintCone);
+            exhibit(.68f, .10f, Dessert::MintCone);
             exhibit(.44f, .23f, Dessert::Sundae);
             exhibit(.26f, .16f, Dessert::IcePop);
         };
@@ -1169,7 +1170,7 @@ namespace ClaFi::PathArt::HighWire
             case ShopKind::IceCream:
             {
                 const Dessert cone = isAvenueFace ? Dessert::MintCone : Dessert::BerryCone;
-                const Dessert dessert = bayStart == k_shopDoorStart ? Dessert::IcePop : primary ? cone : Dessert::Sundae;
+                const Dessert dessert = bayStart == k_middleDisplay.start ? Dessert::IcePop : primary ? cone : Dessert::Sundae;
                 if (!isAvenueFace)
                 {
                     const ScopedCanvasOpacity reflection{ frame.canvas, .34f };
@@ -1206,11 +1207,15 @@ namespace ClaFi::PathArt::HighWire
         const float crown = k_archCrown - archDrop;
         const float spring = crown - k_archRise;
         const auto forEachWindow = [](const bool cornerDisplay, const auto& visit) {
-            forEachDisplayBay(visit);
-            if (cornerDisplay)
+            if (!cornerDisplay)
             {
-                visit(k_shopDoorStart, k_shopDoorEnd);
+                forEachDisplayBay(visit);
+                return;
             }
+            constexpr float k_width = k_middleDisplay.end - k_middleDisplay.start;
+            visit(k_counterBay.start, k_counterBay.start + k_width);
+            visit(k_middleDisplay.start, k_middleDisplay.end);
+            visit(k_shelfBay.end - k_width, k_shelfBay.end);
         };
         const float farDepth = std::lerp(building.back, building.front, k_shopDoorStart);
         const float nearDepth = std::lerp(building.back, building.front, k_shopDoorEnd);
@@ -1478,7 +1483,8 @@ namespace ClaFi::PathArt::HighWire
                     const FloatPoint near = back(end, k_shopWindowSill);
                     const float left = isAvenueFace ? far.x : atHeight(start, k_shopWindowSill).x;
                     const float right = isAvenueFace ? atHeight(end, k_shopWindowSill).x : near.x;
-                    const float x = std::midpoint(left, right);
+                    const bool isSideSundae = sideDisplay && end == k_shelfBay.end;
+                    const float x = isSideSundae ? std::lerp(left, right, .26f) : std::midpoint(left, right);
                     const float width = (right - left) * building.side;
                     if (width <= 0)
                     {
@@ -1486,14 +1492,20 @@ namespace ClaFi::PathArt::HighWire
                     }
                     const float along = std::lerp(start, end, (x - far.x) / (near.x - far.x));
                     float inset = k_innerEdge;
-                    if (sideDisplay)
+                    float size = 1.0f;
+                    if (isSideSundae)
                     {
-                        inset += start == k_shopDoorStart ? .17f : start == k_counterBay.start ? .36f : .50f;
+                        inset += 1.0f;
+                        size = .77f;
+                    }
+                    else if (sideDisplay)
+                    {
+                        inset += start == k_middleDisplay.start ? .17f : .36f;
+                        size = k_showroomScale;
                     }
                     const float base = inside(along, k_displayBase, inset).y;
                     const float height = base - inside(along, crown, inset).y;
                     const float slope = (near.y - far.y) / (near.x - far.x);
-                    const float size = sideDisplay ? k_showroomScale : 1.0f;
                     drawShopSample(frame, samples, shop.kind, isAvenueFace, start,
                         { { x, base }, size * width, size * height, slope, back(along, k_shopWindowSill).y });
                 });
