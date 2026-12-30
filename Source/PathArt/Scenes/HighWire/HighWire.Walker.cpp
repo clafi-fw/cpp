@@ -159,13 +159,15 @@ namespace ClaFi::PathArt::HighWire
                     { 0, rimColor.faded(.46f) }, { .20f, rimColor.faded(.31f) },
                     { .50f, rimColor.faded(.20f) }, { 1, rimColor.faded(k_shadedRimShare) }
                 }
-            }
+            },
+            .blendMode = BlendMode::Additive
         } });
         // Only the edge facing the light catches the narrow highlight.
         constexpr float k_width{ 1.05f };
         const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -k_width);
         const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
-        frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_width) });
+        frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_width, StrokeCap::Round,
+            GlowFalloff::Linear, BlendMode::Additive) });
     }
 
     struct Neckline
@@ -903,7 +905,8 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint direction = backlight.lightDirection(frame, chin);
         const float jawExposure = std::clamp(direction.x * heading + direction.y, k_shadedRimShare, 1.0f);
         const Color jawLight = backlight.rimColor.faded(jawExposure);
-        for (const Color color : { backlight.shadowColor, jawLight })
+        for (const auto& [color, blendMode] : { std::pair{ backlight.shadowColor, BlendMode::SourceOver },
+            std::pair{ jawLight, BlendMode::Additive } })
         {
             if (jawShare == 0 || color.isTransparent())
             {
@@ -920,7 +923,8 @@ namespace ClaFi::PathArt::HighWire
                         .radiusX = 13.0f * std::abs(heading),
                         .radiusY = 5.0f,
                         .stops = std::move(stops)
-                    }
+                    },
+                    .blendMode = blendMode
                 };
             };
             frame.drawPath(face, {
@@ -1394,7 +1398,8 @@ namespace ClaFi::PathArt::HighWire
                     { 0, rim }, { .20f, rim.faded(.86f) }, { .53f, rim.faded(.36f) },
                     { .82f, rim.faded(.06f) }, { 1, rim.withAlpha(0) }
                 }
-            }
+            },
+            .blendMode = BlendMode::Additive
         } }, top);
     }
 

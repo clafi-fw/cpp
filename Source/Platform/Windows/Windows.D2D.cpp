@@ -184,6 +184,30 @@ namespace ClaFi::PlatformImplementation::Windows
         m_clipBounds.intersectWith(pixelBounds(exactClipRect).roundedOut().toFloat());
     }
 
+    // Addition inside a clip or opacity group needs the pixels beneath it, including earlier lights.
+    static void pushLayer(const ComPtr<ID2D1RenderTarget>& target, ID2D1Geometry* mask,
+        const D2D1_MATRIX_3X2_F& maskTransform, const float opacity)
+    {
+        ComPtr<ID2D1DeviceContext> context;
+        if (SUCCEEDED(target.As(&context)))
+        {
+            D2D1_LAYER_PARAMETERS1 params = D2D1::LayerParameters1();
+            params.geometricMask = mask;
+            params.maskTransform = maskTransform;
+            params.opacity = opacity;
+            params.layerOptions = D2D1_LAYER_OPTIONS1_INITIALIZE_FROM_BACKGROUND;
+            context->PushLayer(&params, nullptr);
+        }
+        else
+        {
+            D2D1_LAYER_PARAMETERS params = D2D1::LayerParameters();
+            params.geometricMask = mask;
+            params.maskTransform = maskTransform;
+            params.opacity = opacity;
+            target->PushLayer(&params, nullptr);
+        }
+    }
+
     void Direct2DBackend::pushClip(const PixelPath& path, const Matrix3x2* transform)
     {
         if (!m_isPainting || !m_renderTarget)
@@ -193,16 +217,9 @@ namespace ClaFi::PlatformImplementation::Windows
 
         ComPtr<ID2D1PathGeometry> d2dPath = buildPathGeometry(path, true);
 
-        D2D1_LAYER_PARAMETERS params = D2D1::LayerParameters();
-        params.geometricMask = d2dPath.Get();
-        if (transform)
-        {
-            // Zero-cost pointer alias mapping
-            params.maskTransform = reinterpret_cast<const D2D1_MATRIX_3X2_F&>(*transform);
-        }
-
-        // Passing nullptr leaves D2D to create and manage the internal Layer resource.
-        m_renderTarget->PushLayer(&params, nullptr);
+        const D2D1_MATRIX_3X2_F maskTransform = transform
+            ? std::bit_cast<D2D1_MATRIX_3X2_F>(*transform) : D2D1::IdentityMatrix();
+        pushLayer(m_renderTarget, d2dPath.Get(), maskTransform, 1);
 
         // Keep the PathGeometry mask alive in the scope until it is popped
         m_clipTypeStack.push_back({ ClipType::Layer, m_clipBounds, d2dPath });
@@ -238,24 +255,14 @@ namespace ClaFi::PlatformImplementation::Windows
         }
     }
 
-    // Direct2D composites a layer's whole content at the layer's opacity when it is popped, which
-    // is what this contract asks for and what the render target cannot do primitive by primitive.
-    //
-    // Text inside a layer is antialiased in grayscale rather than ClearType: the layer starts
-    // empty, so a glyph drawn into it has no opaque background to blend its subpixel coverage
-    // against. That is for the length of whatever holds the layer open.
-    void Direct2DBackend::pushOpacity(float opacity)
+    void Direct2DBackend::pushOpacity(const float opacity)
     {
         if (!m_isPainting || !m_renderTarget)
         {
             return;
         }
 
-        D2D1_LAYER_PARAMETERS params = D2D1::LayerParameters();
-        params.opacity = opacity;
-
-        // Passing nullptr leaves D2D to create and manage the internal Layer resource.
-        m_renderTarget->PushLayer(&params, nullptr);
+        pushLayer(m_renderTarget, nullptr, D2D1::IdentityMatrix(), opacity);
         ++m_opacityLayers;
     }
 
@@ -753,7 +760,29 @@ namespace ClaFi::PlatformImplementation::Windows
         m_renderTarget->SetTransform(oldTransform);
     }
 
-    void Direct2DBackend::drawPixelView(const PixelView& view, const float opacity)
+    template<typename Draw>
+    static void drawWithBlend(const ComPtr<ID2D1RenderTarget>& target, const BlendMode blendMode, Draw draw)
+    {
+        if (blendMode == BlendMode::SourceOver)
+        {
+            draw();
+            return;
+        }
+
+        // A kept image has its own context, distinct from the one presenting the window.
+        ComPtr<ID2D1DeviceContext> context;
+        if (FAILED(target.As(&context)))
+        {
+            draw();
+            return;
+        }
+        const D2D1_PRIMITIVE_BLEND previous = context->GetPrimitiveBlend();
+        context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_ADD);
+        draw();
+        context->SetPrimitiveBlend(previous);
+    }
+
+    void Direct2DBackend::drawPixelView(const PixelView& view, const float opacity, const BlendMode blendMode)
     {
         if (m_isPainting && m_renderTarget && !m_targetBitmap)
         {
@@ -771,14 +800,18 @@ namespace ClaFi::PlatformImplementation::Windows
                 view.scanLineAbs(area.topLeft()), pitch, &properties, bitmap.GetAddressOf())))
             {
                 const D2D1_RECT_F destination = nativeRect(area.toFloat());
-                m_renderTarget->DrawBitmap(bitmap.Get(), &destination, opacity);
+                drawWithBlend(m_renderTarget, blendMode, [&] {
+                    m_renderTarget->DrawBitmap(bitmap.Get(), &destination, opacity);
+                });
             }
             return;
         }
         const IntRect area = uploadPixels(view);
         if (!area.empty())
         {
-            drawUploadedPixels(area, opacity);
+            drawWithBlend(m_renderTarget, blendMode, [&] {
+                drawUploadedPixels(area, opacity);
+            });
         }
     }
 
@@ -906,7 +939,7 @@ namespace ClaFi::PlatformImplementation::Windows
         m_renderTarget->DrawRectangle(nativeRect(centerline), d2dBrush, strokeWidth);
     }
 
-    void Direct2DBackend::fillRectangle(const FloatRect& rect, const Brush& brush)
+    void Direct2DBackend::fillRectangle(const FloatRect& rect, const Brush& brush, const BlendMode blendMode)
     {
         if (!m_isPainting || !m_renderTarget
             || isOutsideClip(rect))
@@ -920,7 +953,9 @@ namespace ClaFi::PlatformImplementation::Windows
             return;
         }
 
-        m_renderTarget->FillRectangle(nativeRect(rect), d2dBrush);
+        drawWithBlend(m_renderTarget, blendMode, [&] {
+            m_renderTarget->FillRectangle(nativeRect(rect), d2dBrush);
+        });
     }
 
     void Direct2DBackend::drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush, float strokeWidth)
@@ -1207,15 +1242,18 @@ namespace ClaFi::PlatformImplementation::Windows
                 }
                 else if (ID2D1Brush* brush = getNativeBrushInternal(layer.brush))
                 {
-                    if (isFilled)
-                    {
-                        m_renderTarget->FillGeometry(geometry.Get(), brush);
-                    }
-                    else
-                    {
-                        m_renderTarget->DrawGeometry(geometry.Get(), brush, layer.geometry.strokeWidth,
-                            strokeStyle(layer.geometry.strokeCap, StrokeJoin::Miter));
-                    }
+                    ID2D1StrokeStyle* style = isFilled ? nullptr
+                        : strokeStyle(layer.geometry.strokeCap, StrokeJoin::Miter);
+                    drawWithBlend(m_renderTarget, layer.blendMode, [&] {
+                        if (isFilled)
+                        {
+                            m_renderTarget->FillGeometry(geometry.Get(), brush);
+                        }
+                        else
+                        {
+                            m_renderTarget->DrawGeometry(geometry.Get(), brush, layer.geometry.strokeWidth, style);
+                        }
+                    });
                 }
             }
         });
@@ -1284,7 +1322,9 @@ namespace ClaFi::PlatformImplementation::Windows
         blur->SetInput(0, shape.Get());
         blur->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, deviation);
         context->SetTransform(D2D1::IdentityMatrix());
-        context->DrawImage(blur.Get());
+        const D2D1_COMPOSITE_MODE composite = layer.blendMode == BlendMode::Additive
+            ? D2D1_COMPOSITE_MODE_PLUS : D2D1_COMPOSITE_MODE_SOURCE_OVER;
+        context->DrawImage(blur.Get(), nullptr, nullptr, D2D1_INTERPOLATION_MODE_LINEAR, composite);
         context->SetTransform(transform);
     }
 

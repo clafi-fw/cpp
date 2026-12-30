@@ -79,10 +79,8 @@ namespace ClaFi::Graphics::Cpu
         // never commit it.
         PixelView stagingView(const FloatRect& requestedRect) override;
         void commitStagingView(const PixelView&) override {}
-        void drawPixelView(const PixelView& view, float opacity) override
-        {
-            getActiveView().compositeSurface(view, view.topLeft(), opacity);
-        }
+        void drawPixelView(const PixelView& view, float opacity,
+            BlendMode blendMode = BlendMode::SourceOver) override;
         // Spreads the rows over the cores, each laid in from every view in turn. See Graphics-Types
         void drawPixelViews(std::span<const PixelView> views, float opacity) override;
 
@@ -100,7 +98,7 @@ namespace ClaFi::Graphics::Cpu
         // exactly once already.
 
         void drawLine(FloatPoint pt1, FloatPoint pt2, const Brush& brush, float strokeWidth) override;
-        void fillRectangle(const FloatRect& rect, const Brush& brush) override;
+        void fillRectangle(const FloatRect& rect, const Brush&, BlendMode = BlendMode::SourceOver) override;
         void drawRectangle(const FloatRect& rect, const Brush& brush, float strokeWidth) override;
         void fillRoundedRectangle(const FloatRect& rect, float rx, float ry, const Brush& brush) override;
         void drawRoundedRectangle(const FloatRect& rect, float rx, float ry, const Brush& brush, float strokeWidth) override;

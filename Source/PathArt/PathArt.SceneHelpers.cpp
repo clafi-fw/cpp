@@ -124,18 +124,18 @@ namespace ClaFi::PathArt
         oval.canvas.fillEllipse({}, radiusX, radiusY, brush);
     }
 
-    void SceneFrame::fillRectangle(const FloatRect& rect, const Brush& brush) const
+    void SceneFrame::fillRectangle(const FloatRect& rect, const Brush& brush, const BlendMode blendMode) const
     {
         const Matrix3x2 toPixels = canvas.transform() * toCanvas;
         if ((toPixels.b == 0 && toPixels.c == 0) || usesDirect2D(canvas))
         {
             const ScopedCanvasTransform transform{ canvas, toCanvas };
-            canvas.fillRectangle(rect, brush);
+            canvas.fillRectangle(rect, brush, blendMode);
             return;
         }
         PixelPath path;
         path.addRect(rect);
-        fillPath(path, brush);
+        drawPath(path, { PathDrawLayer{ .brush = brush, .blendMode = blendMode } });
     }
 
     void SceneFrame::fillRoundedRectangle(const FloatRect& rect, const float radius,
@@ -186,7 +186,7 @@ namespace ClaFi::PathArt
     }
 
     void SceneFrame::drawGlow(const FloatPoint center, const float spread,
-        const Color color, const float xRatio) const
+        const Color color, const float xRatio, const BlendMode blendMode) const
     {
         if (color.isTransparent() || spread <= 0.0f)
         {
@@ -201,7 +201,7 @@ namespace ClaFi::PathArt
                 .lightSpread = spread,
                 .xRatio = xRatio,
                 .shape = GlowShape::Circle
-            });
+            }, blendMode);
     }
 
     void SceneFrame::drawSparkle(const FloatPoint center, const float radius, const Color color) const

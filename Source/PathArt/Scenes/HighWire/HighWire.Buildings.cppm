@@ -11,15 +11,6 @@ namespace ClaFi::PathArt::HighWire
     export void drawDormerEyes(const Avenue&, const Building&, int bay,
         FloatPoint layerShift, float opening);
 
-    export constexpr float streetWindowReflectance(const HighWireTheme theme, const bool lit)
-    {
-        if (lit)
-        {
-            return theme == HighWireTheme::Midday ? .27f : .16f;
-        }
-        return isMoonlit(theme) ? .64f : .45f;
-    }
-
     export void drawStreetWindowMask(const Avenue&, const SceneFrame& frame, const Building&);
 
     export void drawBuilding(const Avenue&, const SceneFrame& frame, const Building&);

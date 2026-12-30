@@ -450,14 +450,20 @@ the ellipse or past it, or a radius of zero, is undefined behavior.</p>
 
 <p>A point of light lights whatever it is painted on. Its spread is the vertical radius, and
 <code>xRatio</code> divides it for the horizontal radius, so 0.5 gives a light twice as wide as it is
-tall. The light's strength is its color's alpha:</p>
+tall. The color's alpha sets the strength at the center.</p>
+
+<p><code>BlendMode::SourceOver</code> is the default for rectangle fills, path layers and pixel views.
+Use <code>BlendMode::Additive</code> to add light to the current target. The brush alpha,
+falloff and clip coverage scale the light. The renderer adds the premultiplied display
+channels, including alpha, and limits each sum to 255. Overlapping additive glows give the
+same result in either order. A red glow leaves the green and blue channels unchanged.</p>
 
 <pre><code>canvas.<span class="fn">fillRectangle</span>(bounds, <span class="tp">PointGlow</span>{
     .lightPos = bounds.<span class="fn">center</span>(),
     .lightColor = lamp.<span class="fn">withOpacity</span>(<span class="kw">0.4f</span>),
     .lightSpread = event.<span class="fn">scaleF</span>(<span class="kw">60.0f</span>),
     .xRatio = <span class="kw">0.5f</span>
-});</code></pre>
+}, <span class="tp">BlendMode</span>::Additive);</code></pre>
 
 <svg class="grid-fig" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg" role="img"
      aria-label="A point of light: its color at lightPos, its vertical radius lightSpread and its horizontal one lightSpread divided by xRatio, its alpha falling straight to nothing at the spread.">
@@ -495,11 +501,8 @@ tall. The light's strength is its color's alpha:</p>
   <text class="pg-t" x="558" y="87">and nothing past it</text>
 </svg>
 
-<div class="warning">
-<strong>Direct2D draws every point of light as a circle.</strong> <code>PointGlow::shape</code>
-also names <code>SoftRectangle</code> and <code>SharpRectangle</code>, which only the CPU backend
-draws. The Direct2D backend draws the ellipse that <code>GlowShape::Circle</code> defines.
-</div>
+<p>Both backends support <code>Circle</code>, <code>SoftRectangle</code> and
+<code>SharpRectangle</code>. Direct2D uses a bitmap brush for the rectangular shapes.</p>
 
 <h3 id="paths">Paths and layers</h3>
 
@@ -641,9 +644,10 @@ call takes a precision.</p>
   <text class="cq-t" x="20" y="252">line is the curve; every segment stays within half a device pixel of it, so the larger the corner, the more segments.</text>
 </svg>
 
-<p>A path is drawn as a stack of <strong>layers</strong>, each a <code>PathDrawLayer</code>: a mode,
-the geometry options the mode reads, and a brush. The layers are drawn in the order given, so a later
-one covers an earlier one.</p>
+<p>A path is drawn as a stack of <strong>layers</strong> in the order given. Each
+<code>PathDrawLayer</code> specifies the geometry, brush and blend mode. Set
+<code>blendMode</code> on each layer that adds light. Other layers in the same call keep
+their own blend modes.</p>
 
 <table>
 <tr><th>Mode</th><th>Draws</th></tr>
@@ -1117,6 +1121,12 @@ source's outward-rounded <code>clippedBounds()</code>. The destination position 
 corner of the source's requested bounds. Each copied pixel keeps its offset from that corner.
 The destination clip limits the writes.</p>
 
+<p><code>compositeSurface(source, destPos, opacity, blendMode)</code> and
+<code>Canvas::drawPixelView(view, opacity, blendMode)</code> scale premultiplied pixels by
+<code>opacity</code>. With <code>BlendMode::Additive</code>, each channel adds to the one
+underneath, up to 255. A pixel with red 120 and alpha 128 adds 60 to red at half opacity.
+Both calls default to <code>BlendMode::SourceOver</code>.</p>
+
 <p><code>stagingDraw</code> goes the other way: it hands the caller a view to write pixels into, and
 draws what was written when the callback returns. Whatever the caller writes there is outside the
 canvas transform by construction, so the transform is handed in beside the view, in the coordinates
@@ -1141,7 +1151,7 @@ is one pixel.</p>
 
 <table>
 <tr><th>Call</th><th>Draws</th></tr>
-<tr><td><code>fillRectangle(rect, brush)</code><br><code>drawRectangle(rect, brush, width)</code></td>
+<tr><td><code>fillRectangle(rect, brush, blendMode = SourceOver)</code><br><code>drawRectangle(rect, brush, width)</code></td>
     <td>A rectangle, or its outline inside it.</td></tr>
 <tr><td><code>fillRoundedRectangle(rect, rx, ry, brush)</code><br><code>drawRoundedRectangle(rect, rx, ry, brush, width)</code></td>
     <td>A rectangle with round corners, each a quarter of the ellipse the two radii make.</td></tr>
@@ -1175,8 +1185,10 @@ is one pixel.</p>
     <td>An opacity layer. Prefer <code>ScopedCanvasOpacity</code>.</td></tr>
 <tr><td><code>pushImage(i)</code>, <code>popImage()</code>, <code>drawImage(i, o)</code>, <code>hasImage(i)</code></td>
     <td>Kept images. Prefer <code>ScopedCanvasImage</code> to the pair.</td></tr>
-<tr><td><code>drawBitmap(bitmap, position)</code>, <code>drawPixelView(view)</code></td>
-    <td>Pixels as they are.</td></tr>
+<tr><td><code>drawBitmap(bitmap, position, opacity = 1)</code></td>
+    <td>A bitmap over the current target.</td></tr>
+<tr><td><code>drawPixelView(view, opacity = 1, blendMode = SourceOver)</code></td>
+    <td>A view of premultiplied pixels.</td></tr>
 <tr><td><code>stagingDraw(rect, callback)</code></td>
     <td>A view the callback writes pixels into, drawn when it returns.</td></tr>
 <tr><td><code>width()</code>, <code>height()</code>, <code>backend()</code></td>
@@ -1229,16 +1241,27 @@ is one pixel.</p>
     <span class="tp">GlowFalloff</span> falloff = <span class="tp">GlowFalloff</span>::Linear;      <span class="cm">// read by OuterGlow and Shadow</span>
 };
 
-<span class="kw">struct</span> <span class="tp">PathDrawLayer</span> { <span class="tp">PathGeometryOptions</span> geometry; <span class="tp">Brush</span> brush; };</code></pre>
+<span class="kw">enum class</span> <span class="tp">BlendMode</span> { SourceOver, Additive };
+
+<span class="kw">struct</span> <span class="tp">PathDrawLayer</span>
+{
+    <span class="tp">PathGeometryOptions</span> geometry;
+    <span class="tp">Brush</span> brush;
+    <span class="tp">BlendMode</span> blendMode{ <span class="tp">BlendMode</span>::SourceOver };
+};</code></pre>
+
+<p><code>IBackend::fillRectangle</code> takes the blend mode after the brush.
+<code>IBackend::drawPixelView</code>, <code>Cpu::RasterBuffers::composite</code> and
+<code>Cpu::RasterBuffers::fillPath</code> accept it as the last argument. Each defaults to <code>BlendMode::SourceOver</code>.</p>
 
 <table>
 <tr><th>Shorthand</th><th>Layer</th></tr>
-<tr><td><code>PathDrawLayer::Fill(color)</code></td><td>A fill in a color.</td></tr>
-<tr><td><code>PathDrawLayer::Stroke(color, width)</code></td><td>A stroke with round ends.</td></tr>
+<tr><td><code>PathDrawLayer::Fill(color, blendMode = SourceOver)</code></td><td>A fill in a color.</td></tr>
+<tr><td><code>PathDrawLayer::Stroke(color, width, blendMode = SourceOver)</code></td><td>A stroke with round ends.</td></tr>
 <tr><td><code>PathDrawLayer::LinearGradient(start, end, startColor, endColor)</code></td><td>A fill under a two-stop gradient.</td></tr>
 <tr><td><code>PathDrawLayer::PointGlow(glow)</code></td><td>A fill under a point of light.</td></tr>
-<tr><td><code>PathDrawLayer::OuterGlow(color, reach, cap = Round, falloff = Linear)</code></td><td>A glow both ways from the outline.</td></tr>
-<tr><td><code>PathDrawLayer::Shadow(color, reach, falloff = Smooth)</code></td><td>The shape solid, and its ramp outward.</td></tr>
+<tr><td><code>PathDrawLayer::OuterGlow(color, reach, cap = Round, falloff = Linear, blendMode = SourceOver)</code></td><td>A glow both ways from the outline.</td></tr>
+<tr><td><code>PathDrawLayer::Shadow(color, reach, falloff = Smooth, blendMode = SourceOver)</code></td><td>The shape solid, and its ramp outward.</td></tr>
 </table>
 
 <h3 id="ref-path">PixelPath</h3>
@@ -1547,8 +1570,8 @@ out the same from both.</p>
 <tr><th colspan="4">Brushes</th></tr>
 <tr><td><code>PointGlow::shape</code></td>
     <td>Draws <code>Circle</code>, <code>SoftRectangle</code> and <code>SharpRectangle</code>.</td>
-    <td>Draws every glow as <code>Circle</code>.</td>
-    <td><code>GlowShape::Circle</code>, the default.</td></tr>
+    <td>Uses a radial gradient for <code>Circle</code> and a bitmap for the two rectangles.</td>
+    <td>All three shapes.</td></tr>
 <tr><td>A brush under a rotation, a shear or unequal axes</td>
     <td>A glow keeps its axes on the screen's and its spread follows the larger axis. A linear
         gradient's bands stay square to its mapped axis. A radial gradient is carried with the

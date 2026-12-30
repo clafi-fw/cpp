@@ -454,7 +454,8 @@ namespace ClaFi::PathArt::HighWire
     void drawSkylineGlass(const SceneFrame& frame, const PixelPath& panes, const Color light, const float reach)
     {
         frame.drawPath(panes, {
-            PathDrawLayer::OuterGlow(light.withOpacity(k_windowGlowOpacity), reach, StrokeCap::Round, GlowFalloff::Smooth),
+            PathDrawLayer::OuterGlow(light.withOpacity(k_windowGlowOpacity), reach, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
             PathDrawLayer::Fill(light)
         });
     }
@@ -713,7 +714,7 @@ namespace ClaFi::PathArt::HighWire
         const Color workLight = haze.glowing(haze.colors(k_skylineAmberWindow));
         for (const FloatPoint lamp : { FloatPoint{ 28, -23 }, FloatPoint{ 22, -20.25f } })
         {
-            skyline.drawGlow(lamp, 1.25f, workLight.withOpacity(.40f));
+            skyline.drawGlow(lamp, 1.25f, workLight.withOpacity(.40f), 1, BlendMode::Additive);
             skyline.fillCircle(lamp, .29f, SolidColor{ workLight });
         }
     }
@@ -964,8 +965,8 @@ namespace ClaFi::PathArt::HighWire
                 { .32f, colors.upper }, { .50f, colors.lower },
                 { .65f, colors.horizon }, { 1, colors.base }
             } });
-            sky.drawGlow(sun, k_moonHaloRadius, palette.sunGlow);
-            sky.drawGlow(sun, 61, colors.innerGlow);
+            sky.drawGlow(sun, k_moonHaloRadius, palette.sunGlow.faded(.60f), 1, BlendMode::Additive);
+            sky.drawGlow(sun, 61, colors.innerGlow.faded(.62f), 1, BlendMode::Additive);
         }
         else
         {
@@ -973,8 +974,22 @@ namespace ClaFi::PathArt::HighWire
                 { 0, palette.skyTop }, { .19f, colors.upper }, { .405f, palette.skyBottom },
                 { .55f, colors.lower }, { .70f, colors.horizon }, { 1, colors.base }
             } });
-            sky.drawGlow(sun, 205, palette.sunGlow, 0.78f);
-            sky.drawGlow(sun, 96, colors.innerGlow);
+            // The daylight swatches include the sky behind the sun. Add only the light above it.
+            const auto sunlight = [](const Color glow, const Color skyColor) {
+                const auto excess = [](const int light, const int background) {
+                    return static_cast<ColorByte>(std::max(0, light - background));
+                };
+                return Color{
+                    excess(glow.red, skyColor.red),
+                    excess(glow.green, skyColor.green),
+                    excess(glow.blue, skyColor.blue),
+                    glow.alpha
+                };
+            };
+            const Color halo = sunlight(palette.sunGlow, palette.skyBottom);
+            const Color innerSky = Color::between(palette.skyBottom, palette.sunGlow, .65f * halo.opacity());
+            sky.drawGlow(sun, 205, halo, .78f, BlendMode::Additive);
+            sky.drawGlow(sun, 96, sunlight(colors.innerGlow, innerSky), 1, BlendMode::Additive);
             sky.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
                 { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
                 palette.sunDisk, colors.diskBottom));

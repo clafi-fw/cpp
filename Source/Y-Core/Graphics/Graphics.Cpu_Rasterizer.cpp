@@ -187,27 +187,18 @@ namespace ClaFi::Graphics::Cpu
         return _mm256_min_ps(env.vOne, _mm256_max_ps(env.vZero, _mm256_add_ps(signedDist, _mm256_set1_ps(0.5f + outset))));
     }
 
-    static void blendAndStoreBlock(
-        Color* dest,
-        __m256i vLoadMask,
-        __m256i vSrcColor,
-        __m256i vAlphaI,
-        const SimdEnv& env,
-        bool useSolidFastPath = false)
+    static void blendAndStoreBlock(Color* pixels, const __m256i lanes, const __m256i source,
+        const __m256i weight, const BlendMode blendMode)
     {
-        if (_mm256_movemask_epi8(_mm256_cmpeq_epi32(vAlphaI, env.vZeroi)) == 0xFFFFFFFF)
+        if (_mm256_testz_si256(weight, weight))
         {
             return;
         }
-
-        if (useSolidFastPath && _mm256_movemask_epi8(_mm256_cmpgt_epi32(vAlphaI, _mm256_set1_epi32(254))) == 0xFFFFFFFF)
-        {
-            _mm256_maskstore_epi32(reinterpret_cast<int*>(dest), vLoadMask, vSrcColor);
-            return;
-        }
-
-        __m256i vDest = _mm256_maskload_epi32(reinterpret_cast<int*>(dest), vLoadMask);
-        _mm256_maskstore_epi32(reinterpret_cast<int*>(dest), vLoadMask, blend8(vDest, vSrcColor, vAlphaI));
+        const __m256i destination = _mm256_maskload_epi32(reinterpret_cast<const int*>(pixels), lanes);
+        const __m256i result = blendMode == BlendMode::Additive
+            ? addLight8(destination, source, weight)
+            : blend8(destination, source, weight);
+        _mm256_maskstore_epi32(reinterpret_cast<int*>(pixels), lanes, result);
     }
 
     [[nodiscard]] static __m256 calcGlowDist(__m256 vDx, __m256 vDyNorm, __m256 vDySq, __m256 vDyQuad, GlowShape shape)
@@ -610,7 +601,8 @@ namespace ClaFi::Graphics::Cpu
     }
 
     void RasterBuffers::composite(const PixelView& target, const Brush& brush,
-        const Matrix3x2* brushTransform, float glowSpreadScale, bool useOwnMask)
+        const Matrix3x2* brushTransform, float glowSpreadScale, bool useOwnMask,
+        const BlendMode blendMode)
     {
         const float* maskBase = useOwnMask ? mask.data() : nullptr;
         int maskStride = useOwnMask ? m_maskStride : 0;
@@ -622,25 +614,25 @@ namespace ClaFi::Graphics::Cpu
             {
                 if (!useOwnMask)
                     return;
-                compositeSolid(target, brushArg.color);
+                compositeSolid(target, brushArg.color, blendMode);
             }
             else if constexpr (std::is_same_v<T, LinearGradient>)
             {
                 FloatPoint worldStart = transformPoint(brushTransform, brushArg.startPoint);
                 FloatPoint worldEnd = transformPoint(brushTransform, brushArg.endPoint);
-                compositeLinearGradient(target, worldStart, worldEnd, brushArg.stops, maskBase, maskStride);
+                compositeLinearGradient(target, worldStart, worldEnd, brushArg.stops, maskBase, maskStride, blendMode);
             }
             else if constexpr (std::is_same_v<T, RadialGradient>)
             {
                 const Matrix3x2 transform = brushTransform ? *brushTransform : Matrix3x2::Identity();
-                compositeRadialGradient(target, brushArg, transform, maskBase, maskStride);
+                compositeRadialGradient(target, brushArg, transform, maskBase, maskStride, blendMode);
             }
             else if constexpr (std::is_same_v<T, PointGlow>)
             {
                 PointGlow glowParams = brushArg;
                 glowParams.lightPos = transformPoint(brushTransform, glowParams.lightPos);
                 glowParams.lightSpread *= glowSpreadScale;
-                compositePointGlow(target, glowParams, maskBase, maskStride);
+                compositePointGlow(target, glowParams, maskBase, maskStride, blendMode);
             }
         }, brush);
     }
@@ -694,7 +686,7 @@ namespace ClaFi::Graphics::Cpu
     }
 
     static void blendRampBlock(Color* pixels, const __m256i lanes, const ColorAsUint* ramp,
-        const __m256 position, const __m256 coverage, const SimdEnv& env)
+        const __m256 position, const __m256 coverage, const SimdEnv& env, const BlendMode blendMode)
     {
         const __m256i indices = rampIndices(position, env);
         const __m256i colors = _mm256_i32gather_epi32(reinterpret_cast<const int*>(ramp), indices, 4);
@@ -703,18 +695,19 @@ namespace ClaFi::Graphics::Cpu
         const __m256i weights = _mm256_cvtps_epi32(_mm256_mul_ps(alpha,
             _mm256_mul_ps(alphaNorm, coverage)));
         const __m256i opaque = _mm256_set1_epi32(0xFF000000);
-        blendAndStoreBlock(pixels, lanes, _mm256_or_si256(colors, opaque), weights, env);
+        blendAndStoreBlock(pixels, lanes, _mm256_or_si256(colors, opaque), weights, blendMode);
     }
 
     bool RasterBuffers::fillPath(const PixelView& target, const Brush& brush,
-        const Matrix3x2* brushTransform, const FillRule rule, const FloatRect& bounds)
+        const Matrix3x2* brushTransform, const FillRule rule, const FloatRect& bounds,
+        const BlendMode blendMode)
     {
         if (hasActiveClip)
         {
             return false;
         }
 
-        SimdEnv env;
+        const SimdEnv env;
         const auto [startX, startY] = bounds.topLeft().flooredToInt();
 
         return std::visit([&](const auto& brushArg) -> bool {
@@ -744,7 +737,7 @@ namespace ClaFi::Graphics::Cpu
                         const __m256i vAlphaI = _mm256_cvtps_epi32(
                             _mm256_mul_ps(_mm256_mul_ps(coverage, vBaseAlpha), env.v256));
                         blendAndStoreBlock(row + xOffset, laneMask(remaining), vColor,
-                            vAlphaI, env);
+                            vAlphaI, blendMode);
                     });
                 return true;
             }
@@ -769,7 +762,7 @@ namespace ClaFi::Graphics::Cpu
                         const auto positionAt = rowPosition(static_cast<float>(y) + .5f);
                         const __m256 centers = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(x)), env.vSteps);
                         blendRampBlock(target.scanLineAbs({ x, y }), laneMask(remaining), ramp,
-                            positionAt(centers), coverage, env);
+                            positionAt(centers), coverage, env, blendMode);
                     });
                     return true;
                 }
@@ -798,7 +791,7 @@ namespace ClaFi::Graphics::Cpu
                         const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlpha,
                             _mm256_mul_ps(vAlphaNorm, coverage)));
                         blendAndStoreBlock(row + xOffset, laneMask(remaining), vColor,
-                            vAlphaI, env);
+                            vAlphaI, blendMode);
                     });
                 return true;
             }
@@ -809,9 +802,9 @@ namespace ClaFi::Graphics::Cpu
         }, brush);
     }
 
-    void RasterBuffers::compositeSolid(const PixelView& surface, Color color)
+    void RasterBuffers::compositeSolid(const PixelView& surface, const Color color, const BlendMode blendMode)
     {
-        SimdEnv env;
+        const SimdEnv env;
         const __m256 vBaseAlpha = _mm256_set1_ps(color.opacity());
         const __m256i vColorSimd = _mm256_set1_epi32(color.fullyOpaque().asUint());
 
@@ -842,7 +835,7 @@ namespace ClaFi::Graphics::Cpu
                 const __m256 maskAlpha = row.coverageAt(xOffset, vLoadMask);
 
                 __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(_mm256_mul_ps(maskAlpha, vBaseAlpha), env.v256));
-                blendAndStoreBlock(pixelRow, vLoadMask, vColorSimd, vAlphaI, env);
+                blendAndStoreBlock(pixelRow, vLoadMask, vColorSimd, vAlphaI, blendMode);
 
                 pixelRow += 8;
             }
@@ -926,7 +919,7 @@ namespace ClaFi::Graphics::Cpu
 
     template<typename RowPosition>
     void RasterBuffers::compositeRamp(const PixelView& target, std::span<const GradientStop> stops,
-        const RowPosition& rowPosition, const float* maskBase, int maskStride)
+        const RowPosition& rowPosition, const float* maskBase, const int maskStride, const BlendMode blendMode)
     {
         const IntRect activeRect = target.clippedPixels();
         if (activeRect.empty())
@@ -934,7 +927,7 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        SimdEnv env;
+        const SimdEnv env;
         ColorAsUint ramp[k_gradientRampLast + 1];
         buildGradientRamp(stops, ramp);
 
@@ -974,7 +967,7 @@ namespace ClaFi::Graphics::Cpu
 
                 __m256 vPx = _mm256_add_ps(_mm256_set1_ps(static_cast<float>(rowLeft + xOffset)),
                     env.vSteps);
-                blendRampBlock(pixelRow, vLoadMask, ramp, positionAt(vPx), vPathAlpha, env);
+                blendRampBlock(pixelRow, vLoadMask, ramp, positionAt(vPx), vPathAlpha, env, blendMode);
 
                 pixelRow += 8;
             }
@@ -992,7 +985,7 @@ namespace ClaFi::Graphics::Cpu
     // either path is the same color.
     template<typename RowIndex>
     void RasterBuffers::compositeRampRows(const PixelView& target, std::span<const GradientStop> stops,
-        const RowIndex& indexAt, const float* maskBase, int maskStride)
+        const RowIndex& indexAt, const float* maskBase, const int maskStride, const BlendMode blendMode)
     {
         const IntRect activeRect = target.clippedPixels();
         if (activeRect.empty())
@@ -1000,7 +993,7 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        SimdEnv env;
+        const SimdEnv env;
         const __m256 vAlphaNorm = _mm256_set1_ps(256.0f / 255.0f);
 
         ColorAsUint ramp[k_gradientRampLast + 1];
@@ -1033,7 +1026,7 @@ namespace ClaFi::Graphics::Cpu
 
             // A row neither the mask nor the clip reaches, in a color already opaque, is the
             // color written whole: no destination pixel is read and no blend is done.
-            if (!row.path && !row.clip && (color >> 24) == 0xFF)
+            if (blendMode == BlendMode::SourceOver && !row.path && !row.clip && (color >> 24) == 0xFF)
             {
                 if (rowWidth >= k_streamingRowPixels)
                 {
@@ -1064,10 +1057,7 @@ namespace ClaFi::Graphics::Cpu
                 const __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vColorAlpha,
                     _mm256_mul_ps(vAlphaNorm, vCoverage)));
 
-                // **Blended, never stored whole.** blendAndStoreBlock's fast path writes a color
-                // at 255 as it stands, and compositeRamp blends that one by its weight like any
-                // other, so the fast path is not asked for and the two agree to the bit.
-                blendAndStoreBlock(pixelRow, vLoadMask, vColor, vAlphaI, env);
+                blendAndStoreBlock(pixelRow, vLoadMask, vColor, vAlphaI, blendMode);
 
                 pixelRow += 8;
             }
@@ -1081,21 +1071,21 @@ namespace ClaFi::Graphics::Cpu
 
     void RasterBuffers::compositeLinearGradient(const PixelView& target, FloatPoint startPoint,
         FloatPoint endPoint, std::span<const GradientStop> stops,
-        const float* maskBase, int maskStride)
+        const float* maskBase, const int maskStride, const BlendMode blendMode)
     {
         const FloatPoint axis = endPoint - startPoint;
         if (axis.x == 0.0f)
         {
-            compositeRampRows(target, stops, verticalRampIndex(startPoint.y, axis), maskBase, maskStride);
+            compositeRampRows(target, stops, verticalRampIndex(startPoint.y, axis), maskBase, maskStride, blendMode);
             return;
         }
 
-        compositeRamp(target, stops, linearRampPosition(startPoint, axis), maskBase, maskStride);
+        compositeRamp(target, stops, linearRampPosition(startPoint, axis), maskBase, maskStride, blendMode);
     }
 
     void RasterBuffers::compositeRadialGradient(const PixelView& target,
         const RadialGradient& gradient, const Matrix3x2& brushTransform,
-        const float* maskBase, int maskStride)
+        const float* maskBase, const int maskStride, const BlendMode blendMode)
     {
         // A pixel is taken back into the brush and measured from the origin in radii, where the
         // ellipse is the unit circle. See Graphics-Types
@@ -1129,11 +1119,11 @@ namespace ClaFi::Graphics::Cpu
                 __m256 vRootSq = _mm256_add_ps(vAlongSq, _mm256_mul_ps(vDepth, vLengthSq));
                 return _mm256_mul_ps(_mm256_add_ps(vAlong, _mm256_sqrt_ps(vRootSq)), vInvDepth);
             };
-        }, maskBase, maskStride);
+        }, maskBase, maskStride, blendMode);
     }
 
     void RasterBuffers::compositePointGlow(const PixelView& view, const PointGlow& p,
-        const float* maskBase, const int maskStride) const
+        const float* maskBase, const int maskStride, const BlendMode blendMode) const
     {
         if (p.lightSpread <= 0.0f || p.lightColor.isTransparent())
         {
@@ -1149,7 +1139,7 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        SimdEnv env;
+        const SimdEnv env;
         const __m256 vLightX = _mm256_set1_ps(p.lightPos.x);
         const __m256 vFactor = _mm256_set1_ps(p.lightColor.opacity());
         const __m256i vColor = _mm256_set1_epi32(p.lightColor.fullyOpaque().asUint());
@@ -1201,7 +1191,7 @@ namespace ClaFi::Graphics::Cpu
                 }
 
                 __m256i vAlphaI = _mm256_cvtps_epi32(_mm256_mul_ps(vIntensity, env.v256));
-                blendAndStoreBlock(pixelRow, vLoadMask, vColor, vAlphaI, env);
+                blendAndStoreBlock(pixelRow, vLoadMask, vColor, vAlphaI, blendMode);
 
                 pixelRow += 8;
             }

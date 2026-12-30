@@ -214,7 +214,8 @@ namespace ClaFi::PathArt::HighWire
             const float scale = tube.widthScale;
             const Color glass = haze.glowing(tube.emission);
             sign.drawPath(tube.path, {
-                PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f * scale, StrokeCap::Round, GlowFalloff::Smooth),
+                PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f * scale, StrokeCap::Round,
+                    GlowFalloff::Smooth, BlendMode::Additive),
                 PathDrawLayer::Stroke(glass, 1.3f * scale),
                 PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f * scale)
             });
@@ -369,7 +370,7 @@ namespace ClaFi::PathArt::HighWire
     PathDrawLayer shopWindowGlow(const Color light, const float height, const float opacity = k_shopWindowGlowOpacity)
     {
         return PathDrawLayer::OuterGlow(light.withOpacity(opacity),
-            k_displayGlowShare * height, StrokeCap::Round, GlowFalloff::Smooth);
+            k_displayGlowShare * height, StrokeCap::Round, GlowFalloff::Smooth, BlendMode::Additive);
     }
 
     void drawDistantStorefront(const SceneFrame& frame, const FloatRect& face, const Shop& shop,
@@ -1522,7 +1523,8 @@ namespace ClaFi::PathArt::HighWire
                 const FloatPoint base = building.wallPoint(avenue, building.front, ground, center);
                 const float spread = .77f * story;
                 const float width = building.faceWidth * (end - start);
-                frame.drawGlow(base, spread * building.front, displayLight.withOpacity(.46f), spread / width);
+                frame.drawGlow(base, spread * building.front, displayLight.withOpacity(.46f),
+                    spread / width, BlendMode::Additive);
             });
         }
         drawFace([&](const float along, const float height) {

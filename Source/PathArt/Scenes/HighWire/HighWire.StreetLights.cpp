@@ -61,8 +61,8 @@ namespace ClaFi::PathArt::HighWire
 
     void drawSignalReflection(const SceneFrame& surface, const FloatPoint center, const float scale, const Color light)
     {
-        surface.drawGlow(center, 17 * scale, light.withOpacity(.19f), 2.5f);
-        surface.drawGlow(center, 7 * scale, light.withOpacity(.10f), 2.8f);
+        surface.drawGlow(center, 17 * scale, light.withOpacity(.19f), 2.5f, BlendMode::Additive);
+        surface.drawGlow(center, 7 * scale, light.withOpacity(.10f), 2.8f, BlendMode::Additive);
     }
 
     void drawCrosswalkReflections(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
@@ -91,13 +91,13 @@ namespace ClaFi::PathArt::HighWire
         constexpr FloatPoint k_lampCenter{ -k_gantryLampOffset, 0 };
         reflection.toCanvas.f = ground.toCanvas.transform(avenue.roadPoint(k_lampDepth, 0)).y;
         const Color light = avenue.streetHaze(k_lampDepth).glowing(colors(k_crosswalkLight));
-        reflection.drawGlow(k_lampCenter, 15 * k_lampScale, light.withOpacity(.18f), 2.0f);
-        reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.10f), 1.8f);
+        reflection.drawGlow(k_lampCenter, 15 * k_lampScale, light.withOpacity(.18f), 2.0f, BlendMode::Additive);
+        reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.10f), 1.8f, BlendMode::Additive);
     }
 
     void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color light)
     {
-        frame.drawGlow(center, 3.8f * lensRadius, light.withOpacity(.62f));
+        frame.drawGlow(center, 3.8f * lensRadius, light.withOpacity(.62f), 1, BlendMode::Additive);
     }
 
     void drawPedestrianFigure(const SceneFrame& face, const bool walking, const float gait,
@@ -176,7 +176,7 @@ namespace ClaFi::PathArt::HighWire
     void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AtmosphericHaze& haze)
     {
         const Color light = haze.glowing(emission);
-        fixture.drawGlow({ 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f);
+        fixture.drawGlow({ 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f, BlendMode::Additive);
         fixture.fillRoundedRectangle({ -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, SolidColor{ haze(haze.colors(0xFF51474A)) });
         fixture.fillEllipse({ 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
     }

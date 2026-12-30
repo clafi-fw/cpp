@@ -45,12 +45,12 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(k_depth);
         const Color pad = haze.glowing(haze.colors(k_petShopNeon));
         const Color toes = haze.glowing(haze.colors(k_shopNeonAccent));
-        ground.drawGlow(center, 16 * scale, pad.withOpacity(.11f), 1.9f);
-        ground.drawGlow(center, 11 * scale, pad.withOpacity(.09f), 2.8f);
+        ground.drawGlow(center, 16 * scale, pad.withOpacity(.11f), 1.9f, BlendMode::Additive);
+        ground.drawGlow(center, 11 * scale, pad.withOpacity(.09f), 2.8f, BlendMode::Additive);
         for (const int side : { -1, 1 })
         {
             const FloatPoint edge{ center.x + side * 3.1f * scale, center.y + 3 * scale };
-            ground.drawGlow(edge, 7 * scale, toes.withOpacity(.065f), 2.8f);
+            ground.drawGlow(edge, 7 * scale, toes.withOpacity(.065f), 2.8f, BlendMode::Additive);
         }
     }
 
@@ -1080,7 +1080,8 @@ namespace ClaFi::PathArt::HighWire
                 (index % 2 == 0 ? 1 : -1) * (1 + index) * flight,
                 -(1.25f + .46f * index) * lift
             };
-            worker.drawGlow(chip, 1.25f * lift, haze.colors(0xFFFFB960).withOpacity(.65f * lift));
+            worker.drawGlow(chip, 1.25f * lift, haze.colors(0xFFFFB960).withOpacity(.65f * lift),
+                1, BlendMode::Additive);
             worker.fillCircle(chip, .36f * lift, SolidColor{ spark });
         }
     }
@@ -1112,7 +1113,7 @@ namespace ClaFi::PathArt::HighWire
                 { .55f, light.withOpacity(.18f) },
                 { 1, light.withOpacity(0) }
             }
-        });
+        }, BlendMode::Additive);
     }
 
     void drawShopLights(const Avenue& avenue, const SceneFrame& ground)
@@ -1136,7 +1137,7 @@ namespace ClaFi::PathArt::HighWire
                     .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, shop.neon.withOpacity(.23f) }, { .55f, shop.neon.withOpacity(.125f) },
                         { 1, shop.neon.withOpacity(0) } }
-                });
+                }, BlendMode::Additive);
             }
             const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
             const float reach = isBeyondCrosswalk ? .90f * (building.curb - avenue.roadHalfWidth) : .25f * building.curb;
@@ -1159,7 +1160,7 @@ namespace ClaFi::PathArt::HighWire
                 pool.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
                     .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, light }, { 1, light.withOpacity(0) } }
-                });
+                }, BlendMode::Additive);
             });
         });
     }
@@ -1194,7 +1195,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const FloatPoint point = avenue.roadPoint(depth, side * pool.offset * avenue.roadHalfWidth);
             const FloatPoint center = ground.toCanvas.transform(point);
-            pixels.drawGlow(center, extent.y, glow, extent.y / extent.x);
+            pixels.drawGlow(center, extent.y, glow, extent.y / extent.x, BlendMode::Additive);
         }
     }
 
@@ -1270,7 +1271,7 @@ namespace ClaFi::PathArt::HighWire
         asphalt.addRect(litArea);
         asphalt.setFillRule(FillRule::EvenOdd);
         lightCrosswalk(asphalt, k_crosswalkPool.opacity);
-        lightCrosswalk(stripes, .50f);
+        lightCrosswalk(stripes, .17f);
     }
 
     ReflectedRoadMarks reflectRoadMarks(const Avenue& avenue, const int side)

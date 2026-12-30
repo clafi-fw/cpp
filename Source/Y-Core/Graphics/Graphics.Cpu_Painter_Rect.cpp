@@ -20,7 +20,8 @@ namespace ClaFi::Graphics::Cpu
         }
     }
 
-    void RectPainter::fill(const FloatRect& rect, const Brush& brush, const Matrix3x2* brushTransform)
+    void RectPainter::fill(const FloatRect& rect, const Brush& brush, const Matrix3x2* brushTransform,
+        const BlendMode blendMode)
     {
         FloatRect boundary = rect;
         if (!boundary.intersectWith(m_pixelView.clippedBounds()))
@@ -28,11 +29,11 @@ namespace ClaFi::Graphics::Cpu
             return;
         }
 
-        // The two solid routes below write pixels straight, and a path clip reaches a pixel only
-        // through a coverage mask.
-        if (g_rasterBuffers.hasActiveClip && std::holds_alternative<SolidColor>(brush))
+        // The solid fast paths bypass both the clip mask and the additive compositor.
+        if ((g_rasterBuffers.hasActiveClip || blendMode == BlendMode::Additive)
+            && std::holds_alternative<SolidColor>(brush))
         {
-            fillCovered(boundary.roundedOut(), rect, brush, brushTransform);
+            fillCovered(boundary.roundedOut(), rect, brush, brushTransform, blendMode);
             return;
         }
 
@@ -201,17 +202,17 @@ namespace ClaFi::Graphics::Cpu
             const IntRect whole = IntRect::intersection(pixels, rect.roundedIn());
             if (whole.empty())
             {
-                fillCovered(pixels, rect, brush, brushTransform);
+                fillCovered(pixels, rect, brush, brushTransform, blendMode);
                 return;
             }
 
             // A solid brush never reaches here: compositing one needs the mask this skips.
             const float glowSpreadScale = transformScale(brushTransform);
             g_rasterBuffers.composite(m_pixelView.subView(whole.toFloat()), brush, brushTransform,
-                glowSpreadScale, false);
+                glowSpreadScale, false, blendMode);
             for (const IntRect& strip : pixels.stripsAround(whole))
             {
-                fillCovered(strip, rect, brush, brushTransform);
+                fillCovered(strip, rect, brush, brushTransform, blendMode);
             }
         }
     }
@@ -219,7 +220,7 @@ namespace ClaFi::Graphics::Cpu
     // Every column between the first and the last lies inside the rectangle, so a row's coverage
     // is its own share of the height, cut at the two ends by their share of the width.
     void RectPainter::fillCovered(const IntRect& area, const FloatRect& rect, const Brush& brush,
-        const Matrix3x2* brushTransform)
+        const Matrix3x2* brushTransform, const BlendMode blendMode)
     {
         if (area.empty())
             return;
@@ -241,7 +242,7 @@ namespace ClaFi::Graphics::Cpu
 
         const float glowSpreadScale = transformScale(brushTransform);
         buffers.composite(m_pixelView.subView(area.toFloat()), brush, brushTransform,
-            glowSpreadScale);
+            glowSpreadScale, true, blendMode);
     }
 
     void RectPainter::stroke(const FloatRect& rect, const Brush& brush, float borderWidth, const Matrix3x2* brushTransform)

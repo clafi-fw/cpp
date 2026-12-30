@@ -60,6 +60,32 @@ namespace ClaFi::Graphics::Cpu
         }
     }
 
+    // A cached layer stores premultiplied color. The added coverage travels with the light.
+    [[nodiscard]] inline __m256i addLight8(const __m256i destination, const __m256i source,
+        const __m256i weight)
+    {
+        const __m256i pairs = _mm256_set1_epi32(0x00FF00FF);
+        // Keep both products within their own 16 bits, including the rounding offset.
+        const __m256i coverage = _mm256_min_epi32(_mm256_set1_epi32(256),
+            _mm256_max_epi32(weight, _mm256_setzero_si256()));
+        const auto scale = [&](const __m256i channels) {
+            const __m256i product = _mm256_mullo_epi32(_mm256_and_si256(channels, pairs), coverage);
+            return _mm256_srli_epi16(_mm256_add_epi32(product, _mm256_set1_epi32(0x00800080)), 8);
+        };
+        const __m256i rb = scale(source);
+        const __m256i ga = scale(_mm256_srli_epi32(source, 8));
+        return _mm256_adds_epu8(destination, _mm256_or_si256(rb, _mm256_slli_epi16(ga, 8)));
+    }
+
+    // The source is premultiplied and already scaled by coverage.
+    template<typename Pixel>
+    inline void addPixel(Pixel& destination, const Pixel& source)
+    {
+        static_assert(sizeof(Pixel) == 4);
+        const __m128i sum = _mm_adds_epu8(_mm_loadu_si32(&destination), _mm_loadu_si32(&source));
+        _mm_storeu_si32(&destination, sum);
+    }
+
     // SIMD 8-pixel blend
     inline __m256i blend8(__m256i dest, __m256i src, __m256i alpha)
     {

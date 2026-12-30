@@ -5,6 +5,13 @@ import ClaFi.StdLib;
 
 namespace ClaFi::Graphics
 {
+    // Additive sums premultiplied channels up to display white.
+    export enum class BlendMode
+    {
+        SourceOver,
+        Additive
+    };
+
     // The lines of whole pixels a view may address, and how they sit in memory. See Graphics-Types
     export struct ScanLines
     {
@@ -90,10 +97,9 @@ namespace ClaFi::Graphics
         // is drawSurface. Both surfaces are read as ordinary pixels and the source's own alpha
         // takes no part - this mixes two images, it does not composite one over the other.
         void blendSurface(const PixelView& source, const FloatPoint& destPos, float amount) const;
-        // The same placement as drawSurface, each source pixel laid over what is there, read
-        // premultiplied and scaled by opacity.
+        // Uses drawSurface placement and scales premultiplied source pixels by opacity.
         void compositeSurface(const PixelView& source, const FloatPoint& destPos,
-            float opacity) const;
+            float opacity, BlendMode blendMode = BlendMode::SourceOver) const;
     private:
         PixelView(const FloatRect& bounds, const FloatRect& clip, const ScanLines&, IntPoint pixelOrigin);
     private:

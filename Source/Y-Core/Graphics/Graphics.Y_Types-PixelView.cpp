@@ -202,7 +202,7 @@ namespace ClaFi::Graphics
     }
 
     void PixelView::compositeSurface(const PixelView& source, const FloatPoint& destPos,
-        const float opacity) const
+        const float opacity, const BlendMode blendMode) const
     {
         if (opacity <= 0.0f)
         {
@@ -215,11 +215,25 @@ namespace ClaFi::Graphics
 
         const int width = area.width();
         const std::uint32_t scale = static_cast<std::uint32_t>(blendFactor256(opacity));
-        // Eight pixels at a time, and the ones left over at the end of a row one at a time.
         for (int y = area.top; y < area.bottom; ++y)
         {
             Color* destRow = scanLineAbs({ area.left, y });
             const Color* srcRow = source.scanLineAbs({ srcX, y - offsetY });
+            if (blendMode == BlendMode::Additive)
+            {
+                const __m256i weight = _mm256_set1_epi32(static_cast<int>(scale));
+                for (int x = 0; x < width; x += 8)
+                {
+                    const __m256i lanes = Cpu::laneMask(width - x);
+                    const __m256i pixels = _mm256_maskload_epi32(reinterpret_cast<const int*>(srcRow + x), lanes);
+                    auto* target = reinterpret_cast<int*>(destRow + x);
+                    const __m256i under = _mm256_maskload_epi32(target, lanes);
+                    const __m256i sum = scale == 256 ? _mm256_adds_epu8(under, pixels)
+                        : Cpu::addLight8(under, pixels, weight);
+                    _mm256_maskstore_epi32(target, lanes, sum);
+                }
+                continue;
+            }
             int x = 0;
             for (; x + 8 <= width; x += 8)
             {

@@ -31,7 +31,7 @@ namespace ClaFi::PathArt
             void pushClip(const FloatRect&) override;
             void pushClip(const PixelPath&, const Matrix3x2*) override;
             void popClip() override { m_clips.pop_back(); }
-            void fillRectangle(const FloatRect& rect, const Brush&) override { include(rectBounds(rect)); }
+            void fillRectangle(const FloatRect& rect, const Brush&, BlendMode) override { include(rectBounds(rect)); }
             void drawRectangle(const FloatRect& rect, const Brush&, float) override { include(rectBounds(rect)); }
             void fillRoundedRectangle(const FloatRect& rect, float, float, const Brush&) override { include(rectBounds(rect)); }
             void drawRoundedRectangle(const FloatRect& rect, float, float, const Brush&, float) override { include(rectBounds(rect)); }
@@ -48,7 +48,7 @@ namespace ClaFi::PathArt
             Bitmap capturePixels(const IntRect&) const override { throw NeedsFrame{}; }
             PixelView stagingView(const FloatRect&) override { throw NeedsFrame{}; }
             void commitStagingView(const PixelView&) override { throw NeedsFrame{}; }
-            void drawPixelView(const PixelView&, float) override { throw NeedsFrame{}; }
+            void drawPixelView(const PixelView&, float, BlendMode) override { throw NeedsFrame{}; }
             void pushImage(int) override { throw NeedsFrame{}; }
             void popImage() override {}
             void drawImage(int, float) override { throw NeedsFrame{}; }

@@ -152,6 +152,12 @@
             an offscreen particle, expand this rectangle by the reach of the shape, including
             its glow, before testing the particle center.</p>
 
+            <p><code>SceneFrame::drawGlow(center, spread, color, xRatio, blendMode)</code>
+            and <code>SceneFrame::fillRectangle(rect, brush, blendMode)</code> default to
+            <code>BlendMode::SourceOver</code>. Pass <code>BlendMode::Additive</code> to add
+            light to the current layer. A round glow uses an <code>xRatio</code> of 1.
+            A cached layer combines the glow with the pixels in that layer before replay.</p>
+
             <p>A <code>SceneLayer</code> can cache stationary artwork on the CPU and move it by
             the offset passed to <code>draw()</code>. Its default sampling rounds to the nearest
             pixel. Pass <code>SceneLayer::Sampling::Bilinear</code> to the constructor for a slow

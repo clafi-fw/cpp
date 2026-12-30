@@ -441,10 +441,10 @@ namespace ClaFi::Graphics::Cpu
         drawPathWithBrush(m_scratchPath, brush, strokeWidth);
     }
 
-    void CpuBackend::fillRectangle(const FloatRect& rect, const Brush& brush)
+    void CpuBackend::fillRectangle(const FloatRect& rect, const Brush& brush, const BlendMode blendMode)
     {
         RectPainter painter{ getActiveView() };
-        painter.fill(mapRect(rect), brush, &m_transform);
+        painter.fill(mapRect(rect), brush, &m_transform, blendMode);
     }
 
     void CpuBackend::drawRectangle(const FloatRect& rect, const Brush& brush, float strokeWidth)
@@ -624,6 +624,20 @@ namespace ClaFi::Graphics::Cpu
                     apply(target[x], row[x], static_cast<int>(amount * mask[x] * 256.0f));
             }
         }
+    }
+
+    void CpuBackend::drawPixelView(const PixelView& view, const float opacity, const BlendMode blendMode)
+    {
+        if (blendMode == BlendMode::Additive && g_rasterBuffers.hasActiveClip && g_rasterBuffers.activeClipMaskPtr)
+        {
+            throughImageClip(m_activeView, view, {}, opacity, [](Color& target, const Color pixel, const int scale) {
+                Color light = k_noColor;
+                light.blend0256(pixel, scale);
+                addPixel(target, light);
+            });
+            return;
+        }
+        m_activeView.compositeSurface(view, view.topLeft(), opacity, blendMode);
     }
 
     void CpuBackend::blendImageThroughClip(const PixelView& source, const float opacity) const

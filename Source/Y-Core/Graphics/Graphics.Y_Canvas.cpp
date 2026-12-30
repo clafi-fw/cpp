@@ -385,15 +385,15 @@ namespace ClaFi::Graphics
         drawRectangle(rect, SolidColor{ color }, strokeWidth);
     }
 
-    void Canvas::fillRectangle(const FloatRect& rect, const Brush& brush)
+    void Canvas::fillRectangle(const FloatRect& rect, const Brush& brush, const BlendMode blendMode)
     {
         if (m_backend)
-            m_backend->fillRectangle(rect, brush);
+            m_backend->fillRectangle(rect, brush, blendMode);
     }
 
-    void Canvas::fillRectangle(const FloatRect& rect, Color color)
+    void Canvas::fillRectangle(const FloatRect& rect, const Color color, const BlendMode blendMode)
     {
-        fillRectangle(rect, SolidColor{ color });
+        fillRectangle(rect, SolidColor{ color }, blendMode);
     }
 
     void Canvas::drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush, float strokeWidth)
@@ -913,10 +913,10 @@ namespace ClaFi::Graphics
         m_backend->commitStagingView(pw);
     }
 
-    void Canvas::drawPixelView(const PixelView& view, const float opacity) const
+    void Canvas::drawPixelView(const PixelView& view, const float opacity, const BlendMode blendMode) const
     {
         if (m_backend)
-            m_backend->drawPixelView(view, opacity);
+            m_backend->drawPixelView(view, opacity, blendMode);
     }
 
     void Canvas::drawPixelViews(const std::span<const PixelView> views, const float opacity) const

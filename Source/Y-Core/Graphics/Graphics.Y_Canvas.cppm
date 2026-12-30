@@ -58,8 +58,8 @@ namespace ClaFi::Graphics
         void drawLine(FloatPoint pt1, FloatPoint pt2, Color color, float strokeWidth = 1.0f);
         void drawRectangle(const FloatRect& rect, const Brush& brush, float strokeWidth = 1.0f);
         void drawRectangle(const FloatRect& rect, Color color, float strokeWidth = 1.0f);
-        void fillRectangle(const FloatRect& rect, const Brush& brush);
-        void fillRectangle(const FloatRect& rect, Color color);
+        void fillRectangle(const FloatRect& rect, const Brush&, BlendMode = BlendMode::SourceOver);
+        void fillRectangle(const FloatRect& rect, Color, BlendMode = BlendMode::SourceOver);
         void drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush, float strokeWidth = 1.0f);
         void drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, Color color, float strokeWidth = 1.0f);
         void fillRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush);
@@ -120,8 +120,9 @@ namespace ClaFi::Graphics
         // --- Software Rendering & Bitmap Drawing ---
         // The callback maps its geometry through the supplied canvas transform.
         void stagingDraw(const FloatRect& requestedRect, const StagingDrawFunc&);
-        // Lays the view over what is there, read premultiplied and scaled by opacity.
-        void drawPixelView(const PixelView& view, float opacity = 1.0f) const;
+        // Scales the view's premultiplied pixels by opacity before blending.
+        void drawPixelView(const PixelView& view, float opacity = 1.0f,
+            BlendMode blendMode = BlendMode::SourceOver) const;
         // Lays each view over what is there in turn, as drawPixelView does. See Graphics-Types
         void drawPixelViews(std::span<const PixelView> views, float opacity = 1.0f) const;
         // Lays the bitmap over what is there at position. See Graphics-Types

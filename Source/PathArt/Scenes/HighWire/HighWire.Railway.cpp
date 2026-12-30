@@ -240,9 +240,10 @@ namespace ClaFi::PathArt::HighWire
             const auto lamp = [&](const float x, const Color color) {
                 const FloatPoint tip{ x, y };
                 const FloatPoint tail{ x - trail, y };
-                bridge.drawGlow({ x - .35f * trail, y }, spread, color.withOpacity(.44f), glowRatio);
+                bridge.drawGlow({ x - .35f * trail, y }, spread, color.withOpacity(.44f),
+                    glowRatio, BlendMode::Additive);
                 bridge.drawLine(tail, tip, LinearGradient::Simple(tail, tip, color.withAlpha(0), color), 1.65f * size);
-                bridge.drawGlow(tip, 2.5f * size, color, .36f);
+                bridge.drawGlow(tip, 2.5f * size, color, .36f, BlendMode::Additive);
             };
             for (int i = 0; i < count; ++i)
             {
@@ -346,7 +347,8 @@ namespace ClaFi::PathArt::HighWire
                 for (int window = 0; window < 7; ++window)
                 {
                     const float pane = left + 4 + 9.5f * window;
-                    track.fillRectangle({ pane - .75f, -18.75f, pane + 7.25f, -9.25f }, glow);
+                    track.fillRectangle({ pane - .75f, -18.75f, pane + 7.25f, -9.25f }, glow,
+                        BlendMode::Additive);
                     track.fillRectangle({ pane, -18, pane + 6.5f, -10 }, cabinLight);
                 }
             }

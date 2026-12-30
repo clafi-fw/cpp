@@ -54,7 +54,8 @@ namespace ClaFi::Graphics::Cpu
             const Brush& brush,
             const Matrix3x2* brushTransform = nullptr,
             float glowSpreadScale = 1.0f,
-            bool useOwnMask = true
+            bool useOwnMask = true,
+            BlendMode = BlendMode::SourceOver
         );
         // A direct fill blends coverage into the surface as each row is traced.
         [[nodiscard]] bool fillPath(
@@ -62,7 +63,8 @@ namespace ClaFi::Graphics::Cpu
             const Brush& brush,
             const Matrix3x2* brushTransform,
             FillRule rule,
-            const FloatRect& bounds
+            const FloatRect& bounds,
+            BlendMode = BlendMode::SourceOver
         );
     public:
         NoAllocFloatVector mask;
@@ -86,7 +88,7 @@ namespace ClaFi::Graphics::Cpu
         };
 
     private:
-        void compositeSolid(const PixelView&, Color color);
+        void compositeSolid(const PixelView&, Color, BlendMode);
         static void buildGradientRamp(std::span<const GradientStop> stops, ColorAsUint* ramp);
         template<FillTarget destination, typename CoverageSink>
         void walkFill(const FloatRect& bounds, float outset, FillRule rule,
@@ -99,7 +101,8 @@ namespace ClaFi::Graphics::Cpu
             std::span<const GradientStop> stops,
             const RowPosition& rowPosition,
             const float* maskBase,
-            int maskStride
+            int maskStride,
+            BlendMode
         );
         // A vertical gradient selects a single ramp entry for each scanline.
         template<typename RowIndex>
@@ -108,28 +111,32 @@ namespace ClaFi::Graphics::Cpu
             std::span<const GradientStop> stops,
             const RowIndex& indexAt,
             const float* maskBase,
-            int maskStride
+            int maskStride,
+            BlendMode
         );
         static void compositeLinearGradient(
             const PixelView& target,
             FloatPoint startPoint,
             FloatPoint endPoint,
             std::span<const GradientStop> stops,
-            const float* maskBase = nullptr,
-            int maskStride = 0
+            const float* maskBase,
+            int maskStride,
+            BlendMode
         );
         static void compositeRadialGradient(
             const PixelView& target,
             const RadialGradient& gradient,
             const Matrix3x2& brushTransform,
-            const float* maskBase = nullptr,
-            int maskStride = 0
+            const float* maskBase,
+            int maskStride,
+            BlendMode
         );
         void compositePointGlow(
             const PixelView&,
             const PointGlow& p,
-            const float* maskBase = nullptr,
-            int maskStride = 0
+            const float* maskBase,
+            int maskStride,
+            BlendMode
         ) const;
     private:
         // Columns of one row of the mask, `left` to `right`.

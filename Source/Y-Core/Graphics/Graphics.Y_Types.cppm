@@ -195,17 +195,17 @@ namespace ClaFi::Graphics
     export struct PathDrawLayer {
         PathGeometryOptions geometry;
         Brush brush;
-        static PathDrawLayer Fill(Color color) { return { .geometry{}, .brush{ SolidColor{color} } }; }
-        static PathDrawLayer Stroke(Color color, float strokeWidth)
+        BlendMode blendMode{ BlendMode::SourceOver };
+        static PathDrawLayer Fill(Color color, BlendMode blendMode = BlendMode::SourceOver)
+        {
+            return { .geometry{}, .brush{ SolidColor{ color } }, .blendMode = blendMode };
+        }
+        static PathDrawLayer Stroke(Color color, float strokeWidth, BlendMode blendMode = BlendMode::SourceOver)
         {
             return {
-                .geometry{
-                    .mode = PathRenderMode::Stroke,
-                    .strokeWidth = strokeWidth
-                },
-                .brush{
-                    SolidColor{color}
-                }
+                .geometry{ .mode = PathRenderMode::Stroke, .strokeWidth = strokeWidth },
+                .brush{ SolidColor{ color } },
+                .blendMode = blendMode
             };
         }
         static PathDrawLayer LinearGradient(FloatPoint startPt, FloatPoint endPt, Color startColor, Color endColor)
@@ -214,20 +214,23 @@ namespace ClaFi::Graphics
         }
         static PathDrawLayer PointGlow(const Graphics::PointGlow& pointGlow) { return { .geometry{}, .brush{ pointGlow } }; }
 
-        static PathDrawLayer OuterGlow(Color c, float radius, StrokeCap cap = StrokeCap::Round,
-            GlowFalloff falloff = GlowFalloff::Linear)
+        static constexpr PathDrawLayer OuterGlow(Color color, float radius, StrokeCap cap = StrokeCap::Round,
+            GlowFalloff falloff = GlowFalloff::Linear, BlendMode blendMode = BlendMode::SourceOver)
         {
             return {
                 .geometry{ .mode = PathRenderMode::OuterGlow, .strokeWidth = radius, .strokeCap = cap, .falloff = falloff },
-                .brush{ SolidColor{ c } }
+                .brush{ SolidColor{ color } },
+                .blendMode = blendMode
             };
         }
 
-        static PathDrawLayer Shadow(Color c, float reach, GlowFalloff falloff = GlowFalloff::Smooth)
+        static constexpr PathDrawLayer Shadow(Color color, float reach, GlowFalloff falloff = GlowFalloff::Smooth,
+            BlendMode blendMode = BlendMode::SourceOver)
         {
             return {
                 .geometry{ .mode = PathRenderMode::Shadow, .strokeWidth = reach, .falloff = falloff },
-                .brush{ SolidColor{ c } }
+                .brush{ SolidColor{ color } },
+                .blendMode = blendMode
             };
         }
     };
@@ -602,13 +605,14 @@ namespace ClaFi::Graphics
         virtual PixelView stagingView(const FloatRect& requestedRect) = 0;
         virtual void commitStagingView(const PixelView& view) = 0;
         // Lays the view over what is there, read premultiplied and scaled by opacity.
-        virtual void drawPixelView(const PixelView& view, float opacity) = 0;
+        virtual void drawPixelView(const PixelView& view, float opacity,
+            BlendMode blendMode = BlendMode::SourceOver) = 0;
         // Lays each view in turn as drawPixelView does, at one opacity. See Graphics-Types
         virtual void drawPixelViews(std::span<const PixelView> views, float opacity);
         virtual void drawLine(FloatPoint pt1, FloatPoint pt2, const Brush& brush, float strokeWidth) = 0;
 
         virtual void drawRectangle(const FloatRect& rect, const Brush& brush, float strokeWidth) = 0;
-        virtual void fillRectangle(const FloatRect& rect, const Brush& brush) = 0;
+        virtual void fillRectangle(const FloatRect& rect, const Brush&, BlendMode = BlendMode::SourceOver) = 0;
 
         virtual void drawRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush, float strokeWidth) = 0;
         virtual void fillRoundedRectangle(const FloatRect& rect, float radiusX, float radiusY, const Brush& brush) = 0;

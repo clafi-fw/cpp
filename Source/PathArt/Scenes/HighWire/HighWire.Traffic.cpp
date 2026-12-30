@@ -283,7 +283,7 @@ namespace ClaFi::PathArt::HighWire
         const auto drawSignal = [&](const float side, const float scale) {
             const FloatPoint corner = car.toCanvas.transform({ side, k_lensY });
             const float radius = car.toCanvas.getScaleFactor() * size.x * k_turnSignalHalo * scale;
-            haloFrame.drawGlow(corner, radius, signalGlow);
+            haloFrame.drawGlow(corner, radius, signalGlow, 1, BlendMode::Additive);
             const FloatPoint indicator = FloatPoint{ 1.16f * size.x, 1.42f * size.y } * scale;
             car.fillRoundedRectangle(FloatRect::FromCenter({ side, k_lensY }, indicator), indicator.y,
                 SolidColor{ signalLens });
@@ -295,7 +295,7 @@ namespace ClaFi::PathArt::HighWire
                 return;
             }
             const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
-            haloFrame.drawGlow(center, haloRadius, haloColor);
+            haloFrame.drawGlow(center, haloRadius, haloColor, 1, BlendMode::Additive);
             if (car.toCanvas.b != 0)
             {
                 const FloatPoint local = { size.x * lensScale.x, size.y * lensScale.y };
@@ -1683,15 +1683,16 @@ namespace ClaFi::PathArt::HighWire
             : point(0, 1 - k_bikeLampInset, profile.taillightHeight);
         const FloatPoint lens = bank.transformVector(lamp);
         const float roadY = k_bikeLampInset * view.farOffset.y;
-        road.drawGlow({ lens.x, 2 * roadY - lens.y }, 5.0f, reflectedLight, 2.4f);
+        road.drawGlow({ lens.x, 2 * roadY - lens.y }, 5.0f, reflectedLight, 2.4f, BlendMode::Additive);
         if (vehicle.turnSignal != 0)
         {
             const float side = vehicle.turnSignal * k_bikeSignalOffset;
             const FloatPoint indicator = bank.transformVector(lamp + FloatPoint{ side, 0 });
-            road.drawGlow({ indicator.x, 2 * roadY - indicator.y }, 4.65f * k_bikeSignalScale, signal.reflection, 2.4f);
+            road.drawGlow({ indicator.x, 2 * roadY - indicator.y }, 4.65f * k_bikeSignalScale, signal.reflection,
+                2.4f, BlendMode::Additive);
             const float height = view.isApproaching ? profile.taillightHeight : profile.headlightHeight;
             const FloatPoint corner = point(view.isApproaching ? side : -side, view.isApproaching ? 1.0f : 0.0f, height);
-            bike.drawGlow(corner, 3.8f * k_bikeSignalScale * (1 - view.taper), signal.farGlow);
+            bike.drawGlow(corner, 3.8f * k_bikeSignalScale * (1 - view.taper), signal.farGlow, 1, BlendMode::Additive);
         }
         if (detail > 0)
         {
@@ -2312,7 +2313,7 @@ namespace ClaFi::PathArt::HighWire
                 hasHighBrakeLight ? point(0, roofStart, roofHeight - .8f) : point(0, sill + .016f, 4.1f);
             const float presence = smoothStep(7, 16, pixelWidth);
             const Color light = haze.glowing(colors(k_brakeLightColor));
-            car.drawGlow(center, 2.4f, light.withOpacity(.64f * presence), .55f);
+            car.drawGlow(center, 2.4f, light.withOpacity(.64f * presence), .55f, BlendMode::Additive);
             const FloatRect lens = FloatRect::FromCenter(center, { 1.65f, .34f });
             car.fillRoundedRectangle(lens, .22f, SolidColor{ light.withOpacity(presence) });
         }
@@ -3759,7 +3760,8 @@ namespace ClaFi::PathArt::HighWire
                 if (area.intersectWith(band))
                 {
                     const PixelView pixels = target.subView(area.toFloat());
-                    Cpu::g_rasterBuffers.composite(pixels, beam.light, &beam.transform, 1, false);
+                    Cpu::g_rasterBuffers.composite(pixels, beam.light, &beam.transform, 1, false,
+                        BlendMode::Additive);
                 }
             }
         });
@@ -3812,7 +3814,7 @@ namespace ClaFi::PathArt::HighWire
                         .f = avenue.horizon + height * middle });
                     if (!useRows)
                     {
-                        pool.fillRectangle({ -1, -1, 1, 1 }, beam);
+                        pool.fillRectangle({ -1, -1, 1, 1 }, beam, BlendMode::Additive);
                         return;
                     }
                     // The gradient fades to zero at the unit circle. Its projected ellipse
@@ -4151,7 +4153,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     [[nodiscard]] Color windowReflection(const Bitmap& mask, const Bitmap& roadPaint, const FloatPoint window,
-        const Color car, const float dark, const float lit)
+        const Color car)
     {
         const float u = window.x - .5f;
         const float v = window.y - .5f;
@@ -4163,8 +4165,10 @@ namespace ClaFi::PathArt::HighWire
         const int y = static_cast<int>(v);
         const Color* upper = mask.pixel(x, y);
         const Color* lower = upper + mask.stride();
-        const auto weight = [&](const Color& pane) {
-            return dark * pane.red + lit * pane.green;
+        const auto weight = [](const Color& pane) {
+            constexpr float k_unlitWindowReflectance{ .50f };
+            constexpr float k_litWindowReflectance{ .50f };
+            return k_unlitWindowReflectance * pane.red + k_litWindowReflectance * pane.green;
         };
         const auto across = [&](const Color* row) {
             return weight(row[0]) * (1 - (u - x)) + weight(row[1]) * (u - x);
@@ -4211,11 +4215,9 @@ namespace ClaFi::PathArt::HighWire
     constexpr int k_reflectionTexelSize = 4;
     constexpr int k_reflectionRows = 12;
 
-    void filterWindowReflection(const ReflectionBand& band, const HighWireTheme theme)
+    void filterWindowReflection(const ReflectionBand& band)
     {
         const auto& [traffic, origin, mask, roadPaint, toMask, area, firstRow, reflection] = band;
-        const float dark = streetWindowReflectance(theme, false);
-        const float lit = streetWindowReflectance(theme, true);
         const int endRow = std::min(firstRow + k_reflectionRows, area.bottom);
         for (int y = firstRow; y < endRow; ++y)
         {
@@ -4224,7 +4226,7 @@ namespace ClaFi::PathArt::HighWire
             for (int x = 0; x < area.width(); ++x)
             {
                 const FloatPoint window = toMask.transform({ area.left + x + .5f, y + .5f });
-                row[x] = windowReflection(mask, roadPaint, window, cars[x], dark, lit);
+                row[x] = windowReflection(mask, roadPaint, window, cars[x]);
             }
         }
     }
@@ -4307,7 +4309,7 @@ namespace ClaFi::PathArt::HighWire
                     {
                         Color value = leftColor;
                         value.blend0256(rightColor, (column - left) * k_weightStep + k_weightStep / 2);
-                        Cpu::compositePixel(destination[column - start], value, 256);
+                        Cpu::addPixel(destination[column - start], value);
                     }
                 }
             }
@@ -4469,7 +4471,7 @@ namespace ClaFi::PathArt::HighWire
         });
         const int leftCount = static_cast<int>(bands.front().size());
         spreadOverCores(leftCount + static_cast<int>(bands.back().size()), [&](const int i) {
-            filterWindowReflection(i < leftCount ? bands.front()[i] : bands.back()[i - leftCount], avenue.theme);
+            filterWindowReflection(i < leftCount ? bands.front()[i] : bands.back()[i - leftCount]);
         });
     }
 
@@ -4493,7 +4495,7 @@ namespace ClaFi::PathArt::HighWire
                     const ScopedCanvasTransform transform{ canvas, Matrix3x2::Translation(origin.toFloat())
                         * Matrix3x2::Scale(k_reflectionTexelSize) };
                     const FloatRect source = FloatRect::FromSize(facade.reflection.size().toFloat());
-                    canvas.drawPixelView(facade.reflection.pixelView({}, source));
+                    canvas.drawPixelView(facade.reflection.pixelView({}, source), 1, BlendMode::Additive);
                 }
             }
         }
@@ -4593,7 +4595,7 @@ namespace ClaFi::PathArt::HighWire
                     forEachLamp(offset, [&](const float x) {
                         if (x * turnSignal <= 0)
                         {
-                            car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f);
+                            car.drawGlow({ x, -k_lensY }, 5.0f, reflectedLight, 2.4f, BlendMode::Additive);
                         }
                     });
                 }
@@ -4611,11 +4613,11 @@ namespace ClaFi::PathArt::HighWire
                     if (!isMotorcycle)
                     {
                         const float x = turnSignal * (offset + k_turnSignalOffset);
-                        car.drawGlow({ x, -k_lensY }, 4.65f, signal.reflection, 2.4f);
+                        car.drawGlow({ x, -k_lensY }, 4.65f, signal.reflection, 2.4f, BlendMode::Additive);
                         // The body hides the far indicator and leaves its glow around the corner.
                         const float farScale = 1 - view.taper;
                         const FloatPoint corner = view.farOffset + FloatPoint{ x, k_lensY } * farScale;
-                        car.drawGlow(corner, 3.8f * farScale, signal.farGlow);
+                        car.drawGlow(corner, 3.8f * farScale, signal.farGlow, 1, BlendMode::Additive);
                     }
                 }
                 const Color paint = vehiclePaint(avenue.theme, vehicle);

@@ -349,7 +349,7 @@ namespace ClaFi::Graphics::Cpu
                 prepareEdges(m_rasterBuffers.m_worldPoints, true);
                 m_rasterBuffers.prepareEdgeBuckets(bounds, maxPadding);
                 drawn = m_rasterBuffers.fillPath(effectSurface, layer.brush, transform,
-                    path.fillRule(), bounds);
+                    path.fillRule(), bounds, layer.blendMode);
                 if (!drawn)
                 {
                     // Fills completely overwrite the mask. Bypasses standard clearing entirely!
@@ -394,7 +394,7 @@ namespace ClaFi::Graphics::Cpu
             // transform's, which is why it is passed separately.
             if (!drawn)
             {
-                m_rasterBuffers.composite(effectSurface, layer.brush, transform, scaleFactor);
+                m_rasterBuffers.composite(effectSurface, layer.brush, transform, scaleFactor, true, layer.blendMode);
             }
         }
     }

@@ -34,7 +34,7 @@ namespace ClaFi::PathArt
         void fillCircle(FloatPoint center, float radius, const Brush&) const;
         void fillEllipse(FloatPoint center, float radiusX, float radiusY, const Brush&,
             float angle = 0.0f) const;
-        void fillRectangle(const FloatRect&, const Brush&) const;
+        void fillRectangle(const FloatRect&, const Brush&, BlendMode = BlendMode::SourceOver) const;
         void fillRoundedRectangle(const FloatRect&, float radius, const Brush&) const;
         void fillPath(const PixelPath&, const Brush&,
             const Matrix3x2& local = Matrix3x2::Identity()) const;
@@ -43,7 +43,8 @@ namespace ClaFi::PathArt
         void drawPath(const PixelPath&, std::initializer_list<PathDrawLayer> layers,
             const Matrix3x2& local = Matrix3x2::Identity()) const;
         // An xRatio below 1 widens the glow.
-        void drawGlow(FloatPoint center, float spread, Color, float xRatio = 1.0f) const;
+        void drawGlow(FloatPoint center, float spread, Color, float xRatio = 1.0f,
+            BlendMode = BlendMode::SourceOver) const;
         // MillScene's four-point star.
         void drawSparkle(FloatPoint center, float radius, Color) const;
     };

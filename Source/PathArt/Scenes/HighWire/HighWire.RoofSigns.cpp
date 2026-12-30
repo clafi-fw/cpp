@@ -298,7 +298,8 @@ namespace ClaFi::PathArt::HighWire
         const Color glass = haze.glowing(tube.emission);
         const Color core = haze.glowing(Color::between(tube.emission, haze.colors({ 0xFFFFF4DC, 0xFFFFFFFF, 0xFFF7FFBD }), .75f));
         frame.drawPath(tube.path, {
-            PathDrawLayer::OuterGlow(glass.withOpacity(.58f), 3.6f * scale, StrokeCap::Round, GlowFalloff::Smooth),
+            PathDrawLayer::OuterGlow(glass.withOpacity(.58f), 3.6f * scale, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
             PathDrawLayer::Stroke(glass, 1.9f * scale),
             PathDrawLayer::Stroke(core, .72f * scale)
         });
@@ -351,7 +352,7 @@ namespace ClaFi::PathArt::HighWire
     void drawRoofLight(const SceneFrame& frame, const FloatPoint center, const Color emission, const float radius,
         const float haloScale)
     {
-        frame.drawGlow(center, haloScale * radius, emission.withOpacity(.43f));
+        frame.drawGlow(center, haloScale * radius, emission.withOpacity(.43f), 1, BlendMode::Additive);
         frame.fillCircle(center, radius, SolidColor{ emission });
     }
 
