@@ -214,7 +214,8 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_seatPosition{ .59f };
     constexpr float k_bikeLampInset{ .09f };
     constexpr float k_lensY{ -1.875f };
-    constexpr CitySwatch k_headlightColor{ 0xFFFFF8E5, 0xFFFAFAFA, 0xFFF4FFD5 };
+    constexpr CitySwatch k_headlightColor{ 0xFFFFFBF1 };
+    constexpr CitySwatch k_headlightBeamColor{ 0xFFFFF8E5, 0xFFFAFAFA, 0xFFF4FFD5 };
     constexpr CitySwatch k_tailLightColor{ 0xFFD52B28, 0xFFB30F12, 0xFFFF4C22 };
     constexpr CitySwatch k_brakeLightColor{ 0xFFFF503B, 0xFFEE3033, 0xFFFF7829 };
     constexpr CitySwatch k_turnSignalColor{ 0xFFFF970C };
@@ -264,27 +265,63 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    Color lampEmission(const AtmosphericHaze& haze, const bool approaching, const bool braking)
+    {
+        const CitySwatch& color = approaching ? k_headlightColor : braking ? k_brakeLightColor : k_tailLightColor;
+        return haze.glowing(haze.colors(color));
+    }
+
+    struct LampLight
+    {
+        Color lens;
+        Color halo;
+    };
+
+    LampLight lampLight(const Color emission, const float intensity, const float presence)
+    {
+        // Subtract the halo's share before fading both parts of the lamp into the tunnel.
+        const Color halo = emission.withOpacity(intensity);
+        const Color lens = Color::between(emission, 0xFF000000, halo.opacity());
+        return { lens.withOpacity(presence), halo.faded(presence) };
+    }
+
+    void drawLampHalo(const SceneFrame& frame, const FloatPoint center, const FloatPoint reach,
+        const float rim, const Color halo)
+    {
+        frame.fillRectangle(FloatRect::FromCenter(center, reach), RadialGradient{
+            .center = center,
+            .radiusX = reach.x,
+            .radiusY = reach.y,
+            .stops = {
+                { 0, halo }, { rim, halo },
+                { std::lerp(rim, 1.0f, .65f), halo.faded(.27f) },
+                { 1, halo.withAlpha(0) }
+            }
+        }, BlendMode::Additive);
+    }
+
     void CarLamps::draw() const
     {
-        const Color light = emission.withOpacity(presence);
         const FloatPoint size = FloatPoint{ lensHalfWidth(distance), .575f + .28f * distance }
             * (1 + .18f * headlightFlash);
-        const FloatPoint extent = { size.x * car.toCanvas.a, size.y * car.toCanvas.d };
-        const FloatPoint lens = { extent.x * lensScale.x, extent.y * lensScale.y };
+        const FloatPoint local = { size.x * lensScale.x, size.y * lensScale.y };
+        const FloatPoint lens = { local.x * car.toCanvas.a, local.y * car.toCanvas.d };
         const float cornerRadius = std::min(lens.x, lens.y);
+        const float scale = car.toCanvas.getScaleFactor();
+        const float rim = std::max(local.x, local.y) * scale / haloRadius;
         SceneFrame haloFrame = car;
         haloFrame.toCanvas = Matrix3x2::Identity();
         const float intensity = isApproaching ? .48f + .36f * headlightFlash : .43f;
-        const Color haloColor = emission.withOpacity(intensity * presence);
+        const LampLight light = lampLight(emission, intensity, presence);
         for (const PixelPath& clip : clips)
         {
             car.canvas.pushClip(clip);
         }
-        const auto drawSignal = [&](const float side, const float scale) {
+        const auto drawSignal = [&](const float side, const float signalScale) {
             const FloatPoint corner = car.toCanvas.transform({ side, k_lensY });
-            const float radius = car.toCanvas.getScaleFactor() * size.x * k_turnSignalHalo * scale;
+            const float radius = scale * size.x * k_turnSignalHalo * signalScale;
             haloFrame.drawGlow(corner, radius, signalGlow, 1, BlendMode::Additive);
-            const FloatPoint indicator = FloatPoint{ 1.16f * size.x, 1.42f * size.y } * scale;
+            const FloatPoint indicator = FloatPoint{ 1.16f * size.x, 1.42f * size.y } * signalScale;
             car.fillRoundedRectangle(FloatRect::FromCenter({ side, k_lensY }, indicator), indicator.y,
                 SolidColor{ signalLens });
         };
@@ -294,17 +331,23 @@ namespace ClaFi::PathArt::HighWire
                 drawSignal(x + k_turnSignalOffset * turnSignal, 1);
                 return;
             }
-            const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
-            haloFrame.drawGlow(center, haloRadius, haloColor, 1, BlendMode::Additive);
             if (car.toCanvas.b != 0)
             {
-                const FloatPoint local = { size.x * lensScale.x, size.y * lensScale.y };
                 car.fillRoundedRectangle(FloatRect::FromCenter({ x, k_lensY }, local), std::min(local.x, local.y),
-                    SolidColor{ light });
+                    SolidColor{ light.lens });
             }
             else
             {
-                car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, lens), cornerRadius, cornerRadius, light);
+                const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
+                car.canvas.fillRoundedRectangle(FloatRect::FromCenter(center, lens), cornerRadius, cornerRadius, light.lens);
+            }
+        });
+        // A flash can reach the opposite lens. Paint both lenses before adding either halo.
+        forEachLamp(offset, [&](const float x) {
+            if (x * turnSignal <= 0)
+            {
+                const FloatPoint center = car.toCanvas.transform({ x, k_lensY });
+                drawLampHalo(haloFrame, center, FloatPoint{ haloRadius }, rim, light.halo);
             }
         });
         if (offset == 0 && turnSignal != 0)
@@ -1498,7 +1541,7 @@ namespace ClaFi::PathArt::HighWire
         // Project the lamps into the leading vehicle's coordinates, including each driver's lane offset.
         const float center = (beamCenter(follower, vehicle.depth) - vehicle.lateral) / roadScale;
         const float offset = follower.lampOffset();
-        const Color light = haze(haze.colors(k_headlightColor));
+        const Color light = haze(haze.colors(k_headlightBeamColor));
         forEachLamp(offset, [&](const float x) {
             drawEndPanel(car, vehicle, view, path, RadialGradient{
                 .center = { center + x, k_lensY }, .radiusX = std::lerp(5.5f, 12.0f, fraction), .radiusY = 3.8f,
@@ -2298,10 +2341,11 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint center = isBus ? point(0, 0, busSill - .8f) :
                 hasHighBrakeLight ? point(0, roofStart, roofHeight - .8f) : point(0, sill + .016f, 4.1f);
             const float presence = smoothStep(7, 16, pixelWidth);
-            const Color light = haze.glowing(colors(k_brakeLightColor));
-            car.drawGlow(center, 2.4f, light.withOpacity(.64f * presence), .55f, BlendMode::Additive);
-            const FloatRect lens = FloatRect::FromCenter(center, { 1.65f, .34f });
-            car.fillRoundedRectangle(lens, .22f, SolidColor{ light.withOpacity(presence) });
+            const LampLight light = lampLight(haze.glowing(colors(k_brakeLightColor)), .64f, presence);
+            constexpr FloatPoint k_lens{ 1.65f, .34f };
+            constexpr FloatPoint k_reach{ 2.4f / .55f, 2.4f };
+            car.fillRoundedRectangle(FloatRect::FromCenter(center, k_lens), .22f, SolidColor{ light.lens });
+            drawLampHalo(car, center, k_reach, k_lens.x / k_reach.x, light.halo);
         }
         if (detail == 0)
         {
@@ -3785,7 +3829,7 @@ namespace ClaFi::PathArt::HighWire
                 const float middleScale = std::midpoint(nearScale, farScale);
                 const float halfWidth = 10 * roadScale * middleScale;
                 const float intensity = .65f * beams.strength;
-                const Color light = avenue.streetHaze(nearDepth).glowing(CityColors{ avenue.theme }(k_headlightColor));
+                const Color light = avenue.streetHaze(nearDepth).glowing(CityColors{ avenue.theme }(k_headlightBeamColor));
                 const RadialGradient beam{
                     .offset = { 0, .84f }, .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, light.withOpacity(intensity) }, { .20f, light.withOpacity(.60f * intensity) },
@@ -4102,8 +4146,7 @@ namespace ClaFi::PathArt::HighWire
                 fill(glass);
             }
         }
-        const Color rear = vehicle.hasVisibleBrakeLights ? haze.colors(k_brakeLightColor) : haze.colors(k_tailLightColor);
-        const Color emission = haze.glowing(view.isApproaching ? haze.colors(k_headlightColor) : rear);
+        const Color emission = lampEmission(haze, view.isApproaching, vehicle.hasVisibleBrakeLights);
         const float flash = view.isApproaching ? vehicle.headlightFlash : 0;
         const float presence = smoothStep(k_tunnelDepth, k_tunnelDepth * 1.35f, vehicle.depth);
         const Color amber = haze.glowing(haze.colors(k_turnSignalColor));
@@ -4566,8 +4609,7 @@ namespace ClaFi::PathArt::HighWire
                 const std::span<CarLamps> lampsBehind = batch.lamps;
                 const AtmosphericHaze haze = avenue.streetHaze(depth);
                 const float offset = vehicle.lampOffset();
-                const Color rearLight = hasVisibleBrakeLights ? haze.colors(k_brakeLightColor) : haze.colors(k_tailLightColor);
-                const Color emission = haze.glowing(approaching ? haze.colors(0xFFFFFBF1) : rearLight);
+                const Color emission = lampEmission(haze, approaching, hasVisibleBrakeLights);
                 // Mirror each lamp across the road before the body covers the top of its reflection.
                 const float reflectance = isMoonlit(avenue.theme) ? .13f : .085f;
                 const float flash = approaching ? headlightFlash : 0.0f;
