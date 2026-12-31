@@ -16,7 +16,10 @@ namespace ClaFi::PathArt::HighWire
     export struct CitySky
     {
         Color upper, lower, horizon, base;
-        Color diskBottom, innerGlow, cloudShade;
+        Color stoneLight;
+        // The disk and halo share one color. Its alpha sets the halo's share of the light.
+        Color diskLight;
+        Color cloudShade;
     };
 
     export CitySky skyColors(HighWireTheme theme);
@@ -28,6 +31,7 @@ namespace ClaFi::PathArt::HighWire
 
     export float skyBottom(const Avenue&);
     export void drawSky(const Avenue&);
+    export void drawReflectedDisk(const SceneFrame&, HighWireTheme, FloatPoint center, float radius);
 
     export class Moon
     {
@@ -35,7 +39,6 @@ namespace ClaFi::PathArt::HighWire
         explicit Moon(HighWireTheme);
     public:
         void draw(const Avenue&);
-        static void drawSurface(const SceneFrame& frame, FloatPoint center, float radius, Color shade, Color highlight);
     private:
         SceneLayer m_surface;
     };

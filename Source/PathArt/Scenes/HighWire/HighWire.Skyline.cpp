@@ -39,31 +39,61 @@ namespace ClaFi::PathArt::HighWire
         switch (theme)
         {
             case HighWireTheme::Sunset:
-                return { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0xD8FFEBAB, 0x1ABC8491 };
+                return { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0x24FFEDB4, 0x1ABC8491 };
             case HighWireTheme::IvoryNight:
             case HighWireTheme::AmberNight:
-                return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFF8FBBEC, 0x9D91C9FF, 0x201A2444 };
+                return { 0xFF172346, 0xFF334972, 0xFF667493, 0xFF252E49, 0xFF8FBBEC, 0x3DD0E6FF, 0x201A2444 };
             case HighWireTheme::Dawn:
-                return { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0xFFFFE5B6, 0x37CD75A6 };
+                return { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0x33FFE6CB, 0x37CD75A6 };
             case HighWireTheme::Midday:
-                return { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0xD0FFFFEF, 0x42CBEAFF };
+                return { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0x47FFFCEB, 0x42CBEAFF };
             case HighWireTheme::Twilight:
                 return { k_twilightUpperSky, 0xFF943F84, 0xFFE3726C, 0xFF512C66,
-                    0xFFEBBAC6, 0xBDFFC0CF, 0x352D256D };
+                    0xFFEBBAC6, 0x4AFBE6F0, 0x352D256D };
             case HighWireTheme::Snowfall:
-                return { 0xFF5D7999, 0xFFB6CBD6, 0xFFB0C7D3, 0xFF78899D, 0xBEE8F8FF, 0x88F9FFFF, 0x3891A6C3 };
+                return { 0xFF5D7999, 0xFFB6CBD6, 0xFFB0C7D3, 0xFF78899D, 0xBEE8F8FF, 0x24EFF7FF, 0x3891A6C3 };
             case HighWireTheme::VintageNoir:
                 return { 0xFF232323, 0xFF4A4A4A, 0xFF777777, 0xFF303030,
-                    0xFFBFBFBF, 0x99D7D7D7, 0x2F181818 };
+                    0xFFBFBFBF, 0x3DF1F1F1, 0x2F181818 };
             case HighWireTheme::ToxicWaste:
                 return { 0xFF092C20, 0xFF20502C, 0xFF54833B, 0xFF142C24,
-                    0xFF88C056, 0x98B7FF61, 0x36051E10 };
+                    0xFF88C056, 0x42B5F489, 0x36051E10 };
         }
         noReach("Unknown city sky");
     }
 
     namespace
     {
+        Color innerHalo(const Color halo)
+        {
+            return halo.faded(1.30f);
+        }
+
+        Color diskPaint(const Color halo, const float brightness = 1)
+        {
+            // The halo adds the same amount of light over the whole disk, including the lunar shadows.
+            return Color::between(halo.fullyOpaque(), 0xFF000000, 1 - brightness + halo.opacity());
+        }
+
+        void drawDiskHalo(const SceneFrame& frame, const FloatPoint center, const float radius,
+            const float reach, const Color halo)
+        {
+            const float rim = radius / reach;
+            const Color inner = innerHalo(halo);
+            frame.fillRectangle(FloatRect::FromCenter(center, FloatPoint{ reach }), RadialGradient{
+                .center = center,
+                .radiusX = reach,
+                .radiusY = reach,
+                .stops = {
+                    { 0, inner }, { rim, inner },
+                    { std::lerp(rim, 1.0f, .10f), halo.faded(.88f) },
+                    { std::lerp(rim, 1.0f, .22f), halo.faded(.55f) },
+                    { std::lerp(rim, 1.0f, .60f), halo.faded(.16f) },
+                    { 1, halo.withAlpha(0) }
+                }
+            }, BlendMode::Additive);
+        }
+
         std::uint32_t lunarCell(const int x, const int y)
         {
             std::uint32_t bits = static_cast<std::uint32_t>(x) * 0x9E3779B1u
@@ -166,7 +196,7 @@ namespace ClaFi::PathArt::HighWire
             return .39f * wall - .43f * floor + .16f * ejecta + .24f * rays;
         }
 
-        Color lunarColor(const FloatPoint point, const Color shade, const Color highlight)
+        float lunarBrightness(const FloatPoint point)
         {
             const float depth = std::sqrt(std::max(0.0f, 1 - point.lengthSquared()));
             // The equal-area projection foreshortens small craters at the limb.
@@ -210,20 +240,53 @@ namespace ClaFi::PathArt::HighWire
             const float ground = groundAlbedo(basin, elevation);
             const float base = light * ground - .074f * point.y;
             const float dimming = std::max(smoothStep(.50f, .87f, base), 2.5f * (brightness - .68f));
-            Color color = Color::between(shade, highlight, brightness - .18f * dimming);
-            color.blend(0xFF000000, .0975f * dimming);
-            return color;
+            const float surfaceLight = std::clamp(brightness - .18f * dimming, 0.0f, 1.0f);
+            return std::lerp(.40f, 1.0f, surfaceLight) * (1 - .0975f * dimming);
+        }
+
+        void drawMoonSurface(const SceneFrame& frame, const FloatPoint center, const float radius,
+            const Color halo)
+        {
+            const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas
+                * Matrix3x2::Translation(center) * Matrix3x2::Scale(radius);
+            const Matrix3x2 toMoon = Matrix3x2::RotationDeg(-22) * toPixels.inverse();
+            const Color inner = innerHalo(halo);
+            const float pixelRadius = toPixels.getScaleFactor();
+            const FloatRect bounds = toPixels.mapRect({ -1, -1, 1, 1 });
+            const ScopedCanvasTransform pixels{ frame.canvas };
+            frame.canvas.stagingDraw(bounds, [&](const PixelView view, const Matrix3x2&) {
+                const IntRect area = view.clippedPixels();
+                if (area.empty())
+                {
+                    return;
+                }
+                constexpr int k_bandHeight{ 32 };
+                spreadOverCores((area.height() + k_bandHeight - 1) / k_bandHeight, [&](const int band) {
+                    const int top = area.top + band * k_bandHeight;
+                    const int bottom = std::min(top + k_bandHeight, area.bottom);
+                    for (int y = top; y < bottom; ++y)
+                    {
+                        Color* pixel = view.scanLineAbs(IntPoint{ area.left, y });
+                        for (int x = area.left; x < area.right; ++x, ++pixel)
+                        {
+                            const FloatPoint point = toMoon.transform({ x + .5f, y + .5f });
+                            const float coverage = .5f + pixelRadius * (1 - std::sqrt(point.lengthSquared()));
+                            if (coverage > 0)
+                            {
+                                const Color color = diskPaint(inner, lunarBrightness(point));
+                                *pixel = Color::between(*pixel, color, coverage);
+                            }
+                        }
+                    }
+                });
+            });
         }
 
         template<HighWireTheme theme>
         void drawMoonLayer(const SceneFrame& frame)
         {
-            const Color shade = Color::between(skyColors(theme).diskBottom, cityPalette(theme).skyTop, .60f);
-            constexpr Color k_highlightTint = usesBlueMoonlight(theme)
-                ? Color{ 0xFFD0EAFF } : CityColors{ theme }(0xFFFFFFFF);
-            const Color highlight = Color::between(cityPalette(theme).sunDisk, k_highlightTint, .53f);
             const float radius = frame.width * .5f;
-            Moon::drawSurface(frame, FloatPoint{ radius }, radius, shade, highlight);
+            drawMoonSurface(frame, FloatPoint{ radius }, radius, skyColors(theme).diskLight);
         }
     }
 
@@ -984,8 +1047,6 @@ namespace ClaFi::PathArt::HighWire
                 { .32f, colors.upper }, { .50f, colors.lower },
                 { .65f, colors.horizon }, { 1, colors.base }
             } });
-            sky.drawGlow(sun, k_moonHaloRadius, palette.sunGlow.faded(.60f), 1, BlendMode::Additive);
-            sky.drawGlow(sun, 61, colors.innerGlow.faded(.62f), 1, BlendMode::Additive);
         }
         else
         {
@@ -993,26 +1054,24 @@ namespace ClaFi::PathArt::HighWire
                 { 0, palette.skyTop }, { .19f, colors.upper }, { .405f, palette.skyBottom },
                 { .55f, colors.lower }, { .70f, colors.horizon }, { 1, colors.base }
             } });
-            // The daylight swatches include the sky behind the sun. Add only the light above it.
-            const auto sunlight = [](const Color glow, const Color skyColor) {
-                const auto excess = [](const int light, const int background) {
-                    return static_cast<ColorByte>(std::max(0, light - background));
-                };
-                return Color{
-                    excess(glow.red, skyColor.red),
-                    excess(glow.green, skyColor.green),
-                    excess(glow.blue, skyColor.blue),
-                    glow.alpha
-                };
-            };
-            const Color halo = sunlight(palette.sunGlow, palette.skyBottom);
-            const Color innerSky = Color::between(palette.skyBottom, palette.sunGlow, .65f * halo.opacity());
-            sky.drawGlow(sun, 205, halo, .78f, BlendMode::Additive);
-            sky.drawGlow(sun, 96, sunlight(colors.innerGlow, innerSky), 1, BlendMode::Additive);
-            sky.fillCircle(sun, k_sunRadius, LinearGradient::Simple(
-                { 0, sun.y - k_sunRadius }, { 0, sun.y + k_sunRadius },
-                palette.sunDisk, colors.diskBottom));
+            const Color halo = colors.diskLight;
+            sky.fillCircle(sun, k_sunRadius, SolidColor{ diskPaint(innerHalo(halo)) });
+            drawDiskHalo(sky, sun, k_sunRadius, 205, halo);
         }
+    }
+
+    void drawReflectedDisk(const SceneFrame& sky, const HighWireTheme theme, const FloatPoint center, const float radius)
+    {
+        const Color halo = skyColors(theme).diskLight;
+        if (isMoonlit(theme))
+        {
+            drawMoonSurface(sky, center, radius, halo);
+        }
+        else
+        {
+            sky.fillCircle(center, radius, SolidColor{ diskPaint(innerHalo(halo)) });
+        }
+        drawDiskHalo(sky, center, radius, 42, halo);
     }
 
     constexpr auto k_moonDrawings = cityThemeTable([]<HighWireTheme theme>() {
@@ -1029,61 +1088,22 @@ namespace ClaFi::PathArt::HighWire
     {
         const SceneFrame& frame = avenue.frame;
         const FloatRect disk = FloatRect::FromCenter(sunPosition(avenue), FloatPoint{ k_sunRadius });
-        if (!isVisible(frame, disk))
+        if (isVisible(frame, disk))
         {
-            return;
+            const float diameter = disk.width() * frame.toCanvas.getScaleFactor();
+            const float side = std::exp2(.5f * std::ceil(2 * std::log2(diameter)));
+            const FloatSize size = { side, side };
+            m_surface.prepare(SceneParams::FromCanvas(frame.canvas, FloatRect::FromSize(size)));
+            const SceneFrame moon = {
+                frame.canvas,
+                side,
+                side,
+                1,
+                frame.toCanvas * Matrix3x2::FromExtent({}, size, disk)
+            };
+            m_surface.draw(moon, {}, SceneLayer::ZoomDetail::Prepared);
         }
-
-        // Keep the rim at full resolution while the sky and halo use the half-size cache.
-        const float diameter = disk.width() * frame.toCanvas.getScaleFactor();
-        const float side = std::exp2(.5f * std::ceil(2 * std::log2(diameter)));
-        const FloatSize size = { side, side };
-        m_surface.prepare(SceneParams::FromCanvas(frame.canvas, FloatRect::FromSize(size)));
-        const SceneFrame moon = {
-            frame.canvas,
-            side,
-            side,
-            1,
-            frame.toCanvas * Matrix3x2::FromExtent({}, size, disk)
-        };
-        m_surface.draw(moon, {}, SceneLayer::ZoomDetail::Prepared);
-    }
-
-    void Moon::drawSurface(const SceneFrame& frame, const FloatPoint center, const float radius,
-        const Color shade, const Color highlight)
-    {
-        const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas
-            * Matrix3x2::Translation(center) * Matrix3x2::Scale(radius);
-        const Matrix3x2 toMoon = Matrix3x2::RotationDeg(-22) * toPixels.inverse();
-        const float pixelRadius = toPixels.getScaleFactor();
-        const FloatRect bounds = toPixels.mapRect({ -1, -1, 1, 1 });
-        const ScopedCanvasTransform pixels{ frame.canvas };
-        frame.canvas.stagingDraw(bounds, [&](const PixelView view, const Matrix3x2&) {
-            const IntRect area = view.clippedPixels();
-            if (area.empty())
-            {
-                return;
-            }
-            constexpr int k_bandHeight{ 32 };
-            spreadOverCores((area.height() + k_bandHeight - 1) / k_bandHeight, [&](const int band) {
-                const int top = area.top + band * k_bandHeight;
-                const int bottom = std::min(top + k_bandHeight, area.bottom);
-                for (int y = top; y < bottom; ++y)
-                {
-                    Color* pixel = view.scanLineAbs(IntPoint{ area.left, y });
-                    for (int x = area.left; x < area.right; ++x, ++pixel)
-                    {
-                        const FloatPoint point = toMoon.transform({ x + .5f, y + .5f });
-                        const float coverage = .5f + pixelRadius * (1 - std::sqrt(point.lengthSquared()));
-                        if (coverage > 0)
-                        {
-                            const Color color = lunarColor(point, shade, highlight);
-                            *pixel = Color::between(*pixel, color, coverage);
-                        }
-                    }
-                }
-            });
-        });
+        drawDiskHalo(frame, disk.center(), k_sunRadius, k_moonHaloRadius, skyColors(avenue.theme).diskLight);
     }
 
     CloudBanks::CloudBanks(const HighWireTheme theme)

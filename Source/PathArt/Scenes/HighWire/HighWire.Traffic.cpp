@@ -425,7 +425,6 @@ namespace ClaFi::PathArt::HighWire
     struct ReflectedSky
     {
         Color horizon, lower, upper, top;
-        Color halo, glow, diskTop, diskBottom;
         Color highlight;
     };
 
@@ -435,12 +434,12 @@ namespace ClaFi::PathArt::HighWire
         {
             const CityColors colors = { theme };
             return { colors(0xFF485579), colors(0xFF283D68), colors(0xFF192748), colors(0xFF0A122C),
-                colors(0x784D83CF), colors(0xAFB1D7FF), colors(0xFFF2F6FC), colors(0xFFAAC9F2), colors(0xFF728CC0) };
+                colors(0xFF728CC0) };
         }
         if (theme == HighWireTheme::Sunset)
         {
             return { 0xFF945E62, 0xFFBC816C, 0xFF875A69, 0xFF473652,
-                0x8AFF9F52, 0xCFFFDA81, 0xFFFFEDB1, 0xFFFFB971, 0xFFFFDBA8 };
+                0xFFFFDBA8 };
         }
         const SceneTheme& sky = cityPalette(theme);
         const Color middle = Color::between(sky.skyTop, sky.skyBottom, .5f);
@@ -449,8 +448,7 @@ namespace ClaFi::PathArt::HighWire
             Color::between(sky.skyBottom, k_cityShadow.original, .24f),
             Color::between(middle, k_cityShadow.original, .38f),
             Color::between(sky.skyTop, k_cityShadow.original, .55f),
-            sky.sunGlow, sky.sunDisk.withAlpha(175), sky.sunDisk,
-            Color::between(sky.sunDisk, sky.skyBottom, .58f), sky.skyBottom
+            sky.skyBottom
         };
     }
 
@@ -490,24 +488,12 @@ namespace ClaFi::PathArt::HighWire
         const float crossing = k_crosswalkMiddle * glass.height / k_reflectionDepth;
         const SceneFrame sky = glass.within(Matrix3x2::Scale(k_carGlassCenter * crossing / 100));
         const FloatRect bounds = sky.toCanvas.inverse().mapRect(glass.canvas.clipBox());
-        const bool night = isMoonlit(avenue.theme);
         const ReflectedSky colors = reflectedSky(avenue.theme);
         sky.fillRectangle(bounds, LinearGradient{ { 0, 0 }, { 0, bounds.bottom }, {
             { 0, colors.horizon }, { .15f, colors.lower }, { .50f, colors.upper }, { 1, colors.top }
         } });
 
-        constexpr FloatPoint k_center{ 24, 100 };
-        sky.drawGlow(k_center, 42, colors.halo);
-        sky.drawGlow(k_center, 16, colors.glow);
-        if (night)
-        {
-            Moon::drawSurface(sky, k_center, 7.6f, Color::between(colors.diskBottom, colors.top, .60f), colors.diskTop);
-        }
-        else
-        {
-            sky.fillCircle(k_center, 7.6f, LinearGradient::Simple(
-                { 24, 92 }, { 24, 108 }, colors.diskTop, colors.diskBottom));
-        }
+        drawReflectedDisk(sky, avenue.theme, { 24, 100 }, 7.6f);
 
         // Each bank spans a fraction of its depth. A negative width reverses the trailing edge.
         struct Cloud

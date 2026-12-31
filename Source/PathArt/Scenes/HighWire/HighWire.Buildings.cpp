@@ -1694,7 +1694,7 @@ namespace ClaFi::PathArt::HighWire
         const CitySky sky = skyColors(theme);
         const CityColors colors{ theme };
         // Rough stone scatters the light of the disk. Slate also reflects the upper sky.
-        const Color disk = sky.diskBottom.withAlpha(255);
+        const Color disk = sky.stoneLight.fullyOpaque();
         const Color reflected = Color::between(sky.upper, disk, .45f);
         return {
             .masonry = Color::between(disk, sky.lower, .36f),
