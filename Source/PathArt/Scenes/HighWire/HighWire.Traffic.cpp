@@ -669,9 +669,7 @@ namespace ClaFi::PathArt::HighWire
                     fixture.drawPath(arm, SolidColor{ haze(colors(0xFF9D8F80)) }, .32f);
                 }
                 fixture.fillRoundedRectangle({ -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, metal);
-                const Color glow = haze.glowing(emission);
-                bulb.drawGlow({ 0, .35f }, 2.4f * halfWidth, glow.withOpacity(.70f), .83f);
-                bulb.fillEllipse({ 0, .35f }, halfWidth - .4f, .8f, SolidColor{ glow });
+                drawLampBulb(bulb, halfWidth, .8f, haze.glowing(emission), .70f);
             };
             for (const float depth : k_streetLampDepths)
             {

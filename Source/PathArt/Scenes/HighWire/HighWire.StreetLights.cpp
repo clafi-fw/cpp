@@ -199,12 +199,22 @@ namespace ClaFi::PathArt::HighWire
         drawSignalHalo(pole, center, k_lensRadius, signal.halo);
     }
 
+    void drawLampBulb(const SceneFrame& frame, const float halfWidth, const float lensHalfHeight,
+        const Color emission, const float haloOpacity)
+    {
+        constexpr FloatPoint k_center{ 0, .35f };
+        const float lensHalfWidth = halfWidth - .4f;
+        const float spread = 2.4f * halfWidth;
+        const FloatPoint reach{ spread / .83f, spread };
+        const LampLight light = lampLight(emission, haloOpacity, 1);
+        frame.fillEllipse(k_center, lensHalfWidth, lensHalfHeight, SolidColor{ light.lens });
+        drawLampHalo(frame, k_center, reach, lensHalfWidth / reach.x, light.halo);
+    }
+
     void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AtmosphericHaze& haze)
     {
-        const Color light = haze.glowing(emission);
-        fixture.drawGlow({ 0, .5f }, halfWidth * 2.4f, light.withOpacity(.38f), .83f, BlendMode::Additive);
         fixture.fillRoundedRectangle({ -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, SolidColor{ haze(haze.colors(0xFF51474A)) });
-        fixture.fillEllipse({ 0, .35f }, halfWidth - .4f, .65f, SolidColor{ light });
+        drawLampBulb(fixture, halfWidth, .65f, haze.glowing(emission), .38f);
     }
 
     constexpr CitySwatch k_unlitSteel{ 0xFF0B0D18 };
