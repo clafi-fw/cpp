@@ -196,6 +196,15 @@ namespace ClaFi::PlatformImplementation::Windows
             params.maskTransform = maskTransform;
             params.opacity = opacity;
             params.layerOptions = D2D1_LAYER_OPTIONS1_INITIALIZE_FROM_BACKGROUND;
+            if (mask)
+            {
+                // PushLayer saves the blend for PopLayer. Source-over would draw a translucent background twice.
+                const D2D1_PRIMITIVE_BLEND previous = context->GetPrimitiveBlend();
+                context->SetPrimitiveBlend(D2D1_PRIMITIVE_BLEND_COPY);
+                context->PushLayer(&params, nullptr);
+                context->SetPrimitiveBlend(previous);
+                return;
+            }
             context->PushLayer(&params, nullptr);
         }
         else
