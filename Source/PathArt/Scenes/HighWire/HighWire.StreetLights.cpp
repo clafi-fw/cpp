@@ -15,6 +15,29 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
+    LampLight lampLight(const Color emission, const float intensity, const float presence)
+    {
+        // Subtract the halo's share before fading the lens and halo together.
+        const Color halo = emission.withOpacity(intensity);
+        const Color lens = Color::between(emission, 0xFF000000, halo.opacity());
+        return { lens.withOpacity(presence), halo.faded(presence) };
+    }
+
+    void drawLampHalo(const SceneFrame& frame, const FloatPoint center, const FloatPoint reach,
+        const float rim, const Color halo)
+    {
+        frame.fillRectangle(FloatRect::FromCenter(center, reach), RadialGradient{
+            .center = center,
+            .radiusX = reach.x,
+            .radiusY = reach.y,
+            .stops = {
+                { 0, halo }, { rim, halo },
+                { std::lerp(rim, 1.0f, .65f), halo.faded(.27f) },
+                { 1, halo.withAlpha(0) }
+            }
+        }, BlendMode::Additive);
+    }
+
     bool isWalkPhase(const float phase)
     {
         return phase >= k_walkStart && phase < k_walkEnd;
@@ -51,6 +74,7 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_signalOffset = .65f * k_roadHalfWidth;
     constexpr float k_signalY = k_lowerRailY + 2.5f;
     constexpr float k_gantryLampOffset = k_crosswalkLampOffset * k_roadHalfWidth;
+    constexpr float k_signalHaloOpacity{ .62f };
 
     SceneFrame gantryFrame(const Avenue& avenue, const SceneFrame& ground)
     {
@@ -95,9 +119,10 @@ namespace ClaFi::PathArt::HighWire
         reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.10f), 1.8f, BlendMode::Additive);
     }
 
-    void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color light)
+    void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color halo)
     {
-        frame.drawGlow(center, 3.8f * lensRadius, light.withOpacity(.62f), 1, BlendMode::Additive);
+        constexpr float k_spread{ 3.8f };
+        drawLampHalo(frame, center, FloatPoint{ k_spread * lensRadius }, 1 / k_spread, halo);
     }
 
     void drawPedestrianFigure(const SceneFrame& face, const bool walking, const float gait,
@@ -148,7 +173,9 @@ namespace ClaFi::PathArt::HighWire
         face.fillRoundedRectangle(
             { -k_bodyHalfWidth, -k_bodyHalfHeight, k_bodyHalfWidth, k_bodyHalfHeight },
             1.0f, SolidColor{ haze(colors(0xFF2A2630)) });
-        face.fillCircle({}, k_lensRadius, SolidColor{ light });
+        const LampLight signal = lampLight(light, k_signalHaloOpacity, 1);
+        face.fillCircle({}, k_lensRadius, SolidColor{ signal.lens });
+        drawSignalHalo(pole, center, k_lensRadius, signal.halo);
         // The face's y grows down the canvas; the figure is drawn with its head up.
         const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
         const Color ink = haze(colors(0xFF1E2226));
@@ -170,7 +197,6 @@ namespace ClaFi::PathArt::HighWire
                     + hurrySeconds * (k_hurryGaitHz / k_walkGaitHz);
             drawPedestrianFigure(figure, true, k_2Pi * gaitSeconds * k_walkGaitHz, ink);
         }
-        drawSignalHalo(pole, center, k_lensRadius, light);
     }
 
     void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AtmosphericHaze& haze)
@@ -292,22 +318,28 @@ namespace ClaFi::PathArt::HighWire
         const SignalLamps lamps = vehicleSignalLamps(colors, phase, greenStart);
         head.fillRoundedRectangle({ -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ haze(colors(0xFF755C4B)) });
         head.fillRoundedRectangle({ -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ haze(colors(0xFF292631)) });
+        const Color shade = colors(0xFF25232E);
         for (const SignalLamp& lamp : lamps)
         {
-            if (lamp.isLit)
-            {
-                drawSignalHalo(head, { 0, lamp.y }, k_lensRadius, haze.glowing(lamp.color));
-            }
+            head.fillEllipse({ 0, lamp.y - .8f }, 4.3f, k_lensRadius, SolidColor{ haze(shade) });
         }
         for (const SignalLamp& lamp : lamps)
         {
-            head.fillEllipse({ 0, lamp.y - .8f }, 4.3f, k_lensRadius, SolidColor{ haze(colors(0xFF25232E)) });
-            head.fillCircle({ 0, lamp.y }, k_lensRadius,
-                SolidColor{ lamp.isLit ? haze.glowing(lamp.color) : haze(Color::between(colors(0xFF25232E), lamp.color, .16f)) });
             if (lamp.isLit)
             {
-                head.fillCircle({ -.6f, lamp.y - .6f }, 1.5f,
-                    SolidColor{ haze.glowing(Color::between(lamp.color, colors(0xFFFFE9BD), .55f)) });
+                const FloatPoint center = { 0, lamp.y };
+                const LampLight signal = lampLight(haze.glowing(lamp.color), k_signalHaloOpacity, 1);
+                head.fillCircle(center, k_lensRadius, SolidColor{ signal.lens });
+                drawSignalHalo(head, center, k_lensRadius, signal.halo);
+            }
+        }
+        // The visors shield the dark lenses from the neighboring lamp.
+        for (const SignalLamp& lamp : lamps)
+        {
+            if (!lamp.isLit)
+            {
+                const Color glass = haze(Color::between(shade, lamp.color, .16f));
+                head.fillCircle({ 0, lamp.y }, k_lensRadius, SolidColor{ glass });
             }
         }
     }

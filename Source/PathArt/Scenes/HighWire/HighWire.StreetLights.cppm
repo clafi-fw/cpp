@@ -11,6 +11,15 @@ namespace ClaFi::PathArt::HighWire
 
     export inline constexpr CitySwatch k_walkSignalGreen{ 0xFF79DCAC };
 
+    export struct LampLight
+    {
+        Color lens;
+        Color halo;
+    };
+
+    export [[nodiscard]] LampLight lampLight(Color emission, float intensity, float presence);
+    export void drawLampHalo(const SceneFrame& frame, FloatPoint center, FloatPoint reach, float rim, Color halo);
+
     export [[nodiscard]] bool isWalkPhase(float phase);
     export void drawCrosswalkReflections(const Avenue&, const SceneFrame& ground, float phase, float greenStart);
 

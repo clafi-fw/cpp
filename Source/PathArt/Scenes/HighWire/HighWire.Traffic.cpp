@@ -8,6 +8,7 @@ import ClaFi.PathArt.HighWire.Pavement;
 import ClaFi.PathArt.HighWire.Railway;
 import ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Storefronts;
+import ClaFi.PathArt.HighWire.StreetLights;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
@@ -270,35 +271,6 @@ namespace ClaFi::PathArt::HighWire
     {
         const CitySwatch& color = approaching ? k_headlightColor : braking ? k_brakeLightColor : k_tailLightColor;
         return haze.glowing(haze.colors(color));
-    }
-
-    struct LampLight
-    {
-        Color lens;
-        Color halo;
-    };
-
-    LampLight lampLight(const Color emission, const float intensity, const float presence)
-    {
-        // Subtract the halo's share before fading both parts of the lamp into the tunnel.
-        const Color halo = emission.withOpacity(intensity);
-        const Color lens = Color::between(emission, 0xFF000000, halo.opacity());
-        return { lens.withOpacity(presence), halo.faded(presence) };
-    }
-
-    void drawLampHalo(const SceneFrame& frame, const FloatPoint center, const FloatPoint reach,
-        const float rim, const Color halo)
-    {
-        frame.fillRectangle(FloatRect::FromCenter(center, reach), RadialGradient{
-            .center = center,
-            .radiusX = reach.x,
-            .radiusY = reach.y,
-            .stops = {
-                { 0, halo }, { rim, halo },
-                { std::lerp(rim, 1.0f, .65f), halo.faded(.27f) },
-                { 1, halo.withAlpha(0) }
-            }
-        }, BlendMode::Additive);
     }
 
     void CarLamps::draw() const
