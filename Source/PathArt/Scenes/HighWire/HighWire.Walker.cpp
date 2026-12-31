@@ -137,12 +137,33 @@ namespace ClaFi::PathArt::HighWire
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
         PixelPath outside = silhouette;
         outside.setFillRule(FillRule::EvenOdd);
-        outside.addRect(bounds->inflated(3 * shadowReach));
+        constexpr float k_hemShadowReach{ 12 };
+        const float maxShadowReach = hemTop && !shadowColor.isTransparent() ? k_hemShadowReach : shadowReach;
+        outside.addRect(bounds->inflated(3 * maxShadowReach));
         if (!shadowColor.isTransparent())
         {
             // Move the cutout toward the light to shade the opposite edge inside the silhouette.
-            frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
-                Matrix3x2::Translation(direction * (.58f * k_rimReach)));
+            if (hemTop)
+            {
+                const Color clear = shadowColor.withAlpha(0);
+                const auto drawSkirtShadow = [&](const float reach, std::vector<GradientStop> stops) {
+                    const FloatPoint offset = direction * (.58f * reach);
+                    frame.drawPath(outside, { PathDrawLayer{
+                        .geometry = { .mode = PathRenderMode::Shadow, .strokeWidth = reach, .falloff = GlowFalloff::Smooth },
+                        .brush = LinearGradient{
+                            { 0, k_waistY - offset.y }, { 0, *hemTop - offset.y }, std::move(stops)
+                        }
+                    } }, Matrix3x2::Translation(offset));
+                };
+                drawSkirtShadow(shadowReach, { { 0, shadowColor }, { .5f, clear } });
+                drawSkirtShadow(5, { { 0, clear }, { .5f, shadowColor }, { 1, clear } });
+                drawSkirtShadow(k_hemShadowReach, { { .5f, clear }, { 1, shadowColor } });
+            }
+            else
+            {
+                frame.drawPath(outside, { PathDrawLayer::Shadow(shadowColor, shadowReach) },
+                    Matrix3x2::Translation(direction * (.58f * k_rimReach)));
+            }
         }
         if (rimColor.isTransparent())
         {
@@ -186,7 +207,9 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint hem = { 0, *hemTop - k_hemWidth };
         const Color clear = highlight.withAlpha(0);
         drawHighlight(k_width, LinearGradient::Simple(waist, hem, highlight, clear));
-        drawHighlight(k_hemWidth, LinearGradient::Simple(waist, hem, clear, highlight));
+        const float peakShare = moonlit ? .70f : 1.0f;
+        const FloatPoint peak = FloatPoint::between(waist, hem, peakShare);
+        drawHighlight(k_hemWidth, LinearGradient::Simple(waist, peak, clear, highlight.faded(peakShare)));
     }
 
     struct Neckline
