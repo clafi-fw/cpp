@@ -43,34 +43,14 @@ namespace ClaFi::PathArt::HighWire
         return phase >= k_walkStart && phase < k_walkEnd;
     }
 
-    constexpr float k_hurryGaitHz{ 2.70f };
-
     float walkSignalBrightness(const float phase)
     {
-        if (!isWalkPhase(phase))
-        {
-            return 0;
-        }
-        if (phase < k_walkHurryStart)
-        {
-            return 1;
-        }
-        constexpr float k_initialFlashHz = 1.0f;
-        const float hurrySeconds = (phase - k_walkHurryStart) * k_signalCycleSeconds;
-        const float progress = (phase - k_walkHurryStart) / (k_walkEnd - k_walkHurryStart);
-        const float flashHz = std::lerp(k_initialFlashHz, k_hurryGaitHz, progress);
-        const float flash = fractionalPart(hurrySeconds * std::midpoint(k_initialFlashHz, flashHz));
-        const float dimming = smoothStep(0, .12f, flash) * smoothStep(.50f, .38f, flash);
-        return std::lerp(1.0f, .36f, dimming);
+        return isWalkPhase(phase) ? 1.0f : 0.0f;
     }
 
     Color pedestrianSignalLight(const CityColors colors, const float phase)
     {
-        if (!isWalkPhase(phase))
-        {
-            return colors({ 0xFFF56853, 0xFFB6141A, 0xFFF56B27 });
-        }
-        return colors(k_walkSignalGreen).withOpacity(walkSignalBrightness(phase));
+        return isWalkPhase(phase) ? colors(k_walkSignalGreen) : colors({ 0xFFF56853, 0xFFB6141A, 0xFFF56B27 });
     }
 
     struct SignalLamp
@@ -92,14 +72,16 @@ namespace ClaFi::PathArt::HighWire
     }
 
     constexpr float k_gantryHalfSpan = k_signalPostOffset * k_roadHalfWidth;
-    constexpr float k_walkSignalScale{ .70f };
-    constexpr float k_walkLensInset{ 4.2f };
-    constexpr float k_walkSignalOffset = k_gantryHalfSpan - k_walkLensInset * k_walkSignalScale;
+    constexpr float k_signalHaloWidth{ 3.808f }; // gantry units beyond the lens rim
+    constexpr float k_vehicleSignalScale{ .4f };
+    constexpr float k_walkSignalScale{ .90f };
+    constexpr float k_walkLensRadius{ 4.1f };
+    constexpr float k_walkLensInset{ 1.5f };
+    constexpr float k_walkSignalOffset = k_gantryHalfSpan - k_walkLensInset;
     constexpr float k_lowerRailY{ -k_crosswalkLampHeight - 1.5f };
     constexpr float k_signalOffset = .65f * k_roadHalfWidth;
     constexpr float k_signalY = k_lowerRailY + 2.5f;
     constexpr float k_gantryLampOffset = k_crosswalkLampOffset * k_roadHalfWidth;
-    constexpr float k_signalHaloOpacity{ .62f };
 
     SceneFrame gantryFrame(const Avenue& avenue, const SceneFrame& ground)
     {
@@ -144,10 +126,11 @@ namespace ClaFi::PathArt::HighWire
         reflection.drawGlow(k_lampCenter, 6 * k_lampScale, light.withOpacity(.10f), 1.8f, BlendMode::Additive);
     }
 
-    void drawSignalHalo(const SceneFrame& frame, const FloatPoint center, const float lensRadius, const Color halo)
+    void drawSignalHalo(const SceneFrame& fixture, const float fixtureScale, const FloatPoint center,
+        const float lensRadius, const Color halo)
     {
-        constexpr float k_spread{ 3.8f };
-        drawLampHalo(frame, center, FloatPoint{ k_spread * lensRadius }, 1 / k_spread, halo);
+        const float reach = lensRadius + k_signalHaloWidth / fixtureScale;
+        drawLampHalo(fixture, center, FloatPoint{ reach }, lensRadius / reach, halo);
     }
 
     void drawPedestrianFigure(const SceneFrame& face, const bool walking, const float gait,
@@ -187,19 +170,18 @@ namespace ClaFi::PathArt::HighWire
         const float phase, const AtmosphericHaze& haze)
     {
         const CityColors colors = haze.colors;
-        constexpr float k_lensRadius{ 3.05f };
-        constexpr float k_bodyHalfWidth{ 4.25f };
-        constexpr float k_bodyHalfHeight{ 4.75f };
-        constexpr float k_figureScale{ .92f };
-        const FloatPoint center = { -k_walkLensInset * side, -32 };
-        const SceneFrame face = pole.within(Matrix3x2{
-            .a = .78f * side, .b = .16f, .d = 1, .e = center.x, .f = center.y
-        });
+        constexpr float k_bodyHalfWidth{ 5.25f };
+        constexpr float k_bodyHalfHeight{ 5.75f };
+        constexpr float k_figureScale{ 1.10f };
+        constexpr float k_haloOpacity{ .35f };
+        const SceneFrame fixture = pole.within(Matrix3x2::Translation(-k_walkLensInset * side, -22.4f)
+            * Matrix3x2::Scale(k_walkSignalScale));
+        const SceneFrame face = fixture.within(Matrix3x2{ .a = .78f * side, .b = .16f, .d = 1 });
         face.fillRoundedRectangle(
             { -k_bodyHalfWidth, -k_bodyHalfHeight, k_bodyHalfWidth, k_bodyHalfHeight },
             1.0f, SolidColor{ haze(colors(0xFF2A2630)) });
-        const LampLight signal = lampLight(light, k_signalHaloOpacity, light.opacity());
-        face.fillCircle({}, k_lensRadius, SolidColor{ signal.lens });
+        const LampLight signal = lampLight(light, k_haloOpacity, 1);
+        face.fillCircle({}, k_walkLensRadius, SolidColor{ signal.lens });
         // The face's y grows down the canvas; the figure is drawn with its head up.
         const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
         const Color ink = haze(colors(0xFF1E2226));
@@ -211,6 +193,7 @@ namespace ClaFi::PathArt::HighWire
         else
         {
             constexpr float k_walkGaitHz{ 1.45f };
+            constexpr float k_hurryGaitHz{ 2.70f };
             const float walkSeconds = (phase - k_walkStart) * k_signalCycleSeconds;
             const float hurrySeconds = std::max(0.0f, phase - k_walkHurryStart)
                 * k_signalCycleSeconds;
@@ -220,7 +203,7 @@ namespace ClaFi::PathArt::HighWire
                     + hurrySeconds * (k_hurryGaitHz / k_walkGaitHz);
             drawPedestrianFigure(figure, true, k_2Pi * gaitSeconds * k_walkGaitHz, ink);
         }
-        drawSignalHalo(pole, center, k_lensRadius, signal.halo);
+        drawSignalHalo(fixture, k_walkSignalScale, {}, k_walkLensRadius, signal.halo);
     }
 
     void drawLampBulb(const SceneFrame& frame, const float halfWidth, const float lensHalfHeight,
@@ -349,6 +332,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const CityColors colors = haze.colors;
         constexpr float k_lensRadius{ 3.4f };
+        constexpr float k_haloOpacity{ .62f };
         const SignalLamps lamps = vehicleSignalLamps(colors, phase, greenStart);
         head.fillRoundedRectangle({ -6.5f, -2, 6.5f, 27 }, 2.5f, SolidColor{ haze(colors(0xFF755C4B)) });
         head.fillRoundedRectangle({ -5.6f, -1, 5.6f, 26.4f }, 2, SolidColor{ haze(colors(0xFF292631)) });
@@ -367,9 +351,9 @@ namespace ClaFi::PathArt::HighWire
             if (lamp.isLit)
             {
                 const FloatPoint center = { 0, lamp.y };
-                const LampLight signal = lampLight(haze.glowing(lamp.color), k_signalHaloOpacity, 1);
+                const LampLight signal = lampLight(haze.glowing(lamp.color), k_haloOpacity, 1);
                 head.fillCircle(center, k_lensRadius, SolidColor{ signal.lens });
-                drawSignalHalo(head, center, k_lensRadius, signal.halo);
+                drawSignalHalo(head, k_vehicleSignalScale, center, k_lensRadius, signal.halo);
             }
         }
     }
@@ -430,7 +414,8 @@ namespace ClaFi::PathArt::HighWire
         {
             const float signalX = side * k_signalOffset;
             const float lampX = side * k_gantryLampOffset;
-            const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_signalY) * Matrix3x2::Scale(.4f));
+            const SceneFrame head = gantry.within(Matrix3x2::Translation(signalX, k_signalY)
+                * Matrix3x2::Scale(k_vehicleSignalScale));
             if (isVisible(head, { -14, -10, 14, 35 }))
             {
                 drawVehicleSignal(head, phase, greenStart, haze);
@@ -447,11 +432,13 @@ namespace ClaFi::PathArt::HighWire
         const float greenStart)
     {
         constexpr float k_top{ -46 };
+        constexpr float k_postReach = k_walkLensInset + k_walkLensRadius * k_walkSignalScale + k_signalHaloWidth;
+        constexpr float k_gantryReach = k_gantryHalfSpan + k_postReach;
         constexpr float k_signY = std::midpoint(k_top, k_lowerRailY);
         constexpr int k_braceCount{ 24 };
         const AtmosphericHaze haze = avenue.streetHaze(k_signalDepth);
         const SceneFrame gantry = gantryFrame(avenue, ground);
-        if (!isVisible(gantry, { -k_gantryHalfSpan - 14, k_top - 6, k_gantryHalfSpan + 14, 2 }))
+        if (!isVisible(gantry, { -k_gantryReach, k_top - 6, k_gantryReach, 2 }))
         {
             return { gantry, haze, phase, greenStart };
         }
@@ -483,7 +470,7 @@ namespace ClaFi::PathArt::HighWire
         {
             const float postX = side * k_gantryHalfSpan;
             const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
-            if (!isVisible(post, { -14, k_top - 1, 14, 2 }))
+            if (!isVisible(post, { -k_postReach, k_top - 1, k_postReach, 2 }))
             {
                 continue;
             }
@@ -496,7 +483,7 @@ namespace ClaFi::PathArt::HighWire
             post.fillRectangle(shaft, pole.brush);
             post.fillRectangle(shaft, poleShade(k_top, metal));
             post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
-            drawPedestrianSignal(post.within(Matrix3x2::Scale(k_walkSignalScale)), side, pedestrianLight, phase, haze);
+            drawPedestrianSignal(post, side, pedestrianLight, phase, haze);
         }
         // The top rail draws over the posts; the rest of the frame sits behind them.
         gantry.drawLine({ -k_gantryHalfSpan, k_top }, { k_gantryHalfSpan, k_top }, rim, 1.45f);
