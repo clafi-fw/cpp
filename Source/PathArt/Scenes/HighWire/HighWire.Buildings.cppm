@@ -11,7 +11,7 @@ namespace ClaFi::PathArt::HighWire
     export void drawDormerEyes(const Avenue&, const Building&, int bay,
         FloatPoint layerShift, float opening);
 
-    export inline constexpr float k_buildingWindowReflectance{ .40f };
+    export inline constexpr float k_buildingWindowReflectance{ .64f };
 
     export void drawStreetWindowMask(const Avenue&, const SceneFrame& frame, const Building&);
 

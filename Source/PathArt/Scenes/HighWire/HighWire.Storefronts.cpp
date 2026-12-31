@@ -24,7 +24,7 @@ namespace ClaFi::PathArt::HighWire
 
     PixelPath saleSignOutline()
     {
-        constexpr float k_edge{ 9 };
+        constexpr float k_edge{ k_shopSignHalfWidth };
         PixelPath outline;
         outline.moveTo(-5.5f, k_saleSignTop);
         outline.lineTo(5.5f, k_saleSignTop);
@@ -47,7 +47,7 @@ namespace ClaFi::PathArt::HighWire
         {
             NeonTubes tubes(2);
             tubes.front().path = saleSignOutline();
-            tubes.front().emission = colors({ 0xFF73E7C3, 0xFFADADAD, 0xFF82EB49 });
+            tubes.front().emission = colors(k_saleRimNeon);
             tubes.front().widthScale = .75f;
             tubes.back().emission = colors({ 0xFFFF537E, 0xFFDEDEDE, 0xFFFFAB39 });
             PixelPath& letters = tubes.back().path;
@@ -148,6 +148,11 @@ namespace ClaFi::PathArt::HighWire
         return tubes;
     }
 
+    SolidColor shopSignMetal(const AtmosphericHaze& haze, const Color emission, const CitySwatch metal)
+    {
+        return { litSignMetal(haze.colors(metal), emission, haze) };
+    }
+
     void drawShopSignBacking(const SceneFrame& sign, const Shop& shop, const ShopSign& fixture,
         const SolidColor& enamel, const SolidColor& bracket)
     {
@@ -199,22 +204,27 @@ namespace ClaFi::PathArt::HighWire
     {
         const SceneFrame sign = frame.within(Matrix3x2::Translation(fixture.center) * Matrix3x2::Scale(fixture.depth));
         const FloatRect bounds = fixture.kind == ShopSignKind::Sale
-            ? FloatRect{ -15, k_saleSignTop - 4, 15, k_saleSignTip + 4 }
-            : FloatRect{ -15, -12, 15, 12 };
-        if (frame.canvas.backend()->type() == BackendType::Cpu && !isVisible(sign, bounds))
+            ? FloatRect{ -k_shopSignHalfWidth, k_saleSignTop, k_shopSignHalfWidth, k_saleSignTip }
+            : FloatRect{ -k_shopSignHalfWidth, -8, k_shopSignHalfWidth, 8 };
+        if (frame.canvas.backend()->type() == BackendType::Cpu
+            && !isVisible(sign, bounds.inflated(k_shopTubeGlowReach)))
         {
             return;
         }
         const AtmosphericHaze haze = avenue.streetHaze(fixture.depth);
-        const SolidColor enamel{ haze(haze.colors(0xFF352D39)) };
-        const SolidColor bracket{ haze(haze.colors(0xFF52454B)) };
+        const NeonTubes tubes = shopNeonTubes(haze.colors, shop, fixture);
+        const Color enamelLight = fixture.kind == ShopSignKind::Sale ? tubes.back().emission : tubes.front().emission;
+        const SolidColor enamel{ haze(addLight(haze.colors(0xFF352D39), LinearLight::From(enamelLight, .055f))) };
+        const SolidColor bracket = shopSignMetal(haze, tubes.front().emission);
         drawShopSignBacking(sign, shop, fixture, enamel, bracket);
-        for (const NeonTube& tube : shopNeonTubes(haze.colors, shop, fixture))
+        for (const NeonTube& tube : tubes)
         {
             const float scale = tube.widthScale;
             const Color glass = haze.glowing(tube.emission);
             sign.drawPath(tube.path, {
-                PathDrawLayer::OuterGlow(glass.withOpacity(.50f), 2.2f * scale, StrokeCap::Round,
+                PathDrawLayer::OuterGlow(glass.withOpacity(.16f), k_shopTubeGlowReach * scale, StrokeCap::Round,
+                    GlowFalloff::Smooth, BlendMode::Additive),
+                PathDrawLayer::OuterGlow(glass.withOpacity(.27f), 2.85f * scale, StrokeCap::Round,
                     GlowFalloff::Smooth, BlendMode::Additive),
                 PathDrawLayer::Stroke(glass, 1.3f * scale),
                 PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f * scale)

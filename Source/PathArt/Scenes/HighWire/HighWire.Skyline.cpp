@@ -548,7 +548,8 @@ namespace ClaFi::PathArt::HighWire
         addDistantRoof(roofs, k_skylineTowerLayer, k_skylineTowerLot, roofBase, base);
         const CityColors colors = { avenue.theme };
         drawSkylineRoofs(block, avenue.theme, haze, roofs, stone(colors(k_nearSkylineStone)), k_towerLightRadius);
-        const SolidColor unlit = stone(colors(0xFF423545));
+        const Color metal = ambientColor(avenue.theme, colors(0xFF423545));
+        const SolidColor unlit{ haze(metal) };
         PixelPath amber;
         PixelPath gold;
         constexpr float k_paneHeightShare{ .45f };
@@ -587,7 +588,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint leftRoof = neighbor(k_left - k_sideWidth, towerFloors - 3, colors(0xFF674D54), 100);
         const FloatPoint rightRoof = neighbor(k_left + k_width, towerFloors - 4, colors(0xFF8F6557), 200);
         const FloatPoint entrance{ k_left + k_width * .5f, trackY };
-        drawSkylineSigns(block, leftRoof, rightRoof, entrance, k_sideWidth * .815f, unlit.color, haze);
+        drawSkylineSigns(block, leftRoof, rightRoof, entrance, k_sideWidth * .815f, metal, haze);
         windows(k_left, towerFloors, k_bays, 0);
         drawSkylineWindows(block, haze, k_paneHeightShare * story, amber, gold);
 

@@ -298,7 +298,9 @@ namespace ClaFi::PathArt::HighWire
         const Color glass = haze.glowing(tube.emission);
         const Color core = haze.glowing(Color::between(tube.emission, haze.colors({ 0xFFFFF4DC, 0xFFFFFFFF, 0xFFF7FFBD }), .75f));
         frame.drawPath(tube.path, {
-            PathDrawLayer::OuterGlow(glass.withOpacity(.58f), 3.6f * scale, StrokeCap::Round,
+            PathDrawLayer::OuterGlow(glass.withOpacity(.18f), k_rooftopTubeGlowReach * scale, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
+            PathDrawLayer::OuterGlow(glass.withOpacity(.32f), 4.2f * scale, StrokeCap::Round,
                 GlowFalloff::Smooth, BlendMode::Additive),
             PathDrawLayer::Stroke(glass, 1.9f * scale),
             PathDrawLayer::Stroke(core, .72f * scale)
@@ -316,7 +318,7 @@ namespace ClaFi::PathArt::HighWire
             return k_tip - direction * back + normal * across;
         };
         NeonTube arrow;
-        arrow.emission = colors(0xFF54FFDC);
+        arrow.emission = colors(k_entranceArrowNeon);
         PixelPath& tube = arrow.path;
         tube.moveTo(k_tip);
         tube.lineTo(point(15, -13));
@@ -332,7 +334,7 @@ namespace ClaFi::PathArt::HighWire
     NeonTube rooftop24(const CityColors colors)
     {
         NeonTube digits;
-        digits.emission = colors({ 0xFFFF536D, 0xFFB4B4B4, 0xFFFFAE38 });
+        digits.emission = colors(k_hoursNeon);
         PixelPath& tube = digits.path;
         tube.moveTo(-20, -25);
         tube.cubicTo({ -19, -35 }, { -4, -35 }, { -4, -25 });
@@ -356,6 +358,16 @@ namespace ClaFi::PathArt::HighWire
         frame.fillCircle(center, radius, SolidColor{ emission });
     }
 
+    float neonSpillOpacity(const AtmosphericHaze& haze)
+    {
+        return .24f * std::min(lampExposure(haze.colors.theme), 1.0f) * (1 - haze.amount);
+    }
+
+    Color litSignMetal(const Color metal, const Color emission, const AtmosphericHaze& haze)
+    {
+        return haze(addLight(metal, LinearLight::From(emission, .10f)));
+    }
+
     void drawSkylineSigns(const SceneFrame& frame, const FloatPoint leftRoof, const FloatPoint rightRoof,
         const FloatPoint entrance, const float width, const Color metal, const AtmosphericHaze& haze)
     {
@@ -377,8 +389,20 @@ namespace ClaFi::PathArt::HighWire
                 rack.moveTo(-halfWidth, y);
                 rack.lineTo(halfWidth, y);
             }
-            sign.drawPath(rack, SolidColor{ metal }, .85f);
-            sign.drawPath(tube.path, SolidColor{ metal }, 3.4f);
+            constexpr float k_reach{ 7 };
+            const float radius = halfWidth + 4;
+            sign.fillRectangle({ -radius, foot, radius, foot + k_reach }, RadialGradient{
+                .center = { 0, foot },
+                .radiusX = radius,
+                .radiusY = k_reach,
+                .stops = {
+                    { 0, tube.emission.withOpacity(neonSpillOpacity(haze)) },
+                    { 1, tube.emission.withOpacity(0) }
+                }
+            }, BlendMode::Additive);
+            const SolidColor mount = { litSignMetal(metal, tube.emission, haze) };
+            sign.drawPath(rack, mount, .85f);
+            sign.drawPath(tube.path, mount, 3.4f);
             drawNeonTube(sign, tube, 1, haze);
         };
         const FloatPoint target = (entrance - FloatPoint{ leftRoof.x, baseY }) * (1 / scale);
@@ -386,8 +410,40 @@ namespace ClaFi::PathArt::HighWire
         drawSign(rightRoof, 22, rooftop24(haze.colors));
     }
 
-    void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal, const int buildingIndex,
-        const AtmosphericHaze& haze)
+    void RooftopSignLight::drawSpill(const SceneFrame& frame, PixelPath pitch, const FloatPoint leftRidge,
+        const FloatPoint rightRidge, const FloatPoint downSlope) const
+    {
+        const FloatPoint across = rightRidge - leftRidge;
+        const Matrix3x2 toRoof = {
+            .a = across.x,
+            .b = across.y,
+            .c = downSlope.x,
+            .d = downSlope.y,
+            .e = leftRidge.x,
+            .f = leftRidge.y
+        };
+        const auto spill = [&](const float center, const float radius, const Color emission) {
+            return PathDrawLayer{
+                .brush = RadialGradient{
+                    .center = { center, 0 },
+                    .radiusX = radius,
+                    .radiusY = 1.3f,
+                    .stops = {
+                        { 0, emission.withOpacity(opacity) },
+                        { .5f, emission.withOpacity(.64f * opacity) },
+                        { 1, emission.withOpacity(0) }
+                    }
+                },
+                .blendMode = BlendMode::Additive
+            };
+        };
+        // Keep the trapezoidal outline when aligning the two gradients with the ridge.
+        pitch.transform(toRoof.inverse());
+        frame.drawPath(pitch, { spill(.18f, .29f, emblem), spill(.65f, .55f, lettering) }, toRoof);
+    }
+
+    RooftopSignLight drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, const Color metal,
+        const int buildingIndex, const AtmosphericHaze& haze)
     {
         const CityColors colors = haze.colors;
         const float scale = std::midpoint(face.leftScale, face.rightScale);
@@ -402,13 +458,21 @@ namespace ClaFi::PathArt::HighWire
             rack.moveTo(face.point(1, rail));
             rack.lineTo(face.point(99, rail));
         }
-        frame.drawPath(rack, SolidColor{ metal }, .85f * scale);
+        const NeonTubes tubes = rooftopNeonTubes(colors, face, buildingIndex);
+        const RooftopSignLight light = {
+            .emblem = buildingIndex == k_iceCreamRooftopBuilding
+                ? Color::between(tubes[0].emission, tubes[1].emission, .5f) : tubes.front().emission,
+            .lettering = tubes.back().emission,
+            .opacity = neonSpillOpacity(haze)
+        };
+        const LinearGradient mount = LinearGradient::Simple(face.point(17, 29), face.point(43, 29),
+            litSignMetal(metal, light.emblem, haze), litSignMetal(metal, light.lettering, haze));
+        frame.drawPath(rack, mount, .85f * scale);
 
-        const NeonTubes tubes = rooftopNeonTubes(haze.colors, face, buildingIndex);
         const auto backing = [&](const Color color, const float width) {
             for (const NeonTube& tube : tubes)
             {
-                frame.drawPath(tube.path, SolidColor{ haze(color) }, width * scale);
+                frame.drawPath(tube.path, SolidColor{ litSignMetal(color, tube.emission, haze) }, width * scale);
             }
         };
         if (buildingIndex == k_iceCreamRooftopBuilding)
@@ -427,5 +491,6 @@ namespace ClaFi::PathArt::HighWire
         {
             drawNeonTube(frame, tube, scale, haze);
         }
+        return light;
     }
 }

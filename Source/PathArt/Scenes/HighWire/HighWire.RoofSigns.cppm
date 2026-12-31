@@ -47,6 +47,9 @@ namespace ClaFi::PathArt::HighWire
         toe(4.7f, -1.35f, .48f);
     }
 
+    export inline constexpr CitySwatch k_entranceArrowNeon{ 0xFF54FFDC };
+    export inline constexpr CitySwatch k_hoursNeon{ 0xFFFF536D, 0xFFB4B4B4, 0xFFFFAE38 };
+
     export NeonTube entranceArrow(CityColors, FloatPoint entrance);
 
     export NeonTube rooftop24(CityColors);
@@ -56,9 +59,23 @@ namespace ClaFi::PathArt::HighWire
     export void drawRoofLight(const SceneFrame& frame, FloatPoint center, Color emission, float radius,
         float haloScale = 4.5f);
 
+    export float neonSpillOpacity(const AtmosphericHaze&);
+
+    export Color litSignMetal(Color metal, Color emission, const AtmosphericHaze&);
+
     export void drawSkylineSigns(const SceneFrame& frame, FloatPoint leftRoof, FloatPoint rightRoof, FloatPoint entrance,
         float width, Color metal, const AtmosphericHaze&);
 
-    export void drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face, Color metal, int buildingIndex,
-        const AtmosphericHaze& haze);
+    export struct RooftopSignLight
+    {
+        Color emblem;
+        Color lettering;
+        float opacity;
+
+        void drawSpill(const SceneFrame& frame, Graphics::PixelPath pitch, FloatPoint leftRidge,
+            FloatPoint rightRidge, FloatPoint downSlope) const;
+    };
+
+    export [[nodiscard]] RooftopSignLight drawRooftopNeon(const SceneFrame& frame, const RooftopNeonFace& face,
+        Color metal, int buildingIndex, const AtmosphericHaze& haze);
 }

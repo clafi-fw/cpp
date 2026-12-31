@@ -105,6 +105,7 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export inline constexpr float k_saleSignTop{ -33 };
+    export inline constexpr CitySwatch k_saleRimNeon{ 0xFF73E7C3, 0xFFADADAD, 0xFF82EB49 };
 
     export struct ShopSign
     {
@@ -115,6 +116,8 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export NeonTubes shopNeonTubes(CityColors, const Shop&, const ShopSign&);
+
+    export SolidColor shopSignMetal(const AtmosphericHaze&, Color emission, CitySwatch metal = 0xFF52454B);
 
     export void drawShopSignBacking(const SceneFrame& sign, const Shop&, const ShopSign& fixture,
         const SolidColor& enamel, const SolidColor& bracket);

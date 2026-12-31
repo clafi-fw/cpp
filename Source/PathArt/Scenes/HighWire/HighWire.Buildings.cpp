@@ -553,7 +553,8 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawDormers(const SceneFrame& frame, const Building& building, const Avenue& avenue, const Color wall,
-                     const Color sideWall, const Color slate, const Color sunlitSlate, const Color atticInterior)
+        const Color sideWall, const Color roofSlate, const Color roofHighlight, const Color atticInterior,
+        const std::optional<RooftopSignLight>& signLight)
     {
         constexpr float k_faceHalfWidth{ .82f };
         constexpr float k_capThickness{ .45f };
@@ -573,6 +574,16 @@ namespace ClaFi::PathArt::HighWire
             const FloatPoint nearEave = at(1, k_atticHeight);
             const FloatPoint backFarEave = at(-1, k_atticHeight, 5);
             const FloatPoint backNearEave = at(1, k_atticHeight, 5);
+            Color slate = roofSlate;
+            Color sunlitSlate = roofHighlight;
+            if (signLight)
+            {
+                const int emblemBay = building.side < 0 ? k_dormerCount - 1 : 0;
+                const Color emission = bay == emblemBay ? signLight->emblem : signLight->lettering;
+                const LinearLight spill = LinearLight::From(emission, .26f * signLight->opacity);
+                slate = addLight(slate, spill);
+                sunlitSlate = addLight(sunlitSlate, spill);
+            }
             PixelPath shadow;
             addQuad(shadow, at(.45f, k_atticHeight, k_atticSetback), at(2.5f, 7.7f, 4.2f),
                 at(3.14f, k_baseHeight), at(.52f, k_baseHeight));
@@ -721,15 +732,6 @@ namespace ClaFi::PathArt::HighWire
                 return Color::between(0xFF84EC38, 0xFFE9FF93, warmth);
         }
         noReach("Unknown window lighting");
-    }
-
-    float lampExposure(const HighWireTheme theme)
-    {
-        if (theme == HighWireTheme::Midday)
-        {
-            return .28f;
-        }
-        return isMoonlit(theme) ? 1.05f : .76f;
     }
 
     Color roomLight(const CityColors colors, const Color light, const std::size_t lightIndex)
@@ -905,11 +907,16 @@ namespace ClaFi::PathArt::HighWire
         return { sign(ShopSignKind::Emblem, k_windowBays - 2), sign(kind, 0) };
     }
 
+    float sideStreetArrowPier(const Building& building)
+    {
+        return building.faceWidth * std::midpoint(bayPosition(0, 0), bayPosition(1, 0));
+    }
+
     void drawSideStreetArrow(const Avenue& avenue, const SceneFrame& frame, const Building& building,
         const bool isReflection)
     {
         const float elevation = shopSignElevation(avenue, building);
-        const float pier = building.faceWidth * std::midpoint(bayPosition(0, 0), bayPosition(1, 0));
+        const float pier = sideStreetArrowPier(building);
         const FloatPoint mount = building.wallPoint(avenue, building.front, elevation, pier);
         // Both walls span five bays. The bracket runs parallel to the avenue, toward the camera.
         const float extension = k_shopSignProjection * (building.front - building.back) / building.faceWidth;
@@ -920,8 +927,9 @@ namespace ClaFi::PathArt::HighWire
         const ShopSign arrow{ ShopSignKind::DownArrow, 1, depth, {} };
         const Shop shop = shopAt(avenue.theme, building.index);
         const AtmosphericHaze haze = avenue.streetHaze(depth);
-        const SolidColor metal{ haze(haze.colors(0xFF52454B)) };
-        const SolidColor edge{ haze(haze.colors(0xFF68565F)) };
+        const Color emission = haze.colors(k_entranceArrowNeon);
+        const SolidColor metal = shopSignMetal(haze, emission);
+        const SolidColor edge = shopSignMetal(haze, emission, 0xFF68565F);
         const SceneFrame plate = frame.within(Matrix3x2::Translation(mount) * Matrix3x2::Scale(building.front));
         plate.fillRoundedRectangle({ -1.4f, -5.8f, 1, 3.6f }, .45f, metal);
         for (const float y : { -5.0f, 2.8f })
@@ -945,6 +953,61 @@ namespace ClaFi::PathArt::HighWire
             const float top = building.roof + story + 10;
             const float centerY = avenue.horizon + (top - k_saleSignTop) * emblem.depth;
             visit(ShopSign{ ShopSignKind::Sale, building.side, emblem.depth, { emblem.center.x, centerY } });
+        }
+    }
+
+    void drawShopSignSpill(const Avenue& avenue, const SceneFrame& frame, const Building& building, const Shop& shop)
+    {
+        constexpr float k_reach{ 26 };
+        const CityColors colors = { avenue.theme };
+        const auto draw = [&](const FloatPoint mount, const FloatPoint across, const float depth,
+            const float reach, const Color emission) {
+            const SceneFrame wall = frame.within({
+                .a = across.x,
+                .b = across.y,
+                .d = reach * depth,
+                .e = mount.x,
+                .f = mount.y
+            });
+            const float strength = neonSpillOpacity(avenue.streetHaze(depth));
+            wall.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
+                .radiusX = 1,
+                .radiusY = 1,
+                .stops = {
+                    { 0, emission.withOpacity(strength) },
+                    { .40f, emission.withOpacity(.55f * strength) },
+                    { .75f, emission.withOpacity(.10f * strength) },
+                    { 1, emission.withOpacity(0) }
+                }
+            }, BlendMode::Additive);
+        };
+        forEachShopSign(avenue, building, [&](const ShopSign& sign) {
+            const float elevation = (sign.center.y - avenue.horizon) / sign.depth;
+            const FloatPoint mount = building.wallPoint(avenue, sign.depth, elevation);
+            const FloatPoint across = (building.wallPoint(avenue, building.front, elevation)
+                - building.wallPoint(avenue, building.back, elevation)) * (1.0f / k_windowBays);
+            switch (sign.kind)
+            {
+                case ShopSignKind::Emblem:
+                    draw(mount, across, sign.depth, k_reach, shop.neon);
+                    break;
+                case ShopSignKind::Hours:
+                    draw(mount, across, sign.depth, k_reach, colors(k_hoursNeon));
+                    break;
+                case ShopSignKind::DownArrow:
+                    draw(mount, across, sign.depth, k_reach, colors(k_entranceArrowNeon));
+                    break;
+                case ShopSignKind::Sale:
+                    draw(mount, across, sign.depth, 54, colors(k_saleRimNeon));
+                    break;
+            }
+        });
+        if (building.facesSideStreet())
+        {
+            const float elevation = shopSignElevation(avenue, building);
+            const FloatPoint mount = building.wallPoint(avenue, building.front, elevation, sideStreetArrowPier(building));
+            const float radius = k_reach * building.front;
+            draw(mount, { radius, 0 }, building.front, k_reach, colors(k_entranceArrowNeon));
         }
     }
 
@@ -1060,6 +1123,8 @@ namespace ClaFi::PathArt::HighWire
         drawStorefront(avenue, mirror, opposite, 0, 1.16f * story, cafe, paint, paint, tint, true, .14f);
     }
 
+    constexpr float k_windowGlowInTubeWidths{ 7.5f };
+
     void forEachReflectedTube(const Avenue& avenue, const int sourceSide, const float curb,
         const float farEdge, const float nearEdge, const auto& project, const auto& draw,
         const FloatPoint lowerLineOffset = {})
@@ -1087,23 +1152,26 @@ namespace ClaFi::PathArt::HighWire
             if (hasRooftopNeon(source.index))
             {
                 const RooftopNeonFace face = rooftopNeonFace(avenue, source);
-                const float scale = std::midpoint(face.leftScale, face.rightScale);
+                const float width = 2.2f * std::midpoint(face.leftScale, face.rightScale);
+                const float reach = k_windowGlowInTubeWidths * width;
                 const float left = std::abs(face.leftEave.x);
                 const float right = std::abs(face.rightEave.x);
-                if (std::min(left, right) < nearEdge + 5 * scale && std::max(left, right) > farEdge - 5 * scale)
+                if (std::min(left, right) < nearEdge + reach && std::max(left, right) > farEdge - reach)
                 {
                     drawSign(rooftopNeonTubes({ avenue.theme }, face, source.index, lowerLineOffset),
-                        project(face.point(50, 33)), 2.2f * scale, source.front);
+                        project(face.point(50, 33)), width, source.front);
                 }
             }
             forEachShopSign(avenue, source, [&](const ShopSign& sign) {
                 const float x = std::abs(sign.center.x);
-                if (x + 12 * sign.depth > farEdge && x - 12 * sign.depth < nearEdge)
+                const float width = 1.6f * sign.depth;
+                const float reach = k_shopSignHalfWidth * sign.depth + k_windowGlowInTubeWidths * width;
+                if (x + reach > farEdge && x - reach < nearEdge)
                 {
                     const Shop& shop = shopPaint(avenue.theme, source.index);
                     const Matrix3x2 placement = Matrix3x2::Translation(sign.center) * Matrix3x2::Scale(sign.depth);
                     drawSign(shopNeonTubes({ avenue.theme }, shop, sign), project(sign.center) * placement,
-                        1.6f * sign.depth, sign.depth);
+                        width, sign.depth);
                 }
             });
         });
@@ -1215,7 +1283,9 @@ namespace ClaFi::PathArt::HighWire
         };
         const auto draw = [&](const PixelPath& path, const Color glow, const float width) {
             reflection.drawPath(path, {
-                PathDrawLayer::OuterGlow(glow.withOpacity(.52f), 3 * width,
+                PathDrawLayer::OuterGlow(glow.withOpacity(.23f), k_windowGlowInTubeWidths * width,
+                    StrokeCap::Round, GlowFalloff::Smooth, BlendMode::Additive),
+                PathDrawLayer::OuterGlow(glow.withOpacity(.22f), 2.8f * width,
                     StrokeCap::Round, GlowFalloff::Smooth, BlendMode::Additive),
                 PathDrawLayer::Stroke(glow.withOpacity(.88f), width, BlendMode::Additive)
             });
@@ -1657,7 +1727,7 @@ namespace ClaFi::PathArt::HighWire
         void drawWallWear(float story, bool isEndWall) const;
         void drawWindowTrim() const;
         void drawLedges(float story, float eaves) const;
-        void drawRoof() const;
+        void drawRoof(const std::optional<RooftopSignLight>& signLight) const;
         void drawRoofWear(bool isEndSlope) const;
         void drawChimney() const;
     };
@@ -1856,7 +1926,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(windows.balconyShadows, SolidColor{ shade.withOpacity(.42f) });
     }
 
-    void BuildingLighting::drawRoof() const
+    void BuildingLighting::drawRoof(const std::optional<RooftopSignLight>& signLight) const
     {
         const float roof = building.roof;
         const float ridge = roof - k_atticHeight;
@@ -1887,6 +1957,15 @@ namespace ClaFi::PathArt::HighWire
             drawFlashing(back, litStart, SolidColor{ shade.withOpacity(.80f) });
         }
         drawFlashing(litStart, front, highlight(.95f * k_roofRimStrength));
+        if (signLight)
+        {
+            // The emblem sits on the left of the lettering on both sides of the avenue.
+            const FloatPoint left = building.side < 0 ? nearRidge : farRidge;
+            const FloatPoint right = building.side < 0 ? farRidge : nearRidge;
+            const float middle = std::midpoint(back, front);
+            const FloatPoint down = wall(middle, roof) - wall(middle, ridge, k_atticSetback);
+            signLight->drawSpill(frame, std::move(pitch), left, right, down);
+        }
         frame.drawLine(nearRidge, outerRidge, SolidColor{ edge.withOpacity(.24f * k_roofRimStrength) }, .36f * front);
         PixelPath endSlope;
         addQuad(endSlope, nearRidge, outerRidge, wall(front, roof, building.faceWidth), wall(front, roof));
@@ -2059,7 +2138,7 @@ namespace ClaFi::PathArt::HighWire
             return bounds.inflated(margin * front);
         };
         // Include projecting signs, the canopy and the glow on the side street.
-        const float overhang = std::max({ k_shopSignProjection + 12, story, building.facesSideStreet() ? faceWidth : 0 });
+        const float overhang = std::max({ k_shopSignOverhang, story, building.facesSideStreet() ? faceWidth : 0 });
         if (!shouldDraw(facadeBounds(roof - k_atticHeight - k_cellTowerHeight, ground, overhang)))
         {
             return;
@@ -2109,6 +2188,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillRectangle(endWall, SolidColor{ haze(endColor) });
         BuildingLighting lighting{ frame, avenue, building, haze, stone, sunAcrossStreet };
         lighting.drawWalls(sideWall, endWall, story, eaves);
+        drawShopSignSpill(avenue, frame, building, shop);
         PixelPath streetBands;
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
@@ -2221,9 +2301,10 @@ namespace ClaFi::PathArt::HighWire
         {
             drawTvAntenna(frame, building, avenue, haze(charcoal));
         }
+        std::optional<RooftopSignLight> signLight;
         if (hasRooftopNeon(index))
         {
-            drawRooftopNeon(frame, rooftopNeonFace(avenue, building), haze(charcoal), index, haze);
+            signLight = drawRooftopNeon(frame, rooftopNeonFace(avenue, building), charcoal, index, haze);
         }
         PixelPath attic;
         const float ridge = roof - k_atticHeight;
@@ -2235,11 +2316,12 @@ namespace ClaFi::PathArt::HighWire
             wall(front, roof - k_chimneyHeight, 22), wall(front, roof - k_chimneyHeight, 17));
         const Color slate = shadedMaterial(colors(0xFF544655));
         frame.fillPath(attic, SolidColor{ haze(slate) });
-        lighting.drawRoof();
+        lighting.drawRoof(signLight);
         drawRooftopAnimals(avenue, frame, building, shadedMaterial, charcoal);
         const Color gable = Color::between(sideColor, lighting.stone, .46f * lighting.exposure);
         const Color farPitch = Color::between(slate, lighting.stone, k_roofRimStrength * lighting.exposure);
-        drawDormers(frame, building, avenue, haze(gable), haze(endColor), haze(slate), haze(farPitch), haze(endGlass));
+        drawDormers(frame, building, avenue, haze(gable), haze(endColor), haze(slate), haze(farPitch),
+            haze(endGlass), signLight);
         forEachShopSign(avenue, building, [&](const ShopSign& sign) {
             drawNeonShopSign(avenue, frame, shop, sign);
         });

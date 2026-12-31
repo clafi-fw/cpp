@@ -54,6 +54,15 @@ namespace ClaFi::PathArt::HighWire
         return cityPalette(theme).hasStars > 0;
     }
 
+    export constexpr float lampExposure(const HighWireTheme theme)
+    {
+        if (theme == HighWireTheme::Midday)
+        {
+            return .28f;
+        }
+        return isMoonlit(theme) ? 1.05f : .76f;
+    }
+
     export constexpr bool usesBlueMoonlight(const HighWireTheme theme)
     {
         return theme == HighWireTheme::IvoryNight || theme == HighWireTheme::AmberNight;
@@ -168,6 +177,9 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopDoorEnd{ .54f };
     export inline constexpr float k_shopDoorCenter{ std::midpoint(k_shopDoorStart, k_shopDoorEnd) };
     export inline constexpr float k_shopSignProjection{ 13 };
+    export inline constexpr float k_shopSignHalfWidth{ 9 };
+    export inline constexpr float k_shopTubeGlowReach{ 6.5f };
+    export inline constexpr float k_shopSignOverhang = k_shopSignProjection + k_shopSignHalfWidth + k_shopTubeGlowReach;
     export inline constexpr CitySwatch k_petShopWindowLight{ 0xFFABCDBF, 0xFFCBCBCB, 0xFF85C689 };
     export inline constexpr CitySwatch k_iceCreamWindowLight{ 0xFFE6B4C8, 0xFFB9B9B9, 0xFFC7D568 };
     export inline constexpr CitySwatch k_sideStreetCafeWindowLight{ 0xFF64E9D1, 0xFFDCDCDC, 0xFF62F7C2 };
@@ -193,6 +205,7 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr int k_iceCreamRooftopBuilding{ 66 };
     export inline constexpr int k_petShopRooftopBuilding{ 65 };
     export inline constexpr float k_rooftopSignHeight{ 50 };
+    export inline constexpr float k_rooftopTubeGlowReach{ 9.5f };
     export inline constexpr int k_nearOpticianBuilding{ k_rightCafeBuilding - 1 };
     export inline constexpr int k_grayCatBuilding{ 69 };
     inline constexpr int k_lastLeftBuilding{ k_loungingCatBuilding };
@@ -540,8 +553,8 @@ namespace ClaFi::PathArt::HighWire
                     const float fixtureHeight = lot.hasCellTower ? k_atticHeight + k_cellTowerHeight
                         : lot.hasTvAntenna ? k_atticHeight + tvAntennaHeight(index) : k_chimneyHeight;
                     const float rooftopHeight = hasRooftopNeon(index)
-                        ? std::max(fixtureHeight, k_rooftopSignHeight) : fixtureHeight;
-                    const float overhang = std::max(k_shopSignProjection + 12,
+                        ? std::max(fixtureHeight, k_rooftopSignHeight + k_rooftopTubeGlowReach) : fixtureHeight;
+                    const float overhang = std::max(k_shopSignOverhang,
                         lot.hasTvAntenna ? k_tvAntennaHalfSpan : k_dormerHalfWidth);
                     const float roof = lot.roof + roofOffset(lot, avenue.height - avenue.horizon);
                     if (wallBack * (curb - overhang) + side * backX <= rowLimit
