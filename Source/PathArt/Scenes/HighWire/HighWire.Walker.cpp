@@ -88,10 +88,12 @@ namespace ClaFi::PathArt::HighWire
             return !rimColor.isTransparent() || !shadowColor.isTransparent();
         }
 
+        [[nodiscard]] Color highlightColor() const { return rimColor.faded(.25f); }
         [[nodiscard]] Color shade(Color base) const;
         [[nodiscard]] FloatPoint lightDirection(const SceneFrame& frame, FloatPoint point) const;
         void drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge = nullptr,
-            const PixelPath* shadowOutline = nullptr, float shadowReach = k_rimReach) const;
+            const PixelPath* shadowOutline = nullptr, float shadowReach = k_rimReach,
+            std::optional<float> hemTop = {}) const;
     };
 
     Color Backlight::shade(const Color base) const
@@ -117,7 +119,7 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void Backlight::drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge,
-        const PixelPath* shadowOutline, const float shadowReach) const
+        const PixelPath* shadowOutline, const float shadowReach, const std::optional<float> hemTop) const
     {
         if (!hasRim())
         {
@@ -162,12 +164,29 @@ namespace ClaFi::PathArt::HighWire
             },
             .blendMode = BlendMode::Additive
         } });
-        // Only the edge facing the light catches the narrow highlight.
+        // The shifted cutout limits each highlight to the edge facing the light.
+        const auto drawHighlight = [&](const float width, const Brush& brush) {
+            const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -width);
+            const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
+            frame.drawPath(contour, { PathDrawLayer{
+                .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = width },
+                .brush = brush,
+                .blendMode = BlendMode::Additive
+            } });
+        };
         constexpr float k_width{ 1.05f };
-        const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -k_width);
-        const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
-        frame.drawPath(contour, { PathDrawLayer::OuterGlow(rimColor, k_width, StrokeCap::Round,
-            GlowFalloff::Linear, BlendMode::Additive) });
+        const Color highlight = highlightColor();
+        if (!hemTop)
+        {
+            drawHighlight(k_width, SolidColor{ highlight });
+            return;
+        }
+        constexpr float k_hemWidth{ 2 * k_width };
+        const FloatPoint waist = { 0, k_waistY };
+        const FloatPoint hem = { 0, *hemTop - k_hemWidth };
+        const Color clear = highlight.withAlpha(0);
+        drawHighlight(k_width, LinearGradient::Simple(waist, hem, highlight, clear));
+        drawHighlight(k_hemWidth, LinearGradient::Simple(waist, hem, clear, highlight));
     }
 
     struct Neckline
@@ -430,9 +449,12 @@ namespace ClaFi::PathArt::HighWire
             silhouette.lineTo(skirtEdge(1, static_cast<float>(i) / sideSteps));
         }
         const FittedRow hemRow = fittedRowAt(1);
+        float hemTop = silhouette.currentPoint().y;
         for (int i = 1; i <= edgeSteps; ++i)
         {
-            silhouette.lineTo(surface(1 - static_cast<float>(i) / edgeSteps, hemRow));
+            const FloatPoint point = surface(1 - static_cast<float>(i) / edgeSteps, hemRow);
+            hemTop = std::min(hemTop, point.y);
+            silhouette.lineTo(point);
         }
         for (int i = 1; i <= sideSteps; ++i)
         {
@@ -594,8 +616,22 @@ namespace ClaFi::PathArt::HighWire
             collar.moveTo(leftNeck);
             collar.quadTo(scoop, rightNeck);
             torso.drawPath(collar, SolidColor{ trim }, .84f);
+
+            const Color rim = backlight.rimColor;
+            const Color clear = rim.withAlpha(0);
+            const auto skirtGlow = [&](const float reach, std::vector<GradientStop> stops) {
+                return PathDrawLayer{
+                    .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = reach, .falloff = GlowFalloff::Smooth },
+                    .brush = LinearGradient{ { 0, k_waistY }, { 0, hemTop }, std::move(stops) },
+                    .blendMode = BlendMode::Additive
+                };
+            };
+            torso.drawPath(silhouette, {
+                skirtGlow(7, { { 0, clear }, { .5f, rim.faded(.14f) }, { 1, clear } }),
+                skirtGlow(28, { { .4f, clear }, { 1, rim.faded(.26f) } })
+            });
         }
-        backlight.drawRim(torso, dress, &silhouette);
+        backlight.drawRim(torso, dress, &silhouette, nullptr, k_rimReach, hemTop);
     }
 
     void drawEye(const SceneFrame& frame, const FloatPoint inner, const FloatPoint outer,
@@ -904,7 +940,7 @@ namespace ClaFi::PathArt::HighWire
         // Both rims narrow from the chin to a fine line where the jaw crosses the neck.
         const FloatPoint direction = backlight.lightDirection(frame, chin);
         const float jawExposure = std::clamp(direction.x * heading + direction.y, k_shadedRimShare, 1.0f);
-        const Color jawLight = backlight.rimColor.faded(jawExposure);
+        const Color jawLight = backlight.highlightColor().faded(jawExposure);
         for (const auto& [color, blendMode] : { std::pair{ backlight.shadowColor, BlendMode::SourceOver },
             std::pair{ jawLight, BlendMode::Additive } })
         {
@@ -1053,7 +1089,7 @@ namespace ClaFi::PathArt::HighWire
         // Two long S-curves and one short nape wisp make the chignon.
         if (std::abs(c) > .2f)
         {
-            const Color strandRim = backlight.rimColor.faded(.42f);
+            const Color strandRim = backlight.highlightColor().faded(.42f);
             const FloatPoint strandOffset = backlight.lightDirection(f, bunCenter) * .27f;
             const auto drawStrand = [&](const PixelPath& strand, const Color color, const float width) {
                 // Each strand is too thin for an inner rim. Lay the light behind it.
