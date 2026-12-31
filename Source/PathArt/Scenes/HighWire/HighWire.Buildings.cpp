@@ -1132,9 +1132,17 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_windowGlowInTubeWidths{ 7.5f };
 
+    struct IceCreamSignReflection
+    {
+        float horizon{};
+        float upperWindowSlope{};
+        float lowerWindowSlope{};
+        float lowerLineShift{};
+    };
+
     void forEachReflectedTube(const Avenue& avenue, const int sourceSide, const float curb,
         const float farEdge, const float nearEdge, const auto& project, const auto& draw,
-        const FloatPoint lowerLineOffset = {})
+        const std::optional<IceCreamSignReflection>& iceCream = {})
     {
         const float exposure = .66f * lampExposure(avenue.theme);
         const auto drawSign = [&](NeonTubes sign, const Matrix3x2& transform, const float width, const float depth) {
@@ -1158,13 +1166,27 @@ namespace ClaFi::PathArt::HighWire
             source.centerSlope = 0;
             if (hasRooftopNeon(source.index))
             {
-                const RooftopNeonFace face = rooftopNeonFace(avenue, source);
+                RooftopNeonFace face = rooftopNeonFace(avenue, source);
                 const float width = 2.2f * std::midpoint(face.leftScale, face.rightScale);
                 const float reach = k_windowGlowInTubeWidths * width;
                 const float left = std::abs(face.leftEave.x);
                 const float right = std::abs(face.rightEave.x);
                 if (std::min(left, right) < nearEdge + reach && std::max(left, right) > farEdge - reach)
                 {
+                    FloatPoint lowerLineOffset = {};
+                    if (iceCream && source.index == k_iceCreamRooftopBuilding)
+                    {
+                        const FloatPoint ice = face.point(64, 42.5f);
+                        const float drop = iceCream->horizon + ice.x * iceCream->upperWindowSlope - ice.y;
+                        face.leftEave.y += drop;
+                        face.rightEave.y += drop;
+                        const FloatPoint cream = face.point(66.5f, 23.5f);
+                        const float lowerX = cream.x + iceCream->lowerLineShift;
+                        lowerLineOffset = {
+                            iceCream->lowerLineShift,
+                            iceCream->horizon + lowerX * iceCream->lowerWindowSlope - cream.y
+                        };
+                    }
                     drawSign(rooftopNeonTubes({ avenue.theme }, face, source.index, lowerLineOffset),
                         project(face.point(50, 33)), width, source.front);
                 }
@@ -1275,14 +1297,20 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame mirror = reflection.within(Matrix3x2::Translation(0, avenue.horizon));
         const Color tint = haze(Color::between(sky.upper, lowSky, .46f));
         drawProjectedStreet(avenue, mirror, projection, tint, subdued ? .10f : .20f, back, front);
-        FloatPoint lowerLineOffset = {};
+        std::optional<IceCreamSignReflection> iceCream;
         if (isLeftStreetWall && building.facesSideStreet())
         {
-            // The arches below the sign sit half a bay to the right of the lower lettering.
+            // Map the centers of the two window rows back into the sign's coordinates.
+            const auto windowSlope = [&](const int row) {
+                const float center = windowCenter(row, building.floors - k_shopFacadeFloors);
+                return (building.roof + center * story) / building.curb - slope;
+            };
             const float baySpacing = (bayPosition(1, 0) - bayPosition(0, 0)) * (building.front - building.back);
-            lowerLineOffset = {
-                -.5f * baySpacing * building.curb,
-                .5f * story
+            iceCream = IceCreamSignReflection{
+                .horizon = avenue.horizon - horizonOffset,
+                .upperWindowSlope = windowSlope(2),
+                .lowerWindowSlope = windowSlope(3),
+                .lowerLineShift = -.5f * baySpacing * building.curb
             };
         }
         const auto project = [](FloatPoint) {
@@ -1297,7 +1325,7 @@ namespace ClaFi::PathArt::HighWire
                 PathDrawLayer::Stroke(glow.withOpacity(.88f), width, BlendMode::Additive)
             });
         };
-        forEachReflectedTube(avenue, sourceSide, curb, curb * back, curb * front, project, draw, lowerLineOffset);
+        forEachReflectedTube(avenue, sourceSide, curb, curb * back, curb * front, project, draw, iceCream);
         if (isEndWall && building.facesSideStreet())
         {
             drawSideStreetArrow(avenue, frame, building, true);
