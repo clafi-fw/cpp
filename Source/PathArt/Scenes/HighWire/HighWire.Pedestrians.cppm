@@ -84,7 +84,7 @@ namespace ClaFi::PathArt::HighWire
     {
     public:
         PedestrianDrawing(const Avenue&, const SceneFrame& ground, std::span<const Pedestrian> people,
-            std::span<const float> sidewalkDepths = {}, bool hasWalkLight = false);
+            std::span<const float> sidewalkDepths = {}, float walkLightBrightness = 0);
         // Draw successive depth ranges from the tunnel toward the camera.
         void draw(float nearDepth);
         void drawWithLamps(float farDepth, float nearDepth);
@@ -99,7 +99,7 @@ namespace ClaFi::PathArt::HighWire
         const Avenue& m_avenue;
         const SceneFrame& m_ground;
         std::span<const Pedestrian> m_people;
-        bool m_hasWalkLight{};
+        float m_walkLightBrightness{};
         std::vector<Strip> m_strips{};
         std::size_t m_next{};
     };

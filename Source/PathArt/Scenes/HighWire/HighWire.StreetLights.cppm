@@ -22,7 +22,7 @@ namespace ClaFi::PathArt::HighWire
     export void drawLampBulb(const SceneFrame& frame, float halfWidth, float lensHalfHeight,
         Color emission, float haloOpacity);
 
-    export [[nodiscard]] bool isWalkPhase(float phase);
+    export [[nodiscard]] float walkSignalBrightness(float phase);
     export void drawCrosswalkReflections(const Avenue&, const SceneFrame& ground, float phase, float greenStart);
 
     export void drawStreetLamps(const Avenue&, const SceneFrame& ground, float depth);

@@ -43,9 +43,34 @@ namespace ClaFi::PathArt::HighWire
         return phase >= k_walkStart && phase < k_walkEnd;
     }
 
+    constexpr float k_hurryGaitHz{ 2.70f };
+
+    float walkSignalBrightness(const float phase)
+    {
+        if (!isWalkPhase(phase))
+        {
+            return 0;
+        }
+        if (phase < k_walkHurryStart)
+        {
+            return 1;
+        }
+        constexpr float k_initialFlashHz = 1.0f;
+        const float hurrySeconds = (phase - k_walkHurryStart) * k_signalCycleSeconds;
+        const float progress = (phase - k_walkHurryStart) / (k_walkEnd - k_walkHurryStart);
+        const float flashHz = std::lerp(k_initialFlashHz, k_hurryGaitHz, progress);
+        const float flash = fractionalPart(hurrySeconds * std::midpoint(k_initialFlashHz, flashHz));
+        const float dimming = smoothStep(0, .12f, flash) * smoothStep(.50f, .38f, flash);
+        return std::lerp(1.0f, .36f, dimming);
+    }
+
     Color pedestrianSignalLight(const CityColors colors, const float phase)
     {
-        return isWalkPhase(phase) ? colors(k_walkSignalGreen) : colors({ 0xFFF56853, 0xFFB6141A, 0xFFF56B27 });
+        if (!isWalkPhase(phase))
+        {
+            return colors({ 0xFFF56853, 0xFFB6141A, 0xFFF56B27 });
+        }
+        return colors(k_walkSignalGreen).withOpacity(walkSignalBrightness(phase));
     }
 
     struct SignalLamp
@@ -85,8 +110,8 @@ namespace ClaFi::PathArt::HighWire
 
     void drawSignalReflection(const SceneFrame& surface, const FloatPoint center, const float scale, const Color light)
     {
-        surface.drawGlow(center, 17 * scale, light.withOpacity(.19f), 2.5f, BlendMode::Additive);
-        surface.drawGlow(center, 7 * scale, light.withOpacity(.10f), 2.8f, BlendMode::Additive);
+        surface.drawGlow(center, 17 * scale, light.withOpacity(.19f * light.opacity()), 2.5f, BlendMode::Additive);
+        surface.drawGlow(center, 7 * scale, light.withOpacity(.10f * light.opacity()), 2.8f, BlendMode::Additive);
     }
 
     void drawCrosswalkReflections(const Avenue& avenue, const SceneFrame& ground, const float phase, const float greenStart)
@@ -173,7 +198,7 @@ namespace ClaFi::PathArt::HighWire
         face.fillRoundedRectangle(
             { -k_bodyHalfWidth, -k_bodyHalfHeight, k_bodyHalfWidth, k_bodyHalfHeight },
             1.0f, SolidColor{ haze(colors(0xFF2A2630)) });
-        const LampLight signal = lampLight(light, k_signalHaloOpacity, 1);
+        const LampLight signal = lampLight(light, k_signalHaloOpacity, light.opacity());
         face.fillCircle({}, k_lensRadius, SolidColor{ signal.lens });
         // The face's y grows down the canvas; the figure is drawn with its head up.
         const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
@@ -186,7 +211,6 @@ namespace ClaFi::PathArt::HighWire
         else
         {
             constexpr float k_walkGaitHz{ 1.45f };
-            constexpr float k_hurryGaitHz{ 2.70f };
             const float walkSeconds = (phase - k_walkStart) * k_signalCycleSeconds;
             const float hurrySeconds = std::max(0.0f, phase - k_walkHurryStart)
                 * k_signalCycleSeconds;

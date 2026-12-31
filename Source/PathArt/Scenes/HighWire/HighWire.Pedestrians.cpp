@@ -1353,7 +1353,7 @@ namespace ClaFi::PathArt::HighWire
     const FloatRect k_footprint{ -5, -11, 5, 3 };
 
     void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const FloatRect footprint,
-        const Avenue& avenue, const bool hasWalkLight)
+        const Avenue& avenue, const float walkLightBrightness)
     {
         std::optional<ScopedCanvasClip> clip;
         if (footprint != k_footprint)
@@ -1371,7 +1371,8 @@ namespace ClaFi::PathArt::HighWire
         const float windowLight = smoothStep(k_crosswalkMiddle, k_streetLampDepths.back(), person.depth)
             * .48f * smoothStep(.83f, 1.30f, person.roadOffset);
         const float whiteLight = std::max(crosswalkIllumination(person), windowLight);
-        const float signalLight = hasWalkLight ? .63f * walkSignalIllumination(person) : 0;
+        const float signalLight = walkLightBrightness > 0
+            ? .63f * walkLightBrightness * walkSignalIllumination(person) : 0;
         const float illumination = std::max(whiteLight, .45f * signalLight);
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
         const AtmosphericHaze haze = avenue.streetHaze(person.depth);
@@ -1545,7 +1546,7 @@ namespace ClaFi::PathArt::HighWire
         Bitmap pixels{};
     };
 
-    void paintCrowdStrip(CrowdStrip& strip, const Avenue& avenue, const bool hasWalkLight)
+    void paintCrowdStrip(CrowdStrip& strip, const Avenue& avenue, const float walkLightBrightness)
     {
         const IntRect whole = IntRect::FromSize(strip.bounds.dimensions());
         const FloatPoint origin = strip.bounds.topLeft().toFloat();
@@ -1556,7 +1557,7 @@ namespace ClaFi::PathArt::HighWire
             Matrix3x2::Translation(-origin.x, -origin.y));
         for (const auto& [person, transform, footprint] : strip.people)
         {
-            drawPedestrian(frame.within(transform), person, footprint, avenue, hasWalkLight);
+            drawPedestrian(frame.within(transform), person, footprint, avenue, walkLightBrightness);
         }
         Bitmap* pixels = nullptr;
         canvas.endPaint(nullptr, whole, pixels);
@@ -1596,12 +1597,13 @@ namespace ClaFi::PathArt::HighWire
     }
 
     PedestrianDrawing::PedestrianDrawing(const Avenue& avenue, const SceneFrame& ground,
-        const std::span<const Pedestrian> people, const std::span<const float> sidewalkDepths, const bool hasWalkLight)
+        const std::span<const Pedestrian> people, const std::span<const float> sidewalkDepths,
+        const float walkLightBrightness)
         :
         m_avenue{ avenue },
         m_ground{ ground },
         m_people{ people },
-        m_hasWalkLight{ hasWalkLight }
+        m_walkLightBrightness{ walkLightBrightness }
     {
         Canvas& canvas = avenue.frame.canvas;
         if (canvas.transform() != Matrix3x2::Identity()
@@ -1672,7 +1674,7 @@ namespace ClaFi::PathArt::HighWire
             return strip->people.size();
         });
         spreadOverCores(static_cast<int>(order.size()), [&](const int i) {
-            paintCrowdStrip(*order[i], avenue, m_hasWalkLight);
+            paintCrowdStrip(*order[i], avenue, m_walkLightBrightness);
         });
         m_strips.reserve(strips.size());
         for (CrowdStrip& strip : strips)
@@ -1691,7 +1693,7 @@ namespace ClaFi::PathArt::HighWire
         // Draw directly when a transform or path clip prevents a pixel-for-pixel copy.
         projectPeople(m_avenue, m_ground, m_people, nearDepth, [&](const Pedestrian& person, const SceneFrame& figure,
             const FloatRect footprint) {
-            drawPedestrian(figure, person, footprint, m_avenue, m_hasWalkLight);
+            drawPedestrian(figure, person, footprint, m_avenue, m_walkLightBrightness);
         });
     }
 
