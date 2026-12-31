@@ -352,7 +352,6 @@ namespace ClaFi::PathArt::HighWire
     constexpr std::array<float, 2> k_skylineSpacing{ 11, 18 };
     // Both rows end at the stepped towers above the pet and ice cream shops.
     constexpr std::array<int, 2> k_eastEnd{ 9, 5 };
-    constexpr float k_eastWall{ 125 };
     constexpr std::array<float, 2> k_skylineDepths{ .018f, .036f };
     constexpr float k_skylineTowerDepth{ .065f };
     constexpr float k_cupolaX{ -90 };
@@ -867,13 +866,15 @@ namespace ClaFi::PathArt::HighWire
         const auto surface = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
-        // Carry the east wall behind the avenue eaves above the ice cream sign.
+        // The gap behind the ice cream sign exposes the east wall below the horizon.
+        constexpr float k_eastWall{ 125 };
         constexpr float k_eastRoof{ -42.5f };
-        skyline.fillRectangle({ 108.2f, k_eastRoof, k_eastWall, 0 }, surface(colors(0xFFC49780)));
-        skyline.fillRectangle({ 117, k_eastRoof, k_eastWall, 0 }, surface(colors(0xFFB98D79)));
+        const float eastWallBase = (avenue.height - avenue.horizon) * k_tunnelDepth;
+        skyline.fillRectangle({ 108.2f, k_eastRoof, k_eastWall, eastWallBase }, surface(colors(0xFFC49780)));
+        skyline.fillRectangle({ 117, k_eastRoof, k_eastWall, eastWallBase }, surface(colors(0xFFB98D79)));
         for (const float x : { 110.0f, 112.5f, 115.0f })
         {
-            skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, 0 }, surface(colors(0xFFBC907C)));
+            skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, eastWallBase }, surface(colors(0xFFBC907C)));
         }
         skyline.fillRectangle({ 98.5f, -36.5f, 111.7f, 0 }, surface(colors(0xFFB98C78)));
         skyline.fillRectangle({ 109.6f, -36.5f, 111.7f, 0 }, surface(colors(0xFFAE8170)));
@@ -981,11 +982,6 @@ namespace ClaFi::PathArt::HighWire
 
     void drawRoadSurface(const Avenue& avenue)
     {
-        // The narrow strip between the skyline and the tunnel is visible through the bridge.
-        const float tunnelY = avenue.roadPoint(k_tunnelDepth, 0).y + 4 / avenue.scale;
-        const AtmosphericHaze haze = avenue.streetHaze(avenue.tunnelBackDepth());
-        const Color pavement = haze(ambientColor(avenue.theme, haze.colors(0xFFB98B76)));
-        avenue.frame.fillRectangle({ k_cupolaX, avenue.horizon, k_eastWall, tunnelY }, SolidColor{ pavement });
         PixelPath asphalt;
         avenue.addAsphalt(asphalt);
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
