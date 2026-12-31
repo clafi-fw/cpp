@@ -175,7 +175,6 @@ namespace ClaFi::PathArt::HighWire
             1.0f, SolidColor{ haze(colors(0xFF2A2630)) });
         const LampLight signal = lampLight(light, k_signalHaloOpacity, 1);
         face.fillCircle({}, k_lensRadius, SolidColor{ signal.lens });
-        drawSignalHalo(pole, center, k_lensRadius, signal.halo);
         // The face's y grows down the canvas; the figure is drawn with its head up.
         const SceneFrame figure = face.within(Matrix3x2::Scale(k_figureScale, -k_figureScale));
         const Color ink = haze(colors(0xFF1E2226));
@@ -197,6 +196,7 @@ namespace ClaFi::PathArt::HighWire
                     + hurrySeconds * (k_hurryGaitHz / k_walkGaitHz);
             drawPedestrianFigure(figure, true, k_2Pi * gaitSeconds * k_walkGaitHz, ink);
         }
+        drawSignalHalo(pole, center, k_lensRadius, signal.halo);
     }
 
     void drawLuminaire(const SceneFrame& fixture, const float halfWidth, const Color emission, const AtmosphericHaze& haze)
@@ -322,6 +322,11 @@ namespace ClaFi::PathArt::HighWire
         for (const SignalLamp& lamp : lamps)
         {
             head.fillEllipse({ 0, lamp.y - .8f }, 4.3f, k_lensRadius, SolidColor{ haze(shade) });
+            if (!lamp.isLit)
+            {
+                const Color glass = haze(Color::between(shade, lamp.color, .16f));
+                head.fillCircle({ 0, lamp.y }, k_lensRadius, SolidColor{ glass });
+            }
         }
         for (const SignalLamp& lamp : lamps)
         {
@@ -331,15 +336,6 @@ namespace ClaFi::PathArt::HighWire
                 const LampLight signal = lampLight(haze.glowing(lamp.color), k_signalHaloOpacity, 1);
                 head.fillCircle(center, k_lensRadius, SolidColor{ signal.lens });
                 drawSignalHalo(head, center, k_lensRadius, signal.halo);
-            }
-        }
-        // The visors shield the dark lenses from the neighboring lamp.
-        for (const SignalLamp& lamp : lamps)
-        {
-            if (!lamp.isLit)
-            {
-                const Color glass = haze(Color::between(shade, lamp.color, .16f));
-                head.fillCircle({ 0, lamp.y }, k_lensRadius, SolidColor{ glass });
             }
         }
     }
