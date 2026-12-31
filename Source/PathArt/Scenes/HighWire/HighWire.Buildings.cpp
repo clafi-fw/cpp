@@ -2291,7 +2291,6 @@ namespace ClaFi::PathArt::HighWire
         BuildingLighting lighting{ frame, avenue, building, haze, stone, sunAcrossStreet };
         lighting.drawWalls(sideWall, endWall, story, eaves);
         drawShopSignSpill(avenue, frame, building, shop);
-        PixelPath streetBands;
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
         const bool shouldDrawStorefront = shouldDraw(facadeBounds(shopTop, ground, overhang));
@@ -2356,12 +2355,13 @@ namespace ClaFi::PathArt::HighWire
             wall(front, eaves, -2), wall(back, eaves, -2));
         frame.fillPath(streetLedges, SolidColor{ haze(streetLedgeColor) });
         frame.fillRectangle(endPanel(roof, eaves, -2), SolidColor{ haze(endLedgeColor) });
-        const auto bandPaint = [&](const Color wallColor) {
-            const Color white = ambientColor(avenue.theme, colors(0xFFFFFFFF));
-            return SolidColor{ haze(Color::between(wallColor, white, .05f)) };
+        const Color white = ambientColor(avenue.theme, colors(0xFFFFFFFF));
+        const auto bandColor = [&](const Color wallColor) {
+            return Color::between(wallColor, white, .05f);
         };
-        const SolidColor endBand = bandPaint(endColor);
-        const SolidColor endShopBand = { haze(shop.joineryColor(endPaint)) };
+        const Brush endBand = wallPaint(bandColor(endColor), lighting.endWallLight(story));
+        const Brush endShopBand = wallPaint(shop.joineryColor(endPaint), lighting.endWallLight(story));
+        PixelPath streetBands;
         PixelPath shopBand;
         forEachFacadeBand(building, [&](const float start, const float end, const bool isShopBand) {
             const float top = roof + start * story;
@@ -2370,8 +2370,8 @@ namespace ClaFi::PathArt::HighWire
             addQuad(band, wall(back, top), wall(front, top), wall(front, bottom), wall(back, bottom));
             frame.fillRectangle(endPanel(top, bottom), isShopBand ? endShopBand : endBand);
         });
-        frame.fillPath(streetBands, bandPaint(sideColor));
-        frame.fillPath(shopBand, SolidColor{ haze(shop.joineryColor(streetPaint)) });
+        frame.fillPath(streetBands, wallPaint(bandColor(sideColor), lighting.streetWallLight(story)));
+        frame.fillPath(shopBand, wallPaint(shop.joineryColor(streetPaint), lighting.streetWallLight(story)));
         lighting.drawLedges(story, eaves);
         if (shouldDrawStorefront)
         {
