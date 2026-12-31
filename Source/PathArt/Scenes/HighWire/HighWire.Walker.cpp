@@ -70,6 +70,7 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr float k_backlightRadius{ 3.375f * k_moonHaloRadius };
     constexpr float k_rimReach{ 1.65f };
+    constexpr float k_highlightWidth{ 1.05f };
     constexpr float k_shadedRimShare{ .17f };
     constexpr CitySwatch k_walkerShadow{ 0xFF0C0E20 };
 
@@ -91,6 +92,7 @@ namespace ClaFi::PathArt::HighWire
         [[nodiscard]] Color highlightColor() const { return rimColor.faded(.25f); }
         [[nodiscard]] Color shade(Color base) const;
         [[nodiscard]] FloatPoint lightDirection(const SceneFrame& frame, FloatPoint point) const;
+        void drawRimGlow(const SceneFrame& frame, const PixelPath& contour) const;
         void drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge = nullptr,
             const PixelPath* shadowOutline = nullptr, float shadowReach = k_rimReach,
             std::optional<float> hemTop = {}) const;
@@ -118,6 +120,25 @@ namespace ClaFi::PathArt::HighWire
         return delta / std::max({ 1.0f, diskRadius, delta.length() });
     }
 
+    void Backlight::drawRimGlow(const SceneFrame& frame, const PixelPath& contour) const
+    {
+        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
+        // The glow fades with distance from the contour and from the disk.
+        frame.drawPath(contour, { PathDrawLayer{
+            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = 2.65f, .falloff = GlowFalloff::Smooth },
+            .brush = RadialGradient{
+                .center = source,
+                .radiusX = radiusInFigure,
+                .radiusY = radiusInFigure,
+                .stops = {
+                    { 0, rimColor.faded(.46f) }, { .20f, rimColor.faded(.31f) },
+                    { .50f, rimColor.faded(.20f) }, { 1, rimColor.faded(k_shadedRimShare) }
+                }
+            },
+            .blendMode = BlendMode::Additive
+        } });
+    }
+
     void Backlight::drawRim(const SceneFrame& frame, const PixelPath& outline, const PixelPath* edge,
         const PixelPath* shadowOutline, const float shadowReach, const std::optional<float> hemTop) const
     {
@@ -132,7 +153,6 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
-        const FloatPoint source = frame.toCanvas.inverse().transform(centerOnCanvas);
         const FloatPoint direction = lightDirection(frame, bounds->center());
         const ScopedCanvasClip clip{ frame.canvas, outline, &frame.toCanvas };
         PixelPath outside = silhouette;
@@ -171,20 +191,7 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const PixelPath& contour = edge ? *edge : outline;
-        // The rim fades both into the silhouette and along it with distance from the disk.
-        frame.drawPath(contour, { PathDrawLayer{
-            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = 2.65f, .falloff = GlowFalloff::Smooth },
-            .brush = RadialGradient{
-                .center = source,
-                .radiusX = radiusInFigure,
-                .radiusY = radiusInFigure,
-                .stops = {
-                    { 0, rimColor.faded(.46f) }, { .20f, rimColor.faded(.31f) },
-                    { .50f, rimColor.faded(.20f) }, { 1, rimColor.faded(k_shadedRimShare) }
-                }
-            },
-            .blendMode = BlendMode::Additive
-        } });
+        drawRimGlow(frame, contour);
         // The shifted cutout limits each highlight to the edge facing the light.
         const auto drawHighlight = [&](const float width, const Brush& brush) {
             const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(direction * -width);
@@ -195,18 +202,17 @@ namespace ClaFi::PathArt::HighWire
                 .blendMode = BlendMode::Additive
             } });
         };
-        constexpr float k_width{ 1.05f };
         const Color highlight = highlightColor();
         if (!hemTop)
         {
-            drawHighlight(k_width, SolidColor{ highlight });
+            drawHighlight(k_highlightWidth, SolidColor{ highlight });
             return;
         }
-        constexpr float k_hemWidth{ 2 * k_width };
+        constexpr float k_hemWidth{ 2 * k_highlightWidth };
         const FloatPoint waist = { 0, k_waistY };
         const FloatPoint hem = { 0, *hemTop - k_hemWidth };
         const Color clear = highlight.withAlpha(0);
-        drawHighlight(k_width, LinearGradient::Simple(waist, hem, highlight, clear));
+        drawHighlight(k_highlightWidth, LinearGradient::Simple(waist, hem, highlight, clear));
         const float peakShare = moonlit ? .70f : 1.0f;
         const FloatPoint peak = FloatPoint::between(waist, hem, peakShare);
         drawHighlight(k_hemWidth, LinearGradient::Simple(waist, peak, clear, highlight.faded(peakShare)));
@@ -1112,34 +1118,43 @@ namespace ClaFi::PathArt::HighWire
         // Two long S-curves and one short nape wisp make the chignon.
         if (std::abs(c) > .2f)
         {
-            const Color strandRim = backlight.highlightColor().faded(.42f);
-            const FloatPoint strandOffset = backlight.lightDirection(f, bunCenter) * .27f;
-            const auto drawStrand = [&](const PixelPath& strand, const Color color, const float width) {
-                // Each strand is too thin for an inner rim. Lay the light behind it.
-                if (!strandRim.isTransparent())
-                {
-                    f.drawPath(strand, SolidColor{ strandRim }, width + .46f,
-                        StrokeCap::Round, Matrix3x2::Translation(strandOffset));
-                }
-                f.drawPath(strand, SolidColor{ hairLight.shade(color) }, width);
-            };
-            for (int i = 0; i < 2; ++i)
-            {
+            const auto addStrand = [&](PixelPath& strand, const int i) {
                 const float length = i == 0 ? 16.4f : 13.2f;
                 const float lift = 4.4f + .7f * i;
                 const float drop = 1.9f + .5f * i;
-                PixelPath strand;
                 strand.moveTo(bunX - .8f * c, bunY - 1.2f + 1.4f * i);
                 strand.cubicTo({ bunX - 4.6f * c, bunY - lift + 1.4f * i },
                                { bunX - 9.6f * c, bunY + drop + 1.4f * i },
                                { bunX - length * c, bunY - .4f + 1.7f * i + breeze * .25f });
-                drawStrand(strand, colors(0xFF5A3E41), .72f - .08f * i);
+            };
+            const auto addNapeWisp = [&](PixelPath& wisp) {
+                wisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
+                wisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
+                            { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
+            };
+            if (!backlight.rimColor.isTransparent())
+            {
+                // One glow behind all three strands keeps their dark centers clear where they overlap.
+                PixelPath strands;
+                addStrand(strands, 0);
+                addStrand(strands, 1);
+                addNapeWisp(strands);
+                Backlight strandLight = backlight;
+                strandLight.rimColor = backlight.rimColor.faded(.5f);
+                strandLight.drawRimGlow(f, strands);
+                const FloatPoint strandOffset = strandLight.lightDirection(f, bunCenter) * .27f;
+                f.drawPath(strands, { PathDrawLayer::OuterGlow(strandLight.highlightColor(), k_highlightWidth,
+                    StrokeCap::Round, GlowFalloff::Linear, BlendMode::Additive) }, Matrix3x2::Translation(strandOffset));
+            }
+            for (int i = 0; i < 2; ++i)
+            {
+                PixelPath strand;
+                addStrand(strand, i);
+                f.drawPath(strand, SolidColor{ hairLight.shade(colors(0xFF5A3E41)) }, .72f - .08f * i);
             }
             PixelPath napeWisp;
-            napeWisp.moveTo(bunX - 3.2f * c, bunY + 2.0f);
-            napeWisp.quadTo({ bunX - 5.2f * c, bunY + 5.0f },
-                            { bunX - 4.4f * c, bunY + 7.8f + breeze * .15f });
-            drawStrand(napeWisp, colors(0xFF4A343C), .5f);
+            addNapeWisp(napeWisp);
+            f.drawPath(napeWisp, SolidColor{ hairLight.shade(colors(0xFF4A343C)) }, .5f);
         }
         const Color bun = hairLight.shade(colors({ 0xFF44313A, 0xFF1F1F1F, 0xFF19231A }));
         f.fillEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY, SolidColor{ bun });
