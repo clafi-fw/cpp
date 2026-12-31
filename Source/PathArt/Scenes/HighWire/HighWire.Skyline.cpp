@@ -1018,13 +1018,6 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    float skyBottom(const Avenue& avenue)
-    {
-        // Overlap the moving horizon by one pixel of the sky preview.
-        const float travel = maxCameraTravel({ avenue.layoutWidth, avenue.height }) * k_cameraTravelScale;
-        return avenue.horizon + travel * k_viewFraction * k_cityParallax * k_horizonParallax + 8 / avenue.scale;
-    }
-
     constexpr float k_nightSkyTop{ .15f };
 
     void drawSky(const Avenue& avenue)
@@ -1034,15 +1027,11 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint sun = sunPosition(avenue);
         const SceneTheme& palette = cityPalette(avenue.theme);
         const CitySky colors = skyColors(avenue.theme);
-        const auto fillSky = [&](const LinearGradient& paint) {
-            const float halfWidth = skyHalfWidth(avenue);
-            sky.fillRectangle({ -halfWidth, avenue.sceneryBounds.top, halfWidth, avenue.horizon }, paint);
-            const float overlap = skyBottom(avenue) - avenue.horizon;
-            sky.fillRectangle({ k_cupolaX, avenue.horizon - overlap, k_eastWall, avenue.horizon + overlap }, paint);
-        };
+        const float halfWidth = skyHalfWidth(avenue);
+        const FloatRect skyBounds = { -halfWidth, avenue.sceneryBounds.top, halfWidth, avenue.horizon };
         if (isMoonlit(avenue.theme))
         {
-            fillSky(LinearGradient{ { 0, 0 }, { 0, height }, {
+            sky.fillRectangle(skyBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
                 { 0, palette.skyTop }, { k_nightSkyTop, palette.skyTop },
                 { .32f, colors.upper }, { .50f, colors.lower },
                 { .65f, colors.horizon }, { 1, colors.base }
@@ -1050,7 +1039,7 @@ namespace ClaFi::PathArt::HighWire
         }
         else
         {
-            fillSky(LinearGradient{ { 0, 0 }, { 0, height }, {
+            sky.fillRectangle(skyBounds, LinearGradient{ { 0, 0 }, { 0, height }, {
                 { 0, palette.skyTop }, { .19f, colors.upper }, { .405f, palette.skyBottom },
                 { .55f, colors.lower }, { .70f, colors.horizon }, { 1, colors.base }
             } });

@@ -29,7 +29,6 @@ namespace ClaFi::PathArt::HighWire
     export float skyHalfWidth(const Avenue&);
     export void drawNightStars(const Avenue&, float cycleTime, float top);
 
-    export float skyBottom(const Avenue&);
     export void drawSky(const Avenue&);
     export void drawReflectedDisk(const SceneFrame&, HighWireTheme, FloatPoint center, float radius);
 

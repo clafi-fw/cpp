@@ -728,7 +728,7 @@ namespace ClaFi::PathArt
         const FloatPoint citySway = camera.travel * k_cityParallax;
         const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         const FloatPoint distantShift = citySway * k_horizonParallax;
-        const float bottom = street.frame.toCanvas.transform({ 0, skyBottom(street) }).y;
+        const float bottom = street.frame.toCanvas.transform({ 0, street.horizon }).y;
         if (bottom > frame.canvas.clipBox().top)
         {
             // In a tall window the whole city can fit below the top of the cached sky.
