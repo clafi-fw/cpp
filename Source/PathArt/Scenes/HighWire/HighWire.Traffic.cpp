@@ -218,8 +218,9 @@ namespace ClaFi::PathArt::HighWire
     constexpr CitySwatch k_headlightBeamColor{ 0xFFFFF8E5, 0xFFFAFAFA, 0xFFF4FFD5 };
     constexpr CitySwatch k_tailLightColor{ 0xFFD52B28, 0xFFB30F12, 0xFFFF4C22 };
     constexpr CitySwatch k_brakeLightColor{ 0xFFFF503B, 0xFFEE3033, 0xFFFF7829 };
-    constexpr CitySwatch k_turnSignalColor{ 0xFFFF970C };
+    constexpr CitySwatch k_turnSignalColor{ 0xFFFFB31C };
     constexpr float k_turnSignalOffset{ .48f };
+    constexpr float k_turnSignalWidth{ 1.16f };
     constexpr float k_turnSignalHalo{ 4.2f };
     constexpr float k_bikeSignalOffset{ 2.35f };
     constexpr float k_bikeSignalScale{ .59f };
@@ -317,18 +318,9 @@ namespace ClaFi::PathArt::HighWire
         {
             car.canvas.pushClip(clip);
         }
-        const auto drawSignal = [&](const float side, const float signalScale) {
-            const FloatPoint corner = car.toCanvas.transform({ side, k_lensY });
-            const float radius = scale * size.x * k_turnSignalHalo * signalScale;
-            haloFrame.drawGlow(corner, radius, signalGlow, 1, BlendMode::Additive);
-            const FloatPoint indicator = FloatPoint{ 1.16f * size.x, 1.42f * size.y } * signalScale;
-            car.fillRoundedRectangle(FloatRect::FromCenter({ side, k_lensY }, indicator), indicator.y,
-                SolidColor{ signalLens });
-        };
         forEachLamp(offset, [&](const float x) {
             if (x * turnSignal > 0)
             {
-                drawSignal(x + k_turnSignalOffset * turnSignal, 1);
                 return;
             }
             if (car.toCanvas.b != 0)
@@ -350,10 +342,17 @@ namespace ClaFi::PathArt::HighWire
                 drawLampHalo(haloFrame, center, FloatPoint{ haloRadius }, rim, light.halo);
             }
         });
-        if (offset == 0 && turnSignal != 0)
+        if (turnSignal != 0)
         {
             // The bike keeps its single headlight or taillight on between the indicators.
-            drawSignal(k_bikeSignalOffset * turnSignal, k_bikeSignalScale);
+            const float side = offset == 0 ? k_bikeSignalOffset : offset + k_turnSignalOffset;
+            const float signalScale = offset == 0 ? k_bikeSignalScale : 1;
+            const FloatPoint center = { side * turnSignal, k_lensY };
+            const FloatPoint indicator = FloatPoint{ k_turnSignalWidth * size.x, 1.42f * size.y } * signalScale;
+            car.fillRoundedRectangle(FloatRect::FromCenter(center, indicator), indicator.y, SolidColor{ signalLens });
+            const float radius = scale * size.x * k_turnSignalHalo * signalScale;
+            drawLampHalo(haloFrame, car.toCanvas.transform(center), FloatPoint{ radius },
+                k_turnSignalWidth / k_turnSignalHalo, signalGlow);
         }
         for (std::size_t i = 0; i < clips.size(); ++i)
         {
@@ -4149,7 +4148,11 @@ namespace ClaFi::PathArt::HighWire
         const Color emission = lampEmission(haze, view.isApproaching, vehicle.hasVisibleBrakeLights);
         const float flash = view.isApproaching ? vehicle.headlightFlash : 0;
         const float presence = smoothStep(k_tunnelDepth, k_tunnelDepth * 1.35f, vehicle.depth);
-        const Color amber = haze.glowing(haze.colors(k_turnSignalColor));
+        LampLight indicator{};
+        if (vehicle.turnSignal != 0)
+        {
+            indicator = lampLight(haze.glowing(haze.colors(k_turnSignalColor)), .65f, presence);
+        }
         const CarLamps reflected = {
             .car = lamps,
             .offset = vehicle.lampOffset(),
@@ -4159,8 +4162,8 @@ namespace ClaFi::PathArt::HighWire
             .haloRadius = item.radius * view.pixelsPerUnit,
             .presence = presence,
             .turnSignal = -vehicle.turnSignal,
-            .signalGlow = amber.withOpacity(.65f * presence),
-            .signalLens = amber.withOpacity(presence),
+            .signalGlow = indicator.halo,
+            .signalLens = indicator.lens,
             .headlightFlash = flash,
             .lensScale = { 1.2f, 1.5f }
         };
@@ -4624,18 +4627,21 @@ namespace ClaFi::PathArt::HighWire
                         }
                     });
                 }
-                Color signalGlow;
-                Color signalLens;
+                LampLight indicator{};
                 SignalSpill signal{};
                 if (turnSignal != 0)
                 {
                     const Color amber = haze.glowing(haze.colors(k_turnSignalColor));
-                    const float glow = isMotorcycle ? .65f * lampPresence : lampPresence;
-                    signalGlow = amber.withOpacity(.645f * glow);
-                    signalLens = haze.glowing(haze.colors(0xFFFFB31C)).withOpacity(isMotorcycle ? .85f * lampPresence : lampPresence);
+                    const float glowShare = isMotorcycle ? .65f : 1;
+                    indicator = lampLight(amber, .645f * glowShare, lampPresence);
+                    const float glow = glowShare * lampPresence;
                     signal.reflection = amber.withOpacity(1.75f * reflectance * proximity * glow);
                     signal.farGlow = amber.withOpacity(.48f * glow);
-                    if (!isMotorcycle)
+                    if (isMotorcycle)
+                    {
+                        indicator.lens = indicator.lens.faded(.85f);
+                    }
+                    else
                     {
                         const float x = turnSignal * (offset + k_turnSignalOffset);
                         car.drawGlow({ x, -k_lensY }, 4.65f, signal.reflection, 2.4f, BlendMode::Additive);
@@ -4709,7 +4715,7 @@ namespace ClaFi::PathArt::HighWire
                 const CarLamps lamps = {
                     { deferLamps ? surface : canvas, car.width, car.height, car.unit, car.toCanvas },
                     offset, distance, approaching, emission, haloRadius, bounds, lampPresence, {}, turnSignal,
-                    signalGlow, signalLens, flash, lensScale
+                    indicator.halo, indicator.lens, flash, lensScale
                 };
                 // Only lights under the bridge shadow need a second pass.
                 if (deferLamps)
