@@ -319,6 +319,8 @@ namespace ClaFi::PathArt::HighWire
                 return -55.685f;
             case k_loungingCatBuilding:
                 return -62.76f;
+            case k_iceCreamRooftopBuilding:
+                return 5.7352f;
             case k_nearOpticianBuilding:
                 return -84.28f;
             case k_rightCafeBuilding:
