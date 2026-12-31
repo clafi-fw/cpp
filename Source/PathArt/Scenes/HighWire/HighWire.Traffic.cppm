@@ -186,10 +186,14 @@ namespace ClaFi::PathArt::HighWire
             int nextIndex{};
             int waitingIndex{ -1 };
             float direction{};
+            float farDistance{};
             float stopLine{};
             float busStopLine{};
             float crosswalkExit{};
             MergeLimit merge{};
+
+            [[nodiscard]] float entryPosition() const { return direction < 0 ? -farDistance : 0; }
+            [[nodiscard]] float exitPosition() const { return direction < 0 ? 0 : farDistance; }
         };
     private:
         void fill(const Avenue&, SceneTime signal);

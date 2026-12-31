@@ -2378,7 +2378,7 @@ namespace ClaFi::PathArt::HighWire
         return 7.8f + 84 * distance * distance;
     }
 
-    // Invert the road projection starting at the adjacent bumper.
+    // Newton's method starts at a nearby point on the road.
     float roadDistanceAtDepth(const float depth, float distance)
     {
         const float inverseDepth = 1 / depth;
@@ -2567,7 +2567,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float position = std::lerp(car.previous, car.position, fraction);
                 const float distance = lane.direction * position;
-                if (distance >= 0 && distance < 1)
+                if (distance >= 0 && distance < lane.farDistance)
                 {
                     const float depth = roadDepthAtDistance(distance);
                     // Reserve the same following distance for all cars, but light each at its own bumper.
@@ -2601,7 +2601,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float position = std::lerp(rider.previous, rider.position, fraction);
                 const float distance = riders.direction * position;
-                if (rider.path.isArriving || distance < 0 || distance >= 1)
+                if (rider.path.isArriving || distance < 0 || distance >= riders.farDistance)
                 {
                     continue;
                 }
@@ -2637,6 +2637,8 @@ namespace ClaFi::PathArt::HighWire
     {
         m_changes = {};
         m_bodyScale = avenue.depthFractionPerRoadUnit();
+        // Outbound taillights fade at the back of the arch. The incoming queue can extend beyond it.
+        const float tunnelBack = roadDistanceAtDepth(avenue.tunnelBackDepth(), .7f);
         // Leave room above the walkers' heads in the lower camera's view.
         const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
             k_signalCrossingDistance);
@@ -2652,6 +2654,7 @@ namespace ClaFi::PathArt::HighWire
             lane.nextIndex = i * k_driverSeedCount + (seed + k_driverSeedCount + i) % k_driverSeedCount;
             lane.waitingIndex = -1;
             lane.direction = home < 3 ? -1.0f : 1.0f;
+            lane.farDistance = home < 3 ? 1.0f : tunnelBack;
             lane.stopLine = home < 3 ? farStop : nearStop;
             if (i >= std::ssize(m_lanes))
             {
@@ -2684,7 +2687,7 @@ namespace ClaFi::PathArt::HighWire
 
     void TrafficFlow::admit(Lane& lane, const int laneIndex, const bool isFilling, const float roadScale)
     {
-        const float entry = lane.direction < 0 ? -1.0f : 0.0f;
+        const float entry = lane.entryPosition();
         const int index = lane.nextIndex;
         const bool isRider = laneIndex >= std::ssize(m_lanes);
         if (!isRider && !isFilling)
@@ -2700,7 +2703,7 @@ namespace ClaFi::PathArt::HighWire
             }
         }
         const bool isBus = (laneIndex == 0 || laneIndex == 5) && index % k_busInterval == 0;
-        float position = entry + 1;
+        float position = lane.exitPosition();
         float room = std::numeric_limits<float>::infinity();
         float rearSpeed = 0;
         if (!lane.drivers.empty())
@@ -2841,8 +2844,8 @@ namespace ClaFi::PathArt::HighWire
             }
         }
         const Lane& opposite = m_lanes[laneFromCenter(1 - side, 0)];
-        const float exit = direction < 0 ? 0.0f : 1.0f;
-        if (exit - rider.position < .16f && (opposite.drivers.empty() || opposite.entryDelay <= seconds))
+        const float oncomingEntry = -opposite.entryPosition();
+        if (oncomingEntry - rider.position < .16f && (opposite.drivers.empty() || opposite.entryDelay <= seconds))
         {
             return false;
         }
@@ -3247,7 +3250,7 @@ namespace ClaFi::PathArt::HighWire
         const float direction = m_lanes[firstLane].direction;
         const float crossing = direction * k_signalCrossingDistance;
         const float clear = crossing + k_crossingClearance;
-        const float exit = direction < 0 ? 0.0f : 1.0f;
+        const float exit = m_lanes[firstLane].exitPosition();
         LaneChange choice;
         float nearest = std::numeric_limits<float>::infinity();
         for (int from = firstLane; from < firstLane + 3; ++from)
@@ -3427,7 +3430,7 @@ namespace ClaFi::PathArt::HighWire
             const float clear = source.direction * k_signalCrossingDistance + k_crossingClearance;
             const float distance = car->speed * remaining;
             const float finish = car->position + distance;
-            const float exit = source.direction < 0 ? 0.0f : 1.0f;
+            const float exit = source.exitPosition();
             const Driver* leader = car == source.drivers.begin() ? nullptr : &*std::prev(car);
             const PassingRoom room = passingRoom(*car, leader, target, car->reaction);
             if (car->speed < k_minLaneChangeSpeed || !room.isClear()
@@ -3723,7 +3726,7 @@ namespace ClaFi::PathArt::HighWire
             leader = &car;
         }
         lane.merge = {};
-        const float exit = lane.direction < 0 ? 0.0f : 1.0f;
+        const float exit = lane.exitPosition();
         while (!lane.drivers.empty() && lane.drivers.front().previous >= exit)
         {
             lane.drivers.erase(lane.drivers.begin());
