@@ -35,15 +35,15 @@ namespace ClaFi::PathArt::HighWire
     constexpr int k_streetWindowSalt{ 131 };
 
     constexpr std::array k_roomLights{
-        CitySwatch{ 0xFFFF8E52, 0xFF989898, 0xFF48C875 },
-        CitySwatch{ 0xFFFFBC70, 0xFFC4C4C4, 0xFF9DE53A },
-        CitySwatch{ 0xFFFFDA9B, 0xFFE1E1E1, 0xFFD1FF47 },
-        CitySwatch{ 0xFFFFF1D2, 0xFFF5F5F5, 0xFFF5FFB1 },
-        CitySwatch{ 0xFFC6DEFF, 0xFFACACAC, 0xFF79F4BD }
+        CitySwatch{ 0xFF8F502E, 0xFF565656, 0xFF297042 },
+        CitySwatch{ 0xFF8F6A3F, 0xFF6E6E6E, 0xFF588121 },
+        CitySwatch{ 0xFF8F7B57, 0xFF7E7E7E, 0xFF758F28 },
+        CitySwatch{ 0xFF8F8776, 0xFF8A8A8A, 0xFF8A8F64 },
+        CitySwatch{ 0xFF6F7D8F, 0xFF616161, 0xFF44896A }
     };
     constexpr std::size_t k_roomLightCount = k_roomLights.size();
     constexpr std::array<Color, k_roomLightCount> k_amberRoomLights{
-        0xFFFF7846, 0xFFFF994D, 0xFFFFBF64, 0xFFFFDF9C, 0xFFFF8787
+        0xFF9A482A, 0xFF9A5C2F, 0xFF9A733C, 0xFF9A865E, 0xFF9A5151
     };
 
     constexpr CitySwatch k_wallShadow{ 0xFF3F3A50 };
@@ -734,11 +734,18 @@ namespace ClaFi::PathArt::HighWire
 
     Color roomLight(const CityColors colors, const Color light, const std::size_t lightIndex)
     {
-        if (colors.theme == HighWireTheme::AmberNight)
+        const bool isAmberNight = colors.theme == HighWireTheme::AmberNight;
+        Color room = isAmberNight
+            ? Color::between(light, k_amberRoomLights[lightIndex], .755f)
+            : Color::between(light, colors(k_roomLights[lightIndex]), .685f);
+        if (isAmberNight || colors.theme == HighWireTheme::Dawn ||
+            colors.theme == HighWireTheme::Twilight || colors.theme == HighWireTheme::Snowfall)
         {
-            return Color::between(light, k_amberRoomLights[lightIndex], .65f);
+            auto tint = Hsl{ room };
+            tint.scaleSaturation(.70f);
+            room = tint.toColor();
         }
-        return Color::between(light, colors(k_roomLights[lightIndex]), .55f);
+        return isMoonlit(colors.theme) ? room : Color::between(room, 0xFF000000, .20f);
     }
 
     bool hasArchedWindows(const int storyNumber)
