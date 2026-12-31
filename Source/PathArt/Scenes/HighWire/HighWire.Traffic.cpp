@@ -623,6 +623,74 @@ namespace ClaFi::PathArt::HighWire
         return k_pavements[static_cast<std::size_t>(theme)]();
     }
 
+    constexpr float k_curbLaneCenter{ 2.5f / 3 };
+    constexpr float k_wallFoot{ .65f };
+    constexpr float k_pavementScale{ .80f * k_paneRadius };
+    constexpr float k_pavementDepth{ k_reflectionDepth / k_carGlassCenter };
+    constexpr float k_storefrontLead{ .36f };
+
+    // The curb lane sees the foot of the wall. The other lanes see the upper floors.
+    constexpr float pavementColumn(const float laneOffset, const float lateral)
+    {
+        const float fromWall = k_buildingOffset - lateral;
+        return k_wallFoot * k_paneRadius + k_pavementScale * (k_curbLaneCenter - laneOffset + fromWall);
+    }
+
+    constexpr float storefrontDepth(const float row, const int side)
+    {
+        return row - side * k_storefrontLead * row * (1 - row);
+    }
+
+    float pavementRow(const float depth, const int side)
+    {
+        // Invert the depth lead used when sampling the storefronts and sidewalk.
+        const float lead = side * k_storefrontLead;
+        const float target = depth / k_pavementDepth;
+        const float slope = 1 - lead;
+        return k_carGlassSize.y * 2 * target / (slope + std::sqrt(slope * slope + 4 * lead * target));
+    }
+
+    void drawReflectedSidewalk(Avenue avenue, const WindowProjection& projection, Bitmap& panes)
+    {
+        const int side = projection.buildingSide;
+        const float reach = k_pavementDepth * k_buildingOffset * avenue.roadHalfWidth;
+        const float bend = std::abs(avenue.roadCenterX(0));
+        avenue.sceneryBounds = {
+            side < 0 ? -reach : -bend, avenue.horizon,
+            side < 0 ? bend : reach, avenue.horizon + (avenue.height - avenue.horizon) * k_pavementDepth
+        };
+        const IntRect pixels = IntRect::FromSize(k_carGlassSize.toInt());
+        avenue.frame.toCanvas = Matrix3x2::FromExtent({}, k_carGlassSize, avenue.sceneryBounds).inverse();
+        const SceneFrame& ground = avenue.frame;
+        Canvas& canvas = ground.canvas;
+        Bitmap* road = nullptr;
+        {
+            const Cpu::HeldRasterClip heldClip{};
+            canvas.beginPaint(nullptr, pixels);
+            ground.fillRectangle(avenue.sceneryBounds, avenue.asphaltGradient());
+            drawStreetDetails(avenue, ground);
+            drawPaintLighting(avenue, ground);
+            const Color tint = streetReflectionTint(avenue.theme).withOpacity(1 - projection.reflectance);
+            ground.fillRectangle(avenue.sceneryBounds, SolidColor{ tint });
+            canvas.endPaint(nullptr, pixels, road);
+        }
+
+        const float curbHeight = k_curbHeightFraction * avenue.roadHalfWidth;
+        constexpr float k_wallInset = k_laneWidth * .5f - pavementColumn(k_curbLaneCenter, k_buildingOffset);
+        for (int y = 0; y < panes.height(); ++y)
+        {
+            const float row = (y + .5f) / panes.height();
+            const float depth = storefrontDepth(row, side) * k_pavementDepth;
+            for (int x = 0; x + .5f < k_wallInset; ++x)
+            {
+                const float lateral = k_buildingOffset - (k_wallInset - x - .5f) / k_pavementScale;
+                const FloatPoint point = avenue.roadPoint(depth, side * lateral * avenue.roadHalfWidth, curbHeight);
+                const FloatPoint sample = ground.toCanvas.transform(point);
+                panes.setPixel(side < 0 ? x : panes.width() - 1 - x, y, streetSample(*road, sample.x, sample.y));
+            }
+        }
+    }
+
     void drawReflectedLamps(const Avenue& avenue, const WindowProjection& projection, const SceneFrame& glass,
         const SceneFrame& lights)
     {
@@ -658,15 +726,24 @@ namespace ClaFi::PathArt::HighWire
                 const SolidColor metal{ haze(ambientColor(avenue.theme, colors(0xFF51474A))) };
                 if (hasPost)
                 {
+                    const FloatPoint base = {
+                        strip.center().x + side * pavementColumn(laneOffset, k_streetLampPostOffset),
+                        pavementRow(depth, side)
+                    };
+                    const float reach = .34f * k_streetLampReach * (1 - .5f * bearing * bearing);
+                    const FloatPoint bend = toPane.transform({ reach, .35f });
+                    const FloatPoint shaft = base - bend;
+                    const float width = 2.1f * std::sqrt(depth);
                     PixelPath arm;
-                    arm.moveTo(0, -.5f);
-                    // The arm points across the road and foreshortens toward the edge of the glass.
-                    const float reach = .53f * k_streetLampReach * (1 - .5f * bearing * bearing);
-                    arm.lineTo(reach - 2.5f, .35f);
-                    arm.quadTo({ reach, 1 }, { reach, 4 });
-                    arm.lineTo(reach, height);
-                    fixture.drawPath(arm, metal, 1.15f);
-                    fixture.drawPath(arm, SolidColor{ haze(colors(0xFF9D8F80)) }, .32f);
+                    arm.moveTo(center);
+                    arm.lineTo(FloatPoint::between(center, bend, .65f));
+                    arm.quadTo(bend, bend + shaft * .18f);
+                    arm.lineTo(base - shaft * .05f);
+                    glass.drawPath(arm, metal, 1.15f * width);
+                    glass.drawPath(arm, SolidColor{ haze(colors(0xFF9D8F80)) }, .45f * width);
+                    const float baseWidth = 2 * k_streetLampBaseHalfWidth * std::min(width, 1.45f);
+                    const SolidColor footing = { haze(colors(0xFF51474A)) };
+                    glass.drawLine(base - shaft * .10f, base, footing, baseWidth, StrokeCap::Butt);
                 }
                 fixture.fillRoundedRectangle({ -halfWidth, -1.9f, halfWidth, .35f }, 1.1f, metal);
                 drawLampBulb(bulb, halfWidth, .8f, haze.glowing(emission), .70f);
@@ -740,10 +817,11 @@ namespace ClaFi::PathArt::HighWire
             const float u = (across - axis) / k_paneRadius;
             if (lane == 2)
             {
-                // Aim down the wall toward the curb. The display windows lie about two thirds
-                // of the way from the center of the glass to the pillar.
-                const float elevation = .69f + u * (.45f - .14f * u);
-                const float offset = u - 2.0f / 3;
+                // Elevation reaches the sidewalk at the foot of the wall.
+                const float outward = std::max(u, 0.0f) / k_wallFoot;
+                const float wall = u + (1 - k_wallFoot) * outward * outward;
+                const float elevation = .69f + wall * (.45f - .14f * wall);
+                const float offset = u - k_wallFoot;
                 rays[x] = projection.wallAt(elevation) * ((1 - .15f * offset * offset) / k_carGlassCenter);
             }
             else
@@ -759,9 +837,7 @@ namespace ClaFi::PathArt::HighWire
         Bitmap rows{ IntSize{ size.x, 2 * size.y } };
         spreadOverCores(rows.height(), [&](const int y) {
             const float depth = (y + .5f) / rows.height();
-            // The lead tapers to zero at both ends so the view keeps moving all the way to the edge.
-            constexpr float k_storefrontLead = .36f;
-            const float ahead = depth - roadSide * k_storefrontLead * depth * (1 - depth);
+            const float ahead = storefrontDepth(depth, roadSide);
             for (int lane = 0; lane < 3; ++lane)
             {
                 const bool isCurbLane = lane == (roadSide < 0 ? 0 : 2);
@@ -782,7 +858,8 @@ namespace ClaFi::PathArt::HighWire
             }
         });
         Bitmap lenses = filterRows(rows);
-        // Reuse the two source canvases for the lamps once all three lanes have sampled the street.
+        // All three lanes have sampled the walls. The sidewalk and lamps can reuse the same canvases.
+        drawReflectedSidewalk(avenue, projection, lenses);
         const IntRect panes = IntRect::FromSize(size);
         {
             const Cpu::HeldRasterClip heldClip{};
