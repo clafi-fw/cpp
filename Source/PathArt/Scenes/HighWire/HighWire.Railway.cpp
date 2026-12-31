@@ -18,6 +18,9 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_bridgeGroundShade{ .46f };
     constexpr float k_bridgeWallShade{ .32f };
     constexpr float k_deckY{ -69 };
+    constexpr float k_wallTopY = k_deckY - 1.5f;
+    constexpr float k_tunnelHalfWidth{ 96 };
+    constexpr float k_tunnelCrownY{ -50 };
     constexpr float k_trackTopY{ -6 };
     constexpr float k_railHeight{ -k_deckY - k_trackTopY };
     constexpr float k_coachRoofY{ -26 };
@@ -29,9 +32,14 @@ namespace ClaFi::PathArt::HighWire
         return k_tunnelDepth * (1 + k_trainHeight * k_shadowDepthPerHeight);
     }
 
+    float bridgeScale(const Avenue& avenue)
+    {
+        return k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth;
+    }
+
     BridgeShadow::BridgeShadow(const Avenue& avenue)
         :
-        scale{ k_tunnelDepth * avenue.roadHalfWidth / k_roadHalfWidth },
+        scale{ bridgeScale(avenue) },
         distanceToHorizon{ (avenue.height - avenue.horizon) * k_tunnelDepth / scale },
         reachPerHeight{ k_shadowDepthPerHeight * distanceToHorizon }
     {
@@ -173,18 +181,92 @@ namespace ClaFi::PathArt::HighWire
         bridge.fillPath(shadow, SolidColor{ ink.withOpacity(k_bridgeWallShade) });
     }
 
+    float bridgeLightExposure(const HighWireTheme theme)
+    {
+        return std::lerp(.5f, 1.0f, lampExposure(theme));
+    }
+
+    void drawTunnelLights(const Avenue& avenue, const SceneFrame& bridge, const float back)
+    {
+        const FloatPoint base = avenue.roadPoint(k_tunnelDepth, 0);
+        const float scale = bridgeScale(avenue);
+        const AtmosphericHaze haze = avenue.streetHaze(k_tunnelDepth);
+        const Color amber = haze.colors(0xFFFF8E30);
+        const Color lens = haze.glowing(haze.colors(0xFFFFE6AC));
+        const float exposure = bridgeLightExposure(avenue.theme);
+        bridge.drawGlow({ 0, k_tunnelCrownY }, 18, amber.withOpacity(.28f * exposure), .20f, BlendMode::Additive);
+        for (const int side : { -1, 1 })
+        {
+            const FloatPoint wallFront = {
+                side * k_tunnelHalfWidth,
+                0
+            };
+            const FloatPoint wallBack = (avenue.lanePoint(back, side * avenue.roadHalfWidth) - base) / scale;
+            PixelPath wall;
+            addQuad(wall, wallFront, wallBack, wallBack - FloatPoint{ 0, 10 }, wallFront - FloatPoint{ 0, 28 });
+            bridge.fillPath(wall, LinearGradient::Simple(wallFront, wallBack,
+                amber.withOpacity(.26f * exposure), amber.withAlpha(0)));
+            bridge.drawLine(wallFront, wallBack, LinearGradient::Simple(wallFront, wallBack,
+                amber.withOpacity(.54f * exposure), amber.withAlpha(0)), 1.4f);
+
+            const FloatPoint nearLamp = side < 0 ? FloatPoint{ -79, -23 } : FloatPoint{ 72, -31 };
+            const float glowReach = side < 0 ? 12.5f : 19.0f;
+            FloatPoint farLamp{};
+            if (side < 0)
+            {
+                const FloatPoint roadBack = (avenue.roadPoint(back, 0) - base) / scale;
+                const float widthRatio = (wallBack.x - roadBack.x) / wallFront.x;
+                const FloatPoint vanishingPoint = roadBack / (1 - widthRatio);
+                constexpr float k_rowEndY = k_tunnelCrownY + 11.5f;
+                const float reach = (k_rowEndY - nearLamp.y) / (vanishingPoint.y - nearLamp.y);
+                farLamp = FloatPoint::between(nearLamp, vanishingPoint, reach);
+            }
+            else
+            {
+                farLamp = {
+                    .5f * wallBack.x,
+                    k_tunnelCrownY + 4
+                };
+            }
+            for (const float depthShare : { .12f, .46f, .71f, .90f })
+            {
+                const FloatPoint lamp = FloatPoint::between(nearLamp, farLamp, depthShare);
+                const FloatPoint pool = {
+                    .65f * lamp.x,
+                    k_tunnelDarkY * depthShare
+                };
+                const float size = 1 - .6f * depthShare;
+                const float strength = exposure * size;
+                bridge.drawGlow(pool, 16 * size, amber.withOpacity(.30f * strength), .26f, BlendMode::Additive);
+                bridge.drawGlow(lamp, glowReach * size, amber.withOpacity(.55f * strength), .64f, BlendMode::Additive);
+                const FloatPoint halfLength = {
+                    4.5f * size,
+                    0
+                };
+                bridge.drawLine(lamp - halfLength, lamp + halfLength,
+                    SolidColor{ lens.withOpacity(size) }, 2.6f * size);
+            }
+        }
+    }
+
     void drawTunnelShade(const Avenue& avenue, const SceneFrame& bridge)
     {
+        const FloatRect interior = { -k_tunnelHalfWidth, k_deckY, k_tunnelHalfWidth, 0 };
+        if (!isVisible(bridge, interior.inflated(12)))
+        {
+            return;
+        }
         const CityColors colors = { avenue.theme };
         const float back = avenue.tunnelBackDepth();
         const auto shade = [&](const float position, const Color color) {
             const AtmosphericHaze haze = avenue.streetHaze(std::lerp(back, k_tunnelDepth, position));
             return GradientStop{ position, haze(ambientColor(avenue.theme, color)) };
         };
-        bridge.fillRectangle({ -96, k_deckY, 96, 0 }, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
+        bridge.fillRectangle(interior, LinearGradient{ { 0, k_tunnelDarkY }, { 0, 0 }, {
             shade(0, colors(0xFF06060D)), shade(k_tunnelShadeSolidShare, colors(0xF81A1724)),
             shade(.72f, colors(0xC3322930)), shade(1, colors(0x00322930))
         } });
+        drawTunnelLights(avenue, bridge, back);
     }
 
     float trackBaseY(const float distanceToHorizon)
@@ -195,7 +277,7 @@ namespace ClaFi::PathArt::HighWire
     void drawCrossStreet(const Avenue& avenue, const SceneFrame& bridge, const float distanceToHorizon,
         const float cycleTime)
     {
-        const FloatRect span{ -k_bridgeHalfSpan, trackBaseY(distanceToHorizon), k_bridgeHalfSpan, k_deckY - 1.5f };
+        const FloatRect span{ -k_bridgeHalfSpan, trackBaseY(distanceToHorizon), k_bridgeHalfSpan, k_wallTopY };
         if (!isVisible(bridge, span))
         {
             return;
@@ -265,11 +347,68 @@ namespace ClaFi::PathArt::HighWire
         drawLane(3, 23, 91);
     }
 
+    void drawBridgeSigns(const SceneFrame& bridge, const AtmosphericHaze& haze)
+    {
+        constexpr float k_signY{ -49 };
+        constexpr float k_signSpacing{ 97 };
+        constexpr float k_signHalfHeight{ 10 };
+        const CityColors colors = haze.colors;
+        const SolidColor ink{ haze(colors(0xFF171827)) };
+        const SolidColor white{ haze.reflective(colors(0xFFF4EBD5)) };
+        const SolidColor shadow{ haze(colors(k_cityShadow)).withOpacity(.65f) };
+        const SceneFrame warning = bridge.within(Matrix3x2::Translation(0, k_signY));
+        const SceneFrame diamond = warning.within(Matrix3x2::Rotation(k_2Pi / 8));
+        diamond.fillRoundedRectangle({ -8, -8, 10, 10 }, 1.4f, shadow);
+        diamond.fillRoundedRectangle({ -9, -9, 9, 9 }, 1.4f, ink);
+        diamond.fillRoundedRectangle({ -8, -8, 8, 8 }, 1, SolidColor{ haze.reflective(colors(0xFFF3BD53)) });
+        PixelPath narrowing;
+        for (const int side : { -1, 1 })
+        {
+            narrowing.moveTo(side * 3.8f, 4.6f);
+            narrowing.lineTo(side * 3.8f, 1);
+            narrowing.lineTo(side * 1.9f, -2);
+            narrowing.lineTo(side * 1.9f, -5.2f);
+        }
+        warning.drawPath(narrowing, ink, 1.8f);
+
+        const SceneFrame speedLimit = bridge.within(Matrix3x2::Translation(-k_signSpacing, k_signY));
+        speedLimit.fillCircle({ 0, 1.5f }, k_signHalfHeight, shadow);
+        speedLimit.fillCircle({}, k_signHalfHeight, SolidColor{ haze.reflective(colors(0xFFE34638)) });
+        speedLimit.fillCircle({}, 7.5f, white);
+        PixelPath forty;
+        forty.drawRoundedRect({ 1, -3.4f, 5.1f, 3.4f }, 2, 2);
+        forty.moveTo(-2, 3.4f);
+        forty.lineTo(-2, -3.4f);
+        forty.lineTo(-5.3f, 1.2f);
+        forty.lineTo(-.65f, 1.2f);
+        speedLimit.drawPath(forty, ink, 1.4f);
+
+        const SceneFrame tunnel = bridge.within(Matrix3x2::Translation(k_signSpacing, k_signY));
+        const FloatPoint extent = { k_signHalfHeight, k_signHalfHeight };
+        tunnel.fillRoundedRectangle(FloatRect::FromCenter({ 0, 1.5f }, extent), 1.7f, shadow);
+        tunnel.fillRoundedRectangle(FloatRect::FromCenter({}, extent), 1.7f, white);
+        tunnel.fillRoundedRectangle({ -9, -9, 9, 9 }, 1.2f, SolidColor{ haze.reflective(colors(0xFF32658B)) });
+        PixelPath portal;
+        portal.moveTo(-7, 6);
+        portal.lineTo(-7, 0);
+        portal.cubicTo({ -7, -9 }, { 7, -9 }, { 7, 0 });
+        portal.lineTo(7, 6);
+        portal.close();
+        tunnel.fillPath(portal, white);
+        tunnel.fillCircle({}, 4.6f, ink);
+        tunnel.fillRectangle({ -4.6f, 0, 4.6f, 6 }, ink);
+        for (const int side : { -1, 1 })
+        {
+            tunnel.drawLine({ side * 1.1f, 1 }, { side * 3.5f, 6 }, white, 1.05f);
+        }
+    }
+
     void drawRailwayBridge(const Avenue& avenue, const SceneFrame& bridge, const float distanceToHorizon,
         const float trainX)
     {
+        constexpr float k_archGlowReach{ 6 };
         const float trackY = trackBaseY(distanceToHorizon);
-        if (!isVisible(bridge, { -k_bridgeHalfSpan, trackY - 27, k_bridgeHalfSpan, 0 }))
+        if (!isVisible(bridge, { -k_bridgeHalfSpan, trackY - 27, k_bridgeHalfSpan, k_archGlowReach }))
         {
             return;
         }
@@ -277,22 +416,25 @@ namespace ClaFi::PathArt::HighWire
         const auto material = [&](const Color color) {
             return SolidColor{ haze(ambientColor(avenue.theme, color)) };
         };
+        const auto addArch = [](PixelPath& path, const float halfOpening, const float crownY) {
+            path.lineTo(halfOpening, -9);
+            path.cubicTo({ halfOpening, -32 }, { halfOpening * .56f, crownY }, { 0, crownY });
+            path.cubicTo({ -halfOpening * .56f, crownY }, { -halfOpening, -32 }, { -halfOpening, -9 });
+            path.lineTo(-halfOpening, 0);
+        };
         const auto archFace = [&](const float halfOpening, const float crownY) {
             PixelPath face;
             face.moveTo(-k_bridgeHalfSpan, k_deckY);
             face.lineTo(k_bridgeHalfSpan, k_deckY);
             face.lineTo(k_bridgeHalfSpan, 0);
             face.lineTo(halfOpening, 0);
-            face.lineTo(halfOpening, -9);
-            face.cubicTo({ halfOpening, -32 }, { halfOpening * .56f, crownY }, { 0, crownY });
-            face.cubicTo({ -halfOpening * .56f, crownY }, { -halfOpening, -32 }, { -halfOpening, -9 });
-            face.lineTo(-halfOpening, 0);
+            addArch(face, halfOpening, crownY);
             face.lineTo(-k_bridgeHalfSpan, 0);
             face.close();
             return face;
         };
         const CityColors colors = { avenue.theme };
-        bridge.fillPath(archFace(96, -50), material(colors(0xFF514148)));
+        bridge.fillPath(archFace(k_tunnelHalfWidth, k_tunnelCrownY), material(colors(0xFF514148)));
         bridge.fillPath(archFace(101, -54), material(colors(0xFF70564F)));
         bridge.fillPath(archFace(107, -60), material(colors(0xFF654D4B)));
         const SolidColor mortar = material(colors(0xFF514043));
@@ -306,6 +448,17 @@ namespace ClaFi::PathArt::HighWire
         PixelPath keystone;
         addQuad(keystone, { -5, -62 }, { 5, -62 }, { 3.5f, -53 }, { -3.5f, -53 });
         bridge.fillPath(keystone, material(colors(0xFF785D55)));
+
+        const Color edge = colors(0xFFFFB45C);
+        const float exposure = bridgeLightExposure(avenue.theme);
+        PixelPath rim;
+        rim.moveTo(k_tunnelHalfWidth, 0);
+        addArch(rim, k_tunnelHalfWidth, k_tunnelCrownY);
+        bridge.drawPath(rim, {
+            PathDrawLayer::OuterGlow(edge.withOpacity(.195f * exposure), k_archGlowReach,
+                StrokeCap::Round, GlowFalloff::Smooth, BlendMode::Additive),
+            PathDrawLayer::Stroke(edge.withOpacity(.375f * exposure), 1.6f, BlendMode::Additive)
+        });
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, trackY));
         const float paintShare = vehiclePaintShare(avenue.theme);
@@ -353,7 +506,16 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY - 1.5f, k_bridgeHalfSpan, k_deckY + 1.5f }, material(colors(0xFF4F3F45)));
+        bridge.fillRectangle({ -k_bridgeHalfSpan, k_wallTopY, k_bridgeHalfSpan, k_deckY + 1.5f }, material(colors(0xFF4F3F45)));
         bridge.fillRectangle({ -k_bridgeHalfSpan, k_deckY + 1.5f, k_bridgeHalfSpan, k_deckY + 4.5f }, material(colors(0xFF70564F)));
+        constexpr float k_fadeY = k_wallTopY + 8;
+        bridge.fillRectangle({ -k_bridgeHalfSpan, k_wallTopY, k_bridgeHalfSpan, k_fadeY },
+            LinearGradient{ { 0, k_wallTopY }, { 0, k_fadeY }, {
+                { 0, edge.withOpacity(.78f * exposure) },
+                { .16f, edge.withOpacity(.62f * exposure) },
+                { .32f, edge.withOpacity(.18f * exposure) },
+                { 1, edge.withAlpha(0) }
+            } }, BlendMode::Additive);
+        drawBridgeSigns(bridge, haze);
     }
 }
