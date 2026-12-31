@@ -496,13 +496,30 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    void drawSkylineWindows(const SceneFrame& frame, const AtmosphericHaze& haze, const float paneHeight,
-        const PixelPath& amber, const PixelPath& gold)
+    using SkylinePanes = std::array<PixelPath, k_roomIntensities.size()>;
+
+    void addSkylinePane(SkylinePanes& panes, const FloatRect& pane, const float choice)
     {
-        const CityColors colors = haze.colors;
+        const auto index = static_cast<std::size_t>(choice * panes.size());
+        panes[std::min(index, panes.size() - 1)].addRect(pane);
+    }
+
+    void drawSkylineWindows(const SceneFrame& frame, const AtmosphericHaze& haze, const float paneHeight,
+        const SkylinePanes& amber, const SkylinePanes& gold)
+    {
         const float reach = k_windowGlowShare * paneHeight;
-        drawSkylineGlass(frame, amber, haze.glowing(colors(k_skylineAmberWindow)), reach);
-        drawSkylineGlass(frame, gold, haze.glowing(colors(k_skylineGoldWindow)), reach);
+        const auto draw = [&](const SkylinePanes& panes, const Color light) {
+            for (std::size_t i = 0; i < panes.size(); ++i)
+            {
+                if (!panes[i].isEmpty())
+                {
+                    const Color room = LinearLight::From(light, k_roomIntensities[i]).displayColor();
+                    drawSkylineGlass(frame, panes[i], haze.glowing(room), reach);
+                }
+            }
+        };
+        draw(amber, haze.colors(k_skylineAmberWindow));
+        draw(gold, haze.colors(k_skylineGoldWindow));
     }
 
     using RoomCenters = std::initializer_list<FloatPoint>;
@@ -512,12 +529,13 @@ namespace ClaFi::PathArt::HighWire
     {
         constexpr FloatPoint k_halfPane{ .36f, .5f };
         const auto panes = [&](const RoomCenters rooms) {
-            PixelPath path;
+            SkylinePanes group;
             for (const FloatPoint center : rooms)
             {
-                path.addRect(FloatRect::FromCenter(center, k_halfPane));
+                const float choice = pseudoRandom(static_cast<int>(4 * center.x), center.y);
+                addSkylinePane(group, FloatRect::FromCenter(center, k_halfPane), choice);
             }
-            return path;
+            return group;
         };
         drawSkylineWindows(skyline, haze, 2 * k_halfPane.y, panes(amberRooms), panes(goldRooms));
     }
@@ -550,8 +568,8 @@ namespace ClaFi::PathArt::HighWire
         drawSkylineRoofs(block, avenue.theme, haze, roofs, stone(colors(k_nearSkylineStone)), k_towerLightRadius);
         const Color metal = ambientColor(avenue.theme, colors(0xFF423545));
         const SolidColor unlit{ haze(metal) };
-        PixelPath amber;
-        PixelPath gold;
+        SkylinePanes amber;
+        SkylinePanes gold;
         constexpr float k_paneHeightShare{ .45f };
         const float shopTop = trackY - k_shopFacadeFloors * story;
         const float lastHead = shopTop - (.60f + k_paneHeightShare) * story;
@@ -564,7 +582,8 @@ namespace ClaFi::PathArt::HighWire
                 for (int bay = 0; bay < bays; ++bay)
                 {
                     const float center = left + (bay + 1) * k_bayWidth;
-                    const float light = pseudoRandom(seed + floor * bays + bay, 8.0f);
+                    const int room = seed + floor * bays + bay;
+                    const float light = pseudoRandom(room, 8.0f);
                     const FloatRect pane = { center - .22f * k_bayWidth, head,
                         center + .22f * k_bayWidth, head + k_paneHeightShare * story };
                     if (light < .45f)
@@ -573,8 +592,7 @@ namespace ClaFi::PathArt::HighWire
                     }
                     else
                     {
-                        PixelPath& panes = light < .80f ? amber : gold;
-                        panes.addRect(pane);
+                        addSkylinePane(light < .80f ? amber : gold, pane, pseudoRandom(room, 9.0f));
                     }
                 }
             }

@@ -185,6 +185,8 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr CitySwatch k_sideStreetCafeWindowLight{ 0xFF64E9D1, 0xFFDCDCDC, 0xFF62F7C2 };
     export inline constexpr CitySwatch k_opticianWindowLight{ 0xFFB1C6DF, 0xFFAAAAAA, 0xFF97D6A9 };
 
+    export inline constexpr std::array k_roomIntensities{ .42f, 1.0f, 1.74f };
+
     // A lit window's halo, as a share of the window's shorter side.
     export inline constexpr float k_windowGlowShare{ .26f };
     export inline constexpr float k_windowGlowOpacity{ .50f };

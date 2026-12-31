@@ -41,8 +41,8 @@ namespace ClaFi::PathArt::HighWire
         CitySwatch{ 0xFF8F8776, 0xFF8A8A8A, 0xFF8A8F64 },
         CitySwatch{ 0xFF6F7D8F, 0xFF616161, 0xFF44896A }
     };
-    constexpr std::size_t k_roomLightCount = k_roomLights.size();
-    constexpr std::array<Color, k_roomLightCount> k_amberRoomLights{
+    constexpr std::size_t k_roomLightCount = k_roomLights.size() * k_roomIntensities.size();
+    constexpr std::array<Color, k_roomLights.size()> k_amberRoomLights{
         0xFF9A482A, 0xFF9A5C2F, 0xFF9A733C, 0xFF9A865E, 0xFF9A5151
     };
 
@@ -736,10 +736,13 @@ namespace ClaFi::PathArt::HighWire
 
     Color roomLight(const CityColors colors, const Color light, const std::size_t lightIndex)
     {
+        // The pane, its halo and the reflected room share one light index.
+        const std::size_t tintIndex = lightIndex / k_roomIntensities.size();
+        const float intensity = k_roomIntensities[lightIndex % k_roomIntensities.size()];
         const bool isAmberNight = colors.theme == HighWireTheme::AmberNight;
         Color room = isAmberNight
-            ? Color::between(light, k_amberRoomLights[lightIndex], .755f)
-            : Color::between(light, colors(k_roomLights[lightIndex]), .685f);
+            ? Color::between(light, k_amberRoomLights[tintIndex], .755f)
+            : Color::between(light, colors(k_roomLights[tintIndex]), .685f);
         if (isAmberNight || colors.theme == HighWireTheme::Dawn ||
             colors.theme == HighWireTheme::Twilight || colors.theme == HighWireTheme::Snowfall)
         {
@@ -747,7 +750,11 @@ namespace ClaFi::PathArt::HighWire
             tint.scaleSaturation(.70f);
             room = tint.toColor();
         }
-        return isMoonlit(colors.theme) ? room : Color::between(room, 0xFF000000, .20f);
+        if (!isMoonlit(colors.theme))
+        {
+            room = Color::between(room, 0xFF000000, .20f);
+        }
+        return LinearLight::From(room, intensity).displayColor();
     }
 
     bool hasArchedWindows(const int storyNumber)
