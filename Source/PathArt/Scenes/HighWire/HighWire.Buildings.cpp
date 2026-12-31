@@ -1862,6 +1862,46 @@ namespace ClaFi::PathArt::HighWire
             wall(building.front, eaves + 2.5f, building.faceWidth)), SolidColor{ shade.withOpacity(.53f) });
     }
 
+    void drawPlasterGrain(const SceneFrame& frame, const auto& point, const int facade,
+        const float heightInStories, const Color lit, const Color shaded)
+    {
+        const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas;
+        FloatRect bounds = FloatRect::FromPoints(point(0, 0), point(k_windowBays, heightInStories));
+        bounds.unionWith(FloatRect::FromPoints(point(0, heightInStories), point(k_windowBays, 0)));
+        const FloatRect wallPixels = toPixels.mapRect(bounds);
+        const IntRect area = FloatRect::intersection(wallPixels, frame.canvas.backend()->clipBounds()).roundedOut();
+        if (area.empty())
+        {
+            return;
+        }
+
+        const float scale = toPixels.getScaleFactor();
+        const float storyHeightAtStart = scale * (point(0, 1).y - point(0, 0).y);
+        const float storyHeightAtEnd = scale * (point(k_windowBays, 1).y - point(k_windowBays, 0).y);
+        const float bayWidth = scale * bounds.width() / k_windowBays;
+        const float bayArea = bayWidth * std::midpoint(storyHeightAtStart, storyHeightAtEnd);
+        // Limit overlapping flecks in small previews. A cropped wall keeps the full wall's pattern.
+        const int count = static_cast<int>(k_windowBays * heightInStories * std::min(620.0f, .3f * bayArea));
+        std::minstd_rand random{ 1u + 2654435761u * static_cast<std::uint32_t>(facade) };
+        const auto sample = [&]() {
+            return static_cast<float>(random()) / static_cast<float>(std::minstd_rand::max());
+        };
+        const ScopedCanvasTransform pixels{ frame.canvas };
+        frame.canvas.stagingDraw(area.toFloat(), [&](const PixelView view, const Matrix3x2&) {
+            for (int i = 0; i < count; ++i)
+            {
+                const float x = .04f + (k_windowBays - .08f) * sample();
+                const float y = .04f + (heightInStories - .08f) * sample();
+                const float size = sample() < .25f ? .014f : .0075f;
+                const float width = size * (.35f + sample());
+                const float rise = size * (sample() - .5f);
+                const float storyHeight = std::lerp(storyHeightAtStart, storyHeightAtEnd, x / k_windowBays);
+                view.drawShortStroke(toPixels.transform(point(x, y)), toPixels.transform(point(x + width, y - rise)),
+                    .5f * size * storyHeight, sample() < .5f ? lit : shaded);
+            }
+        });
+    }
+
     void BuildingLighting::drawWallWear(const float story, const bool isEndWall) const
     {
         if (wearStrength == 0)
@@ -1876,6 +1916,8 @@ namespace ClaFi::PathArt::HighWire
                 : wall(std::lerp(building.back, building.front, position), elevation);
         };
         const int facade = isEndWall ? building.index : building.index + k_streetWindowSalt;
+        drawPlasterGrain(frame, point, facade, building.heightInStories - k_shopFacadeFloors,
+            light(stone, (isEndWall ? .11f : .17f) * wearStrength), shade.withOpacity(.28f * wearStrength));
         const int firstSeed = facade * 256;
         const int rows = building.floors - k_shopFacadeFloors;
         PixelPath stains;
