@@ -3248,7 +3248,6 @@ namespace ClaFi::PathArt::HighWire
         const float direction = m_lanes[firstLane].direction;
         const float crossing = direction * k_signalCrossingDistance;
         const float clear = crossing + k_crossingClearance;
-        const float exit = m_lanes[firstLane].exitPosition();
         LaneChange choice;
         float nearest = std::numeric_limits<float>::infinity();
         for (int from = firstLane; from < firstLane + 3; ++from)
@@ -3310,7 +3309,7 @@ namespace ClaFi::PathArt::HighWire
                     const float start = car.position + car.speed * wait;
                     const float finish = start + pace * steeringTime;
                     const float farthest = direction < 0 ? -car.position : finish;
-                    if ((car.position < clear && duration >= greenTicks) || finish >= exit
+                    if ((car.position < clear && duration >= greenTicks)
                         || roadDepthAtDistance(farthest) < k_tunnelDepth || (start < clear && finish >= lane.stopLine))
                     {
                         continue;
@@ -3428,12 +3427,11 @@ namespace ClaFi::PathArt::HighWire
             const float clear = source.direction * k_signalCrossingDistance + k_crossingClearance;
             const float distance = car->speed * remaining;
             const float finish = car->position + distance;
-            const float exit = source.exitPosition();
             const Driver* leader = car == source.drivers.begin() ? nullptr : &*std::prev(car);
             const PassingRoom room = passingRoom(*car, leader, target, car->reaction);
             if (car->speed < k_minLaneChangeSpeed || !room.isClear()
                 || (change.isOvertaking && (!leader || !room.canOvertake))
-                || finish >= exit || roadDepthAtDistance(source.direction * finish) < k_tunnelDepth
+                || (source.direction > 0 && roadDepthAtDistance(finish) < k_tunnelDepth)
                 || (car->position < clear && finish >= source.stopLine)
                 || riderInWay(change.from, *car, remaining))
             {
