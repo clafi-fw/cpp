@@ -2637,7 +2637,7 @@ namespace ClaFi::PathArt::HighWire
     {
         m_changes = {};
         m_bodyScale = avenue.depthFractionPerRoadUnit();
-        // Outbound taillights fade at the back of the arch. The incoming queue can extend beyond it.
+        // Headlights and taillights both fade to zero at the back of the arch.
         const float tunnelBack = roadDistanceAtDepth(avenue.tunnelBackDepth(), .7f);
         // Leave room above the walkers' heads in the lower camera's view.
         const float nearEdge = roadDistanceAtDepth(k_signalCrossingDepth * (1 + k_crosswalkDepthSpan),
@@ -2654,7 +2654,7 @@ namespace ClaFi::PathArt::HighWire
             lane.nextIndex = i * k_driverSeedCount + (seed + k_driverSeedCount + i) % k_driverSeedCount;
             lane.waitingIndex = -1;
             lane.direction = home < 3 ? -1.0f : 1.0f;
-            lane.farDistance = home < 3 ? 1.0f : tunnelBack;
+            lane.farDistance = tunnelBack;
             lane.stopLine = home < 3 ? farStop : nearStop;
             if (i >= std::ssize(m_lanes))
             {
