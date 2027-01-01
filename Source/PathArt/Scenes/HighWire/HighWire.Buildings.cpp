@@ -1787,12 +1787,13 @@ namespace ClaFi::PathArt::HighWire
         void drawStrip(float top, float bottom, float setback, const Brush&) const;
         [[nodiscard]] RadialGradient streetWallLight(float story) const;
         [[nodiscard]] LinearGradient endWallLight(float story) const;
-        void drawWalls(const PixelPath& sideWall, const FloatRect& endWall, float story, float eaves) const;
-        void drawWallWear(float story, bool isEndWall) const;
+        void drawWalls(const PixelPath& sideWall, Color streetPlaster, const FloatRect& endWall, Color endPlaster,
+            float story, float eaves) const;
+        void drawWallWear(float story, bool isEndWall, Color plaster) const;
         void drawWindowTrim() const;
         void drawLedges(float story, float eaves) const;
-        void drawRoof(const std::optional<RooftopSignLight>& signLight) const;
-        void drawRoofWear(bool isEndSlope) const;
+        void drawRoof(Color roofSlate, const std::optional<RooftopSignLight>& signLight) const;
+        void drawRoofWear(bool isEndSlope, Color roofSlate) const;
         void drawChimney() const;
     };
 
@@ -1863,17 +1864,25 @@ namespace ClaFi::PathArt::HighWire
             light(palette.endWall, .06f), light(palette.endWall, 0));
     }
 
-    void BuildingLighting::drawWalls(const PixelPath& sideWall, const FloatRect& endWall,
-        const float story, const float eaves) const
+    void BuildingLighting::drawWalls(const PixelPath& sideWall, const Color streetPlaster,
+        const FloatRect& endWall, const Color endPlaster, const float story, const float eaves) const
     {
+        frame.fillPath(sideWall, SolidColor{ streetPlaster });
+        frame.fillRectangle(endWall, SolidColor{ endPlaster });
         frame.fillPath(sideWall, streetWallLight(story));
         frame.fillRectangle(endWall, endWallLight(story));
-        drawWallWear(story, false);
-        drawWallWear(story, true);
+        drawWallWear(story, false, streetPlaster);
+        drawWallWear(story, true, endPlaster);
         drawStrip(eaves, eaves + 2.4f, 0, SolidColor{ shade.withOpacity(.48f) });
         drawStrip(eaves + 2.4f, eaves + k_corniceShadowHeight, 0, SolidColor{ shade.withOpacity(.17f) });
         frame.fillRectangle(FloatRect::FromPoints(wall(building.front, eaves),
             wall(building.front, eaves + 2.5f, building.faceWidth)), SolidColor{ shade.withOpacity(.53f) });
+    }
+
+    [[nodiscard]] Color wearTint(const Color unlitMaterial, const Color detail)
+    {
+        // Grazing light brings out the marks. Sign light falls over them and softens the contrast.
+        return Color::between(unlitMaterial, detail, .30f);
     }
 
     void drawPlasterGrain(const SceneFrame& frame, const auto& point, const int facade,
@@ -1916,7 +1925,7 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void BuildingLighting::drawWallWear(const float story, const bool isEndWall) const
+    void BuildingLighting::drawWallWear(const float story, const bool isEndWall, const Color plaster) const
     {
         if (wearStrength == 0)
         {
@@ -1930,8 +1939,17 @@ namespace ClaFi::PathArt::HighWire
                 : wall(std::lerp(building.back, building.front, position), elevation);
         };
         const int facade = isEndWall ? building.index : building.index + k_streetWindowSalt;
+        const Color pale = wearTint(plaster, haze(stone));
+        const Color dark = wearTint(plaster, shade);
+        const float lightStrength = exposure * wearStrength;
+        const auto speck = [&](const Color tint, const float opacity) {
+            // More coverage blocks more grazing light. Less tint keeps the same contrast in shade.
+            constexpr float k_contrast{ 1.5f };
+            const float coverage = std::min(1.0f, opacity * k_contrast);
+            return Color::between(plaster, tint, 1 / k_contrast).withOpacity(coverage);
+        };
         drawPlasterGrain(frame, point, facade, building.heightInStories - k_shopFacadeFloors,
-            light(stone, (isEndWall ? .11f : .17f) * wearStrength), shade.withOpacity(.28f * wearStrength));
+            speck(pale, (isEndWall ? .33f : .51f) * lightStrength), speck(dark, .66f * wearStrength));
         const int firstSeed = facade * 256;
         const int rows = building.floors - k_shopFacadeFloors;
         PixelPath stains;
@@ -1999,8 +2017,8 @@ namespace ClaFi::PathArt::HighWire
                 }
             }
         }
-        frame.fillPath(stains, SolidColor{ shade.withOpacity(.21f * wearStrength) });
-        frame.fillPath(flakes, SolidColor{ light(stone, (isEndWall ? .06f : .095f) * wearStrength) });
+        frame.fillPath(stains, SolidColor{ dark.withOpacity(.38f * wearStrength) });
+        frame.fillPath(flakes, SolidColor{ pale.withOpacity((isEndWall ? .14f : .22f) * lightStrength) });
         frame.drawPath(cracks, SolidColor{ shade.withOpacity(.54f * wearStrength) }, .28f * building.front);
     }
 
@@ -2032,7 +2050,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(windows.balconyShadows, SolidColor{ shade.withOpacity(.42f) });
     }
 
-    void BuildingLighting::drawRoof(const std::optional<RooftopSignLight>& signLight) const
+    void BuildingLighting::drawRoof(const Color roofSlate, const std::optional<RooftopSignLight>& signLight) const
     {
         const float roof = building.roof;
         const float ridge = roof - k_atticHeight;
@@ -2045,7 +2063,7 @@ namespace ClaFi::PathArt::HighWire
         addQuad(pitch, wall(back, roof), wall(front, roof), nearRidge, farRidge);
         frame.fillPath(pitch, LinearGradient::Simple(farRidge, { nearRidge.x, farRidge.y },
             light(palette.slate, .51f), light(palette.nearRoof, .055f)));
-        drawRoofWear(false);
+        drawRoofWear(false, roofSlate);
         PixelPath lip;
         addQuad(lip, wall(back, roof), wall(front, roof), wall(front, roof, -2), wall(back, roof, -2));
         frame.fillPath(lip, highlight(.62f * k_roofRimStrength));
@@ -2077,11 +2095,11 @@ namespace ClaFi::PathArt::HighWire
         addQuad(endSlope, nearRidge, outerRidge, wall(front, roof, building.faceWidth), wall(front, roof));
         frame.fillPath(endSlope, LinearGradient::Simple(nearRidge, wall(front, roof),
             light(palette.endRoof, .15f), light(palette.endRoof, .02f)));
-        drawRoofWear(true);
+        drawRoofWear(true, roofSlate);
         drawChimney();
     }
 
-    void BuildingLighting::drawRoofWear(const bool isEndSlope) const
+    void BuildingLighting::drawRoofWear(const bool isEndSlope, const Color roofSlate) const
     {
         if (wearStrength == 0)
         {
@@ -2149,8 +2167,10 @@ namespace ClaFi::PathArt::HighWire
                 point(start + .04f, length), point(start, length));
         }
         const float strength = wearStrength * (isEndSlope ? .58f : 1.0f);
-        frame.fillPath(dark, SolidColor{ shade.withOpacity(.22f * strength) });
-        frame.fillPath(faded, SolidColor{ light(palette.slate, .10f * strength) });
+        const Color darkSlate = wearTint(roofSlate, shade);
+        const Color fadedSlate = wearTint(roofSlate, haze(palette.slate));
+        frame.fillPath(dark, SolidColor{ darkSlate.withOpacity(.44f * strength) });
+        frame.fillPath(faded, SolidColor{ fadedSlate.withOpacity(.26f * exposure * strength) });
         frame.fillPath(chippedEdges, SolidColor{ edge.withOpacity(.24f * exposure * strength) });
     }
 
@@ -2298,14 +2318,12 @@ namespace ClaFi::PathArt::HighWire
             return wall(std::lerp(back, front, along), ground);
         });
         sideWall.close();
-        frame.fillPath(sideWall, SolidColor{ haze(sideColor) });
         const auto endPanel = [&](const float top, const float bottom, const float inset = 0.0f) {
             return FloatRect::FromPoints(wall(front, top, inset), wall(front, bottom, faceWidth));
         };
         const FloatRect endWall = endPanel(roof, ground);
-        frame.fillRectangle(endWall, SolidColor{ haze(endColor) });
         BuildingLighting lighting{ frame, avenue, building, haze, stone, sunAcrossStreet };
-        lighting.drawWalls(sideWall, endWall, story, eaves);
+        lighting.drawWalls(sideWall, haze(sideColor), endWall, haze(endColor), story, eaves);
         drawShopSignSpill(avenue, frame, building, shop);
         std::optional<CarmelleSign> carmelleMount;
         if (building.facesSideStreet())
@@ -2456,12 +2474,13 @@ namespace ClaFi::PathArt::HighWire
         addQuad(attic, wall(front, roof - 8, 17), wall(front, roof - 8, 22),
             wall(front, roof - k_chimneyHeight, 22), wall(front, roof - k_chimneyHeight, 17));
         const Color slate = shadedMaterial(colors(0xFF544655));
-        frame.fillPath(attic, SolidColor{ haze(slate) });
-        lighting.drawRoof(signLight);
+        const Color roofSlate = haze(slate);
+        frame.fillPath(attic, SolidColor{ roofSlate });
+        lighting.drawRoof(roofSlate, signLight);
         drawRooftopAnimals(avenue, frame, building, shadedMaterial, charcoal);
         const Color gable = Color::between(sideColor, lighting.stone, .46f * lighting.exposure);
         const Color farPitch = Color::between(slate, lighting.stone, k_roofRimStrength * lighting.exposure);
-        drawDormers(frame, building, avenue, haze(gable), haze(endColor), haze(slate), haze(farPitch),
+        drawDormers(frame, building, avenue, haze(gable), haze(endColor), roofSlate, haze(farPitch),
             haze(endGlass), signLight);
         forEachShopSign(avenue, building, [&](const ShopSign& sign) {
             drawNeonShopSign(avenue, frame, shop, sign);
