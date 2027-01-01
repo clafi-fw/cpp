@@ -621,7 +621,7 @@ namespace ClaFi::PathArt::Themes::City
             .petal1 = 0xFFFFC2DD,
             .petal2 = 0xFFE8739D
         };
-        return {
+        Palette result = {
             .scene = palette,
             .sky = { 0xFF167FC0, 0xFF9CDBED, 0xFFF4E7C6, 0xFF657D96, 0xFFFFFCD9, 0x42CBEAFF },
             .ambient = { { 6, 1, 0, 8, 2 }, { 1, 6, 0, 8, 10 }, { 2, 0, 4, 7, 19 } },
@@ -643,6 +643,8 @@ namespace ClaFi::PathArt::Themes::City
                 { { 8, -4 }, 7, 1.5f, 0xDFFFFFFF }
             } }
         };
+        result.lighting.artificialLightScale = .40f;
+        return result;
     }
 
     constexpr Palette twilight()
