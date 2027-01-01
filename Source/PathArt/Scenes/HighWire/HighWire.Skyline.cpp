@@ -261,6 +261,60 @@ namespace ClaFi::PathArt::HighWire
             const float radius = frame.width * .5f;
             drawMoonSurface(frame, FloatPoint{ radius }, radius, cityPalette(theme).sunGlow);
         }
+
+        void drawMoonReflection(const Avenue& avenue)
+        {
+            const SceneFrame& frame = avenue.frame;
+            const Color halo = cityPalette(avenue.theme).sunGlow;
+            const Color light = halo.fullyOpaque();
+            const float roadHeight = avenue.height - avenue.horizon;
+            const float mirrorDepth = (avenue.horizon - sunPosition(avenue).y) / roadHeight;
+            constexpr float k_farReach{ .22f };
+            constexpr float k_nearReach{ .42f };
+            const float farDepth = mirrorDepth - k_farReach;
+            const float nearDepth = mirrorDepth + k_nearReach;
+            const FloatRect bounds = FloatRect::FromPoints(avenue.roadPoint(farDepth, 0),
+                avenue.roadPoint(nearDepth, avenue.roadHalfWidth));
+            const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas;
+            const Matrix3x2 toStreet = toPixels.inverse();
+            const FloatRect area = FloatRect::intersection(toPixels.mapRect(bounds),
+                frame.canvas.backend()->clipBounds());
+            if (area.empty())
+            {
+                return;
+            }
+            const ScopedCanvasTransform pixels{ frame.canvas };
+            frame.canvas.stagingDraw(area, [&](const PixelView view, const Matrix3x2&) {
+                const IntRect clip = view.clippedPixels();
+                spreadOverCores(clip.height(), [&](const int row) {
+                    const int y = clip.top + row;
+                    Color* pixel = view.scanLineAbs(IntPoint{ clip.left, y });
+                    for (int x = clip.left; x < clip.right; ++x, ++pixel)
+                    {
+                        const FloatPoint point = toStreet.transform({ x + .5f, y + .5f });
+                        const float depth = (point.y - avenue.horizon) / roadHeight;
+                        if (depth <= farDepth || depth >= nearDepth)
+                        {
+                            continue;
+                        }
+                        const float offset = (point.x - avenue.roadCenterX(depth)) / (depth * avenue.roadHalfWidth);
+                        const float across = (offset - .5f) / .48f;
+                        const float along = (depth - mirrorDepth) / (depth < mirrorDepth ? k_farReach : k_nearReach);
+                        const float falloff = 1 - across * across - along * along;
+                        if (falloff <= 0)
+                        {
+                            continue;
+                        }
+                        // Sample the grain on the road so it keeps its position across zoom levels.
+                        const float grain = lunarNoise({ offset * 90, 156 / depth });
+                        const float patches = lunarNoise({ offset * 14, 38 / depth });
+                        const float sheen = falloff * falloff;
+                        const float exposure = sheen * (.82f + .29f * sheen + .16f * grain + .10f * patches);
+                        *pixel = Color::between(*pixel, light, halo.opacity() * exposure);
+                    }
+                });
+            });
+        }
     }
 
     struct CloudBank
@@ -961,6 +1015,10 @@ namespace ClaFi::PathArt::HighWire
         PixelPath asphalt;
         avenue.addAsphalt(asphalt);
         avenue.frame.fillPath(asphalt, avenue.asphaltGradient());
+        if (isMoonlit(avenue.theme))
+        {
+            drawMoonReflection(avenue);
+        }
     }
 
     float skyHalfWidth(const Avenue& avenue)

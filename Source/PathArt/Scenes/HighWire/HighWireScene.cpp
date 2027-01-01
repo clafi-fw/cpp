@@ -784,7 +784,7 @@ namespace ClaFi::PathArt
                 }
             }
         });
-        PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths, walkSignalBrightness(signalPhase) };
+        PedestrianDrawing people{ street, ground, crowd.people, sidewalkDepths };
         people.draw(k_tunnelDepth);
         const BridgeShadow projection{ street };
         const FloatPoint bridgeBase = street.roadPoint(k_tunnelDepth, 0);

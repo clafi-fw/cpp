@@ -42,13 +42,9 @@ namespace ClaFi::PathArt::HighWire
         return phase >= k_walkStart && phase < k_walkEnd;
     }
 
-    float walkSignalBrightness(const float phase)
-    {
-        return isWalkPhase(phase) ? 1.0f : 0.0f;
-    }
-
     Color pedestrianSignalLight(const CityColors colors, const float phase)
     {
+        constexpr CitySwatch k_walkSignalGreen{ 0xFF79DCAC };
         return isWalkPhase(phase) ? colors(k_walkSignalGreen) : colors.materials().pedestrianStop;
     }
 

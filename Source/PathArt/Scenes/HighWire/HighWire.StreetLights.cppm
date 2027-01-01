@@ -9,8 +9,6 @@ namespace ClaFi::PathArt::HighWire
 {
     using namespace ::ClaFi::Graphics;
 
-    export inline constexpr CitySwatch k_walkSignalGreen{ 0xFF79DCAC };
-
     export struct LampLight
     {
         Color lens;
@@ -22,7 +20,6 @@ namespace ClaFi::PathArt::HighWire
     export void drawLampBulb(const SceneFrame& frame, float halfWidth, float lensHalfHeight,
         Color emission, float haloOpacity);
 
-    export [[nodiscard]] float walkSignalBrightness(float phase);
     export void drawCrosswalkReflections(const Avenue&, const SceneFrame& ground, float phase, float greenStart);
 
     export void drawStreetLamps(const Avenue&, const SceneFrame& ground, float depth);
