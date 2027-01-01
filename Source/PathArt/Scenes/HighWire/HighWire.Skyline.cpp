@@ -979,6 +979,47 @@ namespace ClaFi::PathArt::HighWire
         return light.opacity() * exposure;
     }
 
+    float reflectedSkyExposure(const float depth, const float offset)
+    {
+        struct Reflection
+        {
+            FloatPoint center;
+            FloatSize radii;
+            float strength;
+        };
+        // Road coordinates keep the patches aligned with the lanes around the bend.
+        constexpr Reflection k_reflections[] = {
+            { { .43f, .235f }, { .54f, .20f }, .69f },
+            { { -.33f, .31f }, { .34f, .23f }, .29f },
+            { { -.68f, .55f }, { .23f, .28f }, .18f },
+            { { .29f, .79f }, { .26f, .29f }, .36f },
+            { { -.16f, .86f }, { .235f, .38f }, .59f },
+            { { .57f, 1.02f }, { .18f, .32f }, .25f },
+            { { -.34f, 1.14f }, { .16f, .32f }, .21f }
+        };
+        const FloatPoint point = { offset, depth };
+        float exposure = 0;
+        for (const Reflection& reflection : k_reflections)
+        {
+            if (std::abs(depth - reflection.center.y) >= reflection.radii.y)
+            {
+                continue;
+            }
+            const FloatPoint delta = (point - reflection.center) / reflection.radii;
+            const float falloff = std::max(0.0f, 1 - delta.lengthSquared());
+            exposure += reflection.strength * falloff * falloff;
+        }
+        if (exposure == 0)
+        {
+            return 0;
+        }
+        const float distance = 1 / (depth + .25f);
+        const float streaks = lunarNoise({ offset * 13, distance * 6 });
+        const float breaks = lunarNoise({ offset * 9, distance * 31 });
+        const float wetness = std::clamp(.85f + .60f * streaks + .52f * breaks, 0.0f, 1.25f);
+        return exposure * wetness * smoothStep(k_tunnelDepth, .16f, depth);
+    }
+
     void drawAsphalt(const Avenue& avenue, const SceneFrame& ground, const PixelPath& asphalt,
         const float leftOffset, const float rightOffset)
     {
@@ -1020,9 +1061,10 @@ namespace ClaFi::PathArt::HighWire
 
                     const Color base = *pixel;
                     Color surface = base;
-                    if (hasReflection && offset > 0)
+                    if (hasReflection)
                     {
-                        const float opacity = moon.opacity(depth, offset);
+                        const float opacity = std::max(moon.opacity(depth, offset),
+                            moon.light.opacity() * reflectedSkyExposure(depth, offset));
                         if (opacity > 0)
                         {
                             surface = Color::between(base, moonlight, opacity);
