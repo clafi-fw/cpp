@@ -444,12 +444,33 @@ namespace ClaFi::PathArt::HighWire
         const SolidColor steel{ metal };
         const SolidColor rim{ haze(lighting.gantryRim) };
         const Color pedestrianLight = haze.glowing(pedestrianSignalLight(colors, phase));
+
+        const FloatPoint diskOnCanvas = avenue.frame.toCanvas.transform(sunPosition(avenue));
+        const Color light = haze(cityPalette(avenue.theme).sunGlow);
+        const Brush contour = RadialGradient{
+            .center = { gantry.toCanvas.inverse().transform(diskOnCanvas).x, k_top },
+            .radiusX = k_gantryHalfSpan,
+            .radiusY = 2 * (k_lowerRailY - k_top),
+            .stops = {
+                { 0, light.withOpacity(.72f) }, { .5f, light.withOpacity(.48f) }, { 1, light.withOpacity(.26f) }
+            }
+        };
+        const auto drawBeam = [&](const FloatPoint from, const FloatPoint to, const SolidColor& paint,
+            const float width) {
+            gantry.drawLine(from, to, paint, width);
+            const float edgeWidth = .20f * width;
+            const FloatPoint offset = {
+                0,
+                .5f * (edgeWidth - width)
+            };
+            gantry.drawLine(from + offset, to + offset, contour, edgeWidth);
+        };
+
         // Draw the braces before the posts so each pole hides where they meet it.
         for (const int side : { -1, 1 })
         {
             const float postX = side * k_gantryHalfSpan;
-            const SceneFrame post = gantry.within(Matrix3x2::Translation(postX, 0));
-            post.drawLine({ 0, k_lowerRailY + 6 }, { -7.5f * side, k_lowerRailY }, steel, 1.15f);
+            drawBeam({ postX, k_lowerRailY + 6 }, { postX - 7.5f * side, k_lowerRailY }, steel, 1.15f);
         }
         PixelPath braces;
         braces.moveTo(-k_gantryHalfSpan, k_lowerRailY);
@@ -459,7 +480,8 @@ namespace ClaFi::PathArt::HighWire
             braces.lineTo(x, brace % 2 == 0 ? k_lowerRailY : k_top);
         }
         gantry.drawPath(braces, steel, .83f);
-        gantry.drawLine({ -k_gantryHalfSpan, k_lowerRailY }, { k_gantryHalfSpan, k_lowerRailY }, steel, 1.65f);
+        gantry.drawPath(braces, contour, .15f, StrokeCap::Round, Matrix3x2::Translation(0, -.36f));
+        drawBeam({ -k_gantryHalfSpan, k_lowerRailY }, { k_gantryHalfSpan, k_lowerRailY }, steel, 1.65f);
         for (const int side : { -1, 1 })
         {
             const float postX = side * k_gantryHalfSpan;
@@ -476,11 +498,20 @@ namespace ClaFi::PathArt::HighWire
             const FloatRect shaft{ -pole.halfWidth, k_top, pole.halfWidth, 0 };
             post.fillRectangle(shaft, pole.brush);
             post.fillRectangle(shaft, poleShade(k_top, metal));
-            post.fillRoundedRectangle({ -base.halfWidth, -2.8f, base.halfWidth, 0 }, .45f, base.brush);
+            constexpr float k_postEdgeWidth{ .26f };
+            const float edgeX = postX - side * (pole.halfWidth - .5f * k_postEdgeWidth);
+            const FloatRect footing = {
+                -base.halfWidth,
+                -2.8f,
+                base.halfWidth,
+                0
+            };
+            gantry.drawLine({ edgeX, k_top }, { edgeX, footing.top }, contour, k_postEdgeWidth);
+            post.fillRoundedRectangle(footing, .45f, base.brush);
             drawPedestrianSignal(post, side, pedestrianLight, phase, haze);
         }
-        // The top rail draws over the posts; the rest of the frame sits behind them.
-        gantry.drawLine({ -k_gantryHalfSpan, k_top }, { k_gantryHalfSpan, k_top }, rim, 1.45f);
+        // The top rail covers the ends of the posts.
+        drawBeam({ -k_gantryHalfSpan, k_top }, { k_gantryHalfSpan, k_top }, rim, 1.45f);
         const SceneFrame sign = gantry.within(Matrix3x2::Translation(0, k_signY));
         if (isVisible(sign, { -6, -6, 6, 6 }))
         {

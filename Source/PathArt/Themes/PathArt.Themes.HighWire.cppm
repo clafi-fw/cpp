@@ -454,7 +454,7 @@ namespace ClaFi::PathArt::Themes::City
                 .rim = materials.moonRim,
                 .exposure = -.30f,
                 .crossingExposure = -.50f,
-                .hemPeak = .70f,
+                .hemPeak = .20f,
                 .eyeLight = 1
             }
         };

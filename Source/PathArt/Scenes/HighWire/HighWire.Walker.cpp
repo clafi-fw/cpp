@@ -616,7 +616,7 @@ namespace ClaFi::PathArt::HighWire
             };
             torso.drawPath(silhouette, {
                 skirtGlow(7, { { 0, clear }, { .5f, rim.faded(.14f) }, { 1, clear } }),
-                skirtGlow(28, { { .4f, clear }, { 1, rim.faded(.26f) } })
+                skirtGlow(28, { { .4f, clear }, { 1, rim.faded(.13f) } })
             });
         }
         backlight.drawRim(torso, dress, &silhouette, nullptr, k_rimReach, hemTop);
