@@ -1,6 +1,7 @@
 module ClaFi.PathArt.HighWire.Pavement;
 
 import ClaFi.PathArt.HighWire.Avenue;
+import ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
@@ -526,7 +527,7 @@ namespace ClaFi::PathArt::HighWire
                 const float nearTurn = addCurbCorner(avenue, paths, street.nearCurb, -1);
                 PixelPath asphalt;
                 avenue.addRoadStrip(asphalt, farTurn, nearTurn, { -road, 0 }, { -k_sideStreetEnd * road, 0 });
-                ground.fillPath(asphalt, avenue.asphaltGradient());
+                drawAsphalt(avenue, ground, asphalt, -k_sideStreetEnd, -1);
                 const FloatRect surface{ -k_sideStreetEnd, 1 / street.nearCurb, -1, 1 / street.farCurb };
                 drawAsphaltWear(avenue, ground, surface, 700);
                 const float bottom = (avenue.sceneryBounds.bottom - avenue.horizon)

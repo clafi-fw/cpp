@@ -3,6 +3,7 @@ export module ClaFi.PathArt.HighWire.Skyline;
 import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneLayer;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.UiTypes;
 
 import ClaFi.StdLib;
@@ -13,6 +14,18 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawSkylineBlock(const Avenue&, float trackY);
 
+    export struct MoonReflection
+    {
+        explicit MoonReflection(const Avenue&);
+
+        Color light;
+        float mirrorDepth;
+
+        [[nodiscard]] float opacity(float depth, float offset) const;
+    };
+
+    export void drawAsphalt(const Avenue&, const SceneFrame& ground, const Graphics::PixelPath& asphalt,
+        float leftOffset, float rightOffset);
     export void drawRoadSurface(const Avenue&);
 
     export float skyHalfWidth(const Avenue&);

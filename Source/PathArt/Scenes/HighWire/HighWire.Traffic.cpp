@@ -341,6 +341,11 @@ namespace ClaFi::PathArt::HighWire
         float depth;
         CarProfile profile;
         BusProfile bus;
+
+        [[nodiscard]] float fromFront(const float position) const
+        {
+            return isApproaching ? position : 1 - position;
+        }
     };
 
     void addWheels(PixelPath& path, const Vehicle& vehicle, const VehicleView& view, const auto& point,
@@ -1290,8 +1295,52 @@ namespace ClaFi::PathArt::HighWire
         path.clear();
     }
 
+    struct VehicleMoonlight
+    {
+        const MoonReflection& moon;
+        const Avenue& avenue;
+        const Vehicle& vehicle;
+        float visibility;
+
+        [[nodiscard]] float opacity(const float along) const
+        {
+            const float lateral = vehicle.lateral + vehicle.steeringOffset * along;
+            if (moon.light.isTransparent() || lateral <= 0)
+            {
+                return 0;
+            }
+            const float depth = std::lerp(vehicle.depth, vehicle.farBumper, along);
+            const float offset = lateral * avenue.laneScale(depth) / avenue.roadHalfWidth;
+            return visibility * moon.opacity(depth, offset);
+        }
+
+        [[nodiscard]] Color illuminate(const Color paint, const float along) const
+        {
+            return Color::between(paint, moon.light.withAlpha(paint.alpha), opacity(along));
+        }
+
+        void drawSpill(const SceneFrame& car, const PixelPath& panel, const float start, const float end,
+            const float nearY, const float farY) const
+        {
+            // Sample along each panel so a long bus enters the moonlight one end at a time.
+            constexpr float k_crown{ .56f };
+            const Color nearLight = moon.light.withOpacity(.66f * opacity(start));
+            const Color crown = moon.light.withOpacity(1.32f * opacity(std::lerp(start, end, k_crown)));
+            const Color farLight = moon.light.withOpacity(.74f * opacity(end));
+            if (nearLight.isTransparent() && crown.isTransparent() && farLight.isTransparent())
+            {
+                return;
+            }
+            car.fillPath(panel, LinearGradient{
+                { 0, nearY }, { 0, farY },
+                { { 0, nearLight }, { k_crown, crown }, { 1, farLight } }
+            });
+        }
+    };
+
     void drawPickupBed(const SceneFrame& car, PixelPath& path, const auto& point, const auto& scaleAt,
-        const float start, const float end, const Color shadow, const Color paint, const float trim)
+        const float start, const float end, const Color shadow, const Color paint, const float trim,
+        const VehicleMoonlight& moonlight)
     {
         const auto bed = [&](const float across, const float along) {
             return point(across, std::lerp(start, end, along), 3.65f);
@@ -1300,14 +1349,15 @@ namespace ClaFi::PathArt::HighWire
             const float nearScale = scaleAt(std::lerp(start, end, front));
             const float farScale = scaleAt(std::lerp(start, end, back));
             addCurvedPanel(path, bed(0, front), bed(0, back), width * nearScale, width * farScale, .12f);
-            car.fillPath(path, SolidColor{ color });
+            const float along = std::lerp(start, end, std::midpoint(front, back));
+            car.fillPath(path, SolidColor{ moonlight.illuminate(color, along) });
             path.clear();
         };
         inset(.07f, .93f, 4.92f, shadow);
         if (trim > 0)
         {
             inset(.11f, .74f, 4.32f, Color::between(shadow, paint, .23f * trim));
-            const SolidColor rib = { paint.withOpacity(.32f * trim) };
+            const SolidColor rib = { moonlight.illuminate(paint, std::midpoint(start, end)).withOpacity(.32f * trim) };
             for (int i = -3; i <= 3; ++i)
             {
                 const float across = static_cast<float>(i);
@@ -1459,17 +1509,19 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawBusRoofDetails(const SceneFrame& car, PixelPath& path, const auto& point, const VehicleView& view,
-        const Color paint, const Color shadow, const Color light, const Color highlight, const float detail)
+        const Color paint, const Color shadow, const Color light, const Color highlight, const float detail,
+        const VehicleMoonlight& moonlight)
     {
         const auto roof = [&](const float across, const float along) {
-            return point(across, view.isApproaching ? along : 1 - along, view.bus.height);
+            return point(across, view.fromFront(along), view.bus.height);
         };
         const auto panel = [&](const float start, const float end, const float width, const Color color) {
             const FloatPoint front = roof(0, start);
             const FloatPoint back = roof(0, end);
             addCurvedPanel(path, front, back, std::abs(roof(width, start).x - front.x),
                 std::abs(roof(width, end).x - back.x), .17f);
-            car.fillPath(path, SolidColor{ color });
+            const float along = view.fromFront(std::midpoint(start, end));
+            car.fillPath(path, SolidColor{ moonlight.illuminate(color, along) });
             path.clear();
         };
         const auto hatch = [&](const float center, const float radius, const float width) {
@@ -1495,7 +1547,8 @@ namespace ClaFi::PathArt::HighWire
                 for (int vent = 0; vent < 5; ++vent)
                 {
                     const float along = .67f + .04f * vent;
-                    car.drawLine(roof(-3, along), roof(3, along), SolidColor{ highlight }, .45f);
+                    const Color slat = moonlight.illuminate(highlight, view.fromFront(along));
+                    car.drawLine(roof(-3, along), roof(3, along), SolidColor{ slat }, .45f);
                 }
                 break;
             case BusModel::DoubleDecker:
@@ -1655,7 +1708,8 @@ namespace ClaFi::PathArt::HighWire
     // Return the lamp frame so the lens follows the bike even when drawn after the bridge shadow.
     Matrix3x2 drawMotorcycle(const SceneFrame& road, const VehicleView& view, const MotorcycleProfile& profile,
         const Vehicle& vehicle, const Color paint, const Color reflectedLight, const SignalSpill signal,
-        const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path, const std::span<CarLamps> lampsBehind)
+        const Avenue& avenue, const AtmosphericHaze& haze, const VehicleMoonlight& moonlight, PixelPath& path,
+        const std::span<CarLamps> lampsBehind)
     {
         const CityColors colors = haze.colors;
         const HighWireTheme theme = avenue.theme;
@@ -1691,8 +1745,11 @@ namespace ClaFi::PathArt::HighWire
         // Keep both tire contacts on the road as the bike banks around the wheelbase.
         const Matrix3x2 toBike = bank.inverseAxes();
         const FloatPoint farOffset = toBike.transformVector(view.farOffset);
-        const auto point = [&](const float across, const float fromFront, const float height) {
-            const float along = view.isApproaching ? fromFront : 1 - fromFront;
+        const auto topColor = [&](const Color color, const float position) {
+            return moonlight.illuminate(color, view.fromFront(position));
+        };
+        const auto point = [&](const float across, const float position, const float height) {
+            const float along = view.fromFront(position);
             const float x = view.isApproaching ? across : -across;
             return farOffset * along + FloatPoint{ x, -height } * (1 - view.taper * along);
         };
@@ -1757,12 +1814,12 @@ namespace ClaFi::PathArt::HighWire
         }
         line(point(0, .12f, 1.5f), point(0, .88f, 1.5f), 1.34f, dark);
         addCurvedPanel(path, point(0, .88f, 3), point(0, .18f, 3.4f), 1.13f, isSport ? 1.78f : 1.45f);
-        fill(enamel);
+        fill(topColor(enamel, .53f));
         const FloatPoint seat = point(0, k_seatPosition, profile.seatHeight);
-        oval(seat, 1.15f, 1.65f, leather);
+        oval(seat, 1.15f, 1.65f, topColor(leather, k_seatPosition));
         if (!isScooter)
         {
-            oval(point(0, .34f, 4.2f), isSport ? 1.6f : 1.32f, 1.5f, enamel);
+            oval(point(0, .34f, 4.2f), isSport ? 1.6f : 1.32f, 1.5f, topColor(enamel, .34f));
         }
         const FloatPoint bars = point(0, .2f, profile.barHeight);
         const FloatPoint barEnd = { profile.gripOffset, 0 };
@@ -1812,7 +1869,7 @@ namespace ClaFi::PathArt::HighWire
                     const FloatPoint top = point(x, view.isApproaching ? .91f : .68f, 3.78f);
                     box(bag, { .92f, 1.12f }, .31f, leather);
                     addCurvedPanel(path, bag, top, .93f, .85f, .19f);
-                    fill(enamel);
+                    fill(topColor(enamel, .795f));
                     if (detail > 0)
                     {
                         box(bag + FloatPoint{ 0, .34f }, { .59f, .14f }, .12f, rim);
@@ -1828,7 +1885,7 @@ namespace ClaFi::PathArt::HighWire
                 box(cargo, { 1.94f, 1.15f }, .19f, coat);
                 const FloatPoint seam = cargo - FloatPoint{ 0, .82f };
                 addCurvedPanel(path, seam, lid, 2.1f, 2.01f, .14f);
-                fill(Color::between(coat, sky, .24f));
+                fill(topColor(Color::between(coat, sky, .24f), .825f));
                 const FloatPoint end = { 1.94f, 0 };
                 line(seam - end, seam + end, .19f, leather);
                 if (detail > 0)
@@ -1841,14 +1898,14 @@ namespace ClaFi::PathArt::HighWire
             else if (isScooter)
             {
                 oval(point(0, .76f, 2.66f), 1.97f, 2.05f, enamel);
-                oval(point(0, .76f, 3.66f), 1.53f, 1.03f, leather);
+                oval(point(0, .76f, 3.66f), 1.53f, 1.03f, topColor(leather, .76f));
                 line(point(-1.27f, .89f, 2.53f), point(1.27f, .89f, 2.53f), .22f, rim);
             }
             else if (isSport)
             {
                 addCurvedPanel(path, point(0, .92f, 3.37f), seat, .97f, 1.66f, .31f);
-                fill(enamel);
-                oval(point(0, .71f, 3.96f), 1.07f, 1.23f, leather);
+                fill(topColor(enamel, .71f));
+                oval(point(0, .71f, 3.96f), 1.07f, 1.23f, topColor(leather, .71f));
             }
         };
         // Draw the far end first so the rider covers the luggage or the windscreen.
@@ -1990,8 +2047,8 @@ namespace ClaFi::PathArt::HighWire
 
     void drawVehicle(const SceneFrame& car, const Vehicle& vehicle, const VehicleView& view,
         const WindowReflections::Direction& reflections, const SceneFrame& roadLayer, const SceneFrame& endGlass,
-        const SceneFrame& sideGlass, const Color paint, const Avenue& avenue, const AtmosphericHaze& haze, PixelPath& path,
-        const std::span<CarLamps> lampsBehind)
+        const SceneFrame& sideGlass, const Color paint, const Avenue& avenue, const AtmosphericHaze& haze,
+        const VehicleMoonlight& moonlight, PixelPath& path, const std::span<CarLamps> lampsBehind)
     {
         const CityColors colors = haze.colors;
         const bool isBus = vehicle.isBus;
@@ -2160,6 +2217,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 car.fillPath(path, SolidColor{ accent });
             }
+            moonlight.drawSpill(car, path, nearEdge.along, farEdge.along, nearCenter.y, farCenter.y);
             path.clear();
         };
 
@@ -2205,7 +2263,7 @@ namespace ClaFi::PathArt::HighWire
             }
             if (view.isApproaching && profile.model == CarModel::Pickup)
             {
-                drawPickupBed(car, path, point, scaleAt, farSill, 1, distantGlass, haze(roof), trim);
+                drawPickupBed(car, path, point, scaleAt, farSill, 1, distantGlass, haze(roof), trim, moonlight);
             }
             addCabin(path);
         }
@@ -2288,12 +2346,12 @@ namespace ClaFi::PathArt::HighWire
             if (profile.model == CarModel::Wagon && detail > 0)
             {
                 drawRoofRails(car, point, roofStart + .05f, roofEnd - .075f, roofHeight,
-                    distantGlass.withOpacity(detail), highlight);
+                    distantGlass.withOpacity(detail), moonlight.illuminate(highlight, std::midpoint(roofStart, roofEnd)));
             }
             drawDeck({ 5.6f, .015f, view.isApproaching ? 2.78f : 3.15f }, { 5.42f, sill + .06f, 4.3f }, 1.02f);
             if (!view.isApproaching && profile.model == CarModel::Pickup)
             {
-                drawPickupBed(car, path, point, scaleAt, 0, sill, distantGlass, haze(roof), trim);
+                drawPickupBed(car, path, point, scaleAt, 0, sill, distantGlass, haze(roof), trim, moonlight);
             }
             if (view.isApproaching && profile.model == CarModel::Coupe && trim > 0)
             {
@@ -2385,7 +2443,7 @@ namespace ClaFi::PathArt::HighWire
                     SolidColor{ haze.glowing(colors(0xFFFFC67E)).withOpacity(detail) });
             }
             drawBusRoofDetails(car, path, point, view, haze(roof), distantGlass,
-                haze(Color::between(glass, cabin, .34f)), highlight, detail);
+                haze(Color::between(glass, cabin, .34f)), highlight, detail, moonlight);
             if (trim > 0)
             {
                 drawBusTrim(car, vehicle, view, path, point, distantGlass.withOpacity(trim), highlight);
@@ -4067,10 +4125,11 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawReflectedVehicle(const Avenue& avenue, const SceneFrame& car, const ProjectedVehicle& item,
-        const Vehicle& vehicle, PixelPath& path)
+        const Vehicle& vehicle, const MoonReflection& moon, PixelPath& path)
     {
         const VehicleView& view = item.view;
         const AtmosphericHaze haze = avenue.streetHaze(vehicle.depth);
+        const VehicleMoonlight moonlight{ moon, avenue, vehicle, 1 - haze.amount };
         const float illumination = vehicleLight(avenue.theme, avenueShadeAtDepth(vehicle.depth));
         const Color shadow = ambientColor(avenue.theme, haze.colors.materials().cityShadow);
         const Color paint = Color::between(shadow, vehiclePaint(avenue.theme, vehicle),
@@ -4106,8 +4165,8 @@ namespace ClaFi::PathArt::HighWire
             const auto upright = [&](const float along, const float elevation) {
                 return view.farOffset * along + bank.transformVector({ 0, -elevation * scaleAt(along) });
             };
-            const auto rider = [&](const float fromFront, const float elevation) {
-                return upright(view.isApproaching ? fromFront : 1 - fromFront, elevation);
+            const auto rider = [&](const float position, const float elevation) {
+                return upright(view.fromFront(position), elevation);
             };
             const FloatPoint seat = rider(k_seatPosition, bike.seatHeight);
             const FloatPoint shoulders = rider(pose.shoulderPosition, pose.shoulderHeight);
@@ -4126,7 +4185,7 @@ namespace ClaFi::PathArt::HighWire
             const BusProfile& bus = view.bus;
             addBusBody(path, point, width, bus.height, .85f);
             fill(body);
-            panel(0, 1, bus.height, bus.height, width - .4f, roof);
+            panel(0, 1, bus.height, bus.height, width - .4f, moonlight.illuminate(roof, .5f));
             panel(0, 0, bus.sideSill, bus.windowTop, width - .7f, glass);
             if (bus.model == BusModel::DoubleDecker)
             {
@@ -4148,14 +4207,15 @@ namespace ClaFi::PathArt::HighWire
             const bool showWindows = 2 * width * view.pixelsPerUnit >= 6;
             if (showWindows)
             {
-                panel(0, sill, 3.1f, 3.6f, width - .45f, roof);
+                panel(0, sill, 3.1f, 3.6f, width - .45f, moonlight.illuminate(roof, .5f * sill));
                 addQuad(path, point(5.5f, sill, 3.4f), point(5.5f, farSill, 3.4f),
                     point(profile.roofHalfWidth, end, profile.roofHeight),
                     point(profile.roofHalfWidth, start, profile.roofHeight));
                 fill(body);
                 panel(sill, start, 3.5f, profile.roofHeight, profile.roofHalfWidth, glass);
             }
-            panel(start, end, profile.roofHeight, profile.roofHeight, profile.roofHalfWidth, roof);
+            panel(start, end, profile.roofHeight, profile.roofHeight, profile.roofHalfWidth,
+                moonlight.illuminate(roof, std::midpoint(start, end)));
             if (showWindows)
             {
                 addCarSideWindows(path, point, view, sill, farSill, start, end);
@@ -4414,6 +4474,7 @@ namespace ClaFi::PathArt::HighWire
             return device * avenue.frame.toCanvas * Matrix3x2::Translation(shift);
         };
         std::array<std::vector<ReflectionBand>, 2> bands;
+        const MoonReflection moon{ avenue };
         spreadOverCores(2, [&](const int index) {
             const int side = index == 0 ? -1 : 1;
             IntRect visible{};
@@ -4453,7 +4514,7 @@ namespace ClaFi::PathArt::HighWire
                 {
                     const Vehicle& vehicle = traffic.lanes[item.view.lane][item.position];
                     const SceneFrame car = { canvas, road.width, road.height, road.unit, item.transform };
-                    drawReflectedVehicle(avenue, car, item, vehicle, path);
+                    drawReflectedVehicle(avenue, car, item, vehicle, moon, path);
                 }
             }
             Bitmap* pixels = nullptr;
@@ -4609,6 +4670,7 @@ namespace ClaFi::PathArt::HighWire
         }
 
         constexpr float k_reflectance{ .34f };
+        const MoonReflection moon{ avenue };
         const auto drawBatch = [&](TrafficBatch& batch, Canvas& canvas) {
             PixelPath path;
             const WindowReflections::Set& set = canvas.backend()->type() == BackendType::Cpu
@@ -4629,6 +4691,7 @@ namespace ClaFi::PathArt::HighWire
                 const CarProfile& profile = view.profile;
                 const std::span<CarLamps> lampsBehind = batch.lamps;
                 const AtmosphericHaze haze = avenue.streetHaze(depth);
+                const VehicleMoonlight moonlight{ moon, avenue, vehicle, isMotorcycle ? 1 : 1 - haze.amount };
                 const float offset = vehicle.lampOffset();
                 const Color emission = lampEmission(haze, approaching, hasVisibleBrakeLights);
                 // Mirror each lamp across the road before the body covers the top of its reflection.
@@ -4675,7 +4738,7 @@ namespace ClaFi::PathArt::HighWire
                 {
                     const MotorcycleProfile motorcycle = motorcycleProfile(index + index / k_driverSeedCount);
                     car.toCanvas = drawMotorcycle(car, view, motorcycle, vehicle, paint, reflectedLight, signal,
-                        avenue, haze, path, lampsBehind);
+                        avenue, haze, moonlight, path, lampsBehind);
                     lensScale = approaching ? motorcycle.headlight : motorcycle.taillight;
                 }
                 else
@@ -4699,7 +4762,7 @@ namespace ClaFi::PathArt::HighWire
                         ? busEndReflection(car, view, (lateral - laneX) / roadScale, cameraHeight)
                         : reflection;
                     drawVehicle(car, vehicle, view, layers, reflection, endGlass, sideGlass, paint, avenue, haze,
-                        path, lampsBehind);
+                        moonlight, path, lampsBehind);
                     if (bus)
                     {
                         lensScale = approaching ? view.bus.headlights : view.bus.taillights;
