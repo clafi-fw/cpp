@@ -65,13 +65,13 @@ namespace ClaFi::PathArt::HighWire
     {
         const CityColors colors = { avenue.theme };
         const StreetLighting& lighting = cityLighting(avenue.theme).street;
-        const Color white = lighting.lanePaint;
-        const auto lanePaint = [&](const Color base, const float share) {
-            return lighting.roadTint.apply(Color::between(ambientColor(avenue.theme, base), white, share));
+        const auto tintPaint = [&](const Color paint) {
+            return Color::between(paint, lighting.roadTint.apply(paint), .35f);
         };
-        const Color farPaint = lanePaint(colors(0xFFF9D7B5), .50f);
-        const Color nearPaint = lanePaint(colors(0xFF786E74), .65f);
-        const Color yellow = lighting.roadTint.apply(lighting.centerPaint);
+        const Color white = lighting.lanePaint;
+        const Color farPaint = tintPaint(Color::between(ambientColor(avenue.theme, colors(0xFFF9D7B5)), white, .50f));
+        const Color nearPaint = tintPaint(Color::between(ambientColor(avenue.theme, colors(0xFF786E74)), white, .65f));
+        const Color yellow = tintPaint(lighting.centerPaint);
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 const Color paint = avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
@@ -1025,7 +1025,8 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(site.depth);
         const StreetLighting& lighting = cityLighting(avenue.theme).street;
         const auto paint = [&](const CitySwatch& swatch) {
-            const Color color = lighting.roadTint.apply(haze.colors(swatch));
+            const Color base = haze.colors(swatch);
+            const Color color = Color::between(base, lighting.roadTint.apply(base), .65f);
             const Color shaded = Color::between(color, haze.colors.materials().cityShadow,
                 .24f * avenueShadeAtDepth(site.depth));
             const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);
@@ -1293,8 +1294,7 @@ namespace ClaFi::PathArt::HighWire
         const LaneProjection lanes{ avenue, side };
         forEachRoadMark(avenue, [&](const RoadMark mark, const float start, const float end,
             const float inner, const float outer) {
-            PixelPath& path = mark == RoadMark::Center ? marks.center
-                : mark == RoadMark::Crosswalk ? marks.crossing : marks.lanes;
+            PixelPath& path = mark == RoadMark::Center ? marks.center : marks.lanes;
             lanes.addStrip(path, start, end, inner, outer);
         });
         return marks;
@@ -1306,12 +1306,6 @@ namespace ClaFi::PathArt::HighWire
         const RoadPaint paint = roadPaint(avenue, k_opacity);
         frame.fillPath(marks.center, paint.yellow);
         frame.fillPath(marks.lanes, paint.white);
-        const StreetLighting& lighting = cityLighting(avenue.theme).street;
-        const CityColors colors = { avenue.theme };
-        const Color white = lighting.roadTint.apply(colors.materials().crosswalkPaint);
-        const Color crossing = Color::between(white, colors(k_crosswalkLight), lighting.crossingLightShare);
-        const Color stripes = avenue.streetHaze(k_crosswalkMiddle).reflective(crossing);
-        frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(k_opacity) });
     }
 
     [[nodiscard]] PixelPath drawPaintedAsphalt(const Avenue& avenue, const SceneFrame& ground)

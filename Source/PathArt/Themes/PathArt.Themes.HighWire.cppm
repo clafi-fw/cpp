@@ -74,7 +74,6 @@ namespace ClaFi::PathArt::Themes::City
         Color saleLetters{};
         Color cherry{};
         Color trainTailLight{};
-        Color crosswalkPaint{ tint(0xFFD4CCBE) };
         Color unlitSteel{ tint(0xFF0B0D18) };
         Color vehicleHighlight{ tint(0xFFB4C9D1) };
 
@@ -324,7 +323,6 @@ namespace ClaFi::PathArt::Themes::City
         Color gantrySteel{};
         Color gantryRim{};
         float laneLightShare{};
-        float crossingLightShare{};
         float stainOpacity{};
         float fleckOpacity{};
         float crackRimOpacity{};
@@ -381,7 +379,7 @@ namespace ClaFi::PathArt::Themes::City
             .windowHorizon = sky.lower,
             .haloRadius = 205,
             .street = {
-                .lanePaint = materials.crosswalkPaint,
+                .lanePaint = materials.tint(0xFFD4CCBE),
                 .centerPaint = materials.tint(0xFFD7BD6A),
                 .asphaltLight = materials.tint(0xFFEBDEC6),
                 .sidewalkLight = materials.tint(0xFFFFE6BC),
@@ -435,7 +433,6 @@ namespace ClaFi::PathArt::Themes::City
                 .gantrySteel = materials.tint(0xFF171927),
                 .gantryRim = materials.tint(0xFF252A39),
                 .laneLightShare = .34f,
-                .crossingLightShare = .45f,
                 .stainOpacity = .40f,
                 .fleckOpacity = .056f,
                 .crackRimOpacity = .075f,

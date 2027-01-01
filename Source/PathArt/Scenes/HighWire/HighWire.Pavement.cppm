@@ -23,7 +23,6 @@ namespace ClaFi::PathArt::HighWire
     {
         Graphics::PixelPath lanes;
         Graphics::PixelPath center;
-        Graphics::PixelPath crossing;
     };
 
     export ReflectedRoadMarks reflectRoadMarks(const Avenue&, int side);
