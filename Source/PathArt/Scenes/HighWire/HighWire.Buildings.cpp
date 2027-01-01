@@ -35,20 +35,27 @@ namespace ClaFi::PathArt::HighWire
     // The street wall draws a room's light apart from the end wall's.
     constexpr int k_streetWindowSalt{ 131 };
 
-    constexpr std::array k_roomLights{
-        CitySwatch{ 0xFF8F502E, 0xFF565656, 0xFF297042 },
-        CitySwatch{ 0xFF8F6A3F, 0xFF6E6E6E, 0xFF588121 },
-        CitySwatch{ 0xFF8F7B57, 0xFF7E7E7E, 0xFF758F28 },
-        CitySwatch{ 0xFF8F8776, 0xFF8A8A8A, 0xFF8A8F64 },
-        CitySwatch{ 0xFF6F7D8F, 0xFF616161, 0xFF44896A }
+    constexpr std::array<Color, 5> k_roomTints{
+        0xFF8F502E, 0xFF8F6A3F, 0xFF8F7B57, 0xFF8F8776, 0xFF6F7D8F
     };
-    constexpr std::size_t k_roomLightCount = k_roomLights.size() * k_roomIntensities.size();
-    constexpr std::array<Color, k_roomLights.size()> k_amberRoomLights{
-        0xFF9A482A, 0xFF9A5C2F, 0xFF9A733C, 0xFF9A865E, 0xFF9A5151
-    };
-    constexpr std::array<Color, k_roomLights.size()> k_moonlitAvenueRoomLights{
-        0xFFB75635, 0xFFAA582F, 0xFFB5723E, 0xFFB99968, 0xFF984A47
-    };
+    constexpr std::size_t k_roomLightCount = k_roomTints.size() * k_roomIntensities.size();
+    constexpr std::array<WindowPalette, k_cityThemeCount> k_windowPalettes{ {
+        { 0xFFE6B07F, 0xFFE6B07F, k_roomTints },
+        { 0xFFF0AE73, 0xFFFFE3AD, k_roomTints },
+        { 0xFFF0AE73, 0xFFFFE3AD, { 0xFF9A482A, 0xFF9A5C2F, 0xFF9A733C, 0xFF9A865E, 0xFF9A5151 } },
+        { 0xFFEDA2A5, 0xFFFFDCAE, k_roomTints },
+        { 0xFFFFD3A1, 0xFFFFF2D2, k_roomTints },
+        { 0xFFFF8FA2, 0xFFFFDC9B, k_roomTints },
+        { 0xFFD38449, 0xFFFFCC7A, k_roomTints },
+        { 0xFFBABABA, 0xFFF8F8F8, { 0xFF565656, 0xFF6E6E6E, 0xFF7E7E7E, 0xFF8A8A8A, 0xFF616161 } },
+        { 0xFF84EC38, 0xFFE9FF93, { 0xFF297042, 0xFF588121, 0xFF758F28, 0xFF8A8F64, 0xFF44896A } },
+        { 0xFFEC8B70, 0xFFFFDCBE, { 0xFFB75635, 0xFFAA582F, 0xFFB5723E, 0xFFB99968, 0xFF984A47 } }
+    } };
+
+    const WindowPalette& windowPalette(const HighWireTheme theme)
+    {
+        return k_windowPalettes[static_cast<std::size_t>(theme)];
+    }
 
     constexpr CitySwatch k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_roofRimStrength{ .60f };
@@ -276,7 +283,7 @@ namespace ClaFi::PathArt::HighWire
 
     Color buildingShade(const HighWireTheme theme)
     {
-        return usesBlueMoonlight(theme) ? Color{ 0xFF090E20 } : ambientColor(theme, CityColors{ theme }(0xFF090E20));
+        return ambientColor(theme, CityColors{ theme }(0xFF090E20));
     }
 
     void drawRimLight(const SceneFrame& frame, const PixelPath& outline, const AtmosphericHaze& haze,
@@ -293,8 +300,7 @@ namespace ClaFi::PathArt::HighWire
         outside.addRect(outline.controlBounds()->inflated(3));
         const Matrix3x2 cutout = frame.toCanvas * Matrix3x2::Translation(-.68f, .52f);
         const ScopedCanvasClip litEdge{ frame.canvas, outside, &cutout };
-        const HighWireTheme theme = haze.colors.theme;
-        const Color light = usesBlueMoonlight(theme) ? Color{ 0xFFCCEDFF } : cityPalette(theme).sunDisk;
+        const Color light = cityPalette(haze.colors.theme).sunDisk;
         const Color rim = haze(light).withOpacity(.72f * strength);
         frame.drawPath(outline, {
             PathDrawLayer::OuterGlow(rim, .68f, StrokeCap::Round, GlowFalloff::Smooth, BlendMode::Additive)
@@ -712,59 +718,17 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
-    Color buildingLight(const HighWireTheme theme, const int index)
+    Color buildingLight(const WindowPalette& palette, const int index)
     {
-        const float warmth = pseudoRandom(index, 81);
-        switch (theme)
-        {
-            case HighWireTheme::Sunset:
-                return 0xFFE6B07F;
-            case HighWireTheme::IvoryNight:
-            case HighWireTheme::AmberNight:
-                return Color::between(0xFFF0AE73, 0xFFFFE3AD, warmth);
-            case HighWireTheme::Dawn:
-                return Color::between(0xFFEDA2A5, 0xFFFFDCAE, warmth);
-            case HighWireTheme::Midday:
-                return Color::between(0xFFFFD3A1, 0xFFFFF2D2, warmth);
-            case HighWireTheme::Twilight:
-                return Color::between(0xFFFF8FA2, 0xFFFFDC9B, warmth);
-            case HighWireTheme::Snowfall:
-                return Color::between(0xFFD38449, 0xFFFFCC7A, warmth);
-            case HighWireTheme::VintageNoir:
-                return Color::between(0xFFBABABA, 0xFFF8F8F8, warmth);
-            case HighWireTheme::ToxicWaste:
-                return Color::between(0xFF84EC38, 0xFFE9FF93, warmth);
-            case HighWireTheme::MoonlitAvenue:
-                return Color::between(0xFFEC8B70, 0xFFFFDCBE, warmth);
-        }
-        noReach("Unknown window lighting");
+        return Color::between(palette.warm, palette.pale, pseudoRandom(index, 81));
     }
 
-    Color roomLight(const CityColors colors, const Color light, const std::size_t lightIndex)
+    Color roomLight(const WindowPalette& palette, const Color light, const std::size_t lightIndex)
     {
         // The pane, its halo and the reflected room share one light index.
         const std::size_t tintIndex = lightIndex / k_roomIntensities.size();
         const float intensity = k_roomIntensities[lightIndex % k_roomIntensities.size()];
-        if (colors.theme == HighWireTheme::MoonlitAvenue)
-        {
-            const Color room = Color::between(light, k_moonlitAvenueRoomLights[tintIndex], .75f);
-            return LinearLight::From(room, intensity).displayColor();
-        }
-        const bool isAmberNight = colors.theme == HighWireTheme::AmberNight;
-        Color room = isAmberNight
-            ? Color::between(light, k_amberRoomLights[tintIndex], .755f)
-            : Color::between(light, colors(k_roomLights[tintIndex]), .685f);
-        if (isAmberNight || colors.theme == HighWireTheme::Dawn ||
-            colors.theme == HighWireTheme::Twilight || colors.theme == HighWireTheme::Snowfall)
-        {
-            auto tint = Hsl{ room };
-            tint.scaleSaturation(.70f);
-            room = tint.toColor();
-        }
-        if (!isMoonlit(colors.theme))
-        {
-            room = Color::between(room, 0xFF000000, .20f);
-        }
+        const Color room = Color::between(light, palette.tints[tintIndex], .75f);
         return LinearLight::From(room, intensity).displayColor();
     }
 
@@ -873,7 +837,8 @@ namespace ClaFi::PathArt::HighWire
             wall.fillPath(surround, material(shop.lacquer));
             wall.fillPath(shopBand, material(shop.joineryColor(shop.lacquer)));
             wall.fillPath(ledges, material(haze.colors(0xFF956F64)));
-            const Color light = buildingLight(avenue.theme, building.index);
+            const WindowPalette& windows = windowPalette(avenue.theme);
+            const Color light = buildingLight(windows, building.index);
             const float exposure = lightShare * lampExposure(avenue.theme);
             const LinearLight background = LinearLight::From(tint) + haze.scatteredLight(exposure);
             const auto reflectedLight = [&](const Color color) {
@@ -883,7 +848,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 if (!lights[i].isEmpty())
                 {
-                    wall.fillPath(lights[i], reflectedLight(roomLight(haze.colors, light, i)));
+                    wall.fillPath(lights[i], reflectedLight(roomLight(windows, light, i)));
                 }
             }
             wall.fillPath(displays, reflectedLight(shop.windowLight));
@@ -1107,7 +1072,7 @@ namespace ClaFi::PathArt::HighWire
         };
         const CityColors colors = { avenue.theme };
         Shop cafe = shopAt(avenue.theme, opposite.index);
-        cafe.windowLight = shopWindowLight(avenue.theme, colors(k_sideStreetCafeWindowLight));
+        cafe.windowLight = colors(k_sideStreetCafeWindowLight);
         cafe.lacquer = colors(0xFF326065);
         const Color paint = ambientColor(avenue.theme, cafe.lacquer);
 
@@ -1212,7 +1177,7 @@ namespace ClaFi::PathArt::HighWire
                 const float reach = k_shopSignHalfWidth * sign.depth + k_windowGlowInTubeWidths * width;
                 if (x + reach > farEdge && x - reach < nearEdge)
                 {
-                    const Shop& shop = shopPaint(avenue.theme, source.index);
+                    const Shop& shop = shopAt(avenue.theme, source.index);
                     const Matrix3x2 placement = Matrix3x2::Translation(sign.center) * Matrix3x2::Scale(sign.depth);
                     drawSign(shopNeonTubes({ avenue.theme }, shop, sign), project(sign.center) * placement,
                         width, sign.depth);
@@ -1736,14 +1701,6 @@ namespace ClaFi::PathArt::HighWire
 
     BuildingPalette buildingPalette(const HighWireTheme theme)
     {
-        if (usesBlueMoonlight(theme))
-        {
-            return {
-                .masonry = 0xFF89B6EA, .slate = 0xFF86ABD6, .edge = 0xFFC6E6FF, .shade = buildingShade(theme),
-                .endWall = 0xFF648BB6, .nearRoof = 0xFF6285BB, .endRoof = 0xFF6587B3,
-                .chimney = 0xFF242338, .cap = 0xFF353546
-            };
-        }
         const CitySky sky = skyColors(theme);
         const CityColors colors{ theme };
         // Rough stone scatters the light of the disk. Slate also reflects the upper sky.
@@ -2205,7 +2162,7 @@ namespace ClaFi::PathArt::HighWire
         const float ambientShade = std::lerp(.16f, .38f, std::min(building.front * .92f, 1.0f));
         const float facadeShade = avenueShadeAtDepth(building.front, .30f);
         const float materialShade = std::lerp(ambientShade, 1.0f, facadeShade);
-        const Color materialShadow = avenue.theme == HighWireTheme::Dawn ? colors(0xFF0A071A) : colors(k_cityShadow);
+        const Color materialShadow = colors(k_cityShadow);
         const Color shadow = ambientColor(avenue.theme, Color::between(colors(k_wallShadow), materialShadow, materialShade));
         // Each street wall catches the part of the sun's disc across from its vanishing point.
         const float sunAcrossStreet = std::clamp((sunPosition(avenue).x - building.vanishingX) / k_sunRadius, -1.0f, 1.0f);
@@ -2217,7 +2174,7 @@ namespace ClaFi::PathArt::HighWire
 
     Color shopStreetPaint(const Avenue& avenue, const Building& building)
     {
-        return facadePaint(avenue, building, shopPaint(avenue.theme, building.index)).streetPaint;
+        return facadePaint(avenue, building, shopAt(avenue.theme, building.index)).streetPaint;
     }
 
     void drawBalconies(const SceneFrame& frame, const Balconies& balconies, const Brush& slab,
@@ -2273,7 +2230,8 @@ namespace ClaFi::PathArt::HighWire
         const Color charcoal = shadedMaterial(colors(0xFF443B4C));
         const Color windowTint = ambientColor(avenue.theme, Color::between(colors(0xFF2F2735), colors(k_cityShadow), ambientShade));
         const Color endGlass = Color::between(windowTint, colors(k_cityShadow), facadeShade);
-        const Color light = buildingLight(avenue.theme, index);
+        const WindowPalette& windows = windowPalette(avenue.theme);
+        const Color light = buildingLight(windows, index);
         const Color trimHighlight = shadedMaterial(light);
         const Color sillStone = Color::between(streetLedgeColor, trimHighlight, .42f);
         const float eaves = roof + 3.5f;
@@ -2329,7 +2287,7 @@ namespace ClaFi::PathArt::HighWire
             const float haloOpacity = .71f * k_windowGlowOpacity * std::min(lampExposure(avenue.theme), 1.0f);
             for (std::size_t i = 0; i < lights.size(); ++i)
             {
-                const Color room = haze.glowing(roomLight(colors, light, i));
+                const Color room = haze.glowing(roomLight(windows, light, i));
                 const Color halo = room.withOpacity(haloOpacity);
                 // The halo adds its share of the room color back over the pane.
                 lights[i] = {
@@ -2339,7 +2297,7 @@ namespace ClaFi::PathArt::HighWire
             }
             collectWindows(geometry, avenue, building, story, false, shouldDraw, &lighting.windows);
             const Color trim = ambientColor(avenue.theme, colors(0xFFE6DFD2));
-            const float trimShare = usesNightLighting(avenue.theme) ? .52f : .30f;
+            const float trimShare = isMoonlit(avenue.theme) ? .52f : .30f;
             const Color litTrim = Color::between(masonry, trim, trimShare);
             const Color shadedTrim = Color::between(shadow, trim, .5f * trimShare);
             const Brush streetFrame = wallPaint(Color::between(litTrim, shadedTrim, streetShade),

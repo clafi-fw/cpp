@@ -92,6 +92,8 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFF4F6F1,
             .sunGlow = 0x526E9BDE,
             .cloud = 0x388998BC,
+            .asphaltFar = 0xFFA98673,
+            .asphaltNear = 0xFF0E0E18,
             .petal1 = 0xFFFFDCEC,
             .petal2 = 0xFFFFA1C9,
             .hasStars = 1.0f
@@ -106,6 +108,8 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFFFF7C8,
             .sunGlow = 0xBDFFDE89,
             .cloud = 0x48FFE2B3,
+            .asphaltFar = 0xFFA98673,
+            .asphaltNear = 0xFF0E0E18,
             .petal1 = 0xFFFFDBE5,
             .petal2 = 0xFFEC87AB
         },
@@ -118,6 +122,8 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFFFFBE8,
             .sunGlow = 0xDCFFAF9D,
             .cloud = 0x67FFF5E8,
+            .asphaltFar = 0xFF765F52,
+            .asphaltNear = 0xFF03030A,
             .petal1 = 0xFFFFE8EF,
             .petal2 = 0xFFF47599,
             .hasPetals = 1.0f
@@ -129,6 +135,8 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFFFFFFF,
             .sunGlow = 0x96FFFBD7,
             .cloud = 0xA8FFFFFF,
+            .asphaltFar = 0xFF765F52,
+            .asphaltNear = 0xFF03030A,
             .petal1 = 0xFFFFC2DD,
             .petal2 = 0xFFE8739D
         },
@@ -139,6 +147,8 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFEFE1CE,
             .sunGlow = 0x91937EEF,
             .cloud = 0x65FAA0D4,
+            .asphaltFar = 0xFFA98673,
+            .asphaltNear = 0xFF0E0E18,
             .petal1 = 0xFFFFDCED,
             .petal2 = 0xFFFF91CC,
             .hasStars = 1.0f
@@ -150,6 +160,8 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFEFF7FF,
             .sunGlow = 0x94E3F4FF,
             .cloud = 0x79F0F9FF,
+            .asphaltFar = 0xFFA98673,
+            .asphaltNear = 0xFF0E0E18,
             .petal1 = 0xFFFFC7D9,
             .petal2 = 0xFFDA6A98,
             .hasSnow = 1.0f
@@ -161,6 +173,8 @@ namespace ClaFi::PathArt::Themes
             palette.sunDisk = 0xFFF9F9F9;
             palette.sunGlow = 0x55B1B1B1;
             palette.cloud = 0x46A6A6A6;
+            palette.asphaltFar = 0xFF8E8E8E;
+            palette.asphaltNear = 0xFF0F0F0F;
             palette.hasStars = 1.0f;
             return palette;
         }(),
@@ -170,6 +184,8 @@ namespace ClaFi::PathArt::Themes
             palette.skyBottom = 0xFF54833B;
             palette.sunGlow = 0x5696EC48;
             palette.cloud = 0x4978A94F;
+            palette.asphaltFar = 0xFF80A263;
+            palette.asphaltNear = 0xFF0C110F;
             palette.hasStars = 1.0f;
             return palette;
         }(),
@@ -180,9 +196,11 @@ namespace ClaFi::PathArt::Themes
             .sunDisk = 0xFFF3F8F6,
             .sunGlow = 0x53F3F9FC,
             .cloud = 0x0B9AB3C1,
+            .asphaltFar = 0xFFF9E0D3,
+            .asphaltNear = 0xFF89726B,
             .petal1 = 0xFFFFDFCB,
             .petal2 = 0xFFEF9792,
-            .hasStars = .42f
+            .hasStars = 1.0f
         }
     };
 

@@ -116,6 +116,7 @@ namespace ClaFi::PathArt
         Color skyTop, skyBottom;
         Color sunDisk, sunGlow;
         Color cloud;
+        Color asphaltFar{}, asphaltNear{};
         Color mountainTop, mountainFoot; // the mountains' clear colors, which the scenes haze
         Color hillTop, hillBottom;
         Color riverTop, riverBottom, riverWave, foam;

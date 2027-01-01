@@ -4,6 +4,8 @@ import ClaFi.PathArt.HighWire.Avenue;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.System.UiTypes;
 
+import ClaFi.StdLib;
+
 namespace ClaFi::PathArt::HighWire
 {
     export float dormerEyeOpening(float seconds);
@@ -12,6 +14,15 @@ namespace ClaFi::PathArt::HighWire
         FloatPoint layerShift, float opening);
 
     export inline constexpr float k_buildingWindowReflectance{ .64f };
+
+    export struct WindowPalette
+    {
+        Color warm;
+        Color pale;
+        std::array<Color, 5> tints;
+    };
+
+    export const WindowPalette& windowPalette(HighWireTheme);
 
     export void drawStreetWindowMask(const Avenue&, const SceneFrame& frame, const Building&);
 

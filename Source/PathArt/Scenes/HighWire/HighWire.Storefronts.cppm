@@ -68,31 +68,10 @@ namespace ClaFi::PathArt::HighWire
         };
     });
 
-    export constexpr const Shop& shopPaint(const HighWireTheme theme, const int index)
+    export constexpr const Shop& shopAt(const HighWireTheme theme, const int index)
     {
         const auto& shops = k_shops[static_cast<std::size_t>(theme)];
         return shops[index % shops.size()];
-    }
-
-    export constexpr Color shopWindowLight(const HighWireTheme theme, const Color light)
-    {
-        if (theme != HighWireTheme::Dawn && theme != HighWireTheme::Midday)
-        {
-            return light;
-        }
-        // Glass close to the sky's hue needs a brighter highlight to stand out through the haze.
-        const auto& palette = cityPalette(theme);
-        const bool isWarm = light.red > light.blue;
-        return isWarm == (theme == HighWireTheme::Dawn)
-            ? Color::between(light, palette.sunDisk, .40f)
-            : Color::between(light, palette.skyBottom, .08f);
-    }
-
-    export constexpr Shop shopAt(const HighWireTheme theme, const int index)
-    {
-        Shop shop = shopPaint(theme, index);
-        shop.windowLight = shopWindowLight(theme, shop.windowLight);
-        return shop;
     }
 
     // The emblem hangs at the near end of each wall. Hours and arrows alternate at the far end.

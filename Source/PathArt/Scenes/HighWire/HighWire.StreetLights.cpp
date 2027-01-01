@@ -1,7 +1,6 @@
 module ClaFi.PathArt.HighWire.StreetLights;
 
 import ClaFi.PathArt.HighWire.Avenue;
-import ClaFi.PathArt.HighWire.Storefronts;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.SceneHelpers;
 import ClaFi.Core.Graphics.Canvas;
@@ -288,7 +287,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             const Color shopLight = side < 0 ? colors(k_iceCreamWindowLight) : colors(k_opticianWindowLight);
-            const Color windowLight = isNearest ? shopWindowLight(avenue.theme, shopLight) : Color{};
+            const Color windowLight = isNearest ? shopLight : Color{};
             const StreetPole pole = streetPole(post, .575f, side, haze, windowLight, colors(k_unlitSteel));
             const StreetPole base = streetPole(post, k_streetLampBaseHalfWidth, side, haze, windowLight, colors(k_unlitSteel));
             const FloatPoint lamp{ -k_streetLampReach * side, -k_streetLampHeight };
@@ -444,7 +443,7 @@ namespace ClaFi::PathArt::HighWire
         }
         constexpr CitySwatch k_nightGantrySteel{ 0xFF171927 };
         const CityColors colors = { avenue.theme };
-        const bool isNight = usesNightLighting(avenue.theme);
+        const bool isNight = isMoonlit(avenue.theme);
         const Color poleShadow = isNight ? colors(k_nightGantrySteel) : colors(k_unlitSteel);
         const Color metal = haze(isNight ? colors(k_nightGantrySteel) : colors(0xFF544B50));
         const SolidColor steel{ metal };
@@ -475,8 +474,7 @@ namespace ClaFi::PathArt::HighWire
                 continue;
             }
             post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(colors(0x423E3339)) });
-            const Color shopLight = side < 0 ? colors(k_petShopWindowLight) : colors(k_iceCreamWindowLight);
-            const Color windowLight = shopWindowLight(avenue.theme, shopLight);
+            const Color windowLight = side < 0 ? colors(k_petShopWindowLight) : colors(k_iceCreamWindowLight);
             const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight, poleShadow);
             const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight, poleShadow);
             const FloatRect shaft{ -pole.halfWidth, k_top, pole.halfWidth, 0 };

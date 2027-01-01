@@ -57,22 +57,7 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr float lampExposure(const HighWireTheme theme)
     {
-        if (theme == HighWireTheme::Midday)
-        {
-            return .28f;
-        }
         return isMoonlit(theme) ? 1.05f : .76f;
-    }
-
-    export constexpr bool usesBlueMoonlight(const HighWireTheme theme)
-    {
-        return theme == HighWireTheme::IvoryNight || theme == HighWireTheme::AmberNight;
-    }
-
-    export constexpr bool usesNightLighting(const HighWireTheme theme)
-    {
-        return usesBlueMoonlight(theme) || theme == HighWireTheme::MoonlitAvenue
-            || theme == HighWireTheme::VintageNoir || theme == HighWireTheme::ToxicWaste;
     }
 
     // Select the material color before mixing it with other surfaces, light or haze.

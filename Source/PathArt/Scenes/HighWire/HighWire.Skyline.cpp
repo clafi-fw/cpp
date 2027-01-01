@@ -248,13 +248,13 @@ namespace ClaFi::PathArt::HighWire
         }
 
         void drawMoonSurface(const SceneFrame& frame, const FloatPoint center, const float radius,
-            const HighWireTheme theme)
+            const Color halo)
         {
             const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas
                 * Matrix3x2::Translation(center) * Matrix3x2::Scale(radius);
             const Matrix3x2 toMoon = Matrix3x2::RotationDeg(-22) * toPixels.inverse();
-            const Color inner = innerHalo(skyColors(theme).diskLight);
-            const float exposure = theme == HighWireTheme::MoonlitAvenue ? 1.22f : 1.0f;
+            const Color inner = innerHalo(halo);
+            constexpr float k_exposure{ 1.22f };
             const float pixelRadius = toPixels.getScaleFactor();
             const FloatRect bounds = toPixels.mapRect({ -1, -1, 1, 1 });
             const ScopedCanvasTransform pixels{ frame.canvas };
@@ -277,7 +277,7 @@ namespace ClaFi::PathArt::HighWire
                             const float coverage = .5f + pixelRadius * (1 - std::sqrt(point.lengthSquared()));
                             if (coverage > 0)
                             {
-                                const Color color = diskPaint(inner, lunarBrightness(point) * exposure);
+                                const Color color = diskPaint(inner, lunarBrightness(point) * k_exposure);
                                 *pixel = Color::between(*pixel, color, coverage);
                             }
                         }
@@ -290,7 +290,7 @@ namespace ClaFi::PathArt::HighWire
         void drawMoonLayer(const SceneFrame& frame)
         {
             const float radius = frame.width * .5f;
-            drawMoonSurface(frame, FloatPoint{ radius }, radius, theme);
+            drawMoonSurface(frame, FloatPoint{ radius }, radius, skyColors(theme).diskLight);
         }
     }
 
@@ -526,16 +526,16 @@ namespace ClaFi::PathArt::HighWire
         });
     }
 
-    void drawSpireWindow(const SceneFrame& frame, const HighWireTheme theme, const AtmosphericHaze& haze,
+    void drawSpireWindow(const SceneFrame& frame, const AtmosphericHaze& haze,
         const int bay, const FloatRect& pane, const float radius = 0)
     {
-        const Color light = shopWindowLight(theme, haze.colors(k_spireWindowLights[bay + 1]));
+        const Color light = haze.colors(k_spireWindowLights[bay + 1]);
         PixelPath glass;
         glass.drawRoundedRect(pane, radius, radius);
         drawSkylineGlass(frame, glass, haze.glowing(light), .65f * pane.width());
     }
 
-    void drawSkylineRoofs(const SceneFrame& frame, const HighWireTheme theme, const AtmosphericHaze& haze,
+    void drawSkylineRoofs(const SceneFrame& frame, const AtmosphericHaze& haze,
         const SkylineRoofs& roofs, const SolidColor masonry, const float lightRadius = k_distantRoofLightRadius)
     {
         frame.fillPath(roofs.silhouette, masonry);
@@ -557,7 +557,7 @@ namespace ClaFi::PathArt::HighWire
                 const float center = tip.x + bay * pitch;
                 const float head = wall.top - (bay == 0 ? .32f : .25f) * height;
                 const float sill = wall.top - .08f * height;
-                drawSpireWindow(frame, theme, haze, bay, { center - halfPane, head, center + halfPane, sill });
+                drawSpireWindow(frame, haze, bay, { center - halfPane, head, center + halfPane, sill });
             }
         }
     }
@@ -631,7 +631,7 @@ namespace ClaFi::PathArt::HighWire
         SkylineRoofs roofs;
         addDistantRoof(roofs, k_skylineTowerLayer, k_skylineTowerLot, roofBase, base);
         const CityColors colors = { avenue.theme };
-        drawSkylineRoofs(block, avenue.theme, haze, roofs, stone(colors(k_nearSkylineStone)), k_towerLightRadius);
+        drawSkylineRoofs(block, haze, roofs, stone(colors(k_nearSkylineStone)), k_towerLightRadius);
         const Color metal = ambientColor(avenue.theme, colors(0xFF423545));
         const SolidColor unlit{ haze(metal) };
         SkylinePanes amber;
@@ -849,8 +849,7 @@ namespace ClaFi::PathArt::HighWire
         drawRow(k_nearRoofline, colors(k_nearSkylineStone), near);
         drawSkylineRooms(skyline, near, { { -418, -59 }, { -410, -56 } }, { { -416, -59 } });
         const auto drawWindow = [&](const float lintel, const Color light) {
-            const Color glass = shopWindowLight(avenue.theme, light);
-            skyline.fillRectangle({ -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(glass) });
+            skyline.fillRectangle({ -462, lintel, -447, lintel + 1.1f }, SolidColor{ near.glowing(light) });
         };
         drawWindow(-65, colors(k_opticianWindowLight));
         drawWindow(-60.5f, colors(k_iceCreamWindowLight));
@@ -923,7 +922,7 @@ namespace ClaFi::PathArt::HighWire
                 // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
                 if (((i - first + 1) % 96 == 0 || i + 1 == pastLast) && !roofs.silhouette.isEmpty())
                 {
-                    drawSkylineRoofs(avenue.frame, avenue.theme, layerHaze, roofs, masonry);
+                    drawSkylineRoofs(avenue.frame, layerHaze, roofs, masonry);
                     roofs.silhouette.clear();
                     roofs.spires.clear();
                 }
@@ -972,7 +971,7 @@ namespace ClaFi::PathArt::HighWire
         for (int arch = -1; arch <= 1; ++arch)
         {
             const float center = arch * 4.0f;
-            drawSpireWindow(tower, avenue.theme, towerHaze, arch, { center - 1, k_top + 4, center + 1, k_top + 11 }, 1);
+            drawSpireWindow(tower, towerHaze, arch, { center - 1, k_top + 4, center + 1, k_top + 11 }, 1);
         }
         constexpr float k_petShopBackdropRoof{ -31.5f };
         skyline.fillRectangle({ 65, k_petShopBackdropRoof, 89, 0 }, surface(colors(0xFFA87C6E)));
@@ -1011,7 +1010,7 @@ namespace ClaFi::PathArt::HighWire
                 .count = 240,
                 .top = top,
                 .bottom = moon.y,
-                .opacity = cityPalette(avenue.theme).hasStars,
+                .opacity = .42f,
                 .bottomBrightness = .15f,
                 .occluderCenter = moon,
                 .occluderRadius = k_sunRadius
@@ -1059,7 +1058,7 @@ namespace ClaFi::PathArt::HighWire
         const Color halo = skyColors(theme).diskLight;
         if (isMoonlit(theme))
         {
-            drawMoonSurface(sky, center, radius, theme);
+            drawMoonSurface(sky, center, radius, halo);
         }
         else
         {

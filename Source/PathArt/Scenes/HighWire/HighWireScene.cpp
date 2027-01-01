@@ -160,7 +160,7 @@ namespace ClaFi::PathArt
                     icon.fillCircle(star, .75f, SolidColor{ colors(0xFFDCE7FC) });
                 }
             }
-            else if constexpr (theme == HighWireTheme::Snowfall)
+            else if constexpr (palette.hasSnow > 0)
             {
                 for (const FloatPoint snow : { FloatPoint{ -13, -9 }, { -5, -4 }, { 1, -11 }, { 5, -2 }, { 12, -8 } })
                 {
@@ -188,24 +188,13 @@ namespace ClaFi::PathArt
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
             icon.fillPath(roofs, SolidColor{ ambientColor(theme, colors(0xFF785458)) });
-            const auto drawWindows = [&](const SolidColor light, const SolidColor accent) {
-                icon.fillRectangle({ -11, 3, -8, 7 }, light);
-                icon.fillRectangle({ -16, 8, -13, 12 }, accent);
-                icon.fillRectangle({ 5, 8, 8, 12 }, light);
-                icon.fillRectangle({ 11, 5, 14, 9 }, accent);
-            };
-            if constexpr (theme == HighWireTheme::IvoryNight)
-            {
-                drawWindows({ 0xFFFFF1D2 }, { 0xFFC6DEFF });
-            }
-            else if constexpr (theme == HighWireTheme::AmberNight)
-            {
-                drawWindows({ 0xFFFFBF64 }, { 0xFFFF8787 });
-            }
-            else if constexpr (theme == HighWireTheme::MoonlitAvenue)
-            {
-                drawWindows({ 0xFFFFD3A5 }, { 0xFFEF9792 });
-            }
+            const WindowPalette& windows = windowPalette(theme);
+            const SolidColor light{ windows.pale };
+            const SolidColor accent{ Color::between(windows.tints.back(), palette.sunDisk, .40f) };
+            icon.fillRectangle({ -11, 3, -8, 7 }, light);
+            icon.fillRectangle({ -16, 8, -13, 12 }, accent);
+            icon.fillRectangle({ 5, 8, 8, 12 }, light);
+            icon.fillRectangle({ 11, 5, 14, 9 }, accent);
         }
 
         struct WeatherLayer
@@ -855,7 +844,7 @@ namespace ClaFi::PathArt
                 {
                     return;
                 }
-                const ShopKind kind = shopPaint(city.lighting, building.index).kind;
+                const ShopKind kind = shopAt(city.lighting, building.index).kind;
                 if (kind == ShopKind::Coffee)
                 {
                     drawCoffeeSteam(street, building, layerShift, cycle);

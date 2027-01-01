@@ -1462,9 +1462,7 @@ namespace ClaFi::PathArt::HighWire
         const float reach = .66f * wire.thickness;
         // Spread a subpixel rim over one pixel so it cannot fall between sample rows.
         const float radius = std::max(reach, 1 / toPixels.transformVector({ 0, 1 }).length());
-        const HighWireTheme theme = backlight.colors.theme;
-        const Color light = theme == HighWireTheme::MoonlitAvenue ? cityPalette(theme).sunDisk : backlight.rimColor;
-        const Color rim = light.withOpacity(reach / radius);
+        const Color rim = cityPalette(backlight.colors.theme).sunDisk.withOpacity(reach / radius);
         world.drawPath(cable, { PathDrawLayer{
             .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = radius },
             .brush = RadialGradient{
@@ -1810,14 +1808,9 @@ namespace ClaFi::PathArt::HighWire
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
         const CityColors colors = { avenue.theme };
-        const bool hasBlueBacklight = usesBlueMoonlight(avenue.theme) || avenue.theme == HighWireTheme::MoonlitAvenue;
-        const bool twilight = avenue.theme == HighWireTheme::Twilight;
-        const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFB5E2FF, 0xFFF9F9F9, 0xFFC7FF81 });
-        const float moonExposure = hasBlueBacklight || twilight
-            ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
-        const auto& palette = cityPalette(avenue.theme);
-        const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
-        const Color sunRim = warmSun ? Color::between(palette.sunGlow, palette.sunDisk, .65f) : palette.sunDisk;
+        const Color moonRim = colors({ 0xFFB5E2FF, 0xFFF9F9F9, 0xFFC7FF81 });
+        const float moonExposure = std::lerp(-.30f, -.50f, strength * strength);
+        const Color sunRim = cityPalette(avenue.theme).sunDisk;
         const float sunExposure = std::lerp(.665f, .30f, strength * strength);
         const Color rim = (moonlit ? moonRim : sunRim).withOpacity(std::lerp(.65f, .78f, strength));
         // Keep some daylight on the figure even as she crosses the sun.
