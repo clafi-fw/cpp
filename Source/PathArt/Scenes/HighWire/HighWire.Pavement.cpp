@@ -1138,21 +1138,16 @@ namespace ClaFi::PathArt::HighWire
                         { 1, shop.neon.withOpacity(0) } }
                 }, BlendMode::Additive);
             }
-            const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
-            const float reach = isBeyondCrosswalk ? .90f * (building.curb - avenue.roadHalfWidth) : .25f * building.curb;
-            const Color light = isBeyondCrosswalk
-                ? avenue.streetHaze(building.front).glowing(shop.windowLight).withOpacity(.44f)
-                : shop.windowLight.withOpacity(.28f);
-            // Each pool of light follows the pavement along the display glass.
-            forEachDisplayBay([&](const float start, const float end) {
-                const FloatPoint back = base(start);
-                const FloatPoint along = base(end) - back;
+            const float sidewalkWidth = building.curb - avenue.roadHalfWidth;
+            const float poolOffset = .35f * sidewalkWidth;
+            const auto drawPool = [&](const float start, const float end, const float reach, const Color light) {
+                const FloatPoint along = base(end) - base(start);
                 if (along.y <= 0)
                 {
                     return;
                 }
-                const FloatPoint center = back + along * .5f;
                 const float depth = std::lerp(building.back, building.front, std::midpoint(start, end));
+                const FloatPoint center = building.wallPoint(avenue, depth, elevation, -poolOffset);
                 const float width = reach * building.side * depth;
                 const SceneFrame pool = ground.within({ .a = width, .c = along.x, .d = along.y,
                     .e = center.x, .f = center.y });
@@ -1160,7 +1155,18 @@ namespace ClaFi::PathArt::HighWire
                     .radiusX = 1, .radiusY = 1,
                     .stops = { { 0, light }, { 1, light.withOpacity(0) } }
                 }, BlendMode::Additive);
+            };
+
+            const bool isBeyondCrosswalk = std::midpoint(building.back, building.front) < k_crosswalkMiddle;
+            const float windowReach = isBeyondCrosswalk ? .90f * sidewalkWidth : .25f * building.curb;
+            const Color light = isBeyondCrosswalk
+                ? avenue.streetHaze(building.front).glowing(shop.windowLight).withOpacity(.44f)
+                : shop.windowLight.withOpacity(.28f);
+            forEachDisplayBay([&](const float start, const float end) {
+                drawPool(start, end, windowReach, light);
             });
+            constexpr float k_overlap = .25f * (k_shopDoorEnd - k_shopDoorStart);
+            drawPool(k_shopDoorStart - k_overlap, k_shopDoorEnd + k_overlap, 1.20f * sidewalkWidth, light.faded(.65f));
         });
     }
 
