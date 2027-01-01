@@ -264,6 +264,17 @@ namespace ClaFi::PathArt::HighWire
         } };
     }
 
+    void drawPoleBaseShadow(const SceneFrame& post, const float halfWidth, const int side, const AtmosphericHaze& haze)
+    {
+        const Color shadow = haze.colors(0xFF090916).withOpacity(1 - haze.amount);
+        const FloatPoint towardCurb = {
+            -.55f * side * halfWidth,
+            .10f * halfWidth
+        };
+        post.drawGlow(towardCurb, .90f * halfWidth, shadow.faded(.68f), .38f);
+        post.drawGlow({}, .42f * halfWidth, shadow.faded(.84f), .28f);
+    }
+
     void drawStreetLamps(const Avenue& avenue, const SceneFrame& ground, const float depth)
     {
         const AtmosphericHaze haze = avenue.streetHaze(depth);
@@ -286,6 +297,7 @@ namespace ClaFi::PathArt::HighWire
             const StreetPole pole = streetPole(post, .575f, side, haze, windowLight, materials.unlitSteel);
             const StreetPole base = streetPole(post, k_streetLampBaseHalfWidth, side, haze, windowLight,
                 materials.unlitSteel);
+            drawPoleBaseShadow(post, base.halfWidth, side, haze);
             const FloatPoint lamp{ -k_streetLampReach * side, -k_streetLampHeight };
             PixelPath mast;
             mast.moveTo(0, -1.5f);
@@ -490,11 +502,11 @@ namespace ClaFi::PathArt::HighWire
             {
                 continue;
             }
-            post.fillEllipse({ .6f, 0 }, 2.45f, .85f, SolidColor{ haze(colors(0x423E3339)) });
             const CityMaterials& materials = colors.materials();
             const Color windowLight = side < 0 ? materials.petShopWindowLight : materials.iceCreamWindowLight;
             const StreetPole pole = streetPole(post, 1.1f, side, haze, windowLight, poleShadow);
             const StreetPole base = streetPole(post, k_signalBaseHalfWidth, side, haze, windowLight, poleShadow);
+            drawPoleBaseShadow(post, base.halfWidth, side, haze);
             const FloatRect shaft{ -pole.halfWidth, k_top, pole.halfWidth, 0 };
             post.fillRectangle(shaft, pole.brush);
             post.fillRectangle(shaft, poleShade(k_top, metal));

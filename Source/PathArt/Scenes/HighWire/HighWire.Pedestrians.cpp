@@ -858,10 +858,14 @@ namespace ClaFi::PathArt::HighWire
         return bounds;
     }
 
+    float curbHeightShare(const float roadOffset)
+    {
+        return std::clamp((std::abs(roadOffset) - 1) * 40, 0.0f, 1.0f);
+    }
+
     FloatPoint pedestrianBase(const Avenue& avenue, const float roadOffset, const float depth)
     {
-        const float onCurb = std::clamp((std::abs(roadOffset) - 1) * 40, 0.0f, 1.0f);
-        const float curbHeight = onCurb * k_curbHeightFraction * avenue.roadHalfWidth;
+        const float curbHeight = curbHeightShare(roadOffset) * k_curbHeightFraction * avenue.roadHalfWidth;
         return avenue.roadPoint(depth, roadOffset * avenue.roadHalfWidth, curbHeight);
     }
 
@@ -869,6 +873,8 @@ namespace ClaFi::PathArt::HighWire
     {
         return depth * avenue.roadHalfWidth / k_roadHalfWidth * pedestrianSize(index);
     }
+
+    constexpr float k_walkingFootLift{ .78f };
 
     void PedestrianFlow::Step::advanceFeet(const Avenue& avenue, const int index, const float depth)
     {
@@ -942,7 +948,7 @@ namespace ClaFi::PathArt::HighWire
                 const float lift = 4 * swing * (1 - swing) * reach;
                 foot.current = {
                     .offset = FloatPoint::between(foot.takeoffOffset, span * .5f, smoothStep(0, 1, swing)),
-                    .lift = lift * (.78f + .8f * (1 - foot.contactDuration))
+                    .lift = lift * (k_walkingFootLift + .8f * (1 - foot.contactDuration))
                 };
             }
             const float limit = k_maxReach * reach;
@@ -1271,18 +1277,35 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void drawWalkingLegs(const SceneFrame& figure, const Pedestrian& person, const WalkingStyle& style,
-        const SolidColor trousers, const SolidColor shoes, const bool isDetailed)
+        const SolidColor trousers, const SolidColor shoes, const Color shadow, const bool isDetailed)
     {
         const float direction = static_cast<float>(person.crossingDirection);
         const bool isInProfile = person.crossingDirection != 0;
         const float spread = isInProfile ? .12f : .65f;
-        for (int i = 0; i < 2; ++i)
+        const std::array hipOffsets = { -spread, spread };
+        const float shoeOffset = .28f * direction;
+
+        // The shadow sits under the walker on the road and shifts toward the curb by the shops.
+        const float shadowOffset = -std::copysign(1.25f * curbHeightShare(person.roadOffset), person.roadOffset);
+        figure.drawGlow({ shadowOffset, .45f }, 1.25f, shadow.faded(.68f), .34f);
+        if (isDetailed)
+        {
+            for (std::size_t i = 0; i < person.feet.size(); ++i)
+            {
+                const Pedestrian::Foot& pose = person.feet[i];
+                const FloatPoint contact = {
+                    hipOffsets[i] + pose.offset.x + shoeOffset,
+                    pose.offset.y + .42f
+                };
+                const float opacity = .78f * smoothStep(k_walkingFootLift, 0, pose.lift);
+                figure.drawGlow(contact, .56f, shadow.faded(opacity), isInProfile ? .45f : .56f);
+            }
+        }
+
+        for (std::size_t i = 0; i < person.feet.size(); ++i)
         {
             const Pedestrian::Foot& pose = person.feet[i];
-            const FloatPoint hip = {
-                (2 * i - 1) * spread,
-                style.hip
-            };
+            const FloatPoint hip = { hipOffsets[i], style.hip };
             const FloatPoint foot = {
                 hip.x + pose.offset.x,
                 pose.offset.y - pose.lift
@@ -1302,7 +1325,7 @@ namespace ClaFi::PathArt::HighWire
             }
             if (isDetailed)
             {
-                const float center = foot.x + .28f * direction;
+                const float center = foot.x + shoeOffset;
                 const float width = isInProfile ? .43f : .15f;
                 figure.drawLine({ center - width, foot.y + .15f }, { center + width, foot.y + .15f }, shoes, .71f);
             }
@@ -1369,7 +1392,7 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
-    // Include the runner's stride, carried bags and the shadow at a display.
+    // Include the runner's stride, carried bags and the shadow.
     const FloatRect k_footprint{ -5, -11, 5, 3 };
 
     void drawPedestrian(const SceneFrame& figure, const Pedestrian& person, const FloatRect footprint,
@@ -1406,17 +1429,11 @@ namespace ClaFi::PathArt::HighWire
         style.sleeveWidth *= build;
         const bool isDetailed = figure.toCanvas.getScaleFactor() > 1.4f;
         const bool isInProfile = person.crossingDirection != 0;
-        const bool isByShop = person.walkingPastDisplay;
         const float direction = static_cast<float>(person.crossingDirection);
         const SolidColor trousers = { surfaceColor(colors(k_trousers[(index / 3) % k_trousers.size()]), .07f) };
         const SolidColor shoes = { surfaceColor(colors(0xFF302938), .03f) };
-        if (isByShop || windowLight > 0)
-        {
-            const float shadow = isByShop ? .48f : windowLight;
-            figure.fillEllipse({ 0, .28f }, 2.45f, .52f,
-                SolidColor{ colors.materials().cityShadow.withOpacity(shadow) });
-        }
-        drawWalkingLegs(figure, person, style, trousers, shoes, isDetailed);
+        const Color shadow = colors(0xFF090916).withOpacity(1 - haze.amount);
+        drawWalkingLegs(figure, person, style, trousers, shoes, shadow, isDetailed);
 
         const bool hasSkirt = style.outfit == Outfit::Skirt;
         const bool hasCoat = style.outfit == Outfit::Overcoat;
