@@ -1931,7 +1931,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float x = .04f + (k_windowBays - .08f) * sample();
                 const float y = .04f + (heightInStories - .08f) * sample();
-                const float size = sample() < .25f ? .014f : .0075f;
+                const float size = sample() < .25f ? .010f : .005f;
                 const float width = size * (.35f + sample());
                 const float rise = size * (sample() - .5f);
                 const float storyHeight = std::lerp(storyHeightAtStart, storyHeightAtEnd, x / k_windowBays);
@@ -1958,14 +1958,14 @@ namespace ClaFi::PathArt::HighWire
         const Color pale = wearTint(plaster, haze(stone));
         const Color dark = wearTint(plaster, shade);
         const float lightStrength = exposure * wearStrength;
-        const auto speck = [&](const Color tint, const float opacity) {
+        const auto grainColor = [&](const Color tint, const float opacity) {
             // More coverage blocks more grazing light. Less tint keeps the same contrast in shade.
             constexpr float k_contrast{ 1.5f };
             const float coverage = std::min(1.0f, opacity * k_contrast);
             return Color::between(plaster, tint, 1 / k_contrast).withOpacity(coverage);
         };
         drawPlasterGrain(frame, point, facade, building.heightInStories - k_shopFacadeFloors,
-            speck(pale, (isEndWall ? .33f : .51f) * lightStrength), speck(dark, .66f * wearStrength));
+            grainColor(pale, (isEndWall ? .33f : .51f) * lightStrength), grainColor(dark, .66f * wearStrength));
         const int firstSeed = facade * 256;
         const int rows = building.floors - k_shopFacadeFloors;
         PixelPath stains;
