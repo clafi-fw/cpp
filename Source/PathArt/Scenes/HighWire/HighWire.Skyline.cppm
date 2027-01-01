@@ -30,6 +30,7 @@ namespace ClaFi::PathArt::HighWire
     export void drawNightStars(const Avenue&, float cycleTime, float top);
 
     export void drawSky(const Avenue&);
+    export void drawSkyHalo(const Avenue&);
     export void drawReflectedDisk(const SceneFrame&, HighWireTheme, FloatPoint center, float radius);
 
     export class Moon

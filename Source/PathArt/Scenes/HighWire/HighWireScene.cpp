@@ -314,9 +314,6 @@ namespace ClaFi::PathArt
             {
                 drawDistantRoofs(avenue);
                 drawRoadSurface(avenue);
-                const float trackY = avenue.roadPoint(k_tunnelDepth, 0).y
-                    + trackBaseY(projection.distanceToHorizon) * projection.scale;
-                drawSkylineBlock(avenue, trackY);
             }
             forEachBuilding(avenue, k_buildingLayerEdges[layer], k_buildingLayerEdges[layer + 1], [&](const Building& building) {
                 if (!projection.reachesBuilding(building.back))
@@ -329,6 +326,14 @@ namespace ClaFi::PathArt
         void drawPavement(const Avenue& avenue)
         {
             drawStreetDetails(avenue, avenue.frame);
+        }
+
+        void drawBridgeBlock(const Avenue& avenue)
+        {
+            const BridgeShadow projection{ avenue };
+            const float trackY = avenue.roadPoint(k_tunnelDepth, 0).y
+                + trackBaseY(projection.distanceToHorizon) * projection.scale;
+            drawSkylineBlock(avenue, trackY);
         }
 
         void drawBridgeFacades(const Avenue& avenue)
@@ -478,6 +483,7 @@ namespace ClaFi::PathArt
             cityLayer<drawBuildings<2>>(theme), cityLayer<drawBuildings<3>>(theme),
             cityLayer<drawBuildings<4>>(theme)
         },
+        bridgeBlock{ cityLayer<drawBridgeBlock>(theme) },
         bridgeFacades{ cityLayer<drawBridgeFacades>(theme) },
         windowReflections{ makeWindowReflections(theme) }
     {
@@ -491,6 +497,7 @@ namespace ClaFi::PathArt
         {
             visit(layer);
         }
+        visit(bridgeBlock);
         visit(bridgeFacades);
         if (pavement)
         {
@@ -760,6 +767,7 @@ namespace ClaFi::PathArt
             drawCityLightning(street, weather.bounds, m_themes.worn(), cycle);
         }
         city.buildings.front().draw(frame, distantShift, viewDetail);
+        drawSkyHalo(street);
         city.clouds.draw(street, animation.time.seconds(cycleDuration()));
         const SceneFrame ground = roadFrame(street, citySway);
         const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
@@ -824,6 +832,7 @@ namespace ClaFi::PathArt
         {
             lamps.draw();
         }
+        city.bridgeBlock.draw(frame, citySway * (k_horizonParallax + k_tunnelDepth), viewDetail);
         drawRailwayBridge(street, bridge, projection.distanceToHorizon, trainX);
         drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);

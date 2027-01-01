@@ -474,7 +474,7 @@ namespace ClaFi::PathArt::HighWire
             case HighWireTheme::Twilight:
                 return Color::between(k_twilightUpperSky, 0xFFA85B8A, .75f);
             case HighWireTheme::MoonlitAvenue:
-                return 0xFF495669;
+                return 0xFF233444;
             default:
                 return cityPalette(theme).skyBottom;
         }

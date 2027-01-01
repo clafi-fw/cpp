@@ -620,9 +620,9 @@ namespace ClaFi::PathArt::HighWire
         const float top = roofBase + 6 * k_skylineTowerLayer - lift;
         const int towerFloors = static_cast<int>(std::round((trackY - top) / k_storyHeight));
         const float story = (trackY - top) / towerFloors;
-        // Extend the walls under the cross street so camera sway cannot open a gap at the curb.
+        // The cross street covers the bottom of the walls at the curb.
         const float base = trackY + story;
-        const AtmosphericHaze haze = avenue.streetHaze(k_skylineTowerDepth);
+        const AtmosphericHaze haze = avenue.streetHaze(k_tunnelDepth);
         const float offset = avenue.roadCenterX(k_tunnelDepth) - (k_left + k_distantSpireCenter * k_width);
         const SceneFrame block = avenue.frame.within(Matrix3x2::Translation(offset, 0));
         const auto stone = [&](const Color color) {
@@ -1044,10 +1044,14 @@ namespace ClaFi::PathArt::HighWire
                 { 0, palette.skyTop }, { .19f, colors.upper }, { .405f, palette.skyBottom },
                 { .55f, colors.lower }, { .70f, colors.horizon }, { 1, colors.base }
             } });
-            const Color halo = colors.diskLight;
-            sky.fillCircle(sun, k_sunRadius, SolidColor{ diskPaint(innerHalo(halo)) });
-            drawDiskHalo(sky, sun, k_sunRadius, 205, halo);
+            sky.fillCircle(sun, k_sunRadius, SolidColor{ diskPaint(innerHalo(colors.diskLight)) });
         }
+    }
+
+    void drawSkyHalo(const Avenue& avenue)
+    {
+        const float reach = isMoonlit(avenue.theme) ? k_moonHaloRadius : 205.0f;
+        drawDiskHalo(avenue.frame, sunPosition(avenue), k_sunRadius, reach, skyColors(avenue.theme).diskLight);
     }
 
     void drawReflectedDisk(const SceneFrame& sky, const HighWireTheme theme, const FloatPoint center, const float radius)
@@ -1093,7 +1097,6 @@ namespace ClaFi::PathArt::HighWire
             };
             m_surface.draw(moon, {}, SceneLayer::ZoomDetail::Prepared);
         }
-        drawDiskHalo(frame, disk.center(), k_sunRadius, k_moonHaloRadius, skyColors(avenue.theme).diskLight);
     }
 
     CloudBanks::CloudBanks(const HighWireTheme theme)
