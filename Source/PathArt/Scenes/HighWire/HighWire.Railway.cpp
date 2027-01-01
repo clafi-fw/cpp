@@ -183,7 +183,7 @@ namespace ClaFi::PathArt::HighWire
 
     float bridgeLightExposure(const HighWireTheme theme)
     {
-        return std::lerp(.5f, 1.0f, lampExposure(theme));
+        return std::lerp(.5f, 1.0f, lampExposure(theme)) * cityLighting(theme).artificialLightScale;
     }
 
     void drawTunnelLights(const Avenue& avenue, const SceneFrame& bridge, const float back)
@@ -353,14 +353,14 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_signSpacing{ 97 };
         constexpr float k_signHalfHeight{ 10 };
         const CityColors colors = haze.colors;
-        const SolidColor ink{ haze(colors(0xFF171827)) };
-        const SolidColor white{ haze.glowing(colors(0xFFF4EBD5)) };
+        const SolidColor ink{ haze(colors.sign(0xFF171827)) };
+        const SolidColor white{ haze.glowing(colors.sign(0xFFF4EBD5)) };
         const SolidColor shadow{ haze(colors.materials().cityShadow).withOpacity(.65f) };
         const SceneFrame warning = bridge.within(Matrix3x2::Translation(0, k_signY));
         const SceneFrame diamond = warning.within(Matrix3x2::Rotation(k_2Pi / 8));
         diamond.fillRoundedRectangle({ -8, -8, 10, 10 }, 1.4f, shadow);
         diamond.fillRoundedRectangle({ -9, -9, 9, 9 }, 1.4f, ink);
-        diamond.fillRoundedRectangle({ -8, -8, 8, 8 }, 1, SolidColor{ haze.glowing(colors(0xFFF3BD53)) });
+        diamond.fillRoundedRectangle({ -8, -8, 8, 8 }, 1, SolidColor{ haze.glowing(colors.sign(0xFFF3BD53)) });
         PixelPath narrowing;
         for (const int side : { -1, 1 })
         {
@@ -373,7 +373,7 @@ namespace ClaFi::PathArt::HighWire
 
         const SceneFrame speedLimit = bridge.within(Matrix3x2::Translation(-k_signSpacing, k_signY));
         speedLimit.fillCircle({ 0, 1.5f }, k_signHalfHeight, shadow);
-        speedLimit.fillCircle({}, k_signHalfHeight, SolidColor{ haze.glowing(colors(0xFFE34638)) });
+        speedLimit.fillCircle({}, k_signHalfHeight, SolidColor{ haze.glowing(colors.sign(0xFFE34638)) });
         speedLimit.fillCircle({}, 7.5f, white);
         PixelPath forty;
         forty.drawRoundedRect({ 1, -3.4f, 5.1f, 3.4f }, 2, 2);
@@ -387,7 +387,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint extent = { k_signHalfHeight, k_signHalfHeight };
         tunnel.fillRoundedRectangle(FloatRect::FromCenter({ 0, 1.5f }, extent), 1.7f, shadow);
         tunnel.fillRoundedRectangle(FloatRect::FromCenter({}, extent), 1.7f, white);
-        tunnel.fillRoundedRectangle({ -9, -9, 9, 9 }, 1.2f, SolidColor{ haze.glowing(colors(0xFF32658B)) });
+        tunnel.fillRoundedRectangle({ -9, -9, 9, 9 }, 1.2f, SolidColor{ haze.glowing(colors.sign(0xFF32658B)) });
         PixelPath portal;
         portal.moveTo(-7, 6);
         portal.lineTo(-7, 0);

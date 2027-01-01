@@ -44,8 +44,8 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint center = avenue.roadPoint(k_depth, -.89f * avenue.roadHalfWidth);
         const float scale = k_depth * avenue.roadHalfWidth / k_roadHalfWidth;
         const AtmosphericHaze haze = avenue.streetHaze(k_depth);
-        const Color pad = haze.glowing(haze.colors(k_petShopNeon));
-        const Color toes = haze.glowing(haze.colors(k_shopNeonAccent));
+        const Color pad = haze.glowing(haze.colors.sign(k_petShopNeon));
+        const Color toes = haze.glowing(haze.colors.sign(k_shopNeonAccent));
         ground.drawGlow(center, 16 * scale, pad.withOpacity(.11f), 1.9f, BlendMode::Additive);
         ground.drawGlow(center, 11 * scale, pad.withOpacity(.09f), 2.8f, BlendMode::Additive);
         for (const int side : { -1, 1 })
@@ -66,9 +66,12 @@ namespace ClaFi::PathArt::HighWire
         const CityColors colors = { avenue.theme };
         const StreetLighting& lighting = cityLighting(avenue.theme).street;
         const Color white = lighting.lanePaint;
-        const Color farPaint = Color::between(ambientColor(avenue.theme, colors(0xFFF9D7B5)), white, .50f);
-        const Color nearPaint = Color::between(ambientColor(avenue.theme, colors(0xFF786E74)), white, .65f);
-        const Color yellow = lighting.centerPaint;
+        const auto lanePaint = [&](const Color base, const float share) {
+            return lighting.roadTint.apply(Color::between(ambientColor(avenue.theme, base), white, share));
+        };
+        const Color farPaint = lanePaint(colors(0xFFF9D7B5), .50f);
+        const Color nearPaint = lanePaint(colors(0xFF786E74), .65f);
+        const Color yellow = lighting.roadTint.apply(lighting.centerPaint);
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 const Color paint = avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
@@ -549,9 +552,10 @@ namespace ClaFi::PathArt::HighWire
         return curbs;
     }
 
-    constexpr Color roadworkLight(const CityColors colors)
+    Color roadworkLight(const CityColors colors)
     {
-        return Color::between(colors.materials().sideStreetCafeWindowLight, colors(0xFF00A191), .5f);
+        const Color light = Color::between(colors.materials().sideStreetCafeWindowLight, colors(0xFF00A191), .5f);
+        return colors.emission(cityLighting(colors.theme).storefrontTint.apply(light));
     }
 
     void drawTrafficCone(const CityColors colors, const SceneFrame& cone, const auto& paint)
@@ -593,7 +597,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawRoadworkSign(const CityColors colors, const SceneFrame& base, const FloatPoint along, const auto& paint)
     {
-        const SolidColor ink{ paint(colors(0xFF191925)) };
+        const SolidColor ink{ paint(colors.sign(0xFF191925)) };
         const SolidColor steel{ paint(colors(0xFFA19794)) };
         const SceneFrame stand = base.within({ .a = along.x, .b = along.y, .d = 1 });
         base.fillEllipse({ -.6f, .2f }, 4.9f, 1.3f, SolidColor{ colors(0x60080714) }, std::atan2(along.y, along.x));
@@ -606,10 +610,10 @@ namespace ClaFi::PathArt::HighWire
         const SceneFrame sign = stand.within(Matrix3x2::Translation(0, -10.5f));
         const SceneFrame diamond = sign.within(Matrix3x2::Rotation(std::numbers::pi_v<float> / 4));
         const Brush orange = LinearGradient{ { -5, -5 }, { 5, 5 }, {
-            { 0, paint(colors(0xFFFFAC48)) }, { 1, paint(colors(0xFFF47624)) }
+            { 0, paint(colors.sign(0xFFFFAC48)) }, { 1, paint(colors.sign(0xFFF47624)) }
         } };
         const SceneFrame back = diamond.within(Matrix3x2::Translation(-.48f, .13f));
-        back.fillRoundedRectangle({ -4.95f, -4.95f, 4.95f, 4.95f }, .6f, SolidColor{ paint(colors(0xFF63463C)) });
+        back.fillRoundedRectangle({ -4.95f, -4.95f, 4.95f, 4.95f }, .6f, SolidColor{ paint(colors.sign(0xFF63463C)) });
         diamond.fillRoundedRectangle({ -4.95f, -4.95f, 4.95f, 4.95f }, .6f, orange);
         diamond.fillRoundedRectangle({ -4.65f, -4.65f, 4.65f, 4.65f }, .45f, ink);
         diamond.fillRoundedRectangle({ -4.28f, -4.28f, 4.28f, 4.28f }, .3f, orange);
@@ -656,7 +660,7 @@ namespace ClaFi::PathArt::HighWire
 
     [[nodiscard]] Color roadworkColor(const CityColors colors, const Color color)
     {
-        // The orange vest reflects less turquoise light than its pale stripes.
+        // The orange vest reflects less light from the cafe than its pale stripes.
         const float reflectance = std::min(color.green, color.blue) / 255.0f;
         const Color reflected = Color::between(0xFF000000, roadworkLight(colors), reflectance);
         return Color::between(color, reflected, .25f);
@@ -1019,8 +1023,10 @@ namespace ClaFi::PathArt::HighWire
     {
         const DrillSite site = drillSite(avenue);
         const AtmosphericHaze haze = avenue.streetHaze(site.depth);
+        const StreetLighting& lighting = cityLighting(avenue.theme).street;
         const auto paint = [&](const CitySwatch& swatch) {
-            const Color shaded = Color::between(haze.colors(swatch), haze.colors.materials().cityShadow,
+            const Color color = lighting.roadTint.apply(haze.colors(swatch));
+            const Color shaded = Color::between(color, haze.colors.materials().cityShadow,
                 .24f * avenueShadeAtDepth(site.depth));
             const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);
             return haze(roadworkColor(haze.colors, lit));
@@ -1071,7 +1077,7 @@ namespace ClaFi::PathArt::HighWire
         drawSleeve(-1, { -5.4f, -15.2f }, 3.83f, 0xFF576682);
         drawJackhammer(worker, recoil, paint);
         drawJackhammerDust(worker, strikes, paint(0xFFB8E8D9));
-        const Color spark = haze.glowing(haze.colors(0xFFFFF6D6));
+        const Color spark = addLight(haze.colors(0xFFFFF6D6), haze.scatteredLight());
         for (int index = 0; index < 5; ++index)
         {
             const float flight = fractionalPart(3 * k_sceneSeconds * cycle + (index % 3) / 3.0f);
@@ -1118,6 +1124,7 @@ namespace ClaFi::PathArt::HighWire
 
     void drawShopLights(const Avenue& avenue, const SceneFrame& ground)
     {
+        const CityColors colors = { avenue.theme };
         const float elevation = avenue.height - avenue.horizon - k_curbHeightFraction * avenue.roadHalfWidth;
         forEachBuilding(avenue, k_tunnelDepth, std::numeric_limits<float>::infinity(), [&](const Building& building) {
             const Shop shop = shopAt(avenue.theme, building.index);
@@ -1133,10 +1140,11 @@ namespace ClaFi::PathArt::HighWire
                 const float reach = .90f * avenue.roadHalfWidth * k_depth;
                 const SceneFrame spill = ground.within({ .a = reach, .c = along.x, .d = along.y,
                     .e = center.x, .f = center.y });
+                const Color neon = colors.emission(shop.neon);
                 spill.fillRectangle({ -1, -1, 1, 1 }, RadialGradient{
                     .radiusX = 1, .radiusY = 1,
-                    .stops = { { 0, shop.neon.withOpacity(.23f) }, { .55f, shop.neon.withOpacity(.125f) },
-                        { 1, shop.neon.withOpacity(0) } }
+                    .stops = { { 0, neon.withOpacity(.23f) }, { .55f, neon.withOpacity(.125f) },
+                        { 1, neon.withOpacity(0) } }
                 }, BlendMode::Additive);
             }
             const float sidewalkWidth = building.curb - avenue.roadHalfWidth;
@@ -1162,7 +1170,7 @@ namespace ClaFi::PathArt::HighWire
             const float windowReach = isBeyondCrosswalk ? .90f * sidewalkWidth : .25f * building.curb;
             const Color light = isBeyondCrosswalk
                 ? avenue.streetHaze(building.front).glowing(shop.windowLight).withOpacity(.44f)
-                : shop.windowLight.withOpacity(.28f);
+                : colors.emission(shop.windowLight).withOpacity(.28f);
             forEachDisplayBay([&](const float start, const float end) {
                 drawPool(start, end, windowReach, light);
             });
@@ -1215,6 +1223,7 @@ namespace ClaFi::PathArt::HighWire
 
     Color lampLitPaint(const Avenue& avenue, const float depth, const float lateral, Color paint)
     {
+        const float exposure = cityLighting(avenue.theme).artificialLightScale;
         // Sample both beams where the crosswalk lights overlap.
         const auto illuminate = [&](const float lamp, const LampPool& pool) {
             const float along = (depth - lamp) / (lamp * pool.halfDepth);
@@ -1228,7 +1237,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 const float across = (offset - side * pool.offset) / pool.halfWidth;
                 const float falloff = std::max(0.0f, 1 - std::sqrt(across * across + along * along));
-                paint.blend(CityColors{ avenue.theme }(pool.light), pool.opacity * falloff);
+                paint.blend(CityColors{ avenue.theme }(pool.light), pool.opacity * falloff * exposure);
             }
         };
         for (const float lamp : k_streetLampDepths)
@@ -1297,9 +1306,10 @@ namespace ClaFi::PathArt::HighWire
         const RoadPaint paint = roadPaint(avenue, k_opacity);
         frame.fillPath(marks.center, paint.yellow);
         frame.fillPath(marks.lanes, paint.white);
-        const float light = cityLighting(avenue.theme).street.crossingLightShare;
+        const StreetLighting& lighting = cityLighting(avenue.theme).street;
         const CityColors colors = { avenue.theme };
-        const Color crossing = Color::between(colors.materials().crosswalkPaint, colors(k_crosswalkLight), light);
+        const Color white = lighting.roadTint.apply(colors.materials().crosswalkPaint);
+        const Color crossing = Color::between(white, colors(k_crosswalkLight), lighting.crossingLightShare);
         const Color stripes = avenue.streetHaze(k_crosswalkMiddle).reflective(crossing);
         frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(k_opacity) });
     }

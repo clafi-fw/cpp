@@ -1413,7 +1413,8 @@ namespace ClaFi::PathArt::HighWire
         const CityColors colors = { avenue.theme };
         const float windowLight = smoothStep(k_crosswalkMiddle, k_streetLampDepths.back(), person.depth)
             * .48f * smoothStep(.83f, 1.30f, person.roadOffset);
-        const float illumination = std::max(crosswalkIllumination(person), windowLight);
+        const float illumination = std::max(crosswalkIllumination(person), windowLight)
+            * cityLighting(avenue.theme).artificialLightScale;
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
         const AtmosphericHaze haze = avenue.streetHaze(person.depth);
         const auto surfaceColor = [&](const Color color, const float exposure) {

@@ -44,8 +44,8 @@ namespace ClaFi::PathArt::HighWire
 
     Color pedestrianSignalLight(const CityColors colors, const float phase)
     {
-        constexpr CitySwatch k_walkSignalGreen{ 0xFF79DCAC };
-        return isWalkPhase(phase) ? colors(k_walkSignalGreen) : colors.materials().pedestrianStop;
+        const StreetLighting& lighting = cityLighting(colors.theme).street;
+        return isWalkPhase(phase) ? lighting.roadTint.apply(colors(0xFF79DCAC)) : colors.materials().pedestrianStop;
     }
 
     struct SignalLamp
@@ -59,10 +59,11 @@ namespace ClaFi::PathArt::HighWire
 
     SignalLamps vehicleSignalLamps(const CityColors colors, const float phase, const float greenStart)
     {
+        const Color green = cityLighting(colors.theme).street.roadTint.apply(colors(0xFF67D6A3));
         return {
             SignalLamp{ 4, colors.materials().trafficStop, phase < greenStart },
             SignalLamp{ 12.6f, colors(0xFFFFBF43), phase >= k_amberStart },
-            SignalLamp{ 21.2f, colors(0xFF67D6A3), phase >= greenStart && phase < k_amberStart }
+            SignalLamp{ 21.2f, green, phase >= greenStart && phase < k_amberStart }
         };
     }
 
@@ -231,8 +232,11 @@ namespace ClaFi::PathArt::HighWire
         const CityColors colors = haze.colors;
         constexpr float k_minWidthPixels = 1.5f;
         constexpr float k_shadedWidthPixels = 4.0f;
+        const auto& lighting = cityLighting(colors.theme);
+        const Color reflected = lighting.storefrontTint.apply(windowLight);
         const auto finish = [&](const Color paint, const float exposure) {
-            return windowLight.isTransparent() ? paint : Color::between(shadow, windowLight, exposure);
+            return windowLight.isTransparent() ? paint
+                : Color::between(shadow, reflected, exposure * lighting.artificialLightScale);
         };
         const Color flatColor = finish(colors(0xFF6E5F66), .36f);
         const Matrix3x2 toPixels = post.canvas.transform() * post.toCanvas;
@@ -369,15 +373,17 @@ namespace ClaFi::PathArt::HighWire
     void drawCrosswalkSign(const SceneFrame& sign, const AtmosphericHaze& haze)
     {
         const CityColors colors = haze.colors;
-        sign.fillRoundedRectangle({ -5.3f, -5.3f, 5.3f, 5.3f }, .7f, SolidColor{ haze.reflective(colors(0xFFBEB9AF)) });
-        sign.fillRoundedRectangle({ -4.9f, -4.9f, 4.9f, 4.9f }, .5f, SolidColor{ haze.reflective(colors(0xFF41657E)) });
+        const SolidColor rim{ haze.reflective(colors.sign(0xFFBEB9AF)) };
+        const SolidColor field{ haze.reflective(colors.sign(0xFF41657E)) };
+        sign.fillRoundedRectangle({ -5.3f, -5.3f, 5.3f, 5.3f }, .7f, rim);
+        sign.fillRoundedRectangle({ -4.9f, -4.9f, 4.9f, 4.9f }, .5f, field);
         PixelPath triangle;
         triangle.moveTo(0, -4.3f);
         triangle.lineTo(4.5f, 3.8f);
         triangle.lineTo(-4.5f, 3.8f);
         triangle.close();
-        sign.fillPath(triangle, SolidColor{ haze.reflective(colors(0xFFF1E8D6)) });
-        const SolidColor ink{ haze(colors(0xFF343944)) };
+        sign.fillPath(triangle, SolidColor{ haze.reflective(colors.sign(0xFFF1E8D6)) });
+        const SolidColor ink{ haze(colors.sign(0xFF343944)) };
         sign.fillCircle({ .65f, -1.8f }, .63f, ink);
         PixelPath figure;
         figure.moveTo(.35f, -.8f);
@@ -398,9 +404,10 @@ namespace ClaFi::PathArt::HighWire
     {
         const CityColors colors = haze.colors;
         const SceneFrame diamond = sign.within(Matrix3x2::Rotation(k_2Pi / 8));
-        const SolidColor ink{ haze(colors(0xFF3E3536)) };
+        const SolidColor ink{ haze(colors.sign(0xFF3E3536)) };
         diamond.fillRoundedRectangle({ -3.9f, -3.9f, 3.9f, 3.9f }, .5f, ink);
-        diamond.fillRoundedRectangle({ -3.5f, -3.5f, 3.5f, 3.5f }, .35f, SolidColor{ haze.reflective(colors(0xFFEBC77D)) });
+        const SolidColor field{ haze.reflective(colors.sign(0xFFEBC77D)) };
+        diamond.fillRoundedRectangle({ -3.5f, -3.5f, 3.5f, 3.5f }, .35f, field);
 
         PixelPath arrow;
         arrow.moveTo(1.25f, -2.85f);

@@ -51,6 +51,14 @@ namespace ClaFi::PathArt::HighWire
         };
     }
 
+    Color CityColors::emission(const Color color) const
+    {
+        const float scale = cityLighting(theme).artificialLightScale;
+        if (scale == 1)
+            return color;
+        return LinearLight::From(color, scale).displayColor().withAlpha(color.alpha);
+    }
+
     LinearLight AtmosphericHaze::scatteredLight(const float exposure) const
     {
         return LinearLight::From(air, amount * exposure);
@@ -58,7 +66,7 @@ namespace ClaFi::PathArt::HighWire
 
     Color AtmosphericHaze::glowing(const Color color) const
     {
-        return addLight(color, scatteredLight());
+        return addLight(colors.emission(color), scatteredLight());
     }
 
     float maxCameraTravel(const FloatPoint size)

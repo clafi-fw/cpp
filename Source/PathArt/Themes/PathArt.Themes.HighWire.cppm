@@ -222,7 +222,7 @@ namespace ClaFi::PathArt::Themes::City
     constexpr ColorByte AmbientChannel::apply(const Color color) const
     {
         const int sum = red * color.red + green * color.green + blue * color.blue;
-        return static_cast<ColorByte>(offset + sum / divisor);
+        return static_cast<ColorByte>(std::clamp(offset + sum / divisor, 0, 255));
     }
 
     export struct AmbientLight
@@ -315,6 +315,7 @@ namespace ClaFi::PathArt::Themes::City
 
     export struct StreetLighting
     {
+        AmbientLight roadTint{};
         Color lanePaint{};
         Color centerPaint{};
         Color asphaltLight{};
@@ -361,6 +362,9 @@ namespace ClaFi::PathArt::Themes::City
         Color windowSky{};
         Color windowHorizon{};
         float haloRadius{};
+        float artificialLightScale{ 1 };
+        AmbientLight storefrontTint{};
+        AmbientLight signTint{};
         StreetLighting street{};
         VehicleLighting vehicle{};
         WalkerLighting walker{};
@@ -467,6 +471,9 @@ namespace ClaFi::PathArt::Themes::City
         MaterialStyle materialStyle{};
         AmbientLight ambient{};
         Color streetAir{ ambient.apply(materials().tint(0xFFB78773)) };
+        float halfContrastDistance{ 7.5f };
+        float wallLightOpacity{ .36f };
+        Color shopSignEnamel{ materials().tint(0xFF352D39) };
         Windows windows{};
         Dress dress{};
         Skin skin{};
@@ -499,19 +506,24 @@ namespace ClaFi::PathArt::Themes::City
     {
         const SceneTheme palette = {
             .name = L"Sunset",
-            .skyTop = 0xFF966F80,
-            .skyBottom = 0xFFFFCA88,
-            .sunDisk = 0xFFFFF7C8,
-            .sunGlow = 0x24FFEDB4,
-            .cloud = 0x48FFE2B3,
-            .asphaltFar = 0xFFA98673,
+            .skyTop = 0xFF805651,
+            .skyBottom = 0xFFFFBF5E,
+            .sunDisk = 0xFFFFE6A3,
+            .sunGlow = 0x39FFFADE,
+            .cloud = 0x68FFE7B3,
+            .asphaltFar = 0xFFBC7341,
             .asphaltNear = 0xFF0E0E18,
             .petal1 = 0xFFFFDBE5,
             .petal2 = 0xFFEC87AB
         };
-        return {
+        Palette result = {
             .scene = palette,
-            .sky = { 0xFFEAA289, 0xFFF8A665, 0xFFC98A79, 0xFF665261, 0xFFFFE4A1, 0x1ABC8491 },
+            .sky = { 0xFFE4945E, 0xFFFF9D40, 0xFFF07830, 0xFF5C3A39, 0xFFFFCD75, 0x32A96550 },
+            .ambient = { { 6, 0, 0, 8 }, { 0, 5, 0, 8 }, { 1, 0, 3, 8 } },
+            .streetAir = 0xFFAF6536,
+            .halfContrastDistance = 11.0f,
+            .wallLightOpacity = .52f,
+            .shopSignEnamel = 0xFF191213,
             .windows = { 0xFFE6B07F, 0xFFE6B07F, k_roomTints },
             .dress = {
                 0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
@@ -522,14 +534,25 @@ namespace ClaFi::PathArt::Themes::City
             .readoutSeries = 0xFF533B50,
             .readoutInk = 0xFF312630
         };
+        result.lighting.artificialLightScale = .45f;
+        result.lighting.storefrontTint = { { 8, 10, 2, 16 }, { 2, 12, 1, 16 }, { 0, 1, 10, 16 } };
+        result.lighting.signTint = { { 11, 10, 1, 16 }, { 2, 12, 1, 16 }, { 0, 2, 8, 16 } };
+        result.lighting.street.roadTint = { { 15, 3, 1, 16 }, { 1, 14, 0, 16 }, { 0, 1, 8, 16 } };
+        result.lighting.street.gantryShadow = 0xFF100C0B;
+        result.lighting.street.gantrySteel = 0xFF271D19;
+        result.lighting.street.gantryRim = 0xFF3A2A24;
+        result.lighting.walker.cable = 0xFF0D0908;
+        result.lighting.walker.exposure = -.22f;
+        result.lighting.walker.crossingExposure = -.44f;
+        return result;
     }
 
     constexpr Palette cityNight(const std::wstring_view name, const Windows& windows, const Color series)
     {
         const SceneTheme palette = {
             .name = name,
-            .skyTop = 0xFF0B1028,
-            .skyBottom = 0xFF667493,
+            .skyTop = 0xFF080D21,
+            .skyBottom = 0xFF536589,
             .sunDisk = 0xFFF4F6F1,
             .sunGlow = 0x3DD0E6FF,
             .cloud = 0x388998BC,
@@ -541,8 +564,9 @@ namespace ClaFi::PathArt::Themes::City
         };
         return {
             .scene = palette,
-            .sky = { 0xFF172346, 0xFF334972, palette.skyBottom, 0xFF252E49, 0xFF8FBBEC, 0x201A2444 },
-            .ambient = { { 1, 0, 1, 6 }, { 0, 3, 1, 8 }, { 1, 0, 4, 6 } },
+            .sky = { 0xFF122044, 0xFF293F69, palette.skyBottom, 0xFF1E2841, 0xFF8FBBEC, 0x201A2444 },
+            .ambient = { { 1, 0, 1, 7 }, { 0, 3, 1, 9 }, { 1, 0, 4, 7 } },
+            .halfContrastDistance = 8.75f,
             .windows = windows,
             .dress = k_nightDress,
             .skin = k_nightSkin,
@@ -556,8 +580,8 @@ namespace ClaFi::PathArt::Themes::City
     {
         const SceneTheme palette = {
             .name = L"Dawn",
-            .skyTop = 0xFF594E8C,
-            .skyBottom = 0xFFE18DA4,
+            .skyTop = 0xFF484071,
+            .skyBottom = 0xFFD98498,
             .sunDisk = 0xFFFFFBE8,
             .sunGlow = 0x33FFE6CB,
             .cloud = 0x67FFF5E8,
@@ -569,9 +593,11 @@ namespace ClaFi::PathArt::Themes::City
         };
         return {
             .scene = palette,
-            .sky = { 0xFF9D78B6, 0xFFEFB292, 0xFFD7989F, 0xFF9B7596, 0xFFFFD1AE, 0x37CD75A6 },
-            .ambient = { { 6, 0, 1, 8, 16 }, { 0, 5, 1, 8, 8 }, { 2, 0, 5, 8, 27 } },
-            .streetAir = palette.skyBottom,
+            .sky = { 0xFF916CA5, 0xFFF6B08E, 0xFFD88E8F, 0xFF7D5D80, 0xFFFBD2B4, 0x37BF7FA1 },
+            .ambient = { { 6, 0, 1, 8, 5 }, { 0, 5, 1, 8, 3 }, { 2, 0, 5, 8, 14 } },
+            .streetAir = 0xFFBE7C88,
+            .halfContrastDistance = 11.0f,
+            .wallLightOpacity = .41f,
             .windows = { 0xFFEDA2A5, 0xFFFFDCAE, k_roomTints },
             .dress = {
                 0xFF50243E, 0xFF8F3A62, 0xEAC05D80, 0xD3ED879E,
@@ -588,8 +614,8 @@ namespace ClaFi::PathArt::Themes::City
     {
         const SceneTheme palette = {
             .name = L"Midday",
-            .skyTop = 0xFF115B9C,
-            .skyBottom = 0xFF63BADB,
+            .skyTop = 0xFF0B4689,
+            .skyBottom = 0xFF4FB3DF,
             .sunDisk = 0xFFFFFFFF,
             .sunGlow = 0x47FFFCEB,
             .cloud = 0xA8FFFFFF,
@@ -600,9 +626,11 @@ namespace ClaFi::PathArt::Themes::City
         };
         return {
             .scene = palette,
-            .sky = { 0xFF238EC2, 0xFFAFDDE7, 0xFFF4E7C6, 0xFF819EB0, 0xFFFFFCD9, 0x42CBEAFF },
-            .ambient = { { 6, 1, 0, 8, 8 }, { 1, 6, 0, 8, 24 }, { 2, 0, 4, 7, 33 } },
-            .streetAir = palette.skyBottom,
+            .sky = { 0xFF167FC0, 0xFF9CDBED, 0xFFF4E7C6, 0xFF657D96, 0xFFFFFCD9, 0x42CBEAFF },
+            .ambient = { { 6, 1, 0, 8, 2 }, { 1, 6, 0, 8, 10 }, { 2, 0, 4, 7, 19 } },
+            .streetAir = 0xFF489DC6,
+            .halfContrastDistance = 11.5f,
+            .wallLightOpacity = .42f,
             .windows = { 0xFFFFD3A1, 0xFFFFF2D2, k_roomTints },
             .dress = {
                 0xFF172E51, 0xFF175880, 0xEA127B96, 0xD337A0AA,
@@ -624,23 +652,23 @@ namespace ClaFi::PathArt::Themes::City
     {
         const SceneTheme palette = {
             .name = L"Twilight",
-            .skyTop = 0xFF191137,
-            .skyBottom = 0xFFE3726C,
+            .skyTop = 0xFF1A1833,
+            .skyBottom = 0xFFD18479,
             .sunDisk = 0xFFEFE1CE,
-            .sunGlow = 0x4AFBE6F0,
-            .cloud = 0x65FAA0D4,
+            .sunGlow = 0x3AF3E6EB,
+            .cloud = 0x56E0ADC2,
             .asphaltFar = 0xFFA98673,
             .asphaltNear = 0xFF0E0E18,
             .petal1 = 0xFFFFDCED,
             .petal2 = 0xFFFF91CC,
             .hasStars = 1.0f
         };
-        constexpr Color k_upperSky{ 0xFF42286C };
+        constexpr Color k_upperSky{ 0xFF40355E };
         return {
             .scene = palette,
-            .sky = { k_upperSky, 0xFF943F84, palette.skyBottom, 0xFF512C66, 0xFFEBBAC6, 0x352D256D },
-            .ambient = { { 3, 0, 1, 8, 7 }, { 0, 2, 1, 8, 3 }, { 2, 0, 5, 8, 15 } },
-            .streetAir = Color::between(k_upperSky, 0xFFA85B8A, .75f),
+            .sky = { k_upperSky, 0xFF825474, palette.skyBottom, 0xFF4E3D60, 0xFFE2C1C3, 0x35393461 },
+            .ambient = { { 5, 1, 2, 16, 6 }, { 1, 4, 2, 16, 5 }, { 3, 2, 7, 16, 12 } },
+            .streetAir = Color::between(k_upperSky, 0xFF946C82, .75f),
             .windows = { 0xFFFF8FA2, 0xFFFFDC9B, k_roomTints },
             .dress = {
                 0xFF703572, 0xFFB05D73, 0xEAE7957D, 0xE6FFDA9D,
@@ -657,8 +685,8 @@ namespace ClaFi::PathArt::Themes::City
     {
         const SceneTheme palette = {
             .name = L"Snowfall",
-            .skyTop = 0xFF3F526E,
-            .skyBottom = 0xFF90ADC4,
+            .skyTop = 0xFF2C4261,
+            .skyBottom = 0xFF83A9C6,
             .sunDisk = 0xFFEFF7FF,
             .sunGlow = 0x24EFF7FF,
             .cloud = 0x79F0F9FF,
@@ -670,9 +698,11 @@ namespace ClaFi::PathArt::Themes::City
         };
         return {
             .scene = palette,
-            .sky = { 0xFF5D7999, 0xFFB6CBD6, 0xFFB0C7D3, 0xFF78899D, 0xBEE8F8FF, 0x3891A6C3 },
-            .ambient = { { 2, 0, 3, 8, 15 }, { 1, 4, 1, 8, 28 }, { 3, 0, 3, 8, 46 } },
-            .streetAir = palette.skyBottom,
+            .sky = { 0xFF48698F, 0xFFB9D2E0, 0xFFB0C7D3, 0xFF61748D, 0xBEE8F8FF, 0x3891A6C3 },
+            .ambient = { { 2, 0, 3, 8, 5 }, { 1, 4, 1, 8, 15 }, { 3, 0, 3, 8, 31 } },
+            .streetAir = 0xFF7C99B5,
+            .halfContrastDistance = 9.5f,
+            .wallLightOpacity = .41f,
             .windows = { 0xFFD38449, 0xFFFFCC7A, k_roomTints },
             .dress = {
                 0xFF401F37, 0xFF821938, 0xEAAF2544, 0xD3DD4658,

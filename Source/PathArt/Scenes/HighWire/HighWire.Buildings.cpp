@@ -661,12 +661,14 @@ namespace ClaFi::PathArt::HighWire
         {
             return;
         }
+        const LinearLight scattered = haze.scatteredLight();
+        const Color glow = addLight(haze.colors(0xFFFFC451), scattered).withOpacity(.64f * opening);
+        const SolidColor glint{ addLight(haze.colors(0xFFFFEBA2), scattered) };
         for (const float side : { -1.0f, 1.0f })
         {
             const FloatPoint eye = { side * .78f + building.side * .16f, 0 };
-            eyes.drawGlow(eye, .81f, haze.glowing(haze.colors(0xFFFFC451)).withOpacity(.64f * opening),
-                1, BlendMode::Additive);
-            eyes.fillEllipse(eye, .46f, .27f * opening, SolidColor{ haze.glowing(haze.colors(0xFFFFEBA2)) }, -side * .16f * opening);
+            eyes.drawGlow(eye, .81f, glow, 1, BlendMode::Additive);
+            eyes.fillEllipse(eye, .46f, .27f * opening, glint, -side * .16f * opening);
         }
     }
 
@@ -830,8 +832,9 @@ namespace ClaFi::PathArt::HighWire
             const Color light = buildingLight(windows, building.index);
             const float exposure = lightShare * lampExposure(avenue.theme);
             const LinearLight background = LinearLight::From(tint) + haze.scatteredLight(exposure);
+            const float intensity = exposure * cityLighting(avenue.theme).artificialLightScale;
             const auto reflectedLight = [&](const Color color) {
-                return SolidColor{ (background + LinearLight::From(color, exposure)).displayColor() };
+                return SolidColor{ (background + LinearLight::From(color, intensity)).displayColor() };
             };
             for (std::size_t i = 0; i < lights.size(); ++i)
             {
@@ -1020,6 +1023,7 @@ namespace ClaFi::PathArt::HighWire
     {
         constexpr float k_reach{ 26 };
         const CityColors colors = { avenue.theme };
+        const auto& tint = cityLighting(avenue.theme).signTint;
         const auto draw = [&](const FloatPoint mount, const FloatPoint across, const float depth,
             const float reach, const Color emission) {
             const SceneFrame wall = frame.within({
@@ -1052,13 +1056,13 @@ namespace ClaFi::PathArt::HighWire
                     draw(mount, across, sign.depth, k_reach, shop.neon);
                     break;
                 case ShopSignKind::Hours:
-                    draw(mount, across, sign.depth, k_reach, colors.materials().hoursNeon);
+                    draw(mount, across, sign.depth, k_reach, tint.apply(colors.materials().hoursNeon));
                     break;
                 case ShopSignKind::DownArrow:
-                    draw(mount, across, sign.depth, k_reach, colors(k_entranceArrowNeon));
+                    draw(mount, across, sign.depth, k_reach, colors.sign(k_entranceArrowNeon));
                     break;
                 case ShopSignKind::Sale:
-                    draw(mount, across, sign.depth, 54, colors.materials().saleRimNeon);
+                    draw(mount, across, sign.depth, 54, tint.apply(colors.materials().saleRimNeon));
                     break;
             }
         });
@@ -1102,7 +1106,8 @@ namespace ClaFi::PathArt::HighWire
                 .e = base.x,
                 .f = base.y
             });
-            const float strength = std::min(lampExposure(avenue.theme), 1.0f);
+            const auto& lighting = cityLighting(avenue.theme);
+            const float strength = std::min(lighting.street.lampExposure, 1.0f) * lighting.artificialLightScale;
             spill.fillRectangle({ -1, 0, 1, 1 }, RadialGradient{
                 .radiusX = 1,
                 .radiusY = 1,
@@ -1138,8 +1143,9 @@ namespace ClaFi::PathArt::HighWire
         };
         const CityColors colors = { avenue.theme };
         Shop cafe = shopAt(avenue.theme, opposite.index);
-        cafe.windowLight = colors.materials().sideStreetCafeWindowLight;
-        cafe.lacquer = colors(0xFF326065);
+        const auto& storefrontTint = cityLighting(avenue.theme).storefrontTint;
+        cafe.windowLight = storefrontTint.apply(colors.materials().sideStreetCafeWindowLight);
+        cafe.lacquer = storefrontTint.apply(colors(0xFF326065));
         const Color paint = ambientColor(avenue.theme, cafe.lacquer);
 
         const SceneFrame ground = frame.within({
@@ -1191,13 +1197,14 @@ namespace ClaFi::PathArt::HighWire
         const std::optional<IceCreamSignReflection>& iceCream = {})
     {
         const float exposure = .66f * lampExposure(avenue.theme);
+        const float intensity = exposure * cityLighting(avenue.theme).artificialLightScale;
         const auto drawSign = [&](NeonTubes sign, const Matrix3x2& transform, const float width, const float depth) {
             const AtmosphericHaze haze = avenue.streetHaze(depth);
             const LinearLight scattered = haze.scatteredLight(exposure);
             for (NeonTube& tube : sign)
             {
                 tube.path.transform(transform);
-                const LinearLight light = LinearLight::From(tube.emission, exposure) + scattered;
+                const LinearLight light = LinearLight::From(tube.emission, intensity) + scattered;
                 draw(tube.path, light.displayColor(), width * tube.widthScale);
             }
         };
@@ -1862,13 +1869,14 @@ namespace ClaFi::PathArt::HighWire
     {
         const FloatPoint corner = wall(building.back, building.roof);
         const FloatPoint near = wall(building.front, building.roof);
+        const float peak = cityTheme(avenue.theme).wallLightOpacity;
         return {
             .center = corner,
             .radiusX = std::abs(near.x - corner.x) * 1.30f,
             .radiusY = 7.6f * story * building.back,
             .stops = {
-                { 0, light(stone, .36f) }, { .27f, light(stone, .27f) },
-                { .64f, light(stone, .09f) }, { 1, light(stone, 0) }
+                { 0, light(stone, peak) }, { .27f, light(stone, .75f * peak) },
+                { .64f, light(stone, .25f * peak) }, { 1, light(stone, 0) }
             }
         };
     }

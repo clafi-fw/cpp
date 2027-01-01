@@ -524,11 +524,33 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>SceneTheme</code> used by the theme picker and weather effects.
             <code>sunGlow</code> supplies the color of the disk and halo. Its alpha controls how
             much light the halo adds. <code>sunDisk</code> colors the icon, highlights and lightning.</p>
+            <p>The city palette sets <code>halfContrastDistance</code> in units of inverse depth.
+            At that distance, <code>avenue.streetHaze(depth)</code> mixes equal parts of the surface
+            color and <code>streetAir</code>. A larger value keeps distant buildings clearer.
+            <code>wallLightOpacity</code> sets the peak opacity of the light on a street wall
+            before the renderer adjusts it for the wall's orientation.</p>
             <p>For custom scenery, create <code>CityColors colors = { avenue.theme };</code>.
             Pass a color literal such as <code>colors(0xFF695538)</code> to apply the theme's
             material tint. For a named material, use its color directly, for example
             <code>colors.materials().petShopWindowLight</code>. Use the same color for a surface
             and its reflection, then apply light and haze at each depth.</p>
+            <p><code>lighting.storefrontTint</code> tints the shop paint and display lighting.
+            <code>shopAt(theme, index)</code> returns the tinted colors. Cars and buses use
+            the hues of the display lights for their paint.</p>
+            <p><code>lighting.signTint</code> tints neon tubes and road signs.
+            Use <code>colors.sign(0xFFFFCA7B)</code> to apply the material tint and then the
+            sign tint to a color literal. Use the resulting color for the sign, its reflections
+            and the light it casts.
+            <code>shopSignEnamel</code> sets the base color of wall-mounted sign boards
+            before the renderer adds neon light and haze.</p>
+            <p><code>lighting.street.roadTint</code> tints the road crew, road markings
+            and green signals for pedestrians and vehicles. The reflections use the same
+            tint. Red and amber signals keep their original colors.</p>
+            <p><code>lighting.artificialLightScale</code> scales the intensity of artificial
+            lights in linear RGB. It also scales their reflections and spill. For a lamp at a
+            given depth, pass its original color to <code>avenue.streetHaze(depth).glowing(color)</code>.
+            This applies the scale once and adds the light scattered by the air.
+            Use <code>colors.emission(color)</code> for a light without haze.</p>
             <p>Draw the sky with <code>HighWire::drawSky(avenue)</code>. For a moonlit theme,
             draw <code>HighWire::drawNightStars(avenue, cycleTime, top)</code> over it on each frame.
             Set <code>top</code> to the upper edge of the opening view in avenue coordinates.

@@ -250,9 +250,11 @@ namespace ClaFi::PathArt::HighWire
 
     NeonTubes rooftopNeonTubes(const CityColors colors, const RooftopNeonFace& face, const int buildingIndex, const FloatPoint lowerLineOffset)
     {
+        const auto& tint = cityLighting(colors.theme).signTint;
+        const CityMaterials& materials = colors.materials();
         if (buildingIndex == k_iceCreamRooftopBuilding)
         {
-            const Color mint = colors.materials().iceCreamLetters;
+            const Color letters = tint.apply(materials.iceCreamLetters);
             NeonTubes tubes(4);
             auto& cone = tubes[0];
             auto& scoops = tubes[1];
@@ -263,10 +265,10 @@ namespace ClaFi::PathArt::HighWire
             {
                 cream.path.transform(Matrix3x2::Translation(lowerLineOffset));
             }
-            cone.emission = colors.materials().iceCreamCone;
-            scoops.emission = colors.materials().iceCreamScoops;
-            ice.emission = mint;
-            cream.emission = mint;
+            cone.emission = tint.apply(materials.iceCreamCone);
+            scoops.emission = tint.apply(materials.iceCreamScoops);
+            ice.emission = letters;
+            cream.emission = letters;
             return tubes;
         }
         NeonTubes tubes(2);
@@ -275,20 +277,20 @@ namespace ClaFi::PathArt::HighWire
         if (buildingIndex == k_petShopRooftopBuilding)
         {
             addPetsNeon(face, emblem.path, letters.path);
-            emblem.emission = colors.materials().petShopEmblem;
-            letters.emission = colors.materials().petShopLetters;
+            emblem.emission = tint.apply(materials.petShopEmblem);
+            letters.emission = tint.apply(materials.petShopLetters);
         }
         else if (hasCafeNeon(buildingIndex))
         {
             addCafeNeon(face, emblem.path, letters.path);
-            emblem.emission = colors.materials().cafeEmblem;
-            letters.emission = colors.materials().cafeLetters;
+            emblem.emission = tint.apply(materials.cafeEmblem);
+            letters.emission = tint.apply(materials.cafeLetters);
         }
         else
         {
             addOpticianNeon(face, emblem.path, letters.path);
-            emblem.emission = colors.materials().opticianEmblem;
-            letters.emission = colors.materials().opticianLetters;
+            emblem.emission = tint.apply(materials.opticianEmblem);
+            letters.emission = tint.apply(materials.opticianLetters);
         }
         return tubes;
     }
@@ -318,7 +320,7 @@ namespace ClaFi::PathArt::HighWire
             return k_tip - direction * back + normal * across;
         };
         NeonTube arrow;
-        arrow.emission = colors(k_entranceArrowNeon);
+        arrow.emission = colors.sign(k_entranceArrowNeon);
         PixelPath& tube = arrow.path;
         tube.moveTo(k_tip);
         tube.lineTo(point(15, -13));
@@ -334,7 +336,7 @@ namespace ClaFi::PathArt::HighWire
     NeonTube rooftop24(const CityColors colors)
     {
         NeonTube digits;
-        digits.emission = colors.materials().hoursNeon;
+        digits.emission = cityLighting(colors.theme).signTint.apply(colors.materials().hoursNeon);
         PixelPath& tube = digits.path;
         tube.moveTo(-20, -25);
         tube.cubicTo({ -19, -35 }, { -4, -35 }, { -4, -25 });
@@ -360,12 +362,14 @@ namespace ClaFi::PathArt::HighWire
 
     float neonSpillOpacity(const AtmosphericHaze& haze)
     {
-        return .24f * std::min(lampExposure(haze.colors.theme), 1.0f) * (1 - haze.amount);
+        const auto& lighting = cityLighting(haze.colors.theme);
+        return .24f * std::min(lighting.street.lampExposure, 1.0f) * (1 - haze.amount) * lighting.artificialLightScale;
     }
 
     Color litSignMetal(const Color metal, const Color emission, const AtmosphericHaze& haze)
     {
-        return haze(addLight(metal, LinearLight::From(emission, .10f)));
+        const float intensity = .10f * cityLighting(haze.colors.theme).artificialLightScale;
+        return haze(addLight(metal, LinearLight::From(emission, intensity)));
     }
 
     void drawSkylineSigns(const SceneFrame& frame, const FloatPoint leftRoof, const FloatPoint rightRoof,

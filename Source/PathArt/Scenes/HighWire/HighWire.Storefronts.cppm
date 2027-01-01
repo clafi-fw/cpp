@@ -60,12 +60,20 @@ namespace ClaFi::PathArt::HighWire
 
     inline constexpr auto k_shops = cityThemeTable([]<HighWireTheme theme>() {
         constexpr CityColors colors = { theme };
-        return std::array{
-            Shop{ ShopKind::Coffee, colors(0xFF695538), colors(0xFFE1A299), colors(0xFFE8B870) },
-            Shop{ ShopKind::Pets, colors(0xFF475F56), colors.materials().petShopWindowLight, colors(k_petShopNeon) },
-            Shop{ ShopKind::IceCream, colors(0xFF6F4D5B), colors.materials().iceCreamWindowLight, colors(0xFFF6A4C8) },
-            Shop{ ShopKind::Glasses, colors(0xFF4C5A6A), colors.materials().opticianWindowLight, colors(0xFFA1C4E9) }
+        const CityMaterials& materials = colors.materials();
+        std::array shops{
+            Shop{ ShopKind::Coffee, colors(0xFF695538), colors(0xFFE1A299), colors.sign(0xFFE8B870) },
+            Shop{ ShopKind::Pets, colors(0xFF475F56), materials.petShopWindowLight, colors.sign(k_petShopNeon) },
+            Shop{ ShopKind::IceCream, colors(0xFF6F4D5B), materials.iceCreamWindowLight, colors.sign(0xFFF6A4C8) },
+            Shop{ ShopKind::Glasses, colors(0xFF4C5A6A), materials.opticianWindowLight, colors.sign(0xFFA1C4E9) }
         };
+        const auto& tint = cityLighting(theme).storefrontTint;
+        for (Shop& shop : shops)
+        {
+            shop.lacquer = tint.apply(shop.lacquer);
+            shop.windowLight = tint.apply(shop.windowLight);
+        }
+        return shops;
     });
 
     export constexpr const Shop& shopAt(const HighWireTheme theme, const int index)

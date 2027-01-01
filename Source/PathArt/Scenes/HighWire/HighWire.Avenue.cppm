@@ -88,6 +88,8 @@ namespace ClaFi::PathArt::HighWire
 
         [[nodiscard]] constexpr const CityMaterials& materials() const;
         [[nodiscard]] constexpr Color operator()(const CitySwatch& swatch) const;
+        [[nodiscard]] constexpr Color sign(const CitySwatch& swatch) const;
+        [[nodiscard]] Color emission(Color color) const;
     };
 
     constexpr const CityMaterials& CityColors::materials() const
@@ -98,6 +100,11 @@ namespace ClaFi::PathArt::HighWire
     constexpr Color CityColors::operator()(const CitySwatch& swatch) const
     {
         return swatch.colors[static_cast<std::size_t>(cityTheme(theme).materialStyle)];
+    }
+
+    constexpr Color CityColors::sign(const CitySwatch& swatch) const
+    {
+        return cityLighting(theme).signTint.apply((*this)(swatch));
     }
 
     export constexpr float vehiclePaintShare(const HighWireTheme theme)
@@ -420,12 +427,12 @@ namespace ClaFi::PathArt::HighWire
     // At a given distance the same share of every surface color gives way to the air.
     constexpr AtmosphericHaze Avenue::streetHaze(const float depth) const
     {
-        constexpr float k_halfContrastDistance{ 7.5f };
+        const auto& palette = cityTheme(theme);
         constexpr float k_nearPlaneDistance{ .20f };
         const float distance = depth > 0 ? std::max(1 / depth, k_nearPlaneDistance)
             : std::numeric_limits<float>::infinity();
-        const float amount = 1 - k_halfContrastDistance / (k_halfContrastDistance + distance);
-        return { cityTheme(theme).streetAir, amount, { theme } };
+        const float amount = 1 - palette.halfContrastDistance / (palette.halfContrastDistance + distance);
+        return { palette.streetAir, amount, { theme } };
     }
 
     LinearGradient Avenue::pavementGradient(const auto& colorAt) const

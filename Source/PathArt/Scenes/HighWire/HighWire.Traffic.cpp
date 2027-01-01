@@ -1599,7 +1599,8 @@ namespace ClaFi::PathArt::HighWire
     {
         const HeadlightBeams beams = beamsFrom(follower, theme);
         const float fraction = (follower.farBumper - vehicle.depth) / beams.reach;
-        const float intensity = beams.strength * (1 - smoothStep(0, 1, fraction));
+        const float intensity = beams.strength * (1 - smoothStep(0, 1, fraction))
+            * cityLighting(theme).artificialLightScale;
         if (vehicle.depth < k_tunnelDepth || intensity <= 0)
         {
             return;

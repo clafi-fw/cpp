@@ -45,11 +45,12 @@ namespace ClaFi::PathArt::HighWire
     {
         if (fixture.kind == ShopSignKind::Sale)
         {
+            const auto& tint = cityLighting(colors.theme).signTint;
             NeonTubes tubes(2);
             tubes.front().path = saleSignOutline();
-            tubes.front().emission = colors.materials().saleRimNeon;
+            tubes.front().emission = tint.apply(colors.materials().saleRimNeon);
             tubes.front().widthScale = .75f;
-            tubes.back().emission = colors.materials().saleLetters;
+            tubes.back().emission = tint.apply(colors.materials().saleLetters);
             PixelPath& letters = tubes.back().path;
             letters.moveTo(3.3f, -25.7f);
             letters.cubicTo({ 1.2f, -28 }, { -3.6f, -27.3f }, { -3.6f, -24.5f });
@@ -92,7 +93,7 @@ namespace ClaFi::PathArt::HighWire
 
         NeonTubes tubes(2);
         tubes.front().emission = shop.neon;
-        tubes.back().emission = colors(k_shopNeonAccent);
+        tubes.back().emission = colors.sign(k_shopNeonAccent);
         PixelPath& tube = tubes.front().path;
         PixelPath& accent = tubes.back().path;
         switch (shop.kind)
@@ -155,7 +156,9 @@ namespace ClaFi::PathArt::HighWire
 
     [[nodiscard]] SolidColor shopSignEnamel(const AtmosphericHaze& haze, const Color emission)
     {
-        return { haze(addLight(haze.colors(0xFF352D39), LinearLight::From(emission, .055f))) };
+        const auto& palette = cityTheme(haze.colors.theme);
+        const float intensity = .055f * palette.lighting.artificialLightScale;
+        return { haze(addLight(palette.shopSignEnamel, LinearLight::From(emission, intensity))) };
     }
 
     void drawShopSignBacking(const SceneFrame& sign, const Shop& shop, const ShopSign& fixture,
@@ -311,7 +314,7 @@ namespace ClaFi::PathArt::HighWire
         if (m_sign.canvas.backend()->type() == BackendType::Cpu && !isVisible(m_sign, m_panel.inflated(k_reach)))
             return;
 
-        const Color light = haze.colors(k_shopNeonAccent).withOpacity(1.44f * neonSpillOpacity(haze));
+        const Color light = haze.colors.sign(k_shopNeonAccent).withOpacity(1.44f * neonSpillOpacity(haze));
         m_sign.drawPath(m_plate, {
             PathDrawLayer::Shadow(light, k_reach, GlowFalloff::Smooth, BlendMode::Additive)
         });
@@ -324,7 +327,7 @@ namespace ClaFi::PathArt::HighWire
             return;
 
         constexpr float k_backLightShare{ .5f };
-        const Color rim = haze.colors(k_shopNeonAccent);
+        const Color rim = haze.colors.sign(k_shopNeonAccent);
         const SolidColor back{ Color::between(haze(haze.colors(0xFF090910)),
             shopSignEnamel(haze, rim).color, k_backLightShare) };
         const SolidColor edge{ Color::between(haze(haze.colors.materials().cityShadow),
@@ -347,7 +350,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
 
-        const Color gold = haze.glowing(haze.colors(k_shopNeonAccent));
+        const Color gold = haze.glowing(haze.colors.sign(k_shopNeonAccent));
         drawBoard(shopSignEnamel(haze, shop.neon), shopSignMetal(haze, shop.neon));
         m_sign.drawPath(m_plate, {
             PathDrawLayer::OuterGlow(gold.withOpacity(.48f), 3.6f, StrokeCap::Round,
@@ -438,8 +441,9 @@ namespace ClaFi::PathArt::HighWire
 
     DisplayPaint samplePaint(const DisplayPaint& display, const Shop& shop)
     {
-        return { Color::between(display.ink, display.accent, .37f), display.accent,
-            Color::between(display.ivory, shop.windowLight, .82f), display.haze };
+        const CityColors colors = display.haze.colors;
+        return { colors.emission(Color::between(display.ink, display.accent, .37f)), colors.emission(display.accent),
+            colors.emission(Color::between(display.ivory, shop.windowLight, .82f)), display.haze };
     }
 
     constexpr float k_canopyStart = k_shopDoorStart - .025f;
@@ -558,7 +562,7 @@ namespace ClaFi::PathArt::HighWire
     Color displayColor(const DisplayPaint& paint, const Color material)
     {
         const Color tone = Color::between(paint.ink, paint.ivory, std::sqrt(material.luminance()));
-        return paint.haze(Color::between(material, tone, .59f));
+        return paint.haze(Color::between(paint.haze.colors.emission(material), tone, .59f));
     }
 
     Color sampleColor(const DisplayPaint& paint, const CitySwatch color)
