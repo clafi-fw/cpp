@@ -528,7 +528,7 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_width{ .24f };
         const FloatPoint top{ x, wall.top };
         const FloatPoint foot{ x, wall.bottom };
-        const Color light = haze.colors.materials().moonRim.withOpacity(.20f * (1 - haze.amount));
+        const Color light = haze.colors.materials().moonRim.withOpacity(.16f * (1 - haze.amount));
         frame.fillRectangle(FloatRect::FromPoints({ x + (west ? -k_width : k_width), wall.top }, foot),
             LinearGradient::Simple(top, foot, light, light.withAlpha(0)), BlendMode::Additive);
     }

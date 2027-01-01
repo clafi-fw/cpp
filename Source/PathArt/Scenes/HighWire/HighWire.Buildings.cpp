@@ -927,13 +927,13 @@ namespace ClaFi::PathArt::HighWire
         const Color transition = Color::between(sky, shop.neon, .42f);
         const float neonStart = (moonlit ? .91f : .85f) * sign;
         rim.stops.insert(rim.stops.end(), {
-            { (moonlit ? .50f : .28f) * sign, sky.withOpacity(moonlit ? .13f : .25f) },
-            { (moonlit ? .74f : .60f) * sign, transition.withOpacity(moonlit ? .13f : .20f) },
-            { neonStart, shop.neon.withOpacity(.78f * strength) },
-            { sign, shop.neon.withOpacity(1.15f * strength) },
-            { std::midpoint(crown, sill), shop.windowLight.withOpacity(strength) },
-            { sill, shop.windowLight.withOpacity(.88f * strength) },
-            { std::midpoint(sill, 1.0f), shop.windowLight.withOpacity(.76f * strength) },
+            { (moonlit ? .50f : .28f) * sign, sky.withOpacity(moonlit ? .10f : .25f) },
+            { (moonlit ? .74f : .60f) * sign, transition.withOpacity(moonlit ? .10f : .20f) },
+            { neonStart, shop.neon.withOpacity(.64f * strength) },
+            { sign, shop.neon.withOpacity(.94f * strength) },
+            { std::midpoint(crown, sill), shop.windowLight.withOpacity(.82f * strength) },
+            { sill, shop.windowLight.withOpacity(.72f * strength) },
+            { std::midpoint(sill, 1.0f), shop.windowLight.withOpacity(.62f * strength) },
             { 1, shop.windowLight.withAlpha(0) }
         });
         return neonStart;
@@ -954,7 +954,7 @@ namespace ClaFi::PathArt::HighWire
         };
         const AtmosphericHaze haze = avenue.streetHaze(depth);
         const Color sky = haze(moonlit ? haze.colors.materials().moonRim : cityPalette(avenue.theme).sunDisk);
-        LinearGradient rim{ top, foot, { { 0, sky.withOpacity(moonlit ? .20f : .36f) } } };
+        LinearGradient rim{ top, foot, { { 0, sky.withOpacity(moonlit ? .16f : .36f) } } };
         float neonStart = 1;
         if (acrossFromCarmelle)
         {
@@ -966,14 +966,14 @@ namespace ClaFi::PathArt::HighWire
         if (rim.stops.size() == 1)
         {
             rim.stops.insert(rim.stops.end(), {
-                { .25f, sky.withOpacity(.13f) }, { .60f, sky.withOpacity(.06f) }, { 1, sky.withAlpha(0) }
+                { .25f, sky.withOpacity(.10f) }, { .60f, sky.withOpacity(.05f) }, { 1, sky.withAlpha(0) }
             });
         }
         frame.fillRectangle(band(.45f), rim, BlendMode::Additive);
 
-        const float skyGlowShare = moonlit ? .46f : .40f;
+        const float skyGlowShare = moonlit ? .54f : .40f;
         for (GradientStop& stop : rim.stops)
-            stop.color = stop.color.faded(stop.position >= neonStart ? .68f : skyGlowShare);
+            stop.color = stop.color.faded(stop.position >= neonStart ? .76f : skyGlowShare);
         constexpr float k_reach{ 3.8f };
         const ScopedCanvasClip clip{ frame.canvas, frame.toCanvas.mapRect(band(k_reach)) };
         PixelPath corner;
