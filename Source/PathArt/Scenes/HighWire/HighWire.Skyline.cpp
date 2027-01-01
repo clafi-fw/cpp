@@ -354,6 +354,24 @@ namespace ClaFi::PathArt::HighWire
     {
         PixelPath silhouette;
         std::vector<SkylineSpire> spires;
+        std::vector<FloatRect> facades;
+
+        void addRoofline(const std::span<const FloatPoint> points, const float horizon, const float bottom)
+        {
+            silhouette.moveTo(points.front().x, bottom);
+            FloatPoint previous = points.front();
+            for (const FloatPoint point : points)
+            {
+                silhouette.lineTo(point.x, horizon + point.y);
+                if (point.x > previous.x)
+                {
+                    facades.push_back({ previous.x, horizon + std::max(previous.y, point.y), point.x, bottom });
+                }
+                previous = point;
+            }
+            silhouette.lineTo(points.back().x, bottom);
+            silhouette.close();
+        }
     };
 
     struct SkylineWall
@@ -414,12 +432,8 @@ namespace ClaFi::PathArt::HighWire
         }
         if (layer == 0 && lot == -1)
         {
-            roofs.moveTo(-13, bottom);
-            roofs.lineTo(-13, horizon - 23.6f);
-            roofs.lineTo(-5.5f, horizon - 23.6f);
-            roofs.lineTo(-2, horizon - 20.8f);
-            roofs.lineTo(-2, bottom);
-            roofs.close();
+            constexpr FloatPoint k_roofline[] = { { -13, -23.6f }, { -5.5f, -23.6f }, { -2, -20.8f } };
+            row.addRoofline(k_roofline, horizon, bottom);
             return;
         }
         if (layer == 0 && lot == 0)
@@ -430,13 +444,7 @@ namespace ClaFi::PathArt::HighWire
                 { 16, -24.5f }, { 16, -20.5f }, { 20, -20.5f }, { 20, -16.5f }, { 25.5f, -16.5f },
                 { 25.5f, -12 }, { 33, -12 }, { 33, -18 }, { 44, -18 }
             };
-            roofs.moveTo(0, bottom);
-            for (const FloatPoint corner : k_roofline)
-            {
-                roofs.lineTo(corner.x, horizon + corner.y);
-            }
-            roofs.lineTo(4 * k_skylineSpacing[0], bottom);
-            roofs.close();
+            row.addRoofline(k_roofline, horizon, bottom);
             return;
         }
         constexpr int k_westLot{ -5 };
@@ -461,6 +469,7 @@ namespace ClaFi::PathArt::HighWire
             return;
         }
         addQuad(roofs, at(0, top), at(1, top), at(1, bottom), at(0, bottom));
+        row.facades.push_back(bounds);
         if (hasSpire)
         {
             const float shoulderY = top - lift * 0.28f;
@@ -507,10 +516,29 @@ namespace ClaFi::PathArt::HighWire
         drawSkylineGlass(frame, glass, haze.glowing(light), .65f * pane.width());
     }
 
-    void drawSkylineRoofs(const SceneFrame& frame, const AtmosphericHaze& haze,
-        const SkylineRoofs& roofs, const SolidColor masonry, const float lightRadius = k_distantRoofLightRadius)
+    void drawSkylineCorner(const SceneFrame& frame, const AtmosphericHaze& haze, const FloatRect& wall,
+        const float moonX)
+    {
+        if (!isMoonlit(haze.colors.theme))
+            return;
+
+        // At skyline distances the edge and its glow fit in a single stroke.
+        const bool west = wall.center().x < moonX;
+        const float x = west ? wall.right : wall.left;
+        constexpr float k_width{ .24f };
+        const FloatPoint top{ x, wall.top };
+        const FloatPoint foot{ x, wall.bottom };
+        const Color light = haze.colors.materials().moonRim.withOpacity(.20f * (1 - haze.amount));
+        frame.fillRectangle(FloatRect::FromPoints({ x + (west ? -k_width : k_width), wall.top }, foot),
+            LinearGradient::Simple(top, foot, light, light.withAlpha(0)), BlendMode::Additive);
+    }
+
+    void drawSkylineRoofs(const SceneFrame& frame, const AtmosphericHaze& haze, const SkylineRoofs& roofs,
+        const SolidColor masonry, const float moonX, const float lightRadius = k_distantRoofLightRadius)
     {
         frame.fillPath(roofs.silhouette, masonry);
+        for (const FloatRect& wall : roofs.facades)
+            drawSkylineCorner(frame, haze, wall, moonX);
         const Color emission = haze.glowing(haze.colors.materials().roofLightColor);
         for (const auto& [tip, wall] : roofs.spires)
         {
@@ -602,7 +630,8 @@ namespace ClaFi::PathArt::HighWire
         SkylineRoofs roofs;
         addDistantRoof(roofs, k_skylineTowerLayer, k_skylineTowerLot, roofBase, base);
         const CityColors colors = { avenue.theme };
-        drawSkylineRoofs(block, haze, roofs, stone(colors(k_nearSkylineStone)), k_towerLightRadius);
+        const float moonX = sunPosition(avenue).x - offset;
+        drawSkylineRoofs(block, haze, roofs, stone(colors(k_nearSkylineStone)), moonX, k_towerLightRadius);
         const Color metal = ambientColor(avenue.theme, colors(0xFF423545));
         const SolidColor unlit{ haze(metal) };
         SkylinePanes amber;
@@ -636,7 +665,9 @@ namespace ClaFi::PathArt::HighWire
         };
         const auto neighbor = [&](const float left, const int floors, const Color wall, const int seed) {
             const float roof = trackY - floors * story;
-            block.fillRectangle({ left, roof, left + k_sideWidth, base }, stone(wall));
+            const FloatRect facade{ left, roof, left + k_sideWidth, base };
+            block.fillRectangle(facade, stone(wall));
+            drawSkylineCorner(block, haze, facade, moonX);
             windows(left, floors, k_sideBays, seed);
             return FloatPoint{ left + k_sideWidth * .5f, roof };
         };
@@ -756,7 +787,9 @@ namespace ClaFi::PathArt::HighWire
         drawTowerCrane(crane, avenue.theme, haze, 25, 16);
 
         const SolidColor concrete{ haze(ambientColor(avenue.theme, haze.colors(k_farSkylineStone))) };
-        skyline.fillRectangle({ 29, -26, 31.5f, 0 }, concrete);
+        const FloatRect shaft{ 29, -26, 31.5f, 0 };
+        skyline.fillRectangle(shaft, concrete);
+        drawSkylineCorner(skyline, haze, shaft, sunPosition(avenue).x);
         for (const float x : { 20.5f, 23.5f, 26.5f, 32.5f })
         {
             const float top = x < 26 ? -22.0f : -25.0f;
@@ -790,16 +823,12 @@ namespace ClaFi::PathArt::HighWire
             { -433, -57 }, { -433, -51 }, { -420, -51 }, { -420, -62 }, { -405, -62 },
             { -405, -55 }, { -387, -55 }, { -387, -60 }, { -363, -60 }
         };
+        const FloatPoint moon = avenue.frame.toCanvas.transform(sunPosition(avenue));
+        const float moonX = skyline.toCanvas.inverse().transform(moon).x;
         const auto drawRow = [&](const std::span<const FloatPoint> roofline, const Color stone, const AtmosphericHaze& haze) {
-            PixelPath row;
-            row.moveTo(roofline.front().x, 0);
-            for (const FloatPoint corner : roofline)
-            {
-                row.lineTo(corner);
-            }
-            row.lineTo(roofline.back().x, 0);
-            row.close();
-            skyline.fillPath(row, SolidColor{ haze(ambientColor(avenue.theme, stone)) });
+            SkylineRoofs row;
+            row.addRoofline(roofline, 0, 0);
+            drawSkylineRoofs(skyline, haze, row, SolidColor{ haze(ambientColor(avenue.theme, stone)) }, moonX);
         };
         const AtmosphericHaze far = avenue.streetHaze(k_skylineDepths.front());
         const AtmosphericHaze near = avenue.streetHaze(k_skylineDepths.back());
@@ -844,13 +873,18 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_eastWall{ 125 };
         constexpr float k_eastRoof{ -42.5f };
         const float eastWallBase = (avenue.height - avenue.horizon) * k_tunnelDepth;
-        skyline.fillRectangle({ 108.2f, k_eastRoof, k_eastWall, eastWallBase }, surface(colors(0xFFC49780)));
+        const float moonX = sunPosition(avenue).x;
+        const FloatRect eastFacade{ 108.2f, k_eastRoof, k_eastWall, eastWallBase };
+        skyline.fillRectangle(eastFacade, surface(colors(0xFFC49780)));
+        drawSkylineCorner(skyline, haze, eastFacade, moonX);
         skyline.fillRectangle({ 117, k_eastRoof, k_eastWall, eastWallBase }, surface(colors(0xFFB98D79)));
         for (const float x : { 110.0f, 112.5f, 115.0f })
         {
             skyline.fillRectangle({ x, k_eastRoof + 1.5f, x + .60f, eastWallBase }, surface(colors(0xFFBC907C)));
         }
-        skyline.fillRectangle({ 98.5f, -36.5f, 111.7f, 0 }, surface(colors(0xFFB98C78)));
+        const FloatRect neighbor{ 98.5f, -36.5f, 111.7f, 0 };
+        skyline.fillRectangle(neighbor, surface(colors(0xFFB98C78)));
+        drawSkylineCorner(skyline, haze, neighbor, moonX);
         skyline.fillRectangle({ 109.6f, -36.5f, 111.7f, 0 }, surface(colors(0xFFAE8170)));
         for (float lintel = -34.2f; lintel < -1; lintel += 3.6f)
         {
@@ -893,9 +927,10 @@ namespace ClaFi::PathArt::HighWire
                 // Bounded paths keep the skyline within the rasterizer's scanline edge limit on wide views.
                 if (((i - first + 1) % 96 == 0 || i + 1 == pastLast) && !roofs.silhouette.isEmpty())
                 {
-                    drawSkylineRoofs(avenue.frame, layerHaze, roofs, masonry);
+                    drawSkylineRoofs(avenue.frame, layerHaze, roofs, masonry, moonX);
                     roofs.silhouette.clear();
                     roofs.spires.clear();
+                    roofs.facades.clear();
                 }
             }
             if (layer == 0)
@@ -928,7 +963,9 @@ namespace ClaFi::PathArt::HighWire
         constexpr FloatPoint k_tip{ 0, k_top - 21 };
         const AtmosphericHaze towerHaze = avenue.streetHaze(k_skylineTowerDepth);
         const SolidColor masonry{ towerHaze(ambientColor(avenue.theme, colors(0xFF875B53))) };
-        tower.fillRectangle({ -8, k_top, 8, 0 }, masonry);
+        const FloatRect towerWall{ -8, k_top, 8, 0 };
+        tower.fillRectangle(towerWall, masonry);
+        drawSkylineCorner(tower, towerHaze, towerWall, (moonX - k_cupolaX) / k_towerScale);
         tower.fillRectangle({ -11, k_top, 11, k_top + 3 }, masonry);
         PixelPath cupola;
         cupola.moveTo(-9, k_top);
@@ -946,7 +983,9 @@ namespace ClaFi::PathArt::HighWire
             drawSpireWindow(tower, towerHaze, arch, { center - 1, k_top + 4, center + 1, k_top + 11 }, 1);
         }
         constexpr float k_petShopBackdropRoof{ -31.5f };
-        skyline.fillRectangle({ 65, k_petShopBackdropRoof, 89, 0 }, surface(colors(0xFFA87C6E)));
+        const FloatRect backdrop{ 65, k_petShopBackdropRoof, 89, 0 };
+        skyline.fillRectangle(backdrop, surface(colors(0xFFA87C6E)));
+        drawSkylineCorner(skyline, haze, backdrop, moonX);
         skyline.fillRectangle({ 85.5f, k_petShopBackdropRoof, 89, 0 }, surface(colors(0xFF9F7469)));
         drawSkylineRooms(skyline, haze, {
             { 74, -29 }, { 82, -26.5f }, { 78, -21.5f }
