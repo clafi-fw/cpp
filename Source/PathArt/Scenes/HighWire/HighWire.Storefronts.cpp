@@ -446,51 +446,80 @@ namespace ClaFi::PathArt::HighWire
             colors.emission(Color::between(display.ivory, shop.windowLight, .82f)), display.haze };
     }
 
-    constexpr float k_canopyStart = k_shopDoorStart - .025f;
-    constexpr float k_canopyEnd = k_shopDoorEnd + .025f;
-    constexpr float k_canopyTop = k_shopFacadeFloors + .04f;
+    constexpr float k_archCrown = k_shopFacadeFloors - k_shopWindowHeadInset;
+    constexpr float k_archRise{ .312f };
 
-    void drawDoorCanopy(const SceneFrame& frame, const auto& wall, const auto& edge, const DisplayPaint& paint)
+    void drawDoorCanopy(const SceneFrame& frame, const auto& wall, const auto& edge, const float crown,
+        const DisplayPaint& paint)
     {
-        constexpr float k_lip = k_canopyTop - .14f;
-        constexpr float k_hem = k_lip - .06f;
-        constexpr int k_stripes{ 5 };
+        constexpr int k_stripeCount{ 9 };
+        constexpr float k_stripeAngle = std::numbers::pi_v<float> / k_stripeCount;
+        constexpr float k_halfWidth = (k_shopDoorEnd - k_shopDoorStart) * .5f;
+        constexpr float k_lipDrop{ .10f };
+        constexpr float k_hemHeight{ .06f };
+        constexpr float k_hemDrop = k_lipDrop + k_hemHeight;
+        const float spring = crown - k_archRise;
         const auto fabric = [&](const Color color, const float light) {
             return SolidColor{ paint.haze(Color::between(paint.ink, color, light)) };
         };
-        PixelPath sides;
-        for (const float along : { k_canopyStart, k_canopyEnd })
+
+        struct CanopySection
         {
-            addQuad(sides, wall(along, k_canopyTop), edge(along, k_lip), edge(along, k_hem), wall(along, k_hem));
+            FloatPoint mount;
+            FloatPoint lip;
+            FloatPoint hem;
+        };
+        const auto section = [&](const float angle, const float radius, const float scallop) -> CanopySection {
+            const float along = k_shopDoorCenter - k_halfWidth * radius * std::cos(angle);
+            const float height = spring + k_archRise * radius * std::sin(angle);
+            return {
+                wall(along, height),
+                edge(along, height - k_lipDrop),
+                edge(along, height - k_hemDrop - scallop)
+            };
+        };
+
+        PixelPath sides;
+        for (const float along : { k_shopDoorStart, k_shopDoorEnd })
+        {
+            addQuad(sides, wall(along, spring), edge(along, spring - k_lipDrop),
+                edge(along, spring - k_hemDrop), wall(along, spring - k_hemHeight));
         }
         frame.fillPath(sides, fabric(paint.accent, .35f));
 
-        const auto addStripe = [&](PixelPath& path, const float start, const float end) {
-            addQuad(path, wall(start, k_canopyTop), wall(end, k_canopyTop), edge(end, k_lip), edge(start, k_lip));
-        };
-        PixelPath cover;
-        addStripe(cover, k_canopyStart, k_canopyEnd);
-        frame.fillPath(cover, fabric(paint.accent, .94f));
-        PixelPath stripes;
+        // The tangents at each stripe's ends meet outside the ellipse.
+        const float controlRadius = 1 / std::cos(.5f * k_stripeAngle);
+        CanopySection start = section(0, 1, 0);
+        PixelPath panel;
         PixelPath darkHem;
         PixelPath lightHem;
-        for (int stripe = 0; stripe < k_stripes; ++stripe)
+        for (int stripe = 0; stripe < k_stripeCount; ++stripe)
         {
-            const float start = std::lerp(k_canopyStart, k_canopyEnd, static_cast<float>(stripe) / k_stripes);
-            const float end = std::lerp(k_canopyStart, k_canopyEnd, static_cast<float>(stripe + 1) / k_stripes);
-            const bool light = stripe % 2 == 1;
-            if (light)
-            {
-                addStripe(stripes, start, end);
-            }
-            PixelPath& hem = light ? lightHem : darkHem;
-            hem.moveTo(edge(start, k_lip));
-            hem.lineTo(edge(end, k_lip));
-            hem.lineTo(edge(end, k_hem));
-            hem.quadTo(edge(std::midpoint(start, end), k_hem - .065f), edge(start, k_hem));
+            const float angle = (stripe + .5f) * k_stripeAngle;
+            const CanopySection control = section(angle, controlRadius, .065f);
+            const CanopySection end = section((stripe + 1) * k_stripeAngle, 1, 0);
+            const bool isLight = stripe % 2 == 1;
+            const float exposure = .5f + .5f * std::sin(angle);
+            // The hem overlaps the cover so the lit glass cannot show through the seam.
+            panel.clear();
+            panel.moveTo(start.mount);
+            panel.quadTo(control.mount, end.mount);
+            panel.lineTo(end.lip);
+            panel.lineTo(end.hem);
+            panel.quadTo(control.hem, start.hem);
+            panel.lineTo(start.lip);
+            panel.close();
+            const Color cloth = isLight ? paint.ivory : paint.accent;
+            frame.fillPath(panel, fabric(cloth, (isLight ? .80f : .94f) * exposure));
+
+            PixelPath& hem = isLight ? lightHem : darkHem;
+            hem.moveTo(start.lip);
+            hem.quadTo(control.lip, end.lip);
+            hem.lineTo(end.hem);
+            hem.quadTo(control.hem, start.hem);
             hem.close();
+            start = end;
         }
-        frame.fillPath(stripes, fabric(paint.ivory, .80f));
         frame.fillPath(darkHem, fabric(paint.accent, .54f));
         frame.fillPath(lightHem, fabric(paint.ivory, .55f));
     }
@@ -504,11 +533,8 @@ namespace ClaFi::PathArt::HighWire
         };
         drawDoorCanopy(frame, point, [&](const float along, const float height) {
             return point(along, height, -.38f * story);
-        }, displayPaint(shop, paint, avenue.streetHaze(building.front)));
+        }, k_archCrown, displayPaint(shop, paint, avenue.streetHaze(building.front)));
     }
-
-    constexpr float k_archCrown = k_shopFacadeFloors - k_shopWindowHeadInset;
-    constexpr float k_archRise{ .312f };
 
     LinearGradient shopWindowGradient(const FloatPoint top, const FloatPoint bottom,
         const Shop& shop, const Color paint, const AtmosphericHaze& haze)
@@ -1702,7 +1728,7 @@ namespace ClaFi::PathArt::HighWire
             const float edgeDepth = 1 / (1 / building.front - .014f);
             drawDoorCanopy(frame, endWall, [&](const float along, const float height) {
                 return building.wallPoint(avenue, edgeDepth, ground - height * story, building.faceWidth * along);
-            }, displayPaint(shop, endPaint, haze));
+            }, crown, displayPaint(shop, endPaint, haze));
         }
     }
 }

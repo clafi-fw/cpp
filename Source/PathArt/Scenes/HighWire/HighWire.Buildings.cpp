@@ -1231,8 +1231,8 @@ namespace ClaFi::PathArt::HighWire
             ground.drawLine({ joint, 0 }, { joint - .025f, k_curbTop }, SolidColor{ asphalt.withOpacity(.46f) }, .004f);
         }
         const SceneFrame mirror = frame.within(Matrix3x2::Translation(corner.x, corner.y - avenue.horizon));
-        // The awning falls in the fourth row of glass above the ice cream shop.
-        drawStorefront(avenue, mirror, opposite, 0, 1.16f * story, cafe, paint, paint, tint, true, .14f);
+        // The cafe awning is reflected in the arched window above the ice cream shop.
+        drawStorefront(avenue, mirror, opposite, 0, 1.16f * story, cafe, paint, paint, tint, true, .34f);
     }
 
     constexpr float k_windowGlowInTubeWidths{ 7.5f };
