@@ -929,11 +929,11 @@ namespace ClaFi::PathArt::HighWire
         rim.stops.insert(rim.stops.end(), {
             { (moonlit ? .50f : .28f) * sign, sky.withOpacity(moonlit ? .13f : .25f) },
             { (moonlit ? .74f : .60f) * sign, transition.withOpacity(moonlit ? .13f : .20f) },
-            { neonStart, shop.neon.withOpacity(.92f * strength) },
-            { sign, shop.neon.withOpacity(1.35f * strength) },
-            { std::midpoint(crown, sill), shop.windowLight.withOpacity(1.18f * strength) },
-            { sill, shop.windowLight.withOpacity(1.04f * strength) },
-            { std::midpoint(sill, 1.0f), shop.windowLight.withOpacity(.90f * strength) },
+            { neonStart, shop.neon.withOpacity(.78f * strength) },
+            { sign, shop.neon.withOpacity(1.15f * strength) },
+            { std::midpoint(crown, sill), shop.windowLight.withOpacity(strength) },
+            { sill, shop.windowLight.withOpacity(.88f * strength) },
+            { std::midpoint(sill, 1.0f), shop.windowLight.withOpacity(.76f * strength) },
             { 1, shop.windowLight.withAlpha(0) }
         });
         return neonStart;
@@ -973,7 +973,7 @@ namespace ClaFi::PathArt::HighWire
 
         const float skyGlowShare = moonlit ? .46f : .40f;
         for (GradientStop& stop : rim.stops)
-            stop.color = stop.color.faded(stop.position >= neonStart ? .60f : skyGlowShare);
+            stop.color = stop.color.faded(stop.position >= neonStart ? .68f : skyGlowShare);
         constexpr float k_reach{ 3.8f };
         const ScopedCanvasClip clip{ frame.canvas, frame.toCanvas.mapRect(band(k_reach)) };
         PixelPath corner;
