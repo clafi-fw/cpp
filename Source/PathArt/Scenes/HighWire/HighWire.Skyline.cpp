@@ -526,8 +526,8 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint top{ x, wall.top };
         const FloatPoint foot{ x, wall.bottom };
         const bool moonlit = isMoonlit(haze.colors.theme);
-        const Color light = moonlit ? haze.colors.materials().moonRim.withOpacity(.16f * (1 - haze.amount))
-            : haze(skyColors(haze.colors.theme).stoneLight).withOpacity(.12f);
+        const Color light = moonlit ? haze.colors.materials().moonRim.withOpacity(.144f * (1 - haze.amount))
+            : haze(skyColors(haze.colors.theme).stoneLight).withOpacity(.132f);
         frame.fillRectangle(FloatRect::FromPoints({ x + (west ? -k_width : k_width), wall.top }, foot),
             LinearGradient::Simple(top, foot, light, light.withAlpha(0)),
             moonlit ? BlendMode::Additive : BlendMode::SourceOver);

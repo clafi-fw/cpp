@@ -927,8 +927,8 @@ namespace ClaFi::PathArt::HighWire
         const float neonStart = (moonlit ? .91f : .85f) * sign;
         if (moonlit)
         {
-            rim.stops.push_back({ .50f * sign, sky.withOpacity(.10f) });
-            rim.stops.push_back({ .74f * sign, Color::between(sky, shop.neon, .42f).withOpacity(.10f) });
+            rim.stops.push_back({ .50f * sign, sky.withOpacity(.09f) });
+            rim.stops.push_back({ .74f * sign, Color::between(sky, shop.neon, .42f).withOpacity(.09f) });
         }
         else
         {
@@ -959,7 +959,7 @@ namespace ClaFi::PathArt::HighWire
         const Color sky = moonlit ? haze(haze.colors.materials().moonRim) : daylight;
         LinearGradient rim{ top, foot, {} };
         if (moonlit)
-            rim.stops.push_back({ 0, sky.withOpacity(.16f) });
+            rim.stops.push_back({ 0, sky.withOpacity(.144f) });
         float neonStart = 1;
         if (building.index == k_loungingCatBuilding)
         {
@@ -971,7 +971,7 @@ namespace ClaFi::PathArt::HighWire
         if (moonlit && rim.stops.size() == 1)
         {
             rim.stops.insert(rim.stops.end(), {
-                { .25f, sky.withOpacity(.10f) }, { .60f, sky.withOpacity(.05f) }, { 1, sky.withAlpha(0) }
+                { .25f, sky.withOpacity(.09f) }, { .60f, sky.withOpacity(.045f) }, { 1, sky.withAlpha(0) }
             });
         }
         constexpr float k_reach{ 3.8f };
@@ -2435,7 +2435,7 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(shopBand, wallPaint(shop.joineryColor(streetPaint), lighting.streetWallLight(story)));
         lighting.drawLedges(story, eaves);
         drawCornerLight(avenue, frame, building, eaves,
-            lighting.edge.withOpacity(.24f * k_roofRimStrength * lighting.exposure));
+            lighting.edge.withOpacity(.264f * k_roofRimStrength * lighting.exposure));
         if (shouldDrawStorefront)
         {
             drawAvenueCanopy(avenue, frame, building, ground, story, shop, streetPaint);
