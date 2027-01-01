@@ -958,7 +958,7 @@ namespace ClaFi::PathArt::HighWire
 
     MoonReflection::MoonReflection(const Avenue& avenue)
         :
-        light{ isMoonlit(avenue.theme) ? cityPalette(avenue.theme).sunGlow : Color{ 0 } },
+        light{ cityPalette(avenue.theme).sunGlow },
         mirrorDepth{ (avenue.horizon - sunPosition(avenue).y) / (avenue.height - avenue.horizon) }
     {
     }
