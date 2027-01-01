@@ -790,5 +790,5 @@ namespace ClaFi::PathArt::Themes::City
     static_assert(k_palettes.size() == static_cast<std::size_t>(Theme::MoonlitAvenue) + 1);
 
     export inline constexpr Theme k_sceneIconTheme{ Theme::Sunset };
-    export inline constexpr Theme k_defaultTheme{ Theme::AmberNight };
+    export inline constexpr Theme k_defaultTheme{ Theme::MoonlitAvenue };
 }
