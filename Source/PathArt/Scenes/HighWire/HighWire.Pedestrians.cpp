@@ -586,6 +586,7 @@ namespace ClaFi::PathArt::HighWire
         FloatPoint previous{};
         FloatPoint velocity{};
         FloatPoint avoidance{};
+        FloatPoint returnStep{};
         float radius{};
         float mobility{};
         float crowding{};
@@ -609,8 +610,16 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    constexpr float k_contactRange{ 9 };
+    constexpr float k_contactRangeSquared = k_contactRange * k_contactRange;
+
     void noticeNeighbor(Walker& walker, const FloatPoint offset, const float width)
     {
+        // Ease back only as the gap opens on the side of the original path.
+        if (walker.returnStep.dot(offset) > 0)
+        {
+            walker.returnStep *= smoothStep(width * width, k_contactRangeSquared, offset.lengthSquared());
+        }
         if (walker.canAccelerate && walker.velocity.dot(offset) > 0)
         {
             const float across = walker.velocity.cross(offset);
@@ -704,9 +713,6 @@ namespace ClaFi::PathArt::HighWire
         float spacing{};
     };
 
-    constexpr float k_contactRange{ 9 };
-    constexpr float k_contactRangeSquared = k_contactRange * k_contactRange;
-
     void measureCrowding(Walkers& walkers)
     {
         // Count each pair once, with less weight near the edge of the neighborhood.
@@ -783,7 +789,7 @@ namespace ClaFi::PathArt::HighWire
             {
                 walker.avoidance = walker.avoidance * (k_maxSideStep / std::sqrt(amount));
             }
-            walker.position += walker.avoidance;
+            walker.position += amount > 0 ? walker.avoidance : walker.returnStep;
             keepOnRoute(walker);
         }
 
@@ -1005,11 +1011,13 @@ namespace ClaFi::PathArt::HighWire
                 // Pick up speed only after landing on the opposite sidewalk.
                 walker.canAccelerate = !person.walkingPastDisplay && target.x * person.crossingDirection > k_roadHalfWidth;
                 const FloatPoint detour = last.position - last.target;
-                // Keep the new path after a sidestep. At a stop, ease into the waiting spot.
+                // Catch up faster than the sideways drift back. At a stop, close the whole gap.
                 const float speedSquared = walker.velocity.lengthSquared();
-                const FloatPoint correction = speedSquared > 0
+                const FloatPoint alongRoute = speedSquared > 0
                     ? walker.velocity * (detour.dot(walker.velocity) / speedSquared) : detour;
-                walker.position += detour - correction * .04f;
+                walker.position += detour - alongRoute * .04f;
+                constexpr float k_lateralReturnRate{ 1.0f / 3 };
+                walker.returnStep = (alongRoute - detour) * (k_lateralReturnRate / k_stepsPerSecond);
                 // When a queue has pushed someone off course, look ahead along the path back.
                 if (detour.lengthSquared() > k_maxDetour * k_maxDetour)
                 {
