@@ -924,11 +924,17 @@ namespace ClaFi::PathArt::HighWire
 
         const Shop& shop = shopAt(avenue.theme, source.index);
         const bool moonlit = isMoonlit(avenue.theme);
-        const Color transition = Color::between(sky, shop.neon, .42f);
         const float neonStart = (moonlit ? .91f : .85f) * sign;
+        if (moonlit)
+        {
+            rim.stops.push_back({ .50f * sign, sky.withOpacity(.10f) });
+            rim.stops.push_back({ .74f * sign, Color::between(sky, shop.neon, .42f).withOpacity(.10f) });
+        }
+        else
+        {
+            rim.stops.push_back({ .60f * sign, shop.neon.withAlpha(0) });
+        }
         rim.stops.insert(rim.stops.end(), {
-            { (moonlit ? .50f : .28f) * sign, sky.withOpacity(moonlit ? .10f : .25f) },
-            { (moonlit ? .74f : .60f) * sign, transition.withOpacity(moonlit ? .10f : .20f) },
             { neonStart, shop.neon.withOpacity(.64f * strength) },
             { sign, shop.neon.withOpacity(.94f * strength) },
             { std::midpoint(crown, sill), shop.windowLight.withOpacity(.82f * strength) },
@@ -939,13 +945,10 @@ namespace ClaFi::PathArt::HighWire
         return neonStart;
     }
 
-    void drawCornerLight(const Avenue& avenue, const SceneFrame& frame, const Building& building, const float eaves)
+    void drawCornerLight(const Avenue& avenue, const SceneFrame& frame, const Building& building,
+        const float eaves, const Color daylight)
     {
         const bool moonlit = isMoonlit(avenue.theme);
-        const bool acrossFromCarmelle = building.index == k_loungingCatBuilding;
-        if (!moonlit && !acrossFromCarmelle)
-            return;
-
         const float depth = building.back;
         const FloatPoint top = building.wallPoint(avenue, depth, eaves + k_corniceShadowHeight);
         const FloatPoint foot = building.wallPoint(avenue, depth, avenue.height - avenue.horizon);
@@ -953,37 +956,50 @@ namespace ClaFi::PathArt::HighWire
             return FloatRect::FromPoints({ top.x + building.side * width * depth, top.y }, foot);
         };
         const AtmosphericHaze haze = avenue.streetHaze(depth);
-        const Color sky = haze(moonlit ? haze.colors.materials().moonRim : cityPalette(avenue.theme).sunDisk);
-        LinearGradient rim{ top, foot, { { 0, sky.withOpacity(moonlit ? .16f : .36f) } } };
+        const Color sky = moonlit ? haze(haze.colors.materials().moonRim) : daylight;
+        LinearGradient rim{ top, foot, {} };
+        if (moonlit)
+            rim.stops.push_back({ 0, sky.withOpacity(.16f) });
         float neonStart = 1;
-        if (acrossFromCarmelle)
+        if (building.index == k_loungingCatBuilding)
         {
             forEachBuilding(avenue, k_tunnelDepth, depth, [&](const Building& source) {
                 if (source.facesSideStreet())
                     neonStart = addCarmelleLight(rim, source, avenue, sky, neonSpillOpacity(haze));
             });
         }
-        if (rim.stops.size() == 1)
+        if (moonlit && rim.stops.size() == 1)
         {
             rim.stops.insert(rim.stops.end(), {
                 { .25f, sky.withOpacity(.10f) }, { .60f, sky.withOpacity(.05f) }, { 1, sky.withAlpha(0) }
             });
         }
-        frame.fillRectangle(band(.45f), rim, BlendMode::Additive);
-
-        const float skyGlowShare = moonlit ? .54f : .40f;
-        for (GradientStop& stop : rim.stops)
-            stop.color = stop.color.faded(stop.position >= neonStart ? .76f : skyGlowShare);
         constexpr float k_reach{ 3.8f };
-        const ScopedCanvasClip clip{ frame.canvas, frame.toCanvas.mapRect(band(k_reach)) };
         PixelPath corner;
         corner.moveTo(top);
         corner.lineTo(foot);
-        frame.drawPath(corner, { PathDrawLayer{
-            .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = k_reach * depth, .falloff = GlowFalloff::Smooth },
-            .brush = rim,
-            .blendMode = BlendMode::Additive
-        } });
+        const auto drawRim = [&](LinearGradient& light, const BlendMode blend, const float glowShare) {
+            frame.fillRectangle(band(.45f), light, blend);
+            for (GradientStop& stop : light.stops)
+                stop.color = stop.color.faded(stop.position >= neonStart ? .76f : glowShare);
+            const ScopedCanvasClip clip{ frame.canvas, frame.toCanvas.mapRect(band(k_reach)) };
+            frame.drawPath(corner, { PathDrawLayer{
+                .geometry = { .mode = PathRenderMode::OuterGlow, .strokeWidth = k_reach * depth,
+                    .falloff = GlowFalloff::Smooth },
+                .brush = light,
+                .blendMode = blend
+            } });
+        };
+        if (!moonlit)
+        {
+            // Fade the reflected sunlight out where the shop light takes over.
+            LinearGradient sun{ top, foot, {
+                { 0, sky }, { .60f * neonStart, sky.faded(.30f) }, { neonStart, sky.withAlpha(0) }
+            } };
+            drawRim(sun, BlendMode::SourceOver, .40f);
+        }
+        if (!rim.stops.empty())
+            drawRim(rim, BlendMode::Additive, .54f);
     }
 
     void forEachShopSign(const Avenue& avenue, const Building& building, const auto& visit)
@@ -2418,7 +2434,8 @@ namespace ClaFi::PathArt::HighWire
         frame.fillPath(streetBands, wallPaint(bandColor(sideColor), lighting.streetWallLight(story)));
         frame.fillPath(shopBand, wallPaint(shop.joineryColor(streetPaint), lighting.streetWallLight(story)));
         lighting.drawLedges(story, eaves);
-        drawCornerLight(avenue, frame, building, eaves);
+        drawCornerLight(avenue, frame, building, eaves,
+            lighting.edge.withOpacity(.24f * k_roofRimStrength * lighting.exposure));
         if (shouldDrawStorefront)
         {
             drawAvenueCanopy(avenue, frame, building, ground, story, shop, streetPaint);
