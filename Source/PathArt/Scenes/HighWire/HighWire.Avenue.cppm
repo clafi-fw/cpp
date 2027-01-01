@@ -38,11 +38,12 @@ namespace ClaFi::PathArt::HighWire
         Twilight,
         Snowfall,
         VintageNoir,
-        ToxicWaste
+        ToxicWaste,
+        MoonlitAvenue
     };
 
     export inline constexpr auto k_cityThemeCount = Themes::highWire.palettes.size();
-    static_assert(k_cityThemeCount == static_cast<std::size_t>(HighWireTheme::ToxicWaste) + 1);
+    static_assert(k_cityThemeCount == static_cast<std::size_t>(HighWireTheme::MoonlitAvenue) + 1);
 
     export constexpr const SceneTheme& cityPalette(const HighWireTheme theme)
     {
@@ -70,7 +71,8 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr bool usesNightLighting(const HighWireTheme theme)
     {
-        return usesBlueMoonlight(theme) || theme == HighWireTheme::VintageNoir || theme == HighWireTheme::ToxicWaste;
+        return usesBlueMoonlight(theme) || theme == HighWireTheme::MoonlitAvenue
+            || theme == HighWireTheme::VintageNoir || theme == HighWireTheme::ToxicWaste;
     }
 
     // Select the material color before mixing it with other surfaces, light or haze.
@@ -303,6 +305,8 @@ namespace ClaFi::PathArt::HighWire
                 return lit(r * 40 / 100, g * 40 / 100, b * 40 / 100);
             case HighWireTheme::ToxicWaste:
                 return lit(r * 25 / 100, g * 40 / 100, b * 42 / 100);
+            case HighWireTheme::MoonlitAvenue:
+                return lit((2 * r + g + b) / 20, (r + 3 * g + b) / 17, (r + g + 3 * b) / 13);
         }
         noReach("Unknown city lighting");
     }
@@ -469,6 +473,8 @@ namespace ClaFi::PathArt::HighWire
                 return ambientColor(theme, CityColors{ theme }(0xFFB78773));
             case HighWireTheme::Twilight:
                 return Color::between(k_twilightUpperSky, 0xFFA85B8A, .75f);
+            case HighWireTheme::MoonlitAvenue:
+                return 0xFF495669;
             default:
                 return cityPalette(theme).skyBottom;
         }

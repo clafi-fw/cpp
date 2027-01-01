@@ -444,6 +444,11 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr ReflectedSky reflectedSky(const HighWireTheme theme)
     {
+        if (theme == HighWireTheme::MoonlitAvenue)
+        {
+            const CitySky sky = skyColors(theme);
+            return { sky.horizon, sky.lower, sky.upper, cityPalette(theme).skyTop, 0xFFB4C9D1 };
+        }
         if (usesNightLighting(theme))
         {
             const CityColors colors = { theme };
@@ -4639,6 +4644,8 @@ namespace ClaFi::PathArt::HighWire
             }
         }
 
+        const float reflectance = avenue.theme == HighWireTheme::MoonlitAvenue ? .34f
+            : isMoonlit(avenue.theme) ? .13f : .085f;
         const auto drawBatch = [&](TrafficBatch& batch, Canvas& canvas) {
             PixelPath path;
             const WindowReflections::Set& set = canvas.backend()->type() == BackendType::Cpu
@@ -4662,7 +4669,6 @@ namespace ClaFi::PathArt::HighWire
                 const float offset = vehicle.lampOffset();
                 const Color emission = lampEmission(haze, approaching, hasVisibleBrakeLights);
                 // Mirror each lamp across the road before the body covers the top of its reflection.
-                const float reflectance = isMoonlit(avenue.theme) ? .13f : .085f;
                 const float flash = approaching ? headlightFlash : 0.0f;
                 const float intensity = hasVisibleBrakeLights ? 2.2f : 1 + 1.6f * flash;
                 const Color reflectedLight = emission.withOpacity(reflectance * intensity * proximity * lampPresence);

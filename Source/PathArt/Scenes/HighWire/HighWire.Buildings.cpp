@@ -46,6 +46,9 @@ namespace ClaFi::PathArt::HighWire
     constexpr std::array<Color, k_roomLights.size()> k_amberRoomLights{
         0xFF9A482A, 0xFF9A5C2F, 0xFF9A733C, 0xFF9A865E, 0xFF9A5151
     };
+    constexpr std::array<Color, k_roomLights.size()> k_moonlitAvenueRoomLights{
+        0xFFB75635, 0xFFAA582F, 0xFFB5723E, 0xFFB99968, 0xFF984A47
+    };
 
     constexpr CitySwatch k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_roofRimStrength{ .60f };
@@ -731,6 +734,8 @@ namespace ClaFi::PathArt::HighWire
                 return Color::between(0xFFBABABA, 0xFFF8F8F8, warmth);
             case HighWireTheme::ToxicWaste:
                 return Color::between(0xFF84EC38, 0xFFE9FF93, warmth);
+            case HighWireTheme::MoonlitAvenue:
+                return Color::between(0xFFEC8B70, 0xFFFFDCBE, warmth);
         }
         noReach("Unknown window lighting");
     }
@@ -740,6 +745,11 @@ namespace ClaFi::PathArt::HighWire
         // The pane, its halo and the reflected room share one light index.
         const std::size_t tintIndex = lightIndex / k_roomIntensities.size();
         const float intensity = k_roomIntensities[lightIndex % k_roomIntensities.size()];
+        if (colors.theme == HighWireTheme::MoonlitAvenue)
+        {
+            const Color room = Color::between(light, k_moonlitAvenueRoomLights[tintIndex], .75f);
+            return LinearLight::From(room, intensity).displayColor();
+        }
         const bool isAmberNight = colors.theme == HighWireTheme::AmberNight;
         Color room = isAmberNight
             ? Color::between(light, k_amberRoomLights[tintIndex], .755f)

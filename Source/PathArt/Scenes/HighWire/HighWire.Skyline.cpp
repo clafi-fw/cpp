@@ -58,6 +58,9 @@ namespace ClaFi::PathArt::HighWire
             case HighWireTheme::ToxicWaste:
                 return { 0xFF092C20, 0xFF20502C, 0xFF54833B, 0xFF142C24,
                     0xFF88C056, 0x42B5F489, 0x36051E10 };
+            case HighWireTheme::MoonlitAvenue:
+                return { 0xFF101D2D, 0xFF293A4A, cityPalette(theme).skyBottom, 0xFF242C37,
+                    0xFF708AA8, cityPalette(theme).sunGlow, 0x080E1D2D };
         }
         noReach("Unknown city sky");
     }
@@ -245,12 +248,13 @@ namespace ClaFi::PathArt::HighWire
         }
 
         void drawMoonSurface(const SceneFrame& frame, const FloatPoint center, const float radius,
-            const Color halo)
+            const HighWireTheme theme)
         {
             const Matrix3x2 toPixels = frame.canvas.transform() * frame.toCanvas
                 * Matrix3x2::Translation(center) * Matrix3x2::Scale(radius);
             const Matrix3x2 toMoon = Matrix3x2::RotationDeg(-22) * toPixels.inverse();
-            const Color inner = innerHalo(halo);
+            const Color inner = innerHalo(skyColors(theme).diskLight);
+            const float exposure = theme == HighWireTheme::MoonlitAvenue ? 1.22f : 1.0f;
             const float pixelRadius = toPixels.getScaleFactor();
             const FloatRect bounds = toPixels.mapRect({ -1, -1, 1, 1 });
             const ScopedCanvasTransform pixels{ frame.canvas };
@@ -273,7 +277,7 @@ namespace ClaFi::PathArt::HighWire
                             const float coverage = .5f + pixelRadius * (1 - std::sqrt(point.lengthSquared()));
                             if (coverage > 0)
                             {
-                                const Color color = diskPaint(inner, lunarBrightness(point));
+                                const Color color = diskPaint(inner, lunarBrightness(point) * exposure);
                                 *pixel = Color::between(*pixel, color, coverage);
                             }
                         }
@@ -286,7 +290,7 @@ namespace ClaFi::PathArt::HighWire
         void drawMoonLayer(const SceneFrame& frame)
         {
             const float radius = frame.width * .5f;
-            drawMoonSurface(frame, FloatPoint{ radius }, radius, skyColors(theme).diskLight);
+            drawMoonSurface(frame, FloatPoint{ radius }, radius, theme);
         }
     }
 
@@ -1007,6 +1011,7 @@ namespace ClaFi::PathArt::HighWire
                 .count = 240,
                 .top = top,
                 .bottom = moon.y,
+                .opacity = cityPalette(avenue.theme).hasStars,
                 .bottomBrightness = .15f,
                 .occluderCenter = moon,
                 .occluderRadius = k_sunRadius
@@ -1050,7 +1055,7 @@ namespace ClaFi::PathArt::HighWire
         const Color halo = skyColors(theme).diskLight;
         if (isMoonlit(theme))
         {
-            drawMoonSurface(sky, center, radius, halo);
+            drawMoonSurface(sky, center, radius, theme);
         }
         else
         {

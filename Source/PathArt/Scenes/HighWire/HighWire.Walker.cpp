@@ -535,6 +535,10 @@ namespace ClaFi::PathArt::HighWire
             { // Toxic Waste
                 0xFF491814, 0xFFB3380D, 0xF4FF7410, 0xE7FFCD36,
                 0x193E1108, 0x56892F08, 0x78BA3B00, 0xFF973408
+            },
+            { // Moonlit Avenue
+                0xFF05090E, 0xFF0A1118, 0xFB121B23, 0xF31E2931,
+                0x3305070C, 0x70060B10, 0x9E0B1218, 0xFF0C131B
             }
         } };
         const Fabric& fabric = k_fabrics[static_cast<std::size_t>(theme)];
@@ -697,7 +701,8 @@ namespace ClaFi::PathArt::HighWire
             eye.close();
             const auto eyeWhite = [&](const Color base, const float moonlight) {
                 const Color shaded = backlight.shade(base);
-                const Color white = backlight.moonlit ? Color::between(shaded, colors(0xFFF2F8FF), moonlight) : shaded;
+                const bool hasMoonlight = backlight.moonlit && colors.theme != HighWireTheme::MoonlitAvenue;
+                const Color white = hasMoonlight ? Color::between(shaded, colors(0xFFF2F8FF), moonlight) : shaded;
                 return white.withOpacity(visibility);
             };
             frame.fillPath(eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
@@ -1384,9 +1389,10 @@ namespace ClaFi::PathArt::HighWire
         constexpr Skin k_night{ 0xFFAA8582, 0xFFAA8787, 0xFFA38386 };
         constexpr Skin k_vintageNoir{ 0xFFABABAB, 0xFFA0A0A0, 0xFFC1C1C1 };
         constexpr Skin k_toxicWaste{ 0xFFA59569, 0xFFA69470, 0xFFB7A378 };
+        constexpr Skin k_moonlitAvenue{ 0xFF282127, 0xFF271C1C, 0xFF362527 };
         constexpr Skin k_twilight{ 0xFFF9C49C, 0xFFFFD1AD, 0xFFF0B596 };
         constexpr std::array<Skin, k_cityThemeCount> k_skin{
-            k_day, k_night, k_night, k_day, k_day, k_twilight, k_day, k_vintageNoir, k_toxicWaste
+            k_day, k_night, k_night, k_day, k_day, k_twilight, k_day, k_vintageNoir, k_toxicWaste, k_moonlitAvenue
         };
         const Skin& base = k_skin[static_cast<std::size_t>(theme)];
         const Skin skin = {
@@ -1807,16 +1813,19 @@ namespace ClaFi::PathArt::HighWire
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
         const bool moonlit = isMoonlit(avenue.theme);
         const CityColors colors = { avenue.theme };
+        const bool isMoonlitAvenue = avenue.theme == HighWireTheme::MoonlitAvenue;
         const bool night = usesBlueMoonlight(avenue.theme);
         const bool twilight = avenue.theme == HighWireTheme::Twilight;
         const Color moonRim = twilight ? 0xFFFFE6C6 : colors({ 0xFFB5E2FF, 0xFFF9F9F9, 0xFFC7FF81 });
-        const float moonExposure = night || twilight
-            ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
+        const float moonExposure = isMoonlitAvenue ? std::lerp(-.48f, -.78f, strength * strength)
+            : night || twilight ? std::lerp(-.30f, -.50f, strength * strength) : -.30f * strength;
         const auto& palette = cityPalette(avenue.theme);
         const bool warmSun = avenue.theme == HighWireTheme::Dawn || avenue.theme == HighWireTheme::Sunset;
         const Color sunRim = warmSun ? Color::between(palette.sunGlow, palette.sunDisk, .65f) : palette.sunDisk;
         const float sunExposure = std::lerp(.665f, .30f, strength * strength);
-        const Color rim = (moonlit ? moonRim : sunRim).withOpacity(std::lerp(.65f, .78f, strength));
+        const Color rim = isMoonlitAvenue
+            ? palette.sunDisk.withOpacity(std::lerp(.32f, .13f, strength))
+            : (moonlit ? moonRim : sunRim).withOpacity(std::lerp(.65f, .78f, strength));
         // Keep some daylight on the figure even as she crosses the sun.
         const Backlight backlight{
             avenue.frame.toCanvas.transform(source),

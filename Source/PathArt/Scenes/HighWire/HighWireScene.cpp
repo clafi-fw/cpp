@@ -51,7 +51,8 @@ namespace ClaFi::PathArt
             { .field = 0xFF442754, .series = 0xFFFFBCAC, .ink = 0xFFFFF0DE },
             { .field = 0xFFC9DFEB, .series = 0xFF445B7B, .ink = 0xFF1E2A3F },
             { .field = 0xFF232323, .series = 0xFFFF7777, .ink = 0xFFF9F9F9 },
-            { .field = 0xFF092C20, .series = 0xFFB4FF64, .ink = 0xFFE7FFCC }
+            { .field = 0xFF092C20, .series = 0xFFB4FF64, .ink = 0xFFE7FFCC },
+            { .field = 0xFF162431, .series = 0xFFFFB681, .ink = 0xFFE6EEEF }
         } };
 
         constexpr auto k_themes = cityThemeTable([]<HighWireTheme theme>() { return cityPalette(theme).name; });
@@ -187,15 +188,23 @@ namespace ClaFi::PathArt
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
             icon.fillPath(roofs, SolidColor{ ambientColor(theme, colors(0xFF785458)) });
-            if constexpr (usesBlueMoonlight(theme))
-            {
-                constexpr bool k_amber = theme == HighWireTheme::AmberNight;
-                const SolidColor light{ k_amber ? 0xFFFFBF64 : 0xFFFFF1D2 };
-                const SolidColor accent{ k_amber ? 0xFFFF8787 : 0xFFC6DEFF };
+            const auto drawWindows = [&](const SolidColor light, const SolidColor accent) {
                 icon.fillRectangle({ -11, 3, -8, 7 }, light);
                 icon.fillRectangle({ -16, 8, -13, 12 }, accent);
                 icon.fillRectangle({ 5, 8, 8, 12 }, light);
                 icon.fillRectangle({ 11, 5, 14, 9 }, accent);
+            };
+            if constexpr (theme == HighWireTheme::IvoryNight)
+            {
+                drawWindows({ 0xFFFFF1D2 }, { 0xFFC6DEFF });
+            }
+            else if constexpr (theme == HighWireTheme::AmberNight)
+            {
+                drawWindows({ 0xFFFFBF64 }, { 0xFFFF8787 });
+            }
+            else if constexpr (theme == HighWireTheme::MoonlitAvenue)
+            {
+                drawWindows({ 0xFFFFD3A5 }, { 0xFFEF9792 });
             }
         }
 

@@ -172,7 +172,18 @@ namespace ClaFi::PathArt::Themes
             palette.cloud = 0x4978A94F;
             palette.hasStars = 1.0f;
             return palette;
-        }()
+        }(),
+        SceneTheme{
+            .name = L"Moonlit Avenue",
+            .skyTop = 0xFF061019,
+            .skyBottom = 0xFF51616C,
+            .sunDisk = 0xFFF3F8F6,
+            .sunGlow = 0x53F3F9FC,
+            .cloud = 0x0B9AB3C1,
+            .petal1 = 0xFFFFDFCB,
+            .petal2 = 0xFFEF9792,
+            .hasStars = .42f
+        }
     };
 
     export inline constexpr ThemeSet countryside{ L"SceneTheme", k_countrysidePalettes };

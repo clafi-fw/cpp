@@ -1326,7 +1326,8 @@ namespace ClaFi::PathArt::HighWire
         const auto curbs = drawCurbs(avenue, ground, street);
         drawShopLights(avenue, ground);
         drawSideStreetSpill(avenue, ground, farWall, nearWall);
-        drawStreetLampPools(avenue, ground, k_groundPool);
+        drawStreetLampPools(avenue, ground,
+            avenue.theme == HighWireTheme::MoonlitAvenue ? k_reflectedPool : k_groundPool);
         drawCrosswalkLights(avenue, ground, stripes);
         drawSidewalkDetails(avenue, ground, curbs);
         drawRoadworks(avenue, ground, street);
