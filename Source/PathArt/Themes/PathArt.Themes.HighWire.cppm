@@ -776,7 +776,7 @@ namespace ClaFi::PathArt::Themes::City
             .skyBottom = 0xFF51616C,
             .sunDisk = 0xFFF3F8F6,
             .sunGlow = 0x53F3F9FC,
-            .cloud = 0x0B9AB3C1,
+            .cloud = 0x389AB3C1,
             .asphaltFar = 0xFFF9E0D3,
             .asphaltNear = 0xFF89726B,
             .petal1 = 0xFFFFDFCB,
@@ -785,7 +785,7 @@ namespace ClaFi::PathArt::Themes::City
         };
         return {
             .scene = palette,
-            .sky = { 0xFF101D2D, 0xFF293A4A, palette.skyBottom, 0xFF242C37, 0xFF708AA8, 0x080E1D2D },
+            .sky = { 0xFF101D2D, 0xFF293A4A, palette.skyBottom, 0xFF242C37, 0xFF708AA8, 0x200E1D2D },
             .ambient = { { 2, 1, 1, 20 }, { 1, 3, 1, 17 }, { 1, 1, 3, 13 } },
             .streetAir = 0xFF233444,
             .windows = { 0xFFEC8B70, 0xFFFFDCBE, { 0xFFB75635, 0xFFAA582F, 0xFFB5723E, 0xFFB99968, 0xFF984A47 } },
