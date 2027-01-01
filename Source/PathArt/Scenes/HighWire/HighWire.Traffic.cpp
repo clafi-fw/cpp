@@ -1304,12 +1304,12 @@ namespace ClaFi::PathArt::HighWire
 
         [[nodiscard]] float opacity(const float along) const
         {
-            const float lateral = vehicle.lateral + vehicle.steeringOffset * along;
-            if (moon.light.isTransparent() || lateral <= 0)
+            if (moon.light.isTransparent())
             {
                 return 0;
             }
             const float depth = std::lerp(vehicle.depth, vehicle.farBumper, along);
+            const float lateral = vehicle.lateral + vehicle.steeringOffset * along;
             const float offset = lateral * avenue.laneScale(depth) / avenue.roadHalfWidth;
             return visibility * moon.opacity(depth, offset);
         }

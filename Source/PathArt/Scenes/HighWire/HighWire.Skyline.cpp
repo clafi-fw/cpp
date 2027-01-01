@@ -963,7 +963,7 @@ namespace ClaFi::PathArt::HighWire
     {
     }
 
-    float MoonReflection::opacity(const float depth, const float offset) const
+    float reflectedMoonExposure(const float depth, const float offset, const float mirrorDepth)
     {
         constexpr float k_farReach{ .22f };
         constexpr float k_nearReach{ .42f };
@@ -975,8 +975,7 @@ namespace ClaFi::PathArt::HighWire
             return 0;
         }
         const float sheen = falloff * falloff;
-        const float exposure = sheen * (.82f + .29f * sheen);
-        return light.opacity() * exposure;
+        return sheen * (.82f + .29f * sheen);
     }
 
     float reflectedSkyExposure(const float depth, const float offset)
@@ -1018,6 +1017,13 @@ namespace ClaFi::PathArt::HighWire
         const float breaks = lunarNoise({ offset * 9, distance * 31 });
         const float wetness = std::clamp(.85f + .60f * streaks + .52f * breaks, 0.0f, 1.25f);
         return exposure * wetness * smoothStep(k_tunnelDepth, .16f, depth);
+    }
+
+    float MoonReflection::opacity(const float depth, const float offset) const
+    {
+        const float moon = reflectedMoonExposure(depth, offset, mirrorDepth);
+        const float sky = reflectedSkyExposure(depth, offset);
+        return light.opacity() * std::max(moon, sky);
     }
 
     void drawAsphalt(const Avenue& avenue, const SceneFrame& ground, const PixelPath& asphalt,
@@ -1063,8 +1069,7 @@ namespace ClaFi::PathArt::HighWire
                     Color surface = base;
                     if (hasReflection)
                     {
-                        const float opacity = std::max(moon.opacity(depth, offset),
-                            moon.light.opacity() * reflectedSkyExposure(depth, offset));
+                        const float opacity = moon.opacity(depth, offset);
                         if (opacity > 0)
                         {
                             surface = Color::between(base, moonlight, opacity);
