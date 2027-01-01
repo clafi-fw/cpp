@@ -378,6 +378,7 @@ namespace ClaFi::PathArt::Themes::City
             .windowSky = scene.skyBottom,
             .windowHorizon = sky.lower,
             .haloRadius = 205,
+            .artificialLightScale = .45f,
             .street = {
                 .lanePaint = materials.tint(0xFFD4CCBE),
                 .centerPaint = materials.tint(0xFFD7BD6A),
@@ -531,7 +532,6 @@ namespace ClaFi::PathArt::Themes::City
             .readoutSeries = 0xFF533B50,
             .readoutInk = 0xFF312630
         };
-        result.lighting.artificialLightScale = .45f;
         result.lighting.storefrontTint = { { 8, 10, 2, 16 }, { 2, 12, 1, 16 }, { 0, 1, 10, 16 } };
         result.lighting.signTint = { { 11, 10, 1, 16 }, { 2, 12, 1, 16 }, { 0, 2, 8, 16 } };
         result.lighting.street.roadTint = { { 15, 3, 1, 16 }, { 1, 14, 0, 16 }, { 0, 1, 8, 16 } };
