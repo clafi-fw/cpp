@@ -539,8 +539,8 @@ namespace ClaFi::PathArt::Themes::City
         result.lighting.street.gantrySteel = 0xFF271D19;
         result.lighting.street.gantryRim = 0xFF3A2A24;
         result.lighting.walker.cable = 0xFF0D0908;
-        result.lighting.walker.exposure = -.22f;
-        result.lighting.walker.crossingExposure = -.44f;
+        result.lighting.walker.exposure = -.075f;
+        result.lighting.walker.crossingExposure = -.295f;
         return result;
     }
 
