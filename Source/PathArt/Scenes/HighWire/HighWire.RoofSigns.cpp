@@ -252,7 +252,7 @@ namespace ClaFi::PathArt::HighWire
     {
         if (buildingIndex == k_iceCreamRooftopBuilding)
         {
-            const Color mint = colors({ 0xFF60FFD0, 0xFFCDCDCD, 0xFF6FFFC5 });
+            const Color mint = colors.materials().iceCreamLetters;
             NeonTubes tubes(4);
             auto& cone = tubes[0];
             auto& scoops = tubes[1];
@@ -263,8 +263,8 @@ namespace ClaFi::PathArt::HighWire
             {
                 cream.path.transform(Matrix3x2::Translation(lowerLineOffset));
             }
-            cone.emission = colors({ 0xFFFFC578, 0xFFDDDDDD, 0xFFB3FF44 });
-            scoops.emission = colors({ 0xFFFF79AA, 0xFFE5E5E5, 0xFFE7FF52 });
+            cone.emission = colors.materials().iceCreamCone;
+            scoops.emission = colors.materials().iceCreamScoops;
             ice.emission = mint;
             cream.emission = mint;
             return tubes;
@@ -275,20 +275,20 @@ namespace ClaFi::PathArt::HighWire
         if (buildingIndex == k_petShopRooftopBuilding)
         {
             addPetsNeon(face, emblem.path, letters.path);
-            emblem.emission = colors({ 0xFF76F5C7, 0xFFDDDDDD, 0xFFB3FF44 });
-            letters.emission = colors({ 0xFFC164FF, 0xFFACACAC, 0xFF5DFBAB });
+            emblem.emission = colors.materials().petShopEmblem;
+            letters.emission = colors.materials().petShopLetters;
         }
         else if (hasCafeNeon(buildingIndex))
         {
             addCafeNeon(face, emblem.path, letters.path);
-            emblem.emission = colors({ 0xFFFFB574, 0xFFEEEEEE, 0xFFE8FF74 });
-            letters.emission = colors({ 0xFFFF8B75, 0xFFDADADA, 0xFFBDFF43 });
+            emblem.emission = colors.materials().cafeEmblem;
+            letters.emission = colors.materials().cafeLetters;
         }
         else
         {
             addOpticianNeon(face, emblem.path, letters.path);
-            emblem.emission = colors({ 0xFFFFC578, 0xFFDDDDDD, 0xFFB3FF44 });
-            letters.emission = colors({ 0xFFFF799F, 0xFFCCCCCC, 0xFFA8FF54 });
+            emblem.emission = colors.materials().opticianEmblem;
+            letters.emission = colors.materials().opticianLetters;
         }
         return tubes;
     }
@@ -296,7 +296,7 @@ namespace ClaFi::PathArt::HighWire
     void drawNeonTube(const SceneFrame& frame, const NeonTube& tube, const float scale, const AtmosphericHaze& haze)
     {
         const Color glass = haze.glowing(tube.emission);
-        const Color core = haze.glowing(Color::between(tube.emission, haze.colors({ 0xFFFFF4DC, 0xFFFFFFFF, 0xFFF7FFBD }), .75f));
+        const Color core = haze.glowing(Color::between(tube.emission, haze.colors.materials().neonCore, .75f));
         frame.drawPath(tube.path, {
             PathDrawLayer::OuterGlow(glass.withOpacity(.18f), k_rooftopTubeGlowReach * scale, StrokeCap::Round,
                 GlowFalloff::Smooth, BlendMode::Additive),
@@ -334,7 +334,7 @@ namespace ClaFi::PathArt::HighWire
     NeonTube rooftop24(const CityColors colors)
     {
         NeonTube digits;
-        digits.emission = colors(k_hoursNeon);
+        digits.emission = colors.materials().hoursNeon;
         PixelPath& tube = digits.path;
         tube.moveTo(-20, -25);
         tube.cubicTo({ -19, -35 }, { -4, -35 }, { -4, -25 });

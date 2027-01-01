@@ -1270,6 +1270,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Themes\PathArt.Themes.HighNoon.cppm">
       <Filter>PathArt\Themes</Filter>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Themes\PathArt.Themes.HighWire.cppm">
+      <Filter>PathArt\Themes</Filter>
+    </ClCompile>
     <ClCompile Include="$(MSBuildThisFileDirectory)..\Source\PathArt\Themes\PathArt.Themes.LunarEclipse.cppm">
       <Filter>PathArt\Themes</Filter>
     </ClCompile>

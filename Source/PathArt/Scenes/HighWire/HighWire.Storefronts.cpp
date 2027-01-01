@@ -47,9 +47,9 @@ namespace ClaFi::PathArt::HighWire
         {
             NeonTubes tubes(2);
             tubes.front().path = saleSignOutline();
-            tubes.front().emission = colors(k_saleRimNeon);
+            tubes.front().emission = colors.materials().saleRimNeon;
             tubes.front().widthScale = .75f;
-            tubes.back().emission = colors({ 0xFFFF537E, 0xFFDEDEDE, 0xFFFFAB39 });
+            tubes.back().emission = colors.materials().saleLetters;
             PixelPath& letters = tubes.back().path;
             letters.moveTo(3.3f, -25.7f);
             letters.cubicTo({ 1.2f, -28 }, { -3.6f, -27.3f }, { -3.6f, -24.5f });
@@ -416,11 +416,15 @@ namespace ClaFi::PathArt::HighWire
         return depth / (1 + depth * k_storyDepth * stories);
     }
 
-    Color sampleColor(const DisplayPaint& paint, const CitySwatch color)
+    Color displayColor(const DisplayPaint& paint, const Color material)
     {
-        const Color material = paint.haze.colors(color);
         const Color tone = Color::between(paint.ink, paint.ivory, std::sqrt(material.luminance()));
         return paint.haze(Color::between(material, tone, .59f));
+    }
+
+    Color sampleColor(const DisplayPaint& paint, const CitySwatch color)
+    {
+        return displayColor(paint, paint.haze.colors(color));
     }
 
     RadialGradient roundFinish(const DisplayPaint& paint, const Color color, const FloatPoint center,
@@ -497,7 +501,7 @@ namespace ClaFi::PathArt::HighWire
         stem.moveTo(0, .5f);
         stem.quadTo({ 1, -11 }, { 11, -14 });
         frame.drawPath(stem, SolidColor{ sampleColor(paint, 0xFF532937) }, 2.2f);
-        const Color red = sampleColor(paint, { 0xFFFB0B27, 0xFFDC0C1C, 0xFF7F4C2F });
+        const Color red = displayColor(paint, paint.haze.colors.materials().cherry);
         frame.fillCircle({}, 9.2f, roundFinish(paint, red, {}, 9.2f, 9.2f));
         frame.fillEllipse({ -3, -3.4f }, 2.7f, 1.9f, SolidColor{ paint.ivory }, -.48f);
     }

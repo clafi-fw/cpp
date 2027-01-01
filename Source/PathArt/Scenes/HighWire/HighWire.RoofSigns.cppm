@@ -48,13 +48,10 @@ namespace ClaFi::PathArt::HighWire
     }
 
     export inline constexpr CitySwatch k_entranceArrowNeon{ 0xFF54FFDC };
-    export inline constexpr CitySwatch k_hoursNeon{ 0xFFFF536D, 0xFFB4B4B4, 0xFFFFAE38 };
 
     export NeonTube entranceArrow(CityColors, FloatPoint entrance);
 
     export NeonTube rooftop24(CityColors);
-
-    export inline constexpr CitySwatch k_roofLightColor{ 0xFFFF2B28, 0xFFCC141B, 0xFFFF6420 };
 
     export void drawRoofLight(const SceneFrame& frame, FloatPoint center, Color emission, float radius,
         float haloScale = 4.5f);

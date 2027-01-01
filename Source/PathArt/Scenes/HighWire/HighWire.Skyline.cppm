@@ -13,17 +13,6 @@ namespace ClaFi::PathArt::HighWire
 
     export void drawSkylineBlock(const Avenue&, float trackY);
 
-    export struct CitySky
-    {
-        Color upper, lower, horizon, base;
-        Color stoneLight;
-        // The disk and halo share one color. Its alpha sets the halo's share of the light.
-        Color diskLight;
-        Color cloudShade;
-    };
-
-    export CitySky skyColors(HighWireTheme theme);
-
     export void drawRoadSurface(const Avenue&);
 
     export float skyHalfWidth(const Avenue&);

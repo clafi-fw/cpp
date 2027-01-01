@@ -62,9 +62,9 @@ namespace ClaFi::PathArt::HighWire
         constexpr CityColors colors = { theme };
         return std::array{
             Shop{ ShopKind::Coffee, colors(0xFF695538), colors(0xFFE1A299), colors(0xFFE8B870) },
-            Shop{ ShopKind::Pets, colors(0xFF475F56), colors(k_petShopWindowLight), colors(k_petShopNeon) },
-            Shop{ ShopKind::IceCream, colors(0xFF6F4D5B), colors(k_iceCreamWindowLight), colors(0xFFF6A4C8) },
-            Shop{ ShopKind::Glasses, colors(0xFF4C5A6A), colors(k_opticianWindowLight), colors(0xFFA1C4E9) }
+            Shop{ ShopKind::Pets, colors(0xFF475F56), colors.materials().petShopWindowLight, colors(k_petShopNeon) },
+            Shop{ ShopKind::IceCream, colors(0xFF6F4D5B), colors.materials().iceCreamWindowLight, colors(0xFFF6A4C8) },
+            Shop{ ShopKind::Glasses, colors(0xFF4C5A6A), colors.materials().opticianWindowLight, colors(0xFFA1C4E9) }
         };
     });
 
@@ -84,7 +84,6 @@ namespace ClaFi::PathArt::HighWire
     };
 
     export inline constexpr float k_saleSignTop{ -33 };
-    export inline constexpr CitySwatch k_saleRimNeon{ 0xFF73E7C3, 0xFFADADAD, 0xFF82EB49 };
 
     export struct ShopSign
     {

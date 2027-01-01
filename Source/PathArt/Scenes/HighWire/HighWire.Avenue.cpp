@@ -304,7 +304,7 @@ namespace ClaFi::PathArt::HighWire
     {
         return {
             15,
-            avenue.height * (avenue.theme == HighWireTheme::Midday ? .34f : .465f) + 12
+            avenue.height * cityTheme(avenue.theme).diskHeight + 12
         };
     }
 

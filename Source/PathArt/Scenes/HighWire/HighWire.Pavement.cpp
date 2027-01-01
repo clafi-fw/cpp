@@ -63,18 +63,18 @@ namespace ClaFi::PathArt::HighWire
     RoadPaint roadPaint(const Avenue& avenue, const float opacity)
     {
         const CityColors colors = { avenue.theme };
-        const bool isNight = isMoonlit(avenue.theme);
-        const Color white = isNight ? colors(0xFF8493A8) : colors(k_crosswalkPaint);
+        const StreetLighting& lighting = cityLighting(avenue.theme).street;
+        const Color white = lighting.lanePaint;
         const Color farPaint = Color::between(ambientColor(avenue.theme, colors(0xFFF9D7B5)), white, .50f);
         const Color nearPaint = Color::between(ambientColor(avenue.theme, colors(0xFF786E74)), white, .65f);
-        const Color yellow = isNight ? colors(0xFFB8A052) : colors(0xFFD7BD6A);
+        const Color yellow = lighting.centerPaint;
         const auto linePaint = [&](const Color farColor, const Color nearColor) {
             return avenue.pavementGradient([&](const float depth, const float position) {
                 const Color paint = avenue.streetHaze(depth).reflective(Color::between(farColor, nearColor, position));
                 return paint.withOpacity(opacity);
             });
         };
-        const float lightShare = isNight ? .34f : 0.0f;
+        const float lightShare = lighting.laneLightShare;
         return {
             linePaint(Color::between(farPaint, colors(k_crosswalkLight), lightShare),
                 Color::between(nearPaint, colors(k_crosswalkLight), lightShare)),
@@ -312,17 +312,17 @@ namespace ClaFi::PathArt::HighWire
 
         const CityColors colors{ avenue.theme };
         const Color shade = colors(0xFF010208);
-        const bool moonlit = isMoonlit(avenue.theme);
-        const Color light = moonlit ? colors(0xFFB7C7E4) : colors(0xFFEBDEC6);
+        const StreetLighting& lighting = cityLighting(avenue.theme).street;
+        const Color light = lighting.asphaltLight;
         const auto paint = [&](const Color color, const float opacity) {
             return avenue.pavementGradient([&](const float depth, float) {
                 return color.withOpacity(opacity * smoothStep(.30f, .66f, depth));
             });
         };
-        ground.fillPath(stains, paint(shade, moonlit ? .40f : .20f));
-        ground.fillPath(flecks, paint(light, moonlit ? .056f : .037f));
-        ground.fillPath(cracks, paint(light, moonlit ? .075f : .045f), Matrix3x2::Translation(0, .42f));
-        ground.fillPath(cracks, paint(shade, moonlit ? .76f : .52f));
+        ground.fillPath(stains, paint(shade, lighting.stainOpacity));
+        ground.fillPath(flecks, paint(light, lighting.fleckOpacity));
+        ground.fillPath(cracks, paint(light, lighting.crackRimOpacity), Matrix3x2::Translation(0, .42f));
+        ground.fillPath(cracks, paint(shade, lighting.crackOpacity));
     }
 
     void addSlabWear(SidewalkSlabs& slabs, const int seed, const auto& point)
@@ -407,7 +407,7 @@ namespace ClaFi::PathArt::HighWire
     {
         const CityColors colors{ avenue.theme };
         const Color shade = colors(0xFF040511);
-        const Color light = isMoonlit(avenue.theme) ? colors(0xFFBCCFED) : colors(0xFFFFE6BC);
+        const Color light = cityLighting(avenue.theme).street.sidewalkLight;
         const auto paint = [&](const Color color, const float opacity) {
             return avenue.pavementGradient([&](const float depth, float) {
                 return color.withOpacity(opacity * smoothStep(k_jointFadeDepth, .55f, depth));
@@ -550,7 +550,7 @@ namespace ClaFi::PathArt::HighWire
 
     constexpr Color roadworkLight(const CityColors colors)
     {
-        return Color::between(colors(k_sideStreetCafeWindowLight), colors(0xFF00A191), .5f);
+        return Color::between(colors.materials().sideStreetCafeWindowLight, colors(0xFF00A191), .5f);
     }
 
     void drawTrafficCone(const CityColors colors, const SceneFrame& cone, const auto& paint)
@@ -705,7 +705,8 @@ namespace ClaFi::PathArt::HighWire
         const float middle = std::midpoint(street.farCurb, street.nearCurb);
         const AtmosphericHaze haze = avenue.streetHaze(middle);
         const auto paint = [&](const Color color) {
-            const Color shaded = Color::between(color, haze.colors(k_cityShadow), .5f * avenueShadeAtDepth(middle));
+            const Color shaded = Color::between(color, haze.colors.materials().cityShadow,
+                .5f * avenueShadeAtDepth(middle));
             return haze(Color::between(shaded, ambientColor(avenue.theme, shaded), .35f));
         };
         const auto place = [&](const float across, const float setback, const float size) {
@@ -1018,7 +1019,8 @@ namespace ClaFi::PathArt::HighWire
         const DrillSite site = drillSite(avenue);
         const AtmosphericHaze haze = avenue.streetHaze(site.depth);
         const auto paint = [&](const CitySwatch& swatch) {
-            const Color shaded = Color::between(haze.colors(swatch), haze.colors(k_cityShadow), .24f * avenueShadeAtDepth(site.depth));
+            const Color shaded = Color::between(haze.colors(swatch), haze.colors.materials().cityShadow,
+                .24f * avenueShadeAtDepth(site.depth));
             const Color lit = Color::between(shaded, ambientColor(avenue.theme, shaded), .25f);
             return haze(roadworkColor(haze.colors, lit));
         };
@@ -1288,9 +1290,9 @@ namespace ClaFi::PathArt::HighWire
         const RoadPaint paint = roadPaint(avenue, k_opacity);
         frame.fillPath(marks.center, paint.yellow);
         frame.fillPath(marks.lanes, paint.white);
-        const float light = isMoonlit(avenue.theme) ? .45f : 0.0f;
+        const float light = cityLighting(avenue.theme).street.crossingLightShare;
         const CityColors colors = { avenue.theme };
-        const Color crossing = Color::between(colors(k_crosswalkPaint), colors(k_crosswalkLight), light);
+        const Color crossing = Color::between(colors.materials().crosswalkPaint, colors(k_crosswalkLight), light);
         const Color stripes = avenue.streetHaze(k_crosswalkMiddle).reflective(crossing);
         frame.fillPath(marks.crossing, SolidColor{ stripes.withOpacity(k_opacity) });
     }

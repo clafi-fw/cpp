@@ -42,19 +42,6 @@ namespace ClaFi::PathArt
         void drawCityThemeIcon(Canvas&, const FloatRect&);
 
         constexpr auto k_cameraSwayOptions = enumNames(CameraSway{});
-        constexpr std::array<SceneReadoutColors, k_cityThemeCount> k_readoutColors{ {
-            { .field = 0xFFE6B7A5, .series = 0xFF533B50, .ink = 0xFF312630 },
-            { .field = 0xFF243552, .series = 0xFFB4CFF1, .ink = 0xFFE6EEFC },
-            { .field = 0xFF243552, .series = 0xFFFFBF64, .ink = 0xFFE6EEFC },
-            { .field = 0xFFFAD1D1, .series = 0xFF803B61, .ink = 0xFF352039 },
-            { .field = 0xFFB0E8F4, .series = 0xFF175880, .ink = 0xFF132D49 },
-            { .field = 0xFF442754, .series = 0xFFFFBCAC, .ink = 0xFFFFF0DE },
-            { .field = 0xFFC9DFEB, .series = 0xFF445B7B, .ink = 0xFF1E2A3F },
-            { .field = 0xFF232323, .series = 0xFFFF7777, .ink = 0xFFF9F9F9 },
-            { .field = 0xFF092C20, .series = 0xFFB4FF64, .ink = 0xFFE7FFCC },
-            { .field = 0xFF162431, .series = 0xFFFFB681, .ink = 0xFFE6EEEF }
-        } };
-
         constexpr auto k_themes = cityThemeTable([]<HighWireTheme theme>() { return cityPalette(theme).name; });
         constexpr auto k_themeIcons = cityThemeTable([]<HighWireTheme theme>() { return drawCityThemeIcon<theme>; });
 
@@ -151,30 +138,21 @@ namespace ClaFi::PathArt
             constexpr CityColors colors = { theme };
             icon.fillRoundedRectangle({ -19, -16, 19, 16 }, 4, LinearGradient::Simple({ 0, -16 }, { 0, 7 },
                 palette.skyTop, palette.skyBottom));
-            if constexpr (isMoonlit(theme))
+            for (const Themes::City::IconShape& shape : cityTheme(theme).icon)
             {
-                icon.fillCircle({ 6, -7 }, 4.5f, SolidColor{ palette.sunDisk });
-                icon.fillCircle({ 4.8f, -7.7f }, 1.4f, SolidColor{ colors(0xFFD8CBB4) });
-                for (const FloatPoint star : { FloatPoint{ -13, -9 }, { -7, -5 }, { -2, -12 }, { 14, -2 } })
+                if (shape.color.isTransparent())
                 {
-                    icon.fillCircle(star, .75f, SolidColor{ colors(0xFFDCE7FC) });
+                    continue;
                 }
-            }
-            else if constexpr (palette.hasSnow > 0)
-            {
-                for (const FloatPoint snow : { FloatPoint{ -13, -9 }, { -5, -4 }, { 1, -11 }, { 5, -2 }, { 12, -8 } })
+                const SolidColor paint{ shape.color };
+                if (shape.radiusX == shape.radiusY)
                 {
-                    icon.fillCircle(snow, 1.65f, SolidColor{ 0xFFFFFFFF });
+                    icon.fillCircle(shape.center, shape.radiusX, paint);
                 }
-            }
-            else if constexpr (theme == HighWireTheme::Midday)
-            {
-                icon.fillCircle({ -2, -7 }, 5, SolidColor{ palette.sunDisk });
-                icon.fillEllipse({ 8, -4 }, 7, 1.5f, SolidColor{ 0xDFFFFFFF });
-            }
-            else
-            {
-                icon.fillCircle({ 0, 4 }, 8, SolidColor{ palette.sunDisk });
+                else
+                {
+                    icon.fillEllipse(shape.center, shape.radiusX, shape.radiusY, paint);
+                }
             }
             PixelPath roofs;
             roofs.moveTo(-19, 3);
@@ -188,7 +166,7 @@ namespace ClaFi::PathArt
             roofs.quadTo({ -19, 16 }, { -19, 12 });
             roofs.close();
             icon.fillPath(roofs, SolidColor{ ambientColor(theme, colors(0xFF785458)) });
-            const WindowPalette& windows = windowPalette(theme);
+            const WindowPalette& windows = cityTheme(theme).windows;
             const SolidColor light{ windows.pale };
             const SolidColor accent{ Color::between(windows.tints.back(), palette.sunDisk, .40f) };
             icon.fillRectangle({ -11, 3, -8, 7 }, light);
@@ -519,7 +497,8 @@ namespace ClaFi::PathArt
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        return k_readoutColors[m_themes.pickedIndex()];
+        const Themes::City::Palette& palette = Themes::City::k_palettes[m_themes.pickedIndex()];
+        return { palette.readoutField, palette.readoutSeries, palette.readoutInk };
     }
 
     void HighWireScene::prepare(const SceneParams& params)

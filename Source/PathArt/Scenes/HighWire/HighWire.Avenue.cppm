@@ -27,27 +27,33 @@ namespace ClaFi::PathArt::HighWire
         return std::array<std::wstring_view, 4>{ L"Off", L"Low", L"Medium", L"High" };
     }
 
-    // The sky, street lighting, and window reflections share this palette.
-    export enum class HighWireTheme
-    {
-        Sunset,
-        IvoryNight,
-        AmberNight,
-        Dawn,
-        Midday,
-        Twilight,
-        Snowfall,
-        VintageNoir,
-        ToxicWaste,
-        MoonlitAvenue
-    };
+    export using HighWireTheme = Themes::City::Theme;
+    export using CityMaterials = Themes::City::Materials;
+    export using CitySky = Themes::City::Sky;
+    export using CityLighting = Themes::City::Lighting;
+    export using StreetLighting = Themes::City::StreetLighting;
+    export using VehicleLighting = Themes::City::VehicleLighting;
+    export using WindowPalette = Themes::City::Windows;
+    export inline constexpr auto k_cityThemeCount = Themes::City::k_palettes.size();
 
-    export inline constexpr auto k_cityThemeCount = Themes::highWire.palettes.size();
-    static_assert(k_cityThemeCount == static_cast<std::size_t>(HighWireTheme::MoonlitAvenue) + 1);
+    export constexpr const Themes::City::Palette& cityTheme(const HighWireTheme theme)
+    {
+        return Themes::City::k_palettes[static_cast<std::size_t>(theme)];
+    }
+
+    export constexpr const CityLighting& cityLighting(const HighWireTheme theme)
+    {
+        return cityTheme(theme).lighting;
+    }
 
     export constexpr const SceneTheme& cityPalette(const HighWireTheme theme)
     {
-        return Themes::highWire.palettes[static_cast<std::size_t>(theme)];
+        return cityTheme(theme).scene;
+    }
+
+    export constexpr const CitySky& skyColors(const HighWireTheme theme)
+    {
+        return cityTheme(theme).sky;
     }
 
     export constexpr bool isMoonlit(const HighWireTheme theme)
@@ -57,69 +63,46 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr float lampExposure(const HighWireTheme theme)
     {
-        return isMoonlit(theme) ? 1.05f : .76f;
+        return cityLighting(theme).street.lampExposure;
     }
 
-    // Select the material color before mixing it with other surfaces, light or haze.
+    // The street and its reflections share the tints computed for each literal at compile time.
     export struct CitySwatch
     {
         consteval CitySwatch(ColorAsUint value);
-        constexpr CitySwatch(Color original, Color vintageNoir, Color toxicWaste);
 
-        Color original;
-        Color vintageNoir;
-        Color toxicWaste;
+        std::array<Color, Themes::City::k_materials.size()> colors{};
     };
 
     consteval CitySwatch::CitySwatch(const ColorAsUint value)
-        :
-        original{ value },
-        vintageNoir{},
-        toxicWaste{}
     {
-        const double gray = .299 * original.red + .587 * original.green + .114 * original.blue;
-        const auto channel = [](const double intensity) {
-            return static_cast<ColorByte>(std::min(255.0, intensity + .5));
-        };
-        const ColorByte shade = channel(gray);
-        vintageNoir = { shade, shade, shade, original.alpha };
-        toxicWaste = {
-            channel(.51 * gray + .33 * original.red),
-            channel(.85 * gray + .31 * original.green),
-            channel(.37 * gray + .40 * original.blue),
-            original.alpha
-        };
-    }
-
-    constexpr CitySwatch::CitySwatch(const Color original, const Color vintageNoir, const Color toxicWaste)
-        :
-        original{ original },
-        vintageNoir{ vintageNoir },
-        toxicWaste{ toxicWaste }
-    {
+        for (std::size_t i = 0; i < colors.size(); ++i)
+        {
+            colors[i] = Themes::City::k_materials[i].tint(value);
+        }
     }
 
     export struct CityColors
     {
         HighWireTheme theme{};
 
-        [[nodiscard]] constexpr Color operator()(const CitySwatch& swatch) const
-        {
-            switch (theme)
-            {
-                case HighWireTheme::VintageNoir:
-                    return swatch.vintageNoir;
-                case HighWireTheme::ToxicWaste:
-                    return swatch.toxicWaste;
-                default:
-                    return swatch.original;
-            }
-        }
+        [[nodiscard]] constexpr const CityMaterials& materials() const;
+        [[nodiscard]] constexpr Color operator()(const CitySwatch& swatch) const;
     };
+
+    constexpr const CityMaterials& CityColors::materials() const
+    {
+        return cityTheme(theme).materials();
+    }
+
+    constexpr Color CityColors::operator()(const CitySwatch& swatch) const
+    {
+        return swatch.colors[static_cast<std::size_t>(cityTheme(theme).materialStyle)];
+    }
 
     export constexpr float vehiclePaintShare(const HighWireTheme theme)
     {
-        return isMoonlit(theme) ? 1.0f : .40f;
+        return cityLighting(theme).vehicle.paintShare;
     }
 
     // Scene layers store function pointers. Bind the palette to each drawing at compile time.
@@ -135,7 +118,6 @@ namespace ClaFi::PathArt::HighWire
     inline constexpr float k_avenueHeight{ 670 };
     inline constexpr float k_rooftopHorizonShare{ .645f };
     export inline constexpr float k_sunRadius{ 38 };
-    export inline constexpr float k_moonHaloRadius{ 132 };
     export inline constexpr std::array<float, 5> k_buildingDepths{ 0.0f, 0.16f, 0.36f, 0.67f, 1.12f };
     export inline constexpr auto k_buildingLayerEdges = [] {
         std::array<float, k_buildingDepths.size() + 1> edges{};
@@ -167,10 +149,6 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopSignHalfWidth{ 9 };
     export inline constexpr float k_shopTubeGlowReach{ 6.5f };
     export inline constexpr float k_shopSignOverhang = k_shopSignProjection + k_shopSignHalfWidth + k_shopTubeGlowReach;
-    export inline constexpr CitySwatch k_petShopWindowLight{ 0xFFABCDBF, 0xFFCBCBCB, 0xFF85C689 };
-    export inline constexpr CitySwatch k_iceCreamWindowLight{ 0xFFE6B4C8, 0xFFB9B9B9, 0xFFC7D568 };
-    export inline constexpr CitySwatch k_sideStreetCafeWindowLight{ 0xFF64E9D1, 0xFFDCDCDC, 0xFF62F7C2 };
-    export inline constexpr CitySwatch k_opticianWindowLight{ 0xFFB1C6DF, 0xFFAAAAAA, 0xFF97D6A9 };
 
     export inline constexpr std::array k_roomIntensities{ .42f, 1.0f, 1.74f };
 
@@ -180,8 +158,6 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopWindowGlowOpacity{ .30f };
     export inline constexpr float k_atticHeight{ 9 };
     export inline constexpr float k_atticSetback{ 5 };
-    export inline constexpr CitySwatch k_cityShadow{ 0xFF1D192A, 0xFF111111, 0xFF07120F };
-    export inline constexpr Color k_twilightUpperSky{ 0xFF42286C };
     export inline constexpr float k_chimneyHeight{ 17 };
     inline constexpr float k_tvAntennaHalfSpan{ 15 };
     export inline constexpr float k_cellTowerHeight{ 67 };
@@ -265,35 +241,7 @@ namespace ClaFi::PathArt::HighWire
 
     export constexpr Color ambientColor(const HighWireTheme theme, const Color color)
     {
-        const int r = color.red;
-        const int g = color.green;
-        const int b = color.blue;
-        const auto lit = [alpha = color.alpha](const int red, const int green, const int blue) {
-            return Color{ static_cast<ColorByte>(red), static_cast<ColorByte>(green), static_cast<ColorByte>(blue), alpha };
-        };
-        switch (theme)
-        {
-            case HighWireTheme::Sunset:
-                return color;
-            case HighWireTheme::IvoryNight:
-            case HighWireTheme::AmberNight:
-                return lit((r + b) / 6, (3 * g + b) / 8, (r + 4 * b) / 6);
-            case HighWireTheme::Dawn:
-                return lit(16 + (6 * r + b) / 8, 8 + (5 * g + b) / 8, 27 + (2 * r + 5 * b) / 8);
-            case HighWireTheme::Midday:
-                return lit(8 + (6 * r + g) / 8, 24 + (r + 6 * g) / 8, 33 + (2 * r + 4 * b) / 7);
-            case HighWireTheme::Twilight:
-                return lit(7 + (3 * r + b) / 8, 3 + (2 * g + b) / 8, 15 + (2 * r + 5 * b) / 8);
-            case HighWireTheme::Snowfall:
-                return lit(15 + (2 * r + 3 * b) / 8, 28 + (r + 4 * g + b) / 8, 46 + (3 * r + 3 * b) / 8);
-            case HighWireTheme::VintageNoir:
-                return lit(r * 40 / 100, g * 40 / 100, b * 40 / 100);
-            case HighWireTheme::ToxicWaste:
-                return lit(r * 25 / 100, g * 40 / 100, b * 42 / 100);
-            case HighWireTheme::MoonlitAvenue:
-                return lit((2 * r + g + b) / 20, (r + 3 * g + b) / 17, (r + g + 3 * b) / 13);
-        }
-        noReach("Unknown city lighting");
+        return cityTheme(theme).ambient.apply(color);
     }
 
     export constexpr Color streetReflectionTint(const HighWireTheme theme)
@@ -446,25 +394,6 @@ namespace ClaFi::PathArt::HighWire
         return Color::between(color, air, amount * k_reflectorHazeShare).withAlpha(color.alpha);
     }
 
-    constexpr Color streetAirColor(const HighWireTheme theme)
-    {
-        switch (theme)
-        {
-            case HighWireTheme::Sunset:
-            case HighWireTheme::IvoryNight:
-            case HighWireTheme::AmberNight:
-            case HighWireTheme::VintageNoir:
-            case HighWireTheme::ToxicWaste:
-                return ambientColor(theme, CityColors{ theme }(0xFFB78773));
-            case HighWireTheme::Twilight:
-                return Color::between(k_twilightUpperSky, 0xFFA85B8A, .75f);
-            case HighWireTheme::MoonlitAvenue:
-                return 0xFF233444;
-            default:
-                return cityPalette(theme).skyBottom;
-        }
-    }
-
     constexpr float Avenue::roadCenterX(const float depth) const
     {
         const float turn = std::max(0.0f, k_bendStartDepth - depth) / (k_bendStartDepth - k_tunnelDepth);
@@ -486,7 +415,8 @@ namespace ClaFi::PathArt::HighWire
         constexpr float k_nearPlaneDistance{ .20f };
         const float distance = depth > 0 ? std::max(1 / depth, k_nearPlaneDistance)
             : std::numeric_limits<float>::infinity();
-        return { streetAirColor(theme), 1 - k_halfContrastDistance / (k_halfContrastDistance + distance), { theme } };
+        const float amount = 1 - k_halfContrastDistance / (k_halfContrastDistance + distance);
+        return { cityTheme(theme).streetAir, amount, { theme } };
     }
 
     LinearGradient Avenue::pavementGradient(const auto& colorAt) const

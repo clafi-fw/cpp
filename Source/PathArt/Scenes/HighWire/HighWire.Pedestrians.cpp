@@ -1377,7 +1377,7 @@ namespace ClaFi::PathArt::HighWire
         const float shade = avenueShadeAtDepth(person.depth) * (1 - illumination);
         const AtmosphericHaze haze = avenue.streetHaze(person.depth);
         const auto surfaceColor = [&](const Color color, const float exposure) {
-            const Color shaded = Color::between(color, colors(k_cityShadow), shade);
+            const Color shaded = Color::between(color, colors.materials().cityShadow, shade);
             const Color lit = Color::between(ambientColor(avenue.theme, shaded), shaded, illumination);
             Color surface = Color::between(lit, colors(k_crosswalkLight), exposure * whiteLight);
             if (signalLight > 0)
@@ -1401,7 +1401,8 @@ namespace ClaFi::PathArt::HighWire
         if (isByShop || windowLight > 0)
         {
             const float shadow = isByShop ? .48f : windowLight;
-            figure.fillEllipse({ 0, .28f }, 2.45f, .52f, SolidColor{ colors(k_cityShadow).withOpacity(shadow) });
+            figure.fillEllipse({ 0, .28f }, 2.45f, .52f,
+                SolidColor{ colors.materials().cityShadow.withOpacity(shadow) });
         }
         drawWalkingLegs(figure, person, style, trousers, shoes, isDetailed);
 

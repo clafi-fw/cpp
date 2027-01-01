@@ -78,7 +78,6 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_crosswalkLampHeight{ 39 };
     export inline constexpr float k_crosswalkLampHalfWidth{ 3.7f };
     export inline constexpr CitySwatch k_streetLampLight{ 0xFFFFD59A };
-    export inline constexpr CitySwatch k_crosswalkPaint{ 0xFFD4CCBE };
     export inline constexpr CitySwatch k_crosswalkLight{ 0xFFEAF4FF };
     export inline constexpr float k_crosswalkLampOffset{ .48f }; // in road half-widths
     export inline constexpr float k_crosswalkLightHalfWidth{ .90f }; // in road half-widths

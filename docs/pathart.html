@@ -518,18 +518,26 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>avenue.layoutWidth</code> and <code>avenue.height</code> give the layout dimensions
             in avenue coordinates, excluding the extra scenery. On the extended wire, the walker leaves
             three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
-            <p>For custom scenery, create <code>CityColors colors = { avenue.theme };</code> and
-            call <code>colors(0xFF695538)</code> to get a material color before applying light or haze.
-            To specify the colors for Vintage Noir and Toxic Waste, pass a
-            <code>CitySwatch{ original, vintageNoir, toxicWaste }</code> to <code>colors()</code>.
-            Use the same swatch for a surface and its reflection.</p>
+            <p>Import <code>ClaFi.PathArt.HighWire.Avenue</code> for the High Wire palette.
+            <code>HighWire::cityTheme(theme)</code> gives the sky, lighting, materials,
+            window colors, walker colors and icon. Its <code>scene</code> member holds the
+            <code>SceneTheme</code> used by the theme picker and weather effects.
+            <code>sunGlow</code> supplies the color of the disk and halo. Its alpha controls how
+            much light the halo adds. <code>sunDisk</code> colors the icon, highlights and lightning.</p>
+            <p>For custom scenery, create <code>CityColors colors = { avenue.theme };</code>.
+            Pass a color literal such as <code>colors(0xFF695538)</code> to apply the theme's
+            material tint. For a named material, use its color directly, for example
+            <code>colors.materials().petShopWindowLight</code>. Use the same color for a surface
+            and its reflection, then apply light and haze at each depth.</p>
             <p>Draw the sky with <code>HighWire::drawSky(avenue)</code>. For a moonlit theme,
             draw <code>HighWire::drawNightStars(avenue, cycleTime, top)</code> over it on each frame.
             Set <code>top</code> to the upper edge of the opening view in avenue coordinates.
-            The star field extends down to the center of the moon.
+            The star field extends down to the center of the moon. Keep a <code>HighWire::Moon
+            moon{ theme };</code> for that sky and call <code>moon.draw(avenue)</code> over the stars.
             Keep one <code>HighWire::CloudBanks clouds{ theme };</code> per theme.
-            Call <code>clouds.draw(avenue, seconds)</code> after the sky
-            and any stars, before the buildings. Pass <code>time.seconds(cycleDuration())</code>
+            Draw the skyline over the sky and any stars. Call
+            <code>HighWire::drawSkyHalo(avenue)</code> over the skyline, then
+            <code>clouds.draw(avenue, seconds)</code>. Pass <code>time.seconds(cycleDuration())</code>
             so the clouds keep drifting across scene cycles.</p>
             <p>To keep stars off a disk in a custom sky, set <code>StarField::occluderCenter</code>
             and <code>occluderRadius</code> in field coordinates. A radius of zero leaves

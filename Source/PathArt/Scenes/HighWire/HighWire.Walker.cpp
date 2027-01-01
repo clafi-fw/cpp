@@ -6,6 +6,7 @@ import ClaFi.PathArt.HighWire.Choreography;
 import ClaFi.PathArt.HighWire.StreetLayout;
 import ClaFi.PathArt.Scene;
 import ClaFi.PathArt.SceneHelpers;
+import ClaFi.PathArt.Themes;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Cpu_PathPainter;
 import ClaFi.Core.Graphics.Types;
@@ -68,7 +69,7 @@ namespace ClaFi::PathArt::HighWire
         return std::min(along, contact) * (1 - std::max(along, contact));
     }
 
-    constexpr float k_backlightRadius{ 3.375f * k_moonHaloRadius };
+    constexpr float k_backlightRadius{ 3.375f * Themes::City::k_moonHaloRadius };
     constexpr float k_rimReach{ 1.65f };
     constexpr float k_highlightWidth{ 1.05f };
     constexpr float k_shadedRimShare{ .17f };
@@ -81,7 +82,6 @@ namespace ClaFi::PathArt::HighWire
         Color rimColor{};
         Color shadowColor{};
         float exposure{};
-        bool moonlit{};
         CityColors colors{};
 
         [[nodiscard]] bool hasRim() const
@@ -213,7 +213,7 @@ namespace ClaFi::PathArt::HighWire
         const FloatPoint hem = { 0, *hemTop - k_hemWidth };
         const Color clear = highlight.withAlpha(0);
         drawHighlight(k_highlightWidth, LinearGradient::Simple(waist, hem, highlight, clear));
-        const float peakShare = moonlit ? .70f : 1.0f;
+        const float peakShare = cityLighting(colors.theme).walker.hemPeak;
         const FloatPoint peak = FloatPoint::between(waist, hem, peakShare);
         drawHighlight(k_hemWidth, LinearGradient::Simple(waist, peak, clear, highlight.faded(peakShare)));
     }
@@ -496,49 +496,7 @@ namespace ClaFi::PathArt::HighWire
         dress.quadTo(scoop, rightNeck);
         dress.close();
         const float heading = std::cos(yaw);
-        struct Fabric
-        {
-            Color bodice, waist, skirt, hem;
-            Color upperPleat, middlePleat, lowerPleat;
-            Color lining;
-        };
-        static constexpr Fabric k_night{
-            0xFF483D58, 0xFF826D98, 0xEAB19DC9, 0xD3DFD2E8,
-            0x193C3953, 0x56574B70, 0x78695B82, 0xFF5C4E70
-        };
-        static constexpr std::array<Fabric, k_cityThemeCount> k_fabrics{ {
-            { // Sunset
-                0xFF4D353A, 0xFF80503F, 0xEABA6B45, 0xB9D58252,
-                0x19644340, 0x5669423B, 0x786E443B, 0xFF75483D
-            },
-            k_night, k_night,
-            { // Dawn
-                0xFF50243E, 0xFF8F3A62, 0xEAC05D80, 0xD3ED879E,
-                0x19542D46, 0x5661354D, 0x7878314A, 0xFF74304B
-            },
-            { // Midday
-                0xFF172E51, 0xFF175880, 0xEA127B96, 0xD337A0AA,
-                0x19131D40, 0x56133356, 0x78123857, 0xFF114465
-            },
-            { // Twilight
-                0xFF703572, 0xFFB05D73, 0xEAE7957D, 0xE6FFDA9D,
-                0x1967386A, 0x56A55661, 0x78BA6962, 0xFF863F5E
-            },
-            { // Snowfall
-                0xFF401F37, 0xFF821938, 0xEAAF2544, 0xD3DD4658,
-                0x19501B30, 0x5666162E, 0x78771931, 0xFF66142B
-            },
-            { // Vintage Noir
-                0xFF42040B, 0xFF850610, 0xF5AE101D, 0xE2E22C32,
-                0x1931080D, 0x56570008, 0x7860000C, 0xFF51010A
-            },
-            { // Toxic Waste
-                0xFF491814, 0xFFB3380D, 0xF4FF7410, 0xE7FFCD36,
-                0x193E1108, 0x56892F08, 0x78BA3B00, 0xFF973408
-            },
-            k_night
-        } };
-        const Fabric& fabric = k_fabrics[static_cast<std::size_t>(theme)];
+        const Themes::City::Dress& fabric = cityTheme(theme).dress;
         const Color bodice = backlight.shade(fabric.bodice);
         torso.fillPath(dress, LinearGradient{
             { -10 * heading, -112 },
@@ -698,7 +656,8 @@ namespace ClaFi::PathArt::HighWire
             eye.close();
             const auto eyeWhite = [&](const Color base, const float moonlight) {
                 const Color shaded = backlight.shade(base);
-                const Color white = backlight.moonlit ? Color::between(shaded, colors(0xFFF2F8FF), moonlight) : shaded;
+                const float share = moonlight * cityLighting(colors.theme).walker.eyeLight;
+                const Color white = Color::between(shaded, colors(0xFFF2F8FF), share);
                 return white.withOpacity(visibility);
             };
             frame.fillPath(eye, LinearGradient::Simple(point(.5f, -1.4f), point(.5f, .8f),
@@ -1157,7 +1116,7 @@ namespace ClaFi::PathArt::HighWire
             addNapeWisp(napeWisp);
             f.drawPath(napeWisp, SolidColor{ hairLight.shade(colors(0xFF4A343C)) }, .5f);
         }
-        const Color bun = hairLight.shade(colors({ 0xFF44313A, 0xFF1F1F1F, 0xFF19231A }));
+        const Color bun = hairLight.shade(colors.materials().hairBun);
         f.fillEllipse(bunCenter, k_bunRadiusX, k_bunRadiusY, SolidColor{ bun });
         PixelPath neck;
         neck.moveTo(nape);
@@ -1213,7 +1172,7 @@ namespace ClaFi::PathArt::HighWire
         }
         hair.close();
         const HeadRim rim = drawFaceAndNeck(f, neck, hair, bunCenter, c, facingViewer, blink, skin, backlight);
-        f.fillPath(hair, SolidColor{ hairLight.shade(colors({ 0xFF382C35, 0xFF141414, 0xFF101712 })) });
+        f.fillPath(hair, SolidColor{ hairLight.shade(colors.materials().hair) });
 
         if (back > 0)
         {
@@ -1377,20 +1336,8 @@ namespace ClaFi::PathArt::HighWire
                 return;
             }
         }
-        struct Skin
-        {
-            Color legs, arms, face;
-        };
-        constexpr Skin k_day{ 0xFF966754, 0xFF7B554F, 0xFF744F49 };
-        constexpr Skin k_night{ 0xFFAA8582, 0xFFAA8787, 0xFFA38386 };
-        constexpr Skin k_vintageNoir{ 0xFFABABAB, 0xFFA0A0A0, 0xFFC1C1C1 };
-        constexpr Skin k_toxicWaste{ 0xFFA59569, 0xFFA69470, 0xFFB7A378 };
-        constexpr Skin k_twilight{ 0xFFF9C49C, 0xFFFFD1AD, 0xFFF0B596 };
-        constexpr std::array<Skin, k_cityThemeCount> k_skin{
-            k_day, k_night, k_night, k_day, k_day, k_twilight, k_day, k_vintageNoir, k_toxicWaste, k_night
-        };
-        const Skin& base = k_skin[static_cast<std::size_t>(theme)];
-        const Skin skin = {
+        const Themes::City::Skin& base = cityTheme(theme).skin;
+        const Themes::City::Skin skin = {
             backlight.shade(base.legs),
             backlight.shade(base.arms),
             backlight.shade(base.face)
@@ -1415,10 +1362,7 @@ namespace ClaFi::PathArt::HighWire
         const float blink = dormerEyeOpening(fractionalPart(angle / (4 * k_2Pi) - 4.0f / k_sceneSeconds) *
             k_sceneSeconds);
         Backlight hairAndDressLight = backlight;
-        if (!isMoonlit(theme))
-        {
-            hairAndDressLight.exposure -= .25f;
-        }
+        hairAndDressLight.exposure -= cityLighting(theme).walker.hairAndDressShade;
         drawHead(upper, neckline, pose.headYaw, 2.25f * std::sin(4 * angle),
             -1.2f, -.4f * pose.lean, blink, skin.face, backlight, hairAndDressLight);
         drawDress(torso, angle, lean, chestBend, pose, neckline, pass, seconds, theme, hairAndDressLight);
@@ -1497,7 +1441,7 @@ namespace ClaFi::PathArt::HighWire
         addSpan(std::min(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), wire.leftDeflection);
         addSpan(std::max(direction * pose.farFoot.ballX, direction * pose.nearFoot.ballX), 0);
         addSpan(wire.rightAnchor.x, wire.rightDeflection);
-        const Color cableColor = isMoonlit(theme) ? backlight.colors({ 0xFF11162D, 0xFF0B0B0B, 0xFF020B07 }) : 0xFF544044;
+        const Color cableColor = cityLighting(theme).walker.cable;
         world.drawPath(cable, SolidColor{ cableColor }, wire.thickness);
         drawWireRim(world, wire, cable, backlight);
 
@@ -1521,7 +1465,7 @@ namespace ClaFi::PathArt::HighWire
         const WirePass pass;
         WalkerPose pose = pass.poseAt(0);
         pose.standing = 1;
-        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, HighWireTheme::Sunset, {});
+        drawWalker(figure, { { -70, -8 }, { 70, -8 }, 8, 3 }, pass, pose, 0, 0, 1, Themes::City::k_sceneIconTheme, {});
     }
 
     struct WalkStart
@@ -1802,25 +1746,19 @@ namespace ClaFi::PathArt::HighWire
         const float x = crossing.direction * pose.bodyX;
         const float y = loadedWireHeight(wire, pose, crossing.direction, x);
         const FloatPoint onWire = crossing.origin + FloatPoint{ x, y } * crossing.scale;
-        // The midday sun crosses the upper body. In the other skies the disk lies below the wire.
+        // The disk can pass behind the walker or below the wire.
         const float crown = onWire.y - k_crownHeight * crossing.scale;
         const FloatPoint nearest{ onWire.x, std::clamp(source.y, crown, onWire.y) };
         const float strength = smoothStep(k_backlightRadius, .72f * k_sunRadius, (source - nearest).length());
-        const bool moonlit = isMoonlit(avenue.theme);
         const CityColors colors = { avenue.theme };
-        const Color moonRim = colors({ 0xFFB5E2FF, 0xFFF9F9F9, 0xFFC7FF81 });
-        const float moonExposure = std::lerp(-.30f, -.50f, strength * strength);
-        const Color sunRim = cityPalette(avenue.theme).sunDisk;
-        const float sunExposure = std::lerp(.665f, .30f, strength * strength);
-        const Color rim = (moonlit ? moonRim : sunRim).withOpacity(std::lerp(.65f, .78f, strength));
-        // Keep some daylight on the figure even as she crosses the sun.
+        const Themes::City::WalkerLighting& lighting = cityLighting(avenue.theme).walker;
+        const Color rim = lighting.rim.withOpacity(std::lerp(.65f, .78f, strength));
         const Backlight backlight{
             avenue.frame.toCanvas.transform(source),
             k_backlightRadius / crossing.scale,
             rim,
             colors(k_walkerShadow).withOpacity(.34f * smoothStep(.65f, .10f, strength)),
-            moonlit ? moonExposure : sunExposure,
-            moonlit,
+            std::lerp(lighting.exposure, lighting.crossingExposure, strength * strength),
             colors
         };
         drawWalker(figure, wire, crossing.pass, pose, crossing.seconds, 4 * k_2Pi * cycle,

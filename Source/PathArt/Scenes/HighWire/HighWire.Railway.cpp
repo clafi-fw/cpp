@@ -306,7 +306,7 @@ namespace ClaFi::PathArt::HighWire
         }
 
         const Color front = haze.glowing(colors(0xFFFFF1CF));
-        const Color rear = haze.glowing(colors({ 0xFFFF4631, 0xFFEE3033, 0xFF937E41 }));
+        const Color rear = haze.glowing(colors.materials().trainTailLight);
         // Whole circuits keep the lights moving smoothly across the end of the scene cycle.
         constexpr float k_circuits{ 3 };
         constexpr float k_exposureSeconds{ .095f };
@@ -355,7 +355,7 @@ namespace ClaFi::PathArt::HighWire
         const CityColors colors = haze.colors;
         const SolidColor ink{ haze(colors(0xFF171827)) };
         const SolidColor white{ haze.glowing(colors(0xFFF4EBD5)) };
-        const SolidColor shadow{ haze(colors(k_cityShadow)).withOpacity(.65f) };
+        const SolidColor shadow{ haze(colors.materials().cityShadow).withOpacity(.65f) };
         const SceneFrame warning = bridge.within(Matrix3x2::Translation(0, k_signY));
         const SceneFrame diamond = warning.within(Matrix3x2::Rotation(k_2Pi / 8));
         diamond.fillRoundedRectangle({ -8, -8, 10, 10 }, 1.4f, shadow);
@@ -462,8 +462,8 @@ namespace ClaFi::PathArt::HighWire
 
         const SceneFrame track = bridge.within(Matrix3x2::Translation(0, trackY));
         const float paintShare = vehiclePaintShare(avenue.theme);
-        const SolidColor body = material(Color::between(colors(k_cityShadow), colors(0xFF694441), paintShare));
-        const SolidColor roof = material(Color::between(colors(k_cityShadow), colors(0xFF876557), paintShare));
+        const SolidColor body = material(Color::between(colors.materials().cityShadow, colors(0xFF694441), paintShare));
+        const SolidColor roof = material(Color::between(colors.materials().cityShadow, colors(0xFF876557), paintShare));
         struct CabinLight
         {
             CitySwatch ceiling;
