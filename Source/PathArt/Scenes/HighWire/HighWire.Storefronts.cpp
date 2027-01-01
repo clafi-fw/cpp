@@ -148,9 +148,14 @@ namespace ClaFi::PathArt::HighWire
         return tubes;
     }
 
-    SolidColor shopSignMetal(const AtmosphericHaze& haze, const Color emission, const CitySwatch metal)
+    [[nodiscard]] SolidColor shopSignMetal(const AtmosphericHaze& haze, const Color emission)
     {
-        return { litSignMetal(haze.colors(metal), emission, haze) };
+        return { litSignMetal(haze.colors(0xFF52454B), emission, haze) };
+    }
+
+    [[nodiscard]] SolidColor shopSignEnamel(const AtmosphericHaze& haze, const Color emission)
+    {
+        return { haze(addLight(haze.colors(0xFF352D39), LinearLight::From(emission, .055f))) };
     }
 
     void drawShopSignBacking(const SceneFrame& sign, const Shop& shop, const ShopSign& fixture,
@@ -200,6 +205,20 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void drawShopTube(const SceneFrame& sign, const NeonTube& tube, const AtmosphericHaze& haze)
+    {
+        const float scale = tube.widthScale;
+        const Color glass = haze.glowing(tube.emission);
+        sign.drawPath(tube.path, {
+            PathDrawLayer::OuterGlow(glass.withOpacity(.16f), k_shopTubeGlowReach * scale, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
+            PathDrawLayer::OuterGlow(glass.withOpacity(.27f), 2.85f * scale, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
+            PathDrawLayer::Stroke(glass, 1.3f * scale),
+            PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f * scale)
+        });
+    }
+
     void drawNeonShopSign(const Avenue& avenue, const SceneFrame& frame, const Shop& shop, const ShopSign& fixture)
     {
         const SceneFrame sign = frame.within(Matrix3x2::Translation(fixture.center) * Matrix3x2::Scale(fixture.depth));
@@ -214,22 +233,142 @@ namespace ClaFi::PathArt::HighWire
         const AtmosphericHaze haze = avenue.streetHaze(fixture.depth);
         const NeonTubes tubes = shopNeonTubes(haze.colors, shop, fixture);
         const Color enamelLight = fixture.kind == ShopSignKind::Sale ? tubes.back().emission : tubes.front().emission;
-        const SolidColor enamel{ haze(addLight(haze.colors(0xFF352D39), LinearLight::From(enamelLight, .055f))) };
+        const SolidColor enamel = shopSignEnamel(haze, enamelLight);
         const SolidColor bracket = shopSignMetal(haze, tubes.front().emission);
         drawShopSignBacking(sign, shop, fixture, enamel, bracket);
         for (const NeonTube& tube : tubes)
         {
-            const float scale = tube.widthScale;
-            const Color glass = haze.glowing(tube.emission);
-            sign.drawPath(tube.path, {
-                PathDrawLayer::OuterGlow(glass.withOpacity(.16f), k_shopTubeGlowReach * scale, StrokeCap::Round,
-                    GlowFalloff::Smooth, BlendMode::Additive),
-                PathDrawLayer::OuterGlow(glass.withOpacity(.27f), 2.85f * scale, StrokeCap::Round,
-                    GlowFalloff::Smooth, BlendMode::Additive),
-                PathDrawLayer::Stroke(glass, 1.3f * scale),
-                PathDrawLayer::Stroke(haze.glowing(Color::between(tube.emission, haze.colors(0xFFFFF3DE), .65f)), .48f * scale)
-            });
+            drawShopTube(sign, tube, haze);
         }
+    }
+
+    [[nodiscard]] PixelPath carmelleLettering()
+    {
+        PixelPath letters;
+        letters.moveTo(17, 7);
+        letters.cubicTo({ 23, -2 }, { 11, -2 }, { 4, 6 });
+        letters.cubicTo({ -3, 14 }, { 0, 25 }, { 11, 19 });
+        letters.quadTo({ 14, 17.5f }, { 17, 14 });
+
+        letters.moveTo(32.8f, 10);
+        letters.cubicTo({ 29, 5 }, { 21, 10 }, { 20, 16 });
+        letters.cubicTo({ 19, 23 }, { 27, 21 }, { 32, 12.5f });
+        letters.moveTo(33.5f, 8);
+        letters.lineTo(30.5f, 17);
+        letters.quadTo({ 29, 23.5f }, { 37, 16 });
+
+        letters.moveTo(38.5f, 20);
+        letters.lineTo(42.5f, 8);
+        letters.moveTo(40.5f, 14);
+        letters.quadTo({ 46, 6 }, { 51, 8.5f });
+
+        letters.moveTo(51.5f, 20);
+        letters.lineTo(55.5f, 8);
+        letters.moveTo(53.5f, 14);
+        letters.cubicTo({ 59, 6 }, { 66.5f, 6 }, { 64, 13 });
+        letters.lineTo(61.5f, 20);
+        letters.moveTo(63.5f, 14);
+        letters.cubicTo({ 69, 6 }, { 76.5f, 6 }, { 74, 13 });
+        letters.lineTo(72.5f, 17);
+        letters.quadTo({ 71, 23.5f }, { 79, 16 });
+
+        const auto addLowercaseE = [&](const float x) {
+            letters.moveTo(x, 15);
+            letters.cubicTo({ x + 7, 15 }, { x + 15, 7 }, { x + 8, 8 });
+            letters.cubicTo({ x + 1, 9 }, { x - 4, 21 }, { x + 4, 20 });
+            letters.quadTo({ x + 9, 20 }, { x + 14, 14 });
+        };
+        addLowercaseE(81);
+        letters.moveTo(84, 0); // grave accent
+        letters.lineTo(88, 4);
+
+        for (const float x : { 97.0f, 109.0f })
+        {
+            letters.moveTo(x, 14);
+            letters.cubicTo({ x + 8, 8 }, { x + 13, -3 }, { x + 6, 1 });
+            letters.cubicTo({ x + 1, 4 }, { x - 4, 21 }, { x + 2, 20 });
+            letters.quadTo({ x + 5, 20 }, { x + 9, 16 });
+        }
+        addLowercaseE(121);
+        return letters;
+    }
+
+    const FloatRect k_carmelleDesign{ -16, -4, 152, 24 };
+    constexpr float k_carmelleBorderWidth{ .6f };
+
+    CarmelleSign::CarmelleSign(const SceneFrame& frame, const FloatPoint center, const float width)
+        :
+        m_sign{ frame.within(Matrix3x2::Translation(center) * Matrix3x2::Scale(width / k_carmelleDesign.width())
+            * Matrix3x2::Translation(-k_carmelleDesign.center())) },
+        m_panel{ k_carmelleDesign.inflated(4.5f, 3) }
+    {
+        m_plate.drawRoundedRect(m_panel, 5, 5);
+    }
+
+    void CarmelleSign::drawSpill(const AtmosphericHaze& haze) const
+    {
+        constexpr float k_reach{ 24 };
+        if (m_sign.canvas.backend()->type() == BackendType::Cpu && !isVisible(m_sign, m_panel.inflated(k_reach)))
+            return;
+
+        const Color light = haze.colors(k_shopNeonAccent).withOpacity(1.44f * neonSpillOpacity(haze));
+        m_sign.drawPath(m_plate, {
+            PathDrawLayer::Shadow(light, k_reach, GlowFalloff::Smooth, BlendMode::Additive)
+        });
+    }
+
+    void CarmelleSign::drawReflection(const AtmosphericHaze& haze) const
+    {
+        constexpr float k_reach{ 4.5f };
+        if (!isVisible(m_sign, m_panel.inflated(k_reach)))
+            return;
+
+        constexpr float k_backLightShare{ .5f };
+        const Color rim = haze.colors(k_shopNeonAccent);
+        const SolidColor back{ Color::between(haze(haze.colors(0xFF090910)),
+            shopSignEnamel(haze, rim).color, k_backLightShare) };
+        const SolidColor edge{ Color::between(haze(haze.colors.materials().cityShadow),
+            shopSignMetal(haze, rim).color, k_backLightShare) };
+        drawBoard(back, edge);
+        const Color gold = haze.glowing(rim);
+        m_sign.drawPath(m_plate, {
+            PathDrawLayer::OuterGlow(gold.withOpacity(.42f), k_reach, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
+            PathDrawLayer::Stroke(gold, k_carmelleBorderWidth)
+        });
+    }
+
+    void CarmelleSign::draw(const Shop& shop, const AtmosphericHaze& haze) const
+    {
+        constexpr float k_tubeScale = 1.75f;
+        if (m_sign.canvas.backend()->type() == BackendType::Cpu
+            && !isVisible(m_sign, m_panel.inflated(k_shopTubeGlowReach * k_tubeScale)))
+        {
+            return;
+        }
+
+        const Color gold = haze.glowing(haze.colors(k_shopNeonAccent));
+        drawBoard(shopSignEnamel(haze, shop.neon), shopSignMetal(haze, shop.neon));
+        m_sign.drawPath(m_plate, {
+            PathDrawLayer::OuterGlow(gold.withOpacity(.48f), 3.6f, StrokeCap::Round,
+                GlowFalloff::Smooth, BlendMode::Additive),
+            PathDrawLayer::Stroke(gold, k_carmelleBorderWidth)
+        });
+        constexpr float k_starInset = 10.5f;
+        constexpr float k_starRadius = 4.75f;
+        for (const float x : { m_panel.left + k_starInset, m_panel.right - k_starInset })
+        {
+            const FloatPoint starCenter = { x, 10 };
+            m_sign.drawGlow(starCenter, 2 * k_starRadius, gold.withOpacity(.28f), 1, BlendMode::Additive);
+            m_sign.drawSparkle(starCenter, k_starRadius, gold);
+        }
+        drawShopTube(m_sign, { carmelleLettering(), shop.neon, k_tubeScale }, haze);
+    }
+
+    void CarmelleSign::drawBoard(const SolidColor& surface, const SolidColor& edge) const
+    {
+        m_sign.fillPath(m_plate, edge, Matrix3x2::Translation(0, 1));
+        m_sign.fillPath(m_plate, surface);
     }
 
     struct DisplayPaint

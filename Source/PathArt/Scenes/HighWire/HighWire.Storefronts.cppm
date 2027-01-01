@@ -95,12 +95,26 @@ namespace ClaFi::PathArt::HighWire
 
     export NeonTubes shopNeonTubes(CityColors, const Shop&, const ShopSign&);
 
-    export SolidColor shopSignMetal(const AtmosphericHaze&, Color emission, CitySwatch metal = 0xFF52454B);
-
     export void drawShopSignBacking(const SceneFrame& sign, const Shop&, const ShopSign& fixture,
         const SolidColor& enamel, const SolidColor& bracket);
 
     export void drawNeonShopSign(const Avenue&, const SceneFrame& frame, const Shop&, const ShopSign&);
+
+    export class CarmelleSign
+    {
+    public:
+        CarmelleSign(const SceneFrame& frame, FloatPoint center, float width);
+    public:
+        void drawSpill(const AtmosphericHaze&) const;
+        void drawReflection(const AtmosphericHaze&) const;
+        void draw(const Shop&, const AtmosphericHaze&) const;
+    private:
+        void drawBoard(const SolidColor& surface, const SolidColor& edge) const;
+    private:
+        SceneFrame m_sign;
+        FloatRect m_panel;
+        PixelPath m_plate;
+    };
 
     // Both layers of the facade leave the pavement visible up to the inner wall.
     export void addShopBase(PixelPath& path, const auto& atGround)

@@ -538,8 +538,7 @@ namespace ClaFi::PathArt::HighWire
 
     void addSkylinePane(SkylinePanes& panes, const FloatRect& pane, const float choice)
     {
-        const auto index = static_cast<std::size_t>(choice * panes.size());
-        panes[std::min(index, panes.size() - 1)].addRect(pane);
+        panes[roomIntensityIndex(choice)].addRect(pane);
     }
 
     void drawSkylineWindows(const SceneFrame& frame, const AtmosphericHaze& haze, const float paneHeight,
@@ -624,7 +623,7 @@ namespace ClaFi::PathArt::HighWire
                     const float light = pseudoRandom(room, 8.0f);
                     const FloatRect pane = { center - .22f * k_bayWidth, head,
                         center + .22f * k_bayWidth, head + k_paneHeightShare * story };
-                    if (light < .45f)
+                    if (light < 1 - k_litWindowShare)
                     {
                         block.fillRectangle(pane, unlit);
                     }

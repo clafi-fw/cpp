@@ -19,6 +19,7 @@ namespace ClaFi::PathArt::HighWire
     using namespace ::ClaFi::Graphics;
 
     constexpr float k_shopSignCenterInStories{ 3.5f };
+    constexpr float k_carmelleProjection = k_shopSignProjection / 4;
     constexpr int k_westPetShopBuilding = k_westCellTowerBuilding - 1;
     constexpr int k_windowBays{ 5 };
     constexpr int k_iceCreamReflectionBay{ k_windowBays / 2 };
@@ -28,14 +29,13 @@ namespace ClaFi::PathArt::HighWire
     constexpr float k_balconyHalfWidth{ .34f };
     constexpr float k_jambWidthShare{ .045f };
 
-    // The share of a building's rooms that are lit, on average.
-    constexpr float k_litWindowShare{ .55f };
     constexpr float k_curtainShare{ .82f };
 
     // The street wall draws a room's light apart from the end wall's.
     constexpr int k_streetWindowSalt{ 131 };
 
-    constexpr std::size_t k_roomLightCount = WindowPalette{}.tints.size() * k_roomIntensities.size();
+    constexpr std::size_t k_roomTintCount = WindowPalette{}.tints.size();
+    constexpr std::size_t k_roomLightCount = k_roomTintCount * k_roomIntensities.size();
 
     constexpr CitySwatch k_wallShadow{ 0xFF3F3A50 };
     constexpr float k_roofRimStrength{ .60f };
@@ -685,15 +685,22 @@ namespace ClaFi::PathArt::HighWire
         return k_litWindowShare * (k_darkFloor + k_floorRange * floorLight);
     }
 
+    constexpr std::size_t roomLightIndex(const float choice)
+    {
+        // Each tint has an equal share. The fraction within it picks the brightness.
+        const float scaled = choice * k_roomTintCount;
+        const auto tint = std::min(static_cast<std::size_t>(scaled), k_roomTintCount - 1);
+        return tint * k_roomIntensities.size() + roomIntensityIndex(scaled - static_cast<float>(tint));
+    }
+
     Room roomAt(const int facade, const int floor, const int bay, const float litShare, const bool shouldDrawCurtains)
     {
         const float room = static_cast<float>(floor * k_windowBays + bay);
         const bool isLit = pseudoRandom(facade, 200 + room) < litShare;
-        const float lightChoice = isLit ? pseudoRandom(facade, 300 + room) * k_roomLightCount : 0;
         const float opening = shouldDrawCurtains ? pseudoRandom(facade, 400 + room) : 1;
         return {
             .isLit = isLit,
-            .lightIndex = std::min(static_cast<std::size_t>(lightChoice), k_roomLightCount - 1),
+            .lightIndex = isLit ? roomLightIndex(pseudoRandom(facade, 300 + room)) : 0,
             .curtainOpening = opening,
             .gather = opening <= k_curtainShare ? pseudoRandom(facade, 500 + room) : 0
         };
@@ -871,43 +878,28 @@ namespace ClaFi::PathArt::HighWire
         return { sign(ShopSignKind::Emblem, k_windowBays - 2), sign(kind, 0) };
     }
 
-    float sideStreetArrowPier(const Building& building)
-    {
-        return building.faceWidth * std::midpoint(bayPosition(0, 0), bayPosition(1, 0));
-    }
-
     float endWallDepth(const Building& building, const float setback)
     {
         // Both walls span five bays. A setback from the end wall runs parallel to the avenue.
         return building.front - setback * (building.front - building.back) / building.faceWidth;
     }
 
-    void drawSideStreetArrow(const Avenue& avenue, const SceneFrame& frame, const Building& building,
-        const bool isReflection)
+    CarmelleSign carmelleSign(const Avenue& avenue, const SceneFrame& frame, const Building& building,
+        const float story, const float setback)
     {
-        const float elevation = shopSignElevation(avenue, building);
-        const float pier = sideStreetArrowPier(building);
-        const FloatPoint mount = building.wallPoint(avenue, building.front, elevation, pier);
-        const float depth = endWallDepth(building, isReflection ? k_shopSignProjection : -k_shopSignProjection);
-        const FloatPoint center = building.wallPoint(avenue, depth, elevation, pier);
-        const FloatPoint towardWall = (mount - center) * (1 / (k_shopSignProjection * depth));
-        const Matrix3x2 plane{ .a = towardWall.x, .b = towardWall.y, .e = center.x, .f = center.y };
-        const ShopSign arrow{ ShopSignKind::DownArrow, 1, depth, {} };
-        const Shop shop = shopAt(avenue.theme, building.index);
-        const AtmosphericHaze haze = avenue.streetHaze(depth);
-        const Color emission = haze.colors(k_entranceArrowNeon);
-        const SolidColor metal = shopSignMetal(haze, emission);
-        const SolidColor edge = shopSignMetal(haze, emission, 0xFF68565F);
-        const SceneFrame plate = frame.within(Matrix3x2::Translation(mount) * Matrix3x2::Scale(building.front));
-        plate.fillRoundedRectangle({ -1.4f, -5.8f, 1, 3.6f }, .45f, metal);
-        for (const float y : { -5.0f, 2.8f })
-        {
-            plate.fillCircle({ -.2f, y }, .32f, edge);
-        }
-        // The back of the case sits one unit farther down the side street.
-        const SceneFrame back = frame.within(Matrix3x2::Translation(-depth, 0) * plane * Matrix3x2::Scale(depth));
-        drawShopSignBacking(back, shop, arrow, edge, metal);
-        drawNeonShopSign(avenue, frame.within(plane), shop, arrow);
+        // Center the mounts on the wall between the lowest two rows of four windows.
+        constexpr float k_fourBayCenter = std::midpoint(bayPosition(0, 0), bayPosition(3, 0));
+        const int rows = building.floors - k_shopFacadeFloors;
+        const float midRow = std::midpoint(windowCenter(rows - 2, rows), windowCenter(rows - 1, rows));
+        const float elevation = building.roof + midRow * story;
+        const float depth = endWallDepth(building, setback);
+        const FloatPoint center = building.wallPoint(avenue, depth, elevation, building.faceWidth * k_fourBayCenter);
+
+        const float cornerX = avenue.roadPoint(sideStreetWallDepths().second, -building.curb).x;
+        const float wallX = building.wallPoint(avenue, building.front, elevation).x;
+        const float width = std::min(.54f * building.faceWidth * building.front, .83f * (wallX - cornerX));
+        const float signDepth = endWallDepth(building, -k_carmelleProjection);
+        return { frame, center, width * (depth / signDepth) };
     }
 
     void forEachShopSign(const Avenue& avenue, const Building& building, const auto& visit)
@@ -970,13 +962,6 @@ namespace ClaFi::PathArt::HighWire
                     break;
             }
         });
-        if (building.facesSideStreet())
-        {
-            const float elevation = shopSignElevation(avenue, building);
-            const FloatPoint mount = building.wallPoint(avenue, building.front, elevation, sideStreetArrowPier(building));
-            const float radius = k_reach * building.front;
-            draw(mount, { radius, 0 }, building.front, k_reach, colors(k_entranceArrowNeon));
-        }
     }
 
     void drawIceCreamReflection(const Avenue& avenue, const SceneFrame& frame, const FloatPoint target, const Color tint)
@@ -1288,11 +1273,7 @@ namespace ClaFi::PathArt::HighWire
             });
         };
         forEachReflectedTube(avenue, sourceSide, curb, curb * back, curb * front, project, draw, iceCream);
-        if (isEndWall && building.facesSideStreet())
-        {
-            drawSideStreetArrow(avenue, frame, building, true);
-        }
-        else if (!isEndWall)
+        if (!isEndWall)
         {
             const Shop shop = shopAt(avenue.theme, building.index);
             forEachShopSign(avenue, building, [&](const ShopSign& sign) {
@@ -1305,6 +1286,7 @@ namespace ClaFi::PathArt::HighWire
         if (isEndWall && building.facesSideStreet())
         {
             drawSideStreetReflection(avenue, frame, building, story, shopGlass);
+            carmelleSign(avenue, frame, building, story, k_carmelleProjection).drawReflection(haze);
         }
         else if (!isEndWall && building.index == k_grayCatBuilding)
         {
@@ -2241,6 +2223,9 @@ namespace ClaFi::PathArt::HighWire
         BuildingLighting lighting{ frame, avenue, building, haze, stone, sunAcrossStreet };
         lighting.drawWalls(sideWall, endWall, story, eaves);
         drawShopSignSpill(avenue, frame, building, shop);
+        std::optional<CarmelleSign> carmelleMount;
+        if (building.facesSideStreet())
+            carmelleMount.emplace(carmelleSign(avenue, frame, building, story, 0));
         const float shopTop = ground - k_shopFacadeFloors * story;
         const bool shouldDrawWindows = shouldDraw(facadeBounds(roof, shopTop, story));
         const bool shouldDrawStorefront = shouldDraw(facadeBounds(shopTop, ground, overhang));
@@ -2288,6 +2273,8 @@ namespace ClaFi::PathArt::HighWire
                 lighting.endWallLight(story));
             frame.fillPath(streetWindows.surrounds, streetFrame);
             frame.fillPath(endWindows.surrounds, endFrame);
+            if (carmelleMount)
+                carmelleMount->drawSpill(haze);
             drawWindows(avenue, frame, building, streetWindows, lights, story, haze(windowTint), endGlass, false);
             drawWindows(avenue, frame, building, endWindows, lights, story, haze(endGlass), endGlass, true);
             if (!curtains.openings.isEmpty())
@@ -2299,6 +2286,12 @@ namespace ClaFi::PathArt::HighWire
             frame.fillPath(streetWindows.mullions, streetFrame);
             frame.fillPath(endWindows.mullions, endFrame);
             lighting.drawWindowTrim();
+            if (carmelleMount && !endWindows.mullions.isEmpty())
+            {
+                // The mullions stand in front of the glass, which covered the wall light.
+                const ScopedCanvasClip clip{ frame.canvas, endWindows.mullions, &frame.toCanvas };
+                carmelleMount->drawSpill(haze);
+            }
         }
         PixelPath streetLedges;
         addQuad(streetLedges, wall(back, roof, -2), wall(front, roof, -2),
@@ -2388,9 +2381,7 @@ namespace ClaFi::PathArt::HighWire
         forEachShopSign(avenue, building, [&](const ShopSign& sign) {
             drawNeonShopSign(avenue, frame, shop, sign);
         });
-        if (building.facesSideStreet())
-        {
-            drawSideStreetArrow(avenue, frame, building, false);
-        }
+        if (carmelleMount)
+            carmelleSign(avenue, frame, building, story, -k_carmelleProjection).draw(shop, haze);
     }
 }

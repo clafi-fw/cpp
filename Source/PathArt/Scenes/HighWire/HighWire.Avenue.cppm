@@ -150,7 +150,16 @@ namespace ClaFi::PathArt::HighWire
     export inline constexpr float k_shopTubeGlowReach{ 6.5f };
     export inline constexpr float k_shopSignOverhang = k_shopSignProjection + k_shopSignHalfWidth + k_shopTubeGlowReach;
 
-    export inline constexpr std::array k_roomIntensities{ .42f, 1.0f, 1.74f };
+    // The share of a building's rooms that are lit, on average.
+    export inline constexpr float k_litWindowShare{ .35f };
+    export inline constexpr std::array k_roomIntensities{ .4f, .7f, 1.0f };
+
+    export constexpr std::size_t roomIntensityIndex(const float choice)
+    {
+        if (choice < .50f)
+            return 0;
+        return choice < .80f ? 1 : 2;
+    }
 
     // A lit window's halo, as a share of the window's shorter side.
     export inline constexpr float k_windowGlowShare{ .26f };
