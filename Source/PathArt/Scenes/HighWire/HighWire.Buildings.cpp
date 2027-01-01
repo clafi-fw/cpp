@@ -19,6 +19,8 @@ namespace ClaFi::PathArt::HighWire
     using namespace ::ClaFi::Graphics;
 
     constexpr float k_shopSignCenterInStories{ 3.5f };
+    constexpr float k_shopBandLightShare{ .50f };
+    constexpr float k_shopBandGlowReachInStories{ .125f };
     constexpr float k_carmelleProjection = k_shopSignProjection / 4;
     constexpr int k_westPetShopBuilding = k_westCellTowerBuilding - 1;
     constexpr int k_windowBays{ 5 };
@@ -748,6 +750,49 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    [[nodiscard]] Color shopBandColor(const Shop& shop, const Color paint, const HighWireTheme theme)
+    {
+        const float intensity = k_shopBandLightShare * .30f * cityLighting(theme).artificialLightScale;
+        return addLight(shop.joineryColor(paint), LinearLight::From(shop.windowLight, intensity));
+    }
+
+    [[nodiscard]] Color shopBandGlow(const Shop& shop, const AtmosphericHaze& haze, const float lightShare = 1)
+    {
+        return shop.windowLight.withOpacity(1.44f * lightShare * neonSpillOpacity(haze));
+    }
+
+    [[nodiscard]] LinearGradient shopBandFade(const Color glow, const FloatPoint start, const FloatPoint end)
+    {
+        constexpr int k_steps = 8;
+        LinearGradient fade{ start, end, {} };
+        fade.stops.reserve(k_steps + 1);
+        for (int step = 0; step <= k_steps; ++step)
+        {
+            const float t = static_cast<float>(step) / k_steps;
+            fade.stops.push_back({ t, glow.faded(falloffAt(GlowFalloff::Smooth, t)) });
+        }
+        return fade;
+    }
+
+    void drawStreetBandFade(const SceneFrame& frame, const Color glow, const FloatPoint far, const FloatPoint near,
+        const FloatPoint farLimit, const FloatPoint nearLimit)
+    {
+        // The band and the outer edge of the glow converge. Each triangle holds one edge at constant brightness.
+        const auto triangle = [&](const FloatPoint a, const FloatPoint b, const FloatPoint tip, const bool atBand) {
+            const FloatPoint edge = b - a;
+            const FloatPoint base = a + edge * ((tip - a).dot(edge) / edge.lengthSquared());
+            const LinearGradient fade = atBand ? shopBandFade(glow, base, tip) : shopBandFade(glow, tip, base);
+            PixelPath path;
+            path.moveTo(a);
+            path.lineTo(b);
+            path.lineTo(tip);
+            path.close();
+            frame.drawPath(path, { PathDrawLayer{ .brush = fade, .blendMode = BlendMode::Additive } });
+        };
+        triangle(far, near, nearLimit, true);
+        triangle(nearLimit, farLimit, far, false);
+    }
+
     void drawProjectedStreet(const Avenue& avenue, const SceneFrame& wall, const WindowProjection& projection,
         const Color tint, const float lightShare, const float back, const float front)
     {
@@ -820,14 +865,22 @@ namespace ClaFi::PathArt::HighWire
             panel(surround, 0, 1, height - k_shopFacadeFloors, height);
             const AtmosphericHaze haze = avenue.streetHaze(building.front);
             const auto material = [&](const Color color) {
-                const Color paint = haze(ambientColor(avenue.theme, color));
-                const Color surface = Color::between(tint, paint, projection.reflectance);
+                const Color surface = Color::between(tint, haze(color), projection.reflectance);
                 return SolidColor{ LinearLight::From(surface).displayColor() };
             };
-            wall.fillPath(facade, material(haze.colors(k_wallShadow)));
-            wall.fillPath(surround, material(shop.lacquer));
-            wall.fillPath(shopBand, material(shop.joineryColor(shop.lacquer)));
-            wall.fillPath(ledges, material(haze.colors(0xFF956F64)));
+            const Color paint = ambientColor(avenue.theme, shop.lacquer);
+            wall.fillPath(facade, material(ambientColor(avenue.theme, haze.colors(k_wallShadow))));
+            wall.fillPath(surround, material(paint));
+            const float projectedStory = (point(1, height) - point(1, 0)).length() / height;
+            const float reach = k_shopBandGlowReachInStories * projectedStory;
+            const Color glow = shopBandGlow(shop, haze, lightShare);
+            // The shadow covers the band too. Paint the dimmer strip over it so the spill keeps its full strength.
+            wall.drawPath(shopBand, {
+                PathDrawLayer::Shadow(glow, reach, GlowFalloff::Smooth, BlendMode::Additive),
+                PathDrawLayer{ .brush = material(shopBandColor(shop, paint, avenue.theme)) },
+                PathDrawLayer::Fill(glow.faded(k_shopBandLightShare), BlendMode::Additive)
+            });
+            wall.fillPath(ledges, material(ambientColor(avenue.theme, haze.colors(0xFF956F64))));
             const WindowPalette& windows = cityTheme(avenue.theme).windows;
             const Color light = buildingLight(windows, building.index);
             const float exposure = lightShare * lampExposure(avenue.theme);
@@ -2429,23 +2482,54 @@ namespace ClaFi::PathArt::HighWire
             return Color::between(wallColor, white, .05f);
         };
         const Brush endBand = wallPaint(bandColor(endColor), lighting.endWallLight(story));
-        const Brush endShopBand = wallPaint(shop.joineryColor(endPaint), lighting.endWallLight(story));
         PixelPath streetBands;
         PixelPath shopBand;
+        float shopBandTop = 0;
+        float shopBandBottom = 0;
         forEachFacadeBand(building, [&](const float start, const float end, const bool isShopBand) {
             const float top = roof + start * story;
             const float bottom = roof + end * story;
             PixelPath& band = isShopBand ? shopBand : streetBands;
             addQuad(band, wall(back, top), wall(front, top), wall(front, bottom), wall(back, bottom));
-            frame.fillRectangle(endPanel(top, bottom), isShopBand ? endShopBand : endBand);
+            if (isShopBand)
+            {
+                shopBandTop = top;
+                shopBandBottom = bottom;
+            }
+            else
+            {
+                frame.fillRectangle(endPanel(top, bottom), endBand);
+            }
         });
         frame.fillPath(streetBands, wallPaint(bandColor(sideColor), lighting.streetWallLight(story)));
-        frame.fillPath(shopBand, wallPaint(shop.joineryColor(streetPaint), lighting.streetWallLight(story)));
+        const FloatRect endShopBandBounds = endPanel(shopBandTop, shopBandBottom);
+        const Color endShopBand = shopBandColor(shop, endPaint, avenue.theme);
+        frame.fillRectangle(endShopBandBounds, wallPaint(endShopBand, lighting.endWallLight(story)));
+        const Color streetShopBand = shopBandColor(shop, streetPaint, avenue.theme);
+        frame.fillPath(shopBand, wallPaint(streetShopBand, lighting.streetWallLight(story)));
         lighting.drawLedges(story, eaves);
         drawCornerLight(avenue, frame, building, eaves,
             lighting.edge.withOpacity(.264f * k_roofRimStrength * lighting.exposure));
         if (shouldDrawStorefront)
         {
+            if (hasExposedEnd)
+            {
+                shopBand.addRect(endShopBandBounds);
+            }
+            const Color glow = shopBandGlow(shop, haze);
+            frame.drawPath(shopBand, { PathDrawLayer::Fill(glow.faded(k_shopBandLightShare), BlendMode::Additive) });
+            const auto fade = [&](const float edge, const float limit) {
+                const FloatPoint start = wall(front, edge);
+                const FloatPoint end = wall(front, limit);
+                drawStreetBandFade(frame, glow, wall(back, edge), start, wall(back, limit), end);
+                if (hasExposedEnd)
+                {
+                    frame.fillRectangle(endPanel(edge, limit), shopBandFade(glow, start, end), BlendMode::Additive);
+                }
+            };
+            const float reach = k_shopBandGlowReachInStories * story;
+            fade(shopBandTop, shopBandTop - reach);
+            fade(shopBandBottom, shopBandBottom + reach);
             drawAvenueCanopy(avenue, frame, building, ground, story, shop, streetPaint);
         }
         const Color iron = Color::between(charcoal, light, .28f);
