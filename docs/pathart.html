@@ -518,6 +518,11 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>avenue.layoutWidth</code> and <code>avenue.height</code> give the layout dimensions
             in avenue coordinates, excluding the extra scenery. On the extended wire, the walker leaves
             three strides unused at each end of her range in landscape, two in a square window and one in portrait.</p>
+            <p>Keep one <code>WindowReflections</code> per theme and pass it to
+            <code>TrafficDrawing::draw()</code> across frames. When a vehicle grows large enough
+            for Direct2D to draw it, Direct2D can reuse the images prepared on the CPU.
+            The <code>approaching</code> and <code>receding</code> members hold these source
+            images separately for each direction. Each image is released after Direct2D reads it.</p>
             <p>Import <code>ClaFi.PathArt.HighWire.Avenue</code> for the High Wire palette.
             <code>HighWire::cityTheme(theme)</code> gives the sky, lighting, materials,
             window colors, walker colors and icon. Its <code>scene</code> member holds the

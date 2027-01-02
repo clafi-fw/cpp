@@ -729,6 +729,43 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    // SceneLayer passes only a frame to the drawing. The painting thread prepares both sets.
+    class ReflectionScope
+    {
+    public:
+        explicit ReflectionScope(WindowReflections*);
+        ~ReflectionScope();
+        ReflectionScope(const ReflectionScope&) = delete;
+        ReflectionScope& operator=(const ReflectionScope&) = delete;
+    public:
+        [[nodiscard]] static WindowReflections::SourceImages* images(int side);
+    private:
+        static thread_local WindowReflections* s_active;
+        WindowReflections* m_outer{};
+    };
+
+    thread_local WindowReflections* ReflectionScope::s_active{};
+
+    ReflectionScope::ReflectionScope(WindowReflections* reflections)
+        :
+        m_outer{ std::exchange(s_active, reflections) }
+    {
+    }
+
+    ReflectionScope::~ReflectionScope()
+    {
+        s_active = m_outer;
+    }
+
+    WindowReflections::SourceImages* ReflectionScope::images(const int side)
+    {
+        if (!s_active)
+        {
+            return nullptr;
+        }
+        return side < 0 ? &s_active->approaching : &s_active->receding;
+    }
+
     void drawStreetReflectionLayer(const SceneFrame& frame, const HighWireTheme theme,
         const int roadSide, const WindowProjection& projection)
     {
@@ -736,6 +773,17 @@ namespace ClaFi::PathArt::HighWire
         if (frame.toCanvas != Matrix3x2::Identity())
         {
             frame.fillRectangle(FloatRect::FromSize(k_carLayerSize), SolidColor{ streetReflectionTint(theme) });
+            return;
+        }
+        WindowReflections::SourceImages* images = ReflectionScope::images(roadSide);
+        const FloatPoint paintOrigin = { 0, k_carGlassSize.y };
+        const bool isCpu = frame.canvas.backend()->type() == BackendType::Cpu;
+        if (images && !isCpu && !images->windshield.empty())
+        {
+            frame.canvas.drawBitmap(images->windshield, {});
+            frame.canvas.drawBitmap(images->bodyPaint, paintOrigin);
+            images->windshield = {};
+            images->bodyPaint = {};
             return;
         }
         const IntSize size = k_carGlassSize.toInt();
@@ -857,7 +905,13 @@ namespace ClaFi::PathArt::HighWire
             }
         }
         frame.canvas.drawBitmap(lenses, {});
-        frame.canvas.drawBitmap(softenReflection(lenses, 3), { 0, k_carGlassSize.y });
+        Bitmap paint = softenReflection(lenses, 3);
+        frame.canvas.drawBitmap(paint, paintOrigin);
+        if (images && isCpu)
+        {
+            images->windshield = std::move(lenses);
+            images->bodyPaint = std::move(paint);
+        }
     }
 
     float busWindowBase(const bool isApproaching, const BusModel model)
@@ -930,16 +984,8 @@ namespace ClaFi::PathArt::HighWire
         drawReflectedNeon(avenue, facade, projection);
     }
 
-    void drawBusEndLayer(const SceneFrame& frame, const HighWireTheme theme, const int side)
+    Bitmap busEndImage(const SceneFrame& frame, const HighWireTheme theme, const int side)
     {
-        const Color tint = streetReflectionTint(theme);
-        const FloatRect bounds = FloatRect::FromSize(k_busGlassSize);
-        if (frame.toCanvas != Matrix3x2::Identity())
-        {
-            frame.fillRectangle(bounds, SolidColor{ tint });
-            return;
-        }
-
         Avenue avenue = reflectionAvenue(frame, theme);
         const float height = avenue.height - avenue.horizon;
         const float width = avenue.roadHalfWidth;
@@ -1004,11 +1050,10 @@ namespace ClaFi::PathArt::HighWire
             }
             filterLane(samples.data(), k_samples, pane.pixel(0, y));
         });
-        frame.canvas.drawBitmap(pane, {});
-        frame.fillRectangle(bounds, SolidColor{ tint.withOpacity(.28f) });
+        return pane;
     }
 
-    void drawBusSideLayer(const SceneFrame& frame, const Avenue& avenue, const Matrix3x2& toRoad, const int side)
+    Bitmap busSideImage(const Avenue& avenue, const Matrix3x2& toRoad, const int side)
     {
         // The curb lane shears the reflection. Apply the shear by row so the light pools,
         // lane markings and asphalt gradient all follow the same projection.
@@ -1043,7 +1088,42 @@ namespace ClaFi::PathArt::HighWire
                 pane.setPixel(x, y, Color::between(row[x], row[x + 1], start - left));
             }
         }
-        frame.canvas.drawBitmap(pane, {});
+        return pane;
+    }
+
+    // Both backends sample the same street. Each applies its own tint to the untinted pane.
+    template<typename MakeImage>
+    void drawBusPane(const SceneFrame& frame, Bitmap* pending, const MakeImage& makeImage)
+    {
+        const bool isCpu = frame.canvas.backend()->type() == BackendType::Cpu;
+        if (pending && !isCpu && !pending->empty())
+        {
+            frame.canvas.drawBitmap(*pending, {});
+            *pending = {};
+            return;
+        }
+        Bitmap image = makeImage();
+        frame.canvas.drawBitmap(image, {});
+        if (pending && isCpu)
+        {
+            *pending = std::move(image);
+        }
+    }
+
+    void drawBusEndLayer(const SceneFrame& frame, const HighWireTheme theme, const int side)
+    {
+        const Color tint = streetReflectionTint(theme);
+        const FloatRect bounds = FloatRect::FromSize(k_busGlassSize);
+        if (frame.toCanvas != Matrix3x2::Identity())
+        {
+            frame.fillRectangle(bounds, SolidColor{ tint });
+            return;
+        }
+        WindowReflections::SourceImages* images = ReflectionScope::images(side);
+        drawBusPane(frame, images ? &images->busEnd : nullptr, [&] {
+            return busEndImage(frame, theme, side);
+        });
+        frame.fillRectangle(bounds, SolidColor{ tint.withOpacity(.28f) });
     }
 
     void drawRoadLayer(const SceneFrame& frame, const HighWireTheme theme,
@@ -1060,7 +1140,10 @@ namespace ClaFi::PathArt::HighWire
         }
         else if (frame.toCanvas == Matrix3x2::Identity())
         {
-            drawBusSideLayer(frame, avenue, toRoad, roadSide);
+            WindowReflections::SourceImages* images = ReflectionScope::images(roadSide);
+            drawBusPane(frame, images ? &images->busSide : nullptr, [&] {
+                return busSideImage(avenue, toRoad, roadSide);
+            });
         }
         else
         {
@@ -4633,6 +4716,8 @@ namespace ClaFi::PathArt::HighWire
         const bool useRows = canPaintInRows(surface);
         const bool useBatches = useRows
             || (backend == BackendType::Direct2D && surface.transform() == Matrix3x2::Identity());
+        // A vehicle can grow past the worker limit. Keep its source images until Direct2D takes them.
+        const ReflectionScope sources{ backend == BackendType::Direct2D ? &windowReflections : nullptr };
         std::vector<TrafficBatch> batches = projectTraffic(avenue, ground, traffic, farDepth, nearDepth,
             deferredLamps != nullptr, useBatches);
 

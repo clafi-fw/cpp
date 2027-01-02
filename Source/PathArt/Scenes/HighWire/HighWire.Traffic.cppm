@@ -55,8 +55,18 @@ namespace ClaFi::PathArt::HighWire
             Direction receding;
         };
 
+        struct SourceImages
+        {
+            Graphics::Bitmap windshield{};
+            Graphics::Bitmap bodyPaint{};
+            Graphics::Bitmap busEnd{};
+            Graphics::Bitmap busSide{};
+        };
+
         Set cpu;
         Set device;
+        SourceImages approaching{};
+        SourceImages receding{};
     };
 
     export [[nodiscard]] WindowReflections makeWindowReflections(HighWireTheme);
