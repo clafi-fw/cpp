@@ -1696,25 +1696,56 @@ namespace ClaFi::PlatformImplementation::Windows
         return hash;
     }
 
+    Direct2DBackend::GradientCache& Direct2DBackend::gradientCache()
+    {
+        std::any* storage = gradientPalette();
+        if (!storage || !m_d2dDevice)
+        {
+            return m_gradientStops;
+        }
+
+        // A palette can outlive the device that created its collections.
+        struct Palette
+        {
+            ComPtr<ID2D1Device> device{};
+            GradientCache entries{};
+        };
+        auto* palette = std::any_cast<Palette>(storage);
+        if (!palette || palette->device.Get() != m_d2dDevice.Get())
+        {
+            palette = &storage->emplace<Palette>();
+            palette->device = m_d2dDevice;
+        }
+        return palette->entries;
+    }
+
     ComPtr<ID2D1GradientStopCollection> Direct2DBackend::gradientStops(const GradientStops& stops)
     {
         constexpr std::size_t k_generationSize{ 256 };
+        constexpr std::size_t k_paletteLimit{ 512 };
         constexpr std::size_t k_maxCachedStops{ 32 };
-        const bool canCache = stops.size() <= k_maxCachedStops;
-        if (canCache)
+        GradientCache* cache = stops.size() <= k_maxCachedStops ? &gradientCache() : nullptr;
+        if (cache)
         {
-            if (const auto found = m_gradientStops.find(stops); found != m_gradientStops.end())
+            if (const auto found = cache->find(stops); found != cache->end())
             {
                 return found->second;
             }
-            if (m_gradientStops.size() == k_generationSize)
+            if (cache == &m_gradientStops)
             {
-                m_previousGradientStops.clear();
-                m_previousGradientStops.swap(m_gradientStops);
+                if (m_gradientStops.size() == k_generationSize)
+                {
+                    m_previousGradientStops.clear();
+                    m_previousGradientStops.swap(m_gradientStops);
+                }
+                if (auto previous = m_previousGradientStops.extract(stops))
+                {
+                    return m_gradientStops.insert(std::move(previous)).position->second;
+                }
             }
-            if (auto previous = m_previousGradientStops.extract(stops))
+            else if (cache->size() == k_paletteLimit)
             {
-                return m_gradientStops.insert(std::move(previous)).position->second;
+                cache->clear();
             }
         }
         std::vector<D2D1_GRADIENT_STOP> d2dStops;
@@ -1726,9 +1757,9 @@ namespace ClaFi::PlatformImplementation::Windows
 
         ComPtr<ID2D1GradientStopCollection> collection;
         checkHr(m_renderTarget->CreateGradientStopCollection(d2dStops.data(), static_cast<UINT32>(d2dStops.size()), D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP, collection.GetAddressOf()));
-        if (canCache)
+        if (cache)
         {
-            m_gradientStops.emplace(stops, collection);
+            cache->emplace(stops, collection);
         }
         return collection;
     }

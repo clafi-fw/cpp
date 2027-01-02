@@ -120,6 +120,7 @@ namespace ClaFi::PathArt
             ProgressiveSceneLayer bridgeFacades;
             HighWire::WindowReflections windowReflections;
             HighWire::TrafficReflections trafficReflections{};
+            Graphics::IBackend::GradientPalette steamGradients{};
             std::optional<ProgressiveSceneLayer> pavement{};
             Graphics::BackendType pavementBackend{ Graphics::BackendType::Cpu };
 

@@ -826,7 +826,9 @@ namespace ClaFi::PathArt
                 const ShopKind kind = shopAt(city.lighting, building.index).kind;
                 if (kind == ShopKind::Coffee)
                 {
-                    drawCoffeeSteam(street, building, layerShift, cycle);
+                    frame.canvas.backend()->withGradientPalette(city.steamGradients, [&]() {
+                        drawCoffeeSteam(street, building, layerShift, cycle);
+                    });
                 }
                 else if (kind == ShopKind::Pets && building.isLastInRow())
                 {

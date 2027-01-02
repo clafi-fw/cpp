@@ -445,6 +445,14 @@ path moves, scales and turns with it.</p>
 <pre><code>canvas.<span class="fn">fillRectangle</span>(band, <span class="tp">LinearGradient</span>::<span class="fn">Simple</span>(band.<span class="fn">topLeft</span>(), band.<span class="fn">bottomLeft</span>(), top, bottom));
 canvas.<span class="fn">fillTopBottomGradientRectangle</span>(band, top, bottom);   <span class="cm">// the same thing</span></code></pre>
 
+<p>For an animation that reuses many sets of stops, keep an
+<code>IBackend::GradientPalette</code> with the artwork. Call
+<code>canvas.backend()-&gt;withGradientPalette(palette, draw)</code> on each frame.
+The backend calls <code>draw()</code> immediately. Direct2D keeps a bounded set of gradient
+stop collections in the palette, separate from its shared cache. The shape, position and
+radii can change on each draw. The CPU renderer runs the same drawing commands and ignores
+the palette.</p>
+
 <p>A radial gradient's origin lies inside its ellipse, and both radii are above zero. An origin on
 the ellipse or past it, or a radius of zero, is undefined behavior.</p>
 

@@ -530,6 +530,14 @@ namespace ClaFi::Graphics
     export class IBackend
     {
     public:
+        // Storage for a drawing's recurring sets of gradient stops.
+        class GradientPalette
+        {
+            friend class IBackend;
+        private:
+            std::any m_data{};
+        };
+
         // Places cached pixels on a compatible backend under its current transform. See Graphics-Types
         using CachedDrawing = std::function<bool(IBackend&, const Matrix3x2& pixelsToCanvas)>;
         // Receives an independent target with a paint open and an identity transform.
@@ -547,6 +555,8 @@ namespace ClaFi::Graphics
         [[nodiscard]] virtual CachedDrawing cacheDrawing(IntSize, const DrawToTarget&) { return {}; }
         // Tints cached artwork without changing its alpha. See Graphics-Types
         virtual void tintCachedDrawing(const Brush&, const Matrix3x2&) {}
+        // Reuses a drawing's gradient stops across frames. See Graphics-Types
+        void withGradientPalette(GradientPalette&, const std::function<void()>& draw);
         virtual void pushClip(const FloatRect& exactClipRect) = 0;
         virtual void pushClip(const PixelPath& path, const Matrix3x2* transform = nullptr) = 0;
         virtual void popClip() = 0;
@@ -637,6 +647,9 @@ namespace ClaFi::Graphics
     protected:
         [[nodiscard]] static bool isPathOutsideClip(const PixelPath& path, const Matrix3x2& toPixels,
             const FloatRect& clip, std::span<const PathDrawLayer> layers = {});
+        [[nodiscard]] std::any* gradientPalette() { return m_gradientPalette; }
+    private:
+        std::any* m_gradientPalette{};
     };
 
 

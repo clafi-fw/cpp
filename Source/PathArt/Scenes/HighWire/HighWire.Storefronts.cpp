@@ -1202,9 +1202,13 @@ namespace ClaFi::PathArt::HighWire
                 const float eddy = .5f + .5f * std::sin(13 * t - 29 * phase + side + offset);
                 const float density = smoothStep(0, .13f, t) * (1 - smoothStep(.43f, 1, t));
                 const float opacity = density * (.15f + .20f * eddy);
+                mist.stops[0].color = vapor.withOpacity(opacity);
+                if (mist.stops[0].color.isTransparent())
+                {
+                    continue;
+                }
                 mist.radiusX = 3.5f + t * (4 + 8 * eddy);
                 mist.radiusY = 7 + 4 * t;
-                mist.stops[0].color = vapor.withOpacity(opacity);
                 mist.stops[1].color = vapor.withOpacity(.67f * opacity);
                 mist.stops[2].color = vapor.withOpacity(.18f * opacity);
                 cup.fillEllipse(center, mist.radiusX, mist.radiusY, brush, tilt);

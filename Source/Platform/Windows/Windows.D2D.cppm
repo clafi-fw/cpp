@@ -163,6 +163,7 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] ID2D1BitmapRenderTarget* image(int index);
 
         ID2D1Brush* getNativeBrushInternal(const Brush& brush);
+        [[nodiscard]] GradientCache& gradientCache();
         ComPtr<ID2D1GradientStopCollection> gradientStops(const GradientStops& stops);
         ComPtr<ID2D1PathGeometry> buildPathGeometry(const PixelPath& path, bool isFilled);
         [[nodiscard]] ID2D1StrokeStyle* strokeStyle(StrokeCap, StrokeJoin);

@@ -537,6 +537,12 @@ namespace ClaFi::Graphics
     // Implementation: IBackend
     // ========================================================================
 
+    void IBackend::withGradientPalette(GradientPalette& palette, const std::function<void()>& draw)
+    {
+        const ScopedPushPop binding{ m_gradientPalette, &palette.m_data };
+        draw();
+    }
+
     bool IBackend::isPathOutsideClip(const PixelPath& path, const Matrix3x2& toPixels,
         const FloatRect& clip, const std::span<const PathDrawLayer> layers)
     {
