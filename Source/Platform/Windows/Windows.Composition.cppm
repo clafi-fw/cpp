@@ -33,6 +33,7 @@ namespace ClaFi::PlatformImplementation::Windows
         ComPtr<IDXGISwapChain1> m_chain;
         bool m_presented{};
         unsigned m_uploadCount{};
+        std::chrono::steady_clock::time_point m_earlySubmitUntil{};
     };
 
     // The pixels of a composed window, hung on a DirectComposition visual. See Platform
@@ -160,10 +161,12 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void ComposedFrame::submitBeforeUpload()
     {
-        // Submit the background before the first upload. For a long series of small images,
-        // let the GPU draw the first batch while the CPU supplies the remaining pixels.
+        // Submit the background before the first upload. After a pause, let the
+        // GPU start on a smaller batch while the CPU prepares the remaining pixels.
         constexpr unsigned k_firstBatchSize = 64;
-        if (m_uploadCount == 0 || m_uploadCount == k_firstBatchSize)
+        constexpr unsigned k_resumeBatchSize = 24;
+        if (m_uploadCount == 0 || m_uploadCount == k_firstBatchSize
+            || (m_uploadCount == k_resumeBatchSize && Clock::now() < m_earlySubmitUntil))
         {
             m_context->Flush();
         }
@@ -255,6 +258,12 @@ namespace ClaFi::PlatformImplementation::Windows
             ID3D11Texture2D* source = m_frame->m_chain ? previous.Get() : m_frame->m_texture.Get();
             m_d3dContext->CopyResource(back.Get(), source);
             m_d3dContext->Flush();
+        }
+        // A readback can leave the GPU idle. Start the recovery interval when drawing
+        // resumes from the retained frame. Extra submissions can slow sustained playback.
+        if (!m_frame->m_chain && m_frame->m_presented)
+        {
+            m_frame->m_earlySubmitUntil = Clock::now() + std::chrono::seconds{ 1 };
         }
         m_frame->m_chain = m_swapChain;
         m_frame->m_presented = false;
