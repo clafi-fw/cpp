@@ -149,6 +149,7 @@ namespace ClaFi::PlatformImplementation::Windows
         // on a new device, the target bitmap over a frame texture that moved or grew. Answers
         // whether there is a target to draw into.
         bool ensureTarget(CompositionPresenter&);
+        [[nodiscard]] bool selectFrame(CompositionPresenter&, const IntRect* dirtyRect);
         // Releases everything the device owns and asks for another frame, which is where the
         // rebuild is attempted. What the device does not own stays: the factory, and the
         // DirectWrite rendering params.
@@ -180,13 +181,10 @@ namespace ClaFi::PlatformImplementation::Windows
         // whether the frame's dirty rect is standing as a clip on the context.
         bool m_transparentBase{ false };
         bool m_baseClip{ false };
-        // Which of the presenter's devices the Direct2D device below was built on, and which
-        // frame surface the target bitmap wraps - both non-owning identities, compared to what
-        // the presenter answers at each paint.
+        // Checked at each paint so a new device or a new surface gets its own target.
         unsigned m_deviceGeneration{ 0 };
-        IDXGISurface* m_targetSurface{ nullptr };
-        // The window's own target - the device context, drawing into the target bitmap over the
-        // presenter's frame texture - and the one being drawn into. They are the same object
+        std::shared_ptr<ComposedFrame> m_frame;
+        // The window's own target and the one being drawn into are the same object
         // except while a kept image is open, when the second is that image's target. Every draw
         // goes through m_renderTarget so that pushImage redirects all of them at once, the glyph
         // renderer included - it reaches the target through getNativeRenderTarget. Only what a
@@ -195,6 +193,7 @@ namespace ClaFi::PlatformImplementation::Windows
         ComPtr<ID2D1Device> m_d2dDevice;
         ComPtr<ID2D1DeviceContext> m_deviceContext;
         ComPtr<ID2D1Bitmap1> m_targetBitmap;
+        ComPtr<ID2D1Bitmap1> m_retainedTarget;
         ComPtr<ID2D1RenderTarget> m_renderTarget;
         ComPtr<ID2D1Bitmap> m_d2dBitmap;
 

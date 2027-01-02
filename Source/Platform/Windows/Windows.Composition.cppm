@@ -18,6 +18,21 @@ namespace ClaFi::PlatformImplementation::Windows
 {
     using Microsoft::WRL::ComPtr;
 
+    // The latest Direct2D frame, on the window texture or in the flip chain.
+    export class ComposedFrame
+    {
+        friend class CompositionPresenter;
+    public:
+        [[nodiscard]] IDXGISurface* surface() const { return m_surface.Get(); }
+        [[nodiscard]] bool retain();
+    private:
+        ComPtr<ID3D11DeviceContext> m_context;
+        ComPtr<ID3D11Texture2D> m_texture;
+        ComPtr<IDXGISurface> m_surface;
+        ComPtr<IDXGISwapChain1> m_chain;
+        bool m_presented{};
+    };
+
     // The pixels of a composed window, hung on a DirectComposition visual. See Platform
     export class CompositionPresenter
     {
@@ -31,10 +46,9 @@ namespace ClaFi::PlatformImplementation::Windows
         [[nodiscard]] ID3D11Device* d3dDevice();
         // Increments each time the presenter creates a device.
         [[nodiscard]] unsigned deviceGeneration() const { return m_deviceGeneration; }
-        // **The frame texture**, at the size of the whole surface, for a backend that draws on the
-        // device. Made or remade to the size asked for; its contents are then undefined. Null
-        // when there is no device.
-        [[nodiscard]] IDXGISurface* renderSurface(IntSize);
+        // A new frame at the requested size starts with undefined contents.
+        [[nodiscard]] std::shared_ptr<ComposedFrame> renderFrame(IntSize);
+        [[nodiscard]] ComPtr<IDXGISurface> beginDirectFrame();
         // Copies sourceRect of the bitmap into the back buffer at destination, and presents.
         // A present holds the thread while the chain has no room for another frame, until the
         // compositor takes one; a caller inside a resize step is paced so that it never has to -
@@ -63,6 +77,8 @@ namespace ClaFi::PlatformImplementation::Windows
             IntPoint destination) const;
     private:
         static constexpr UINT k_bufferCount = 2;
+        // Eight MiB of BGRA pixels. Smaller transfers stay in a single submission.
+        static constexpr int k_transferPixels{ 2 * 1024 * 1024 };
         HWND m_window;
         IntSize m_requestedSwapChainSize{};
         IntSize m_swapChainSize{};
@@ -75,14 +91,14 @@ namespace ClaFi::PlatformImplementation::Windows
         bool m_isStagingFrame{ false };
         bool m_isMeasuringFrames{};
         bool m_isHardwareAccelerated{};
+        bool m_unifiedMemory{};
         HANDLE m_frameCompleteEvent{};
         ComPtr<IDXGIDevice2> m_dxgiDevice;
         ComPtr<ID3D11Device> m_d3dDevice;
         ComPtr<ID3D11DeviceContext> m_d3dContext;
         ComPtr<IDXGISwapChain1> m_swapChain;
         ComPtr<IDXGISwapChain1> m_stagedSwapChain;
-        ComPtr<ID3D11Texture2D> m_frameTexture;
-        ComPtr<IDXGISurface> m_frameSurface;
+        std::shared_ptr<ComposedFrame> m_frame;
         ComPtr<IDCompositionDevice> m_compositionDevice;
         ComPtr<IDCompositionTarget> m_target;
         ComPtr<IDCompositionVisual> m_visual;
@@ -122,6 +138,24 @@ namespace ClaFi::PlatformImplementation::Windows
         }
     }
 
+    bool ComposedFrame::retain()
+    {
+        if (!m_chain)
+        {
+            return true;
+        }
+
+        // A successful flip moves the submitted frame from buffer zero to buffer one.
+        ComPtr<ID3D11Texture2D> source;
+        if (FAILED(m_chain->GetBuffer(m_presented ? 1 : 0, IID_PPV_ARGS(source.GetAddressOf()))))
+        {
+            return false;
+        }
+        m_context->CopyResource(m_texture.Get(), source.Get());
+        m_chain.Reset();
+        return true;
+    }
+
     CompositionPresenter::CompositionPresenter(HWND window)
         :
         m_window{ window }
@@ -146,17 +180,19 @@ namespace ClaFi::PlatformImplementation::Windows
         return m_d3dDevice.Get();
     }
 
-    IDXGISurface* CompositionPresenter::renderSurface(IntSize size)
+    std::shared_ptr<ComposedFrame> CompositionPresenter::renderFrame(IntSize size)
     {
         if (!ensureDevice() || !hasArea(size))
-            return nullptr;
-        if (m_frameSurface && m_frameSize == size)
-            return m_frameSurface.Get();
+        {
+            return {};
+        }
+        if (m_frame && m_frameSize == size)
+        {
+            return m_frame;
+        }
 
-        m_frameSurface.Reset();
-        m_frameTexture.Reset();
-        m_frameSize = {};
-
+        m_frame = std::make_shared<ComposedFrame>();
+        m_frame->m_context = m_d3dContext;
         D3D11_TEXTURE2D_DESC description{};
         description.Width = static_cast<UINT>(size.x);
         description.Height = static_cast<UINT>(size.y);
@@ -166,16 +202,49 @@ namespace ClaFi::PlatformImplementation::Windows
         description.SampleDesc.Count = 1;
         description.Usage = D3D11_USAGE_DEFAULT;
         description.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-        HRESULT hr = m_d3dDevice->CreateTexture2D(&description, nullptr, &m_frameTexture);
-        if (SUCCEEDED(hr))
-            hr = m_frameTexture.As(&m_frameSurface);
-        if (FAILED(hr))
+        if (FAILED(m_d3dDevice->CreateTexture2D(&description, nullptr, &m_frame->m_texture))
+            || FAILED(m_frame->m_texture.As(&m_frame->m_surface)))
         {
             discardDevice();
-            return nullptr;
+            return {};
         }
         m_frameSize = size;
-        return m_frameSurface.Get();
+        return m_frame;
+    }
+
+    ComPtr<IDXGISurface> CompositionPresenter::beginDirectFrame()
+    {
+        // On a unified memory device a large copy competes with the next paint for bandwidth.
+        // A staged chain needs both buffers filled. A window with margins presents
+        // only part of its surface. Both keep the ordinary texture copy.
+        if (!m_unifiedMemory || !m_frame || m_frameSize.y <= k_transferPixels / m_frameSize.x
+            || m_isStagingFrame || !m_swapChain || m_frameSize != m_requestedSwapChainSize
+            || m_frameSize != m_swapChainSize || m_buffersNeedingFullCopy > 0)
+        {
+            return {};
+        }
+        ComPtr<IDXGISurface> surface;
+        ComPtr<ID3D11Texture2D> back;
+        ComPtr<ID3D11Texture2D> previous;
+        if (FAILED(m_swapChain->GetBuffer(0, IID_PPV_ARGS(back.GetAddressOf())))
+            || FAILED(back.As(&surface))
+            || FAILED(m_swapChain->GetBuffer(1, IID_PPV_ARGS(previous.GetAddressOf()))))
+        {
+            return {};
+        }
+
+        // Even a whole repaint can blend with the last frame. Submit that copy
+        // while the CPU prepares the drawing, leaving only the flip at the end.
+        // An unpresented frame is already in the back buffer.
+        if (!m_frame->m_chain || m_frame->m_presented)
+        {
+            ID3D11Texture2D* source = m_frame->m_chain ? previous.Get() : m_frame->m_texture.Get();
+            m_d3dContext->CopyResource(back.Get(), source);
+            m_d3dContext->Flush();
+        }
+        m_frame->m_chain = m_swapChain;
+        m_frame->m_presented = false;
+        return surface;
     }
 
     bool CompositionPresenter::present(const Graphics::Bitmap& source, const IntRect& sourceRect,
@@ -186,7 +255,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     bool CompositionPresenter::presentSurface(const IntRect& sourceRect, IntPoint destination)
     {
-        if (!m_frameTexture)
+        if (!m_frame)
             return false;
         return presentFrom(nullptr, m_frameSize, sourceRect, destination);
     }
@@ -247,15 +316,18 @@ namespace ClaFi::PlatformImplementation::Windows
             discardDevice();
             return false;
         }
+        D3D11_FEATURE_DATA_D3D11_OPTIONS2 options{};
+        m_unifiedMemory = m_isHardwareAccelerated
+            && SUCCEEDED(m_d3dDevice->CheckFeatureSupport(D3D11_FEATURE_D3D11_OPTIONS2, &options, sizeof(options)))
+            && options.UnifiedMemoryArchitecture;
         ++m_deviceGeneration;
         return true;
     }
 
     void CompositionPresenter::discardDevice()
     {
+        m_frame.reset();
         m_dxgiDevice.Reset();
-        m_frameSurface.Reset();
-        m_frameTexture.Reset();
         m_frameSize = {};
         m_swapChain.Reset();
         m_stagedSwapChain.Reset();
@@ -387,6 +459,14 @@ namespace ClaFi::PlatformImplementation::Windows
     bool CompositionPresenter::presentFrom(const Graphics::Bitmap* bitmap, IntSize sourceSize,
         IntRect sourceRect, IntPoint destination)
     {
+        const bool direct = !bitmap && m_frame && m_frame->m_chain
+            && !m_frame->m_presented && !m_isStagingFrame
+            && m_requestedSwapChainSize == m_frameSize && sourceRect == IntRect::FromSize(m_frameSize)
+            && destination == IntPoint{};
+        if (!direct && m_frame && !m_frame->retain())
+        {
+            return false;
+        }
         if (!ensureDevice() || !ensureSwapChain())
             return false;
 
@@ -431,23 +511,25 @@ namespace ClaFi::PlatformImplementation::Windows
             ? k_bufferCount : 1;
         for (UINT i = 0; i < presentCount; ++i)
         {
-            ComPtr<ID3D11Texture2D> backBuffer;
-            HRESULT result = swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()));
-            if (FAILED(result))
+            if (!direct)
             {
-                discardDevice();
-                return false;
-            }
-            if (bitmap)
-            {
-                upload(*backBuffer.Get(), *bitmap, copySource, copyTarget.topLeft());
-            }
-            else
-            {
-                copy(*backBuffer.Get(), *m_frameTexture.Get(), copySource, copyTarget.topLeft());
+                ComPtr<ID3D11Texture2D> backBuffer;
+                if (FAILED(swapChain->GetBuffer(0, IID_PPV_ARGS(backBuffer.GetAddressOf()))))
+                {
+                    discardDevice();
+                    return false;
+                }
+                if (bitmap)
+                {
+                    upload(*backBuffer.Get(), *bitmap, copySource, copyTarget.topLeft());
+                }
+                else
+                {
+                    copy(*backBuffer.Get(), *m_frame->m_texture.Get(), copySource, copyTarget.topLeft());
+                }
             }
             const UINT syncInterval = !m_isMeasuringFrames && i + 1 == presentCount ? 1 : 0;
-            result = timedCall(L"Present1", m_window, [&]() {
+            const HRESULT result = timedCall(L"Present1", m_window, [&]() {
                 return swapChain->Present1(syncInterval, 0, &parameters);
             });
             if (FAILED(result))
@@ -459,6 +541,10 @@ namespace ClaFi::PlatformImplementation::Windows
             {
                 --m_buffersNeedingFullCopy;
             }
+        }
+        if (direct)
+        {
+            m_frame->m_presented = true;
         }
         m_previousDirtyRect = chainTarget;
         if (m_isMeasuringFrames)
@@ -483,17 +569,28 @@ namespace ClaFi::PlatformImplementation::Windows
     {
         if (sourceRect.empty())
             return;
-        const D3D11_BOX box{
-            static_cast<UINT>(destination.x),
-            static_cast<UINT>(destination.y),
-            0,
-            static_cast<UINT>(destination.x + sourceRect.width()),
-            static_cast<UINT>(destination.y + sourceRect.height()),
-            1
-        };
-        const Color* pixels = source.pixel(sourceRect.left, sourceRect.top);
-        m_d3dContext->UpdateSubresource(&texture, 0, &box, pixels,
-            static_cast<UINT>(source.stride() * sizeof(Color)), 0);
+        // Submit large uploads in bands so the GPU can copy the first rows while
+        // the CPU supplies the rest. Small rectangles need only one submission.
+        const int rows = std::max(1, k_transferPixels / sourceRect.width());
+        const UINT pitch = static_cast<UINT>(source.stride() * sizeof(Color));
+        for (int first = 0; first < sourceRect.height(); first += rows)
+        {
+            const int end = std::min(first + rows, sourceRect.height());
+            const D3D11_BOX box{
+                static_cast<UINT>(destination.x),
+                static_cast<UINT>(destination.y + first),
+                0,
+                static_cast<UINT>(destination.x + sourceRect.width()),
+                static_cast<UINT>(destination.y + end),
+                1
+            };
+            const Color* pixels = source.pixel(sourceRect.left, sourceRect.top + first);
+            m_d3dContext->UpdateSubresource(&texture, 0, &box, pixels, pitch, 0);
+            if (end < sourceRect.height())
+            {
+                m_d3dContext->Flush();
+            }
+        }
     }
 
     void CompositionPresenter::copy(ID3D11Texture2D& into, ID3D11Texture2D& from,

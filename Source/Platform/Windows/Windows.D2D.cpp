@@ -461,6 +461,30 @@ namespace ClaFi::PlatformImplementation::Windows
         target->EndDraw();
     }
 
+    bool Direct2DBackend::selectFrame(CompositionPresenter& presenter, const IntRect* dirtyRect)
+    {
+        if (dirtyRect && *dirtyRect != IntRect::FromSize(m_size))
+        {
+            return m_frame->retain();
+        }
+        const ComPtr<IDXGISurface> surface = presenter.beginDirectFrame();
+        if (!surface)
+        {
+            return m_frame->retain();
+        }
+        const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(
+            D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, m_targetBitmap->GetPixelFormat());
+        ComPtr<ID2D1Bitmap1> target;
+        if (FAILED(m_deviceContext->CreateBitmapFromDxgiSurface(surface.Get(), &properties, &target)))
+        {
+            return m_frame->retain();
+        }
+        m_retainedTarget = std::move(m_targetBitmap);
+        m_targetBitmap = std::move(target);
+        m_deviceContext->SetTarget(m_targetBitmap.Get());
+        return true;
+    }
+
     // **The frame's dirty rect stands as a clip** for the whole frame, as it does on the CPU
     // backend: what this pass paints is that rect, and a control reaching past it must not land
     // twice on the pixels beside it. A frame that carries alpha starts that rect from nothing.
@@ -471,7 +495,11 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             return;
         }
-
+        if (!selectFrame(*presenter, dirtyRect))
+        {
+            discardTarget();
+            return;
+        }
         m_isPainting = true;
         // A frame begins on the window's own target whatever the last one left open. Drained
         // rather than dropped: an image abandoned inside its own BeginDraw refuses the next one.
@@ -636,7 +664,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     Bitmap Direct2DBackend::capturePixels(const IntRect& rect) const
     {
-        if (!m_targetBitmap || m_isPainting || rect.empty())
+        if (!m_targetBitmap || m_isPainting || rect.empty() || (m_frame && !m_frame->retain()))
         {
             return {};
         }
@@ -694,6 +722,12 @@ namespace ClaFi::PlatformImplementation::Windows
             m_baseClip = false;
         }
         HRESULT hr = m_renderTarget->EndDraw();
+        if (m_retainedTarget)
+        {
+            // ResizeBuffers requires all references to the back buffer to be released.
+            m_targetBitmap = std::move(m_retainedTarget);
+            m_deviceContext->SetTarget(m_targetBitmap.Get());
+        }
 
         m_isPainting = false;
         m_clipTypeStack.clear();
@@ -1441,27 +1475,27 @@ namespace ClaFi::PlatformImplementation::Windows
         // Nothing is open at the top of a frame, so the target being drawn into is the window's.
         m_renderTarget = m_deviceContext;
 
-        IDXGISurface* surface = presenter.renderSurface(m_size);
-        if (!surface)
+        std::shared_ptr<ComposedFrame> frame = presenter.renderFrame(m_size);
+        if (!frame)
         {
             return false;
         }
-        if (surface != m_targetSurface || !m_targetBitmap)
+        if (frame != m_frame || !m_targetBitmap)
         {
+            m_frame.reset();
             m_targetBitmap.Reset();
-            m_targetSurface = nullptr;
             const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(
                 D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
                 96.0f, 96.0f);
-            if (FAILED(m_deviceContext->CreateBitmapFromDxgiSurface(surface, &properties,
+            if (FAILED(m_deviceContext->CreateBitmapFromDxgiSurface(frame->surface(), &properties,
                 m_targetBitmap.GetAddressOf())))
             {
                 m_targetBitmap.Reset();
                 return false;
             }
             m_deviceContext->SetTarget(m_targetBitmap.Get());
-            m_targetSurface = surface;
+            m_frame = std::move(frame);
 
             // An image is the size of the surface it was drawn for, so none of them means anything
             // on a new one. A new frame texture holds nothing either, and the paint that meets one
@@ -1486,8 +1520,9 @@ namespace ClaFi::PlatformImplementation::Windows
         m_images.clear();
         m_d2dBitmap.Reset();
         m_renderTarget.Reset();
+        m_frame.reset();
+        m_retainedTarget.Reset();
         m_targetBitmap.Reset();
-        m_targetSurface = nullptr;
         m_deviceContext.Reset();
         m_d2dDevice.Reset();
         m_isPainting = false;
