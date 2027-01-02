@@ -717,8 +717,8 @@ namespace ClaFi::PathArt
         const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
         const Traffic traffic = m_traffic.trafficAt(street, signal, crowd.crosswalk);
 
-        // The reflections have their own CPU canvases. Read the window's transform and clip
-        // here so Direct2D can draw the street while the reflections are being painted.
+        // The reflections have their own CPU canvases. Only the calling thread reads the window's
+        // transform and clip, so the street and its reflections can be painted at the same time.
         const Matrix3x2 device = ground.canvas.transform();
         const IntRect screen = IntRect::FromSize(ground.canvas.size());
         const IntRect clip = device == Matrix3x2::Identity()
@@ -767,6 +767,16 @@ namespace ClaFi::PathArt
         else
         {
             drawStreetDetails(street, ground);
+        }
+        if (!reflections.valid())
+        {
+            // The CPU uses the workers for the sky and pavement first. One thread per side
+            // can now paint the reflections while the other workers draw the traffic.
+            reflections = std::async([&]() {
+                constexpr int k_reflectionThreads = 2;
+                const auto limit = limitSpreadOverCores(k_reflectionThreads);
+                prepareReflections();
+            });
         }
         std::vector<CarLamps> distantLamps;
         m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
@@ -825,14 +835,7 @@ namespace ClaFi::PathArt
         drawRailwayBridge(street, bridge, projection.distanceToHorizon, trainX);
         drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        if (reflections.valid())
-        {
-            reflections.get();
-        }
-        else
-        {
-            prepareReflections();
-        }
+        reflections.get();
         city.trafficReflections.draw(frame.canvas, 0);
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
             k_streetWeather, weather.isBlending ? &weather.street : nullptr);

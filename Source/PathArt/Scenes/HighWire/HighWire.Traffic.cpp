@@ -4949,10 +4949,16 @@ namespace ClaFi::PathArt::HighWire
                 paintTrafficBatch(*toPaint[i], m_canvases[i], drawBatch);
             });
         };
-        // Only the calling thread touches Direct2D. Workers paint the vehicles into their own canvases.
-        if (drawBehind && backend == BackendType::Direct2D && !toPaint.empty())
+        // Workers paint the vehicles into their own canvases while the caller draws the road.
+        if (drawBehind && !toPaint.empty())
         {
-            std::future<void> painting = std::async(paintBatches);
+            const auto paintCpuBatches = [&]() {
+                // The scene's thread limit is local to the calling thread.
+                constexpr int k_vehicleThreads = 8;
+                const auto limit = limitSpreadOverCores(k_vehicleThreads);
+                paintBatches();
+            };
+            std::future<void> painting = useRows ? std::async(paintCpuBatches) : std::async(paintBatches);
             drawBehind();
             painting.get();
         }
