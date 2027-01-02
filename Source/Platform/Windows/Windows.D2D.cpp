@@ -1322,18 +1322,35 @@ namespace ClaFi::PlatformImplementation::Windows
         context->SetPrimitiveBlend(restoreBlend);
         context->SetTarget(target.Get());
 
-        ComPtr<ID2D1Effect> blur;
-        if (FAILED(shape->Close())
-            || FAILED(context->CreateEffect(CLSID_D2D1GaussianBlur, blur.GetAddressOf())))
+        if (FAILED(shape->Close()))
         {
             return;
         }
+        // A command list can replay the blur later. Only the window bitmap consumes it here.
+        const bool reuse = target.Get() == m_targetBitmap.Get();
+        ComPtr<ID2D1Effect> recordedBlur;
+        ComPtr<ID2D1Effect>& blur = reuse ? m_softEdgeBlur : recordedBlur;
+        if (!blur && FAILED(context->CreateEffect(CLSID_D2D1GaussianBlur, blur.GetAddressOf())))
+        {
+            return;
+        }
+        if (FAILED(blur->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, deviation)))
+        {
+            // A rejected deviation needs the default radius of a fresh effect.
+            if (FAILED(context->CreateEffect(CLSID_D2D1GaussianBlur, blur.ReleaseAndGetAddressOf())))
+            {
+                return;
+            }
+        }
         blur->SetInput(0, shape.Get());
-        blur->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, deviation);
         context->SetTransform(D2D1::IdentityMatrix());
         const D2D1_COMPOSITE_MODE composite = layer.blendMode == BlendMode::Additive
             ? D2D1_COMPOSITE_MODE_PLUS : D2D1_COMPOSITE_MODE_SOURCE_OVER;
         context->DrawImage(blur.Get(), nullptr, nullptr, D2D1_INTERPOLATION_MODE_LINEAR, composite);
+        if (reuse)
+        {
+            blur->SetInput(0, nullptr);
+        }
         context->SetTransform(transform);
     }
 
@@ -1458,6 +1475,7 @@ namespace ClaFi::PlatformImplementation::Windows
     void Direct2DBackend::discardTarget()
     {
         m_brushCache.clear();
+        m_softEdgeBlur.Reset();
         m_gradientStops.clear();
         m_previousGradientStops.clear();
         m_clipTypeStack.clear();

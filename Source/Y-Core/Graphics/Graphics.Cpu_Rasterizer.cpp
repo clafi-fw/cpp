@@ -370,15 +370,12 @@ namespace ClaFi::Graphics::Cpu
                         const int direction = e.dy > 0.0f ? 1 : -1;
                         crossingXInts[numCrossing] = _mm256_set1_ps(xInt);
                         crossingDirs[numCrossing] = _mm256_set1_epi32(direction);
-                        if constexpr (destination == FillTarget::Surface)
-                        {
-                            // Crossings outside the clip can enclose the entire visible row.
-                            const float offset = std::clamp(xInt - startX, 0.0f, static_cast<float>(width));
-                            const int group = static_cast<int>(offset) / 8;
-                            firstGroup = std::min(firstGroup, std::max(0, group - 1));
-                            endGroup = std::max(endGroup, std::min(groups, group + 2));
-                            winding += direction;
-                        }
+                        // Crossings outside the clip can enclose the entire visible row.
+                        const float offset = std::clamp(xInt - startX, 0.0f, static_cast<float>(width));
+                        const int group = static_cast<int>(offset) / 8;
+                        firstGroup = std::min(firstGroup, std::max(0, group - 1));
+                        endGroup = std::max(endGroup, std::min(groups, group + 2));
+                        winding += direction;
                         ++numCrossing;
                     }
                 }
@@ -397,11 +394,20 @@ namespace ClaFi::Graphics::Cpu
                     markNearEdge(e, py, reach, startX, nearEdges, firstGroup, endGroup);
                 }
             }
-            // Masks overwrite every pixel. A surface can skip the exterior only where winding is zero.
-            if (destination == FillTarget::Mask || winding != 0)
+            if (winding != 0)
             {
                 firstGroup = 0;
                 endGroup = groups;
+            }
+            else if constexpr (destination == FillTarget::Mask)
+            {
+                // A mask owns the whole row. Clear the exterior in bulk, including empty rows.
+                float* const row = mask.data() + static_cast<std::ptrdiff_t>(y - startY) * m_maskStride;
+                std::fill_n(row, std::min(firstGroup * 8, width), 0.0f);
+                if (endGroup > firstGroup && endGroup < groups)
+                {
+                    std::fill(row + endGroup * 8, row + width, 0.0f);
+                }
             }
             int nearCount = 0;
 
@@ -413,7 +419,7 @@ namespace ClaFi::Graphics::Cpu
                 // Inside the path by the rule the fill carries: parity of the crossings either
                 // side of the pixel, or their net direction. SVG's initial rule is the net one.
                 __m256i vInsideMask = env.vZeroi;
-                if (destination == FillTarget::Surface && numCrossing == 2 && winding == 0)
+                if (numCrossing == 2 && winding == 0)
                 {
                     // With two opposite crossings, both fill rules select the pixels between them.
                     vInsideMask = _mm256_castps_si256(_mm256_xor_ps(

@@ -219,6 +219,8 @@ namespace ClaFi::PlatformImplementation::Windows
 
         std::unordered_map<Brush, ComPtr<ID2D1Brush>, BrushHash> m_brushCache;
 
+        ComPtr<ID2D1Effect> m_softEdgeBlur{};
+
         // The stops stay the same as a gradient moves. Keep two generations on this device.
         GradientCache m_gradientStops{};
         GradientCache m_previousGradientStops{};

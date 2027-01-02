@@ -362,7 +362,6 @@ namespace ClaFi::Graphics::Cpu
                 // Stroke accumulation clears each row of the mask over what it reaches
                 m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
                 prepareEdges(m_rasterBuffers.m_worldPoints, false);
-                m_rasterBuffers.prepareEdgeBuckets(bounds, maxPadding);
                 float radius = (layer.geometry.strokeWidth * scaleFactor) * 0.5f;
                 m_rasterBuffers.rasterizeStrokeMask(bounds, radius, layer.geometry.strokeCap);
             }
@@ -371,7 +370,6 @@ namespace ClaFi::Graphics::Cpu
                 // Glow accumulation clears each row of the mask over what it reaches
                 m_rasterBuffers.prepareForEffect(pixelBounds.width(), pixelBounds.height(), false);
                 prepareEdges(m_rasterBuffers.m_worldPoints, false);
-                m_rasterBuffers.prepareEdgeBuckets(bounds, maxPadding);
                 float radius = layer.geometry.strokeWidth * scaleFactor;
                 m_rasterBuffers.rasterizeGlowMask(bounds, radius, layer.geometry.strokeCap, layer.geometry.falloff);
             }

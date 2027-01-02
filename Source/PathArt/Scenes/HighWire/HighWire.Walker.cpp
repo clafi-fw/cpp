@@ -753,6 +753,30 @@ namespace ClaFi::PathArt::HighWire
             contour(neck, mirrored), contour(face, false, &rim.face), contour(ridge, mirrored, &rim.face),
             contour(hair, !mirrored, &rim.hair), contour(bun, false, bunInFront ? &rim.hair : nullptr)
         };
+        // A step can skip a whole run of edges when their bounds miss it. Keep the
+        // original order for crossings that share a vertex.
+        constexpr std::size_t k_runLength{ 8 };
+
+        // Pad both bounds so a horizontal or vertical edge still has area and a
+        // rounded crossing at an endpoint stays inside.
+        constexpr float k_margin{ .01f };
+        std::array<std::vector<FloatRect>, contours.size()> runs;
+        for (std::size_t i = 0; i < contours.size(); ++i)
+        {
+            const auto& points = contours[i];
+            runs[i].reserve((points.size() + k_runLength - 1) / k_runLength);
+            for (std::size_t first = 0; first + 1 < points.size(); first += k_runLength)
+            {
+                PointBounds bounds{ points[first] };
+                const std::size_t last = std::min(first + k_runLength, points.size() - 1);
+                for (std::size_t j = first + 1; j <= last; ++j)
+                {
+                    bounds.include(points[j]);
+                }
+                runs[i].push_back(bounds.bounds()->inflated(k_margin));
+            }
+        }
+
         std::size_t part = 0;
         std::size_t edge = 1;
         FloatPoint start = contours[0].front();
@@ -769,6 +793,7 @@ namespace ClaFi::PathArt::HighWire
         for (std::size_t remaining = 2 * vertices; remaining > 0; --remaining)
         {
             const FloatPoint step = contours[part][edge] - start;
+            const FloatRect stepBounds = FloatRect::FromPoints(start, contours[part][edge]).inflated(k_margin);
             float fraction = 1;
             std::size_t nextPart = part;
             std::size_t nextEdge = edge + 1;
@@ -780,22 +805,30 @@ namespace ClaFi::PathArt::HighWire
                 }
                 // Follow the other contour at the first crossing into its interior.
                 const auto& other = contours[i];
-                for (std::size_t j = 1; j < other.size(); ++j)
+                for (std::size_t first = 0; first + 1 < other.size(); first += k_runLength)
                 {
-                    const FloatPoint across = other[j] - other[j - 1];
-                    const float area = across.cross(step);
-                    if (area <= 0)
+                    if (!runs[i][first / k_runLength].intersects(stepBounds))
                     {
                         continue;
                     }
-                    const FloatPoint delta = other[j - 1] - start;
-                    const float along = across.cross(delta);
-                    const float through = step.cross(delta);
-                    if (along >= 0 && along <= fraction * area && through >= 0 && through < area)
+                    const std::size_t last = std::min(first + k_runLength, other.size() - 1);
+                    for (std::size_t j = first + 1; j <= last; ++j)
                     {
-                        fraction = along / area;
-                        nextPart = i;
-                        nextEdge = j;
+                        const FloatPoint across = other[j] - other[j - 1];
+                        const float area = across.cross(step);
+                        if (area <= 0)
+                        {
+                            continue;
+                        }
+                        const FloatPoint delta = other[j - 1] - start;
+                        const float along = across.cross(delta);
+                        const float through = step.cross(delta);
+                        if (along >= 0 && along <= fraction * area && through >= 0 && through < area)
+                        {
+                            fraction = along / area;
+                            nextPart = i;
+                            nextEdge = j;
+                        }
                     }
                 }
             }
