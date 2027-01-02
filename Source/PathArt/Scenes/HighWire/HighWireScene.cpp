@@ -23,6 +23,8 @@ import ClaFi.PathArt.SceneLayer;
 import ClaFi.Core.DomEngine;
 import ClaFi.Core.DomEngine_Dt;
 import ClaFi.Core.Dom_StdSerializers;
+import ClaFi.Core.Graphics.Cpu.Canvas;
+import ClaFi.Core.Graphics.Cpu_Rasterizer;
 import ClaFi.Core.Graphics.Canvas;
 import ClaFi.Core.Graphics.Types;
 import ClaFi.Core.System.Events;
@@ -184,20 +186,13 @@ namespace ClaFi::PathArt
             float seed;
         };
 
-        struct WeatherParticles
-        {
-            WeatherTile weather;
-            FireflyTile fireflies;
-        };
-
         constexpr float k_wireParallax{ 1.85f };
         constexpr WeatherLayer k_streetWeather{ .48f, .4f, .65f, .8f, 10 };
         constexpr WeatherLayer k_roofWeather{ .78f, .4f, .85f, 1.6f, 20 };
         constexpr WeatherLayer k_nearWeather{ 1.15f, .2f, .95f, 2.2f, 30 };
 
         void drawCityWeather(const SceneFrame& frame, const FloatRect& bounds, const FloatRect& cityBounds,
-            const FloatPoint travel, const SceneTheme& theme, const float cycle, const WeatherLayer& layer,
-            WeatherParticles* particles = nullptr)
+            const FloatPoint travel, const SceneTheme& theme, const float cycle, const WeatherLayer& layer)
         {
             const WeatherEffect effect = activeWeatherEffect(theme);
             if (effect == WeatherEffect::None)
@@ -251,8 +246,8 @@ namespace ClaFi::PathArt
                 2.0f,
                 Matrix3x2::Translation(left, top) * Matrix3x2::Scale(scale)
             };
-            drawWeather(field, cycle, weather, particles ? &particles->weather : nullptr, grid);
-            drawFireflies(field, cycle, fireflies, particles ? &particles->fireflies : nullptr, grid);
+            drawWeather(field, cycle, weather, nullptr, grid);
+            drawFireflies(field, cycle, fireflies, nullptr, grid);
         }
 
         void drawCityLightning(const Avenue& street, const FloatRect& cityBounds, const SceneTheme& theme,
@@ -338,6 +333,12 @@ namespace ClaFi::PathArt
         ThemedScene{ Themes::highWire }
     {
         wearTheme(themes().defaultIndex);
+    }
+
+    HighWireScene::~HighWireScene()
+    {
+        m_cancelPreview.request_stop();
+        m_cancelDetail.request_stop();
     }
 
     float HighWireScene::CameraFraming::scale() const
@@ -439,11 +440,12 @@ namespace ClaFi::PathArt
         }
     }
 
-    HighWireScene::CityLayers::CityLayers(const HighWireTheme theme)
+    HighWireScene::CityLayers::CityLayers(const HighWireTheme theme, const bool isPreview)
         :
         lighting{ theme },
+        isPreview{ isPreview },
         sky{ cityLayer<drawSky>(theme, 0.5f) },
-        moon{ theme },
+        moon{ theme, isPreview ? .25f : 1.0f },
         clouds{ theme },
         buildings{
             cityLayer<drawBuildings<0>>(theme), cityLayer<drawBuildings<1>>(theme),
@@ -454,6 +456,19 @@ namespace ClaFi::PathArt
         bridgeFacades{ cityLayer<drawBridgeFacades>(theme) },
         windowReflections{ makeWindowReflections(theme) }
     {
+    }
+
+    void HighWireScene::CityLayers::prepare(const SceneParams& params)
+    {
+        if (!pavement || pavementBackend != params.backend)
+        {
+            const float resolution = params.backend == BackendType::Cpu ? 1.0f : 0.5f;
+            pavement.emplace(cityLayer<drawPavement>(lighting, resolution));
+            pavementBackend = params.backend;
+        }
+        forEachLayer([&](ProgressiveSceneLayer& layer) {
+            layer.prepare(params);
+        });
     }
 
     template<typename Visit>
@@ -472,12 +487,140 @@ namespace ClaFi::PathArt
         }
     }
 
+    std::unique_ptr<HighWireScene::CityLayers> HighWireScene::ThemePreview::preview() const
+    {
+        auto city = std::make_unique<CityLayers>(lighting, true);
+        city->pavement.emplace(cityLayer<drawPavement>(lighting));
+        const SceneParams reduced = { params.bounds, Matrix3x2::Scale(.5f), BackendType::Cpu };
+        std::vector<ProgressiveSceneLayer*> layers;
+        city->forEachLayer([&](ProgressiveSceneLayer& layer) {
+            layers.push_back(&layer);
+        });
+        // Match the first preview's camera and moon size while the picker timer is running.
+        const bool gpu = params.backend == BackendType::Direct2D;
+        const IntSize size = gpu ? (pane.dimensions() * .5f).roundOut() : IntSize{ 1, 1 };
+        city->surface = std::make_unique<Canvas>(std::make_unique<Cpu::CpuBackend>(size));
+        const auto limit = limitSpreadOverCores(6);
+        spreadOverCores(static_cast<int>(layers.size()) + 1, [&](const int i) {
+            if (!stop.stop_requested())
+            {
+                const auto serial = limitSpreadOverCores(1);
+                if (static_cast<std::size_t>(i) < layers.size())
+                {
+                    layers[i]->prepare(reduced);
+                }
+                else if (isMoonlit(lighting))
+                {
+                    SceneFrame frame = SceneFrame::FromBounds(*city->surface, params.bounds);
+                    frame.toCanvas = gpu ? Matrix3x2::Scale(.5f) * placement : placement;
+                    city->moon.prepare(avenueIn(frame, lighting, k_wideCameraCoverage, k_turnSideMargin));
+                }
+            }
+        });
+        return city;
+    }
+
+    std::unique_ptr<HighWireScene::CityLayers> HighWireScene::ThemePreview::build() const
+    {
+        auto city = std::make_unique<CityLayers>(lighting);
+        const bool gpu = params.backend == BackendType::Direct2D;
+        // CPU layers have their own bitmaps. This canvas supplies the camera mapping only.
+        Canvas layout{ std::make_unique<Cpu::CpuBackend>(IntSize{ 1, 1 }) };
+        layout.setTransform(params.transform);
+        SceneFrame view = SceneFrame::FromBounds(layout, params.bounds);
+        view.toCanvas = placement;
+        const Avenue street = avenueIn(view, lighting, k_wideCameraCoverage, k_turnSideMargin);
+        std::future<void> reflections;
+        if (street.frame.toCanvas.transform({ 0, street.horizon }).y < pane.bottom)
+        {
+            reflections = std::async(std::launch::async, [&] {
+                const auto limit = limitSpreadOverCores(2);
+                city->windowReflections.prepare(params.backend, stop);
+            });
+        }
+        const auto limit = limitSpreadOverCores(6);
+        if (!gpu || !factory)
+        {
+            if (!gpu && isMoonlit(lighting) && !stop.stop_requested())
+            {
+                city->moon.prepare(street);
+            }
+            if (!stop.stop_requested())
+            {
+                city->prepare(params);
+            }
+        }
+        else
+        {
+            city->prepare(params);
+            const SceneFrame ground = roadFrame(street, citySway);
+            const SceneFrame road = streetLayerFrame(ground, lighting, k_wideCameraCoverage, k_turnSideMargin);
+            struct Layer
+            {
+                ProgressiveSceneLayer* layer;
+                Matrix3x2 placement;
+            };
+            // Use each layer's actual parallax so detail lands on the same pixel grid as a live build.
+            std::vector<Layer> layers;
+            for (std::size_t i = city->buildings.size(); i-- > 0;)
+            {
+                const FloatPoint shift = citySway * (k_horizonParallax + k_buildingDepths[i]);
+                layers.push_back({ &city->buildings[i], placement * Matrix3x2::Translation(shift) });
+            }
+            layers.push_back({ &city->bridgeFacades, road.toCanvas });
+            layers.push_back({ &*city->pavement, road.toCanvas });
+            layers.push_back({ &city->bridgeBlock,
+                placement * Matrix3x2::Translation(citySway * (k_horizonParallax + k_tunnelDepth)) });
+            layers.push_back({ &city->sky, placement });
+
+            std::atomic<std::size_t> next{};
+            const auto render = [&] {
+                auto target = factory();
+                if (!target)
+                {
+                    return;
+                }
+                const auto workerLimit = limitSpreadOverCores(10);
+                Canvas surface{ std::move(target) };
+                surface.setTransform(params.transform);
+                SceneFrame frame = SceneFrame::FromBounds(surface, params.bounds);
+                while (!stop.stop_requested())
+                {
+                    const std::size_t index = next++;
+                    if (index >= layers.size())
+                    {
+                        if (index == layers.size() && isMoonlit(lighting))
+                        {
+                            frame.toCanvas = placement;
+                            city->moon.prepare(avenueIn(frame, lighting, k_wideCameraCoverage, k_turnSideMargin));
+                        }
+                        return;
+                    }
+                    frame.toCanvas = layers[index].placement;
+                    layers[index].layer->cacheView(frame, pane);
+                }
+            };
+            auto helper = std::async(std::launch::async, render);
+            render();
+            helper.get();
+        }
+        if (reflections.valid())
+        {
+            reflections.get();
+        }
+        return city;
+    }
+
     SceneBenchmark HighWireScene::benchmark() const
     {
         // The crossing crowd, the train and its street shadow, and moving traffic late in the signal cycle.
         static constexpr std::array moments{ 10.5, 21.2, 41.2 };
         auto player = std::make_unique<HighWireScene>();
         m_themes.copyAppearanceTo(player->m_themes);
+        if (m_isPreviewConfirmed && m_requestedTheme)
+        {
+            player->wearTheme(*m_requestedTheme);
+        }
         player->m_cameraSway = m_cameraSway;
         player->m_manualFraming = m_manualFraming;
         player->m_liveFraming = m_manualFraming;
@@ -497,8 +640,74 @@ namespace ClaFi::PathArt
 
     SceneReadoutColors HighWireScene::readoutColors() const
     {
-        const Themes::City::Palette& palette = Themes::City::k_palettes[m_themes.pickedIndex()];
-        return { palette.readoutField, palette.readoutSeries, palette.readoutInk };
+        SceneReadoutColors colors{};
+        float total = 0;
+        for (std::size_t index = 0; index != k_cityThemeCount; ++index)
+        {
+            const float share = m_themes.paletteShare(index);
+            if (share <= 0)
+            {
+                continue;
+            }
+            const Themes::City::Palette& palette = Themes::City::k_palettes[index];
+            if (total == 0)
+            {
+                colors = { palette.readoutField, palette.readoutSeries, palette.readoutInk };
+            }
+            else
+            {
+                const float weight = share / (total + share);
+                colors.field = Color::between(colors.field, palette.readoutField, weight);
+                colors.series = Color::between(colors.series, palette.readoutSeries, weight);
+                colors.ink = Color::between(colors.ink, palette.readoutInk, weight);
+            }
+            total += share;
+        }
+        return colors;
+    }
+
+    void HighWireScene::prepareTheme(const std::size_t index)
+    {
+        if (index >= k_cityThemeCount)
+        {
+            noReach("Theme index outside the scene's palette set");
+        }
+        if (index == m_requestedTheme)
+        {
+            return;
+        }
+        m_cancelPreview.request_stop();
+        m_requestedTheme.reset();
+        m_isPreviewConfirmed = false;
+        if (m_lastCameraFrame && index != m_themes.pickedIndex())
+        {
+            m_requestedTheme = index;
+        }
+    }
+
+    void HighWireScene::setTheme(const std::size_t index)
+    {
+        prepareTheme(index);
+        if (m_requestedTheme)
+        {
+            m_isPreviewConfirmed = true;
+            return;
+        }
+        m_themes.pick(index);
+    }
+
+    void HighWireScene::wearTheme(const std::size_t index)
+    {
+        m_cancelPreview.request_stop();
+        m_requestedTheme.reset();
+        m_cancelDetail.request_stop();
+        m_themeFade.reset();
+        m_isPreviewConfirmed = false;
+        m_themes.wear(index);
+        if (m_city && (m_city->isPreview || static_cast<std::size_t>(m_city->lighting) != index))
+        {
+            m_city.reset();
+        }
     }
 
     void HighWireScene::prepare(const SceneParams& params)
@@ -509,24 +718,11 @@ namespace ClaFi::PathArt
         }
         SceneParams cityParams = params;
         cityParams.bounds = cameraBounds(wideCameraBounds(params.bounds), k_turnSideMargin);
-        for (std::size_t index = 0; index != m_cities.size(); ++index)
+        const std::size_t index = m_themes.pickedIndex();
+        CityLayers& city = cityLayers(static_cast<HighWireTheme>(index));
+        if (!city.isPreview)
         {
-            if (m_themes.paletteShare(index) <= 0.0f)
-            {
-                m_cities[index].reset();
-                continue;
-            }
-            const auto lighting = static_cast<HighWireTheme>(index);
-            CityLayers& city = cityLayers(lighting);
-            if (!city.pavement || city.pavementBackend != params.backend)
-            {
-                const float resolution = params.backend == BackendType::Cpu ? 1.0f : 0.5f;
-                city.pavement.emplace(cityLayer<drawPavement>(lighting, resolution));
-                city.pavementBackend = params.backend;
-            }
-            city.forEachLayer([&](ProgressiveSceneLayer& layer) {
-                layer.prepare(cityParams);
-            });
+            city.prepare(cityParams);
         }
     }
 
@@ -580,6 +776,88 @@ namespace ClaFi::PathArt
         m_lastCameraFrame = now;
     }
 
+    void HighWireScene::advanceThemePreview(const SceneFrame& frame, const FloatRect& bounds)
+    {
+        const SceneParams params = SceneParams::FromCanvas(frame.canvas,
+            cameraBounds(wideCameraBounds(bounds), k_turnSideMargin));
+        const auto request = [&](const std::size_t index, const std::stop_token stop) {
+            return ThemePreview{
+                .lighting = static_cast<HighWireTheme>(index),
+                .params = params,
+                .pane = bounds,
+                .placement = frame.toCanvas,
+                .citySway = m_swayPhase.pose.travel * k_cityParallax,
+                .factory = frame.canvas.backend()->cacheBuilderFactory(),
+                .stop = stop
+            };
+        };
+        const auto collect = [](CityResult& result) -> std::unique_ptr<CityLayers> {
+            try
+            {
+                return result.get();
+            }
+            catch (const std::exception&)
+            {
+                return {};
+            }
+        };
+        const auto ready = [](CityResult& result) {
+            return result.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+        };
+        if (m_preview.valid())
+        {
+            if (params != m_previewParams)
+            {
+                m_cancelPreview.request_stop();
+            }
+            if ((m_cancelPreview.stop_requested() || m_isPreviewConfirmed) && ready(m_preview))
+            {
+                auto city = collect(m_preview);
+                if (!m_cancelPreview.stop_requested() && m_requestedTheme)
+                {
+                    // A failed preview still leaves the regular first paint available.
+                    m_incoming = city ? std::move(city)
+                        : std::make_unique<CityLayers>(static_cast<HighWireTheme>(*m_requestedTheme));
+                    m_cancelDetail.request_stop();
+                }
+            }
+        }
+        if (m_requestedTheme && !m_preview.valid() && !m_incoming)
+        {
+            m_previewParams = params;
+            m_cancelPreview = std::stop_source{};
+            m_preview = std::async(std::launch::async, &ThemePreview::preview,
+                request(*m_requestedTheme, m_cancelPreview.get_token()));
+        }
+        if (m_detail.valid())
+        {
+            if (params != m_detailParams)
+            {
+                m_cancelDetail.request_stop();
+            }
+            if (ready(m_detail))
+            {
+                auto city = collect(m_detail);
+                if (!m_cancelDetail.stop_requested())
+                {
+                    m_city = std::move(city);
+                    if (!m_city)
+                    {
+                        cityLayers(static_cast<HighWireTheme>(m_themes.pickedIndex())).prepare(params);
+                    }
+                }
+            }
+        }
+        const std::size_t index = m_incoming ? *m_requestedTheme : m_themes.pickedIndex();
+        if (!m_detail.valid() && (m_incoming ? m_incoming->isPreview : m_city && m_city->isPreview))
+        {
+            m_detailParams = params;
+            m_cancelDetail = std::stop_source{};
+            m_detail = std::async(std::launch::async, &ThemePreview::build,
+                request(index, m_cancelDetail.get_token()));
+        }
+    }
+
     float HighWireScene::openingViewTop(const Avenue& avenue)
     {
         const FloatPoint size = { avenue.frame.width, avenue.frame.height };
@@ -618,15 +896,6 @@ namespace ClaFi::PathArt
         });
         return ProgressiveSceneLayer{ k_drawings[static_cast<std::size_t>(theme)], resolution };
     }
-
-    // The street and roof particles are shared by every palette in a crossfade.
-    struct HighWireScene::CityWeather
-    {
-        FloatRect bounds;
-        bool isBlending{};
-        WeatherParticles street;
-        WeatherParticles roof;
-    };
 
     void HighWireScene::drawCity(Canvas& canvas, const FloatRect& bounds, const AnimationFrame& animation)
     {
@@ -672,38 +941,81 @@ namespace ClaFi::PathArt
             followPanX = -(trackingPan + m_liveFraming.aim.x * bounds.width()) / view.width;
         }
         applyZoomPan(frame, layout, bounds, followPanX, animation);
-        const Matrix3x2 targetsToCanvas = frame.toCanvas * Matrix3x2::Translation(citySize * .5f)
-            * Matrix3x2::Scale(citySize);
-        CityWeather weather{
-            .bounds = targetsToCanvas.mapRect(m_cameraView.targets),
-            .isBlending = m_themes.paletteShare(m_themes.pickedIndex()) < 1.0f
-        };
+        if (m_requestedTheme || m_preview.valid() || m_detail.valid())
+        {
+            advanceThemePreview(frame, bounds);
+        }
         LayerView viewDetail = {
             .pane = bounds,
             .sampledAt = animation.drawnAt,
             .interacting = m_isViewHeld || animation.drawnAt < m_wheelSettlesAt
         };
-        // An interrupted crossfade can leave more than two palettes visible. Give each
-        // new layer its share of the city drawn so far, keeping the first one opaque.
-        float total = 0.0f;
-        for (std::size_t index = 0; index != m_cities.size(); ++index)
+        CityLayers& city = cityLayers(lighting);
+        if (m_incoming)
         {
-            const float share = m_themes.paletteShare(index);
-            if (share <= 0.0f)
+            const float progress = m_themes.fadeProgress();
+            m_themes.pick(*m_requestedTheme);
+            m_themeFade.capture(canvas, progress, [&] {
+                drawPalette(city, frame, animation, viewDetail);
+            });
+            m_themeFade.draw(canvas, 0.0f);
+            // The preview can reuse the glass until the incoming street reflections are ready.
+            if (m_incoming->isPreview)
             {
-                continue;
+                m_incoming->windowReflections = std::move(city.windowReflections);
             }
-            total += share;
-            const ScopedCanvasOpacity opacity{ canvas, share / total };
-            CityLayers& city = cityLayers(static_cast<HighWireTheme>(index));
-            drawCityLayers(city, frame, weather, animation, viewDetail);
+            m_city = std::move(m_incoming);
+            m_requestedTheme.reset();
+            m_isPreviewConfirmed = false;
+            return;
         }
-        drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), animation.cycle,
-            k_nearWeather);
-        m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable;
+        drawPalette(city, frame, animation, viewDetail);
+        m_themeFade.draw(canvas, m_themes.fadeProgress());
+        m_visibleLayersReady = viewDetail.detailReady && viewDetail.deviceBuildAvailable && !m_requestedTheme;
     }
 
-    void HighWireScene::drawCityLayers(CityLayers& city, const SceneFrame& frame, CityWeather& weather,
+    void HighWireScene::drawPalette(CityLayers& city, const SceneFrame& frame,
+        const AnimationFrame& animation, LayerView& viewDetail)
+    {
+        const FloatRect& bounds = viewDetail.pane;
+        const FloatPoint size = { frame.width, frame.height };
+        const Matrix3x2 targetsToCanvas = frame.toCanvas * Matrix3x2::Translation(size * .5f)
+            * Matrix3x2::Scale(size);
+        const FloatRect weatherBounds = targetsToCanvas.mapRect(m_cameraView.targets);
+        viewDetail.previewOnly = city.isPreview;
+        if (city.isPreview && frame.canvas.backend()->type() == BackendType::Direct2D)
+        {
+            const Cpu::HeldRasterClip heldClip{};
+            const auto limit = limitSpreadOverCores(8);
+            Canvas& canvas = *city.surface;
+            const IntSize pixels = (bounds.dimensions() * .5f).roundOut();
+            if (canvas.size() != pixels)
+            {
+                canvas.resize(pixels);
+            }
+            const IntRect area = IntRect::FromSize(pixels);
+            Bitmap* bitmap = nullptr;
+            canvas.beginPaint(nullptr, area);
+            const Matrix3x2 reduce = Matrix3x2::Scale(.5f) * Matrix3x2::Translation(-bounds.topLeft());
+            const SceneFrame preview = { canvas, frame.width, frame.height, frame.unit, reduce * frame.toCanvas };
+            LayerView reducedView = viewDetail;
+            reducedView.pane = area.toFloat();
+            drawCityLayers(city, preview, reduce.mapRect(weatherBounds), animation, reducedView);
+            canvas.endPaint(nullptr, area, bitmap);
+            viewDetail.detailReady = false;
+            const ScopedCanvasTransform scale{ frame.canvas,
+                Matrix3x2::Translation(bounds.topLeft()) * Matrix3x2::Scale(2.0f) };
+            frame.canvas.backend()->drawPixelView(bitmap->pixelView(), 1.0f);
+        }
+        else
+        {
+            drawCityLayers(city, frame, weatherBounds, animation, viewDetail);
+        }
+        drawCityWeather(frame, bounds, weatherBounds, m_swayPhase.pose.travel, m_themes.worn(), animation.cycle,
+            k_nearWeather);
+    }
+
+    void HighWireScene::drawCityLayers(CityLayers& city, const SceneFrame& frame, const FloatRect& weatherBounds,
         const AnimationFrame& animation, LayerView& viewDetail)
     {
         const FloatRect& bounds = viewDetail.pane;
@@ -753,7 +1065,7 @@ namespace ClaFi::PathArt
                 drawNightStars(street, cycle, openingViewTop(street));
                 city.moon.draw(street);
             }
-            drawCityLightning(street, weather.bounds, m_themes.worn(), cycle);
+            drawCityLightning(street, weatherBounds, m_themes.worn(), cycle);
         }
         city.buildings.front().draw(frame, distantShift, viewDetail);
         drawSkyHalo(street);
@@ -837,8 +1149,8 @@ namespace ClaFi::PathArt
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
         reflections.get();
         city.trafficReflections.draw(frame.canvas, 0);
-        drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
-            k_streetWeather, weather.isBlending ? &weather.street : nullptr);
+        drawCityWeather(frame, bounds, weatherBounds, camera.travel, m_themes.worn(), cycle,
+            k_streetWeather);
         for (std::size_t layer = 1; layer < city.buildings.size(); ++layer)
         {
             if (layer + 1 == city.buildings.size())
@@ -899,8 +1211,8 @@ namespace ClaFi::PathArt
         // A passing bus can hide the base of the nearest streetlamp.
         m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
             k_streetLampDepths.back(), std::numeric_limits<float>::infinity());
-        drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
-            k_roofWeather, weather.isBlending ? &weather.roof : nullptr);
+        drawCityWeather(frame, bounds, weatherBounds, camera.travel, m_themes.worn(), cycle,
+            k_roofWeather);
         const FloatPoint wireShift = camera.travel * k_wireParallax;
         const Avenue avenue = avenueIn(frame.within(Matrix3x2::Translation(wireShift)),
             city.lighting, k_wideCameraCoverage, k_turnSideMargin);
@@ -909,12 +1221,11 @@ namespace ClaFi::PathArt
 
     HighWireScene::CityLayers& HighWireScene::cityLayers(const HighWireTheme lighting)
     {
-        std::unique_ptr<CityLayers>& layers = m_cities[static_cast<std::size_t>(lighting)];
-        if (!layers)
+        if (!m_city || m_city->lighting != lighting)
         {
-            layers = std::make_unique<CityLayers>(lighting);
+            m_city = std::make_unique<CityLayers>(lighting);
         }
-        return *layers;
+        return *m_city;
     }
 
     std::span<const SceneChoice> HighWireScene::choices() const
@@ -930,7 +1241,7 @@ namespace ClaFi::PathArt
         }
         if (choiceIndex == k_themeChoice)
         {
-            return m_themes.pickedIndex();
+            return m_isPreviewConfirmed && m_requestedTheme ? *m_requestedTheme : m_themes.pickedIndex();
         }
         return static_cast<std::size_t>(m_cameraSway);
     }

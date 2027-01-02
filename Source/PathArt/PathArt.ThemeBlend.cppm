@@ -27,6 +27,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] std::uint64_t wornVersion() const { return m_wornVersion; }
         // The palette's share of the current blend, for scenes that cache a layer per palette.
         [[nodiscard]] float paletteShare(std::size_t index) const;
+        [[nodiscard]] float fadeProgress() const { return m_progress; }
         // Crossfades from the current blend to a palette in themes().
         void pick(std::size_t index);
         // Wears the theme at `index` at once, with no crossfade: what a render draws.

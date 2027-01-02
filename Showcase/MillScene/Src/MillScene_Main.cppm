@@ -126,7 +126,6 @@ namespace MillScene_App
     private:
         void detectGraphicsSettings(Control& owner);
         void paintScene(PaintEvent&);
-        void captureOutgoingFrame(PaintEvent&);
         // Whether the scene is drawn at a share below the panel's own pixels this frame.
         [[nodiscard]] bool usesReducedRenderScale(const Graphics::Canvas&) const;
         // Draws the shown scene into `bounds`, through its own smaller canvas where the render
@@ -235,7 +234,7 @@ namespace MillScene_App
         IntSize m_sceneRenderCanvasSize{};
         // The share the last frame was drawn at, so a change starts the readings again.
         int m_lastRenderScalePercent{ AppContext::k_defaultRenderScalePercent };
-        // How much of the frame is the shown scene; the kept picture of the one before is the rest.
+        PathArt::SceneFade m_sceneFade{ k_outgoingSceneImage };
         float m_sceneFadeProgress{ 1.0f };
         // When the shown scene began to fade in; empty once it covers the frame.
         std::optional<Diagnostic::TimePoint> m_sceneFadeStart{};
@@ -391,7 +390,12 @@ void MillSceneForm::paintScene(PaintEvent& event)
     const bool switchesScene = coversMostOfScene && m_displayedSceneIndex != m_requestedSceneIndex;
     if (switchesScene)
     {
-        captureOutgoingFrame(event);
+        m_sceneFade.capture(canvas, m_sceneFadeProgress, [&] {
+            // The mill leaves parts of its frame open to the form's background.
+            const Color background = event.parentEvent()->surfaceRgb();
+            canvas.fillRectangle(sceneRect, background);
+            drawScene(sceneAt(m_displayedSceneIndex), canvas, sceneRect, background, m_sceneTime, renderScalePercent);
+        });
         if (!sceneAt(m_displayedSceneIndex).offersPlaybackResume())
             m_savedLoopTime = m_sceneTime;
         m_displayedSceneIndex = m_requestedSceneIndex;
@@ -422,7 +426,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
     // new scene's layers - is not taken out of the fade.
     if (switchesScene)
     {
-        canvas.drawImage(k_outgoingSceneImage, 1.0f);
+        m_sceneFade.draw(canvas, 0.0f);
         m_sceneFadeProgress = 0.0f;
         m_sceneFadeStart = Diagnostic::Clock::now();
         return;
@@ -443,25 +447,7 @@ void MillSceneForm::paintScene(PaintEvent& event)
         drawScene(sceneAt(m_displayedSceneIndex), canvas, sceneRect,
             background, m_sceneTime, appContext().renderScalePercent());
     }
-    if (m_sceneFadeProgress < 1.0f)
-        canvas.drawImage(k_outgoingSceneImage, 1.0f - m_sceneFadeProgress);
-}
-
-// **The picture kept is the frame the panel shows**, drawn again at the time that frame was drawn
-// at. The form's surface goes under it: the mill leaves parts of its frame open and draws on that
-// surface. Mid-fade the frame is a blend, so the shown scene is laid over the picture kept before
-// at the share it has reached - or whole, where a resize has emptied the kept images.
-void MillSceneForm::captureOutgoingFrame(PaintEvent& event)
-{
-    Graphics::Canvas& canvas = event.canvas();
-    const float sceneOpacity =
-        canvas.hasImage(k_outgoingSceneImage) ? m_sceneFadeProgress : 1.0f;
-    const Graphics::ScopedCanvasImage picture{ canvas, k_outgoingSceneImage };
-    const Graphics::ScopedCanvasOpacity layer{ canvas, sceneOpacity };
-    const Color background = event.parentEvent()->surfaceRgb();
-    canvas.fillRectangle(event.controlBounds(), background);
-    drawScene(sceneAt(m_displayedSceneIndex), canvas, event.controlBounds(),
-        background, m_sceneTime, appContext().renderScalePercent());
+    m_sceneFade.draw(canvas, m_sceneFadeProgress);
 }
 
 bool MillSceneForm::usesReducedRenderScale(const Graphics::Canvas& canvas) const

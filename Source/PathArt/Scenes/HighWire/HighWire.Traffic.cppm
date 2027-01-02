@@ -67,6 +67,8 @@ namespace ClaFi::PathArt::HighWire
         Set device;
         SourceImages approaching{};
         SourceImages receding{};
+
+        void prepare(Graphics::BackendType, std::stop_token);
     };
 
     export [[nodiscard]] WindowReflections makeWindowReflections(HighWireTheme);

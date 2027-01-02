@@ -69,6 +69,7 @@ namespace ClaFi::PathArt
         FloatRect pane{};
         std::chrono::steady_clock::time_point sampledAt{};
         bool interacting{};
+        bool previewOnly{};
         bool deviceBuildAvailable{ true };
         bool detailReady{ true }; // Every visible layer has finished preparing detail for this paint.
     };
@@ -80,6 +81,8 @@ namespace ClaFi::PathArt
         explicit ProgressiveSceneLayer(SceneLayer::Drawing, float resolution = 1.0f);
     public:
         void prepare(const SceneParams&);
+        // Builds the preview and visible detail on a cache builder before the first paint.
+        void cacheView(const SceneFrame&, const FloatRect& pane);
         void draw(const SceneFrame&, FloatPoint shift, LayerView&);
     private:
         struct DetailWindow

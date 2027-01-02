@@ -168,6 +168,8 @@ namespace ClaFi::PathArt
         void setLook(SceneLook look) { m_look = look; }
         [[nodiscard]] virtual ThemeSet themes() const { return {}; }
         [[nodiscard]] bool offersThemes() const { return !themes().palettes.empty(); }
+        // Prepares a possible preview without changing the displayed theme.
+        virtual void prepareTheme(std::size_t) {}
         // Crossfades to a palette in themes(). See PathArt#scene-offersthemes
         virtual void setTheme(std::size_t) {}
         // Applies the palette and weather immediately for a still render.

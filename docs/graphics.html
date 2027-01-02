@@ -1052,6 +1052,13 @@ coordinates. Direct2D keeps the bitmap on its device and samples it with bilinea
 If the handle is empty or replay returns false, draw the artwork directly or rebuild the cache
 on the current device.</p>
 
+<p>To record a drawing off the paint thread, ask the destination backend for
+<code>cacheBuilderFactory()</code> during a paint. If the factory is available, pass it
+to the worker and call it there. Use the resulting backend only for <code>cacheDrawing</code>
+and destroy it on that worker. Return the finished drawing to the paint thread. Direct2D
+uploads its pixels on the first replay. If the factory or builder is empty, the paint
+thread can still record the drawing on the destination backend.</p>
+
 <p>To tint a cached drawing, call <code>tintCachedDrawing(brush, brushToPixels)</code> on
 the supplied backend at the end of the callback. The matrix maps brush coordinates to
 pixels on the recording target. The brush changes the color of the artwork and preserves

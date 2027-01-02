@@ -1290,6 +1290,24 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void WindowReflections::prepare(const BackendType backend, const std::stop_token stop)
+    {
+        const ReflectionScope sources{ backend == BackendType::Direct2D ? this : nullptr };
+        for (Direction* direction : { &cpu.approaching, &cpu.receding })
+        {
+            if (stop.stop_requested())
+            {
+                return;
+            }
+            direction->paintSpill.prepare({ .bounds = FloatRect::FromSize(k_reflectionSize) });
+            prepareReflections(*direction, BackendType::Cpu, false);
+            if (!stop.stop_requested())
+            {
+                prepareReflections(*direction, BackendType::Cpu, true);
+            }
+        }
+    }
+
     void cacheBusReflection(Canvas& canvas, WindowReflections& reflections)
     {
         WindowReflections::Direction& layers = reflections.device.approaching;

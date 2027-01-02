@@ -147,6 +147,17 @@
             to <code>scene.prepare()</code>. It uses those bounds, the current transform and the attached
             backend type. For an offscreen render, supply the bounds, transform and backend of the
             render target.</p>
+            <p>To fade between frames, import <code>ClaFi.PathArt.SceneHelpers</code> and keep
+            a <code>SceneFade</code> with its own canvas image index for each independent transition.
+            MillScene uses one for scene switches and High Wire uses another for theme changes.</p>
+            <p>Before switching, call <code>capture(canvas, progress, drawOutgoing)</code>.
+            Pass the progress of the previous fade, or 1 for a settled frame. The callback draws
+            the outgoing scene and any background it needs. During a fade, the capture combines
+            that drawing with the previous image at the current blend.</p>
+            <p>Call <code>draw(canvas, 0)</code> to show the captured frame. On subsequent paints,
+            draw the new scene first, then call <code>draw(canvas, progress)</code> with progress
+            increasing to 1. Call <code>reset()</code> to end the fade early. Replacing the image
+            or resizing the canvas invalidates the capture.</p>
             <p><code>SceneFrame::visibleBounds()</code> maps the backend's clip bounds to frame
             coordinates with a one-pixel margin for antialiasing. To skip the work of generating
             an offscreen particle, expand this rectangle by the reach of the shape, including
@@ -199,6 +210,11 @@
             The CPU can call the drawing function concurrently on a worker and on the paint thread.
             Draw from the supplied frame and immutable artwork. Direct2D prepares at most one
             detail bitmap per paint pass, including during a drag.</p>
+            <p>Set <code>LayerView::previewOnly</code> to draw the prepared preview while another
+            layer is being built. To prepare a Direct2D layer on a worker, call
+            <code>cacheView(frame, pane)</code> after <code>prepare()</code> with a cache builder
+            canvas. Include the layer's parallax in <code>frame.toCanvas</code>. Hand the layer
+            back to the paint thread when recording is complete.</p>
             <p>For a temporary zoom, pass <code>SceneLayer::ZoomDetail::Prepared</code> as the
             third argument to <code>draw()</code> on a bilinear layer. It scales the prepared
             pixels when the transform permits, including down to half size.
@@ -254,6 +270,9 @@ if (scene.offersThemes())
 {
     scene.wearTheme(themes.indexNamed(savedName).value_or(themes.defaultIndex));
 }</code></pre>
+            <p>Call <code>prepareTheme(index)</code> when the pointer enters a theme to let the
+            scene prepare a preview during the hover delay. This leaves the displayed theme
+            unchanged. The default implementation does nothing.</p>
             <p>Call <code>setTheme(index)</code> to crossfade to a palette and
             <code>animationTick()</code> to advance the fade. Use <code>wearTheme(index)</code>
             for immediate application. A scene derived from <code>ThemedScene</code> in
@@ -262,7 +281,9 @@ if (scene.offersThemes())
             lifetime of the scene and any controls that use them.</p>
             <p>For a scene with cached drawings per palette, <code>ThemeBlend::paletteShare(index)</code>
             gives that palette's weight in the current blend. More than two palettes can contribute
-            when the user picks a new theme during a crossfade.</p>
+            when the user picks a new theme during a crossfade.
+            <code>ThemeBlend::fadeProgress()</code> runs from zero to one for each new target,
+            including when a fade starts from a blend already on screen.</p>
             <p>Import <code>ClaFi.PathArt.Themes</code> to use individual palettes such as
             <code>ClaFi::PathArt::Themes::WarmAutumn</code> and
             <code>ClaFi::PathArt::Themes::NeonMetropolis</code>.</p>
@@ -435,6 +456,9 @@ scene.wearTheme(themeIndex);</code></pre>
             To choose a theme, open <strong>Scene options</strong>
             in the canvas context menu or the dropdown on the High Wire tile. Hover over a theme to
             preview it, then click to save it or move away to restore the selection.
+            After the hover delay, High Wire captures the current view and fades in a moving
+            low-resolution preview. The new view gains detail as the workers finish.
+            Moving to another theme during the fade starts the next transition from the visible blend.
             To open or render one of these moonlit views from the command line, add
             <code>--theme "Ivory Night"</code>, <code>--theme "Amber Night"</code>,
             <code>--theme "Vintage Noir"</code>, <code>--theme "Toxic Waste"</code>
@@ -527,7 +551,9 @@ scene.wearTheme(themeIndex);</code></pre>
             <code>TrafficDrawing::draw()</code> across frames. When a vehicle grows large enough
             for Direct2D to draw it, Direct2D can reuse the images prepared on the CPU.
             The <code>approaching</code> and <code>receding</code> members hold these source
-            images separately for each direction. Each image is released after Direct2D reads it.</p>
+            images separately for each direction. Each image is released after Direct2D reads it.
+            To build the images ahead of time, call <code>WindowReflections::prepare(backend, stop)</code>
+            with the destination backend type and a stop token before passing the reflections to the drawing.</p>
             <p>Import <code>ClaFi.PathArt.HighWire.Avenue</code> for the High Wire palette.
             <code>HighWire::cityTheme(theme)</code> gives the sky, lighting, materials,
             window colors, walker colors and icon. Its <code>scene</code> member holds the
@@ -566,6 +592,8 @@ scene.wearTheme(themeIndex);</code></pre>
             Set <code>top</code> to the upper edge of the opening view in avenue coordinates.
             The star field extends down to the center of the moon. Keep a <code>HighWire::Moon
             moon{ theme };</code> for that sky and call <code>moon.draw(avenue)</code> over the stars.
+            The optional second argument to the moon constructor scales its cache resolution.
+            Call <code>moon.prepare(avenue)</code> to build the cache before the first draw.
             Keep one <code>HighWire::CloudBanks clouds{ theme };</code> per theme.
             Draw the skyline over the sky and any stars. Call
             <code>HighWire::drawSkyHalo(avenue)</code> over the skyline, then

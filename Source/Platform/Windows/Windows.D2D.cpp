@@ -27,7 +27,7 @@ namespace ClaFi::PlatformImplementation::Windows
 
     static ComPtr<ID2D1Factory1> getD2DFactory()
     {
-        static ComPtr<ID2D1Factory1> s_factory;
+        static thread_local ComPtr<ID2D1Factory1> s_factory;
         if (!s_factory)
         {
             D2D1_FACTORY_OPTIONS options{};
@@ -134,7 +134,13 @@ namespace ClaFi::PlatformImplementation::Windows
 
     Direct2DBackend::Direct2DBackend(IPlatformWindow& window, IntSize size)
         :
-        m_window{ &window },
+        Direct2DBackend{ size }
+    {
+        m_window = &window;
+    }
+
+    Direct2DBackend::Direct2DBackend(const IntSize size)
+        :
         m_size{ size },
         m_clipBounds{ FloatRect::FromSize(size.toFloat()) }
     {
@@ -528,16 +534,16 @@ namespace ClaFi::PlatformImplementation::Windows
     class DrawingRecorder final : public Direct2DBackend
     {
     public:
-        DrawingRecorder(IPlatformWindow& window, IntSize size, ComPtr<ID2D1Brush>& tint);
+        DrawingRecorder(IntSize size, ComPtr<ID2D1Brush>& tint);
     public:
         void tintCachedDrawing(const Brush&, const Matrix3x2& brushToPixels) override;
     private:
         ComPtr<ID2D1Brush>& m_tint;
     };
 
-    DrawingRecorder::DrawingRecorder(IPlatformWindow& window, const IntSize size, ComPtr<ID2D1Brush>& tint)
+    DrawingRecorder::DrawingRecorder(const IntSize size, ComPtr<ID2D1Brush>& tint)
         :
-        Direct2DBackend{ window, size },
+        Direct2DBackend{ size },
         m_tint{ tint }
     {
     }
@@ -549,6 +555,34 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             m_tint->SetTransform(reinterpret_cast<const D2D1_MATRIX_3X2_F&>(brushToPixels));
         }
+    }
+
+    static Bitmap readPixels(ID2D1DeviceContext& context, ID2D1Bitmap1& source, const IntRect& rect)
+    {
+        const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(
+            D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, source.GetPixelFormat());
+        ComPtr<ID2D1Bitmap1> staging;
+        if (FAILED(context.CreateBitmap(D2D1::SizeU(rect.width(), rect.height()),
+            nullptr, 0, &properties, staging.GetAddressOf())))
+        {
+            return {};
+        }
+        const D2D1_RECT_U area = D2D1::RectU(rect.left, rect.top, rect.right, rect.bottom);
+        if (FAILED(staging->CopyFromBitmap(nullptr, &source, &area)))
+        {
+            return {};
+        }
+
+        Bitmap result{ rect.dimensions() };
+        D2D1_MAPPED_RECT mapped{};
+        if (FAILED(staging->Map(D2D1_MAP_OPTIONS_READ, &mapped)))
+        {
+            return {};
+        }
+        copyPixelRowsFromBytes(mapped.bits, mapped.pitch, result.data(), result.stride(),
+            result.size());
+        staging->Unmap();
+        return result;
     }
 
     IBackend::CachedDrawing Direct2DBackend::cacheDrawing(const IntSize size, const DrawToTarget& draw)
@@ -566,7 +600,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         // A separate context records the whole drawing even when the window has a small dirty clip.
         ComPtr<ID2D1Brush> tint;
-        auto recorder = std::make_unique<DrawingRecorder>(*m_window, size, tint);
+        auto recorder = std::make_unique<DrawingRecorder>(size, tint);
         recorder->m_d2dDevice = m_d2dDevice;
         recorder->m_deviceContext = context;
         recorder->m_renderTarget = context;
@@ -636,7 +670,21 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
         context->SetTarget(nullptr);
-        return [bitmap, device = m_d2dDevice, origin](IBackend& destination, const Matrix3x2& pixelsToCanvas) {
+        // A worker has its own single-threaded factory and device. Only pixels cross to the window.
+        std::shared_ptr<Bitmap> pixels;
+        ComPtr<ID2D1Device> device = m_d2dDevice;
+        if (m_hasPortableCache)
+        {
+            pixels = std::make_shared<Bitmap>(readPixels(*context.Get(), *bitmap.Get(),
+                IntRect::FromSize(area.dimensions())));
+            if (pixels->empty())
+            {
+                return {};
+            }
+            bitmap.Reset();
+            device.Reset();
+        }
+        return [bitmap, device, origin, pixels](IBackend& destination, const Matrix3x2& pixelsToCanvas) mutable {
             if (destination.type() != BackendType::Direct2D)
             {
                 return false;
@@ -649,6 +697,19 @@ namespace ClaFi::PlatformImplementation::Windows
             }
             ComPtr<ID2D1Device> targetDevice;
             targetContext->GetDevice(targetDevice.GetAddressOf());
+            if (pixels)
+            {
+                const D2D1_BITMAP_PROPERTIES1 format = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,
+                    D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+                if (FAILED(targetContext->CreateBitmap(D2D1::SizeU(pixels->width(), pixels->height()),
+                    pixels->data(), static_cast<UINT32>(pixels->stride() * sizeof(Color)), &format,
+                    bitmap.GetAddressOf())))
+                {
+                    return false;
+                }
+                device = targetDevice;
+                pixels.reset();
+            }
             if (targetDevice.Get() != device.Get())
             {
                 return false;
@@ -659,6 +720,37 @@ namespace ClaFi::PlatformImplementation::Windows
             target->DrawBitmap(bitmap.Get(), nullptr, 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
             target->SetTransform(transform);
             return true;
+        };
+    }
+
+    IBackend::CacheBuilderFactory Direct2DBackend::cacheBuilderFactory() const
+    {
+        ComPtr<IDXGISurface> surface;
+        ComPtr<IDXGIDevice> device;
+        ComPtr<IDXGIAdapter> adapter;
+        if (!m_targetBitmap || FAILED(m_targetBitmap->GetSurface(surface.GetAddressOf()))
+            || FAILED(surface->GetDevice(IID_PPV_ARGS(device.GetAddressOf())))
+            || FAILED(device->GetAdapter(adapter.GetAddressOf())))
+        {
+            return {};
+        }
+        return [adapter, size = m_size]() -> std::unique_ptr<IBackend> {
+            ComPtr<ID3D11Device> graphics;
+            ComPtr<IDXGIDevice> dxgi;
+            if (FAILED(D3D11CreateDevice(adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN, nullptr,
+                D3D11_CREATE_DEVICE_BGRA_SUPPORT, nullptr, 0, D3D11_SDK_VERSION,
+                graphics.GetAddressOf(), nullptr, nullptr)) || FAILED(graphics.As(&dxgi)))
+            {
+                return {};
+            }
+            auto builder = std::unique_ptr<Direct2DBackend>{ new Direct2DBackend{ size } };
+            if (FAILED(getD2DFactory()->CreateDevice(dxgi.Get(), builder->m_d2dDevice.GetAddressOf())))
+            {
+                return {};
+            }
+            builder->m_hasPortableCache = true;
+            builder->m_isPainting = true;
+            return builder;
         };
     }
 
@@ -675,30 +767,7 @@ namespace ClaFi::PlatformImplementation::Windows
             return {};
         }
 
-        const D2D1_BITMAP_PROPERTIES1 properties = D2D1::BitmapProperties1(
-            D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, m_targetBitmap->GetPixelFormat());
-        ComPtr<ID2D1Bitmap1> staging;
-        if (FAILED(m_deviceContext->CreateBitmap(D2D1::SizeU(rect.width(), rect.height()),
-            nullptr, 0, &properties, staging.GetAddressOf())))
-        {
-            return {};
-        }
-        const D2D1_RECT_U area = D2D1::RectU(rect.left, rect.top, rect.right, rect.bottom);
-        if (FAILED(staging->CopyFromBitmap(nullptr, m_targetBitmap.Get(), &area)))
-        {
-            return {};
-        }
-
-        Bitmap result{ rect.dimensions() };
-        D2D1_MAPPED_RECT mapped{};
-        if (FAILED(staging->Map(D2D1_MAP_OPTIONS_READ, &mapped)))
-        {
-            return {};
-        }
-        copyPixelRowsFromBytes(mapped.bits, mapped.pitch, result.data(), result.stride(),
-            result.size());
-        staging->Unmap();
-        return result;
+        return readPixels(*m_deviceContext.Get(), *m_targetBitmap.Get(), rect);
     }
 
     void Direct2DBackend::endPaint(void* /* nativeContext */, const IntRect* /* dirtyRect */, Bitmap*&)

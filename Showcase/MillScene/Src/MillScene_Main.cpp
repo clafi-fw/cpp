@@ -159,6 +159,7 @@ namespace MillScene_App
         m_launchOptions{ std::move(launch) },
         m_playbackClock{ params.form,
             [this] {
+                applySceneColors();
                 updateMetricsReadout();
                 m_scenePanel.invalidate();
             }
@@ -264,7 +265,13 @@ namespace MillScene_App
 
     void MillSceneForm::applySceneColors()
     {
-        m_readoutColors = sceneAt(m_displayedSceneIndex).readoutColors();
+        const PathArt::SceneReadoutColors colors = sceneAt(m_displayedSceneIndex).readoutColors();
+        if (colors.field == m_readoutColors.field && colors.series == m_readoutColors.series
+            && colors.ink == m_readoutColors.ink)
+        {
+            return;
+        }
+        m_readoutColors = colors;
         m_fpsChart.setColors(m_readoutColors.field, m_readoutColors.series, mutedReadoutInk());
         for (const auto& refresh : m_refreshCanvasChoices)
         {

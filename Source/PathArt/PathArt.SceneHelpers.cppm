@@ -10,6 +10,37 @@ namespace ClaFi::PathArt
 {
     using namespace ::ClaFi::Graphics;
 
+    // A captured frame that fades out over the next scene or theme. See PathArt
+    export class SceneFade
+    {
+    public:
+        constexpr explicit SceneFade(const int image) : m_image{ image } {}
+    public:
+        template<typename Draw>
+        void capture(Canvas&, float progress, Draw drawOutgoing);
+        void draw(Canvas&, float progress);
+        void reset();
+    private:
+        [[nodiscard]] bool hasFrame(const Canvas&) const;
+    private:
+        int m_image;
+        std::uint64_t m_revision{};
+    };
+
+    template<typename Draw>
+    void SceneFade::capture(Canvas& canvas, const float progress, Draw drawOutgoing)
+    {
+        // An interrupted fade already has its first frame in the image. Add the live frame
+        // at its current opacity to keep the blend visible at the instant of the switch.
+        const float opacity = hasFrame(canvas) ? progress : 1.0f;
+        {
+            const ScopedCanvasImage picture{ canvas, m_image };
+            const ScopedCanvasOpacity layer{ canvas, opacity };
+            drawOutgoing();
+        }
+        m_revision = canvas.imageRevision(m_image);
+    }
+
     // Where a scene draws, in the scene's own coordinates: 0, 0 at the top left. See PathArt
     export struct SceneFrame
     {

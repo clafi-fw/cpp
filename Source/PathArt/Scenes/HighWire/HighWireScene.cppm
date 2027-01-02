@@ -23,6 +23,7 @@ namespace ClaFi::PathArt
     {
     public:
         HighWireScene();
+        ~HighWireScene() override;
     public:
         [[nodiscard]] std::wstring_view name() const override { return k_name; }
         [[nodiscard]] bool offersPlaybackResume() const override { return true; }
@@ -30,6 +31,9 @@ namespace ClaFi::PathArt
         [[nodiscard]] bool benchmarkReady() const override;
         void drawIcon(Graphics::Canvas&, const FloatRect& bounds) const override;
         [[nodiscard]] SceneReadoutColors readoutColors() const override;
+        void prepareTheme(std::size_t index) override;
+        void setTheme(std::size_t index) override;
+        void wearTheme(std::size_t index) override;
         void prepare(const SceneParams&) override;
         void draw(Graphics::Canvas&, const FloatRect& bounds, SceneTime) override;
         [[nodiscard]] std::span<const SceneChoice> choices() const override;
@@ -69,7 +73,6 @@ namespace ClaFi::PathArt
         };
 
         struct AnimationFrame;
-        struct CityWeather;
 
         // The center and its limits are offsets from the city center in fractions of the layer size.
         struct CameraView
@@ -109,9 +112,11 @@ namespace ClaFi::PathArt
 
         struct CityLayers
         {
-            explicit CityLayers(HighWire::HighWireTheme);
+            explicit CityLayers(HighWire::HighWireTheme, bool isPreview = false);
 
             HighWire::HighWireTheme lighting;
+            bool isPreview{};
+            std::unique_ptr<Graphics::Canvas> surface{};
             ProgressiveSceneLayer sky;
             HighWire::Moon moon;
             HighWire::CloudBanks clouds;
@@ -126,16 +131,35 @@ namespace ClaFi::PathArt
             std::optional<ProgressiveSceneLayer> pavement{};
             Graphics::BackendType pavementBackend{ Graphics::BackendType::Cpu };
 
+            void prepare(const SceneParams&);
             template<typename Visit>
             void forEachLayer(Visit&&);
         };
+
+        using CityResult = std::future<std::unique_ptr<CityLayers>>;
+
+        struct ThemePreview
+        {
+            HighWire::HighWireTheme lighting;
+            SceneParams params;
+            FloatRect pane;
+            Graphics::Matrix3x2 placement;
+            FloatPoint citySway;
+            Graphics::IBackend::CacheBuilderFactory factory;
+            std::stop_token stop;
+
+            [[nodiscard]] std::unique_ptr<CityLayers> preview() const;
+            [[nodiscard]] std::unique_ptr<CityLayers> build() const;
+        };
     private:
+        void advanceThemePreview(const SceneFrame&, const FloatRect& bounds);
         [[nodiscard]] static float openingViewTop(const HighWire::Avenue&);
         [[nodiscard]] static Graphics::RadialGradient cityVignette(const SceneFrame&);
         template<void (*drawLayer)(const HighWire::Avenue&)>
         static ProgressiveSceneLayer cityLayer(HighWire::HighWireTheme, float resolution = 1.0f);
         void drawCity(Graphics::Canvas&, const FloatRect& bounds, const AnimationFrame&);
-        void drawCityLayers(CityLayers&, const SceneFrame&, CityWeather&,
+        void drawPalette(CityLayers&, const SceneFrame&, const AnimationFrame&, LayerView&);
+        void drawCityLayers(CityLayers&, const SceneFrame&, const FloatRect& weatherBounds,
             const AnimationFrame&, LayerView&);
         [[nodiscard]] CityLayers& cityLayers(HighWire::HighWireTheme);
         [[nodiscard]] float followTargetX(const HighWire::Avenue&, const AnimationFrame&, float leadDistance);
@@ -146,6 +170,7 @@ namespace ClaFi::PathArt
         [[nodiscard]] float followPanY(const HighWire::Avenue&, const AnimationFrame&, const FloatRect& bounds);
     private:
         static constexpr std::wstring_view k_name{ L"High Wire" };
+        static constexpr int k_outgoingCity{ 10 };
         static constexpr HighWire::CameraSway k_defaultCameraSway{ HighWire::CameraSway::Medium };
         static constexpr bool k_defaultFollowWalker{ true };
         static constexpr float k_zoomPerNotch{ 1.18f };
@@ -154,7 +179,17 @@ namespace ClaFi::PathArt
             .aim = k_unitFraming.aim, .zoom = k_unitFraming.zoom / k_zoomPerNotch, .zoomPan = {}
         };
         HighWire::CameraSway m_cameraSway{ k_defaultCameraSway };
-        std::array<std::unique_ptr<CityLayers>, HighWire::k_cityThemeCount> m_cities{};
+        std::unique_ptr<CityLayers> m_city{};
+        std::optional<std::size_t> m_requestedTheme{};
+        bool m_isPreviewConfirmed{};
+        SceneParams m_previewParams{};
+        std::stop_source m_cancelPreview{ std::nostopstate };
+        CityResult m_preview{};
+        std::stop_source m_cancelDetail{ std::nostopstate };
+        CityResult m_detail{};
+        SceneParams m_detailParams{};
+        std::unique_ptr<CityLayers> m_incoming{};
+        SceneFade m_themeFade{ k_outgoingCity };
         bool m_followWalker{ k_defaultFollowWalker };
         CameraFraming m_manualFraming{ k_defaultFraming };
         CameraFraming m_liveFraming{ k_defaultFraming };

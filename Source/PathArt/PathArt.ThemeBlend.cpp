@@ -158,15 +158,14 @@ namespace ClaFi::PathArt
         return std::lerp(m_startShares[index], index == m_pickedIndex ? 1.0f : 0.0f, m_progress);
     }
 
-    // **The target is read at every step, not captured.** A crossfade asked for while one runs is
-    // that running animation - the controller leaves one heading to the same end value alone - so
-    // the step it already has must find the new target and the new start.
     void ThemeBlend::crossFadeTo(const std::size_t index)
     {
         for (std::size_t i = 0; i != m_startShares.size(); ++i)
         {
             m_startShares[i] = paletteShare(i);
         }
+        // Every palette heads to 1. Release the old clock before starting from the visible blend.
+        m_animator.stop(this);
         m_progress = 0.0f;
         m_pickedIndex = index;
         m_crossFadeStart = m_worn;

@@ -47,6 +47,7 @@ namespace ClaFi::PlatformImplementation::Windows
         void endPaint(void* nativeContext, const IntRect* dirtyRect, Bitmap*&) override;
         [[nodiscard]] Bitmap capturePixels(const IntRect&) const override;
         [[nodiscard]] CachedDrawing cacheDrawing(IntSize, const DrawToTarget&) override;
+        [[nodiscard]] CacheBuilderFactory cacheBuilderFactory() const override;
         void* getNativeRenderTarget() const override { return m_renderTarget.Get(); }
 
         void* getNativeBrush(const Brush& brush) override;
@@ -89,6 +90,8 @@ namespace ClaFi::PlatformImplementation::Windows
         void fillPath(const PixelPath& path, const Brush& brush, const Matrix3x2* transform = nullptr) override;
         void drawPath(const PixelPath& path, std::span<const PathDrawLayer> layers, const Matrix3x2* transform = nullptr) override;
 
+    protected:
+        explicit Direct2DBackend(IntSize);
     private:
         using GradientStops = std::vector<GradientStop>;
 
@@ -173,7 +176,8 @@ namespace ClaFi::PlatformImplementation::Windows
         // The window this backend draws for, asked for a whole repaint whenever the target is
         // new. Non-owning, and outlives this backend - a form declares its window before its
         // canvas, so the canvas is destroyed first.
-        IPlatformWindow* m_window;
+        IPlatformWindow* m_window{};
+        bool m_hasPortableCache{};
         IntSize m_size;
         FloatRect m_clipBounds;
         bool m_isPainting{ false };

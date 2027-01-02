@@ -542,6 +542,7 @@ namespace ClaFi::Graphics
         using CachedDrawing = std::function<bool(IBackend&, const Matrix3x2& pixelsToCanvas)>;
         // Receives an independent target with a paint open and an identity transform.
         using DrawToTarget = std::function<void(std::unique_ptr<IBackend>)>;
+        using CacheBuilderFactory = std::function<std::unique_ptr<IBackend>()>;
     public:
         virtual ~IBackend() = default;
         virtual BackendType type() const = 0;
@@ -553,6 +554,8 @@ namespace ClaFi::Graphics
         [[nodiscard]] virtual Bitmap capturePixels(const IntRect&) const { return {}; }
         // Renders once into transparent device pixels. An unavailable cache returns an empty function. See Graphics-Types
         [[nodiscard]] virtual CachedDrawing cacheDrawing(IntSize, const DrawToTarget&) { return {}; }
+        // Makes a backend for cacheDrawing on a worker, independent of the window.
+        [[nodiscard]] virtual CacheBuilderFactory cacheBuilderFactory() const { return {}; }
         // Tints cached artwork without changing its alpha. See Graphics-Types
         virtual void tintCachedDrawing(const Brush&, const Matrix3x2&) {}
         // Reuses a drawing's gradient stops across frames. See Graphics-Types

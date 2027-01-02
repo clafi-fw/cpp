@@ -25,6 +25,28 @@ namespace ClaFi::PathArt
         }
     }
 
+    void SceneFade::draw(Canvas& canvas, const float progress)
+    {
+        if (progress < 1.0f && hasFrame(canvas))
+        {
+            canvas.drawImage(m_image, 1.0f - progress);
+        }
+        else
+        {
+            reset();
+        }
+    }
+
+    void SceneFade::reset()
+    {
+        m_revision = 0;
+    }
+
+    bool SceneFade::hasFrame(const Canvas& canvas) const
+    {
+        return m_revision && m_revision == canvas.imageRevision(m_image);
+    }
+
     SceneFrame SceneFrame::FromBounds(Canvas& canvas, const FloatRect& bounds)
     {
         return Spanning(canvas, bounds, 600.0f);

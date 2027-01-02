@@ -222,6 +222,12 @@ namespace ClaFi::PathArt::Controls
         StackPanel& weatherRow = addSection(column, L"Weather effects").createBody<StackPanel>(
             Orientation::Horizontal, HorizontalAlign::Left, Spacing{ k_sceneOptionsGroupSpacing });
         buildWeatherControls(weatherRow);
+        themes.onHoverLeave([this, &themes](HoverLeaveEvent&) {
+            if (Control* item = themes.currentItem())
+            {
+                m_scene.prepareTheme(item->tag<std::size_t>());
+            }
+        });
         themes.onItemPreview([this](StackViewBase::ItemPreviewEvent& event) {
             m_bindings.setTheme(event.item.tag<std::size_t>(), SceneOptionEdit::Preview);
         });
@@ -236,6 +242,9 @@ namespace ClaFi::PathArt::Controls
                 ButtonLayout::IconLeft, IconSize{ hasShortcut ? k_compactThemeIconSize : k_themeIconSize },
                 ShowSelectionOnSurface::Yes);
             button.setTag(Tag{ index });
+            button.onHoverEnter([this, index](HoverEnterEvent&) {
+                m_scene.prepareTheme(index);
+            });
             if (hasShortcut)
             {
                 button.setVerticalTextAnchor(VerticalTextAnchor::Center);

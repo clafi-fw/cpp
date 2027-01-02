@@ -1202,31 +1202,42 @@ namespace ClaFi::PathArt::HighWire
         return drawMoonLayer<theme>;
     });
 
-    Moon::Moon(const HighWireTheme theme)
+    Moon::Moon(const HighWireTheme theme, const float resolution)
         :
-        m_surface{ k_moonDrawings[static_cast<std::size_t>(theme)], SceneLayer::Sampling::Bilinear }
+        m_surface{ k_moonDrawings[static_cast<std::size_t>(theme)], SceneLayer::Sampling::Bilinear, resolution }
     {
+    }
+
+    void Moon::prepare(const Avenue& avenue)
+    {
+        const SceneFrame moon = surfaceFrame(avenue);
+        (void)m_surface.cacheOnDevice(moon);
     }
 
     void Moon::draw(const Avenue& avenue)
     {
+        const FloatRect disk = FloatRect::FromCenter(sunPosition(avenue), FloatPoint{ k_sunRadius });
+        if (isVisible(avenue.frame, disk))
+        {
+            m_surface.draw(surfaceFrame(avenue), {}, SceneLayer::ZoomDetail::Prepared);
+        }
+    }
+
+    SceneFrame Moon::surfaceFrame(const Avenue& avenue)
+    {
         const SceneFrame& frame = avenue.frame;
         const FloatRect disk = FloatRect::FromCenter(sunPosition(avenue), FloatPoint{ k_sunRadius });
-        if (isVisible(frame, disk))
-        {
-            const float diameter = disk.width() * frame.toCanvas.getScaleFactor();
-            const float side = std::exp2(.5f * std::ceil(2 * std::log2(diameter)));
-            const FloatSize size = { side, side };
-            m_surface.prepare(SceneParams::FromCanvas(frame.canvas, FloatRect::FromSize(size)));
-            const SceneFrame moon = {
-                frame.canvas,
-                side,
-                side,
-                1,
-                frame.toCanvas * Matrix3x2::FromExtent({}, size, disk)
-            };
-            m_surface.draw(moon, {}, SceneLayer::ZoomDetail::Prepared);
-        }
+        const float diameter = disk.width() * frame.toCanvas.getScaleFactor();
+        const float side = std::exp2(.5f * std::ceil(2 * std::log2(diameter)));
+        const FloatSize size = { side, side };
+        m_surface.prepare(SceneParams::FromCanvas(frame.canvas, FloatRect::FromSize(size)));
+        return {
+            frame.canvas,
+            side,
+            side,
+            1,
+            frame.toCanvas * Matrix3x2::FromExtent({}, size, disk)
+        };
     }
 
     CloudBanks::CloudBanks(const HighWireTheme theme)

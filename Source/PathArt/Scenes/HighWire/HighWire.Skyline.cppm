@@ -38,9 +38,12 @@ namespace ClaFi::PathArt::HighWire
     export class Moon
     {
     public:
-        explicit Moon(HighWireTheme);
+        explicit Moon(HighWireTheme, float resolution = 1.0f);
     public:
+        void prepare(const Avenue&);
         void draw(const Avenue&);
+    private:
+        [[nodiscard]] SceneFrame surfaceFrame(const Avenue&);
     private:
         SceneLayer m_surface;
     };

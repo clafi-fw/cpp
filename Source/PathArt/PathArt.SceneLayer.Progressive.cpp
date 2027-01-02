@@ -233,8 +233,43 @@ namespace ClaFi::PathArt
         m_params = params;
     }
 
+    static float detailScale(const float density)
+    {
+        // Half-octaves let small changes in camera scale reuse the same pixels.
+        return std::exp2(std::round(2 * std::log2(density)) * .5f);
+    }
+
+    static FloatRect detailBounds(const FloatRect& layer, const FloatRect& visible,
+        const FloatRect& ahead, const float scale)
+    {
+        const FloatRect padded = ahead.inflated(visible.width() * .15f + 2 / scale, visible.height() * .15f + 2 / scale);
+        return FloatRect::intersection(layer, padded);
+    }
+
+    void ProgressiveSceneLayer::cacheView(const SceneFrame& frame, const FloatRect& pane)
+    {
+        if (!m_preview.cacheOnDevice(frame))
+        {
+            return;
+        }
+        const FloatRect layer = FloatRect::FromSize({ frame.width, frame.height });
+        const FloatRect visible = FloatRect::intersection(layer, visibleLayerBounds(frame.toCanvas, pane));
+        const float density = (frame.canvas.transform() * frame.toCanvas).getScaleFactor();
+        if (!visible.empty() && density > 0 && std::isfinite(density))
+        {
+            const float scale = detailScale(density);
+            prepareDeviceDetail(frame, { detailBounds(layer, visible, visible, scale), scale });
+        }
+    }
+
     void ProgressiveSceneLayer::draw(const SceneFrame& frame, const FloatPoint shift, LayerView& view)
     {
+        if (view.previewOnly)
+        {
+            view.detailReady = false;
+            m_preview.draw(frame, shift, SceneLayer::ZoomDetail::Prepared);
+            return;
+        }
         const Matrix3x2 placement = frame.toCanvas * Matrix3x2::Translation(shift);
         const FloatRect layer = FloatRect::FromSize({ frame.width, frame.height });
         const FloatRect visible = FloatRect::intersection(layer, visibleLayerBounds(placement, view.pane));
@@ -263,8 +298,7 @@ namespace ClaFi::PathArt
         m_lastSample = view.sampledAt;
         m_velocity = velocity;
 
-        // Half-octaves let small changes in camera scale reuse the same pixels.
-        const float scale = std::exp2(std::round(2 * std::log2(density)) * .5f);
+        const float scale = detailScale(density);
         const float lookAheadSeconds = view.interacting ? .2f : .3f;
         const float leadX = predictable ? std::clamp(velocity.x * lookAheadSeconds, -visible.width() * .5f, visible.width() * .5f) : 0;
         const float leadY = predictable ? std::clamp(velocity.y * lookAheadSeconds, -visible.height() * .5f, visible.height() * .5f) : 0;
@@ -280,8 +314,7 @@ namespace ClaFi::PathArt
         // Finish a window that's still on screen. A jump can replace a queued window entirely out of sight.
         if (needsDetail && view.sampledAt >= m_retryAfter && (!m_task || !m_requested.bounds.intersects(visible)))
         {
-            const FloatRect padded = ahead.inflated(visible.width() * .15f + 2 / scale, visible.height() * .15f + 2 / scale);
-            const DetailWindow next{ FloatRect::intersection(layer, padded), scale };
+            const DetailWindow next{ detailBounds(layer, visible, ahead, scale), scale };
             if (cpu)
             {
                 queueDetail(frame, next);
