@@ -916,6 +916,10 @@ namespace ClaFi::PlatformImplementation::Windows
         {
             return {};
         }
+        if (m_retainedTarget)
+        {
+            m_frame->submitBeforeUpload();
+        }
         const D2D1_RECT_U destination = D2D1::RectU(area.left, area.top, area.right, area.bottom);
         const UINT32 pitch = static_cast<UINT32>(view.stride() * sizeof(Color));
         const Color* pixels = view.scanLineAbs(area.topLeft());

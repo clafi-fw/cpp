@@ -25,12 +25,14 @@ namespace ClaFi::PlatformImplementation::Windows
     public:
         [[nodiscard]] IDXGISurface* surface() const { return m_surface.Get(); }
         [[nodiscard]] bool retain();
+        void submitBeforeUpload();
     private:
         ComPtr<ID3D11DeviceContext> m_context;
         ComPtr<ID3D11Texture2D> m_texture;
         ComPtr<IDXGISurface> m_surface;
         ComPtr<IDXGISwapChain1> m_chain;
         bool m_presented{};
+        bool m_shouldSubmitBeforeUpload{};
     };
 
     // The pixels of a composed window, hung on a DirectComposition visual. See Platform
@@ -156,6 +158,17 @@ namespace ClaFi::PlatformImplementation::Windows
         return true;
     }
 
+    void ComposedFrame::submitBeforeUpload()
+    {
+        // Give the GPU the drawing queued so far while the CPU supplies the pixels.
+        // A frame can have many small uploads. Only the first starts a new batch.
+        if (m_shouldSubmitBeforeUpload)
+        {
+            m_context->Flush();
+            m_shouldSubmitBeforeUpload = false;
+        }
+    }
+
     CompositionPresenter::CompositionPresenter(HWND window)
         :
         m_window{ window }
@@ -244,6 +257,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         m_frame->m_chain = m_swapChain;
         m_frame->m_presented = false;
+        m_frame->m_shouldSubmitBeforeUpload = true;
         return surface;
     }
 
