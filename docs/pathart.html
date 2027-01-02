@@ -168,6 +168,11 @@
             a bilinear layer keeps its first prepared drawing in a device bitmap. Later frames
             place that bitmap with the layer's transform. A change of size, prepared pixel mapping,
             or device causes the layer to rebuild.</p>
+            <p>To build the bitmap before the layer comes into view, call
+            <code>cacheOnDevice(frame)</code> during a paint after <code>prepare()</code>.
+            Use the same frame size, unit and canvas scale as the later draw. The call leaves
+            the canvas untouched and returns true only when it builds a bitmap. For a group of
+            layers, stop after the first true result to build one bitmap per frame.</p>
             <p>A layer whose scenery covers only part of its frame can pass
             <code>SceneLayer::Extent::Artwork</code> as the fourth constructor argument.
             On the CPU its drawing callback runs once to measure the painted bounds and again

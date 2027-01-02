@@ -1290,6 +1290,30 @@ namespace ClaFi::PathArt::HighWire
         }
     }
 
+    void cacheBusReflection(Canvas& canvas, WindowReflections& reflections)
+    {
+        WindowReflections::Direction& layers = reflections.device.approaching;
+        const WindowReflections::SourceImages& images = reflections.approaching;
+        constexpr BackendType k_device = BackendType::Direct2D;
+        layers.paintSpill.prepare({ .bounds = FloatRect::FromSize(k_reflectionSize), .backend = k_device });
+        prepareReflections(layers, k_device, true);
+
+        // Build at most one bitmap per pass. An empty source would make the device draw the street again.
+        const auto cache = [&](const SceneLayer& layer, const FloatSize size) {
+            return layer.cacheOnDevice({ canvas, size.x, size.y, 1, Matrix3x2::Identity() });
+        };
+        if (cache(layers.paintSpill, k_reflectionSize)
+            || (!images.windshield.empty() && cache(layers.cars.end, k_carLayerSize))
+            || (!images.busEnd.empty() && cache(layers.buses.end, k_busGlassSize)))
+        {
+            return;
+        }
+        if (!images.busSide.empty())
+        {
+            cache(layers.buses.side, k_reflectionSize);
+        }
+    }
+
     void drawReflection(const SceneFrame& car, const SceneLayer& layer, const SceneFrame& reflection,
         const PixelPath& outline)
     {
@@ -4705,7 +4729,7 @@ namespace ClaFi::PathArt::HighWire
 
     void TrafficDrawing::draw(const Avenue& avenue, const SceneFrame& ground, WindowReflections& windowReflections,
         const Traffic& traffic, const float farDepth, const float nearDepth,
-        std::vector<CarLamps>* deferredLamps)
+        std::vector<CarLamps>* deferredLamps, const std::function<void()>& drawBehind)
     {
         const float roadScale = avenue.roadHalfWidth / k_roadHalfWidth;
         const float slopeScale = k_layerAspect / avenue.roadHalfWidth;
@@ -4724,6 +4748,7 @@ namespace ClaFi::PathArt::HighWire
         // Direct2D can draw a large close-up faster than it can be rasterized and uploaded.
         constexpr int k_vehiclePixelLimit = 128000;
         constexpr int k_batchPixelLimit = 256000;
+        bool cacheBus = false;
         std::vector<TrafficBatch*> toPaint;
         for (TrafficBatch& batch : batches)
         {
@@ -4747,8 +4772,19 @@ namespace ClaFi::PathArt::HighWire
                 if (!vehicle.isMotorcycle && width > k_reflectionStartWidth)
                 {
                     prepareReflections(direction, target, vehicle.isBus);
+                    // Leave room for several frames of growth before Direct2D takes over the bus.
+                    if (useWorker && backend == BackendType::Direct2D && vehicle.isBus && item.view.isApproaching
+                        && batch.vehicles.size() == 1 && size.x * size.y >= 3 * k_vehiclePixelLimit / 4)
+                    {
+                        cacheBus = true;
+                    }
                 }
             }
+        }
+
+        if (cacheBus)
+        {
+            cacheBusReflection(surface, windowReflections);
         }
 
         constexpr float k_reflectance{ .34f };
@@ -4895,8 +4931,11 @@ namespace ClaFi::PathArt::HighWire
             m_canvases.clear();
             m_surfaceSize = surface.size();
         }
-        if (!toPaint.empty())
-        {
+        const auto paintBatches = [&]() {
+            if (toPaint.empty())
+            {
+                return;
+            }
             // Start the largest jobs first. The same buffers then serve the largest vehicles
             // even as they enter and leave the frame in different lanes.
             std::ranges::sort(toPaint, std::greater{}, [](const TrafficBatch* batch) {
@@ -4909,6 +4948,21 @@ namespace ClaFi::PathArt::HighWire
             spreadOverCores(static_cast<int>(toPaint.size()), [&](const int i) {
                 paintTrafficBatch(*toPaint[i], m_canvases[i], drawBatch);
             });
+        };
+        // Only the calling thread touches Direct2D. Workers paint the vehicles into their own canvases.
+        if (drawBehind && backend == BackendType::Direct2D && !toPaint.empty())
+        {
+            std::future<void> painting = std::async(paintBatches);
+            drawBehind();
+            painting.get();
+        }
+        else
+        {
+            if (drawBehind)
+            {
+                drawBehind();
+            }
+            paintBatches();
         }
         // Workers finish out of order. Composite their batches from far to near.
         std::vector<PixelView> views;

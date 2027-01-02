@@ -225,10 +225,14 @@ namespace ClaFi::PathArt
         m_kept = true;
     }
 
+    bool SceneLayer::cacheOnDevice(const SceneFrame& frame) const
+    {
+        return m_gpuPrepared && !m_gpuDrawing && drawGpu(frame, {}, ZoomDetail::Prepared, true);
+    }
+
     void SceneLayer::draw(const SceneFrame& frame, const FloatPoint shift, const ZoomDetail zoomDetail) const
     {
-        if (m_gpuPrepared && frame.canvas.backend()->type() == BackendType::Direct2D
-            && FloatPoint{ frame.width, frame.height } == m_frameSize && drawGpu(frame, shift, zoomDetail))
+        if (m_gpuPrepared && drawGpu(frame, shift, zoomDetail))
         {
             return;
         }
@@ -330,10 +334,13 @@ namespace ClaFi::PathArt
         frame.canvas.drawPixelViews(views);
     }
 
-    bool SceneLayer::drawGpu(const SceneFrame& frame, const FloatPoint shift, const ZoomDetail zoomDetail) const
+    bool SceneLayer::drawGpu(const SceneFrame& frame, const FloatPoint shift, const ZoomDetail zoomDetail,
+        const bool cacheOnly) const
     {
         const Matrix3x2& transform = frame.canvas.transform();
-        if (transform.a != m_sceneToPixels.a || transform.d != m_sceneToPixels.d
+        if (frame.canvas.backend()->type() != BackendType::Direct2D
+            || FloatPoint{ frame.width, frame.height } != m_frameSize
+            || transform.a != m_sceneToPixels.a || transform.d != m_sceneToPixels.d
             || transform.b != 0 || transform.c != 0)
         {
             return false;
@@ -376,7 +383,7 @@ namespace ClaFi::PathArt
         const Matrix3x2 placement = layerToCanvas * Matrix3x2::Scale(1 / scale.a, 1 / scale.d)
             * Matrix3x2::Translation(-offset)
             * Matrix3x2::Scale(1 / resolution, 1 / resolution);
-        if (drawing && drawing(backend, placement))
+        if (drawing && (cacheOnly || drawing(backend, placement)))
         {
             return true;
         }
@@ -393,7 +400,7 @@ namespace ClaFi::PathArt
                 Matrix3x2::Scale(resolution) * Matrix3x2::Translation(offset) * scale };
             m_drawing(recording);
         });
-        return drawing && drawing(backend, placement);
+        return drawing && (cacheOnly || drawing(backend, placement));
     }
 
     bool SceneLayer::drawTransformed(const SceneFrame& frame, const Matrix3x2& moved, const FloatPoint shift,

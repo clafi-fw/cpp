@@ -32,12 +32,14 @@ namespace ClaFi::PathArt
     public:
         // Keeps the part's pixels for the params, unless they are kept for them already.
         void prepare(const SceneParams&);
+        // Returns true if this call built the prepared bitmap without drawing it to the frame. See PathArt
+        [[nodiscard]] bool cacheOnDevice(const SceneFrame&) const;
         // The kept pixels where they fit the frame, moved by `shift`; else drawn live. See PathArt
         void draw(const SceneFrame&, FloatPoint shift = {}, ZoomDetail = ZoomDetail::Automatic) const;
     private:
         void prepareRegion(const SceneParams&, const FloatRect* region);
         [[nodiscard]] IntRect artworkBounds(IntSize, const Graphics::Matrix3x2&, const FloatRect&) const;
-        [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift, ZoomDetail) const;
+        [[nodiscard]] bool drawGpu(const SceneFrame&, FloatPoint shift, ZoomDetail, bool cacheOnly = false) const;
         [[nodiscard]] bool drawTransformed(const SceneFrame&, const Graphics::Matrix3x2& frameToPixels,
             FloatPoint shift, ZoomDetail, std::span<const IntRect> clips = {}) const;
         // One rectangle of kept pixels. A wide gap can split a row band in two.

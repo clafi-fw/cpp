@@ -768,11 +768,16 @@ namespace ClaFi::PathArt
         {
             drawStreetDetails(street, ground);
         }
-        drawRoadCrew(street, ground, animation.time);
-        drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
         m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
-            street.tunnelBackDepth(), k_signalDepth, &distantLamps);
+            street.tunnelBackDepth(), k_signalDepth, &distantLamps, [&]() {
+                frame.canvas.backend()->withGradientPalette(city.roadCrewGradients, [&]() {
+                    drawRoadCrew(street, ground, animation.time);
+                });
+                frame.canvas.backend()->withGradientPalette(city.beamGradients, [&]() {
+                    drawHeadlightBeams(street, ground, traffic);
+                });
+            });
         struct Dormer
         {
             int buildingIndex;

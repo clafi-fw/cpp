@@ -261,7 +261,8 @@ namespace ClaFi::PathArt::HighWire
     {
     public:
         void draw(const Avenue&, const SceneFrame& ground, WindowReflections&,
-            const Traffic&, float farDepth, float nearDepth, std::vector<CarLamps>* deferredLamps = nullptr);
+            const Traffic&, float farDepth, float nearDepth, std::vector<CarLamps>* deferredLamps = nullptr,
+            const std::function<void()>& drawBehind = {});
     private:
         IntSize m_surfaceSize{};
         std::vector<std::unique_ptr<Graphics::Canvas>> m_canvases{};
