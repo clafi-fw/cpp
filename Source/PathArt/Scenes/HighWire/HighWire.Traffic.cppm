@@ -224,7 +224,8 @@ namespace ClaFi::PathArt::HighWire
     export class TrafficReflections
     {
     public:
-        void prepare(const Avenue&, const SceneFrame& ground, const Traffic&, FloatPoint citySway);
+        void prepare(const Avenue&, const SceneFrame& ground, const Traffic&, FloatPoint citySway,
+            const Graphics::Matrix3x2& device, const IntRect& clip);
         void draw(Graphics::Canvas&, std::size_t layer) const;
     private:
         struct Facade

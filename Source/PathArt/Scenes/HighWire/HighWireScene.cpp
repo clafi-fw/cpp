@@ -711,6 +711,27 @@ namespace ClaFi::PathArt
         const CameraPose& camera = m_swayPhase.pose;
         const FloatPoint citySway = camera.travel * k_cityParallax;
         const Avenue street = avenueIn(frame, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
+        const SceneFrame ground = roadFrame(street, citySway);
+        const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
+        const float signalPhase = signal.cycleTime;
+        const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
+        const Traffic traffic = m_traffic.trafficAt(street, signal, crowd.crosswalk);
+
+        // The reflections have their own CPU canvases. Read the window's transform and clip
+        // here so Direct2D can draw the street while the reflections are being painted.
+        const Matrix3x2 device = ground.canvas.transform();
+        const IntRect screen = IntRect::FromSize(ground.canvas.size());
+        const IntRect clip = device == Matrix3x2::Identity()
+            ? IntRect::intersection(ground.canvas.clipBox().roundedOut(), screen) : screen;
+        const auto prepareReflections = [&]() {
+            city.trafficReflections.prepare(street, ground, traffic, citySway, device, clip);
+        };
+        std::future<void> reflections;
+        if (frame.canvas.backend()->type() == BackendType::Direct2D)
+        {
+            reflections = std::async(prepareReflections);
+        }
+
         const FloatPoint distantShift = citySway * k_horizonParallax;
         const float bottom = street.frame.toCanvas.transform({ 0, street.horizon }).y;
         if (bottom > frame.canvas.clipBox().top)
@@ -737,10 +758,6 @@ namespace ClaFi::PathArt
         city.buildings.front().draw(frame, distantShift, viewDetail);
         drawSkyHalo(street);
         city.clouds.draw(street, animation.time.seconds(cycleDuration()));
-        const SceneFrame ground = roadFrame(street, citySway);
-        const SceneTime signal = streetTimeAt(animation.time, k_signalCycleSeconds);
-        const float signalPhase = signal.cycleTime;
-        const StreetCrowd crowd = m_pedestrians.crowdAt(street, animation.time);
         drawCrosswalkReflections(street, ground, signalPhase, crowd.crosswalk.greenStart);
         const SceneFrame streetLayer = streetLayerFrame(ground, city.lighting, k_wideCameraCoverage, k_turnSideMargin);
         if (city.pavement && city.pavementBackend == frame.canvas.backend()->type())
@@ -752,7 +769,6 @@ namespace ClaFi::PathArt
             drawStreetDetails(street, ground);
         }
         drawRoadCrew(street, ground, animation.time);
-        const Traffic traffic = m_traffic.trafficAt(street, signal, crowd.crosswalk);
         drawHeadlightBeams(street, ground, traffic);
         std::vector<CarLamps> distantLamps;
         m_trafficDrawing.draw(street, ground, city.windowReflections, traffic,
@@ -804,7 +820,14 @@ namespace ClaFi::PathArt
         drawRailwayBridge(street, bridge, projection.distanceToHorizon, trainX);
         drawCrossStreet(street, bridge, projection.distanceToHorizon, cycle);
         city.bridgeFacades.draw(streetLayer, {}, viewDetail);
-        city.trafficReflections.prepare(street, ground, traffic, citySway);
+        if (reflections.valid())
+        {
+            reflections.get();
+        }
+        else
+        {
+            prepareReflections();
+        }
         city.trafficReflections.draw(frame.canvas, 0);
         drawCityWeather(frame, bounds, weather.bounds, camera.travel, m_themes.worn(), cycle,
             k_streetWeather, weather.isBlending ? &weather.street : nullptr);

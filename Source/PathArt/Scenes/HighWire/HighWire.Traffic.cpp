@@ -4456,16 +4456,12 @@ namespace ClaFi::PathArt::HighWire
     }
 
     void TrafficReflections::prepare(const Avenue& avenue, const SceneFrame& ground, const Traffic& traffic,
-        const FloatPoint citySway)
+        const FloatPoint citySway, const Matrix3x2& device, const IntRect& clip)
     {
         if (m_layoutSize != FloatPoint{ avenue.frame.width, avenue.frame.height })
         {
             layoutWindows(avenue);
         }
-        const Matrix3x2 device = ground.canvas.transform();
-        const IntRect screen = IntRect::FromSize(ground.canvas.size());
-        const IntRect clip = device == Matrix3x2::Identity()
-            ? IntRect::intersection(ground.canvas.clipBox().roundedOut(), screen) : screen;
         const auto placement = [&](const Facade& facade) {
             if (facade.layer == 0)
             {
