@@ -32,7 +32,7 @@ namespace ClaFi::PlatformImplementation::Windows
         ComPtr<IDXGISurface> m_surface;
         ComPtr<IDXGISwapChain1> m_chain;
         bool m_presented{};
-        bool m_shouldSubmitBeforeUpload{};
+        unsigned m_uploadCount{};
     };
 
     // The pixels of a composed window, hung on a DirectComposition visual. See Platform
@@ -160,13 +160,14 @@ namespace ClaFi::PlatformImplementation::Windows
 
     void ComposedFrame::submitBeforeUpload()
     {
-        // Give the GPU the drawing queued so far while the CPU supplies the pixels.
-        // A frame can have many small uploads. Only the first starts a new batch.
-        if (m_shouldSubmitBeforeUpload)
+        // Submit the background before the first upload. For a long series of small images,
+        // let the GPU draw the first batch while the CPU supplies the remaining pixels.
+        constexpr unsigned k_firstBatchSize = 64;
+        if (m_uploadCount == 0 || m_uploadCount == k_firstBatchSize)
         {
             m_context->Flush();
-            m_shouldSubmitBeforeUpload = false;
         }
+        ++m_uploadCount;
     }
 
     CompositionPresenter::CompositionPresenter(HWND window)
@@ -257,7 +258,7 @@ namespace ClaFi::PlatformImplementation::Windows
         }
         m_frame->m_chain = m_swapChain;
         m_frame->m_presented = false;
-        m_frame->m_shouldSubmitBeforeUpload = true;
+        m_frame->m_uploadCount = 0;
         return surface;
     }
 
